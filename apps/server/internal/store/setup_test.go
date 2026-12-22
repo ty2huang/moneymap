@@ -395,3 +395,12 @@ func TestCatchingUpRepeatsSetupChanges(t *testing.T) {
 		}
 	}
 }
+
+func TestDatesFollowATimeZoneSetInTheSameCommit(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	f.now = func() time.Time { return time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC) }
+	started := card()
+	started.StartOn = "2026-12-23"
+	f.refuse(accountChange(create, newID(), started), homev1.Error_CODE_INVALID, "start_on")
+	f.save(householdChange(&homev1.HouseholdSettings{TimeZone: "Europe/London"}, "time_zone"), accountChange(create, newID(), started))
+}

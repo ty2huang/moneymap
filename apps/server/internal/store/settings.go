@@ -74,6 +74,10 @@ func (e *edit) applyHouseholdSettings(ctx context.Context, change *homev1.Change
 		return nil, err
 	}
 	if next.TimeZone != before.TimeZone {
+		// Later changes in the same commit are checked against the new zone's date.
+		if e.today, err = e.todayIn(next); err != nil {
+			return nil, err
+		}
 		e.log("time_zone_set", typeHouseholdSettings, "", next.TimeZone)
 	}
 	if !reflect.DeepEqual(next.StartFrom, before.StartFrom) || next.StartSkips != before.StartSkips {

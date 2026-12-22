@@ -50,7 +50,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
   const isFormerOwner = fields.ownerId && !people.some((p) => p.userId === fields.ownerId);
 
   function submit() {
-    const read = readAccount(fields, today);
+    const read = readAccount(fields, today, account);
     if ("problems" in read) {
       setProblems(read.problems);
       focusFirstError();

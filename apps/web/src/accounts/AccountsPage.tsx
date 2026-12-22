@@ -61,13 +61,16 @@ export function AccountsPage() {
         .includes(text),
   );
   const balanceOf = (a: Account) => balances?.get(a.id);
-  const total = (list: Account[], sign: (a: Account) => 1 | -1 = () => 1) =>
-    balances
-      ? sumText(
-          list.map((a) => ({ cents: sign(a) * (balanceOf(a) ?? 0), currency: a.currency })),
-          home,
-        )
-      : "…";
+  // Unknown until every balance in it is.
+  function total(list: Account[], sign: (a: Account) => 1 | -1 = () => 1): string {
+    const amounts = [];
+    for (const a of list) {
+      const cents = balanceOf(a);
+      if (cents === undefined) return "…";
+      amounts.push({ cents: sign(a) * cents, currency: a.currency });
+    }
+    return sumText(amounts, home);
+  }
   const inOrder = (a: Account, b: Account) =>
     Number(Boolean(a.disabledOn)) - Number(Boolean(b.disabledOn)) ||
     Number(a.currency !== home) - Number(b.currency !== home) ||

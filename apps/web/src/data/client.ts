@@ -109,6 +109,8 @@ export class HouseholdClient {
     return () => this.stop();
   });
 
+  // For caching answers: reportsVersion starts over with each client.
+  readonly id = uuidv7();
   readonly #options: Options;
   #socket: WebSocket | null = null;
   #stopped = true;

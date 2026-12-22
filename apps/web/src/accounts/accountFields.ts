@@ -46,6 +46,8 @@ function parsePercent(text: string): number | null {
 export function readAccount(
   fields: AccountFields,
   today: string,
+  // The account as it was when the form opened. Null for a new one.
+  opened: Account | null,
 ): { values: Omit<Account, "id" | "disabledOn"> } | { problems: AccountProblems } {
   const problems: AccountProblems = {};
   const group = groupOf(fields);
@@ -54,7 +56,10 @@ export function readAccount(
   if (!name) problems.name = "Give this account a name.";
   if (last4 && !/^\d{4}$/.test(last4)) problems.last4 = "Enter exactly 4 digits.";
   if (!fields.startOn) problems.startOn = "Pick a date.";
-  else if (fields.startOn > today) problems.startOn = "The date can’t be in the future.";
+  else if (fields.startOn > today && fields.startOn !== opened?.startOn) {
+    // Moving the household to another time zone can put today before a date that was fine.
+    problems.startOn = "The date can’t be in the future.";
+  }
 
   const startBalance = parseMoney(fields.startBalance)?.cents;
   if (startBalance === undefined) {

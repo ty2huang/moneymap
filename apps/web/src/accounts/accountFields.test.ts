@@ -7,6 +7,7 @@ const read = (patch: Partial<AccountFields>) =>
   readAccount(
     { ...fieldsOf(null, "CAD", TODAY), name: "Card", startBalance: "10", ...patch },
     TODAY,
+    null,
   );
 
 describe("an account’s form", () => {
@@ -35,7 +36,16 @@ describe("an account’s form", () => {
       interestRate: 4890,
     };
     const { id, disabledOn, ...values } = account;
-    expect(readAccount(fieldsOf(account, "CAD", TODAY), TODAY)).toEqual({ values });
+    expect(readAccount(fieldsOf(account, "CAD", TODAY), TODAY, account)).toEqual({ values });
+  });
+
+  test("keeps a start date that a new time zone put in the future", () => {
+    const { values } = read({}) as { values: Omit<Account, "id" | "disabledOn"> };
+    const opened = { ...values, id: "a", disabledOn: null, startOn: "2026-12-23" };
+    const fields = fieldsOf(opened, "CAD", TODAY);
+    expect(readAccount(fields, TODAY, opened)).toHaveProperty("values");
+    const moved = { ...fields, startOn: "2026-12-24" };
+    expect(readAccount(moved, TODAY, opened)).toHaveProperty("problems.startOn");
   });
 
   test("leaves out what doesn’t apply to the type", () => {

@@ -91,7 +91,7 @@ function Details({ account: a, balance }: { account: Account; balance: number })
   if (!isOwed(groupOf(a))) return null;
   const repaid = a.startBalance - balance;
   const details = [
-    a.interestRate ? `${percentText(a.interestRate)}%` : "",
+    a.interestRate !== null ? `${percentText(a.interestRate)}%` : "",
     repaid > 0 ? `${money(repaid, a.currency, { whole: true })} paid down` : "",
   ].filter(Boolean);
   return details.length ? <div className="acct-sub acct-loan">{details.join(" · ")}</div> : null;

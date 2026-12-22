@@ -80,7 +80,7 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 	if _, err := tx.ExecContext(ctx, "SAVEPOINT changes"); err != nil {
 		return nil, err
 	}
-	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, today: today}
+	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, today: today, todayIn: s.today}
 	response := &homev1.CommitResponse{}
 	failed := false
 	for _, change := range req.GetChanges() {
@@ -196,6 +196,7 @@ type edit struct {
 	seq     int64
 	userID  string
 	today   string
+	todayIn func(db.Household) (string, error)
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
 	size    int // bytes of changes

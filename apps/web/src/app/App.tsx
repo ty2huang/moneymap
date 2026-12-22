@@ -40,8 +40,12 @@ const transactions = createRoute({
   // The account to show first. The filter can be changed on the page.
   validateSearch: ({ account }: Record<string, unknown>): { account?: string } =>
     typeof account === "string" ? { account } : {},
-  component: () => <TransactionsPage accountId={transactions.useSearch().account} />,
+  component: FilteredTransactions,
 });
+function FilteredTransactions() {
+  const { account } = transactions.useSearch();
+  return <TransactionsPage key={account ?? ""} accountId={account} />;
+}
 const accounts = createRoute({
   getParentRoute: () => root,
   path: "/accounts",

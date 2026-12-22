@@ -75,17 +75,17 @@ export function CategoriesPage() {
 
   function saveOrder(move: Move | null) {
     close();
-    const edits = orderEdits(book, records.category, move);
-    if (!edits.length) return;
-    const item = move && book.get(move.id);
-    if (item) announce(`Moved ${item.name}`);
     // Everyone sees the custom order, except those who chose another sort.
     const own = records.memberSettings.get(me.userId)?.categorySort;
     const isSwitching = own === "default" || own === "name";
-    void save(
-      isSwitching ? [...edits, chooseSort("custom")] : edits,
-      sort !== "custom" && "Saved as your household’s custom order",
-    );
+    const edits = [
+      ...orderEdits(book, records.category, move),
+      ...(isSwitching ? [chooseSort("custom")] : []),
+    ];
+    if (!edits.length) return;
+    const item = move && book.get(move.id);
+    if (item) announce(`Moved ${item.name}`);
+    void save(edits, sort !== "custom" && "Saved as your household’s custom order");
   }
   // Asks before the order on screen replaces a different custom order.
   function wantOrder(move: Move | null) {

@@ -6,11 +6,11 @@ import { msUntilTomorrow, todayISO } from "../lib/dates";
 const CLOCK_DIFFERENCE_MS = 10_000;
 
 export function useBalances(): ReadonlyMap<string, number> | undefined {
-  const { client, me } = useHousehold();
+  const { client } = useHousehold();
   const version = useHouseholdState((s) => s.reportsVersion);
   const isLive = useHouseholdState((s) => s.status === "live");
   const { data } = useQuery({
-    queryKey: ["balances", me.userId, version, todayISO()],
+    queryKey: ["balances", client.id, version, todayISO()],
     queryFn: () => client.getBalances(),
     enabled: isLive,
     placeholderData: keepPreviousData,
