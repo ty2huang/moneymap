@@ -15,6 +15,9 @@ import (
 func testAccount(t *testing.T) *windows.SID {
 	t.Helper()
 	if !windows.GetCurrentProcessToken().IsElevated() {
+		if os.Getenv("CI") != "" {
+			t.Fatal("needs administrator rights, which GitHub's Windows computers should have")
+		}
 		t.Skip("needs administrator rights")
 	}
 	sid, err := windows.CreateWellKnownSid(windows.WinLocalServiceSid)

@@ -32,7 +32,7 @@ type Options struct {
 	Handler http.Handler
 	// OnAddress is called with the tunnel's address, such as "https://home.example.com", when it's first connected and
 	// each time the address changes. A new quick tunnel's name can take some seconds more to work. It's called from
-	// another goroutine, and the tunnel isn't watched until it returns.
+	// another goroutine, and the tunnel isn't watched until it returns. It can be nil.
 	OnAddress func(url string)
 }
 
@@ -80,6 +80,9 @@ func newTunnel(o Options, r release, t timing) (*Tunnel, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
+	}
+	if o.OnAddress == nil {
+		o.OnAddress = func(string) {}
 	}
 	stopped := make(chan struct{})
 	close(stopped)
