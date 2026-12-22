@@ -6,7 +6,7 @@ It isn't ready for real records yet. There's no sign-in: in local mode, anyone w
 
 ## Run it
 
-`pnpm dev` starts it with made-up records, on this computer only. To choose the options yourself, run this in `apps/server`:
+`pnpm dev` starts it with made-up records on port 47822, on this computer only. To choose the options yourself, run this in `apps/server`:
 
 ```
 go run ./cmd/moneymap-server -local -sample
