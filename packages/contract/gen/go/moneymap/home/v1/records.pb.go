@@ -4,8 +4,7 @@
 // 	protoc        (unknown)
 // source: moneymap/home/v1/records.proto
 
-// Money is whole cents (_cents). Shares and share prices are hundred-millionths (_e8).
-// Dates are "YYYY-MM-DD" in the household's time zone. Instants are google.protobuf.Timestamp.
+// Shares and share prices are hundred-millionths (_e8).
 // An `optional` field that is missing is blank: not filled in yet, or not applicable.
 
 package homev1
@@ -536,8 +535,7 @@ func (Plan) EnumDescriptor() ([]byte, []int) {
 type Record struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUIDv7, made by the app that creates the record.
-	Id string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// The change number that last touched it. Set by the server.
+	Id      string `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Version uint64 `protobuf:"varint,2,opt,name=version,proto3" json:"version,omitempty"`
 	// Types that are valid to be assigned to Kind:
 	//
@@ -777,14 +775,12 @@ func (*Record_AssetValue) isRecord_Kind() {}
 
 func (*Record_RoomEntry) isRecord_Kind() {}
 
-// Shared by everyone. Its id is always "household".
 type HouseholdSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fixed when the household is created.
 	Currency Currency `protobuf:"varint,1,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
-	// IANA name, such as "America/Toronto". Decides what "today" is.
-	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
-	// "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
+	TimeZone string   `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	// Missing means all dates.
 	StartFrom *string `protobuf:"bytes,3,opt,name=start_from,json=startFrom,proto3,oneof" json:"start_from,omitempty"`
 	// Pages that open with all dates anyway.
 	StartSkips    []Page `protobuf:"varint,4,rep,packed,name=start_skips,json=startSkips,proto3,enum=moneymap.home.v1.Page" json:"start_skips,omitempty"`
@@ -850,7 +846,6 @@ func (x *HouseholdSettings) GetStartSkips() []Page {
 	return nil
 }
 
-// One member's own choices. Its id is their user id, and only they receive it.
 type MemberSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Missing until they choose: the custom order if there is one, otherwise the default.
@@ -911,8 +906,7 @@ type Account struct {
 	// Can't change once created.
 	Currency    Currency `protobuf:"varint,3,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
 	Institution string   `protobuf:"bytes,4,opt,name=institution,proto3" json:"institution,omitempty"`
-	// Four digits, or empty.
-	Last4 string `protobuf:"bytes,5,opt,name=last4,proto3" json:"last4,omitempty"`
+	Last4       string   `protobuf:"bytes,5,opt,name=last4,proto3" json:"last4,omitempty"`
 	// Missing means joint.
 	OwnerUserId *string `protobuf:"bytes,6,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
 	StartOn     string  `protobuf:"bytes,7,opt,name=start_on,json=startOn,proto3" json:"start_on,omitempty"`
@@ -1036,11 +1030,10 @@ func (x *Account) GetDisabledOn() string {
 }
 
 type Category struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Type  Flow                   `protobuf:"varint,1,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
-	// Set on a subcategory.
-	ParentId *string `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
-	Name     string  `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Type     Flow                   `protobuf:"varint,1,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
+	ParentId *string                `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	Name     string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Categories only. A subcategory shows its category's.
 	Icon string `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
 	// Can be hidden and moved, but not renamed or removed.
@@ -1140,17 +1133,15 @@ func (x *Category) GetHidden() bool {
 }
 
 type Transaction struct {
-	state      protoimpl.MessageState `protogen:"open.v1"`
-	HappenedOn string                 `protobuf:"bytes,1,opt,name=happened_on,json=happenedOn,proto3" json:"happened_on,omitempty"`
-	Type       Flow                   `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
-	AccountId  string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// In the account's currency, and never negative: type says which way it went.
-	AmountCents *int64 `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3,oneof" json:"amount_cents,omitempty"`
-	Payee       string `protobuf:"bytes,5,opt,name=payee,proto3" json:"payee,omitempty"`
-	// The subcategory if one is chosen, otherwise the category.
-	CategoryId        *string `protobuf:"bytes,6,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
-	Description       string  `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
-	ReimbursableCents int64   `protobuf:"varint,8,opt,name=reimbursable_cents,json=reimbursableCents,proto3" json:"reimbursable_cents,omitempty"`
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	HappenedOn        string                 `protobuf:"bytes,1,opt,name=happened_on,json=happenedOn,proto3" json:"happened_on,omitempty"`
+	Type              Flow                   `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
+	AccountId         string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	AmountCents       *int64                 `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3,oneof" json:"amount_cents,omitempty"`
+	Payee             string                 `protobuf:"bytes,5,opt,name=payee,proto3" json:"payee,omitempty"`
+	CategoryId        *string                `protobuf:"bytes,6,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
+	Description       string                 `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	ReimbursableCents int64                  `protobuf:"varint,8,opt,name=reimbursable_cents,json=reimbursableCents,proto3" json:"reimbursable_cents,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1241,7 +1232,6 @@ func (x *Transaction) GetReimbursableCents() int64 {
 	return 0
 }
 
-// The expense and the deposit are in the same currency.
 type Reimbursement struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ExpenseId     string                 `protobuf:"bytes,1,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`
@@ -1303,12 +1293,11 @@ func (x *Reimbursement) GetAmountCents() int64 {
 }
 
 type Transfer struct {
-	state  protoimpl.MessageState `protogen:"open.v1"`
-	SentOn string                 `protobuf:"bytes,1,opt,name=sent_on,json=sentOn,proto3" json:"sent_on,omitempty"`
-	// The same day or later.
-	ReceivedOn    string  `protobuf:"bytes,2,opt,name=received_on,json=receivedOn,proto3" json:"received_on,omitempty"`
-	FromAccountId *string `protobuf:"bytes,3,opt,name=from_account_id,json=fromAccountId,proto3,oneof" json:"from_account_id,omitempty"`
-	ToAccountId   *string `protobuf:"bytes,4,opt,name=to_account_id,json=toAccountId,proto3,oneof" json:"to_account_id,omitempty"`
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	SentOn        string                 `protobuf:"bytes,1,opt,name=sent_on,json=sentOn,proto3" json:"sent_on,omitempty"`
+	ReceivedOn    string                 `protobuf:"bytes,2,opt,name=received_on,json=receivedOn,proto3" json:"received_on,omitempty"`
+	FromAccountId *string                `protobuf:"bytes,3,opt,name=from_account_id,json=fromAccountId,proto3,oneof" json:"from_account_id,omitempty"`
+	ToAccountId   *string                `protobuf:"bytes,4,opt,name=to_account_id,json=toAccountId,proto3,oneof" json:"to_account_id,omitempty"`
 	// In the from account's currency.
 	SentCents *int64 `protobuf:"varint,5,opt,name=sent_cents,json=sentCents,proto3,oneof" json:"sent_cents,omitempty"`
 	// In the to account's currency. Missing means the same as what was sent or, between two currencies, not known,
@@ -1408,7 +1397,6 @@ type Trade struct {
 	Symbol string `protobuf:"bytes,4,opt,name=symbol,proto3" json:"symbol,omitempty"`
 	// Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
 	Exchange string `protobuf:"bytes,5,opt,name=exchange,proto3" json:"exchange,omitempty"`
-	// Never negative: side says which way.
 	SharesE8 *int64 `protobuf:"varint,6,opt,name=shares_e8,json=sharesE8,proto3,oneof" json:"shares_e8,omitempty"`
 	// Per share, in the account's currency.
 	PriceE8       *int64 `protobuf:"varint,7,opt,name=price_e8,json=priceE8,proto3,oneof" json:"price_e8,omitempty"`
@@ -1522,12 +1510,11 @@ type Asset struct {
 	PurchasePriceCents *int64  `protobuf:"varint,5,opt,name=purchase_price_cents,json=purchasePriceCents,proto3,oneof" json:"purchase_price_cents,omitempty"`
 	// The mortgage or loan on it.
 	LinkedAccountId *string `protobuf:"bytes,6,opt,name=linked_account_id,json=linkedAccountId,proto3,oneof" json:"linked_account_id,omitempty"`
-	// Both are set once it's sold.
-	SoldOn         *string `protobuf:"bytes,7,opt,name=sold_on,json=soldOn,proto3,oneof" json:"sold_on,omitempty"`
-	SoldPriceCents *int64  `protobuf:"varint,8,opt,name=sold_price_cents,json=soldPriceCents,proto3,oneof" json:"sold_price_cents,omitempty"`
-	Notes          string  `protobuf:"bytes,9,opt,name=notes,proto3" json:"notes,omitempty"`
-	unknownFields  protoimpl.UnknownFields
-	sizeCache      protoimpl.SizeCache
+	SoldOn          *string `protobuf:"bytes,7,opt,name=sold_on,json=soldOn,proto3,oneof" json:"sold_on,omitempty"`
+	SoldPriceCents  *int64  `protobuf:"varint,8,opt,name=sold_price_cents,json=soldPriceCents,proto3,oneof" json:"sold_price_cents,omitempty"`
+	Notes           string  `protobuf:"bytes,9,opt,name=notes,proto3" json:"notes,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
 }
 
 func (x *Asset) Reset() {
@@ -1694,13 +1681,12 @@ func (x *AssetValue) GetMethod() ValuationMethod {
 
 // The contribution room someone had at the start of a day, in CAD.
 type RoomEntry struct {
-	state       protoimpl.MessageState `protogen:"open.v1"`
-	Plan        Plan                   `protobuf:"varint,1,opt,name=plan,proto3,enum=moneymap.home.v1.Plan" json:"plan,omitempty"`
-	UserId      string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	AsOf        string                 `protobuf:"bytes,3,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
-	AmountCents int64                  `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
-	// FHSA only: what was left of the lifetime limit.
-	LifetimeLeftCents *int64 `protobuf:"varint,5,opt,name=lifetime_left_cents,json=lifetimeLeftCents,proto3,oneof" json:"lifetime_left_cents,omitempty"`
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	Plan              Plan                   `protobuf:"varint,1,opt,name=plan,proto3,enum=moneymap.home.v1.Plan" json:"plan,omitempty"`
+	UserId            string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	AsOf              string                 `protobuf:"bytes,3,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
+	AmountCents       int64                  `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
+	LifetimeLeftCents *int64                 `protobuf:"varint,5,opt,name=lifetime_left_cents,json=lifetimeLeftCents,proto3,oneof" json:"lifetime_left_cents,omitempty"`
 	// Set by the server.
 	EnteredByUserId string                 `protobuf:"bytes,6,opt,name=entered_by_user_id,json=enteredByUserId,proto3" json:"entered_by_user_id,omitempty"`
 	EnteredAt       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=entered_at,json=enteredAt,proto3" json:"entered_at,omitempty"`

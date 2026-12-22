@@ -2,8 +2,7 @@
 // @generated from file moneymap/home/v1/records.proto (package moneymap.home.v1, syntax proto3)
 /* eslint-disable */
 
-// Money is whole cents (_cents). Shares and share prices are hundred-millionths (_e8).
-// Dates are "YYYY-MM-DD" in the household's time zone. Instants are google.protobuf.Timestamp.
+// Shares and share prices are hundred-millionths (_e8).
 // An `optional` field that is missing is blank: not filled in yet, or not applicable.
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
@@ -30,8 +29,6 @@ export type Record = Message<"moneymap.home.v1.Record"> & {
   id: string;
 
   /**
-   * The change number that last touched it. Set by the server.
-   *
    * @generated from field: uint64 version = 2;
    */
   version: bigint;
@@ -116,8 +113,6 @@ export const RecordSchema: GenMessage<Record> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 0);
 
 /**
- * Shared by everyone. Its id is always "household".
- *
  * @generated from message moneymap.home.v1.HouseholdSettings
  */
 export type HouseholdSettings = Message<"moneymap.home.v1.HouseholdSettings"> & {
@@ -129,14 +124,12 @@ export type HouseholdSettings = Message<"moneymap.home.v1.HouseholdSettings"> & 
   currency: Currency;
 
   /**
-   * IANA name, such as "America/Toronto". Decides what "today" is.
-   *
    * @generated from field: string time_zone = 2;
    */
   timeZone: string;
 
   /**
-   * "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
+   * Missing means all dates.
    *
    * @generated from field: optional string start_from = 3;
    */
@@ -158,8 +151,6 @@ export const HouseholdSettingsSchema: GenMessage<HouseholdSettings> = /*@__PURE_
   messageDesc(file_moneymap_home_v1_records, 1);
 
 /**
- * One member's own choices. Its id is their user id, and only they receive it.
- *
  * @generated from message moneymap.home.v1.MemberSettings
  */
 export type MemberSettings = Message<"moneymap.home.v1.MemberSettings"> & {
@@ -210,8 +201,6 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   institution: string;
 
   /**
-   * Four digits, or empty.
-   *
    * @generated from field: string last4 = 5;
    */
   last4: string;
@@ -274,8 +263,6 @@ export type Category = Message<"moneymap.home.v1.Category"> & {
   type: Flow;
 
   /**
-   * Set on a subcategory.
-   *
    * @generated from field: optional string parent_id = 2;
    */
   parentId?: string | undefined;
@@ -344,8 +331,6 @@ export type Transaction = Message<"moneymap.home.v1.Transaction"> & {
   accountId: string;
 
   /**
-   * In the account's currency, and never negative: type says which way it went.
-   *
    * @generated from field: optional int64 amount_cents = 4;
    */
   amountCents?: bigint | undefined;
@@ -356,8 +341,6 @@ export type Transaction = Message<"moneymap.home.v1.Transaction"> & {
   payee: string;
 
   /**
-   * The subcategory if one is chosen, otherwise the category.
-   *
    * @generated from field: optional string category_id = 6;
    */
   categoryId?: string | undefined;
@@ -381,8 +364,6 @@ export const TransactionSchema: GenMessage<Transaction> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 5);
 
 /**
- * The expense and the deposit are in the same currency.
- *
  * @generated from message moneymap.home.v1.Reimbursement
  */
 export type Reimbursement = Message<"moneymap.home.v1.Reimbursement"> & {
@@ -419,8 +400,6 @@ export type Transfer = Message<"moneymap.home.v1.Transfer"> & {
   sentOn: string;
 
   /**
-   * The same day or later.
-   *
    * @generated from field: string received_on = 2;
    */
   receivedOn: string;
@@ -499,8 +478,6 @@ export type Trade = Message<"moneymap.home.v1.Trade"> & {
   exchange: string;
 
   /**
-   * Never negative: side says which way.
-   *
    * @generated from field: optional int64 shares_e8 = 6;
    */
   sharesE8?: bigint | undefined;
@@ -571,8 +548,6 @@ export type Asset = Message<"moneymap.home.v1.Asset"> & {
   linkedAccountId?: string | undefined;
 
   /**
-   * Both are set once it's sold.
-   *
    * @generated from field: optional string sold_on = 7;
    */
   soldOn?: string | undefined;
@@ -656,8 +631,6 @@ export type RoomEntry = Message<"moneymap.home.v1.RoomEntry"> & {
   amountCents: bigint;
 
   /**
-   * FHSA only: what was left of the lifetime limit.
-   *
    * @generated from field: optional int64 lifetime_left_cents = 5;
    */
   lifetimeLeftCents?: bigint | undefined;

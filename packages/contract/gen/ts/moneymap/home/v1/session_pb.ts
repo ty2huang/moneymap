@@ -2,16 +2,7 @@
 // @generated from file moneymap/home/v1/session.proto (package moneymap.home.v1, syntax proto3)
 /* eslint-disable */
 
-// The conversation between an app and a household's server, over one encrypted WebSocket.
-// Each WebSocket message holds one ClientMessage or ServerMessage.
-//
-//   app    -> Hello
-//   server -> Welcome, or Refused
-//   app    -> LoadRequest          server -> LoadPage, LoadPage, ... (done)
-//   then, in any order and overlapping:
-//   app    -> CommitRequest        server -> CommitResponse
-//   app    -> a report request     server -> its response
-//   server -> ChangeSet            whenever anyone saves, including this app
+// Runs over one encrypted WebSocket.
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
@@ -34,8 +25,6 @@ export const file_moneymap_home_v1_session: GenFile = /*@__PURE__*/
  */
 export type ClientMessage = Message<"moneymap.home.v1.ClientMessage"> & {
   /**
-   * Made by the app, from 1. The answer carries the same number.
-   *
    * @generated from field: uint32 request_id = 1;
    */
   requestId: number;
@@ -45,15 +34,13 @@ export type ClientMessage = Message<"moneymap.home.v1.ClientMessage"> & {
    */
   message: {
     /**
-     * Always first.
-     *
      * @generated from field: moneymap.home.v1.Hello hello = 10;
      */
     value: Hello;
     case: "hello";
   } | {
     /**
-     * A new access token, before the old one expires. Answered with Welcome.
+     * Before the old token expires.
      *
      * @generated from field: moneymap.home.v1.RenewToken renew_token = 11;
      */
@@ -73,8 +60,6 @@ export type ClientMessage = Message<"moneymap.home.v1.ClientMessage"> & {
     case: "commit";
   } | {
     /**
-     * Which cells this person has selected. Not answered or stored.
-     *
      * @generated from field: moneymap.home.v1.Presence presence = 14;
      */
     value: Presence;
@@ -160,8 +145,6 @@ export const ClientMessageSchema: GenMessage<ClientMessage> = /*@__PURE__*/
  */
 export type ServerMessage = Message<"moneymap.home.v1.ServerMessage"> & {
   /**
-   * 0 on messages nobody asked for: ChangeSet, PresenceUpdate and ReportsChanged.
-   *
    * @generated from field: uint32 request_id = 1;
    */
   requestId: number;
@@ -213,8 +196,6 @@ export type ServerMessage = Message<"moneymap.home.v1.ServerMessage"> & {
     case: "reportsChanged";
   } | {
     /**
-     * The request failed as a whole. Problems with single changes are in CommitResponse.
-     *
      * @generated from field: moneymap.home.v1.Error error = 17;
      */
     value: Error;
@@ -309,8 +290,6 @@ export type Hello = Message<"moneymap.home.v1.Hello"> & {
   appVersion: string;
 
   /**
-   * The newest version of this contract the app knows.
-   *
    * @generated from field: uint32 protocol = 3;
    */
   protocol: number;
@@ -360,22 +339,18 @@ export type Welcome = Message<"moneymap.home.v1.Welcome"> & {
   role: Role;
 
   /**
-   * Changes when records are restored from a backup. The app then loads everything again.
+   * Changes when records are restored from a backup.
    *
    * @generated from field: string epoch = 4;
    */
   epoch: string;
 
   /**
-   * The latest change number.
-   *
    * @generated from field: uint64 seq = 5;
    */
   seq: bigint;
 
   /**
-   * Today in the household's time zone.
-   *
    * @generated from field: string today = 6;
    */
   today: string;
@@ -462,8 +437,6 @@ export const Refused_ReasonSchema: GenEnum<Refused_Reason> = /*@__PURE__*/
  */
 export type LoadRequest = Message<"moneymap.home.v1.LoadRequest"> & {
   /**
-   * What the app has already, after a dropped connection. The server sends the changes since, or everything if it can't.
-   *
    * @generated from field: uint64 since_seq = 1;
    */
   sinceSeq: bigint;
@@ -486,8 +459,6 @@ export const LoadRequestSchema: GenMessage<LoadRequest> = /*@__PURE__*/
  */
 export type LoadPage = Message<"moneymap.home.v1.LoadPage"> & {
   /**
-   * True on the first page of a full load: drop what's in memory.
-   *
    * @generated from field: bool replaces_all = 1;
    */
   replacesAll: boolean;
@@ -498,15 +469,11 @@ export type LoadPage = Message<"moneymap.home.v1.LoadPage"> & {
   records: Record[];
 
   /**
-   * Only when catching up.
-   *
    * @generated from field: repeated moneymap.home.v1.ChangeSet change_sets = 3;
    */
   changeSets: ChangeSet[];
 
   /**
-   * True on the last page. Live updates after this follow on from seq.
-   *
    * @generated from field: bool done = 4;
    */
   done: boolean;
@@ -525,7 +492,6 @@ export const LoadPageSchema: GenMessage<LoadPage> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_session, 7);
 
 /**
- * Everything one commit changed, including what followed from it, such as the links of a deleted transaction.
  * Apps apply them in order of seq. A gap means one was missed: load again from the last one.
  *
  * @generated from message moneymap.home.v1.ChangeSet
@@ -574,8 +540,6 @@ export type RecordChange = Message<"moneymap.home.v1.RecordChange"> & {
   operation: Operation;
 
   /**
-   * The whole record as it is now, or as it was before a delete.
-   *
    * @generated from field: moneymap.home.v1.Record record = 2;
    */
   record?: Record | undefined;
@@ -590,14 +554,11 @@ export const RecordChangeSchema: GenMessage<RecordChange> = /*@__PURE__*/
 
 /**
  * One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
- * Changes that break a rule are left out, and the rest are saved together.
  *
  * @generated from message moneymap.home.v1.CommitRequest
  */
 export type CommitRequest = Message<"moneymap.home.v1.CommitRequest"> & {
   /**
-   * UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.
-   *
    * @generated from field: string commit_id = 1;
    */
   commitId: string;
@@ -608,8 +569,6 @@ export type CommitRequest = Message<"moneymap.home.v1.CommitRequest"> & {
   changes: Change[];
 
   /**
-   * Save nothing unless every change can be saved.
-   *
    * @generated from field: bool all_or_nothing = 3;
    */
   allOrNothing: boolean;
@@ -632,23 +591,17 @@ export type Change = Message<"moneymap.home.v1.Change"> & {
   operation: Operation;
 
   /**
-   * For an update, only the fields named are read. For a delete, only the id and the kind.
-   *
    * @generated from field: moneymap.home.v1.Record record = 2;
    */
   record?: Record | undefined;
 
   /**
-   * The fields of the record's kind to change, such as "amount_cents". Updates only.
-   * One that is named here but missing from the record becomes blank.
-   *
    * @generated from field: google.protobuf.FieldMask fields = 3;
    */
   fields?: FieldMask | undefined;
 
   /**
-   * Set when undoing: what the app thinks those fields hold now. If someone has changed one since, this change is
-   * refused with CODE_CHANGED_SINCE instead of overwriting their edit. Without it, the last save wins.
+   * Set when undoing: what the app thinks those fields hold now.
    *
    * @generated from field: moneymap.home.v1.Record expected = 4;
    */
@@ -667,15 +620,11 @@ export const ChangeSchema: GenMessage<Change> = /*@__PURE__*/
  */
 export type CommitResponse = Message<"moneymap.home.v1.CommitResponse"> & {
   /**
-   * One for each change, in the same order.
-   *
    * @generated from field: repeated moneymap.home.v1.ChangeResult results = 1;
    */
   results: ChangeResult[];
 
   /**
-   * Missing if nothing was saved. Other apps get the same thing as a live update.
-   *
    * @generated from field: moneymap.home.v1.ChangeSet change_set = 2;
    */
   changeSet?: ChangeSet | undefined;
@@ -698,7 +647,7 @@ export type ChangeResult = Message<"moneymap.home.v1.ChangeResult"> & {
   saved: boolean;
 
   /**
-   * Why it wasn't saved. Or, if it was, what was left out: a pasted transfer with a bad received date keeps the rest.
+   * If it was saved, what was left out: a pasted transfer with a bad received date keeps the rest.
    *
    * @generated from field: repeated moneymap.home.v1.Error errors = 2;
    */
@@ -722,15 +671,11 @@ export type Error = Message<"moneymap.home.v1.Error"> & {
   code: Error_Code;
 
   /**
-   * The field it's about, such as "amount_cents".
-   *
    * @generated from field: string field = 2;
    */
   field: string;
 
   /**
-   * Whatever the app's message needs: a limit in cents, or a record's id.
-   *
    * @generated from field: optional int64 limit_cents = 3;
    */
   limitCents?: bigint | undefined;
@@ -758,8 +703,6 @@ export enum Error_Code {
   UNSPECIFIED = 0,
 
   /**
-   * Couldn't be read, or out of range.
-   *
    * @generated from enum value: CODE_INVALID = 1;
    */
   INVALID = 1,
@@ -792,7 +735,7 @@ export enum Error_Code {
   CHANGED_SINCE = 6,
 
   /**
-   * Built-in categories, or a field set by the server.
+   * Such as a built-in category.
    *
    * @generated from enum value: CODE_READ_ONLY = 7;
    */
@@ -806,22 +749,16 @@ export enum Error_Code {
   ACCOUNT_ACTIVE = 8,
 
   /**
-   * More than was spent or received.
-   *
    * @generated from enum value: CODE_REIMBURSABLE_TOO_HIGH = 20;
    */
   REIMBURSABLE_TOO_HIGH = 20,
 
   /**
-   * limit_cents of it is linked. Unlink that first.
-   *
    * @generated from enum value: CODE_ALREADY_LINKED = 21;
    */
   ALREADY_LINKED = 21,
 
   /**
-   * Only limit_cents is available on related_id.
-   *
    * @generated from enum value: CODE_LINK_TOO_HIGH = 22;
    */
   LINK_TOO_HIGH = 22,
@@ -852,8 +789,6 @@ export enum Error_Code {
   NOT_INVESTMENT_ACCOUNT = 40,
 
   /**
-   * The server had a problem. Nothing was saved.
-   *
    * @generated from enum value: CODE_INTERNAL = 99;
    */
   INTERNAL = 99,
@@ -1013,8 +948,6 @@ export type BackupSchedule = Message<"moneymap.home.v1.BackupSchedule"> & {
   weekday: number;
 
   /**
-   * 0 to 23.
-   *
    * @generated from field: uint32 hour = 3;
    */
   hour: number;

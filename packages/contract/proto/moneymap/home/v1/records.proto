@@ -1,7 +1,6 @@
 syntax = "proto3";
 
-// Money is whole cents (_cents). Shares and share prices are hundred-millionths (_e8).
-// Dates are "YYYY-MM-DD" in the household's time zone. Instants are google.protobuf.Timestamp.
+// Shares and share prices are hundred-millionths (_e8).
 // An `optional` field that is missing is blank: not filled in yet, or not applicable.
 package moneymap.home.v1;
 
@@ -12,7 +11,6 @@ option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/money
 message Record {
   // UUIDv7, made by the app that creates the record.
   string id = 1;
-  // The change number that last touched it. Set by the server.
   uint64 version = 2;
 
   oneof kind {
@@ -36,13 +34,11 @@ enum Currency {
   CURRENCY_USD = 2;
 }
 
-// Shared by everyone. Its id is always "household".
 message HouseholdSettings {
   // Fixed when the household is created.
   Currency currency = 1;
-  // IANA name, such as "America/Toronto". Decides what "today" is.
   string time_zone = 2;
-  // "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
+  // Missing means all dates.
   optional string start_from = 3;
   // Pages that open with all dates anyway.
   repeated Page start_skips = 4;
@@ -57,7 +53,6 @@ enum Page {
   PAGE_NET_WORTH = 5;
 }
 
-// One member's own choices. Its id is their user id, and only they receive it.
 message MemberSettings {
   // Missing until they choose: the custom order if there is one, otherwise the default.
   CategorySort category_sort = 1;
@@ -77,7 +72,6 @@ message Account {
   // Can't change once created.
   Currency currency = 3;
   string institution = 4;
-  // Four digits, or empty.
   string last4 = 5;
   // Missing means joint.
   optional string owner_user_id = 6;
@@ -117,7 +111,6 @@ enum Flow {
 
 message Category {
   Flow type = 1;
-  // Set on a subcategory.
   optional string parent_id = 2;
   string name = 3;
   // Categories only. A subcategory shows its category's.
@@ -134,16 +127,13 @@ message Transaction {
   string happened_on = 1;
   Flow type = 2;
   string account_id = 3;
-  // In the account's currency, and never negative: type says which way it went.
   optional int64 amount_cents = 4;
   string payee = 5;
-  // The subcategory if one is chosen, otherwise the category.
   optional string category_id = 6;
   string description = 7;
   int64 reimbursable_cents = 8;
 }
 
-// The expense and the deposit are in the same currency.
 message Reimbursement {
   string expense_id = 1;
   string deposit_id = 2;
@@ -152,7 +142,6 @@ message Reimbursement {
 
 message Transfer {
   string sent_on = 1;
-  // The same day or later.
   string received_on = 2;
   optional string from_account_id = 3;
   optional string to_account_id = 4;
@@ -173,7 +162,6 @@ message Trade {
   string symbol = 4;
   // Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
   string exchange = 5;
-  // Never negative: side says which way.
   optional int64 shares_e8 = 6;
   // Per share, in the account's currency.
   optional int64 price_e8 = 7;
@@ -197,7 +185,6 @@ message Asset {
   optional int64 purchase_price_cents = 5;
   // The mortgage or loan on it.
   optional string linked_account_id = 6;
-  // Both are set once it's sold.
   optional string sold_on = 7;
   optional int64 sold_price_cents = 8;
   string notes = 9;
@@ -235,7 +222,6 @@ message RoomEntry {
   string user_id = 2;
   string as_of = 3;
   int64 amount_cents = 4;
-  // FHSA only: what was left of the lifetime limit.
   optional int64 lifetime_left_cents = 5;
   // Set by the server.
   string entered_by_user_id = 6;
