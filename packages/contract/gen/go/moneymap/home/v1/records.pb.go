@@ -1036,11 +1036,10 @@ func (x *Account) GetDisabledOn() string {
 }
 
 type Category struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Type  Flow                   `protobuf:"varint,1,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
-	// Set on a subcategory.
-	ParentId *string `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
-	Name     string  `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Type     Flow                   `protobuf:"varint,1,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
+	ParentId *string                `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	Name     string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Categories only. A subcategory shows its category's.
 	Icon string `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
 	// Can be hidden and moved, but not renamed or removed.

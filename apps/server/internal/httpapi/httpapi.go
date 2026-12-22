@@ -39,6 +39,7 @@ func New(options Options) http.Handler {
 	return checkHost(mux)
 }
 
+// health needs no sign-in, so it must never include anything about the household.
 func health(w http.ResponseWriter, _ *http.Request) {
 	body, err := protojson.Marshal(&homev1.ServerStatus{Version: Version})
 	if err != nil {

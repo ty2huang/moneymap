@@ -24,7 +24,6 @@ message ClientMessage {
   uint32 request_id = 1;
 
   oneof message {
-    // Always first.
     Hello hello = 10;
     // A new access token, before the old one expires. Answered with Welcome.
     RenewToken renew_token = 11;
@@ -173,7 +172,6 @@ message CommitRequest {
   // UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.
   string commit_id = 1;
   repeated Change changes = 2;
-  // Save nothing unless every change can be saved.
   bool all_or_nothing = 3;
 }
 
@@ -212,7 +210,6 @@ message Error {
 
   enum Code {
     CODE_UNSPECIFIED = 0;
-    // Couldn't be read, or out of range.
     CODE_INVALID = 1;
     CODE_REQUIRED = 2;
     CODE_NOT_FOUND = 3;
@@ -220,7 +217,7 @@ message Error {
     // The name is already used. related_id is the other category.
     CODE_DUPLICATE_NAME = 5;
     CODE_CHANGED_SINCE = 6;
-    // Built-in categories, or a field set by the server.
+    // Built-in categories, or a field that can't change.
     CODE_READ_ONLY = 7;
     // The account has to be disabled first.
     CODE_ACCOUNT_ACTIVE = 8;
