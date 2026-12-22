@@ -63,7 +63,7 @@ export interface SheetState<R, P> extends Inputs<R, P>, Extras<R, P> {
   rows: R[];
 }
 
-const startsAtEnd = ({ sort }: View) => sort.key === "date" && sort.dir === "asc";
+export const startsAtEnd = ({ sort }: View) => sort.key === "date" && sort.dir === "asc";
 
 export class SheetModel<R extends SheetRow, P extends object> {
   readonly source: SheetSource<R, P>;

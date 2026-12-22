@@ -1,0 +1,185 @@
+import { beforeEach, describe, expect, test, vi } from "vitest";
+import { SheetModel, type SheetScreen } from "./SheetModel";
+import { rangeOf } from "./selection";
+import type { SheetRow, SheetSource } from "./types";
+
+interface Row extends SheetRow {
+  name: string;
+}
+type Patch = Partial<Row>;
+
+const row = (id: string, date: string, name = id): Row => ({ id, date, name });
+
+function makeSource(first: Row[]) {
+  let rows = first;
+  let listener = () => {};
+  const columns = [
+    {
+      key: "date",
+      label: "Date",
+      width: 100,
+      render: (x: Row) => x.date,
+      text: (x: Row) => x.date,
+      parse: (date: string) => ({ patch: { date } }),
+      clear: () => null,
+      sortBy: (x: Row) => x.date,
+    },
+    {
+      key: "name",
+      label: "Name",
+      width: 100,
+      render: (x: Row) => x.name,
+      text: (x: Row) => x.name,
+      parse: (name: string) => ({ patch: { name } }),
+      clear: () => ({ name: "" }),
+      filter: { text: (x: Row) => x.name },
+      sortBy: (x: Row) => x.name,
+    },
+  ];
+  const dataFrom = () => ({
+    columns,
+    rows,
+    canEdit: true,
+    startFrom: null,
+    accountIds: ["cash"],
+    makeBlank: (date: string): Row => ({ id: "new", date, name: "", isNew: true }),
+  });
+  let data = dataFrom();
+  const change = (next: Row[]) => {
+    rows = next;
+    data = dataFrom();
+    listener();
+  };
+  const source: SheetSource<Row, Patch> = {
+    noun: "thing",
+    accountColumn: "account",
+    read: () => data,
+    subscribe(onChange) {
+      listener = onChange;
+      return () => {
+        listener = () => {};
+      };
+    },
+    accountOf: () => "cash",
+    searchIn: (x) => [x.name],
+    copyOf: ({ date, name }) => ({ date, name }),
+    edit(changes) {
+      const added = changes.filter((x) => x.row.isNew).map((_, i) => `added${rows.length + i}`);
+      const ids = [...added];
+      const edited = new Map(
+        changes.map(({ row: from, patch }) => {
+          const id = from.isNew ? (ids.shift() ?? "") : from.id;
+          return [id, { ...from, ...patch, id, isNew: false }];
+        }),
+      );
+      const kept = rows.map((x) => edited.get(x.id) ?? x);
+      change([...kept, ...added.flatMap((id) => edited.get(id) ?? [])]);
+      return { added, errors: [] };
+    },
+    remove(removed) {
+      const gone = new Set(removed.map((x) => x.id));
+      change(rows.filter((x) => !gone.has(x.id)));
+    },
+    open: () => false,
+    undo: async () => {},
+    redo: async () => {},
+  };
+  return { source, change, rows: () => rows };
+}
+
+function openSheet(first: Row[]) {
+  const made = makeSource(first);
+  const model = new SheetModel(made.source);
+  const redraw = vi.fn((apply: () => void) => apply());
+  const screen: SheetScreen = { redraw, focus: vi.fn(), goTo: vi.fn(), jump: vi.fn() };
+  model.show(screen);
+  model.store.subscribe(() => {});
+  return { ...made, model, screen };
+}
+
+const idsIn = <P extends object>(model: SheetModel<Row, P>) => model.state.rows.map((x) => x.id);
+const ROWS = [row("b", "2026-01-02"), row("a", "2026-01-01"), row("c", "2026-01-03")];
+
+beforeEach(() => {
+  vi.stubGlobal("matchMedia", () => ({
+    matches: false,
+    addEventListener: () => {},
+    removeEventListener: () => {},
+  }));
+});
+
+describe("a sheet", () => {
+  test("follows changes from others, and keeps the selection on its row", () => {
+    const { model, change } = openSheet(ROWS);
+    expect(idsIn(model)).toEqual(["a", "b", "c", "new"]);
+    const cur = { r: 1, c: 1, id: "b" };
+    model.set({ selected: { cur, end: cur, isWhole: false } });
+
+    change([...ROWS, row("early", "2025-12-31")]);
+    expect(idsIn(model)).toEqual(["early", "a", "b", "c", "new"]);
+    expect(model.state.selected.cur).toEqual({ r: 2, c: 1, id: "b" });
+  });
+
+  test("puts an added row above the blank one, whatever its date, in one redraw", () => {
+    const { model, screen } = openSheet(ROWS);
+    model.edit([{ row: model.state.blank, patch: { date: "2025-01-01", name: "x" } }]);
+    expect(idsIn(model)).toEqual(["a", "b", "c", "added3", "new"]);
+    expect(screen.redraw).toHaveBeenCalledTimes(1);
+  });
+
+  test("closes the editor when someone deletes its row", () => {
+    const { model, screen, change } = openSheet(ROWS);
+    const draft = {
+      text: "",
+      isTypedOver: false,
+      isDirty: false,
+      options: [],
+      picked: null,
+      error: null,
+      calendar: null,
+    };
+    model.set({ editing: { id: "b", c: 1, draft } });
+    change([...ROWS]);
+    expect(model.state.editing?.id).toBe("b");
+    change(ROWS.filter((x) => x.id !== "b"));
+    expect(model.state.editing).toBeNull();
+    expect(screen.focus).toHaveBeenCalled();
+  });
+
+  test("keeps an added row that doesn’t fit the filter until the filter changes", () => {
+    const { model, screen } = openSheet(ROWS);
+    model.setFilter("name", { q: "a" });
+    expect(screen.jump).toHaveBeenLastCalledWith(true);
+    model.edit([{ row: model.state.blank, patch: { name: "zed" } }]);
+    expect(idsIn(model)).toEqual(["a", "added3", "new"]);
+    model.setFilter("name", { q: "b" });
+    expect(idsIn(model)).toEqual(["b", "new"]);
+  });
+
+  test("sorting again by the same column turns it around", () => {
+    const { model, screen } = openSheet(ROWS);
+    model.changeSort("name");
+    expect(idsIn(model)).toEqual(["a", "b", "c", "new"]);
+    model.changeSort("name");
+    expect(idsIn(model)).toEqual(["c", "b", "a", "new"]);
+    expect(screen.jump).toHaveBeenLastCalledWith(false);
+  });
+
+  test("closing one popup leaves another that took its place", () => {
+    const { model } = openSheet(ROWS);
+    const anchor = document.createElement("button");
+    model.open({ kind: "columns", anchor });
+    const first = model.state.popup;
+    model.open({ kind: "filter", key: "name", anchor });
+    if (first) model.close(first);
+    expect(model.state.popup?.kind).toBe("filter");
+  });
+
+  test("duplicates go last and get selected", () => {
+    const { model, screen, rows } = openSheet(ROWS);
+    model.duplicate(ROWS.slice(0, 2));
+    expect(rows().slice(3)).toMatchObject([{ name: "b" }, { name: "a" }]);
+    expect(screen.goTo).toHaveBeenCalledWith("added4");
+    expect(rangeOf(model.state.selected).r1).toBeGreaterThanOrEqual(0);
+  });
+});

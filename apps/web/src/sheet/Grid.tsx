@@ -5,7 +5,7 @@ import { Icon } from "../ui/Icon";
 import { Tip } from "../ui/Tip";
 import { CellEditor } from "./CellEditor";
 import { cellId, EDGE_WIDTH, GridController, ROW_HEIGHT } from "./GridController";
-import type { SheetModel } from "./SheetModel";
+import { type SheetModel, startsAtEnd } from "./SheetModel";
 import { rangeOf } from "./selection";
 import type { Column, SheetRow, Sort } from "./types";
 
@@ -25,7 +25,7 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => controller.box,
-    initialOffset: () => controller.box?.scrollTop ?? 0,
+    initialOffset: () => (startsAtEnd(view) ? rows.length * ROW_HEIGHT : 0),
     estimateSize: () => ROW_HEIGHT,
     getItemKey: (i) => rows[i]?.id ?? i,
     overscan: 12,
