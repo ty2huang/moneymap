@@ -1,0 +1,301 @@
+package cloud
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"log/slog"
+	"math/rand/v2"
+	"net/http"
+	"net/netip"
+	"net/url"
+	"sync"
+	"time"
+
+	"github.com/coder/websocket"
+	"google.golang.org/protobuf/proto"
+
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
+)
+
+const (
+	maxMessage = 64 << 10
+	// The cloud answers with a code that lasts at least this long. The time it runs out isn't used, because this
+	// computer's clock may be wrong.
+	codeLasts = 5 * time.Minute
+)
+
+type Options struct {
+	// Origin is the cloud's address, such as "https://example.com".
+	Origin       string
+	Identity     Identity
+	ComputerName string
+	Version      string
+	// OnAssignment is called each time the server connects, and whenever the assignment changes. The next one waits
+	// until it returns. An error ends Run.
+	OnAssignment func(context.Context, *cloudv1.Assignment) error
+}
+
+// Link is the connection to the cloud.
+type Link struct {
+	options Options
+	timing  timing
+
+	mu      sync.Mutex
+	conn    *websocket.Conn // nil unless the cloud has sent an assignment on it
+	address string
+	code    string
+	askedAt time.Time
+
+	// Held while sending the address, so that an old one is never sent after a new one.
+	reporting sync.Mutex
+}
+
+type timing struct {
+	answer               time.Duration
+	ping, silence        time.Duration
+	firstRetry, maxRetry time.Duration
+	askAgain             time.Duration
+}
+
+var defaultTiming = timing{
+	answer: 30 * time.Second,
+	ping:   30 * time.Second,
+	// The cloud also gives up after this long.
+	silence:    75 * time.Second,
+	firstRetry: time.Second,
+	maxRetry:   time.Minute,
+	askAgain:   10 * time.Second,
+}
+
+// CheckOrigin refuses an address for the cloud that would send this server's proof unencrypted.
+func CheckOrigin(origin string) error {
+	u, err := url.Parse(origin)
+	if err != nil {
+		return err
+	}
+	if u.Host == "" || u.Scheme+"://"+u.Host != origin {
+		return fmt.Errorf("%q should look like https://example.com", origin)
+	}
+	ip, _ := netip.ParseAddr(u.Hostname())
+	if isThisComputer := u.Hostname() == "localhost" || ip.IsLoopback(); u.Scheme != "https" && !(u.Scheme == "http" && isThisComputer) {
+		return fmt.Errorf("%q should start with https", origin)
+	}
+	return nil
+}
+
+func NewLink(options Options) *Link { return &Link{options: options, timing: defaultTiming} }
+
+// Run connects, and reconnects when the connection is lost. It only ends when ctx does or OnAssignment fails.
+func (l *Link) Run(ctx context.Context) error {
+	retry := l.timing.firstRetry
+	for {
+		started := time.Now()
+		err := l.connect(ctx)
+		if ctx.Err() != nil {
+			return nil
+		}
+		if failed := (*assignmentError)(nil); errors.As(err, &failed) {
+			return failed.err
+		}
+		// A connection that ends quickly doesn't count, so that a cloud that keeps hanging up isn't called every second.
+		if time.Since(started) > l.timing.maxRetry {
+			retry = l.timing.firstRetry
+		}
+		wait := retry/2 + rand.N(retry/2+1)
+		slog.Warn("not connected to MoneyMap's cloud", "error", err, "retryIn", wait.Round(time.Millisecond))
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(wait):
+		}
+		retry = min(2*retry, l.timing.maxRetry)
+	}
+}
+
+type assignmentError struct{ err error }
+
+func (e *assignmentError) Error() string { return e.err.Error() }
+
+func (l *Link) connect(ctx context.Context) error {
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	conn, err := l.dial(ctx)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
+	conn.SetReadLimit(maxMessage)
+
+	message, err := l.read(ctx, conn, l.timing.answer)
+	if err != nil {
+		return err
+	}
+	challenge := message.GetChallenge()
+	if challenge == nil {
+		return errors.New("the cloud didn't send a challenge")
+	}
+	if err := l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_Proof{Proof: &cloudv1.Proof{
+		Signature:    l.options.Identity.prove(l.options.Origin, challenge.GetNonce()),
+		ComputerName: l.options.ComputerName,
+		Version:      l.options.Version,
+	}}}); err != nil {
+		return err
+	}
+
+	defer l.lost(conn)
+	go l.keepAlive(ctx, conn)
+	for {
+		message, err := l.read(ctx, conn, l.timing.silence)
+		if err != nil {
+			return err
+		}
+		switch message := message.GetMessage().(type) {
+		case *cloudv1.ToServer_Assignment:
+			if err := l.options.OnAssignment(ctx, message.Assignment); err != nil {
+				if ctx.Err() != nil {
+					return err
+				}
+				return &assignmentError{err}
+			}
+			if err := l.assigned(ctx, conn, message.Assignment); err != nil {
+				return err
+			}
+		case *cloudv1.ToServer_PairingCode:
+			l.mu.Lock()
+			l.code = message.PairingCode.GetCode()
+			l.mu.Unlock()
+		}
+	}
+}
+
+func (l *Link) dial(ctx context.Context) (*websocket.Conn, error) {
+	ctx, cancel := context.WithTimeout(ctx, l.timing.answer)
+	defer cancel()
+	conn, response, err := websocket.Dial(ctx, l.options.Origin+"/api/home-servers/"+l.options.Identity.ID(), nil)
+	if response != nil && response.StatusCode != http.StatusSwitchingProtocols {
+		return nil, fmt.Errorf("the cloud answered %s", response.Status)
+	}
+	return conn, err
+}
+
+// The cloud closes the connection if it hears anything but the proof before it has sent an assignment.
+func (l *Link) assigned(ctx context.Context, conn *websocket.Conn, assignment *cloudv1.Assignment) error {
+	l.mu.Lock()
+	first := l.conn == nil
+	l.conn = conn
+	if assignment.GetHousehold() != nil {
+		l.code = ""
+	}
+	l.mu.Unlock()
+	if !first {
+		return nil
+	}
+	slog.Info("connected to MoneyMap's cloud", "paired", assignment.GetHousehold() != nil)
+	return l.reportAddress(ctx, conn)
+}
+
+func (l *Link) lost(conn *websocket.Conn) {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.conn == conn {
+		l.conn = nil
+	}
+}
+
+func (l *Link) keepAlive(ctx context.Context, conn *websocket.Conn) {
+	ticker := time.NewTicker(l.timing.ping)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-ticker.C:
+			if err := l.send(ctx, conn, websocket.MessageText, []byte("ping")); err != nil {
+				return
+			}
+		}
+	}
+}
+
+// SetAddress tells the cloud where apps reach this server, now and each time it reconnects.
+func (l *Link) SetAddress(address string) {
+	l.mu.Lock()
+	l.address = address
+	conn := l.conn
+	l.mu.Unlock()
+	if conn != nil {
+		// If this fails, the connection is gone, and the next one starts with the address.
+		_ = l.reportAddress(context.Background(), conn)
+	}
+}
+
+func (l *Link) reportAddress(ctx context.Context, conn *websocket.Conn) error {
+	l.reporting.Lock()
+	defer l.reporting.Unlock()
+	l.mu.Lock()
+	address := l.address
+	l.mu.Unlock()
+	return l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_Address{Address: &cloudv1.AddressReport{Url: address}}})
+}
+
+type Status struct {
+	Connected bool
+	// PairingCode is empty if there is none to show yet.
+	PairingCode string
+}
+
+// WatchPairing is for a screen that shows the pairing code, and should be called every few seconds while it's open. It
+// also asks the cloud for a code, or for a new one if the last was used or is about to run out.
+func (l *Link) WatchPairing() Status {
+	l.mu.Lock()
+	now := time.Now()
+	if now.Sub(l.askedAt) > codeLasts {
+		l.code = ""
+	}
+	status := Status{Connected: l.conn != nil}
+	if status.Connected {
+		status.PairingCode = l.code
+	}
+	conn := l.conn
+	ask := conn != nil && now.Sub(l.askedAt) >= l.timing.askAgain
+	if ask {
+		l.askedAt = now
+	}
+	l.mu.Unlock()
+	if ask {
+		_ = l.write(context.Background(), conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_PairingCodeRequest{PairingCodeRequest: &cloudv1.PairingCodeRequest{}}})
+	}
+	return status
+}
+
+func (l *Link) read(ctx context.Context, conn *websocket.Conn, timeout time.Duration) (*cloudv1.ToServer, error) {
+	ctx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	kind, data, err := conn.Read(ctx)
+	if err != nil {
+		return nil, err
+	}
+	message := &cloudv1.ToServer{}
+	if kind == websocket.MessageText { // the answer to a ping
+		return message, nil
+	}
+	if err := proto.Unmarshal(data, message); err != nil {
+		return nil, fmt.Errorf("reading a message from the cloud: %w", err)
+	}
+	return message, nil
+}
+
+func (l *Link) write(ctx context.Context, conn *websocket.Conn, message *cloudv1.FromServer) error {
+	data, err := proto.Marshal(message)
+	if err != nil {
+		return err
+	}
+	return l.send(ctx, conn, websocket.MessageBinary, data)
+}
+
+func (l *Link) send(ctx context.Context, conn *websocket.Conn, kind websocket.MessageType, data []byte) error {
+	ctx, cancel := context.WithTimeout(ctx, l.timing.answer)
+	defer cancel()
+	return conn.Write(ctx, kind, data)
+}

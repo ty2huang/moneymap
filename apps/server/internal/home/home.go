@@ -1,0 +1,187 @@
+// Package home serves the household that the cloud assigned to this server.
+package home
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+	"path/filepath"
+	"sync"
+	"sync/atomic"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/proto"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
+	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
+)
+
+type Options struct {
+	Dir      string
+	ServerID string
+	Version  string
+	// WebOrigin is the address of the web app that may connect, such as "https://example.com".
+	WebOrigin string
+}
+
+type Home struct {
+	options Options
+
+	// Not under mu, because apps signing in read it, and changing households waits for them while holding mu.
+	assignment atomic.Pointer[cloudv1.Assignment]
+
+	mu        sync.RWMutex
+	household *household // nil while the server isn't paired
+}
+
+type household struct {
+	id      string
+	records *store.Store
+	hub     *live.Hub
+}
+
+// Open serves the last assignment again, so that the household can use the server while the cloud is down.
+func Open(ctx context.Context, options Options) (*Home, error) {
+	h := &Home{options: options}
+	h.assignment.Store(&cloudv1.Assignment{})
+	data, err := os.ReadFile(h.path())
+	if errors.Is(err, fs.ErrNotExist) {
+		return h, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	saved := &cloudv1.Assignment{}
+	if err := (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, saved); err != nil {
+		// The cloud sends it again.
+		slog.Warn("ignoring the saved assignment", "error", err)
+		return h, nil
+	}
+	return h, h.serve(ctx, saved)
+}
+
+func (h *Home) path() string { return filepath.Join(h.options.Dir, "assignment.json") }
+
+// Assign switches to a new assignment. If the household is gone from it, the server stops serving it and keeps its
+// records.
+func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error {
+	if proto.Equal(assignment, h.assignment.Load()) {
+		return nil
+	}
+	if err := h.serve(ctx, assignment); err != nil {
+		return err
+	}
+	data, err := protojson.Marshal(assignment)
+	if err != nil {
+		return err
+	}
+	return fileswap.Write(ctx, h.path(), data)
+}
+
+func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	wanted := assignment.GetHousehold()
+	if h.household != nil && h.household.id != wanted.GetId() {
+		if err := h.household.close(); err != nil {
+			return err
+		}
+		slog.Info("stopped serving the household")
+		h.household = nil
+	}
+	if h.household == nil && wanted != nil {
+		opened, err := h.open(ctx, wanted)
+		if err != nil {
+			return fmt.Errorf("opening the household's records: %w", err)
+		}
+		h.household = opened
+		slog.Info("serving the household")
+	}
+	h.assignment.Store(assignment)
+	return nil
+}
+
+func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*household, error) {
+	id, err := uuid.Parse(assigned.GetId())
+	if err != nil || id.String() != assigned.GetId() {
+		// It becomes part of a file name.
+		return nil, fmt.Errorf("the household's id %q isn't a UUID", assigned.GetId())
+	}
+	records, err := store.Open(ctx, filepath.Join(h.options.Dir, "household-"+id.String()+".db"), store.Household{
+		ID: id.String(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone(),
+	})
+	if err != nil {
+		return nil, err
+	}
+	hub := live.NewHub(records, signIn{h, id.String()}, h.options.Version, h.options.WebOrigin)
+	return &household{id: id.String(), records: records, hub: hub}, nil
+}
+
+func (h *household) close() error {
+	h.hub.Close()
+	return h.records.Close()
+}
+
+type signIn struct {
+	home      *Home
+	household string
+}
+
+func (s signIn) Check(token string) (live.Access, error) {
+	access, err := cloud.CheckAccess(token, s.home.assignment.Load().GetTokenKeys(), s.home.options.ServerID, s.household)
+	if cloud.IsClockProblem(err) {
+		slog.Warn("refused an access token because of its time; check that this computer's clock is right", "error", err)
+	}
+	return access, err
+}
+
+// ServeHTTP is what the internet reaches, so it answers nothing but the apps' live connection.
+func (h *Home) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	h.mu.RLock()
+	household := h.household
+	h.mu.RUnlock()
+	if household == nil || r.Method != http.MethodGet || r.URL.Path != "/ws" {
+		http.NotFound(w, r)
+		return
+	}
+	household.hub.ServeHTTP(w, r)
+}
+
+func (h *Home) IsPaired() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.household != nil
+}
+
+// Route is the tunnel to run now.
+func (h *Home) Route() tunnel.Route {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.household == nil {
+		return tunnel.Route{}
+	}
+	if assigned := h.assignment.Load().GetTunnel(); assigned != nil {
+		return tunnel.Route{Token: assigned.GetToken(), Hostname: assigned.GetHostname()}
+	}
+	return tunnel.Route{Quick: true}
+}
+
+func (h *Home) Close() error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.household == nil {
+		return nil
+	}
+	err := h.household.close()
+	h.household = nil
+	return err
+}

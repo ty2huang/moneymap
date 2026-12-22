@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>MoneyMap Server</title>
+    <link rel="stylesheet" href="setup.css" />
+    <script type="module" src="setup.js"></script>
+  </head>
+  <body>
+    <main aria-live="polite">
+      <p class="name">MoneyMap Server<span id="computer"></span></p>
+
+      <section id="connecting">
+        <h1>Connecting…</h1>
+        <p>If this doesn't change in a minute, check that this computer is online.</p>
+      </section>
+
+      <section id="unpaired" hidden>
+        <h1>Pair this computer</h1>
+        <p>
+          Your household's records will be kept here. Open <a class="web-app" target="_blank" rel="noopener"></a>, sign
+          in, choose <b>Create a household</b> and type this code:
+        </p>
+        <output id="code"></output>
+        <p class="note">Only use the code yourself. Whoever types it owns the household on this computer.</p>
+      </section>
+
+      <section id="paired" hidden>
+        <h1>This computer is paired</h1>
+        <p>It keeps your household's records. Leave it on so that everyone can reach them.</p>
+        <p id="offline" class="note" hidden>
+          It can't reach MoneyMap's cloud right now, so people may not be able to connect. It keeps trying.
+        </p>
+        <a class="button web-app-button" target="_blank" rel="noopener">Open MoneyMap</a>
+      </section>
+
+      <section id="stopped" hidden>
+        <h1>MoneyMap Server isn't running</h1>
+        <p>This page updates by itself once it's running again.</p>
+      </section>
+    </main>
+  </body>
+</html>

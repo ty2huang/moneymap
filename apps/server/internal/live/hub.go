@@ -23,6 +23,7 @@ type Hub struct {
 	store   *store.Store
 	signIn  SignIn
 	version string
+	origins []string
 
 	maxPage int // bytes
 	// An app with more bytes than this waiting is disconnected. It catches up when it reconnects.
@@ -38,16 +39,20 @@ type Hub struct {
 	open    sync.WaitGroup
 }
 
-func NewHub(s *store.Store, signIn SignIn, version string) *Hub {
+// NewHub lets browsers in from the server's own web app, and from the web apps at origins, such as "https://example.com".
+func NewHub(s *store.Store, signIn SignIn, version string, origins ...string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
-		store: s, signIn: signIn, version: version, maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
+		store: s, signIn: signIn, version: version, origins: origins,
+		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
 		live: map[*session]struct{}{}, closing: closing, close: cancel,
 	}
 }
 
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{CompressionMode: websocket.CompressionNoContextTakeover})
+	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
+		CompressionMode: websocket.CompressionNoContextTakeover, OriginPatterns: h.origins,
+	})
 	if err != nil {
 		return
 	}
