@@ -2,7 +2,7 @@
 // @generated from file moneymap/home/v1/reports.proto (package moneymap.home.v1, syntax proto3)
 /* eslint-disable */
 
-// Figures worked out from many records. The server owns these, so every app shows the same ones.
+// The server works these out, so every app shows the same figures.
 // Amounts are in the household's currency unless a comment says otherwise.
 
 import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
@@ -136,7 +136,7 @@ export type Totals = Message<"moneymap.home.v1.Totals"> & {
   loansCents: bigint;
 
   /**
-   * By asset type, for assets still owned.
+   * Only assets still owned.
    *
    * @generated from field: repeated moneymap.home.v1.AssetTotal assets = 5;
    */
@@ -394,7 +394,7 @@ export const GetHoldingsResponseSchema: GenMessage<GetHoldingsResponse> = /*@__P
   messageDesc(file_moneymap_home_v1_reports, 13);
 
 /**
- * One stock in one account. Per-share amounts, value and gain are in the account's currency.
+ * Per-share amounts, value and gain are in the account's currency.
  *
  * @generated from message moneymap.home.v1.Holding
  */
@@ -511,7 +511,7 @@ export const GetContributionRoomResponseSchema: GenMessage<GetContributionRoomRe
   messageDesc(file_moneymap_home_v1_reports, 16);
 
 /**
- * One person's room in one plan, in CAD.
+ * In CAD.
  *
  * @generated from message moneymap.home.v1.ContributionRoom
  */
@@ -546,8 +546,6 @@ export type ContributionRoom = Message<"moneymap.home.v1.ContributionRoom"> & {
   startCents: bigint;
 
   /**
-   * The transfers behind each figure.
-   *
    * @generated from field: repeated moneymap.home.v1.RoomFlow contributions = 6;
    */
   contributions: RoomFlow[];

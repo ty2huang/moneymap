@@ -4,8 +4,6 @@
 // 	protoc        (unknown)
 // source: moneymap/home/v1/records.proto
 
-// What a household's server stores and apps edit.
-//
 // Money is whole cents (_cents). Shares and share prices are hundred-millionths (_e8).
 // Dates are "YYYY-MM-DD" in the household's time zone. Instants are google.protobuf.Timestamp.
 // An `optional` field that is missing is blank: not filled in yet, or not applicable.
@@ -535,7 +533,6 @@ func (Plan) EnumDescriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{8}
 }
 
-// Any one record. Edits, live updates and the first load all use it.
 type Record struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUIDv7, made by the app that creates the record.
@@ -857,9 +854,8 @@ func (x *HouseholdSettings) GetStartSkips() []Page {
 type MemberSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Missing until they choose: the custom order if there is one, otherwise the default.
-	CategorySort CategorySort `protobuf:"varint,1,opt,name=category_sort,json=categorySort,proto3,enum=moneymap.home.v1.CategorySort" json:"category_sort,omitempty"`
-	// Categories they left out of Income & expenses.
-	ReportHiddenCategoryIds []string `protobuf:"bytes,2,rep,name=report_hidden_category_ids,json=reportHiddenCategoryIds,proto3" json:"report_hidden_category_ids,omitempty"`
+	CategorySort            CategorySort `protobuf:"varint,1,opt,name=category_sort,json=categorySort,proto3,enum=moneymap.home.v1.CategorySort" json:"category_sort,omitempty"`
+	ReportHiddenCategoryIds []string     `protobuf:"bytes,2,rep,name=report_hidden_category_ids,json=reportHiddenCategoryIds,proto3" json:"report_hidden_category_ids,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -1152,10 +1148,9 @@ type Transaction struct {
 	AmountCents *int64 `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3,oneof" json:"amount_cents,omitempty"`
 	Payee       string `protobuf:"bytes,5,opt,name=payee,proto3" json:"payee,omitempty"`
 	// The subcategory if one is chosen, otherwise the category.
-	CategoryId  *string `protobuf:"bytes,6,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
-	Description string  `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
-	// The part of an expense someone will pay back.
-	ReimbursableCents int64 `protobuf:"varint,8,opt,name=reimbursable_cents,json=reimbursableCents,proto3" json:"reimbursable_cents,omitempty"`
+	CategoryId        *string `protobuf:"bytes,6,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
+	Description       string  `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
+	ReimbursableCents int64   `protobuf:"varint,8,opt,name=reimbursable_cents,json=reimbursableCents,proto3" json:"reimbursable_cents,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -1246,7 +1241,7 @@ func (x *Transaction) GetReimbursableCents() int64 {
 	return 0
 }
 
-// How much of a deposit pays back an expense. Both are in the same currency.
+// The expense and the deposit are in the same currency.
 type Reimbursement struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ExpenseId     string                 `protobuf:"bytes,1,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`
@@ -1628,7 +1623,7 @@ func (x *Asset) GetNotes() string {
 	return ""
 }
 
-// What an asset was worth on a day. The latest is its value now.
+// The latest is the asset's value now.
 type AssetValue struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AssetId       string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`

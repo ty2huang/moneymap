@@ -147,8 +147,7 @@ const (
 	// Show the page that offers an owner the update.
 	Refused_REASON_SERVER_TOO_OLD Refused_Reason = 2
 	Refused_REASON_APP_TOO_OLD    Refused_Reason = 3
-	// Not a member any more.
-	Refused_REASON_NO_ACCESS Refused_Reason = 4
+	Refused_REASON_NO_ACCESS      Refused_Reason = 4
 	// Restoring or updating. Try again shortly.
 	Refused_REASON_BUSY Refused_Reason = 5
 )

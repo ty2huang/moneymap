@@ -1,6 +1,6 @@
 syntax = "proto3";
 
-// Figures worked out from many records. The server owns these, so every app shows the same ones.
+// The server works these out, so every app shows the same figures.
 // Amounts are in the household's currency unless a comment says otherwise.
 package moneymap.home.v1;
 
@@ -36,7 +36,7 @@ message Totals {
   int64 investments_cents = 2;
   int64 credit_cards_cents = 3;
   int64 loans_cents = 4;
-  // By asset type, for assets still owned.
+  // Only assets still owned.
   repeated AssetTotal assets = 5;
   int64 net_worth_cents = 6;
 }
@@ -104,7 +104,7 @@ message GetHoldingsResponse {
   repeated Holding holdings = 1;
 }
 
-// One stock in one account. Per-share amounts, value and gain are in the account's currency.
+// Per-share amounts, value and gain are in the account's currency.
 message Holding {
   string account_id = 1;
   string symbol = 2;
@@ -131,7 +131,7 @@ message GetContributionRoomResponse {
   repeated ContributionRoom people = 1;
 }
 
-// One person's room in one plan, in CAD.
+// In CAD.
 message ContributionRoom {
   Plan plan = 1;
   string user_id = 2;
@@ -140,7 +140,6 @@ message ContributionRoom {
   // Where this year's count starts, and the room then.
   string from = 4;
   int64 start_cents = 5;
-  // The transfers behind each figure.
   repeated RoomFlow contributions = 6;
   repeated RoomFlow withdrawals = 7;
   // Below zero when over.
