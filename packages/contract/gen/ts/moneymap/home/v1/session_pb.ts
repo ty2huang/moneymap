@@ -588,7 +588,7 @@ export const RecordChangeSchema: GenMessage<RecordChange> = /*@__PURE__*/
 
 /**
  * One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
- * Changes that break a rule are left out, and the rest are saved together.
+ * Changes that break a rule are left out, and the rest are saved together, unless all_or_nothing is set.
  *
  * @generated from message moneymap.home.v1.CommitRequest
  */
@@ -606,6 +606,8 @@ export type CommitRequest = Message<"moneymap.home.v1.CommitRequest"> & {
   changes: Change[];
 
   /**
+   * If any change has an error, save nothing. Every result then has saved = false, and only those at fault have errors.
+   *
    * @generated from field: bool all_or_nothing = 3;
    */
   allOrNothing: boolean;

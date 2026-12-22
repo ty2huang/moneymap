@@ -14,7 +14,7 @@ MoneyMap is at an early stage and isn't ready to use yet.
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22.12 or later, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later.
+You need [Node.js](https://nodejs.org) 22 (22.22.2 or later), 24 (24.15 or later) or 26, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later.
 
 ```
 pnpm install
