@@ -32,10 +32,11 @@ export async function saveEdits(
 ): Promise<boolean> {
   if (!edits.length) return true;
   const { refused } = await client.save(edits, options);
-  const [first] = refused;
-  if (!first) return true;
+  if (!refused.length) return true;
+  // With allOrNothing, the edits that nothing was wrong with are refused too, without an error.
+  const [error] = refused.flatMap(({ errors }) => errors);
   const count = refused.length === 1 ? "A change" : `${refused.length} changes`;
-  toast(`${count} couldn’t be saved. ${refusalText(first.errors[0])}`, "error");
+  toast(`${count} couldn’t be saved. ${refusalText(error)}`, "error");
   return false;
 }
 
