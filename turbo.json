@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "globalPassThroughEnv": [
+    "GO*",
+    "CGO_ENABLED",
+    "LOCALAPPDATA",
+    "USERPROFILE",
+    "HTTP_PROXY",
+    "HTTPS_PROXY",
+    "NO_PROXY",
+    "SSL_CERT_FILE"
+  ],
+  "tasks": {
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "bin/**"] },
+    "typecheck": { "dependsOn": ["^typecheck"] },
+    "test": { "dependsOn": ["^test"] },
+    "lint": { "dependsOn": ["^lint"] },
+    "format": { "cache": false },
+    "generate": { "cache": false },
+    "dev": { "cache": false, "persistent": true }
+  }
+}

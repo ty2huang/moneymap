@@ -1,0 +1,10 @@
+version: v2
+clean: true
+plugins:
+  # The version is pinned in go.mod.
+  - local: [go, tool, protoc-gen-go]
+    out: gen/go
+    opt: module=github.com/ty2huang/moneymap/packages/contract/gen/go
+  - local: protoc-gen-es
+    out: gen/ts
+    opt: target=ts

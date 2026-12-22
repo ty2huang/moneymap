@@ -1,0 +1,5 @@
+{
+  "vcs": { "enabled": true, "clientKind": "git", "useIgnoreFile": true },
+  "files": { "includes": ["**", "!packages/contract/gen"] },
+  "formatter": { "indentStyle": "space", "indentWidth": 2, "lineWidth": 100 }
+}

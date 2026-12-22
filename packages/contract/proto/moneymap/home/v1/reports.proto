@@ -1,0 +1,228 @@
+syntax = "proto3";
+
+// Figures worked out from many records. The server owns these, so every app shows the same ones.
+// Amounts are in the household's currency unless a comment says otherwise.
+package moneymap.home.v1;
+
+import "google/protobuf/timestamp.proto";
+import "moneymap/home/v1/records.proto";
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1;homev1";
+
+// Sent after a save or new prices, at most once a second. Apps ask again for the reports they're showing.
+message ReportsChanged {
+  uint64 seq = 1;
+}
+
+message GetBalancesRequest {}
+
+message GetBalancesResponse {
+  repeated AccountBalance accounts = 1;
+  // Active accounts and assets still owned.
+  Totals totals = 2;
+}
+
+message AccountBalance {
+  string account_id = 1;
+  // In the account's currency. On cards and loans, what's owed.
+  int64 balance_cents = 2;
+  int64 balance_home_cents = 3;
+  // What share prices have added or taken away since the account was added.
+  int64 growth_cents = 4;
+}
+
+message Totals {
+  int64 cash_cents = 1;
+  int64 investments_cents = 2;
+  int64 credit_cards_cents = 3;
+  int64 loans_cents = 4;
+  // By asset type, for assets still owned.
+  repeated AssetTotal assets = 5;
+  int64 net_worth_cents = 6;
+}
+
+message AssetTotal {
+  AssetType type = 1;
+  int64 value_cents = 2;
+}
+
+message GetIncomeExpensesRequest {
+  IncomeExpensesMode mode = 1;
+}
+
+enum IncomeExpensesMode {
+  INCOME_EXPENSES_MODE_UNSPECIFIED = 0;
+  // After reimbursements, with loan interest and fees.
+  INCOME_EXPENSES_MODE_NET = 1;
+  // As the money moved.
+  INCOME_EXPENSES_MODE_CASHFLOW = 2;
+}
+
+// Every month there is. The app picks the months and categories, folds rows and adds up the totals.
+message GetIncomeExpensesResponse {
+  repeated ReportCell cells = 1;
+}
+
+message ReportCell {
+  // "YYYY-MM"
+  string month = 1;
+  Section section = 2;
+  // Income and expenses: the subcategory or category. Missing is uncategorized.
+  optional string category_id = 3;
+  // The other sections: the loan or investment account.
+  optional string account_id = 4;
+  // Positive adds to its section. Only income adds to the net at the bottom.
+  int64 amount_cents = 5;
+
+  enum Section {
+    SECTION_UNSPECIFIED = 0;
+    SECTION_INCOME = 1;
+    SECTION_EXPENSES = 2;
+    SECTION_LOAN_INTEREST = 3;
+    SECTION_TRANSFER_FEES = 4;
+    SECTION_TRADING_FEES = 5;
+    SECTION_LOAN_PAYMENTS = 6;
+    SECTION_STOCK_TRADES = 7;
+  }
+}
+
+message GetNetWorthRequest {}
+
+// The end of each month since the first record, then today.
+message GetNetWorthResponse {
+  repeated NetWorthPoint points = 1;
+}
+
+message NetWorthPoint {
+  string on = 1;
+  Totals totals = 2;
+}
+
+message GetHoldingsRequest {}
+
+message GetHoldingsResponse {
+  repeated Holding holdings = 1;
+}
+
+// One stock in one account. Per-share amounts, value and gain are in the account's currency.
+message Holding {
+  string account_id = 1;
+  string symbol = 2;
+  string exchange = 3;
+  string name = 4;
+  // Negative when sold short.
+  int64 shares_e8 = 5;
+  // Missing if a trade has no price.
+  optional int64 average_price_e8 = 6;
+  optional int64 price_e8 = 7;
+  // Set when there's no market price and this is from the last trade.
+  optional string price_from_trade_on = 8;
+  optional int64 value_cents = 9;
+  optional int64 gain_cents = 10;
+  optional int64 value_home_cents = 11;
+  optional int64 gain_home_cents = 12;
+  // More were sold than bought in an account that can't sell short, so a purchase is missing.
+  bool missing_trades = 13;
+}
+
+message GetContributionRoomRequest {}
+
+message GetContributionRoomResponse {
+  repeated ContributionRoom people = 1;
+}
+
+// One person's room in one plan, in CAD.
+message ContributionRoom {
+  Plan plan = 1;
+  string user_id = 2;
+  // Missing until someone enters it. The figures below are then missing too.
+  optional string room_entry_id = 3;
+  // Where this year's count starts, and the room then.
+  string from = 4;
+  int64 start_cents = 5;
+  // The transfers behind each figure.
+  repeated RoomFlow contributions = 6;
+  repeated RoomFlow withdrawals = 7;
+  // Below zero when over.
+  int64 left_cents = 8;
+  // How far over is allowed before it's taxed. RRSP only.
+  int64 buffer_cents = 9;
+  // FHSA only.
+  optional int64 lifetime_left_cents = 10;
+  // The coming January 1. Not for an RRSP.
+  optional NextRoom next = 11;
+  // RRSP only: the tax year whose notice of assessment should have come by now.
+  optional int32 due_from_year = 12;
+}
+
+message RoomFlow {
+  string transfer_id = 1;
+  string on = 2;
+  int64 amount_cents = 3;
+}
+
+message NextRoom {
+  string on = 1;
+  int64 amount_cents = 2;
+  int64 new_limit_cents = 3;
+  // FHSA only.
+  int64 carried_over_cents = 4;
+  bool capped_by_lifetime = 5;
+}
+
+// Changes to money records. Joining, roles and invites are in the cloud's own list, and apps merge the two.
+message ListActivityRequest {
+  uint32 limit = 1;
+}
+
+message ListActivityResponse {
+  repeated ActivityItem items = 1;
+}
+
+message ActivityItem {
+  string user_id = 1;
+  google.protobuf.Timestamp at = 2;
+  // "added", "deleted", "renamed", "value_updated", ... Apps show ones they don't know as "changed".
+  string action = 3;
+  // "transaction", "account", ...
+  string record_type = 4;
+  uint32 count = 5;
+  string name = 6;
+  string detail = 7;
+}
+
+message GetRecordHistoryRequest {
+  string record_id = 1;
+}
+
+message GetRecordHistoryResponse {
+  // Newest first.
+  repeated HistoryEntry entries = 1;
+}
+
+message HistoryEntry {
+  uint64 seq = 1;
+  string user_id = 2;
+  google.protobuf.Timestamp at = 3;
+  repeated string changed_fields = 4;
+  // Missing when it was created or deleted.
+  Record before = 5;
+  Record after = 6;
+}
+
+// Matches symbols and company names in the server's own list, so searches stay in the house.
+message SearchSecuritiesRequest {
+  string query = 1;
+  uint32 limit = 2;
+}
+
+message SearchSecuritiesResponse {
+  repeated Security securities = 1;
+}
+
+message Security {
+  string symbol = 1;
+  string exchange = 2;
+  string name = 3;
+  Currency currency = 4;
+}

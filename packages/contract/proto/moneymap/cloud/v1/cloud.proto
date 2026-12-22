@@ -1,0 +1,367 @@
+syntax = "proto3";
+
+// MoneyMap's own services: people, households, invites, and where each household's server is.
+// Nothing financial passes through here. Served over HTTPS with Connect.
+// Apps sign in with the sign-in provider and send its token in the Authorization header.
+package moneymap.cloud.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1";
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_VIEWER = 1;
+  ROLE_EDITOR = 2;
+  ROLE_OWNER = 3;
+}
+
+message User {
+  string id = 1;
+  string name = 2;
+  string email = 3;
+}
+
+message Household {
+  string id = 1;
+  string name = 2;
+  // "CAD" or "USD". Fixed when created.
+  string currency = 3;
+  Role my_role = 4;
+  HomeServer server = 5;
+}
+
+message Member {
+  User user = 1;
+  Role role = 2;
+  google.protobuf.Timestamp joined_at = 3;
+  // Set for people who left. Only used to name them in old records.
+  google.protobuf.Timestamp left_at = 4;
+}
+
+message JoinRequest {
+  User user = 1;
+  google.protobuf.Timestamp asked_at = 2;
+}
+
+message HomeServer {
+  string id = 1;
+  // What owners call the computer.
+  string label = 2;
+  ServerState state = 3;
+  google.protobuf.Timestamp last_seen_at = 4;
+  string version = 5;
+  string latest_version = 6;
+  // Steps finished while updating.
+  uint32 update_step = 7;
+  // Copies of what it last reported, to show while it's offline.
+  bool backup_weekly = 8;
+  uint32 backup_weekday = 9;
+  uint32 backup_hour = 10;
+  google.protobuf.Timestamp last_backup_at = 11;
+  string time_zone = 12;
+  // Apps encrypt to this key.
+  bytes channel_key = 13;
+  bool backup_failing = 14;
+}
+
+enum ServerState {
+  SERVER_STATE_UNSPECIFIED = 0;
+  SERVER_STATE_ONLINE = 1;
+  SERVER_STATE_OFFLINE = 2;
+  SERVER_STATE_UPDATING = 3;
+  SERVER_STATE_TOO_OLD = 4;
+  SERVER_STATE_UPDATE_FAILED = 5;
+}
+
+// ---------- For apps ----------
+
+service UserService {
+  rpc GetMe(GetMeRequest) returns (GetMeResponse);
+  rpc UpdateMe(UpdateMeRequest) returns (UpdateMeResponse);
+}
+
+message GetMeRequest {}
+message GetMeResponse {
+  User user = 1;
+  repeated Household households = 2;
+  // Asked to join, and waiting for an owner. Only the id and name are filled in.
+  repeated Household waiting_for = 3;
+}
+message UpdateMeRequest {
+  string name = 1;
+}
+message UpdateMeResponse {
+  User user = 1;
+}
+
+service HouseholdService {
+  // Says which computer showed a code, so its name can be filled in. Few tries are allowed.
+  rpc CheckPairingCode(CheckPairingCodeRequest) returns (CheckPairingCodeResponse);
+  rpc CreateHousehold(CreateHouseholdRequest) returns (CreateHouseholdResponse);
+  rpc GetHousehold(GetHouseholdRequest) returns (GetHouseholdResponse);
+  rpc UpdateHousehold(UpdateHouseholdRequest) returns (UpdateHouseholdResponse);
+  rpc DeleteHousehold(DeleteHouseholdRequest) returns (DeleteHouseholdResponse);
+  rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
+
+  rpc AskToJoin(AskToJoinRequest) returns (AskToJoinResponse);
+  rpc CancelJoinRequest(CancelJoinRequestRequest) returns (CancelJoinRequestResponse);
+  rpc AdmitMember(AdmitMemberRequest) returns (AdmitMemberResponse);
+  rpc DeclineJoinRequest(DeclineJoinRequestRequest) returns (DeclineJoinRequestResponse);
+  rpc RegenerateInviteCode(RegenerateInviteCodeRequest) returns (RegenerateInviteCodeResponse);
+
+  rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
+  rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
+  rpc LeaveHousehold(LeaveHouseholdRequest) returns (LeaveHouseholdResponse);
+
+  // Pairs another computer. It copies the records from the old one, or restores a backup if that's offline.
+  rpc MoveServer(MoveServerRequest) returns (MoveServerResponse);
+  rpc UpdateServer(UpdateServerRequest) returns (UpdateServerResponse);
+}
+
+message CheckPairingCodeRequest {
+  string code = 1;
+}
+message CheckPairingCodeResponse {
+  string computer_name = 1;
+}
+message CreateHouseholdRequest {
+  string name = 1;
+  string currency = 2;
+  // From the app. The household's records use it to decide what "today" is.
+  string time_zone = 3;
+  string pairing_code = 4;
+  string server_label = 5;
+}
+message CreateHouseholdResponse {
+  Household household = 1;
+}
+message GetHouseholdRequest {
+  string household_id = 1;
+}
+message GetHouseholdResponse {
+  Household household = 1;
+  repeated Member members = 2;
+  // The rest are for owners only.
+  repeated JoinRequest join_requests = 3;
+  string invite_code = 4;
+  Role suggested_role = 5;
+}
+message UpdateHouseholdRequest {
+  string household_id = 1;
+  optional string name = 2;
+  optional Role suggested_role = 3;
+  optional string server_label = 4;
+}
+message UpdateHouseholdResponse {
+  Household household = 1;
+}
+message DeleteHouseholdRequest {
+  string household_id = 1;
+  // Typed by the person, and has to match.
+  string confirm_name = 2;
+}
+message DeleteHouseholdResponse {}
+message ListActivityRequest {
+  string household_id = 1;
+  uint32 limit = 2;
+}
+message ListActivityResponse {
+  repeated ActivityItem items = 1;
+}
+message ActivityItem {
+  string user_id = 1;
+  google.protobuf.Timestamp at = 2;
+  // "created", "asked_to_join", "admitted", "role_changed", "server_moved", ...
+  string action = 3;
+  string other_user_id = 4;
+  string detail = 5;
+}
+message AskToJoinRequest {
+  string invite_code = 1;
+}
+message AskToJoinResponse {
+  string household_id = 1;
+  string household_name = 2;
+}
+message CancelJoinRequestRequest {
+  string household_id = 1;
+}
+message CancelJoinRequestResponse {}
+message AdmitMemberRequest {
+  string household_id = 1;
+  string user_id = 2;
+  Role role = 3;
+}
+message AdmitMemberResponse {
+  Member member = 1;
+}
+message DeclineJoinRequestRequest {
+  string household_id = 1;
+  string user_id = 2;
+}
+message DeclineJoinRequestResponse {}
+message RegenerateInviteCodeRequest {
+  string household_id = 1;
+}
+message RegenerateInviteCodeResponse {
+  string invite_code = 1;
+}
+message SetMemberRoleRequest {
+  string household_id = 1;
+  string user_id = 2;
+  Role role = 3;
+}
+message SetMemberRoleResponse {
+  Member member = 1;
+}
+message RemoveMemberRequest {
+  string household_id = 1;
+  string user_id = 2;
+}
+message RemoveMemberResponse {}
+message LeaveHouseholdRequest {
+  string household_id = 1;
+}
+message LeaveHouseholdResponse {}
+message MoveServerRequest {
+  string household_id = 1;
+  string pairing_code = 2;
+  string server_label = 3;
+}
+message MoveServerResponse {
+  HomeServer server = 1;
+}
+message UpdateServerRequest {
+  string household_id = 1;
+}
+message UpdateServerResponse {}
+
+service AccessTokenService {
+  // What an app shows the household's server. Lasts 10 minutes.
+  rpc CreateAccessToken(CreateAccessTokenRequest) returns (CreateAccessTokenResponse);
+}
+
+message CreateAccessTokenRequest {
+  string household_id = 1;
+}
+// The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role, exp.
+message CreateAccessTokenResponse {
+  string access_token = 1;
+  google.protobuf.Timestamp expires_at = 2;
+  // Where to open the WebSocket.
+  string url = 3;
+  // Always the household's current one, in case the server has moved.
+  bytes channel_key = 4;
+}
+
+// ---------- For MoneyMap Server. Each request is signed with its own key. ----------
+
+service HomeServerService {
+  rpc Register(RegisterRequest) returns (RegisterResponse);
+  // A new code to show, good for 10 minutes. Replaces the last one.
+  rpc CreatePairingCode(CreatePairingCodeRequest) returns (CreatePairingCodeResponse);
+  // At least once a minute. The cloud calls a server offline after two missed.
+  rpc ReportStatus(ReportStatusRequest) returns (ReportStatusResponse);
+  // Stays open. How the cloud reaches a server without the server accepting connections.
+  rpc Watch(WatchRequest) returns (stream WatchResponse);
+}
+
+message RegisterRequest {
+  bytes public_key = 1;
+  bytes channel_key = 2;
+  string computer_name = 3;
+  string version = 4;
+  string time_zone = 5;
+}
+message RegisterResponse {
+  string server_id = 1;
+}
+message CreatePairingCodeRequest {}
+message CreatePairingCodeResponse {
+  // Six letters and numbers.
+  string code = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}
+message ReportStatusRequest {
+  string version = 1;
+  string time_zone = 2;
+  bool backup_weekly = 3;
+  uint32 backup_weekday = 4;
+  uint32 backup_hour = 5;
+  google.protobuf.Timestamp last_backup_at = 6;
+  bool updating = 7;
+  uint32 update_step = 8;
+  bool update_failed = 9;
+  bool backup_failing = 10;
+}
+message ReportStatusResponse {}
+message WatchRequest {}
+message WatchResponse {
+  oneof event {
+    Paired paired = 1;
+    // Close this person's connections now, instead of when their token runs out.
+    MemberChanged member_changed = 2;
+    // Install this version.
+    UpdateRequested update_requested = 3;
+    // The household has moved, or was deleted. Stop serving it.
+    Retired retired = 4;
+    // Keys that sign access tokens. Sent first, and when they change.
+    TokenKeys token_keys = 5;
+  }
+}
+message Paired {
+  string household_id = 1;
+  string currency = 2;
+  string time_zone = 3;
+  // Set when moving from another computer that's online: where to copy the records from, and a one-time token.
+  string copy_from_url = 4;
+  string copy_token = 5;
+  bytes copy_from_channel_key = 6;
+}
+message MemberChanged {
+  string user_id = 1;
+}
+message UpdateRequested {
+  string version = 1;
+}
+message Retired {
+  bool household_deleted = 1;
+}
+message TokenKeys {
+  repeated bytes ed25519_public_keys = 1;
+}
+
+// ---------- Reference data ----------
+
+service ReferenceDataService {
+  // The same file for every server, so asking for it says nothing about what a household holds.
+  rpc GetReferenceData(GetReferenceDataRequest) returns (GetReferenceDataResponse);
+}
+
+message GetReferenceDataRequest {
+  // "YYYY-MM-DD". Missing means the latest.
+  optional string on = 1;
+}
+message GetReferenceDataResponse {
+  string on = 1;
+  repeated SecurityPrice prices = 2;
+  repeated ExchangeRate rates = 3;
+  repeated TfsaLimit tfsa_limits = 4;
+}
+message SecurityPrice {
+  string symbol = 1;
+  string exchange = 2;
+  string name = 3;
+  string currency = 4;
+  int64 close_e8 = 5;
+}
+message ExchangeRate {
+  string currency = 1;
+  // What one unit is worth in CAD.
+  int64 cad_e8 = 2;
+}
+message TfsaLimit {
+  int32 year = 1;
+  int64 amount_cents = 2;
+}

@@ -1,0 +1,22 @@
+node_modules/
+dist/
+bin/
+.turbo/
+*.tsbuildinfo
+*.log
+.DS_Store
+
+# Go workspaces are personal
+go.work
+go.work.sum
+
+# Never commit secrets or a household's records
+.env
+.env.*
+!.env.example
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal

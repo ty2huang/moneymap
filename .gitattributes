@@ -1,0 +1,3 @@
+* text=auto eol=lf
+packages/contract/gen/** linguist-generated=true
+pnpm-lock.yaml linguist-generated=true
