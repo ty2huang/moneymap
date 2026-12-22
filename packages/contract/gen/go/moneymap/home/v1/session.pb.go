@@ -1477,6 +1477,8 @@ func (x *RecordChange) GetRecord() *Record {
 
 // One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
 // Changes that break a rule are left out, and the rest are saved together, unless all_or_nothing is set.
+// The whole commit fails with CODE_INVALID if it has more than 20,000 changes, or if the records it changes come to more
+// than 16 MB in the ChangeSet. Split it into smaller ones.
 type CommitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.

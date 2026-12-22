@@ -18,7 +18,11 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-const MaxChanges = 20_000
+const (
+	MaxChanges = 20_000
+	// Limits what an edit sends to every app, because a small request can change many large records.
+	MaxChangeSetBytes = 16 << 20
+)
 
 var ErrBadCommit = errors.New("bad commit")
 
@@ -70,6 +74,9 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 		problems, err := e.apply(ctx, change)
 		if err != nil {
 			return nil, err
+		}
+		if e.size > MaxChangeSetBytes {
+			return nil, fmt.Errorf("%w: more than %d bytes of changed records", ErrBadCommit, MaxChangeSetBytes)
 		}
 		failed = failed || len(problems) > 0
 		response.Results = append(response.Results, &homev1.ChangeResult{Saved: len(problems) == 0, Errors: problems})
@@ -170,6 +177,7 @@ type edit struct {
 	seq     int64
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
+	size    int // bytes of changes
 
 	added, deleted int64
 }
@@ -213,7 +221,9 @@ func (e *edit) remember(recordType, operation string, record *homev1.Record, bef
 		return err
 	}
 	e.history = append(e.history, row)
-	e.changes = append(e.changes, &homev1.RecordChange{Operation: operations[operation], Record: record})
+	change := &homev1.RecordChange{Operation: operations[operation], Record: record}
+	e.changes = append(e.changes, change)
+	e.size += proto.Size(change)
 	return nil
 }
 

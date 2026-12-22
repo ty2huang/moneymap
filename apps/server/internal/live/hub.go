@@ -14,8 +14,9 @@ import (
 )
 
 const (
-	defaultMaxPage   = 1 << 20
-	defaultMaxQueued = 64 << 20
+	defaultMaxPage = 1 << 20
+	// An app gets its own edit twice, as the answer and as a live update, so this has to be well over two change sets.
+	defaultMaxQueued = 4 * store.MaxChangeSetBytes
 )
 
 type Hub struct {

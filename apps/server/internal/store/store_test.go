@@ -504,3 +504,35 @@ func TestAnInterruptedSampleCanBeAddedAgain(t *testing.T) {
 		t.Errorf("got %v (%v), want the whole sample", added, err)
 	}
 }
+
+func TestAnEditOfTooManyLargeRecordsSavesNothing(t *testing.T) {
+	f := setUp(t)
+	const rows = 1200
+	description := strings.Repeat("€", maxDescription)
+	var creates, updates []*homev1.Change
+	for range rows {
+		id := newID()
+		creates = append(creates, change(create, id, &homev1.Transaction{
+			HappenedOn: "2026-12-01", Type: expense, AccountId: f.cad, Description: description,
+		}))
+		updates = append(updates, change(update, id, &homev1.Transaction{Payee: "All of them"}, "payee"))
+	}
+	f.save(creates[:rows/2]...)
+	f.save(creates[rows/2:]...)
+	before, err := f.State(t.Context(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, err = f.Commit(t.Context(), owner, &homev1.CommitRequest{CommitId: newID(), Changes: updates})
+	if !errors.Is(err, ErrBadCommit) {
+		t.Errorf("got %v, want it refused", err)
+	}
+	if got := f.transaction(updates[0].GetRecord().GetId()).GetPayee(); got != "" {
+		t.Errorf("payee = %q, want it unchanged", got)
+	}
+	if after, err := f.State(t.Context(), owner); err != nil || after != before {
+		t.Errorf("state = %v (%v), was %v", after, err, before)
+	}
+	f.save(updates[:rows/2]...)
+}
