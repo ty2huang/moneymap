@@ -1,3 +1,4 @@
+/* Imported last, so these override the other files. */
 @media (max-width: 960px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);

@@ -20,6 +20,8 @@ interface Props {
 
 export function ReimbursementsDialog(props: Props) {
   const { row, canEdit, accountName, categoryOf, onSave, onClose } = props;
+  // Kept from when it opened. The server checks again on saving, in case someone changed them
+  // meanwhile.
   const [options] = useState(props.options);
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(
     () => new Map(options.filter((x) => x.here).map((x) => [x.id, centsText(x.here)])),

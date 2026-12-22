@@ -2,6 +2,8 @@ let lastTime = 0;
 let counter = 0;
 
 export function uuidv7(now = Date.now()): string {
+  // A paste makes many ids in one millisecond. A counter in the 12 bits after the time keeps them
+  // in order, which sorting by id relies on.
   if (now > lastTime) {
     lastTime = now;
     counter = 0;

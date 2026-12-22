@@ -19,6 +19,7 @@ import { Shell } from "./Shell";
 
 const APP_VERSION = "0.1.0";
 const RETRY_MS = 2000;
+// About a minute, because a computer that was just turned on takes a while to start its server.
 const PATIENT_RETRIES = 30;
 
 interface RouterContext {

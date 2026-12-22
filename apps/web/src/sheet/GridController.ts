@@ -24,6 +24,7 @@ import type { SheetModel, SheetScreen } from "./SheetModel";
 import { clamp, rangeOf, rowsIn, type Spot, spotAt } from "./selection";
 import type { Column, Option, SheetRow } from "./types";
 
+// sheet.css has these sizes too.
 export const EDGE_WIDTH = 36;
 export const ROW_HEIGHT = 34;
 const DRAG_SCROLL = 18;
@@ -38,6 +39,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
   readonly #model: SheetModel<R, P>;
   #box: HTMLDivElement | null = null;
   #table: HTMLTableElement | null = null;
+  // Tab moves between cells, so Escape and then Tab is how keyboard users leave the grid.
   #isLeaving = false;
 
   constructor(model: SheetModel<R, P>) {
@@ -49,6 +51,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
     this.#table = box.querySelector("table");
     const page = new AbortController();
     for (const type of ["copy", "cut", "paste"] as const) {
+      // On the page, because clipboard events don't reliably reach a focused table.
       document.addEventListener(type, this.#onClipboard, { signal: page.signal });
     }
     const hide = this.#model.show(this);
@@ -220,6 +223,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
   };
 
   readonly onEditorBlur = (e: FocusEvent) => {
+    // The box stays the active element when only the window loses focus, and then editing goes on.
     if (document.activeElement !== e.currentTarget) this.settle();
   };
 
@@ -454,6 +458,8 @@ export class GridController<R extends SheetRow, P extends object> implements She
   }
 
   readonly onMouseDown = (e: MouseEvent) => {
+    // React sends events from the dropdown and calendar here too. Pressing them mustn't take focus
+    // from the cell.
     if (!this.#table?.contains(e.target as Node)) e.preventDefault();
   };
 

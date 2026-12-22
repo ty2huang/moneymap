@@ -6,6 +6,8 @@ interface Rules<R> {
   added: readonly string[];
 }
 
+// Given an earlier arrangement, rows keep their places even if an edit means they'd now sort or
+// filter differently, so they don't move while being edited.
 export function arrange<R extends { id: string }>(
   before: Arrangement | null,
   rows: readonly R[],
@@ -55,6 +57,7 @@ export function comparerOf<R extends { id: string; date: string }>(
           : flip * compareValues(x, y);
       if (byValue) return byValue;
     }
+    // Ids are UUIDv7, so comparing them puts rows in the order they were added.
     return ties * (compareText(a.date, b.date) || compareText(a.id, b.id));
   };
 }

@@ -10,4 +10,6 @@ export async function fetchPeople(signal?: AbortSignal): Promise<Member[]> {
 
 export const rememberedPersonId = () => localStorage.getItem(KEY);
 export const rememberPerson = (person: Member) => localStorage.setItem(KEY, person.userId);
+// The server only accepts these tokens in its local mode. They stand in for
+// signing in, which isn't built yet.
 export const localToken = (person: Member) => `local:${person.userId}`;

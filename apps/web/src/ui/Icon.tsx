@@ -534,5 +534,6 @@ export function Icon({ name, size = 18, className = "", ...rest }: Props) {
   );
 }
 
+// Icon names come from records, and a newer app may have saved one that this one doesn't have.
 export const iconNamed = (name: string): IconName =>
   Object.hasOwn(ICONS, name) ? (name as IconName) : "tag";

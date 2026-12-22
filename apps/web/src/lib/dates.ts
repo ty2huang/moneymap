@@ -3,6 +3,8 @@ const pad = (n: number) => String(n).padStart(2, "0");
 export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
+// Months and days past the end carry over: (2026, 13, 1) is 2027-01-01, and (2026, 3, 0) is the
+// last day of February.
 export const dateOn = (y: number, m: number, d: number) => isoDate(new Date(y, m - 1, d));
 
 export function dateParts(date: string): [year: number, month: number, day: number] {
@@ -27,6 +29,8 @@ function formatIn(timeZone: string | undefined) {
   });
 }
 
+// Today is the household's date, not the browser's, so it's the same for every member wherever
+// they are.
 export function setTimeZone(timeZone: string) {
   if (timeZone === zone) return;
   try {
@@ -44,6 +48,7 @@ export function daysSince(date: string, today = todayISO()): number {
   return Math.round((toLocalDate(today).getTime() - toLocalDate(date).getTime()) / 86_400_000);
 }
 
+// Kept because making a format is slow, and the sheet formats hundreds of dates.
 const formats = new Map<string, Intl.DateTimeFormat>();
 
 export function fmtDate(
@@ -78,6 +83,8 @@ export function parseDate(text: string, today = todayISO()): string | null {
     const date = new Date(y, m - 1, d);
     return y >= 1000 && date.getMonth() === m - 1 && date.getDate() === d ? isoDate(date) : null;
   };
+  // Without a year, a date more than a month ahead means last year, such as "Dec 28" typed in
+  // January.
   const guess = (m: number, d: number) => {
     const date = make(thisYear, m, d);
     return date && daysSince(date, today) < -31 ? make(thisYear - 1, m, d) : date;

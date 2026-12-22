@@ -808,6 +808,8 @@ body:has(.sheet-status) #toast-root {
   border-radius: 10px;
   box-shadow: var(--shadow-lg);
 }
+/* The corner is for browsers without anchor positioning, which can't place these by the cell:
+   https://developer.mozilla.org/en-US/docs/Web/CSS/position-area */
 .sheet-pop,
 .date-pop {
   right: 16px;

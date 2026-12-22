@@ -20,6 +20,7 @@ export const currencySymbol = (currency: Currency) => money(0, currency).replace
 
 export const centsText = (cents: number) => (cents / 100).toFixed(2);
 
+// Past this, sums of cents could stop being exact.
 const MOST = 1e13;
 
 export function parseMoney(text: string): { cents: number; signed: boolean } | null {
@@ -27,11 +28,13 @@ export function parseMoney(text: string): { cents: number; signed: boolean } | n
   const inParens = /^\((.+)\)$/.exec(plain);
   const match = /^([+-]?)(\d+\.?\d*|\.\d+)$/.exec(inParens ? `-${inParens[1]}` : plain);
   if (!match) return null;
+  // Not × 100, which would turn 1.005 into 100.49999.
   const size = Math.round(Number(`${match[2]}e2`));
   if (size > MOST) return null;
   return { cents: match[1] === "-" && size ? -size : size, signed: Boolean(match[1]) };
 }
 
+// Each currency is added up on its own, because the contract has no exchange rates.
 export function sumText(amounts: { cents: number; currency: Currency }[], home: Currency): string {
   const sums = new Map<Currency, number>([[home, 0]]);
   for (const { cents, currency } of amounts) {

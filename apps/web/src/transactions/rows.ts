@@ -4,6 +4,7 @@ import type { Currency } from "../lib/money";
 export interface TransactionRow extends Transaction {
   isNew?: boolean;
   currency: Currency;
+  // Paid back so far. On income, how much of it pays expenses back.
   linked: number;
   owed: number;
 }
@@ -20,6 +21,7 @@ export function linkedTotals(links: Iterable<Reimbursement>): Map<string, number
   return totals;
 }
 
+// Unchanged rows stay the same objects, so only the others are drawn again.
 export function makeRowBuilder() {
   let last = new Map<string, { from: Transaction; row: TransactionRow }>();
   return (
@@ -46,5 +48,7 @@ export function makeRowBuilder() {
 export const signedCents = ({ type, amount }: Transaction) =>
   amount === null ? null : type === "income" ? amount : -amount;
 
+// The opposite sign to the amount: + is coming back to you, and − is income that pays an expense
+// back.
 export const toReimburse = (row: TransactionRow) =>
   (row.type === "income" ? -row.linked : row.reimbursable) || null;

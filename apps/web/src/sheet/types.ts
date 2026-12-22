@@ -29,9 +29,11 @@ export interface FilterItem {
 
 export interface FilterSpec<R> {
   text?: (row: R) => string;
+  // Signs are ignored unless one is typed, so 100 to 200 also finds −150.
   cents?: (row: R) => number | null;
   item?: (row: R) => FilterItem | null;
   compare?: (a: FilterItem, b: FilterItem) => number;
+  // For an item that no row has any more.
   nameOf?: (key: string) => string;
   date?: (row: R) => string;
 }
@@ -45,7 +47,9 @@ export interface ColumnFilter {
 }
 
 export interface ParseContext {
+  // Whether any value pasted into this column has a sign.
   signed: boolean;
+  // The columns this row got a value for in the same paste.
   given: readonly string[];
 }
 
@@ -58,11 +62,14 @@ export interface Column<R, P> {
   help?: ReactNode;
   render: (row: R) => ReactNode;
   text: (row: R) => string;
+  // Used instead of text for editing and filling.
   editText?: (row: R) => string;
   parse: (text: string, row: R, context: ParseContext) => Parsed<P>;
+  // Null if the cell can't be empty. Then required says why.
   clear: (row: R) => P | null;
   required?: string;
   options?: (row: R) => Option<P>[];
+  // Any text is allowed, and the options are only suggestions.
   isFree?: boolean;
   none?: string;
   isDate?: boolean;
@@ -99,6 +106,8 @@ export interface Edited {
 export interface SheetSource<R, P> {
   noun: string;
   accountColumn: string;
+  // Has to return the same object until something changes, because the sheet compares it to know
+  // when to redraw.
   read: () => SheetData<R, P>;
   subscribe: (onChange: () => void) => () => void;
   accountOf: (row: R) => string;

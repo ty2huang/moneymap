@@ -12,6 +12,8 @@ export function whileUsed<T>(store: StoreApi<T>, start: () => () => void): Store
       return () => {
         unsubscribe();
         users--;
+        // React's Strict Mode and page changes unsubscribe and subscribe again at once, which
+        // shouldn't restart anything.
         setTimeout(() => {
           if (users) return;
           stop?.();

@@ -56,6 +56,8 @@ export function payeesOf(rows: readonly TransactionRow[]): TransactionRow[] {
   return [...seen.values()];
 }
 
+// New rows start as expenses, so one without an amount may still become income if this payee has
+// only ever paid you.
 export function usualCategory(
   rows: readonly TransactionRow[],
   payee: string,
@@ -248,6 +250,7 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
       },
       text: (row) => signedText(signedCents(row)),
       editText: (row) => (row.amount === null ? "" : centsText(row.amount)),
+      // In a pasted column where only some amounts have a sign, the others are positive.
       parse(text, row, { signed, given }) {
         const read = parseMoney(text);
         if (!read) return { error: `“${text}” isn’t an amount.` };

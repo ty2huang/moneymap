@@ -274,11 +274,14 @@ export class SheetModel<R extends SheetRow, P extends object> {
     this.set({ popup });
   }
 
+  // A menu item can open another popup just before its menu closes, and that one has to stay.
   close(popup: Popup<R>) {
     if (this.state.popup === popup) this.set({ popup: null });
   }
 
   edit(changes: Change<R, P>[]): Edited {
+    // The source reports the change before it returns the new rows' ids. Following it at once
+    // would sort those rows by date instead of putting them last.
     this.#isEditing = true;
     let edited: Edited;
     try {

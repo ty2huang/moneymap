@@ -8,6 +8,7 @@ import type { Months } from "./months";
 import { Timeline, type TimeUnit } from "./Timeline";
 import type { ColumnFilter, FilterItem, FilterSpec } from "./types";
 
+// Redrawing hundreds of rows takes a moment, so fast typing waits for a pause.
 const SEND_MS = 60;
 const LONG_LIST = 8;
 
@@ -42,6 +43,7 @@ function filterOf({ q, min, max, on, months }: Draft, items: FilterItem[]): Colu
   return Object.keys(filter).length ? filter : null;
 }
 
+// With everything unticked no rows show, which is only useful while the popup is open.
 function withoutEmptyList(filter: ColumnFilter | null): ColumnFilter | null {
   if (!filter?.keys || filter.keys.length) return filter;
   const { keys: _, ...rest } = filter;
@@ -49,12 +51,14 @@ function withoutEmptyList(filter: ColumnFilter | null): ColumnFilter | null {
 }
 
 function focusFirstInput(form: HTMLFormElement | null) {
+  // On touch screens, focus would bring up a keyboard over the list.
   if (!hasMouse()) return;
   form?.querySelector<HTMLElement>('input:not([type="radio"])')?.focus({ preventScroll: true });
 }
 
 export function ColumnFilterPopup<R>(props: Props<R>) {
   const { label, spec, filter, preset, rows, anchor, onChange, onClose } = props;
+  // Kept from when it opened, so the list doesn't change under the pointer.
   const [items] = useState(() => (spec.date ? [] : itemsOf(spec, rows)));
   const [draft, setDraft] = useState<Draft>(() => ({
     q: filter?.q ?? "",

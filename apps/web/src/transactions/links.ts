@@ -69,5 +69,6 @@ export function planLinks(
     if (!expense || !isTouched || expense.reimbursable >= total) return [];
     return [{ op: "update", kind: "transaction", id, patch: { reimbursable: total } }];
   });
+  // The server checks its rules after each edit, and this order never breaks one on the way.
   return [...lowered, ...expenses, ...raised];
 }

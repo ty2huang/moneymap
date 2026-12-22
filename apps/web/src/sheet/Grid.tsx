@@ -30,6 +30,8 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
     getItemKey: (i) => rows[i]?.id ?? i,
     overscan: 12,
     useFlushSync: false,
+    // The active and edited rows stay in the page when out of sight, to keep what's being typed
+    // and for screen readers.
     rangeExtractor: (range) => {
       const shown = defaultRangeExtractor(range);
       const extra = kept.filter((i) => i >= 0 && i < rows.length && !shown.includes(i));
@@ -89,7 +91,7 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
     <div className="sheet-scroll" ref={controller.attach}>
       <table
         className="sheet"
-        // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: https://www.w3.org/WAI/ARIA/apg/patterns/grid/
+        // biome-ignore lint/a11y/noNoninteractiveElementToInteractiveRole: a grid is a table with selectable cells, see https://www.w3.org/WAI/ARIA/apg/patterns/grid/
         role="grid"
         tabIndex={0}
         aria-label={label}
@@ -228,7 +230,7 @@ const Row = memo(function Row(props: RowProps) {
           c === activeColumn && "is-active",
         ];
         return (
-          // biome-ignore lint/a11y/useAriaPropsSupportedByRole: https://www.w3.org/WAI/ARIA/apg/patterns/grid/
+          // biome-ignore lint/a11y/useAriaPropsSupportedByRole: cells in a grid can be selected, see https://www.w3.org/WAI/ARIA/apg/patterns/grid/
           <td
             key={col.key}
             id={cellId(row, col)}

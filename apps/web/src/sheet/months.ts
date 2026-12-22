@@ -1,5 +1,7 @@
 import { dateOn, dateParts, fmtDate, todayISO } from "../lib/dates";
 
+// In order, such as ['2026-05', 'current']. 'current' at the end means it keeps growing as time
+// passes.
 export type Months = readonly string[];
 
 const CURRENT = "current";

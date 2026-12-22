@@ -5,6 +5,8 @@ import type { TransactionPatch } from "./rows";
 
 const spentOn = (t: Transaction) => (t.type === "expense" ? (t.amount ?? 0) : 0);
 
+// The same rules as the server's, which has the last word. Checking here gives a reason right
+// away, so change both together.
 export function transactionError(
   t: Transaction,
   before: Transaction,

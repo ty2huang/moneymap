@@ -23,6 +23,7 @@ export function Dialog({
 }: Props) {
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
+    // Another form may have opened this one, and React passes the event on to it.
     e.stopPropagation();
     onSubmit?.();
   };

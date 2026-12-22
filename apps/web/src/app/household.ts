@@ -23,6 +23,8 @@ export function useHousehold(): Household {
 export const useHouseholdState = <T>(select: (state: HouseholdState) => T): T =>
   useStore(useHousehold().client.store, select);
 
+// The edits show before this resolves. If the server refuses any, they're taken back with a
+// message.
 export async function saveEdits(
   client: HouseholdClient,
   edits: Edit[],

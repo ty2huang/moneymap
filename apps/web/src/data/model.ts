@@ -7,8 +7,10 @@ export interface Transaction {
   date: string;
   type: Flow;
   accountId: string;
+  // Cents in the account's currency, never negative. The type says which way the money went.
   amount: number | null;
   payee: string;
+  // The subcategory if there is one, otherwise the category.
   categoryId: string | null;
   description: string;
   reimbursable: number;
@@ -51,7 +53,9 @@ export interface HouseholdSettings {
   id: string;
   currency: Currency;
   timeZone: string;
+  // "2026", "2026-05", "this-year" or "last-12". Null means all dates.
   startFrom: string | null;
+  // Pages that ignore startFrom and open with all dates.
   startSkips: SheetName[];
 }
 
@@ -80,6 +84,7 @@ export const KINDS: readonly Kind[] = [
   "memberSettings",
 ];
 
+// Treated as immutable: a change makes a new map for its kind.
 export type Records = { readonly [K in Kind]: ReadonlyMap<string, RecordTypes[K]> };
 
 export function noRecords(): Records {

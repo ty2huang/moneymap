@@ -10,8 +10,10 @@ export type Step = StepChange[];
 
 export interface Left {
   what: "cell" | "row" | "link";
+  // Who changed it, or who deleted it if gone is set.
   by?: string | undefined;
   gone?: boolean;
+  // The rule that taking it back would break.
   reason?: string;
 }
 
@@ -21,6 +23,7 @@ const isEditable = (kind: Kind): kind is EditableKind =>
 export const sameFields = (a: object, b: object) =>
   Object.entries(a).every(([field, value]) => (b as Fields)[field] === value);
 
+// before: the records just before this change set was applied.
 export function stepOf({ changes }: ChangeSet, before: Records): Step {
   return changes.flatMap(({ kind, id, op, record }): Step => {
     if (!isEditable(kind)) return [];
@@ -109,6 +112,8 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
     if (!records[kind].has(id)) add({ op: "create", kind, id, record: was });
   }
 
+  // The server checks its rules after each edit, so links are lowered before their transactions
+  // change and raised after.
   const links = step.filter((x) => x.kind === "reimbursement");
   const raises = (x: StepChange) =>
     x.what === "deleted" || (x.what === "fields" && Number(x.was.amount) > Number(x.now.amount));

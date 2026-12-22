@@ -19,6 +19,7 @@ import { refusalText } from "./refusals";
 
 const PROTOCOL = 1;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
+// A connection can die without either side being told, such as when a laptop sleeps.
 const ANSWER_MS = 15_000;
 const MOST_STEPS = 100;
 const SHORT_OUTAGE_MS = 3000;
@@ -30,6 +31,7 @@ export interface HouseholdState {
   status: "connecting" | "live" | "refused";
   refusal: Refusal | null;
   outage: "none" | "short" | "long";
+  // Stays true while reconnecting, so the last records stay on screen.
   loaded: boolean;
   role: Role;
   records: Records;
@@ -60,6 +62,7 @@ interface Pending {
   shown: Edit[];
   allOrNothing: boolean;
   origin: Origin;
+  // Its change set has been applied, so it no longer goes on top of the confirmed records.
   landed: boolean;
   answer: Outcome | null;
   resolve: (outcome: Outcome) => void;
@@ -67,6 +70,7 @@ interface Pending {
 
 interface Options {
   url: string;
+  // Called for each connection, because tokens expire.
   getToken: () => string | Promise<string>;
   appVersion: string;
   openSocket?: (url: string) => WebSocket;
@@ -105,9 +109,11 @@ export class HouseholdClient {
   #requestId = 0;
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>();
 
+  // The server's records up to #seq, without this app's unsaved edits.
   #confirmed = noRecords();
   #seq = 0;
   #epoch = "";
+  // Live updates that arrive during a load wait here until the load is complete.
   #loading: { fresh: Records | null; waiting: ChangeSet[] } | null = null;
 
   #pending: Pending[] = [];
@@ -229,6 +235,8 @@ export class HouseholdClient {
     if (this.#stopped) return;
     const wait = RETRY_MS[Math.min(this.#attempt++, RETRY_MS.length - 1)] ?? 0;
     clearTimeout(this.#retry);
+    // The randomness keeps every app from coming back at the same moment after the server
+    // restarts.
     this.#retry = setTimeout(() => void this.#connect(), wait * (0.75 + Math.random() / 2));
   }
 
@@ -279,6 +287,7 @@ export class HouseholdClient {
 
   #welcome({ role, epoch }: pb.Welcome) {
     if (epoch !== this.#epoch) {
+      // The epoch changes when the database is another one, or was restored from a backup.
       this.#epoch = epoch;
       this.#seq = 0;
     }
@@ -463,6 +472,8 @@ export class HouseholdClient {
     });
   }
 
+  // The server deletes the links of a deleted transaction itself, so these extra edits are only
+  // shown, not sent.
   #withConsequences(edits: Edit[]): Edit[] {
     const gone = new Set(
       edits.filter((e) => e.op === "delete" && e.kind === "transaction").map((e) => e.id),
@@ -539,6 +550,8 @@ export class HouseholdClient {
     return this.#stepBack("redo");
   }
 
+  // Waits for earlier edits to be saved, because a step can only be taken back once the server has
+  // confirmed it.
   #stepBack(origin: "undo" | "redo"): Promise<UndoResult | null> {
     const run = async (): Promise<UndoResult | null> => {
       while (this.#pending.length) await this.#whenSettled();
@@ -584,5 +597,6 @@ export class HouseholdClient {
   #has = ({ kind, id }: Edit) => this.#confirmed[kind].has(id);
 }
 
+// Changes a map in place, so it is only safe for maps that nothing else has seen yet.
 const writable = (records: Records, kind: Kind) =>
   records[kind] as unknown as Map<string, AnyRecord>;
