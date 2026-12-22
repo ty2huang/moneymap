@@ -46,23 +46,20 @@ function linksByOther({ id }: Transaction, links: Records["reimbursement"]) {
 export function planLinks(
   t: Transaction,
   changes: readonly LinkChange[],
-  { reimbursement, transaction }: Records,
+  links: Records["reimbursement"],
 ): Edit[] {
   const isExpense = t.type === "expense";
-  const current = linksByOther(t, reimbursement);
+  const current = linksByOther(t, links);
   const lowered: Edit[] = [];
   const raised: Edit[] = [];
-  const added = new Map<string, number>();
   for (const { otherId, before, amount } of changes) {
     const now = current.get(otherId)?.amount ?? 0;
     if (amount === now) continue;
-    const [expenseId, depositId] = isExpense ? [t.id, otherId] : [otherId, t.id];
-    added.set(expenseId, (added.get(expenseId) ?? 0) + amount - now);
-
     const link = current.get(otherId) ?? before;
     const expected = { amount: before?.amount ?? 0 };
     if (!link) {
       const id = uuidv7();
+      const [expenseId, depositId] = isExpense ? [t.id, otherId] : [otherId, t.id];
       const record = { id, expenseId, depositId, amount };
       raised.push({ op: "create", kind: "reimbursement", id, record });
     } else if (!amount) {
@@ -73,17 +70,6 @@ export function planLinks(
       edits.push({ op: "update", kind: "reimbursement", id: link.id, patch: { amount }, expected });
     }
   }
-
-  const paidBack = new Map<string, number>();
-  for (const { expenseId, amount } of reimbursement.values()) {
-    paidBack.set(expenseId, (paidBack.get(expenseId) ?? 0) + amount);
-  }
-  const expenses: Edit[] = [...added].flatMap(([id, more]) => {
-    const reimbursable = (paidBack.get(id) ?? 0) + more;
-    const expense = transaction.get(id);
-    if (!expense || expense.reimbursable >= reimbursable) return [];
-    return [{ op: "update", kind: "transaction", id, patch: { reimbursable } }];
-  });
   // The server checks its rules after each edit, and this order never breaks one on the way.
-  return [...lowered, ...expenses, ...raised];
+  return [...lowered, ...raised];
 }

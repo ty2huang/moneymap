@@ -5,6 +5,7 @@ import { setTimeZone } from "../lib/dates";
 import { uuidv7 } from "../lib/uuid";
 import { whileUsed } from "../lib/whileUsed";
 import { readChangeSet, readRecord, writeEdit } from "./codec";
+import { consequencesOf } from "./consequences";
 import { type Left, type Step, stepOf, Touched, takeBack } from "./history";
 import {
   type ChangeSet,
@@ -466,7 +467,7 @@ export class HouseholdClient {
       const pending: Pending = {
         commitId: uuidv7(),
         edits,
-        shown: this.#withConsequences(edits),
+        shown: [...edits, ...consequencesOf(edits, this.#store.getState().records)],
         allOrNothing,
         origin,
         landed: false,
@@ -477,22 +478,6 @@ export class HouseholdClient {
       this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
       if (this.#store.getState().status === "live") this.#send(pending);
     });
-  }
-
-  // The server deletes the links of a deleted transaction itself, so these extra edits are only
-  // shown, not sent.
-  #withConsequences(edits: Edit[]): Edit[] {
-    const gone = new Set(
-      edits.filter((e) => e.op === "delete" && e.kind === "transaction").map((e) => e.id),
-    );
-    if (!gone.size) return edits;
-    const links = [...this.#store.getState().records.reimbursement.values()].filter(
-      (l) => gone.has(l.expenseId) || gone.has(l.depositId),
-    );
-    return [
-      ...edits,
-      ...links.map(({ id }): Edit => ({ op: "delete", kind: "reimbursement", id })),
-    ];
   }
 
   #send(pending: Pending) {

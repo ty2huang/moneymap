@@ -28,7 +28,7 @@ export function TransactionsPage() {
   async function saveLinks(row: TransactionRow, changes: LinkChange[]) {
     setLinking(null);
     const { client } = household;
-    const edits = planLinks(row, changes, client.store.getState().records);
+    const edits = planLinks(row, changes, client.store.getState().records.reimbursement);
     if (!edits.length || !(await saveEdits(client, edits, { allOrNothing: true }))) return;
     const total = [...client.store.getState().records.reimbursement.values()]
       .filter((link) => link.expenseId === row.id || link.depositId === row.id)

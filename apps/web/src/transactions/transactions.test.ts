@@ -169,43 +169,41 @@ describe("linking", () => {
       { id: "taxi", here: 0, free: 3000, expected: 0 },
     ]);
   });
-  test("lowers first, then raises what’s expected, then links", () => {
+  test("lowers first, then links", () => {
     const edits = planLinks(
       row("pay"),
       [
         { otherId: "taxi", before: undefined, amount: 2500 },
         { otherId: "lunch", before: link, amount: 1000 },
       ],
-      records,
+      records.reimbursement,
     );
     expect(edits).toMatchObject([
       { op: "update", id: "link", patch: { amount: 1000 } },
-      { op: "update", id: "taxi", patch: { reimbursable: 2500 } },
       { op: "create", record: { expenseId: "taxi", depositId: "pay", amount: 2500 } },
     ]);
   });
   test("unticking removes the link", () => {
     const changes = [{ otherId: "pay", before: link, amount: 0 }];
-    expect(planLinks(row("lunch"), changes, records)).toEqual([
+    expect(planLinks(row("lunch"), changes, records.reimbursement)).toEqual([
       { op: "delete", kind: "reimbursement", id: "link", expected: link },
     ]);
   });
   test("leaves alone the links someone else changed meanwhile", () => {
     const changes = [{ otherId: "taxi", before: undefined, amount: 2500 }];
-    const edits = planLinks(row("pay"), changes, records);
-    expect(edits.filter((e) => e.kind === "reimbursement").map((e) => e.op)).toEqual(["create"]);
+    const edits = planLinks(row("pay"), changes, records.reimbursement);
+    expect(edits.map((e) => e.op)).toEqual(["create"]);
   });
   test("says what it expects, so the server can refuse to overwrite someone else’s change", () => {
     const before = { ...link, amount: 3000 };
     const lower = [{ otherId: "lunch", before, amount: 1000 }];
-    expect(planLinks(row("pay"), lower, records)).toMatchObject([
+    expect(planLinks(row("pay"), lower, records.reimbursement)).toMatchObject([
       { op: "update", id: "link", patch: { amount: 1000 }, expected: { amount: 3000 } },
     ]);
     const add = [{ otherId: "lunch", before: undefined, amount: 1000 }];
-    expect(planLinks(row("pay"), add, records)).toMatchObject([
+    expect(planLinks(row("pay"), add, records.reimbursement)).toMatchObject([
       { op: "update", id: "link", expected: { amount: 0 } },
     ]);
-    const unlinked = { ...records, reimbursement: new Map() };
-    expect(planLinks(row("pay"), lower, unlinked)).toMatchObject([{ op: "update", id: "link" }]);
+    expect(planLinks(row("pay"), lower, new Map())).toMatchObject([{ op: "update", id: "link" }]);
   });
 });
