@@ -17,7 +17,7 @@ export default defineConfig({
     env: {
       // Its query caching has to be off, or people would keep access they've lost for up to a minute.
       HYPERDRIVE: bindings.hyperdrive({
-        id: "00000000000000000000000000000000",
+        id: "c81efd90501342adb44dc92abd60e636",
         dev: { connectionString: "postgres://postgres:postgres@127.0.0.1:54329/postgres" },
       }),
       PAIRING_TRIES: bindings.rateLimit({ namespace: "1", simple: { limit: 6, period: 60 } }),
