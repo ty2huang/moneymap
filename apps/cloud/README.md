@@ -4,10 +4,7 @@ A Cloudflare Worker that serves the web app, signs people in with Google, and pa
 
 ## Run it
 
-You need a Google client to sign in. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a client of type "Web application" with:
-
-- Authorized JavaScript origin: `http://localhost:5173`
-- Authorized redirect URI: `http://localhost:5173/api/auth/callback/google`
+You need a Google client to sign in. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a client of type "Web application" with the authorized redirect URI `http://localhost:5173/api/auth/callback/google`.
 
 Then, in this folder, make a `.env` and add the client's id and secret to it:
 
@@ -29,7 +26,7 @@ It fits Cloudflare's and Neon's free plans.
 
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `cloudflare.config.ts`, and the database's region under `placement`.
-3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add that address to the Google client too.
+3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs.
 4. Run `pnpm build` at the root, then `pnpm run deploy --secrets-file <the .env>` here.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
