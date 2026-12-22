@@ -4,7 +4,16 @@
 // 	protoc        (unknown)
 // source: moneymap/home/v1/session.proto
 
-// Runs over one encrypted WebSocket.
+// The conversation between an app and a household's server, over one encrypted WebSocket.
+// Each WebSocket message holds one ClientMessage or ServerMessage.
+//
+//   app    -> Hello
+//   server -> Welcome, or Refused
+//   app    -> LoadRequest          server -> LoadPage, LoadPage, ... (done)
+//   then, in any order and overlapping:
+//   app    -> CommitRequest        server -> CommitResponse
+//   app    -> a report request     server -> its response
+//   server -> ChangeSet            whenever anyone saves, including this app
 
 package homev1
 
@@ -201,19 +210,23 @@ const (
 	// The name is already used. related_id is the other category.
 	Error_CODE_DUPLICATE_NAME Error_Code = 5
 	Error_CODE_CHANGED_SINCE  Error_Code = 6
-	// Such as a built-in category.
+	// Built-in categories, or a field that can't change.
 	Error_CODE_READ_ONLY Error_Code = 7
 	// The account has to be disabled first.
-	Error_CODE_ACCOUNT_ACTIVE         Error_Code = 8
-	Error_CODE_REIMBURSABLE_TOO_HIGH  Error_Code = 20
-	Error_CODE_ALREADY_LINKED         Error_Code = 21
+	Error_CODE_ACCOUNT_ACTIVE Error_Code = 8
+	// More than was spent or received.
+	Error_CODE_REIMBURSABLE_TOO_HIGH Error_Code = 20
+	// limit_cents of it is linked. Unlink that first.
+	Error_CODE_ALREADY_LINKED Error_Code = 21
+	// Only limit_cents is available on related_id.
 	Error_CODE_LINK_TOO_HIGH          Error_Code = 22
 	Error_CODE_CURRENCY_MISMATCH      Error_Code = 23
 	Error_CODE_RECEIVED_BEFORE_SENT   Error_Code = 30
 	Error_CODE_RECEIVED_TOO_HIGH      Error_Code = 31
 	Error_CODE_SAME_ACCOUNT           Error_Code = 32
 	Error_CODE_NOT_INVESTMENT_ACCOUNT Error_Code = 40
-	Error_CODE_INTERNAL               Error_Code = 99
+	// The server had a problem. Nothing was saved.
+	Error_CODE_INTERNAL Error_Code = 99
 )
 
 // Enum value maps for Error_Code.
@@ -288,8 +301,9 @@ func (Error_Code) EnumDescriptor() ([]byte, []int) {
 }
 
 type ClientMessage struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId uint32                 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Made by the app, from 1. The answer carries the same number.
+	RequestId uint32 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// Types that are valid to be assigned to Message:
 	//
 	//	*ClientMessage_Hello
@@ -510,7 +524,7 @@ type ClientMessage_Hello struct {
 }
 
 type ClientMessage_RenewToken struct {
-	// Before the old token expires.
+	// A new access token, before the old one expires. Answered with Welcome.
 	RenewToken *RenewToken `protobuf:"bytes,11,opt,name=renew_token,json=renewToken,proto3,oneof"`
 }
 
@@ -523,6 +537,7 @@ type ClientMessage_Commit struct {
 }
 
 type ClientMessage_Presence struct {
+	// Which cells this person has selected. Not answered or stored.
 	Presence *Presence `protobuf:"bytes,14,opt,name=presence,proto3,oneof"`
 }
 
@@ -603,8 +618,9 @@ func (*ClientMessage_SetBackupSchedule) isClientMessage_Message() {}
 func (*ClientMessage_DownloadDatabase) isClientMessage_Message() {}
 
 type ServerMessage struct {
-	state     protoimpl.MessageState `protogen:"open.v1"`
-	RequestId uint32                 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 0 on messages nobody asked for: ChangeSet, PresenceUpdate and ReportsChanged.
+	RequestId uint32 `protobuf:"varint,1,opt,name=request_id,json=requestId,proto3" json:"request_id,omitempty"`
 	// Types that are valid to be assigned to Message:
 	//
 	//	*ServerMessage_Welcome
@@ -869,6 +885,7 @@ type ServerMessage_ReportsChanged struct {
 }
 
 type ServerMessage_Error struct {
+	// The request failed as a whole. Problems with single changes are in CommitResponse.
 	Error *Error `protobuf:"bytes,17,opt,name=error,proto3,oneof"`
 }
 
@@ -953,8 +970,9 @@ func (*ServerMessage_DatabaseChunk) isServerMessage_Message() {}
 type Hello struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// From AccessTokenService. Says who this is, their role, and which server it's for.
-	AccessToken   string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
-	AppVersion    string `protobuf:"bytes,2,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
+	AccessToken string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	AppVersion  string `protobuf:"bytes,2,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
+	// The newest version of this contract the app knows.
 	Protocol      uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1060,9 +1078,11 @@ type Welcome struct {
 	ServerVersion string                 `protobuf:"bytes,1,opt,name=server_version,json=serverVersion,proto3" json:"server_version,omitempty"`
 	Protocol      uint32                 `protobuf:"varint,2,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	Role          Role                   `protobuf:"varint,3,opt,name=role,proto3,enum=moneymap.home.v1.Role" json:"role,omitempty"`
-	// Changes when records are restored from a backup.
-	Epoch         string `protobuf:"bytes,4,opt,name=epoch,proto3" json:"epoch,omitempty"`
-	Seq           uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Changes when records are restored from a backup. The app then loads everything again.
+	Epoch string `protobuf:"bytes,4,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	// The latest change number.
+	Seq uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Today in the household's time zone.
 	Today         string `protobuf:"bytes,6,opt,name=today,proto3" json:"today,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1193,9 +1213,10 @@ func (x *Refused) GetServerVersion() string {
 }
 
 type LoadRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SinceSeq      uint64                 `protobuf:"varint,1,opt,name=since_seq,json=sinceSeq,proto3" json:"since_seq,omitempty"`
-	Epoch         string                 `protobuf:"bytes,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// What the app has already, after a dropped connection. The server sends the changes since, or everything if it can't.
+	SinceSeq      uint64 `protobuf:"varint,1,opt,name=since_seq,json=sinceSeq,proto3" json:"since_seq,omitempty"`
+	Epoch         string `protobuf:"bytes,2,opt,name=epoch,proto3" json:"epoch,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1245,12 +1266,15 @@ func (x *LoadRequest) GetEpoch() string {
 }
 
 type LoadPage struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	ReplacesAll   bool                   `protobuf:"varint,1,opt,name=replaces_all,json=replacesAll,proto3" json:"replaces_all,omitempty"`
-	Records       []*Record              `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
-	ChangeSets    []*ChangeSet           `protobuf:"bytes,3,rep,name=change_sets,json=changeSets,proto3" json:"change_sets,omitempty"`
-	Done          bool                   `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
-	Seq           uint64                 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// True on the first page of a full load: drop what's in memory.
+	ReplacesAll bool      `protobuf:"varint,1,opt,name=replaces_all,json=replacesAll,proto3" json:"replaces_all,omitempty"`
+	Records     []*Record `protobuf:"bytes,2,rep,name=records,proto3" json:"records,omitempty"`
+	// Only when catching up.
+	ChangeSets []*ChangeSet `protobuf:"bytes,3,rep,name=change_sets,json=changeSets,proto3" json:"change_sets,omitempty"`
+	// True on the last page. Live updates after this follow on from seq.
+	Done          bool   `protobuf:"varint,4,opt,name=done,proto3" json:"done,omitempty"`
+	Seq           uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1320,6 +1344,7 @@ func (x *LoadPage) GetSeq() uint64 {
 	return 0
 }
 
+// Everything one commit changed, including what followed from it, such as the links of a deleted transaction.
 // Apps apply them in order of seq. A gap means one was missed: load again from the last one.
 type ChangeSet struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1398,9 +1423,10 @@ func (x *ChangeSet) GetChanges() []*RecordChange {
 }
 
 type RecordChange struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Operation     Operation              `protobuf:"varint,1,opt,name=operation,proto3,enum=moneymap.home.v1.Operation" json:"operation,omitempty"`
-	Record        *Record                `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Operation Operation              `protobuf:"varint,1,opt,name=operation,proto3,enum=moneymap.home.v1.Operation" json:"operation,omitempty"`
+	// The whole record as it is now, or as it was before a delete.
+	Record        *Record `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1450,11 +1476,13 @@ func (x *RecordChange) GetRecord() *Record {
 }
 
 // One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
+// Changes that break a rule are left out, and the rest are saved together.
 type CommitRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	CommitId      string                 `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
-	Changes       []*Change              `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
-	AllOrNothing  bool                   `protobuf:"varint,3,opt,name=all_or_nothing,json=allOrNothing,proto3" json:"all_or_nothing,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.
+	CommitId      string    `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	Changes       []*Change `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
+	AllOrNothing  bool      `protobuf:"varint,3,opt,name=all_or_nothing,json=allOrNothing,proto3" json:"all_or_nothing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1513,9 +1541,13 @@ func (x *CommitRequest) GetAllOrNothing() bool {
 type Change struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	Operation Operation              `protobuf:"varint,1,opt,name=operation,proto3,enum=moneymap.home.v1.Operation" json:"operation,omitempty"`
-	Record    *Record                `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
-	Fields    *fieldmaskpb.FieldMask `protobuf:"bytes,3,opt,name=fields,proto3" json:"fields,omitempty"`
-	// Set when undoing: what the app thinks those fields hold now.
+	// For an update, only the fields named are read. For a delete, only the id and the kind.
+	Record *Record `protobuf:"bytes,2,opt,name=record,proto3" json:"record,omitempty"`
+	// The fields of the record's kind to change, such as "amount_cents". Updates only.
+	// One that is named here but missing from the record becomes blank.
+	Fields *fieldmaskpb.FieldMask `protobuf:"bytes,3,opt,name=fields,proto3" json:"fields,omitempty"`
+	// Set when undoing: what the app thinks those fields hold now. If someone has changed one since, this change is
+	// refused with CODE_CHANGED_SINCE instead of overwriting their edit. Without it, the last save wins.
 	Expected      *Record `protobuf:"bytes,4,opt,name=expected,proto3" json:"expected,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1580,9 +1612,11 @@ func (x *Change) GetExpected() *Record {
 }
 
 type CommitResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Results       []*ChangeResult        `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
-	ChangeSet     *ChangeSet             `protobuf:"bytes,2,opt,name=change_set,json=changeSet,proto3" json:"change_set,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One for each change, in the same order.
+	Results []*ChangeResult `protobuf:"bytes,1,rep,name=results,proto3" json:"results,omitempty"`
+	// Missing if nothing was saved. Other apps get the same thing as a live update.
+	ChangeSet     *ChangeSet `protobuf:"bytes,2,opt,name=change_set,json=changeSet,proto3" json:"change_set,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1634,7 +1668,7 @@ func (x *CommitResponse) GetChangeSet() *ChangeSet {
 type ChangeResult struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Saved bool                   `protobuf:"varint,1,opt,name=saved,proto3" json:"saved,omitempty"`
-	// If it was saved, what was left out: a pasted transfer with a bad received date keeps the rest.
+	// Why it wasn't saved. Or, if it was, what was left out: a pasted transfer with a bad received date keeps the rest.
 	Errors        []*Error `protobuf:"bytes,2,rep,name=errors,proto3" json:"errors,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1685,11 +1719,13 @@ func (x *ChangeResult) GetErrors() []*Error {
 }
 
 type Error struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Code          Error_Code             `protobuf:"varint,1,opt,name=code,proto3,enum=moneymap.home.v1.Error_Code" json:"code,omitempty"`
-	Field         string                 `protobuf:"bytes,2,opt,name=field,proto3" json:"field,omitempty"`
-	LimitCents    *int64                 `protobuf:"varint,3,opt,name=limit_cents,json=limitCents,proto3,oneof" json:"limit_cents,omitempty"`
-	RelatedId     string                 `protobuf:"bytes,4,opt,name=related_id,json=relatedId,proto3" json:"related_id,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Code  Error_Code             `protobuf:"varint,1,opt,name=code,proto3,enum=moneymap.home.v1.Error_Code" json:"code,omitempty"`
+	// The field it's about, such as "amount_cents".
+	Field string `protobuf:"bytes,2,opt,name=field,proto3" json:"field,omitempty"`
+	// Whatever the app's message needs: a limit in cents, or a record's id.
+	LimitCents    *int64 `protobuf:"varint,3,opt,name=limit_cents,json=limitCents,proto3,oneof" json:"limit_cents,omitempty"`
+	RelatedId     string `protobuf:"bytes,4,opt,name=related_id,json=relatedId,proto3" json:"related_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2013,7 +2049,8 @@ type BackupSchedule struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Weekly bool                   `protobuf:"varint,1,opt,name=weekly,proto3" json:"weekly,omitempty"`
 	// Weekly only. Sunday is 0.
-	Weekday       uint32 `protobuf:"varint,2,opt,name=weekday,proto3" json:"weekday,omitempty"`
+	Weekday uint32 `protobuf:"varint,2,opt,name=weekday,proto3" json:"weekday,omitempty"`
+	// 0 to 23.
 	Hour          uint32 `protobuf:"varint,3,opt,name=hour,proto3" json:"hour,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
