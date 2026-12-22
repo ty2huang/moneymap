@@ -1,13 +1,10 @@
-/* Columns and cells that more than one spreadsheet page uses. */
 import type { Account, AccountGroup } from "../data/model";
 import { fmtDate, parseDate } from "../lib/dates";
 import type { Column, Option, Parsed, SheetRow } from "./types";
 
 export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
-/** Hints in the blank row. */
 export const Ghost = ({ text }: { text: string }) => <span className="ghost">{text}</span>;
-/** Something still to fill in. */
 export const Need = ({ text }: { text: string }) => <span className="cell-need">{text}</span>;
 export const Clipped = ({ text }: { text: string }) => <span title={text}>{text}</span>;
 
@@ -39,7 +36,6 @@ export const ACCOUNT_GROUPS: [AccountGroup, string][] = [
   ["loan", "Loans & lines of credit"],
 ];
 
-/** Accounts for a dropdown, by group, without the disabled ones. */
 export const accountOptions = (
   accounts: Account[],
   currentId: string,
@@ -56,7 +52,6 @@ export const accountOptions = (
       })),
   );
 
-/** Reads an account's name or last 4 digits. */
 export function parseAccount(accounts: Account[], text: string): Parsed<{ accountId: string }> {
   const account = accounts.find((a) => same(a.name, text) || (a.last4 && a.last4 === text));
   if (!account) return { error: `There’s no account called “${text}”.` };

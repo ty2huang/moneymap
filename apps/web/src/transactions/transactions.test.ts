@@ -58,7 +58,7 @@ const records: Records = {
   ]),
   reimbursement: byId([{ id: "link", expenseId: "lunch", depositId: "pay", amount: 4000 }]),
 };
-const rows = makeRowBuilder()(records);
+const rows = makeRowBuilder()(records.transaction, records.reimbursement, records.account);
 const row = (id: string): TransactionRow => {
   const found = rows.find((x) => x.id === id);
   if (!found) throw new Error(`No ${id}`);
@@ -72,9 +72,10 @@ describe("rows", () => {
   });
   test("stay the same objects if nothing changed", () => {
     const build = makeRowBuilder();
-    const [before] = build(records);
+    const { reimbursement, account } = records;
+    const [before] = build(records.transaction, reimbursement, account);
     const next = new Map(records.transaction).set("taxi", transaction("taxi", { amount: 1 }));
-    expect(build({ ...records, transaction: next })[0]).toBe(before);
+    expect(build(next, reimbursement, account)[0]).toBe(before);
   });
 });
 

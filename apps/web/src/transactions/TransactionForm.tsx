@@ -1,4 +1,3 @@
-/* The form phones use instead of the spreadsheet. */
 import { useId, useState } from "react";
 import type { Flow } from "../data/model";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
@@ -11,7 +10,6 @@ import type { TransactionPatch, TransactionRow } from "./rows";
 interface Props {
   row: TransactionRow;
   context: SheetContext;
-  /** Returns why it can't be saved, if so. openLinks: to go on to its reimbursements. */
   onSave: (patch: TransactionPatch, openLinks: boolean) => string | undefined;
   onRemove: () => void;
   onClose: () => void;

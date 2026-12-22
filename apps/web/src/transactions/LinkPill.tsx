@@ -3,7 +3,6 @@ import { Icon, type IconName } from "../ui/Icon";
 import type { CategoryBook } from "./categories";
 import type { TransactionRow } from "./rows";
 
-/* The built-in category for money that comes back. */
 export const REFUNDS = "income.refunds";
 
 interface Props {
@@ -14,7 +13,6 @@ interface Props {
   onOpen: (id: string) => void;
 }
 
-/** Where a reimbursement stands. Opens the linking dialog. */
 export function LinkPill({ row, book, canEdit, isOnPhone = false, onOpen }: Props) {
   const m = (cents: number) => money(cents, row.currency);
   const pill = (tone: string, icon: IconName | null, label: string, title: string) => (

@@ -1,6 +1,3 @@
-/* The spreadsheet pages: toolbar, filters, timeline, the sheet itself, and the list on phones. */
-
-/* Fills the window, so the sheet scrolls inside the page like a spreadsheet. */
 .main:has(.sheet-page) {
   max-width: none;
   height: 100dvh;
@@ -29,8 +26,6 @@
   min-width: 130px;
 }
 
-/* The timeline: what's chosen on the left, then a tile for each year or month, with an end to drag on either
-   side of what's chosen. */
 .timeline {
   flex: none;
   display: grid;
@@ -70,7 +65,6 @@
   width: 24px;
   height: 24px;
 }
-/* Every tile is the same size, however many there are, so the timeline scrolls once they don't all fit. */
 .time-scroll {
   min-width: 0;
   margin: 0 16px;
@@ -171,7 +165,7 @@
 .time-years > span > span {
   position: sticky;
   left: 11px;
-} /* in view for as long as its months are */
+}
 .time-track input {
   position: absolute;
   inset: 0;
@@ -200,7 +194,7 @@
   content: "";
   position: absolute;
   inset: -13px -7px;
-} /* easier to grab */
+}
 .time-end.is-from::after {
   left: -4px;
 }
@@ -212,7 +206,6 @@
   outline-offset: 1.5px;
 }
 
-/* Column filters */
 .filter-chips {
   flex: 1;
   min-width: 0;
@@ -257,26 +250,34 @@
   opacity: 1;
 }
 .filter-pop {
-  position: fixed;
-  z-index: 150;
   width: 248px;
-  padding: 10px 12px 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-lg);
   outline: none;
 }
-/* Wide enough for a year of months. */
+.filter-dialog {
+  max-height: inherit;
+  display: flex;
+  outline: none;
+}
+.filter-form {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 12px;
+}
 .filter-pop.has-timeline {
   width: min(554px, calc(100vw - 16px));
   max-width: none;
 }
 .filter-pop .timeline {
   display: block;
+  min-width: 0;
+  margin: 0;
   padding: 0;
   border: 0;
 }
@@ -293,7 +294,7 @@
 }
 .filter-pop .time-range .icon-btn {
   display: none;
-} /* Clear does the same */
+}
 .filter-pop .time-scroll {
   margin: 0;
 }
@@ -330,8 +331,11 @@
 .filter-list {
   flex: 0 1 auto;
   min-height: 0;
+  min-width: 0;
   overflow-y: auto;
   margin: 0 -6px -6px;
+  padding: 0;
+  border: 0;
 }
 .filter-option {
   display: flex;
@@ -362,7 +366,7 @@
 }
 .filter-option.is-child {
   padding-left: 30px;
-} /* under the group's name */
+}
 .filter-group {
   display: flex;
   align-items: center;
@@ -445,9 +449,8 @@
 
 body:has(.sheet-status) #toast-root {
   bottom: 84px;
-} /* clear of the status bar */
+}
 
-/* Where a reimbursement stands. */
 .pill {
   display: inline-flex;
   align-items: center;
@@ -497,8 +500,6 @@ body:has(.sheet-status) #toast-root {
   border-color: var(--accent);
   color: var(--accent);
 }
-
-/* ---------- Spreadsheet ---------- */
 
 .sheet-host {
   flex: 1;
@@ -670,7 +671,6 @@ body:has(.sheet-status) #toast-root {
   fill: currentColor;
 }
 
-/* Row numbers and dates stay in view when scrolling sideways; so do the row menus. */
 .sheet .sheet-num {
   position: sticky;
   left: 0;
@@ -740,6 +740,7 @@ body:has(.sheet-status) #toast-root {
 }
 
 .cell-editor {
+  anchor-name: --cell;
   position: absolute;
   inset: 0;
   display: flex;
@@ -752,7 +753,7 @@ body:has(.sheet-status) #toast-root {
 .cell-editor:has(.cell-cal) {
   right: auto;
   width: max(100%, 116px);
-} /* room for the whole date */
+}
 .cell-input {
   flex: 1;
   min-width: 0;
@@ -799,12 +800,46 @@ body:has(.sheet-status) #toast-root {
   position: fixed;
   z-index: 150;
   max-width: 340px;
+  max-height: 320px;
   padding: 4px;
   overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 10px;
   box-shadow: var(--shadow-lg);
+}
+.sheet-pop,
+.date-pop {
+  right: 16px;
+  bottom: 16px;
+}
+@supports (position-area: block-end) {
+  .sheet-pop,
+  .date-pop {
+    position-anchor: --cell;
+    position-area: block-end span-inline-end;
+    position-try-fallbacks:
+      flip-block,
+      flip-inline,
+      flip-block flip-inline,
+      --short-below,
+      --short-above;
+    right: auto;
+    bottom: auto;
+    margin-block: 4px;
+  }
+  .sheet-pop {
+    min-width: max(anchor-size(width), 220px);
+  }
+}
+@position-try --short-below {
+  position-area: block-end span-inline-end;
+  min-height: 160px;
+  max-height: 100%;
+}
+@position-try --short-above {
+  position-area: block-start span-inline-end;
+  max-height: 100%;
 }
 .sheet-group {
   padding: 8px 10px 4px;
@@ -815,6 +850,12 @@ body:has(.sheet-status) #toast-root {
   color: var(--text-3);
 }
 .sheet-option {
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: start;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -853,8 +894,6 @@ body:has(.sheet-status) #toast-root {
 .sheet-pop-note.is-error {
   color: var(--danger);
 }
-
-/* ---------- Transactions: linking reimbursements ---------- */
 
 .link-text {
   flex: 1;
@@ -992,8 +1031,6 @@ body:has(.sheet-status) #toast-root {
 .link-summary .is-over dd {
   color: var(--danger);
 }
-
-/* ---------- Spreadsheet pages: phone list & form ---------- */
 
 .sheet-totals.card {
   display: grid;
@@ -1145,7 +1182,6 @@ body:has(.sheet-status) #toast-root {
   font-variant-numeric: tabular-nums;
 }
 
-/* Stands in for the rows out of sight. */
 .sheet .sheet-gap > td {
   height: auto;
   border: 0;

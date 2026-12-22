@@ -1,4 +1,3 @@
-/* The Transactions sheet's columns: how each cell looks, and what typing in it changes. */
 import type { Account, Flow } from "../data/model";
 import { centsText, money, parseMoney } from "../lib/money";
 import {
@@ -31,7 +30,6 @@ export interface SheetContext {
   book: CategoryBook;
   accounts: Account[];
   accountName: (id: string) => string;
-  /** The rows as they are now, for suggestions. */
   getRows: () => readonly TransactionRow[];
   canEdit: boolean;
   openLinks: (id: string) => void;
@@ -46,12 +44,9 @@ export const Amount = ({ row }: { row: TransactionRow }) => (
   </span>
 );
 
-/* ---------- Payees ---------- */
-
 const newestFirst = (rows: readonly TransactionRow[]) =>
   [...rows].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 
-/** The last transaction with each payee, newest first. */
 export function payeesOf(rows: readonly TransactionRow[]): TransactionRow[] {
   const seen = new Map<string, TransactionRow>();
   for (const row of newestFirst(rows)) {
@@ -61,10 +56,6 @@ export function payeesOf(rows: readonly TransactionRow[]): TransactionRow[] {
   return [...seen.values()];
 }
 
-/**
- * The category last used for the same payee. Fills in blanks only. While the row is still an expense without an amount, which is
- * how every row starts, a payee who has only ever paid you makes it income.
- */
 export function usualCategory(
   rows: readonly TransactionRow[],
   payee: string,
@@ -78,9 +69,6 @@ export function usualCategory(
   return usual ? { type: usual.type, categoryId: usual.categoryId } : {};
 }
 
-/* ---------- Columns ---------- */
-
-/** The same words as the pills, for the filter. */
 function linkState(row: TransactionRow): FilterItem | null {
   if (row.reimbursable) {
     return row.owed ? { key: "owed", label: "Owed" } : { key: "done", label: "Paid back" };
@@ -156,7 +144,6 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
         );
       },
       text: categoryName,
-      /* Lists the categories for the row's type. Searching also finds subcategories, and the other type's. */
       options(row) {
         const current = book.categoryOf(row.categoryId);
         const types = [row.type, ...FLOWS.filter((x) => x !== row.type)];
@@ -261,7 +248,6 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
       },
       text: (row) => signedText(signedCents(row)),
       editText: (row) => (row.amount === null ? "" : centsText(row.amount)),
-      /* In a pasted column where only some amounts have a sign, the others are positive. */
       parse(text, row, { signed, given }) {
         const read = parseMoney(text);
         if (!read) return { error: `“${text}” isn’t an amount.` };
@@ -349,7 +335,6 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
           : parseMoney(text)?.cents;
         if (cents === undefined) return { error: `“${text}” isn’t an amount.` };
         if (row.type === "income") {
-          /* What income pays back comes from its links. */
           return cents < 0 ? { patch: {} } : { error: "Only expenses can be reimbursable." };
         }
         if (row.amount === null) return { error: "Enter the amount first." };

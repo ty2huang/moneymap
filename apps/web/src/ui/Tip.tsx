@@ -1,4 +1,3 @@
-/* A button that explains something, on hover or keyboard focus. */
 import type { ReactNode } from "react";
 import { Button, Tooltip, TooltipTrigger } from "react-aria-components";
 import { Icon } from "./Icon";

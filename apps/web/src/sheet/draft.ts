@@ -1,0 +1,107 @@
+import { parseDate } from "../lib/dates";
+import { type CalendarState, openCalendar } from "../ui/calendarState";
+import type { Column, Option, SheetRow } from "./types";
+
+export interface Draft<P> {
+  text: string;
+  isTypedOver: boolean;
+  isDirty: boolean;
+  options: Option<P>[];
+  picked: number | null;
+  error: string | null;
+  calendar: CalendarState | null;
+}
+
+export function openDraft<R extends SheetRow, P>(
+  column: Column<R, P>,
+  row: R,
+  typed: string | undefined,
+): Draft<P> {
+  return {
+    text: typed ?? (column.editText ?? column.text)(row),
+    isTypedOver: typed !== undefined,
+    isDirty: typed !== undefined,
+    options: column.options?.(row) ?? [],
+    picked: null,
+    error: null,
+    calendar: null,
+  };
+}
+
+export const typeText = <P>(draft: Draft<P>, text: string): Draft<P> => ({
+  ...draft,
+  text,
+  isDirty: true,
+  picked: null,
+  error: null,
+  calendar: null,
+});
+
+export const draftDate = <R, P>(column: Column<R, P>, row: R, { text }: Draft<P>) =>
+  parseDate(text) ?? column.text(row);
+
+export const toggleCalendar = <R, P>(column: Column<R, P>, row: R, draft: Draft<P>): Draft<P> => ({
+  ...draft,
+  calendar: draft.calendar ? null : openCalendar(draftDate(column, row, draft)),
+});
+
+export const queryOf = <P>({ isDirty, text }: Draft<P>) =>
+  isDirty ? text.trim().toLowerCase() : "";
+
+function rank(label: string, q: string): number {
+  const text = label.toLowerCase();
+  if (text.startsWith(q)) return 0;
+  if (text.split(/[\s&-]+/).some((word) => word.startsWith(q))) return 1;
+  return text.includes(q) ? 2 : -1;
+}
+
+const MOST_SUGGESTIONS = 8;
+
+export function listedOptions<R, P>(column: Column<R, P>, draft: Draft<P>): Option<P>[] {
+  const q = queryOf(draft);
+  const found = q
+    ? draft.options
+        .map((option) => ({ option, rank: rank(option.label, q) }))
+        .filter((x) => x.rank >= 0)
+        .sort((a, b) => a.rank - b.rank)
+        .map((x) => x.option)
+    : draft.options.filter((x) => !x.isSearchOnly);
+  return column.isFree ? found.slice(0, MOST_SUGGESTIONS) : found;
+}
+
+export function activeOption<R, P>(
+  column: Column<R, P>,
+  draft: Draft<P>,
+  listed: Option<P>[],
+): number {
+  if (draft.picked !== null) return draft.picked;
+  if (column.isFree) return -1;
+  if (queryOf(draft)) return listed.length ? 0 : -1;
+  return draft.isDirty ? -1 : listed.findIndex((x) => x.isCurrent);
+}
+
+export function moveOption<R, P>(column: Column<R, P>, draft: Draft<P>, step: 1 | -1): Draft<P> {
+  const listed = listedOptions(column, draft);
+  const at = activeOption(column, draft, listed);
+  const next = at < 0 && step < 0 ? listed.length - 1 : at + step;
+  return { ...draft, picked: (next + listed.length) % listed.length };
+}
+
+export function readDraft<R extends SheetRow, P>(
+  column: Column<R, P>,
+  row: R,
+  draft: Draft<P>,
+  chosen?: Option<P>,
+): { patch: P | null } | { error: string } {
+  if (chosen) return { patch: chosen.patch };
+  const text = draft.text.trim();
+  const listed = listedOptions(column, draft);
+  const active = listed[activeOption(column, draft, listed)];
+  const isMatch = Boolean(text) && draft.isDirty && !column.isFree;
+  if (active && (draft.picked !== null || isMatch)) return { patch: active.patch };
+  if (!draft.isDirty) return { patch: null };
+  if (text) return column.parse(text, row, { signed: false, given: [] });
+  if (row.isNew) return { patch: null };
+  const patch = column.clear(row);
+  return patch || !column.required ? { patch } : { error: column.required };
+}

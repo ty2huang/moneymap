@@ -1,6 +1,5 @@
-/* What's around every page: the sidebar, or a menu button on small screens, and how the connection is doing. */
-import { Link, Outlet, useLocation } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { Link, Outlet } from "@tanstack/react-router";
+import { type KeyboardEvent, useState } from "react";
 import { Icon, type IconName } from "../ui/Icon";
 import { Menu } from "../ui/Menu";
 import { toast } from "../ui/toast";
@@ -11,7 +10,6 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  /** Missing on pages that aren't built yet. They're shown so it's clear what's coming. */
   to?: "/transactions";
 }
 
@@ -55,39 +53,41 @@ const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => void }) {
   const { me, people } = useHousehold();
-  const { pathname } = useLocation();
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [userMenu, setUserMenu] = useState<Element | null>(null);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: closes when the page changes
-  useEffect(() => setIsNavOpen(false), [pathname]);
-  useEffect(() => {
-    if (!isNavOpen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setIsNavOpen(false);
-    };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [isNavOpen]);
+  const closeNav = () => setIsNavOpen(false);
+  const closeOnEscape = (e: KeyboardEvent) => {
+    if (e.key === "Escape") closeNav();
+  };
 
-  const itemOf = ({ label, icon, to }: NavItem) =>
-    to ? (
-      <Link key={label} to={to} className="nav-item" activeProps={{ className: "is-active" }}>
-        <Icon name={icon} />
-        <span>{label}</span>
-      </Link>
-    ) : (
-      <button
-        key={label}
-        type="button"
-        className="nav-item is-soon"
-        onClick={() => toast(`${label} isn’t built yet.`, "info")}
-      >
-        <Icon name={icon} />
-        <span>{label}</span>
-        <span className="soon-tag">Soon</span>
-      </button>
-    );
+  const itemOf = ({ label, icon, to }: NavItem) => (
+    <li key={label}>
+      {to ? (
+        <Link
+          to={to}
+          className="nav-item"
+          activeProps={{ className: "is-active" }}
+          onClick={closeNav}
+          onKeyDown={closeOnEscape}
+        >
+          <Icon name={icon} />
+          <span>{label}</span>
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className="nav-item is-soon"
+          onClick={() => toast(`${label} isn’t built yet.`, "info")}
+          onKeyDown={closeOnEscape}
+        >
+          <Icon name={icon} />
+          <span>{label}</span>
+          <span className="soon-tag">Soon</span>
+        </button>
+      )}
+    </li>
+  );
 
   return (
     <div className={`shell ${isNavOpen ? "nav-open" : ""}`}>
@@ -97,14 +97,13 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
         </div>
         <nav className="nav">
           {NAV.map(({ label, items }) => (
-            // biome-ignore lint/a11y/useSemanticElements: a fieldset is for forms
-            <div key={label ?? ""} className="nav-section" role="group" aria-label={label}>
+            <div key={label ?? ""} className="nav-section">
               {label && (
                 <div className="nav-heading" aria-hidden="true">
                   {label}
                 </div>
               )}
-              {items.map(itemOf)}
+              <ul aria-label={label}>{items.map(itemOf)}</ul>
             </div>
           ))}
         </nav>
@@ -115,6 +114,7 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
             className="user-btn"
             aria-haspopup="menu"
             onClick={(e) => setUserMenu(e.currentTarget)}
+            onKeyDown={closeOnEscape}
           >
             <Avatar person={me} />
             <span className="user-meta">
@@ -125,9 +125,13 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
           </button>
         </div>
       </aside>
-      {/* biome-ignore lint/a11y/noStaticElementInteractions: the keyboard has Escape */}
-      {/* biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard has Escape */}
-      <div className="scrim" onClick={() => setIsNavOpen(false)} />
+      <button
+        type="button"
+        className="scrim"
+        tabIndex={-1}
+        aria-label="Close navigation"
+        onClick={closeNav}
+      />
       <div className="main-wrap">
         <header className="topbar">
           <button
@@ -136,6 +140,7 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
             aria-label="Open navigation"
             aria-expanded={isNavOpen}
             onClick={() => setIsNavOpen(true)}
+            onKeyDown={closeOnEscape}
           >
             <Icon name="menu" />
           </button>
@@ -164,19 +169,9 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
   );
 }
 
-/* A short break isn't worth mentioning. */
-const PATIENCE_MS = 3000;
-
 function Connection() {
-  const downSince = useHouseholdState((s) => s.downSince);
+  const isDown = useHouseholdState((s) => s.outage !== "none");
   const unsaved = useHouseholdState((s) => s.unsaved);
-  const [isDown, setIsDown] = useState(false);
-  useEffect(() => {
-    setIsDown(false);
-    if (downSince === null) return;
-    const timer = setTimeout(() => setIsDown(true), downSince + PATIENCE_MS - Date.now());
-    return () => clearTimeout(timer);
-  }, [downSince]);
 
   if (!isDown) {
     return (

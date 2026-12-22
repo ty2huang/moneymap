@@ -1,10 +1,10 @@
-/* The open household, for any page: its records, who's using it, and saving. */
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import type { HouseholdClient, HouseholdState } from "../data/client";
 import type { Edit, Member } from "../data/model";
 import { refusalText } from "../data/refusals";
-import { toast } from "../ui/toast";
+import { announce, toast } from "../ui/toast";
+import { leftText } from "./undoText";
 
 export interface Household {
   client: HouseholdClient;
@@ -23,7 +23,6 @@ export function useHousehold(): Household {
 export const useHouseholdState = <T>(select: (state: HouseholdState) => T): T =>
   useStore(useHousehold().client.store, select);
 
-/** Shows the edits at once and saves them. If the server refuses any, they go back to how they were, with a message. */
 export async function saveEdits(
   client: HouseholdClient,
   edits: Edit[],
@@ -36,4 +35,24 @@ export async function saveEdits(
   const count = refused.length === 1 ? "A change" : `${refused.length} changes`;
   toast(`${count} couldn’t be saved. ${refusalText(first.errors[0])}`, "error");
   return false;
+}
+
+export async function takeStep({ client, me, people }: Household, isRedo: boolean) {
+  const verb = isRedo ? "redo" : "undo";
+  const done = isRedo ? "Redone" : "Undone";
+  if (client.store.getState().status !== "live") {
+    toast(`You can ${verb} once you’re connected to your home server again.`, "info");
+    return;
+  }
+  const result = await (isRedo ? client.redo() : client.undo());
+  if (!result) announce(`Nothing to ${verb}`);
+  else if (!result.left.length) announce(done);
+  else {
+    const nameOf = (id: string | undefined) =>
+      id === me.userId
+        ? "you"
+        : (people.find((p) => p.userId === id)?.name.split(" ")[0] ?? "someone");
+    const start = result.done ? `${done}, except` : `Couldn’t ${verb}`;
+    toast(`${start} ${leftText(result.left, nameOf)}`, "info");
+  }
 }

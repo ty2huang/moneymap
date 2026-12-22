@@ -1,7 +1,3 @@
-/*
- * The household's records as the app works with them: the contract's, in plain values. Cents are numbers, dates are text, and
- * something not filled in is null. codec.ts translates.
- */
 import type { Currency } from "../lib/money";
 
 export type Flow = "income" | "expense";
@@ -11,17 +7,13 @@ export interface Transaction {
   date: string;
   type: Flow;
   accountId: string;
-  /** In the account's currency, and never negative: type says which way it went. */
   amount: number | null;
   payee: string;
-  /** The subcategory if one is chosen, otherwise the category. */
   categoryId: string | null;
   description: string;
-  /** The part of an expense someone will pay back. */
   reimbursable: number;
 }
 
-/** How much of a deposit pays back an expense. */
 export interface Reimbursement {
   id: string;
   expenseId: string;
@@ -59,9 +51,7 @@ export interface HouseholdSettings {
   id: string;
   currency: Currency;
   timeZone: string;
-  /** "2026", "2026-05", "this-year" or "last-12". Null means all dates. */
   startFrom: string | null;
-  /** Pages that open with all dates anyway. */
   startSkips: SheetName[];
 }
 
@@ -69,7 +59,6 @@ export type CategorySort = "default" | "name" | "custom";
 
 export interface MemberSettings {
   id: string;
-  /** Null until they choose. */
   categorySort: CategorySort | null;
 }
 
@@ -91,7 +80,6 @@ export const KINDS: readonly Kind[] = [
   "memberSettings",
 ];
 
-/** Every record there is, by kind and id. Treated as immutable: a change makes a new map for its kind. */
 export type Records = { readonly [K in Kind]: ReadonlyMap<string, RecordTypes[K]> };
 
 export function noRecords(): Records {
@@ -105,14 +93,9 @@ export function noRecords(): Records {
   };
 }
 
-/** The kinds this app can change. */
 export type EditableKind = "transaction" | "reimbursement";
 export type Patch<K extends EditableKind = EditableKind> = Partial<Omit<RecordTypes[K], "id">>;
 
-/**
- * One change to one record. expected is for undo: what the app thinks is there now. The server refuses the change if it isn't,
- * rather than overwrite someone else's.
- */
 export type Edit = {
   [K in EditableKind]:
     | { op: "create"; kind: K; id: string; record: RecordTypes[K] }
@@ -120,7 +103,6 @@ export type Edit = {
     | { op: "delete"; kind: K; id: string; expected?: RecordTypes[K] };
 }[EditableKind];
 
-/** One record in a saved edit: as it is now, or as it was before a delete. */
 export type SavedChange = {
   [K in Kind]: { op: "create" | "update" | "delete"; kind: K; id: string; record: RecordTypes[K] };
 }[Kind];

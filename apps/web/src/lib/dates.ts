@@ -1,11 +1,8 @@
-/* Dates are "YYYY-MM-DD" text in the household's time zone, and never moments. */
-
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export const isoDate = (d: Date) =>
   `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
-/** Months and days past the end carry over: (2026, 13, 1) is 2027-01-01, and (2026, 3, 0) is the end of February. */
 export const dateOn = (y: number, m: number, d: number) => isoDate(new Date(y, m - 1, d));
 
 export function dateParts(date: string): [year: number, month: number, day: number] {
@@ -17,8 +14,6 @@ export function toLocalDate(date: string): Date {
   const [y, m, d] = dateParts(date);
   return new Date(y, m - 1, d);
 }
-
-/* ---------- Today ---------- */
 
 let zone: string | undefined;
 let zoneFormat = formatIn(undefined);
@@ -32,15 +27,12 @@ function formatIn(timeZone: string | undefined) {
   });
 }
 
-/** Today is the household's, so it's the same for all of its members wherever they are. */
 export function setTimeZone(timeZone: string) {
   if (timeZone === zone) return;
   try {
     zoneFormat = formatIn(timeZone || undefined);
     zone = timeZone;
-  } catch {
-    /* A zone this browser doesn't know. Its own is the best guess. */
-  }
+  } catch {}
 }
 
 export function todayISO(now = new Date()): string {
@@ -48,17 +40,11 @@ export function todayISO(now = new Date()): string {
   return `${part.year}-${part.month}-${part.day}`;
 }
 
-/** How many days ago a date was. Negative if it's still to come. */
 export function daysSince(date: string, today = todayISO()): number {
   return Math.round((toLocalDate(today).getTime() - toLocalDate(date).getTime()) / 86_400_000);
 }
 
-/* ---------- Words ---------- */
-
-const formats = new Map<
-  string,
-  Intl.DateTimeFormat
->(); /* making one is slow, and the sheet formats hundreds of dates */
+const formats = new Map<string, Intl.DateTimeFormat>();
 
 export function fmtDate(
   date: string,
@@ -83,11 +69,8 @@ export const WEEKDAYS = [
   "Saturday",
 ];
 
-/* ---------- Reading what people type ---------- */
-
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 
-/** Accepts 2026-12-05, Dec 5, 5 Dec 2026, 12/5, 5 (this month), today and yesterday. */
 export function parseDate(text: string, today = todayISO()): string | null {
   const s = text.trim().toLowerCase().replace(/,/g, " ");
   const [thisYear, thisMonth, thisDay] = dateParts(today);
@@ -95,7 +78,6 @@ export function parseDate(text: string, today = todayISO()): string | null {
     const date = new Date(y, m - 1, d);
     return y >= 1000 && date.getMonth() === m - 1 && date.getDate() === d ? isoDate(date) : null;
   };
-  /* Without a year, a date more than a month ahead means last year: "Dec 28" typed in January. */
   const guess = (m: number, d: number) => {
     const date = make(thisYear, m, d);
     return date && daysSince(date, today) < -31 ? make(thisYear - 1, m, d) : date;

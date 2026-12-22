@@ -1,7 +1,3 @@
-/*
- * Why the server wouldn't save something. The app checks the same rules first (transactions/rules.ts) and can say more, so
- * these are for when someone else's change got in the way.
- */
 import { Error_Code, type Error as ErrorMessage } from "@moneymap/contract/home";
 
 const TEXTS: Partial<Record<Error_Code, string>> = {

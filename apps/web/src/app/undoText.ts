@@ -9,7 +9,6 @@ const NOUNS = {
 const inWords = (list: string[]) =>
   list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : (list[0] ?? "");
 
-/** What undo or redo left alone, such as "1 cell that Sam has changed since." nameOf: "you" for the person themselves. */
 export function leftText(left: Left[], nameOf: (userId: string | undefined) => string): string {
   const counts = (list: Left[]) =>
     inWords(

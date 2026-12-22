@@ -1,18 +1,13 @@
-/* What a transaction can be linked to, and saving which ones are. */
 import type { Edit, Records, Transaction } from "../data/model";
 import { uuidv7 } from "../lib/uuid";
 import type { TransactionRow } from "./rows";
 
 export interface LinkOption extends TransactionRow {
-  /** The amount already linked between the two. */
   here: number;
-  /** The most that could be. */
   free: number;
-  /** What's still owed on an expense, or left of a deposit. */
   expected: number;
 }
 
-/** Deposits for an expense, or expenses for a deposit, in the same currency. */
 export function linkOptions(
   t: TransactionRow,
   rows: readonly TransactionRow[],
@@ -33,10 +28,6 @@ export function linkOptions(
     });
 }
 
-/**
- * The edits that leave a transaction with only these links. picked: the amount for each transaction on the other side. Being
- * paid back more than expected raises the expected amount.
- */
 export function planLinks(
   t: Transaction,
   picked: ReadonlyMap<string, number>,
@@ -45,7 +36,7 @@ export function planLinks(
   const isExpense = t.type === "expense";
   const lowered: Edit[] = [];
   const raised: Edit[] = [];
-  const paidBack = new Map<string, number>(); /* by expense, once this is saved */
+  const paidBack = new Map<string, number>();
   const existing = new Map<string, { id: string; amount: number }>();
   for (const link of reimbursement.values()) {
     const isOurs = (isExpense ? link.expenseId : link.depositId) === t.id;
@@ -78,5 +69,5 @@ export function planLinks(
     if (!expense || !isTouched || expense.reimbursable >= total) return [];
     return [{ op: "update", kind: "transaction", id, patch: { reimbursable: total } }];
   });
-  return [...lowered, ...expenses, ...raised]; /* in an order that never breaks a rule on the way */
+  return [...lowered, ...expenses, ...raised];
 }

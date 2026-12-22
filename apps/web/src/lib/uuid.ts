@@ -1,10 +1,7 @@
-/* UUIDv7: the time first, then randomness, so ids sort in the order they were made. */
-
 let lastTime = 0;
 let counter = 0;
 
 export function uuidv7(now = Date.now()): string {
-  /* A paste makes many ids in one millisecond, so a counter in the 12 bits after the time keeps them in order. */
   if (now > lastTime) {
     lastTime = now;
     counter = 0;

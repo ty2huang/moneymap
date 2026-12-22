@@ -1,5 +1,4 @@
-/* What phones show instead of the spreadsheet: a list by day, newest first. */
-import { type ReactNode, useState } from "react";
+import type { ReactNode } from "react";
 import { daysSince, fmtDate } from "../lib/dates";
 import { Icon, type IconName } from "../ui/Icon";
 
@@ -15,11 +14,9 @@ interface Props<R> {
   rows: R[];
   itemOf: (row: R) => DayItem;
   onOpen: (row: R) => void;
-  /** A row that has to be in the list, even if it's far down. */
-  reveal: string | null;
+  limit: number;
+  onShowMore: () => void;
 }
-
-const PAGE = 200;
 
 function dayText(date: string) {
   const n = daysSince(date);
@@ -27,11 +24,7 @@ function dayText(date: string) {
 }
 
 export function DayList<R extends { id: string; date: string }>(props: Props<R>) {
-  const { rows, itemOf, onOpen, reveal } = props;
-  const [limit, setLimit] = useState(PAGE);
-  const at = reveal ? rows.findIndex((row) => row.id === reveal) : -1;
-  if (at >= limit) setLimit(at + PAGE);
-
+  const { rows, itemOf, onOpen, limit, onShowMore } = props;
   const days = new Map<string, R[]>();
   for (const row of rows.slice(0, limit)) {
     const day = days.get(row.date);
@@ -71,7 +64,7 @@ export function DayList<R extends { id: string; date: string }>(props: Props<R>)
         </section>
       ))}
       {rows.length > limit && (
-        <button type="button" className="btn btn-secondary" onClick={() => setLimit(limit + PAGE)}>
+        <button type="button" className="btn btn-secondary" onClick={onShowMore}>
           Show earlier
         </button>
       )}

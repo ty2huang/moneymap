@@ -1,4 +1,3 @@
-/* A floating menu, under what opened it or at the pointer. */
 import { type RefObject, useMemo } from "react";
 import {
   Menu as AriaMenu,
@@ -19,19 +18,16 @@ export type MenuEntry =
       isDanger?: boolean;
       onAction: () => void;
     }
-  | "divider";
+  | { divider: string };
 
 interface Props {
   label: string;
   header?: string;
   entries: MenuEntry[];
-  /** What it opens under. */
   anchor: Element;
-  /** Opens it at the pointer instead. */
   at?: { x: number; y: number } | undefined;
   placement?: "bottom start" | "bottom end" | "top start";
   onClose: () => void;
-  /** What gets focus once it's closed, if not what had it. */
   returnFocus?: () => HTMLElement | null;
 }
 
@@ -52,14 +48,12 @@ export function Menu({
     () => (x === undefined || y === undefined ? undefined : () => new DOMRect(x, y, 0, 0)),
     [x, y],
   );
-  const items = entries.map((entry, i) =>
-    entry === "divider" ? (
-      // biome-ignore lint/suspicious/noArrayIndexKey: the entries don't change while it's open
-      <Separator key={i} className="menu-divider" />
+  const items = entries.map((entry) =>
+    "divider" in entry ? (
+      <Separator key={entry.divider} className="menu-divider" />
     ) : (
       <MenuItem
-        // biome-ignore lint/suspicious/noArrayIndexKey: the entries don't change while it's open
-        key={i}
+        key={entry.label}
         className={`menu-item ${entry.isDanger ? "is-danger" : ""}`}
         textValue={entry.label}
         onAction={entry.onAction}

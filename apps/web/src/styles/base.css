@@ -1,5 +1,3 @@
-/* Design tokens and the pieces every page uses. Ported from the mockup. */
-
 :root {
   --bg: #f5f6f8;
   --surface: #ffffff;
@@ -88,8 +86,6 @@ code {
   outline-offset: 2px;
 }
 
-/* ---------- Brand ---------- */
-
 .brand {
   display: inline-flex;
   align-items: center;
@@ -112,8 +108,6 @@ code {
 .brand.light .brand-mark {
   color: rgba(255, 255, 255, 0.16);
 }
-
-/* ---------- Buttons ---------- */
 
 .btn {
   display: inline-flex;
@@ -247,8 +241,6 @@ code {
   color: var(--accent);
 }
 
-/* ---------- Forms ---------- */
-
 .form-grid {
   display: grid;
   grid-template-columns: 1fr 1fr;
@@ -351,8 +343,6 @@ textarea.input {
   box-shadow: 0 0 0 3px rgba(15, 107, 98, 0.16);
 }
 
-/* The open list of a dropdown, to match the app's menus. It's still a real <select>. Touch screens keep the list the phone or
-   tablet has for it, and so do browsers that can't style one. */
 @supports (appearance: base-select) {
   @media (hover: hover) and (pointer: fine) {
     select.select,
@@ -368,14 +358,14 @@ textarea.input {
     }
     select.select::picker-icon {
       display: none;
-    } /* there's an arrow already */
+    }
     select.select:open {
       border-color: var(--accent);
       box-shadow: 0 0 0 3px rgba(15, 107, 98, 0.16);
     }
     select.select-auto {
       min-width: 132px;
-    } /* so it keeps its size when the choice changes */
+    }
     select.select-sm {
       min-width: 94px;
     }
@@ -392,7 +382,7 @@ textarea.input {
       box-shadow: var(--shadow-lg);
       font-size: 14px;
       font-weight: 400;
-      position-try-order: normal; /* below, unless it doesn't fit */
+      position-try-order: normal;
     }
     select.select:open::picker(select) {
       animation: pop 0.12s ease-out;
@@ -468,7 +458,6 @@ textarea.input {
   box-shadow: 0 0 0 3px rgba(180, 35, 24, 0.14);
 }
 
-/* A date field, with its own calendar in place of the browser's. */
 .date-field {
   position: relative;
 }
@@ -633,8 +622,6 @@ textarea.input {
   opacity: 0.55;
 }
 
-/* ---------- Cards, badges, callouts, avatars ---------- */
-
 .card {
   background: var(--surface);
   border: 1px solid var(--border);
@@ -762,8 +749,6 @@ textarea.input {
   color: var(--text-2);
 }
 
-/* ---------- Avatars ---------- */
-
 .avatar {
   --av: #64748b;
   display: inline-grid;
@@ -782,8 +767,6 @@ textarea.input {
   background: var(--surface-3);
   color: var(--text-2);
 }
-
-/* ---------- Page header ---------- */
 
 .page-header {
   display: flex;
@@ -810,8 +793,6 @@ textarea.input {
   gap: 8px;
   flex-wrap: wrap;
 }
-
-/* ---------- Toolbar ---------- */
 
 .toolbar {
   display: flex;

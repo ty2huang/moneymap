@@ -4,14 +4,12 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { HouseholdClient } from "./client";
 import type { Transaction } from "./model";
 
-/* A server just real enough to sync payees and amounts, with one socket for each app. */
 class FakeServer {
   rows = new Map<string, pb.Record>();
   log: pb.ChangeSet[] = [];
   answers = new Map<string, pb.CommitResponse>();
   sockets = new Set<FakeSocket>();
   isUp = true;
-  /** Whether answers get lost on the way. */
   isLosingAnswers = false;
 
   broadcast(set: pb.ChangeSet, except?: FakeSocket) {
@@ -187,7 +185,6 @@ test("undo takes back only your own edits", async () => {
   expect(await undoing).toEqual({ done: true, left: [{ what: "cell", by: "sam" }] });
   expect(rowOf(sam)).toMatchObject({ payee: "Sam’s", amount: 500 });
 
-  /* Sam has changed the row since it was added, so it stays. */
   const again = jordan.undo();
   await settle();
   expect(await again).toMatchObject({ done: false, left: [{ what: "row", by: "sam" }] });
@@ -263,7 +260,7 @@ test("a missed update is fetched", async () => {
   const receive = socket?.receive.bind(socket);
   if (!socket || !receive) throw new Error("Sam isn't connected");
   void add(jordan);
-  socket.receive = () => {}; /* lost */
+  socket.receive = () => {};
   await settle();
   socket.receive = receive;
   void change(jordan, { amount: 900 });

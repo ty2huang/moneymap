@@ -1,9 +1,9 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import { leftText } from "../app/undoText";
 import { arrange, comparerOf } from "./arrange";
 import { parseCells } from "./clipboard";
 import { matchesFilter } from "./filters";
 import { chooseMonths, includesMonth, startMonths } from "./months";
-import { leftText } from "./undoText";
 
 describe("pasted cells", () => {
   test("tabs and lines make the cells", () => {
@@ -22,28 +22,27 @@ describe("the order of rows", () => {
   const rows = [row("a", "2026-01-01"), row("b", "2026-01-03"), row("c", "2026-01-05")];
   const compare = comparerOf<(typeof rows)[number]>((r) => r.date, "asc", true);
   const rules = { fits: () => true, compare, added: [] };
-  const view = {};
-  const first = arrange(null, rows, view, rules);
+  const first = arrange(null, rows, rules);
 
   test("stays put when a row changes", () => {
     const changed = [row("a", "2026-01-09"), ...rows.slice(1)];
-    expect(arrange(first, changed, view, rules).ids).toEqual(["a", "b", "c"]);
-    expect(arrange(first, changed, {}, rules).ids).toEqual(["b", "c", "a"]);
+    expect(arrange(first, changed, rules)).toEqual(["a", "b", "c"]);
+    expect(arrange(null, changed, rules)).toEqual(["b", "c", "a"]);
   });
   test("someone else’s new row goes where it’s sorted, and your own goes last", () => {
     const more = [...rows, row("d", "2026-01-02"), row("e", "2026-01-02")];
-    expect(arrange(first, more, view, { ...rules, added: ["e"] }).ids).toEqual([
+    expect(arrange(first, more, { ...rules, added: ["e"] })).toEqual([
       ...["a", "d", "b", "c"],
       "e",
     ]);
   });
   test("a new row the filters hide isn’t shown, unless you added it", () => {
     const more = [...rows, row("d", "2026-01-02"), row("e", "2026-01-02")];
-    const next = arrange(first, more, view, { fits: () => false, compare, added: ["e"] });
-    expect(next.ids).toEqual(["a", "b", "c", "e"]);
+    const next = arrange(first, more, { fits: () => false, compare, added: ["e"] });
+    expect(next).toEqual(["a", "b", "c", "e"]);
   });
   test("deleted rows go", () => {
-    expect(arrange(first, rows.slice(1), view, rules).ids).toEqual(["b", "c"]);
+    expect(arrange(first, rows.slice(1), rules)).toEqual(["b", "c"]);
   });
   test("blanks sort last either way", () => {
     const list = [

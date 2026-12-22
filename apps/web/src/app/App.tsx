@@ -1,7 +1,4 @@
-/*
- * Finds the home server, who's using the app, and then their household. There's no sign-in yet: the server lists the household's
- * members, and people choose who they are.
- */
+import { useQuery } from "@tanstack/react-query";
 import {
   createRootRouteWithContext,
   createRoute,
@@ -9,12 +6,12 @@ import {
   Navigate,
   RouterProvider,
 } from "@tanstack/react-router";
-import { type ReactNode, useEffect, useMemo, useState } from "react";
+import { type ReactNode, useMemo, useState } from "react";
 import { HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
-import { fetchPeople, localToken, rememberedPerson, rememberPerson } from "../data/people";
+import { fetchPeople, localToken, rememberedPersonId, rememberPerson } from "../data/people";
 import { TransactionsPage } from "../transactions/TransactionsPage";
-import { Toasts } from "../ui/toast";
+import { Toasts, toast } from "../ui/toast";
 import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
@@ -22,10 +19,7 @@ import { Shell } from "./Shell";
 
 const APP_VERSION = "0.1.0";
 const RETRY_MS = 2000;
-/* A computer that has just been turned on takes a while to start its server. */
-const STARTING_MS = 60_000;
-
-/* ---------- Pages ---------- */
+const PATIENT_RETRIES = 30;
 
 interface RouterContext {
   onSwitchPerson: (userId: string) => void;
@@ -53,42 +47,28 @@ declare module "@tanstack/react-router" {
   }
 }
 
-/* ---------- Getting there ---------- */
-
 export function App() {
-  const [people, setPeople] = useState<Member[] | null>(null);
-  const [me, setMe] = useState<Member | null>(null);
-  const [since] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (people) return;
-    const abort = new AbortController();
-    let retry: ReturnType<typeof setTimeout>;
-    const look = async () => {
-      try {
-        const found = await fetchPeople(abort.signal);
-        setPeople(found);
-        setMe(rememberedPerson(found) ?? (found.length === 1 ? (found[0] ?? null) : null));
-      } catch {
-        if (!abort.signal.aborted) retry = setTimeout(look, RETRY_MS);
-      }
-    };
-    void look();
-    return () => {
-      abort.abort();
-      clearTimeout(retry);
-    };
-  }, [people]);
+  const people = useQuery({
+    queryKey: ["people"],
+    queryFn: ({ signal }) => fetchPeople(signal),
+    retry: true,
+    retryDelay: RETRY_MS,
+    networkMode: "always",
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  const [chosenId, setChosenId] = useState(rememberedPersonId);
+  const only = people.data?.length === 1 ? people.data[0] : undefined;
+  const me = people.data?.find((p) => p.userId === chosenId) ?? only;
 
   function choose(person: Member) {
     rememberPerson(person);
-    setMe(person);
+    setChosenId(person.userId);
   }
 
   let page: ReactNode;
-  if (!people) page = <Finding since={since} />;
-  else if (!me) page = <WhoAreYou people={people} onChoose={choose} />;
-  else page = <OpenHousehold key={me.userId} me={me} people={people} onSwitch={choose} />;
+  if (!people.data) page = <Finding isLate={people.failureCount >= PATIENT_RETRIES} />;
+  else if (!me) page = <WhoAreYou people={people.data} onChoose={choose} />;
+  else page = <OpenHousehold key={me.userId} me={me} people={people.data} onSwitch={choose} />;
   return (
     <>
       {page}
@@ -108,23 +88,14 @@ function OpenHousehold(props: { me: Member; people: Member[]; onSwitch: (p: Memb
       appVersion: APP_VERSION,
     });
   });
-  useEffect(() => {
-    client.start();
-    const warn = (e: BeforeUnloadEvent) => {
-      if (client.store.getState().unsaved) e.preventDefault();
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => {
-      window.removeEventListener("beforeunload", warn);
-      client.stop();
-    };
-  }, [client]);
-
   const household = useMemo(() => ({ client, me, people }), [client, me, people]);
   const context: RouterContext = {
     onSwitchPerson(userId) {
       const person = people.find((p) => p.userId === userId);
-      if (person && person !== me) onSwitch(person);
+      if (!person || person === me) return;
+      if (client.store.getState().unsaved) {
+        toast("You can switch once your changes are saved.", "info");
+      } else onSwitch(person);
     },
   };
   return (
@@ -136,17 +107,14 @@ function OpenHousehold(props: { me: Member; people: Member[]; onSwitch: (p: Memb
   );
 }
 
-/** Once the records have arrived, they stay on screen while it reconnects. */
 function Opened({ children }: { children: ReactNode }) {
   const { client } = useHousehold();
   const isLoaded = useHouseholdState((s) => s.loaded);
   const refusal = useHouseholdState((s) => s.refusal);
-  const [since] = useState(() => Date.now());
+  const isLate = useHouseholdState((s) => s.outage === "long");
   if (refusal) return <Refused refusal={refusal} onRetry={() => client.retry()} />;
-  return isLoaded ? children : <Finding since={since} />;
+  return isLoaded ? children : <Finding isLate={isLate} />;
 }
-
-/* ---------- Instead of a page ---------- */
 
 const Outside = ({ children }: { children: ReactNode }) => (
   <main className="outside">
@@ -155,12 +123,7 @@ const Outside = ({ children }: { children: ReactNode }) => (
   </main>
 );
 
-function Finding({ since }: { since: number }) {
-  const [isLate, setIsLate] = useState(false);
-  useEffect(() => {
-    const timer = setTimeout(() => setIsLate(true), since + STARTING_MS - Date.now());
-    return () => clearTimeout(timer);
-  }, [since]);
+function Finding({ isLate }: { isLate: boolean }) {
   if (!isLate) {
     return (
       <Outside>

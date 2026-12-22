@@ -1,7 +1,3 @@
-/*
- * What has to be true of a transaction. The server has the last word, and these are the same rules (see the contract's
- * Transaction), so people hear about a problem right away and in more words.
- */
 import type { Edit, Records, Transaction } from "../data/model";
 import { money } from "../lib/money";
 import { uuidv7 } from "../lib/uuid";
@@ -9,7 +5,6 @@ import type { TransactionPatch } from "./rows";
 
 const spentOn = (t: Transaction) => (t.type === "expense" ? (t.amount ?? 0) : 0);
 
-/** Why a transaction can't be like this, if so. before: how it was. patch: what the person changed. */
 export function transactionError(
   t: Transaction,
   before: Transaction,
@@ -48,7 +43,6 @@ export function transactionError(
     : "Only expenses can be reimbursable.";
 }
 
-/** Something to save, or why it can't be. id: Null for a new transaction. */
 export function planEdit(
   id: string | null,
   from: Omit<Transaction, "id">,
@@ -67,8 +61,7 @@ export function planEdit(
     reimbursable: from.reimbursable,
   };
   const next = { ...before, ...patch };
-  if (next.amount !== null)
-    next.amount = Math.abs(next.amount); /* its type says which way it went */
+  if (next.amount !== null) next.amount = Math.abs(next.amount);
   const isLinked = [...records.reimbursement.values()].some(
     (l) => l.expenseId === next.id || l.depositId === next.id,
   );

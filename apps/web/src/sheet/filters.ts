@@ -1,4 +1,3 @@
-/* Which rows a column's filter lets through, and how to describe it. The popup is ColumnFilterPopup.tsx. */
 import { parseMoney } from "../lib/money";
 import { describeMonths, includesMonth } from "./months";
 import type { ColumnFilter, FilterItem, FilterSpec } from "./types";
@@ -30,7 +29,6 @@ export function matchesFilter<R>(spec: FilterSpec<R>, filter: ColumnFilter, row:
   );
 }
 
-/** The different values in a column, in order, with blanks first. */
 export function itemsOf<R>({ item, compare }: FilterSpec<R>, rows: readonly R[]): FilterItem[] {
   if (!item) return [];
   const found = new Map<string, FilterItem>();
@@ -56,7 +54,6 @@ export function groupsOf(items: readonly FilterItem[]): ItemGroup[] {
   return [...groups];
 }
 
-/** A few words on what's chosen, such as "Dec 2026" or "100 to 200". A whole group goes by its own name. */
 export function describeFilter<R>(
   spec: FilterSpec<R>,
   { q, min, max, keys, months }: ColumnFilter,

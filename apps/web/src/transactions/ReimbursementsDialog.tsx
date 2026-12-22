@@ -1,8 +1,3 @@
-/*
- * Links a deposit with the spending it pays back. It works from either side: opened on a deposit it lists expenses, opened on an
- * expense it lists deposits. Each link has its own amount, because one deposit can pay back several expenses, and an expense can
- * be paid back in parts.
- */
 import { useRef, useState } from "react";
 import { fmtDate } from "../lib/dates";
 import { centsText, currencySymbol, money, parseMoney } from "../lib/money";
@@ -18,7 +13,6 @@ interface Props {
   options: LinkOption[];
   canEdit: boolean;
   accountName: (id: string) => string;
-  /** The id of the category, not the subcategory. */
   categoryOf: (row: TransactionRow) => string | undefined;
   onSave: (picked: ReadonlyMap<string, number>) => void;
   onClose: () => void;
@@ -26,9 +20,7 @@ interface Props {
 
 export function ReimbursementsDialog(props: Props) {
   const { row, canEdit, accountName, categoryOf, onSave, onClose } = props;
-  /* As they were when it opened. The server checks again when it's saved, in case someone changes them meanwhile. */
   const [options] = useState(props.options);
-  /* What's ticked: id → the text in its amount box. */
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(
     () => new Map(options.filter((x) => x.here).map((x) => [x.id, centsText(x.here)])),
   );
@@ -42,13 +34,11 @@ export function ReimbursementsDialog(props: Props) {
   const m = (cents: number) => money(cents, row.currency);
   const amountOf = (text: string) => Math.max(0, parseMoney(text)?.cents ?? 0);
   const total = [...picked.values()].reduce((sum, text) => sum + amountOf(text), 0);
-  /* An expense needs what's marked reimbursable; a deposit can be spread until it's used up. */
   const target = isExpense ? row.reimbursable || size : size;
 
-  /** What's likely: expenses owed back, or refunds and uncategorized deposits with money left. */
   function isLikely(x: LinkOption) {
     if (picked.has(x.id) || x.here) return true;
-    if (!x.expected || !canEdit) return false; /* viewers only see what's linked */
+    if (!x.expected || !canEdit) return false;
     return !isExpense || x.linked > 0 || !x.categoryId || categoryOf(x) === REFUNDS;
   }
   const isExact = (x: LinkOption) => !x.here && x.expected === target - row.linked;
@@ -85,7 +75,6 @@ export function ReimbursementsDialog(props: Props) {
       pick(x.id, null);
       return;
     }
-    /* Suggests what's still owed, up to what's left to link. */
     const suggestion = Math.min(Math.max(0, target - total), x.expected || x.free);
     pick(x.id, suggestion ? centsText(suggestion) : "");
     if (!suggestion) focusAmount(x.id);
@@ -93,7 +82,7 @@ export function ReimbursementsDialog(props: Props) {
 
   function submit() {
     const fail = (id: string, message: string) => {
-      setQ(""); /* the search may be hiding it */
+      setQ("");
       setError({ id, message });
       focusAmount(id);
     };
@@ -151,6 +140,8 @@ export function ReimbursementsDialog(props: Props) {
       ? "Reimbursements"
       : "What this pays back";
 
+  const Main = canEdit ? "label" : "div";
+
   return (
     <Dialog
       title={title}
@@ -195,8 +186,7 @@ export function ReimbursementsDialog(props: Props) {
           const name = x.payee || "No name";
           return (
             <li key={x.id} data-id={x.id} className={`link-row ${isOn ? "is-on" : ""}`}>
-              {/* biome-ignore lint/a11y/noLabelWithoutControl: viewers have nothing to tick */}
-              <label className="link-main">
+              <Main className="link-main">
                 {canEdit && (
                   <input
                     type="checkbox"
@@ -219,7 +209,7 @@ export function ReimbursementsDialog(props: Props) {
                 <span className="link-left">
                   {canEdit ? leftOf(x) : <strong>{m(x.here)}</strong>}
                 </span>
-              </label>
+              </Main>
               {canEdit && (
                 <div className="input-group link-amount">
                   <span className="input-addon">{currencySymbol(row.currency)}</span>

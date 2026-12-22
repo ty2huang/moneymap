@@ -3,7 +3,6 @@ import type { Member } from "../data/model";
 
 const COLORS = ["#0f766e", "#7c3aed", "#c2410c", "#1d4ed8", "#be185d", "#4d7c0f"];
 
-/** The same colour for someone every time. */
 function colorFor(id: string) {
   let hash = 0;
   for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;

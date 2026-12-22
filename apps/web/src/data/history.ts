@@ -1,9 +1,3 @@
-/*
- * Undo and redo. Everyone has their own, kept until the page reloads, and it only takes back what they did themselves.
- *
- * A step is one saved edit, such as a paste: the fields it changed, and the rows it added or deleted. Taking it back leaves
- * alone anything that has changed since, and the server checks again in case a change is still on its way here.
- */
 import type { ChangeSet, Edit, EditableKind, Kind, Records } from "./model";
 
 type Fields = Record<string, unknown>;
@@ -14,7 +8,6 @@ type StepChange =
   | { kind: EditableKind; id: string; what: "deleted"; was: Fields };
 export type Step = StepChange[];
 
-/** Something undo left alone. by: who changed it, or deleted it if gone. reason: the rule it would break, if that's why. */
 export interface Left {
   what: "cell" | "row" | "link";
   by?: string | undefined;
@@ -28,7 +21,6 @@ const isEditable = (kind: Kind): kind is EditableKind =>
 export const sameFields = (a: object, b: object) =>
   Object.entries(a).every(([field, value]) => (b as Fields)[field] === value);
 
-/** What a saved edit did. before: the records as they were just before it. */
 export function stepOf({ changes }: ChangeSet, before: Records): Step {
   return changes.flatMap(({ kind, id, op, record }): Step => {
     if (!isEditable(kind)) return [];
@@ -43,7 +35,6 @@ export function stepOf({ changes }: ChangeSet, before: Records): Step {
   });
 }
 
-/** Remembers who last changed each field, and who added or deleted each record. */
 export class Touched {
   #by = new Map<string, string>();
 
@@ -60,7 +51,6 @@ export class Touched {
   field = (id: string, field: string) => this.#by.get(`${id} ${field}`);
 }
 
-/** The edits that take a step back, in an order the server's rules allow, and what has to be left alone. */
 export function takeBack(step: Step, records: Records, touched: Touched) {
   const edits: Edit[] = [];
   const left: Left[] = [];
@@ -119,7 +109,6 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
     if (!records[kind].has(id)) add({ op: "create", kind, id, record: was });
   }
 
-  /* Links are lowered or removed before their transactions change, and raised or restored after. */
   const links = step.filter((x) => x.kind === "reimbursement");
   const raises = (x: StepChange) =>
     x.what === "deleted" || (x.what === "fields" && Number(x.was.amount) > Number(x.now.amount));

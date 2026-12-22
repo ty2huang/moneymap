@@ -1,4 +1,3 @@
-/* Translates between the contract's messages and the app's records (model.ts). Nothing else reads or writes messages. */
 import { create } from "@bufbuild/protobuf";
 import { type FieldMask, FieldMaskSchema } from "@bufbuild/protobuf/wkt";
 import * as pb from "@moneymap/contract/home";
@@ -51,9 +50,6 @@ const OPERATIONS = {
   delete: pb.Operation.DELETE,
 } as const;
 
-/* ---------- Reading ---------- */
-
-/** Null for a kind of record this app doesn't use yet. */
 export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
   const { id, kind } = message;
   switch (kind.case) {
@@ -152,9 +148,6 @@ export function readChangeSet(message: pb.ChangeSet): ChangeSet {
   return { seq: Number(message.seq), commitId: message.commitId, userId: message.userId, changes };
 }
 
-/* ---------- Writing ---------- */
-
-/* What each of the app's fields is called in the contract. */
 const FIELDS: { [K in EditableKind]: Record<keyof Patch<K>, string> } = {
   transaction: {
     date: "happened_on",

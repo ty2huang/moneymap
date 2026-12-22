@@ -1,4 +1,3 @@
-/* A form, or a question, over the page. */
 import { type ReactNode, type SubmitEvent, useId } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
 import { Icon } from "./Icon";
@@ -6,7 +5,6 @@ import { Icon } from "./Icon";
 interface Props {
   title: string;
   size?: "sm" | "md" | "lg";
-  /** Without it, there's only a Close button. */
   submitLabel?: string | undefined;
   isDanger?: boolean;
   onSubmit?: () => void;
@@ -25,7 +23,7 @@ export function Dialog({
 }: Props) {
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
-    e.stopPropagation(); /* it may have been opened from another form */
+    e.stopPropagation();
     onSubmit?.();
   };
   return (
@@ -71,7 +69,6 @@ interface FieldProps {
   isOptional?: boolean;
   hint?: string;
   error?: string | undefined;
-  /** Shown in front of the control, such as "$". */
   prefix?: string;
   children: (props: {
     id: string;

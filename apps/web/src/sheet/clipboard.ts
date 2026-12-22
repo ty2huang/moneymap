@@ -1,4 +1,3 @@
-/** Excel and Google Sheets copy cells as tab-separated text. Quoted cells can contain tabs and line breaks. */
 export function parseCells(text: string): string[][] {
   const rows = [[""]];
   const add = (s: string) => {

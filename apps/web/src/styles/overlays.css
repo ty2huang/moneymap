@@ -1,7 +1,3 @@
-/* What opens over a page: dialogs, menus, the calendar, toasts and tooltips. */
-
-/* ---------- Modal ---------- */
-
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -72,8 +68,6 @@
   margin: 0;
   color: var(--text-2);
 }
-
-/* ---------- Menu, toast, tooltip ---------- */
 
 .menu {
   position: fixed;
@@ -159,8 +153,6 @@
   font-size: 13px;
 }
 
-/* ---------- Calendar: a menu too ---------- */
-
 .date-pop {
   width: 280px;
   padding: 10px;
@@ -197,7 +189,6 @@
 .cal-head .icon-btn:disabled {
   opacity: 0.35;
 }
-/* As tall in every view, so nothing jumps. */
 .cal-grid {
   display: grid;
   gap: 2px;
@@ -292,15 +283,19 @@
   color: #f3f4f6;
   font-size: 13.5px;
   box-shadow: var(--shadow-lg);
-  opacity: 0;
-  transform: translateY(8px);
   transition:
     opacity 0.2s,
     transform 0.2s;
 }
-.toast.is-in {
-  opacity: 1;
-  transform: none;
+.toast.is-leaving {
+  opacity: 0;
+  transform: translateY(8px);
+}
+@starting-style {
+  .toast {
+    opacity: 0;
+    transform: translateY(8px);
+  }
 }
 .toast strong {
   color: #fff;

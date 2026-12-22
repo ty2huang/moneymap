@@ -1,7 +1,3 @@
-/*
- * A choice of months, for the timeline and what uses it. It's a list of them ('2026-05'), in order, with 'current' at the end
- * if they run up to this month or this year: then it keeps going as time passes.
- */
 import { dateOn, dateParts, fmtDate, todayISO } from "../lib/dates";
 
 export type Months = readonly string[];
@@ -14,7 +10,6 @@ export const monthText = (month: string) => fmtDate(`${month}-01`, { month: "sho
 export const monthYearText = (month: string, style: "short" | "long" = "short") =>
   fmtDate(`${month}-01`, { month: style, year: "numeric" });
 
-/** wholeYears: a year with rows later on in it still counts as current. */
 export function endsNow(months: Months, wholeYears: boolean): boolean {
   const last = months.at(-1);
   if (!last) return false;
@@ -28,10 +23,9 @@ export const chooseMonths = (months: Months, wholeYears = false): Months =>
 export function includesMonth(chosen: Months, month: string): boolean {
   if (chosen.includes(month)) return true;
   if (chosen.at(-1) !== CURRENT) return false;
-  return month > (chosen.at(-2) ?? "") && month <= thisMonth(); /* a new month since it was made */
+  return month > (chosen.at(-2) ?? "") && month <= thisMonth();
 }
 
-/** Every month from the first date to the last, or to this month, with no gaps. */
 export function monthsOf(dates: readonly string[]): string[] {
   if (!dates.length) return [];
   let first = thisMonth();
@@ -51,7 +45,6 @@ export const isInOneGo = (months: Months, on: Months) =>
   on.length === 0 ||
   months.indexOf(on.at(-1) ?? "") - months.indexOf(on[0] ?? "") === on.length - 1;
 
-/** "Mar 2025 – Aug 2026", or "2024 – 2025" for whole years. With gaps, how many months. */
 export function rangeText(months: Months, on: Months, asYears: boolean): string {
   const [first, last] = [on[0], on.at(-1)];
   if (!first || !last) return "No months";
@@ -73,14 +66,9 @@ export function describeMonths(chosen: Months, dates: readonly string[]): string
   );
 }
 
-/**
- * The months a page starts with, from the household's preferences: "2026", "2026-05", "this-year" or "last-12". Null if that's
- * all of them.
- */
 export function startMonths(from: string | null, dates: readonly string[]): Months | null {
   if (!from) return null;
   const [y, m] = dateParts(todayISO());
-  /* The last 12 months include this one. */
   const start =
     from === "this-year" ? String(y) : from === "last-12" ? dateOn(y, m - 11, 1).slice(0, 7) : from;
   const months = monthsOf(dates);
