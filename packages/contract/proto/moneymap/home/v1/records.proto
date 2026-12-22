@@ -1,7 +1,5 @@
 syntax = "proto3";
 
-// What a household's server stores and apps edit.
-//
 // Money is whole cents (_cents). Shares and share prices are hundred-millionths (_e8).
 // Dates are "YYYY-MM-DD" in the household's time zone. Instants are google.protobuf.Timestamp.
 // An `optional` field that is missing is blank: not filled in yet, or not applicable.
@@ -11,7 +9,6 @@ import "google/protobuf/timestamp.proto";
 
 option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1;homev1";
 
-// Any one record. Edits, live updates and the first load all use it.
 message Record {
   // UUIDv7, made by the app that creates the record.
   string id = 1;
@@ -64,7 +61,6 @@ enum Page {
 message MemberSettings {
   // Missing until they choose: the custom order if there is one, otherwise the default.
   CategorySort category_sort = 1;
-  // Categories they left out of Income & expenses.
   repeated string report_hidden_category_ids = 2;
 }
 
@@ -144,11 +140,10 @@ message Transaction {
   // The subcategory if one is chosen, otherwise the category.
   optional string category_id = 6;
   string description = 7;
-  // The part of an expense someone will pay back.
   int64 reimbursable_cents = 8;
 }
 
-// How much of a deposit pays back an expense. Both are in the same currency.
+// The expense and the deposit are in the same currency.
 message Reimbursement {
   string expense_id = 1;
   string deposit_id = 2;
@@ -217,7 +212,7 @@ enum AssetType {
   ASSET_TYPE_OTHER = 5;
 }
 
-// What an asset was worth on a day. The latest is its value now.
+// The latest is the asset's value now.
 message AssetValue {
   string asset_id = 1;
   string valued_on = 2;

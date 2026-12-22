@@ -46,7 +46,6 @@ message JoinRequest {
 
 message HomeServer {
   string id = 1;
-  // What owners call the computer.
   string label = 2;
   ServerState state = 3;
   google.protobuf.Timestamp last_seen_at = 4;
@@ -73,8 +72,6 @@ enum ServerState {
   SERVER_STATE_TOO_OLD = 4;
   SERVER_STATE_UPDATE_FAILED = 5;
 }
-
-// ---------- For apps ----------
 
 service UserService {
   rpc GetMe(GetMeRequest) returns (GetMeResponse);
@@ -255,8 +252,7 @@ message CreateAccessTokenResponse {
   bytes channel_key = 4;
 }
 
-// ---------- For MoneyMap Server. Each request is signed with its own key. ----------
-
+// For MoneyMap Server. Each request is signed with its own key.
 service HomeServerService {
   rpc Register(RegisterRequest) returns (RegisterResponse);
   // A new code to show, good for 10 minutes. Replaces the last one.
@@ -302,7 +298,6 @@ message WatchResponse {
     Paired paired = 1;
     // Close this person's connections now, instead of when their token runs out.
     MemberChanged member_changed = 2;
-    // Install this version.
     UpdateRequested update_requested = 3;
     // The household has moved, or was deleted. Stop serving it.
     Retired retired = 4;
@@ -331,8 +326,6 @@ message Retired {
 message TokenKeys {
   repeated bytes ed25519_public_keys = 1;
 }
-
-// ---------- Reference data ----------
 
 service ReferenceDataService {
   // The same file for every server, so asking for it says nothing about what a household holds.
