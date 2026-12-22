@@ -214,7 +214,16 @@ func TestLinksKeepTransactionsHonest(t *testing.T) {
 	f.refuse(linkChange(create, newID(), spent, deposit, 1), homev1.Error_CODE_INVALID, "expense_id")
 	f.refuse(linkChange(create, newID(), deposit, spent, 1), homev1.Error_CODE_INVALID, "expense_id")
 	f.refuse(linkChange(update, link, other, deposit, 1, "expense_id"), homev1.Error_CODE_READ_ONLY, "expense_id")
-	f.save(linkChange(update, link, "", "", 800, "amount_cents"))
+	for _, amount := range []int64{800, 100} {
+		f.save(linkChange(update, link, "", "", amount, "amount_cents"))
+		if got := f.transaction(spent).GetReimbursableCents(); got != 800 {
+			t.Errorf("reimbursable = %d with %d linked, want it raised to 800 and kept there", got, amount)
+		}
+	}
+	f.save(linkChange(remove, link, "", "", 0))
+	if got := f.transaction(spent).GetReimbursableCents(); got != 800 {
+		t.Errorf("reimbursable = %d after unlinking, want 800", got)
+	}
 
 	abroad := newID()
 	f.save(change(create, abroad, &homev1.Transaction{HappenedOn: "2026-12-06", Type: income, AccountId: f.usd, AmountCents: proto.Int64(100)}))

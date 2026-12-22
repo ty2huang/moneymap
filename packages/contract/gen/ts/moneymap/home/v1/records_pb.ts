@@ -380,6 +380,8 @@ export const TransactionSchema: GenMessage<Transaction> = /*@__PURE__*/
 
 /**
  * The expense and the deposit are in the same currency.
+ * If more is linked to the expense than its reimbursable_cents, saving the link raises that to match, in the same
+ * ChangeSet. Lowering or deleting a link leaves it as it is.
  *
  * @generated from message moneymap.home.v1.Reimbursement
  */
