@@ -1,0 +1,6 @@
+severity = "error"
+errorCode = 1
+warningCode = 1
+
+[rule.file-length-limit]
+arguments = [{ max = 1000 }]
