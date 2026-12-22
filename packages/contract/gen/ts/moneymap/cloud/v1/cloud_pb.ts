@@ -150,8 +150,6 @@ export type HomeServer = Message<"moneymap.cloud.v1.HomeServer"> & {
   id: string;
 
   /**
-   * What owners call the computer.
-   *
    * @generated from field: string label = 2;
    */
   label: string;
@@ -1238,8 +1236,6 @@ export type WatchResponse = Message<"moneymap.cloud.v1.WatchResponse"> & {
     case: "memberChanged";
   } | {
     /**
-     * Install this version.
-     *
      * @generated from field: moneymap.cloud.v1.UpdateRequested update_requested = 3;
      */
     value: UpdateRequested;
@@ -1768,6 +1764,8 @@ export const AccessTokenService: GenService<{
   serviceDesc(file_moneymap_cloud_v1_cloud, 2);
 
 /**
+ * For MoneyMap Server. Each request is signed with its own key.
+ *
  * @generated from service moneymap.cloud.v1.HomeServerService
  */
 export const HomeServerService: GenService<{

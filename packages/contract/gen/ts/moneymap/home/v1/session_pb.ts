@@ -439,8 +439,6 @@ export enum Refused_Reason {
   APP_TOO_OLD = 3,
 
   /**
-   * Not a member any more.
-   *
    * @generated from enum value: REASON_NO_ACCESS = 4;
    */
   NO_ACCESS = 4,

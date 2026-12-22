@@ -395,9 +395,8 @@ func (x *JoinRequest) GetAskedAt() *timestamppb.Timestamp {
 }
 
 type HomeServer struct {
-	state protoimpl.MessageState `protogen:"open.v1"`
-	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	// What owners call the computer.
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
 	State         ServerState            `protobuf:"varint,3,opt,name=state,proto3,enum=moneymap.cloud.v1.ServerState" json:"state,omitempty"`
 	LastSeenAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
@@ -2969,7 +2968,6 @@ type WatchResponse_MemberChanged struct {
 }
 
 type WatchResponse_UpdateRequested struct {
-	// Install this version.
 	UpdateRequested *UpdateRequested `protobuf:"bytes,3,opt,name=update_requested,json=updateRequested,proto3,oneof"`
 }
 

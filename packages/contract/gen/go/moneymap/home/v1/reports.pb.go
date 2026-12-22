@@ -4,7 +4,7 @@
 // 	protoc        (unknown)
 // source: moneymap/home/v1/reports.proto
 
-// Figures worked out from many records. The server owns these, so every app shows the same ones.
+// The server works these out, so every app shows the same figures.
 // Amounts are in the household's currency unless a comment says otherwise.
 
 package homev1
@@ -350,7 +350,7 @@ type Totals struct {
 	InvestmentsCents int64                  `protobuf:"varint,2,opt,name=investments_cents,json=investmentsCents,proto3" json:"investments_cents,omitempty"`
 	CreditCardsCents int64                  `protobuf:"varint,3,opt,name=credit_cards_cents,json=creditCardsCents,proto3" json:"credit_cards_cents,omitempty"`
 	LoansCents       int64                  `protobuf:"varint,4,opt,name=loans_cents,json=loansCents,proto3" json:"loans_cents,omitempty"`
-	// By asset type, for assets still owned.
+	// Only assets still owned.
 	Assets        []*AssetTotal `protobuf:"bytes,5,rep,name=assets,proto3" json:"assets,omitempty"`
 	NetWorthCents int64         `protobuf:"varint,6,opt,name=net_worth_cents,json=netWorthCents,proto3" json:"net_worth_cents,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -863,7 +863,7 @@ func (x *GetHoldingsResponse) GetHoldings() []*Holding {
 	return nil
 }
 
-// One stock in one account. Per-share amounts, value and gain are in the account's currency.
+// Per-share amounts, value and gain are in the account's currency.
 type Holding struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
@@ -1088,7 +1088,7 @@ func (x *GetContributionRoomResponse) GetPeople() []*ContributionRoom {
 	return nil
 }
 
-// One person's room in one plan, in CAD.
+// In CAD.
 type ContributionRoom struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Plan   Plan                   `protobuf:"varint,1,opt,name=plan,proto3,enum=moneymap.home.v1.Plan" json:"plan,omitempty"`
@@ -1096,9 +1096,8 @@ type ContributionRoom struct {
 	// Missing until someone enters it. The figures below are then missing too.
 	RoomEntryId *string `protobuf:"bytes,3,opt,name=room_entry_id,json=roomEntryId,proto3,oneof" json:"room_entry_id,omitempty"`
 	// Where this year's count starts, and the room then.
-	From       string `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`
-	StartCents int64  `protobuf:"varint,5,opt,name=start_cents,json=startCents,proto3" json:"start_cents,omitempty"`
-	// The transfers behind each figure.
+	From          string      `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`
+	StartCents    int64       `protobuf:"varint,5,opt,name=start_cents,json=startCents,proto3" json:"start_cents,omitempty"`
 	Contributions []*RoomFlow `protobuf:"bytes,6,rep,name=contributions,proto3" json:"contributions,omitempty"`
 	Withdrawals   []*RoomFlow `protobuf:"bytes,7,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
 	// Below zero when over.

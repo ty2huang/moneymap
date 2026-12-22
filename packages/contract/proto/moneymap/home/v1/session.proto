@@ -77,8 +77,6 @@ message ServerMessage {
   }
 }
 
-// ---------- Connecting ----------
-
 // Hello, Welcome and Refused never change in a way older versions can't read, so a server and an app that are too far
 // apart can still say so.
 message Hello {
@@ -116,7 +114,6 @@ message Refused {
     // Show the page that offers an owner the update.
     REASON_SERVER_TOO_OLD = 2;
     REASON_APP_TOO_OLD = 3;
-    // Not a member any more.
     REASON_NO_ACCESS = 4;
     // Restoring or updating. Try again shortly.
     REASON_BUSY = 5;
@@ -129,8 +126,6 @@ enum Role {
   ROLE_EDITOR = 2;
   ROLE_OWNER = 3;
 }
-
-// ---------- Loading and live updates ----------
 
 message LoadRequest {
   // What the app has already, after a dropped connection. The server sends the changes since, or everything if it can't.
@@ -171,8 +166,6 @@ enum Operation {
   OPERATION_UPDATE = 2;
   OPERATION_DELETE = 3;
 }
-
-// ---------- Saving ----------
 
 // One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
 // Changes that break a rule are left out, and the rest are saved together.
@@ -251,8 +244,6 @@ message Error {
   }
 }
 
-// ---------- Who's where ----------
-
 message Presence {
   Page page = 1;
   // Empty when nothing is selected.
@@ -267,8 +258,6 @@ message PresenceUpdate {
   // Missing once they've gone.
   Presence presence = 3;
 }
-
-// ---------- The server itself ----------
 
 message GetServerStatusRequest {}
 
