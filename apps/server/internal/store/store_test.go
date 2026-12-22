@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -407,5 +408,99 @@ func TestRecordsSurviveReopening(t *testing.T) {
 	}
 	if state, _ := s.State(ctx, owner); state != stateBefore {
 		t.Errorf("state = %v, was %v", state, stateBefore)
+	}
+}
+
+func TestRetryingACommitThatSavedNothingDoesNotSaveItLater(t *testing.T) {
+	f := setUp(t)
+	id := f.add(expense, 1000, 0)
+	missing := newID()
+	badRow := change(create, missing, &homev1.Transaction{HappenedOn: "soon", Type: expense, AccountId: f.cad})
+	for name, req := range map[string]*homev1.CommitRequest{
+		"nothing different": {Changes: []*homev1.Change{change(update, id, &homev1.Transaction{Payee: ""}, "payee")}},
+		"refused":           {Changes: []*homev1.Change{change(update, missing, &homev1.Transaction{Payee: "Late"}, "payee")}},
+		"all or nothing": {AllOrNothing: true, Changes: []*homev1.Change{
+			change(update, id, &homev1.Transaction{Payee: "Partly"}, "payee"), badRow,
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f.t = t
+			req.CommitId = newID()
+			first, err := f.Commit(t.Context(), owner, req)
+			if err != nil || first.GetChangeSet() != nil {
+				t.Fatalf("got %v (%v), want nothing saved", first, err)
+			}
+			f.commit(editor, change(update, id, &homev1.Transaction{Payee: "Newer"}, "payee"))
+			again, err := f.Commit(t.Context(), owner, req)
+			if err != nil || !proto.Equal(first, again) {
+				t.Errorf("got %v (%v), want %v", again, err, first)
+			}
+			if got := f.transaction(id).GetPayee(); got != "Newer" {
+				t.Errorf("payee = %q, want the newer edit", got)
+			}
+			f.commit(editor, change(update, id, &homev1.Transaction{Payee: ""}, "payee"))
+		})
+	}
+}
+
+func TestRetryingAnOldCommitRepeatsItsAnswer(t *testing.T) {
+	f := setUp(t)
+	id, other := newID(), f.add(expense, 5, 0)
+	req := &homev1.CommitRequest{CommitId: newID(), Changes: []*homev1.Change{
+		change(create, id, &homev1.Transaction{HappenedOn: "2026-12-01", Type: expense, AccountId: f.cad, Payee: "First"}),
+	}}
+	first, err := f.Commit(t.Context(), owner, req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.save(change(update, id, &homev1.Transaction{Payee: "Second"}, "payee"), change(update, other, &homev1.Transaction{Payee: "Other"}, "payee"))
+	f.save(change(remove, other, &homev1.Transaction{}))
+	f.save(change(remove, id, &homev1.Transaction{}))
+	f.save(change(create, id, &homev1.Transaction{HappenedOn: "2026-12-09", Type: income, AccountId: f.usd}))
+	again, err := f.Commit(t.Context(), owner, req)
+	if err != nil || !proto.Equal(first, again) {
+		t.Errorf("got %v (%v), want %v", again, err, first)
+	}
+}
+
+func TestCatchingUpOnALotLoadsEverything(t *testing.T) {
+	f := setUp(t)
+	f.add(expense, 1, 0)
+	state, err := f.State(t.Context(), owner)
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := make([]*homev1.Change, 1000)
+	for i := range rows {
+		rows[i] = change(create, newID(), &homev1.Transaction{
+			HappenedOn: "2026-12-01", Type: expense, AccountId: f.cad, Description: strings.Repeat("x", maxDescription),
+		})
+	}
+	f.save(rows...)
+	loaded, err := f.Load(t.Context(), editor, state.Epoch, state.Seq)
+	if err != nil || !loaded.Everything {
+		t.Errorf("want everything, got %d change sets (%v)", len(loaded.ChangeSets), err)
+	}
+}
+
+func TestAnInterruptedSampleCanBeAddedAgain(t *testing.T) {
+	s, err := Open(t.Context(), filepath.Join(t.TempDir(), "household.db"), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	run := func(statement string) {
+		t.Helper()
+		if _, err := s.sql.ExecContext(t.Context(), statement); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("CREATE TRIGGER interrupt BEFORE INSERT ON reimbursements BEGIN SELECT RAISE(ABORT, 'interrupted'); END")
+	if added, err := s.AddSample(t.Context(), owner); err == nil || added {
+		t.Fatalf("got %v (%v), want it interrupted", added, err)
+	}
+	run("DROP TRIGGER interrupt")
+	if added, err := s.AddSample(t.Context(), owner); err != nil || !added {
+		t.Errorf("got %v (%v), want the whole sample", added, err)
 	}
 }

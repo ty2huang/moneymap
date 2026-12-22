@@ -26,8 +26,6 @@ const activityWindow = time.Hour
 
 const timeLayout = "2006-01-02T15:04:05.000Z"
 
-var errKeepNothing = errors.New("keep nothing")
-
 func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
 	if err := s.check(m); err != nil {
 		return nil, err
@@ -43,77 +41,89 @@ func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitR
 	}
 
 	var response *homev1.CommitResponse
-	err := s.inTx(ctx, func(q *db.Queries) error {
-		var err error
-		if response, err = savedBefore(ctx, q, m, req.GetCommitId()); response != nil || err != nil {
-			return err
-		}
-		household, err := q.GetHousehold(ctx)
-		if err != nil {
-			return err
-		}
-		e := &edit{q: q, seq: household.LastSeq + 1}
-		response = &homev1.CommitResponse{}
-		failed := false
-		for _, change := range req.GetChanges() {
-			problems, err := e.apply(ctx, change)
-			if err != nil {
-				return err
-			}
-			failed = failed || len(problems) > 0
-			response.Results = append(response.Results, &homev1.ChangeResult{Saved: len(problems) == 0, Errors: problems})
-		}
-		if failed && req.GetAllOrNothing() {
-			for _, result := range response.Results {
-				result.Saved = false
-			}
-			return errKeepNothing
-		}
-		if len(e.changes) == 0 {
-			return errKeepNothing
-		}
-		response.ChangeSet, err = s.finish(ctx, e, m, req.GetCommitId(), response.Results)
+	err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		response, err = s.commit(ctx, tx, m, req)
 		return err
 	})
-	if err != nil && !errors.Is(err, errKeepNothing) {
+	if err != nil {
 		return nil, err
 	}
 	return response, nil
 }
 
-func savedBefore(ctx context.Context, q *db.Queries, m member.Member, commitID string) (*homev1.CommitResponse, error) {
-	saved, err := q.GetChangeSetByCommit(ctx, commitID)
+func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
+	q := db.New(tx)
+	if answered, err := earlierAnswer(ctx, q, m, req.GetCommitId()); answered != nil || err != nil {
+		return answered, err
+	}
+	household, err := q.GetHousehold(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "SAVEPOINT changes"); err != nil {
+		return nil, err
+	}
+	e := &edit{q: q, seq: household.LastSeq + 1}
+	response := &homev1.CommitResponse{}
+	failed := false
+	for _, change := range req.GetChanges() {
+		problems, err := e.apply(ctx, change)
+		if err != nil {
+			return nil, err
+		}
+		failed = failed || len(problems) > 0
+		response.Results = append(response.Results, &homev1.ChangeResult{Saved: len(problems) == 0, Errors: problems})
+	}
+	if failed && req.GetAllOrNothing() {
+		if _, err := tx.ExecContext(ctx, "ROLLBACK TO changes"); err != nil {
+			return nil, err
+		}
+		e = &edit{q: q}
+		for _, result := range response.Results {
+			result.Saved = false
+		}
+	}
+
+	// The change set is left out because the history can rebuild it.
+	answer, err := proto.Marshal(response)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.InsertCommit(ctx, db.InsertCommitParams{CommitID: req.GetCommitId(), UserID: m.UserID, Results: answer}); err != nil {
+		return nil, err
+	}
+	if len(e.changes) > 0 {
+		if response.ChangeSet, err = s.recordHistory(ctx, e, m, req.GetCommitId()); err != nil {
+			return nil, err
+		}
+	}
+	return response, nil
+}
+
+func earlierAnswer(ctx context.Context, q *db.Queries, m member.Member, commitID string) (*homev1.CommitResponse, error) {
+	earlier, err := q.GetCommit(ctx, commitID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	if err != nil {
 		return nil, err
 	}
-	if saved.UserID != m.UserID {
+	if earlier.UserID != m.UserID {
 		return nil, fmt.Errorf("%w: commit_id was used by someone else", ErrBadCommit)
 	}
 	response := &homev1.CommitResponse{}
-	if err := proto.Unmarshal(saved.Results, response); err != nil {
+	if err := proto.Unmarshal(earlier.Results, response); err != nil {
 		return nil, err
 	}
-	sets, err := changeSetsSince(ctx, q, saved.Seq-1)
-	if err != nil {
+	if response.ChangeSet, err = changeSetOfCommit(ctx, q, commitID); err != nil {
 		return nil, err
 	}
-	response.ChangeSet = sets[0]
 	return response, nil
 }
 
-func (s *Store) finish(ctx context.Context, e *edit, m member.Member, commitID string, results []*homev1.ChangeResult) (*homev1.ChangeSet, error) {
+func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, commitID string) (*homev1.ChangeSet, error) {
 	now := s.now().UTC().Truncate(time.Millisecond)
-	// The change set is left out because the history can rebuild it.
-	answer, err := proto.Marshal(&homev1.CommitResponse{Results: results})
-	if err != nil {
-		return nil, err
-	}
-	if err := e.q.InsertChangeSet(ctx, db.InsertChangeSetParams{
-		Seq: e.seq, CommitID: commitID, UserID: m.UserID, SavedAt: now.Format(timeLayout), Results: answer,
-	}); err != nil {
+	if err := e.q.InsertChangeSet(ctx, db.InsertChangeSetParams{Seq: e.seq, CommitID: commitID, SavedAt: now.Format(timeLayout)}); err != nil {
 		return nil, err
 	}
 	for _, row := range e.history {

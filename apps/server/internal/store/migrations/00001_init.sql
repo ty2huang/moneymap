@@ -169,12 +169,16 @@ CREATE TABLE room_entries (
   CHECK ((plan = 'fhsa') = (lifetime_left_cents IS NOT NULL))
 ) STRICT;
 
+CREATE TABLE commits (
+  commit_id         TEXT PRIMARY KEY,
+  user_id           TEXT NOT NULL,
+  results           BLOB NOT NULL -- the answer to repeat if the same commit is sent again, even one that saved nothing
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE change_sets (
   seq               INTEGER PRIMARY KEY,
-  commit_id         TEXT NOT NULL UNIQUE,
-  user_id           TEXT NOT NULL,
-  saved_at          TEXT NOT NULL,
-  results           BLOB NOT NULL -- the answer to repeat if the same commit is sent again
+  commit_id         TEXT NOT NULL UNIQUE REFERENCES commits (commit_id),
+  saved_at          TEXT NOT NULL
 ) STRICT;
 
 CREATE TABLE changes (

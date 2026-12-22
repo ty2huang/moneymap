@@ -81,7 +81,8 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 		return fmt.Errorf("updating the database: %w", err)
 	}
 
-	return s.inTx(ctx, func(q *db.Queries) error {
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		q := db.New(tx)
 		row, err := q.GetHousehold(ctx)
 		isNew := errors.Is(err, sql.ErrNoRows)
 		if isNew {
@@ -116,13 +117,13 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 	})
 }
 
-func (s *Store) inTx(ctx context.Context, do func(*db.Queries) error) error {
+func (s *Store) inTx(ctx context.Context, do func(*sql.Tx) error) error {
 	tx, err := s.sql.BeginTx(ctx, nil)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if err := do(db.New(tx)); err != nil {
+	if err := do(tx); err != nil {
 		return err
 	}
 	return tx.Commit()

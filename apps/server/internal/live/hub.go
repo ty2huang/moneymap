@@ -6,18 +6,26 @@ import (
 	"sync"
 
 	"github.com/coder/websocket"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-const pageSize = 2000
+const (
+	defaultMaxPage   = 1 << 20
+	defaultMaxQueued = 64 << 20
+)
 
 type Hub struct {
 	store   *store.Store
 	signIn  SignIn
 	version string
+
+	maxPage int // bytes
+	// An app with more bytes than this waiting is disconnected. It catches up when it reconnects.
+	maxQueued int
 
 	// Held across saving and passing on an edit, and across loading, so that apps get edits in order and miss none
 	// between loading and the first live update.
@@ -31,7 +39,10 @@ type Hub struct {
 
 func NewHub(s *store.Store, signIn SignIn, version string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
-	return &Hub{store: s, signIn: signIn, version: version, live: map[*session]struct{}{}, closing: closing, close: cancel}
+	return &Hub{
+		store: s, signIn: signIn, version: version, maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
+		live: map[*session]struct{}{}, closing: closing, close: cancel,
+	}
 }
 
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -66,17 +77,34 @@ func (h *Hub) load(ctx context.Context, s *session, m member.Member, requestID u
 	if err != nil {
 		return err
 	}
-	page := &homev1.LoadPage{ReplacesAll: loaded.Everything, ChangeSets: loaded.ChangeSets}
-	records := loaded.Records
-	for len(records) > pageSize {
-		page.Records, records = records[:pageSize], records[pageSize:]
-		s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_LoadPage{LoadPage: page}})
-		page = &homev1.LoadPage{}
-	}
-	page.Records, page.Done, page.Seq = records, true, loaded.Seq
-	s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_LoadPage{LoadPage: page}})
+	s.queueLoad(requestID, pagesOf(loaded, h.maxPage))
 	h.live[s] = struct{}{}
 	return nil
+}
+
+func pagesOf(loaded *store.Loaded, maxPage int) []*homev1.LoadPage {
+	page := &homev1.LoadPage{ReplacesAll: loaded.Everything}
+	pages := []*homev1.LoadPage{page}
+	size := 0
+	pageFor := func(item proto.Message) *homev1.LoadPage {
+		itemSize := proto.Size(item)
+		if size > 0 && size+itemSize > maxPage {
+			page, size = &homev1.LoadPage{}, 0
+			pages = append(pages, page)
+		}
+		size += itemSize
+		return page
+	}
+	for _, record := range loaded.Records {
+		p := pageFor(record)
+		p.Records = append(p.Records, record)
+	}
+	for _, set := range loaded.ChangeSets {
+		p := pageFor(set)
+		p.ChangeSets = append(p.ChangeSets, set)
+	}
+	page.Done, page.Seq = true, loaded.Seq
+	return pages
 }
 
 func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID uint32, req *homev1.CommitRequest) error {

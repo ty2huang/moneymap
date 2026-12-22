@@ -2,13 +2,19 @@ package store
 
 import (
 	"context"
+	"database/sql"
+
+	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-const maxCatchUpChanges = 5000
+const (
+	maxCatchUpChanges = 5000
+	maxCatchUpBytes   = 4 << 20
+)
 
 type Loaded struct {
 	Everything bool
@@ -22,7 +28,8 @@ func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since u
 		return nil, err
 	}
 	loaded := &Loaded{}
-	err := s.inTx(ctx, func(q *db.Queries) error {
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		q := db.New(tx)
 		household, err := q.GetHousehold(ctx)
 		if err != nil {
 			return err
@@ -34,8 +41,14 @@ func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since u
 				return err
 			}
 			if count <= maxCatchUpChanges {
-				loaded.ChangeSets, err = changeSetsSince(ctx, q, int64(since))
-				return err
+				sets, err := changeSetsSince(ctx, q, int64(since))
+				if err != nil {
+					return err
+				}
+				if totalSize(sets) <= maxCatchUpBytes {
+					loaded.ChangeSets = sets
+					return nil
+				}
 			}
 		}
 		loaded.Everything = true
@@ -46,6 +59,13 @@ func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since u
 		return nil, err
 	}
 	return loaded, nil
+}
+
+func totalSize(sets []*homev1.ChangeSet) (size int) {
+	for _, set := range sets {
+		size += proto.Size(set)
+	}
+	return size
 }
 
 func allRecords(ctx context.Context, q *db.Queries, household db.Household, userID string) ([]*homev1.Record, error) {

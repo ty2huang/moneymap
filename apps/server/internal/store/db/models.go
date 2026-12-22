@@ -80,8 +80,12 @@ type Change struct {
 type ChangeSet struct {
 	Seq      int64  `json:"seq"`
 	CommitID string `json:"commit_id"`
-	UserID   string `json:"user_id"`
 	SavedAt  string `json:"saved_at"`
+}
+
+type Commit struct {
+	CommitID string `json:"commit_id"`
+	UserID   string `json:"user_id"`
 	Results  []byte `json:"results"`
 }
 

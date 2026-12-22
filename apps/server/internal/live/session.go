@@ -25,19 +25,26 @@ const (
 
 	maxHello   = 64 << 10
 	maxMessage = 32 << 20
-	// Past this, an app is disconnected. It catches up when it reconnects.
-	maxQueued = 64 << 20
 )
 
 type session struct {
 	hub  *Hub
 	conn *websocket.Conn
 
-	mu     sync.Mutex
-	out    [][]byte
-	queued int
-	wake   chan struct{}
-	stop   context.CancelFunc
+	mu      sync.Mutex
+	out     []outgoing
+	queued  int  // bytes of data in out, without load pages
+	loading bool // a load has pages in out
+	wake    chan struct{}
+	stop    context.CancelFunc
+}
+
+// outgoing has either data or a page. Pages are encoded only when they're sent, so that a load takes little more memory
+// than its records, however slow the app is.
+type outgoing struct {
+	data      []byte
+	requestID uint32
+	page      *homev1.LoadPage
 }
 
 func newSession(h *Hub, conn *websocket.Conn) *session {
@@ -204,19 +211,38 @@ func (s *session) send(requestID uint32, msg *homev1.ServerMessage) {
 func (s *session) queue(data []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	if s.queued > maxQueued {
+	if s.queued > s.hub.maxQueued {
 		s.stop()
 		return
 	}
-	s.out = append(s.out, data)
+	s.out = append(s.out, outgoing{data: data})
 	s.queued += len(data)
+	s.wakeWriter()
+}
+
+func (s *session) queueLoad(requestID uint32, pages []*homev1.LoadPage) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	// Pages don't count towards maxQueued, so asking for loads faster than they're sent has to be stopped here.
+	if s.loading {
+		s.stop()
+		return
+	}
+	s.loading = true
+	for _, page := range pages {
+		s.out = append(s.out, outgoing{requestID: requestID, page: page})
+	}
+	s.wakeWriter()
+}
+
+func (s *session) wakeWriter() {
 	select {
 	case s.wake <- struct{}{}:
 	default:
 	}
 }
 
-func (s *session) take() [][]byte {
+func (s *session) take() []outgoing {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	out := s.out
@@ -224,10 +250,23 @@ func (s *session) take() [][]byte {
 	return out
 }
 
-func (s *session) sent(n int) {
+func (s *session) sent(message outgoing) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.queued -= n
+	s.queued -= len(message.data)
+}
+
+func (s *session) finishLoading() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.loading = false
+}
+
+func (o outgoing) encode() ([]byte, error) {
+	if o.page == nil {
+		return o.data, nil
+	}
+	return encode(o.requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_LoadPage{LoadPage: o.page}})
 }
 
 func (s *session) write(ctx context.Context) {
@@ -247,11 +286,20 @@ func (s *session) write(ctx context.Context) {
 				return
 			}
 		case <-s.wake:
-			for _, data := range s.take() {
+			for _, message := range s.take() {
+				data, err := message.encode()
+				if err != nil {
+					slog.Error("writing a page", "error", err)
+					return
+				}
+				if message.page.GetDone() {
+					// Before the page is written, because the app can ask for another load as soon as it arrives.
+					s.finishLoading()
+				}
 				if within(func(ctx context.Context) error { return s.conn.Write(ctx, websocket.MessageBinary, data) }) != nil {
 					return
 				}
-				s.sent(len(data))
+				s.sent(message)
 			}
 		}
 	}

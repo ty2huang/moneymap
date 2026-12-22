@@ -2,7 +2,7 @@ package store
 
 import (
 	"context"
-	"errors"
+	"database/sql"
 	"fmt"
 	"time"
 
@@ -32,24 +32,6 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 	visa := account("Cash Back Card", "credit_card", "CAD", "0004", 1_284_19)
 	limit, rate := int64(15_000_00), int64(20_990)
 	visa.CreditLimitCents, visa.InterestRateE3 = &limit, &rate
-
-	added := false
-	err := s.inTx(ctx, func(q *db.Queries) error {
-		accounts, err := q.ListAccounts(ctx)
-		if err != nil || len(accounts) > 0 {
-			return err
-		}
-		for _, a := range []db.InsertAccountParams{chequing, savings, usd, visa} {
-			if err := q.InsertAccount(ctx, a); err != nil {
-				return err
-			}
-		}
-		added = true
-		return nil
-	})
-	if err != nil || !added {
-		return false, err
-	}
 
 	monthly := []struct {
 		day                                   int
@@ -133,14 +115,29 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 	link(hotel, part, 200_00)
 	add(daysAgo(0), visa.ID, "Corner Coffee", "", "", 0, 0)
 
-	response, err := s.Commit(ctx, m, &homev1.CommitRequest{CommitId: newID(), Changes: changes, AllOrNothing: true})
-	if err != nil {
-		return false, err
-	}
-	for i, result := range response.GetResults() {
-		if !result.GetSaved() && len(result.GetErrors()) > 0 {
-			return false, errors.Join(errors.New("the sample breaks a rule"), fmt.Errorf("%v: %v", changes[i], result.GetErrors()))
+	added := false
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		q := db.New(tx)
+		accounts, err := q.ListAccounts(ctx)
+		if err != nil || len(accounts) > 0 {
+			return err
 		}
-	}
-	return true, nil
+		for _, a := range []db.InsertAccountParams{chequing, savings, usd, visa} {
+			if err := q.InsertAccount(ctx, a); err != nil {
+				return err
+			}
+		}
+		response, err := s.commit(ctx, tx, m, &homev1.CommitRequest{CommitId: newID(), Changes: changes, AllOrNothing: true})
+		if err != nil {
+			return err
+		}
+		for i, result := range response.GetResults() {
+			if len(result.GetErrors()) > 0 {
+				return fmt.Errorf("the sample breaks a rule: %v: %v", changes[i], result.GetErrors())
+			}
+		}
+		added = true
+		return nil
+	})
+	return added && err == nil, err
 }

@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -67,13 +68,41 @@ func (f fields) record(recordType string) (*homev1.Record, error) {
 	return nil, fmt.Errorf("unknown record type %q in the history", recordType)
 }
 
-// changeSetsSince must return exactly what was sent live. The history only has the fields that changed, so it starts
-// from the records as they are now and takes changes back, newest first.
 func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.ChangeSet, error) {
 	rows, err := q.ListChangeSetsSince(ctx, seq)
 	if err != nil {
 		return nil, err
 	}
+	changes, err := q.ListChangesSinceNewestFirst(ctx, seq)
+	if err != nil {
+		return nil, err
+	}
+	return rebuild(ctx, q, rows, changes)
+}
+
+func changeSetOfCommit(ctx context.Context, q *db.Queries, commitID string) (*homev1.ChangeSet, error) {
+	row, err := q.GetChangeSetOfCommit(ctx, commitID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	changes, err := q.ListLaterChangesToSameRecords(ctx, row.Seq)
+	if err != nil {
+		return nil, err
+	}
+	sets, err := rebuild(ctx, q, []db.ListChangeSetsSinceRow{db.ListChangeSetsSinceRow(row)}, changes)
+	if err != nil {
+		return nil, err
+	}
+	return sets[0], nil
+}
+
+// rebuild must return exactly what was sent live. The history only has the fields that changed, so it starts from the
+// records as they are now and takes changes back. So changes must be newest first, and include every later change to the
+// same records, even those from sets that aren't wanted.
+func rebuild(ctx context.Context, q *db.Queries, rows []db.ListChangeSetsSinceRow, changes []db.Change) ([]*homev1.ChangeSet, error) {
 	sets := make([]*homev1.ChangeSet, len(rows))
 	bySeq := make(map[int64]*homev1.ChangeSet, len(rows))
 	for i, row := range rows {
@@ -87,15 +116,12 @@ func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.C
 		bySeq[row.Seq] = sets[i]
 	}
 
-	changes, err := q.ListChangesSinceNewestFirst(ctx, seq)
-	if err != nil {
-		return nil, err
-	}
 	type key struct{ recordType, id string }
 	states := map[key]fields{}
 	for _, change := range changes {
 		k := key{change.RecordType, change.RecordID}
 		var before fields
+		var err error
 		if change.Before != nil {
 			if before, err = parseFields([]byte(*change.Before)); err != nil {
 				return nil, err
@@ -114,12 +140,13 @@ func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.C
 			}
 			state["version"] = change.Seq
 		}
-		record, err := state.record(change.RecordType)
-		if err != nil {
-			return nil, err
+		if set := bySeq[change.Seq]; set != nil {
+			record, err := state.record(change.RecordType)
+			if err != nil {
+				return nil, err
+			}
+			set.Changes = append(set.Changes, &homev1.RecordChange{Operation: operations[change.Operation], Record: record})
 		}
-		set := bySeq[change.Seq]
-		set.Changes = append(set.Changes, &homev1.RecordChange{Operation: operations[change.Operation], Record: record})
 
 		switch change.Operation {
 		case "create":

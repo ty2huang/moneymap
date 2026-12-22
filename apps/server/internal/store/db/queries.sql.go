@@ -105,20 +105,39 @@ func (q *Queries) GetCategoryType(ctx context.Context, id string) (string, error
 	return type_, err
 }
 
-const getChangeSetByCommit = `-- name: GetChangeSetByCommit :one
-SELECT seq, commit_id, user_id, saved_at, results FROM change_sets WHERE commit_id = ?
+const getChangeSetOfCommit = `-- name: GetChangeSetOfCommit :one
+SELECT change_sets.seq, change_sets.commit_id, commits.user_id, change_sets.saved_at
+FROM change_sets JOIN commits ON commits.commit_id = change_sets.commit_id
+WHERE change_sets.commit_id = ?
 `
 
-func (q *Queries) GetChangeSetByCommit(ctx context.Context, commitID string) (ChangeSet, error) {
-	row := q.db.QueryRowContext(ctx, getChangeSetByCommit, commitID)
-	var i ChangeSet
+type GetChangeSetOfCommitRow struct {
+	Seq      int64  `json:"seq"`
+	CommitID string `json:"commit_id"`
+	UserID   string `json:"user_id"`
+	SavedAt  string `json:"saved_at"`
+}
+
+func (q *Queries) GetChangeSetOfCommit(ctx context.Context, commitID string) (GetChangeSetOfCommitRow, error) {
+	row := q.db.QueryRowContext(ctx, getChangeSetOfCommit, commitID)
+	var i GetChangeSetOfCommitRow
 	err := row.Scan(
 		&i.Seq,
 		&i.CommitID,
 		&i.UserID,
 		&i.SavedAt,
-		&i.Results,
 	)
+	return i, err
+}
+
+const getCommit = `-- name: GetCommit :one
+SELECT commit_id, user_id, results FROM commits WHERE commit_id = ?
+`
+
+func (q *Queries) GetCommit(ctx context.Context, commitID string) (Commit, error) {
+	row := q.db.QueryRowContext(ctx, getCommit, commitID)
+	var i Commit
+	err := row.Scan(&i.CommitID, &i.UserID, &i.Results)
 	return i, err
 }
 
@@ -298,25 +317,32 @@ func (q *Queries) InsertChange(ctx context.Context, arg InsertChangeParams) erro
 }
 
 const insertChangeSet = `-- name: InsertChangeSet :exec
-INSERT INTO change_sets (seq, commit_id, user_id, saved_at, results) VALUES (?, ?, ?, ?, ?)
+INSERT INTO change_sets (seq, commit_id, saved_at) VALUES (?, ?, ?)
 `
 
 type InsertChangeSetParams struct {
 	Seq      int64  `json:"seq"`
 	CommitID string `json:"commit_id"`
-	UserID   string `json:"user_id"`
 	SavedAt  string `json:"saved_at"`
-	Results  []byte `json:"results"`
 }
 
 func (q *Queries) InsertChangeSet(ctx context.Context, arg InsertChangeSetParams) error {
-	_, err := q.db.ExecContext(ctx, insertChangeSet,
-		arg.Seq,
-		arg.CommitID,
-		arg.UserID,
-		arg.SavedAt,
-		arg.Results,
-	)
+	_, err := q.db.ExecContext(ctx, insertChangeSet, arg.Seq, arg.CommitID, arg.SavedAt)
+	return err
+}
+
+const insertCommit = `-- name: InsertCommit :exec
+INSERT INTO commits (commit_id, user_id, results) VALUES (?, ?, ?)
+`
+
+type InsertCommitParams struct {
+	CommitID string `json:"commit_id"`
+	UserID   string `json:"user_id"`
+	Results  []byte `json:"results"`
+}
+
+func (q *Queries) InsertCommit(ctx context.Context, arg InsertCommitParams) error {
+	_, err := q.db.ExecContext(ctx, insertCommit, arg.CommitID, arg.UserID, arg.Results)
 	return err
 }
 
@@ -479,7 +505,9 @@ func (q *Queries) ListCategories(ctx context.Context) ([]Category, error) {
 }
 
 const listChangeSetsSince = `-- name: ListChangeSetsSince :many
-SELECT seq, commit_id, user_id, saved_at FROM change_sets WHERE seq > ? ORDER BY seq
+SELECT change_sets.seq, change_sets.commit_id, commits.user_id, change_sets.saved_at
+FROM change_sets JOIN commits ON commits.commit_id = change_sets.commit_id
+WHERE change_sets.seq > ? ORDER BY change_sets.seq
 `
 
 type ListChangeSetsSinceRow struct {
@@ -523,6 +551,45 @@ SELECT seq, position, record_type, record_id, operation, "before", "after" FROM 
 
 func (q *Queries) ListChangesSinceNewestFirst(ctx context.Context, seq int64) ([]Change, error) {
 	rows, err := q.db.QueryContext(ctx, listChangesSinceNewestFirst, seq)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Change{}
+	for rows.Next() {
+		var i Change
+		if err := rows.Scan(
+			&i.Seq,
+			&i.Position,
+			&i.RecordType,
+			&i.RecordID,
+			&i.Operation,
+			&i.Before,
+			&i.After,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listLaterChangesToSameRecords = `-- name: ListLaterChangesToSameRecords :many
+SELECT changes.seq, changes.position, changes.record_type, changes.record_id, changes.operation, changes."before", changes."after"
+FROM (SELECT DISTINCT record_type, record_id FROM changes AS own WHERE own.seq = ?1) AS touched
+JOIN changes ON changes.record_type = touched.record_type AND changes.record_id = touched.record_id
+WHERE changes.seq >= ?1
+ORDER BY changes.seq DESC, changes.position DESC
+`
+
+func (q *Queries) ListLaterChangesToSameRecords(ctx context.Context, seq int64) ([]Change, error) {
+	rows, err := q.db.QueryContext(ctx, listLaterChangesToSameRecords, seq)
 	if err != nil {
 		return nil, err
 	}

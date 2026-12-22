@@ -25,7 +25,7 @@ var signIn = LocalSignIn{HouseholdID: "h_test", Members: []LocalMember{
 	{UserID: "dev", Name: "Dev", Role: "viewer"},
 }}
 
-func startServer(t *testing.T) string {
+func startServer(t *testing.T, configure ...func(*Hub)) string {
 	t.Helper()
 	records, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "household.db"),
 		store.Household{ID: "h_test", Currency: "CAD", TimeZone: "America/Toronto"})
@@ -40,6 +40,9 @@ func startServer(t *testing.T) string {
 		t.Fatal(err)
 	}
 	hub := NewHub(records, signIn, "test")
+	for _, change := range configure {
+		change(hub)
+	}
 	server := httptest.NewServer(hub)
 	t.Cleanup(func() {
 		hub.Close()
@@ -345,4 +348,37 @@ func TestLoadingManyTransactions(t *testing.T) {
 		t.Errorf("loaded %d records, had %d", len(a.records), had)
 	}
 	t.Logf("saved in %v, loaded in %v", saved.Sub(began), time.Since(saved))
+}
+
+func TestALoadBiggerThanTheQueueArrives(t *testing.T) {
+	url := startServer(t, func(h *Hub) { h.maxPage, h.maxQueued = 1<<10, 4<<10 })
+	slow, sam := connect(t, url), connect(t, url).signInAndLoad("sam")
+	slow.epoch = slow.hello("local:jordan").GetWelcome().GetEpoch()
+	load := slow.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+	first := slow.next()
+	if first.GetRequestId() != load || !first.GetLoadPage().GetReplacesAll() || first.GetLoadPage().GetDone() {
+		t.Fatalf("got %v, want the first of several pages", first)
+	}
+	sam.send(setPayee(sam.anyTransaction().GetId(), "During the load"))
+	sam.until(sam.seq + 1)
+
+	pages := 1
+	for page := first.GetLoadPage(); ; page = slow.next().GetLoadPage() {
+		if page == nil {
+			t.Fatal("something else arrived during the load")
+		}
+		for _, record := range page.GetRecords() {
+			slow.records[record.GetId()] = record
+		}
+		if page.GetDone() {
+			slow.seq = page.GetSeq()
+			break
+		}
+		pages++
+	}
+	if pages < 10 {
+		t.Errorf("got %d pages, want many", pages)
+	}
+	slow.until(sam.seq)
+	same(t, slow, sam)
 }
