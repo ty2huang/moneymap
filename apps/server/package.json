@@ -2,7 +2,7 @@
   "name": "@moneymap/server",
   "private": true,
   "scripts": {
-    "dev": "go run ./cmd/moneymap-server",
+    "dev": "go run ./cmd/moneymap-server -local -sample",
     "build": "go build -o bin/ ./cmd/moneymap-server",
     "test": "go test ./...",
     "lint": "go vet ./...",
