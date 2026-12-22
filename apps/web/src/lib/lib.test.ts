@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { parseDate } from "./dates";
+import { msUntilTomorrow, parseDate, setTimeZone } from "./dates";
 import { money, parseMoney, sumText } from "./money";
 import { uuidv7 } from "./uuid";
 
@@ -19,6 +19,14 @@ describe("parseDate", () => {
   test("a date far ahead without a year means last year", () => {
     expect(parseDate("Dec 28", "2026-01-03")).toBe("2025-12-28");
   });
+});
+
+test("tomorrow comes sooner on the day the clocks go forward", () => {
+  setTimeZone("America/Toronto");
+  const hours = (at: string) => msUntilTomorrow(new Date(at)) / 3_600_000;
+  expect(hours("2026-12-22T17:00:00Z")).toBe(12);
+  expect(hours("2026-03-08T05:00:00Z")).toBe(23);
+  expect(hours("2026-11-01T04:00:00Z")).toBe(25);
 });
 
 describe("money", () => {

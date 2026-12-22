@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"sync"
 	"unicode/utf8"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
@@ -31,11 +32,22 @@ func isOwed(accountType string) bool {
 	return accountType == creditCard || slices.Contains(loanTypes, accountType)
 }
 
+// balancesCache keeps the last answer until a record or the day changes, because every app asks again after each edit.
+type balancesCache struct {
+	mu     sync.Mutex
+	seq    int64
+	today  string
+	answer *homev1.GetBalancesResponse
+}
+
+// Balances returns an answer that callers share, so they must not change it.
 func (s *Store) Balances(ctx context.Context, m member.Member) (*homev1.GetBalancesResponse, error) {
 	if err := s.check(m); err != nil {
 		return nil, err
 	}
-	response := &homev1.GetBalancesResponse{}
+	cache := &s.balances
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
 		household, err := q.GetHousehold(ctx)
@@ -46,25 +58,30 @@ func (s *Store) Balances(ctx context.Context, m member.Member) (*homev1.GetBalan
 		if err != nil {
 			return err
 		}
+		if cache.answer != nil && cache.seq == household.LastSeq && cache.today == today {
+			return nil
+		}
 		rows, err := q.ListAccountChanges(ctx, today)
 		if err != nil {
 			return err
 		}
+		answer := &homev1.GetBalancesResponse{}
 		for _, row := range rows {
 			change := row.ChangeCents
 			if isOwed(row.Type) {
 				change = -change
 			}
-			response.Accounts = append(response.Accounts, &homev1.AccountBalance{
+			answer.Accounts = append(answer.Accounts, &homev1.AccountBalance{
 				AccountId: row.ID, BalanceCents: row.StartBalanceCents + change,
 			})
 		}
+		cache.seq, cache.today, cache.answer = household.LastSeq, today, answer
 		return nil
 	})
 	if err != nil {
 		return nil, err
 	}
-	return response, nil
+	return cache.answer, nil
 }
 
 func (e *edit) applyAccount(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {

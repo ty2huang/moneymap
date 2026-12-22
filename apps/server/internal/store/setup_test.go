@@ -188,6 +188,15 @@ func TestBalancesCountFromTheStartUntilToday(t *testing.T) {
 	if got := f.balance(f.usd); got != 0 {
 		t.Errorf("an unused account holds %d, want 0", got)
 	}
+
+	f.spend(bank, "2026-12-22", "", expense, 10_00)
+	if got := f.balance(bank); got != 65_00 {
+		t.Errorf("after another expense, chequing holds %d, want 6500", got)
+	}
+	f.now = func() time.Time { return time.Date(2026, 12, 23, 17, 0, 0, 0, time.UTC) }
+	if got := f.balance(bank); got != 64_98 {
+		t.Errorf("a day later, chequing holds %d, want 6498", got)
+	}
 }
 
 func TestDeletingAnAccountDeletesItsTransactionsAndLinks(t *testing.T) {

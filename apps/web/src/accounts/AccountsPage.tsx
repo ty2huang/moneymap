@@ -3,6 +3,7 @@ import { type ReactNode, useId, useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
+import { changesTo } from "../data/changes";
 import type { Account, Edit, Patch } from "../data/model";
 import { todayISO } from "../lib/dates";
 import { sumText } from "../lib/money";
@@ -19,7 +20,9 @@ import { useBalances } from "./balances";
 type Open =
   | { what: "add" }
   | { what: "menu"; id: string; anchor: Element }
-  | { what: "edit" | "disable" | "delete"; id: string };
+  // As it was when the form opened, because someone else can change it meanwhile.
+  | { what: "edit"; id: string; opened: Account }
+  | { what: "disable" | "delete"; id: string };
 
 const ALL = "all";
 const JOINT = "joint";
@@ -83,12 +86,11 @@ export function AccountsPage() {
     const record = { ...values, id, disabledOn: null };
     void save({ op: "create", kind: "account", id, record }, `Added ${values.name}`);
   }
-  function change(account: Account, values: Omit<Account, "id" | "disabledOn">) {
-    const patch = Object.fromEntries(
-      Object.entries(values).filter(([key, value]) => account[key as keyof Account] !== value),
-    );
-    if (Object.keys(patch).length) void update(account, patch, `Saved ${values.name}`);
-    else close();
+  function change(opened: Account, values: Omit<Account, "id" | "disabledOn">) {
+    const changes = changesTo(opened, values);
+    if (!changes) return close();
+    const edit: Edit = { op: "update", kind: "account", id: opened.id, ...changes };
+    void save(edit, `Saved ${values.name}`);
   }
 
   function menuOf(a: Account): MenuEntry[] {
@@ -101,7 +103,7 @@ export function AccountsPage() {
     const edit: MenuEntry = {
       label: "Edit details",
       icon: "pencil",
-      onAction: () => setOpen({ what: "edit", id: a.id }),
+      onAction: () => setOpen({ what: "edit", id: a.id, opened: a }),
     };
     if (!a.disabledOn) {
       return [
@@ -273,9 +275,8 @@ export function AccountsPage() {
       {open?.what === "add" && <AccountForm account={null} onSave={add} onClose={close} />}
       {open?.what === "edit" && chosen && (
         <AccountForm
-          key={chosen.id}
-          account={chosen}
-          onSave={(values) => change(chosen, values)}
+          account={open.opened}
+          onSave={(values) => change(open.opened, values)}
           {...fromMenu}
         />
       )}

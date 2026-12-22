@@ -44,6 +44,21 @@ export function todayISO(now = new Date()): string {
   return `${part.year}-${part.month}-${part.day}`;
 }
 
+const HOUR_MS = 3_600_000;
+
+// Searched for rather than worked out, because a day can last 23 to 25 hours when clocks change.
+export function msUntilTomorrow(now = new Date()): number {
+  const today = todayISO(now);
+  let before = 0;
+  let after = 26 * HOUR_MS;
+  while (after - before > 1) {
+    const middle = Math.floor((before + after) / 2);
+    if (todayISO(new Date(now.getTime() + middle)) === today) before = middle;
+    else after = middle;
+  }
+  return after;
+}
+
 export function daysSince(date: string, today = todayISO()): number {
   return Math.round((toLocalDate(today).getTime() - toLocalDate(date).getTime()) / 86_400_000);
 }

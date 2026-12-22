@@ -1,6 +1,7 @@
 import { type ReactNode, useId, useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
+import { changesTo } from "../data/changes";
 import type { Category, CategorySort, Edit, Flow } from "../data/model";
 import { uuidv7 } from "../lib/uuid";
 import { Dialog } from "../ui/Dialog";
@@ -17,7 +18,9 @@ import { type Move, orderEdits, siblingsOf } from "./order";
 type Open =
   | { what: "add" }
   | { what: "menu"; id: string; anchor: Element; at?: { x: number; y: number } | undefined }
-  | { what: "edit" | "remove"; id: string }
+  // As it was when the form opened, because someone else can change it meanwhile.
+  | { what: "edit"; id: string; opened: Category }
+  | { what: "remove"; id: string }
   // Without a move, the sort in use becomes the custom order as it is.
   | { what: "replaceOrder"; move: Move | null };
 
@@ -134,16 +137,16 @@ export function CategoriesPage() {
     );
     setAddingTo(id);
   }
-  function change(item: Category, { name, icon }: CategoryValues) {
+  function change(opened: Category, { name, icon }: CategoryValues) {
     close();
-    const patch = { ...(name !== item.name && { name }), ...(icon !== item.icon && { icon }) };
-    if (!Object.keys(patch).length) return;
+    const changes = changesTo(opened, { name, icon });
+    if (!changes) return;
     const message = (
       <>
         Saved <strong>{name}</strong>
       </>
     );
-    void save([{ op: "update", kind: "category", id: item.id, patch }], message);
+    void save([{ op: "update", kind: "category", id: opened.id, ...changes }], message);
   }
   function remove(item: Category) {
     close();
@@ -165,7 +168,7 @@ export function CategoriesPage() {
     const edit: MenuEntry = {
       label: item.parentId ? "Rename" : "Edit",
       icon: "pencil",
-      onAction: () => setOpen({ what: "edit", id: item.id }),
+      onAction: () => setOpen({ what: "edit", id: item.id, opened: item }),
     };
     const removal: MenuEntry = {
       label: "Remove",
@@ -328,10 +331,9 @@ export function CategoriesPage() {
       )}
       {open?.what === "edit" && chosen && (
         <CategoryForm
-          key={chosen.id}
-          item={chosen}
+          item={open.opened}
           book={book}
-          onSave={(values) => change(chosen, values)}
+          onSave={(values) => change(open.opened, values)}
           {...fromMenu}
         />
       )}
