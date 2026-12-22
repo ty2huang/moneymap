@@ -1476,13 +1476,14 @@ func (x *RecordChange) GetRecord() *Record {
 }
 
 // One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
-// Changes that break a rule are left out, and the rest are saved together.
+// Changes that break a rule are left out, and the rest are saved together, unless all_or_nothing is set.
 type CommitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.
-	CommitId      string    `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
-	Changes       []*Change `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
-	AllOrNothing  bool      `protobuf:"varint,3,opt,name=all_or_nothing,json=allOrNothing,proto3" json:"all_or_nothing,omitempty"`
+	CommitId string    `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	Changes  []*Change `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
+	// If any change has an error, save nothing. Every result then has saved = false, and only those at fault have errors.
+	AllOrNothing  bool `protobuf:"varint,3,opt,name=all_or_nothing,json=allOrNothing,proto3" json:"all_or_nothing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
