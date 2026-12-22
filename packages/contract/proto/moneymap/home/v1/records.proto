@@ -1,0 +1,249 @@
+syntax = "proto3";
+
+// Money is whole cents (_cents). Shares and share prices are hundred-millionths (_e8).
+// Dates are "YYYY-MM-DD" in the household's time zone. Instants are google.protobuf.Timestamp.
+// An `optional` field that is missing is blank: not filled in yet, or not applicable.
+package moneymap.home.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1;homev1";
+
+message Record {
+  // UUIDv7, made by the app that creates the record.
+  string id = 1;
+  // The change number that last touched it. Set by the server.
+  uint64 version = 2;
+
+  oneof kind {
+    HouseholdSettings household_settings = 10;
+    MemberSettings member_settings = 11;
+    Account account = 12;
+    Category category = 13;
+    Transaction transaction = 14;
+    Reimbursement reimbursement = 15;
+    Transfer transfer = 16;
+    Trade trade = 17;
+    Asset asset = 18;
+    AssetValue asset_value = 19;
+    RoomEntry room_entry = 20;
+  }
+}
+
+enum Currency {
+  CURRENCY_UNSPECIFIED = 0;
+  CURRENCY_CAD = 1;
+  CURRENCY_USD = 2;
+}
+
+// Shared by everyone. Its id is always "household".
+message HouseholdSettings {
+  // Fixed when the household is created.
+  Currency currency = 1;
+  // IANA name, such as "America/Toronto". Decides what "today" is.
+  string time_zone = 2;
+  // "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
+  optional string start_from = 3;
+  // Pages that open with all dates anyway.
+  repeated Page start_skips = 4;
+}
+
+enum Page {
+  PAGE_UNSPECIFIED = 0;
+  PAGE_TRANSACTIONS = 1;
+  PAGE_TRANSFERS = 2;
+  PAGE_INVESTMENTS = 3;
+  PAGE_INCOME_EXPENSES = 4;
+  PAGE_NET_WORTH = 5;
+}
+
+// One member's own choices. Its id is their user id, and only they receive it.
+message MemberSettings {
+  // Missing until they choose: the custom order if there is one, otherwise the default.
+  CategorySort category_sort = 1;
+  repeated string report_hidden_category_ids = 2;
+}
+
+enum CategorySort {
+  CATEGORY_SORT_UNSPECIFIED = 0;
+  CATEGORY_SORT_DEFAULT = 1;
+  CATEGORY_SORT_NAME = 2;
+  CATEGORY_SORT_CUSTOM = 3;
+}
+
+message Account {
+  string name = 1;
+  AccountType type = 2;
+  // Can't change once created.
+  Currency currency = 3;
+  string institution = 4;
+  // Four digits, or empty.
+  string last4 = 5;
+  // Missing means joint.
+  optional string owner_user_id = 6;
+  string start_on = 7;
+  // At the start of start_on. On cards and loans, what was owed, as a positive number.
+  int64 start_balance_cents = 8;
+  // Credit cards only.
+  optional int64 credit_limit_cents = 9;
+  // Cards and loans only. Thousandths of a percent: 4.89% is 4890.
+  optional int32 interest_rate_e3 = 10;
+  // Missing means active.
+  optional string disabled_on = 11;
+}
+
+enum AccountType {
+  ACCOUNT_TYPE_UNSPECIFIED = 0;
+  ACCOUNT_TYPE_CHEQUING = 1;
+  ACCOUNT_TYPE_SAVINGS = 2;
+  ACCOUNT_TYPE_CASH = 3;
+  ACCOUNT_TYPE_TFSA = 4;
+  ACCOUNT_TYPE_RRSP = 5;
+  ACCOUNT_TYPE_FHSA = 6;
+  ACCOUNT_TYPE_NON_REGISTERED = 7;
+  ACCOUNT_TYPE_CREDIT_CARD = 8;
+  ACCOUNT_TYPE_MORTGAGE = 9;
+  ACCOUNT_TYPE_LINE_OF_CREDIT = 10;
+  ACCOUNT_TYPE_AUTO_LOAN = 11;
+  ACCOUNT_TYPE_STUDENT_LOAN = 12;
+  ACCOUNT_TYPE_PERSONAL_LOAN = 13;
+}
+
+enum Flow {
+  FLOW_UNSPECIFIED = 0;
+  FLOW_EXPENSE = 1;
+  FLOW_INCOME = 2;
+}
+
+message Category {
+  Flow type = 1;
+  optional string parent_id = 2;
+  string name = 3;
+  // Categories only. A subcategory shows its category's.
+  string icon = 4;
+  // Can be hidden and moved, but not renamed or removed.
+  bool builtin = 5;
+  int32 default_position = 6;
+  // The household's own order. Missing goes last.
+  optional int32 custom_position = 7;
+  bool hidden = 8;
+}
+
+message Transaction {
+  string happened_on = 1;
+  Flow type = 2;
+  string account_id = 3;
+  // In the account's currency, and never negative: type says which way it went.
+  optional int64 amount_cents = 4;
+  string payee = 5;
+  // The subcategory if one is chosen, otherwise the category.
+  optional string category_id = 6;
+  string description = 7;
+  int64 reimbursable_cents = 8;
+}
+
+// The expense and the deposit are in the same currency.
+message Reimbursement {
+  string expense_id = 1;
+  string deposit_id = 2;
+  int64 amount_cents = 3;
+}
+
+message Transfer {
+  string sent_on = 1;
+  // The same day or later.
+  string received_on = 2;
+  optional string from_account_id = 3;
+  optional string to_account_id = 4;
+  // In the from account's currency.
+  optional int64 sent_cents = 5;
+  // In the to account's currency. Missing means the same as what was sent or, between two currencies, not known,
+  // so it's estimated. On a loan payment it's the principal.
+  optional int64 received_cents = 6;
+  string description = 7;
+}
+
+message Trade {
+  string traded_on = 1;
+  Side side = 2;
+  // An investment account.
+  string account_id = 3;
+  // In capitals.
+  string symbol = 4;
+  // Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
+  string exchange = 5;
+  // Never negative: side says which way.
+  optional int64 shares_e8 = 6;
+  // Per share, in the account's currency.
+  optional int64 price_e8 = 7;
+  int64 fee_cents = 8;
+  string description = 9;
+}
+
+enum Side {
+  SIDE_UNSPECIFIED = 0;
+  SIDE_BUY = 1;
+  SIDE_SELL = 2;
+}
+
+// Amounts are in the household's currency.
+message Asset {
+  string name = 1;
+  AssetType type = 2;
+  // Missing means joint.
+  optional string owner_user_id = 3;
+  optional string purchased_on = 4;
+  optional int64 purchase_price_cents = 5;
+  // The mortgage or loan on it.
+  optional string linked_account_id = 6;
+  // Both are set once it's sold.
+  optional string sold_on = 7;
+  optional int64 sold_price_cents = 8;
+  string notes = 9;
+}
+
+enum AssetType {
+  ASSET_TYPE_UNSPECIFIED = 0;
+  ASSET_TYPE_REAL_ESTATE = 1;
+  ASSET_TYPE_VEHICLE = 2;
+  ASSET_TYPE_VALUABLES = 3;
+  ASSET_TYPE_BUSINESS = 4;
+  ASSET_TYPE_OTHER = 5;
+}
+
+// The latest is the asset's value now.
+message AssetValue {
+  string asset_id = 1;
+  string valued_on = 2;
+  int64 value_cents = 3;
+  ValuationMethod method = 4;
+}
+
+enum ValuationMethod {
+  VALUATION_METHOD_UNSPECIFIED = 0;
+  VALUATION_METHOD_ESTIMATE = 1;
+  VALUATION_METHOD_APPRAISAL = 2;
+  VALUATION_METHOD_PROPERTY_ASSESSMENT = 3;
+  VALUATION_METHOD_MARKET_COMPARISON = 4;
+  VALUATION_METHOD_PURCHASE_PRICE = 5;
+}
+
+// The contribution room someone had at the start of a day, in CAD.
+message RoomEntry {
+  Plan plan = 1;
+  string user_id = 2;
+  string as_of = 3;
+  int64 amount_cents = 4;
+  // FHSA only: what was left of the lifetime limit.
+  optional int64 lifetime_left_cents = 5;
+  // Set by the server.
+  string entered_by_user_id = 6;
+  google.protobuf.Timestamp entered_at = 7;
+}
+
+enum Plan {
+  PLAN_UNSPECIFIED = 0;
+  PLAN_TFSA = 1;
+  PLAN_RRSP = 2;
+  PLAN_FHSA = 3;
+}

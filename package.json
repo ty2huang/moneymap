@@ -1,0 +1,23 @@
+{
+  "name": "moneymap",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.29.1",
+  "engines": {
+    "node": "^22.22.2 || ^24.15.0 || >=26.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "lint": "biome check . && turbo run lint",
+    "format": "biome check --write . && turbo run format",
+    "generate": "turbo run generate",
+    "check": "pnpm lint && turbo run typecheck test build"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "turbo": "^2.11.17"
+  }
+}

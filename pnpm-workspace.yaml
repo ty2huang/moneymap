@@ -1,0 +1,7 @@
+packages:
+  - apps/*
+  - packages/*
+
+allowBuilds:
+  # Not needed: its install script only swaps in a faster launcher.
+  "@bufbuild/buf": false

@@ -1,0 +1,24 @@
+{
+  "name": "@moneymap/contract",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./home": "./src/home.ts",
+    "./cloud": "./src/cloud.ts"
+  },
+  "scripts": {
+    "generate": "buf generate",
+    "lint": "buf lint",
+    "format": "buf format -w",
+    "typecheck": "tsc",
+    "test": "go build ./gen/..."
+  },
+  "devDependencies": {
+    "@bufbuild/buf": "^1.76.0",
+    "@bufbuild/protoc-gen-es": "^2.17.0",
+    "typescript": "^7.1.2"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0"
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "@moneymap/server",
+  "private": true,
+  "scripts": {
+    "dev": "go run ./cmd/moneymap-server",
+    "build": "go build -o bin/ ./cmd/moneymap-server",
+    "test": "go test ./...",
+    "lint": "go vet ./... && go run github.com/mgechev/revive@v1.18.0 -config revive.toml ./...",
+    "format": "gofmt -w ."
+  },
+  "dependencies": {
+    "@moneymap/contract": "workspace:*"
+  }
+}

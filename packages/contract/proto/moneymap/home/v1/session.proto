@@ -1,0 +1,299 @@
+syntax = "proto3";
+
+// The conversation between an app and a household's server, over one encrypted WebSocket.
+// Each WebSocket message holds one ClientMessage or ServerMessage.
+//
+//   app    -> Hello
+//   server -> Welcome, or Refused
+//   app    -> LoadRequest          server -> LoadPage, LoadPage, ... (done)
+//   then, in any order and overlapping:
+//   app    -> CommitRequest        server -> CommitResponse
+//   app    -> a report request     server -> its response
+//   server -> ChangeSet            whenever anyone saves, including this app
+package moneymap.home.v1;
+
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "moneymap/home/v1/records.proto";
+import "moneymap/home/v1/reports.proto";
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1;homev1";
+
+message ClientMessage {
+  // Made by the app, from 1. The answer carries the same number.
+  uint32 request_id = 1;
+
+  oneof message {
+    Hello hello = 10;
+    // A new access token, before the old one expires. Answered with Welcome.
+    RenewToken renew_token = 11;
+    LoadRequest load = 12;
+    CommitRequest commit = 13;
+    // Which cells this person has selected. Not answered or stored.
+    Presence presence = 14;
+
+    GetBalancesRequest get_balances = 20;
+    GetIncomeExpensesRequest get_income_expenses = 21;
+    GetNetWorthRequest get_net_worth = 22;
+    GetHoldingsRequest get_holdings = 23;
+    GetContributionRoomRequest get_contribution_room = 24;
+    ListActivityRequest list_activity = 25;
+    GetRecordHistoryRequest get_record_history = 26;
+    SearchSecuritiesRequest search_securities = 27;
+
+    GetServerStatusRequest get_server_status = 40;
+    SetBackupScheduleRequest set_backup_schedule = 41;
+    DownloadDatabaseRequest download_database = 42;
+  }
+}
+
+message ServerMessage {
+  // 0 on messages nobody asked for: ChangeSet, PresenceUpdate and ReportsChanged.
+  uint32 request_id = 1;
+
+  oneof message {
+    Welcome welcome = 10;
+    Refused refused = 11;
+    LoadPage load_page = 12;
+    CommitResponse commit = 13;
+    ChangeSet change_set = 14;
+    PresenceUpdate presence = 15;
+    ReportsChanged reports_changed = 16;
+    // The request failed as a whole. Problems with single changes are in CommitResponse.
+    Error error = 17;
+
+    GetBalancesResponse balances = 20;
+    GetIncomeExpensesResponse income_expenses = 21;
+    GetNetWorthResponse net_worth = 22;
+    GetHoldingsResponse holdings = 23;
+    GetContributionRoomResponse contribution_room = 24;
+    ListActivityResponse activity = 25;
+    GetRecordHistoryResponse record_history = 26;
+    SearchSecuritiesResponse securities = 27;
+
+    ServerStatus server_status = 40;
+    DatabaseChunk database_chunk = 42;
+  }
+}
+
+// Hello, Welcome and Refused never change in a way older versions can't read, so a server and an app that are too far
+// apart can still say so.
+message Hello {
+  // From AccessTokenService. Says who this is, their role, and which server it's for.
+  string access_token = 1;
+  string app_version = 2;
+  // The newest version of this contract the app knows.
+  uint32 protocol = 3;
+}
+
+message RenewToken {
+  string access_token = 1;
+}
+
+message Welcome {
+  string server_version = 1;
+  uint32 protocol = 2;
+  Role role = 3;
+  // Changes when records are restored from a backup. The app then loads everything again.
+  string epoch = 4;
+  // The latest change number.
+  uint64 seq = 5;
+  // Today in the household's time zone.
+  string today = 6;
+}
+
+message Refused {
+  Reason reason = 1;
+  string server_version = 2;
+
+  enum Reason {
+    REASON_UNSPECIFIED = 0;
+    // Expired, or for another server. Get a new one and try again.
+    REASON_BAD_TOKEN = 1;
+    // Show the page that offers an owner the update.
+    REASON_SERVER_TOO_OLD = 2;
+    REASON_APP_TOO_OLD = 3;
+    REASON_NO_ACCESS = 4;
+    // Restoring or updating. Try again shortly.
+    REASON_BUSY = 5;
+  }
+}
+
+enum Role {
+  ROLE_UNSPECIFIED = 0;
+  ROLE_VIEWER = 1;
+  ROLE_EDITOR = 2;
+  ROLE_OWNER = 3;
+}
+
+message LoadRequest {
+  // What the app has already, after a dropped connection. The server sends the changes since, or everything if it can't.
+  uint64 since_seq = 1;
+  string epoch = 2;
+}
+
+message LoadPage {
+  // True on the first page of a full load: drop what's in memory.
+  bool replaces_all = 1;
+  repeated Record records = 2;
+  // Only when catching up.
+  repeated ChangeSet change_sets = 3;
+  // True on the last page. Live updates after this follow on from seq.
+  bool done = 4;
+  uint64 seq = 5;
+}
+
+// Everything one commit changed, including what followed from it, such as the links of a deleted transaction.
+// Apps apply them in order of seq. A gap means one was missed: load again from the last one.
+message ChangeSet {
+  uint64 seq = 1;
+  string commit_id = 2;
+  string user_id = 3;
+  google.protobuf.Timestamp saved_at = 4;
+  repeated RecordChange changes = 5;
+}
+
+message RecordChange {
+  Operation operation = 1;
+  // The whole record as it is now, or as it was before a delete.
+  Record record = 2;
+}
+
+enum Operation {
+  OPERATION_UNSPECIFIED = 0;
+  OPERATION_CREATE = 1;
+  OPERATION_UPDATE = 2;
+  OPERATION_DELETE = 3;
+}
+
+// One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
+// Changes that break a rule are left out, and the rest are saved together, unless all_or_nothing is set.
+message CommitRequest {
+  // UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.
+  string commit_id = 1;
+  repeated Change changes = 2;
+  // If any change has an error, save nothing. Every result then has saved = false, and only those at fault have errors.
+  bool all_or_nothing = 3;
+}
+
+message Change {
+  Operation operation = 1;
+  // For an update, only the fields named are read. For a delete, only the id and the kind.
+  Record record = 2;
+  // The fields of the record's kind to change, such as "amount_cents". Updates only.
+  // One that is named here but missing from the record becomes blank.
+  google.protobuf.FieldMask fields = 3;
+  // Set when undoing: what the app thinks those fields hold now. If someone has changed one since, this change is
+  // refused with CODE_CHANGED_SINCE instead of overwriting their edit. Without it, the last save wins.
+  Record expected = 4;
+}
+
+message CommitResponse {
+  // One for each change, in the same order.
+  repeated ChangeResult results = 1;
+  // Missing if nothing was saved. Other apps get the same thing as a live update.
+  ChangeSet change_set = 2;
+}
+
+message ChangeResult {
+  bool saved = 1;
+  // Why it wasn't saved. Or, if it was, what was left out: a pasted transfer with a bad received date keeps the rest.
+  repeated Error errors = 2;
+}
+
+message Error {
+  Code code = 1;
+  // The field it's about, such as "amount_cents".
+  string field = 2;
+  // Whatever the app's message needs: a limit in cents, or a record's id.
+  optional int64 limit_cents = 3;
+  string related_id = 4;
+
+  enum Code {
+    CODE_UNSPECIFIED = 0;
+    CODE_INVALID = 1;
+    CODE_REQUIRED = 2;
+    CODE_NOT_FOUND = 3;
+    CODE_NOT_ALLOWED = 4;
+    // The name is already used. related_id is the other category.
+    CODE_DUPLICATE_NAME = 5;
+    CODE_CHANGED_SINCE = 6;
+    // Built-in categories, or a field that can't change.
+    CODE_READ_ONLY = 7;
+    // The account has to be disabled first.
+    CODE_ACCOUNT_ACTIVE = 8;
+
+    // More than was spent or received.
+    CODE_REIMBURSABLE_TOO_HIGH = 20;
+    // limit_cents of it is linked. Unlink that first.
+    CODE_ALREADY_LINKED = 21;
+    // Only limit_cents is available on related_id.
+    CODE_LINK_TOO_HIGH = 22;
+    CODE_CURRENCY_MISMATCH = 23;
+
+    CODE_RECEIVED_BEFORE_SENT = 30;
+    CODE_RECEIVED_TOO_HIGH = 31;
+    CODE_SAME_ACCOUNT = 32;
+
+    CODE_NOT_INVESTMENT_ACCOUNT = 40;
+
+    // The server had a problem. Nothing was saved.
+    CODE_INTERNAL = 99;
+  }
+}
+
+message Presence {
+  Page page = 1;
+  // Empty when nothing is selected.
+  string record_id = 2;
+  string field = 3;
+}
+
+message PresenceUpdate {
+  // One for each open app, so the same person can be in two places.
+  string session_id = 1;
+  string user_id = 2;
+  // Missing once they've gone.
+  Presence presence = 3;
+}
+
+message GetServerStatusRequest {}
+
+message ServerStatus {
+  string version = 1;
+  string time_zone = 2;
+  BackupSchedule backup_schedule = 3;
+  // The last one that worked.
+  google.protobuf.Timestamp last_backup_at = 4;
+  // Owners only, and never sent to the cloud. It's chosen on the computer itself, which is the only place that can
+  // browse its folders and check it can write to them.
+  string backup_folder = 5;
+  // The backups are on the same drive as the records, so they would be lost together.
+  bool backup_on_same_drive = 6;
+  // The latest try failed, such as when a USB drive is unplugged.
+  bool backup_failing = 7;
+}
+
+// In the server's own time zone.
+message BackupSchedule {
+  bool weekly = 1;
+  // Weekly only. Sunday is 0.
+  uint32 weekday = 2;
+  // 0 to 23.
+  uint32 hour = 3;
+}
+
+// Owners only. Answered with ServerStatus.
+message SetBackupScheduleRequest {
+  BackupSchedule schedule = 1;
+}
+
+// For the new computer when a household moves. Needs a one-time token from the cloud, not a member's.
+message DownloadDatabaseRequest {}
+
+message DatabaseChunk {
+  bytes data = 1;
+  bool done = 2;
+  // SHA-256 of the whole file, on the last chunk.
+  bytes sha256 = 3;
+}

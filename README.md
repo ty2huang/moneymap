@@ -3,3 +3,32 @@
 A household expense tracker that keeps your financial records on your own home computer, and lets you reach them from anywhere.
 
 MoneyMap is at an early stage and isn't ready to use yet.
+
+## What's here
+
+| Path                | What it is                                                             |
+| ------------------- | ---------------------------------------------------------------------- |
+| `apps/web`          | The web app: React, TypeScript and Vite                                |
+| `apps/server`       | MoneyMap Server, which runs on the home computer: Go                   |
+| `packages/contract` | The API they share: Protocol Buffers, with generated Go and TypeScript |
+
+## Run it
+
+You need [Node.js](https://nodejs.org) 22 (22.22.2 or later), 24 (24.15 or later) or 26, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later.
+
+```
+pnpm install
+pnpm dev
+```
+
+Then open http://localhost:5173. The server listens on port 47821, on this computer only.
+
+## Other commands
+
+| Command         | What it does                                                                  |
+| --------------- | ----------------------------------------------------------------------------- |
+| `pnpm check`    | Everything the GitHub checks run on each system: lint, types, tests and build |
+| `pnpm format`   | Formats all the code                                                          |
+| `pnpm generate` | Regenerates the Go and TypeScript after a change to the contract              |
+
+This repository is public. Never commit real financial records, not even as sample data or in a screenshot.
