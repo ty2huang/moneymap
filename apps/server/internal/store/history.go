@@ -67,6 +67,8 @@ func (f fields) record(recordType string) (*homev1.Record, error) {
 	return nil, fmt.Errorf("unknown record type %q in the history", recordType)
 }
 
+// changeSetsSince must return exactly what was sent live. The history only has the fields that changed, so it starts
+// from the records as they are now and takes changes back, newest first.
 func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.ChangeSet, error) {
 	rows, err := q.ListChangeSetsSince(ctx, seq)
 	if err != nil {

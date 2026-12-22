@@ -11,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-	_ "time/tzdata"
+	_ "time/tzdata" // Windows has no time zone database that Go can read.
 
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
@@ -56,6 +56,7 @@ func Open(ctx context.Context, path string, household Household) (*Store, error)
 	if err != nil {
 		return nil, err
 	}
+	// With one connection, reads and saves take turns instead of failing when the database is busy.
 	conn.SetMaxOpenConns(1)
 
 	s := &Store{sql: conn, household: household.ID, now: time.Now}
@@ -108,6 +109,7 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 			return err
 		}
 		if added && !isNew {
+			// New categories aren't in the history, so catching up would miss them.
 			return q.SetEpoch(ctx, newID())
 		}
 		return nil

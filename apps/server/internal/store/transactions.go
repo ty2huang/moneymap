@@ -16,6 +16,7 @@ import (
 )
 
 const (
+	// Low enough that the total of hundreds of thousands of rows still fits in an int64.
 	maxCents = 10_000_000_000_000
 
 	maxPayee       = 500

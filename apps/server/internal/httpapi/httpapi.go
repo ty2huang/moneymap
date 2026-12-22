@@ -66,6 +66,8 @@ func webApp(dir string) http.Handler {
 	})
 }
 
+// checkHost stops DNS rebinding, where a website points its own name at this computer to read the records through a
+// member's browser.
 func checkHost(next http.Handler) http.Handler {
 	computer, _ := os.Hostname()
 	computer = strings.ToLower(computer)

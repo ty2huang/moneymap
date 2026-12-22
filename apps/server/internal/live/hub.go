@@ -19,6 +19,8 @@ type Hub struct {
 	signIn  SignIn
 	version string
 
+	// Held across saving and passing on an edit, and across loading, so that apps get edits in order and miss none
+	// between loading and the first live update.
 	mu   sync.Mutex
 	live map[*session]struct{}
 
@@ -80,6 +82,7 @@ func (h *Hub) load(ctx context.Context, s *session, m member.Member, requestID u
 func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID uint32, req *homev1.CommitRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	// If the app disconnects mid-save, everyone else must still hear about the edit.
 	ctx = context.WithoutCancel(ctx)
 	before, err := h.store.State(ctx, m)
 	if err != nil {

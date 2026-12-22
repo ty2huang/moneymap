@@ -24,6 +24,7 @@ type LocalMember struct {
 	Role   string `json:"role"`
 }
 
+// LocalSignIn trusts whatever user id it is given, so it must only be used with made-up records.
 type LocalSignIn struct {
 	HouseholdID string
 	Members     []LocalMember

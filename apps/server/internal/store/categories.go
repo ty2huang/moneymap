@@ -14,6 +14,7 @@ type builtin struct {
 }
 
 var (
+	// Ids are made from these names and saved in transactions, so a released name must never change.
 	builtinExpenses = []builtin{
 		{"Housing", "home", []string{"Rent", "Property tax", "Condo fees", "Home insurance", "Repairs & maintenance", "Furniture & appliances"}},
 		{"Utilities", "bolt", []string{"Electricity", "Heating", "Water", "Internet", "Phone"}},

@@ -106,6 +106,7 @@ func savedBefore(ctx context.Context, q *db.Queries, m member.Member, commitID s
 
 func (s *Store) finish(ctx context.Context, e *edit, m member.Member, commitID string, results []*homev1.ChangeResult) (*homev1.ChangeSet, error) {
 	now := s.now().UTC().Truncate(time.Millisecond)
+	// The change set is left out because the history can rebuild it.
 	answer, err := proto.Marshal(&homev1.CommitResponse{Results: results})
 	if err != nil {
 		return nil, err

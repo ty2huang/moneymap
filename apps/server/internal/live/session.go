@@ -25,7 +25,8 @@ const (
 
 	maxHello   = 64 << 10
 	maxMessage = 32 << 20
-	maxQueued  = 64 << 20
+	// Past this, an app is disconnected. It catches up when it reconnects.
+	maxQueued = 64 << 20
 )
 
 type session struct {
@@ -199,6 +200,7 @@ func (s *session) send(requestID uint32, msg *homev1.ServerMessage) {
 	s.queue(data)
 }
 
+// queue must never block: the hub calls it while holding its lock.
 func (s *session) queue(data []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
