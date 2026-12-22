@@ -9,7 +9,6 @@ import (
 	"net"
 	"net/http"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"time"
 
@@ -27,10 +26,6 @@ const (
 	account = `NT SERVICE\` + name
 
 	startLimit = time.Minute
-
-	// Well-known Windows account ids, which are the same in every language: https://learn.microsoft.com/windows-server/identity/ad-ds/manage/understand-security-identifiers
-	systemSID         = "*S-1-5-18"
-	administratorsSID = "*S-1-5-32-544"
 )
 
 type folders struct {
@@ -137,8 +132,13 @@ func Install(address string) error {
 			return err
 		}
 	}
-	if err := prepareData(f.data); err != nil {
-		return fmt.Errorf("preparing %s: %w", f.data, err)
+	if err := prepareDataForService(f.data); err != nil {
+		err = fmt.Errorf("preparing %s: %w", f.data, err)
+		if !installed {
+			// Otherwise Windows would start it with the computer, and it would use the folder as it is.
+			err = errors.Join(err, s.Uninstall())
+		}
+		return err
 	}
 	if err := s.Start(); err != nil {
 		return err
@@ -252,25 +252,6 @@ func copySelf(to string) (err error) {
 		return errors.Join(err, os.Remove(partial.Name()))
 	}
 	return fileswap.Rename(context.Background(), partial.Name(), to)
-}
-
-// prepareData limits the data folder to the service, administrators and Windows itself, because every account on the
-// computer can read a new folder in ProgramData. The service's account only exists once the service is installed.
-func prepareData(dir string) error {
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	system, err := windows.GetSystemDirectory()
-	if err != nil {
-		return err
-	}
-	// (OI)(CI) passes a right on to files and folders inside. F is full control and M is everything but changing rights.
-	out, err := exec.Command(filepath.Join(system, "icacls.exe"), dir, "/inheritance:r", "/grant:r",
-		systemSID+":(OI)(CI)F", administratorsSID+":(OI)(CI)F", account+":(OI)(CI)M").CombinedOutput()
-	if err != nil {
-		return fmt.Errorf("%w: %s", err, out)
-	}
-	return nil
 }
 
 func waitUntilUp(address string) error {
