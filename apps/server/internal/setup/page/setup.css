@@ -7,16 +7,17 @@
 * {
   box-sizing: border-box;
 }
-[hidden] {
-  display: none !important;
-}
 body {
   display: grid;
   min-height: 100vh;
   margin: 0;
   padding: 24px;
   place-items: center;
-  font: 15px / 1.55 system-ui, "Segoe UI", Roboto, sans-serif;
+  font:
+    15px / 1.55 system-ui,
+    "Segoe UI",
+    Roboto,
+    sans-serif;
   color: #161b22;
   background: #f5f6f8;
 }
@@ -57,7 +58,11 @@ a {
   display: block;
   margin: 0 0 16px;
   padding: 16px;
-  font: 600 34px/1.2 ui-monospace, "Cascadia Mono", Consolas, monospace;
+  font:
+    600 34px / 1.2 ui-monospace,
+    "Cascadia Mono",
+    Consolas,
+    monospace;
   letter-spacing: 0.16em;
   text-align: center;
   background: #e7f3f1;

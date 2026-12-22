@@ -1,7 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { HouseholdClient } from "./client";
+import { AccessRefused, HouseholdClient } from "./client";
 import type { Transaction } from "./model";
 
 class FakeServer {
@@ -12,6 +12,7 @@ class FakeServer {
   isUp = true;
   isLosingAnswers = false;
   isForgetful = false;
+  renewed: string[] = [];
 
   broadcast(set: pb.ChangeSet, except?: FakeSocket) {
     for (const socket of this.sockets) {
@@ -89,6 +90,10 @@ class FakeSocket {
         this.#userId = message.value.accessToken;
         const value = create(pb.WelcomeSchema, { role: pb.Role.EDITOR, epoch: "one" });
         this.receive(requestId, { case: "welcome", value });
+      } else if (message.case === "renewToken") {
+        this.server.renewed.push(message.value.accessToken);
+        const value = create(pb.WelcomeSchema, { role: pb.Role.VIEWER, epoch: "one" });
+        this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "load") {
         const { log, rows } = this.server;
         const since = Number(message.value.sinceSeq);
@@ -130,12 +135,14 @@ afterEach(() => {
 
 const settle = () => vi.advanceTimersByTimeAsync(20);
 
-async function join(userId: string) {
+type Options = ConstructorParameters<typeof HouseholdClient>[0];
+
+async function join(userId: string, options: Partial<Options> = {}) {
   const client = new HouseholdClient({
-    url: "ws://test/ws",
-    getToken: () => userId,
+    getAccess: () => ({ url: "ws://test/ws", token: userId }),
     appVersion: "test",
     openSocket: () => new FakeSocket(server) as unknown as WebSocket,
+    ...options,
   });
   clients.push(client);
   client.start();
@@ -285,4 +292,31 @@ test("a saved edit settles when everything is loaded again instead of the change
   expect(sam.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
   expect(await saving).toEqual({ saved: true, refused: [] });
   expect(rowOf(sam)).toMatchObject({ payee: "Tea", amount: 900 });
+});
+
+test("the token is renewed without reconnecting, and the role can change with it", async () => {
+  let asked = 0;
+  const client = await join("jordan", {
+    getAccess: () => ({ url: "ws://test/ws", token: `token ${++asked}` }),
+    renewEveryMs: 60_000,
+  });
+  const sockets = [...server.sockets];
+  expect(client.store.getState().role).toBe("editor");
+  await vi.advanceTimersByTimeAsync(121_000);
+  expect(server.renewed).toEqual(["token 2", "token 3"]);
+  expect([...server.sockets]).toEqual(sockets);
+  expect(client.store.getState()).toMatchObject({ role: "viewer", status: "live" });
+});
+
+test("it only tries again after losing access if that could help", async () => {
+  const removed = vi.fn(() => Promise.reject(new AccessRefused("no-access")));
+  const client = await join("jordan", { getAccess: removed });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(client.store.getState()).toMatchObject({ status: "refused", refusal: "no-access" });
+  expect(removed).toHaveBeenCalledOnce();
+
+  const offline = vi.fn(() => Promise.reject(new Error("offline")));
+  await join("sam", { getAccess: offline });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(offline.mock.calls.length).toBeGreaterThan(5);
 });

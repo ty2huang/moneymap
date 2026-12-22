@@ -15,7 +15,8 @@ async function update() {
     return;
   }
   byId("computer").textContent = ` on ${status.computerName}`;
-  for (const link of document.querySelectorAll(".web-app, .web-app-button")) link.href = status.webOrigin;
+  for (const link of document.querySelectorAll(".web-app, .web-app-button"))
+    link.href = status.webOrigin;
   document.querySelector(".web-app").textContent = new URL(status.webOrigin).host;
   byId("offline").hidden = status.connected;
   byId("code").textContent = status.code ?? "";

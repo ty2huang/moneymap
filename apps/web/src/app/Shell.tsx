@@ -1,7 +1,7 @@
 import { Link, Outlet } from "@tanstack/react-router";
 import { type KeyboardEvent, useState } from "react";
 import { Icon, type IconName } from "../ui/Icon";
-import { Menu } from "../ui/Menu";
+import { Menu, type MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toast";
 import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";
@@ -49,12 +49,18 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   },
 ];
 
-const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
+export const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
-export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => void }) {
-  const { me, people } = useHousehold();
+export interface UserMenu {
+  label: string;
+  header?: string;
+  entries: MenuEntry[];
+}
+
+export function Shell({ userMenu }: { userMenu: UserMenu }) {
+  const { me } = useHousehold();
   const [isNavOpen, setIsNavOpen] = useState(false);
-  const [userMenu, setUserMenu] = useState<Element | null>(null);
+  const [userMenuAnchor, setUserMenuAnchor] = useState<Element | null>(null);
 
   const closeNav = () => setIsNavOpen(false);
   const closeOnEscape = (e: KeyboardEvent) => {
@@ -113,7 +119,7 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
             type="button"
             className="user-btn"
             aria-haspopup="menu"
-            onClick={(e) => setUserMenu(e.currentTarget)}
+            onClick={(e) => setUserMenuAnchor(e.currentTarget)}
             onKeyDown={closeOnEscape}
           >
             <Avatar person={me} />
@@ -150,19 +156,12 @@ export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => 
           <Outlet />
         </main>
       </div>
-      {userMenu && (
+      {userMenuAnchor && (
         <Menu
-          label="Who’s using MoneyMap"
-          header="Use MoneyMap as"
-          anchor={userMenu}
+          {...userMenu}
+          anchor={userMenuAnchor}
           placement="top start"
-          onClose={() => setUserMenu(null)}
-          entries={people.map((p) => ({
-            label: p.name,
-            meta: ROLES[p.role],
-            isActive: p.userId === me.userId,
-            onAction: () => onSwitchPerson(p.userId),
-          }))}
+          onClose={() => setUserMenuAnchor(null)}
         />
       )}
     </div>

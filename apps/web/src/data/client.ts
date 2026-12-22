@@ -26,7 +26,22 @@ const MOST_STEPS = 100;
 const SHORT_OUTAGE_MS = 3000;
 const LONG_OUTAGE_MS = 60_000;
 
-export type Refusal = "no-access" | "server-too-old" | "app-too-old" | "bad-token";
+export type Refusal = "no-access" | "server-too-old" | "app-too-old" | "bad-token" | "signed-out";
+
+// Thrown by getAccess when trying again wouldn't help.
+export class AccessRefused extends Error {
+  readonly refusal: Refusal;
+  constructor(refusal: Refusal) {
+    super(refusal);
+    this.refusal = refusal;
+  }
+}
+
+export interface Access {
+  // Of the WebSocket. It can be different each time.
+  url: string;
+  token: string;
+}
 
 export interface HouseholdState {
   status: "connecting" | "live" | "refused";
@@ -70,9 +85,10 @@ interface Pending {
 }
 
 interface Options {
-  url: string;
-  // Called for each connection, because tokens expire.
-  getToken: () => string | Promise<string>;
+  // Called for each connection, and each time the token needs renewing.
+  getAccess: () => Access | Promise<Access>;
+  // Leave this out if tokens don't expire.
+  renewEveryMs?: number;
   appVersion: string;
   openSocket?: (url: string) => WebSocket;
 }
@@ -108,6 +124,8 @@ export class HouseholdClient {
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
   #requestId = 0;
+  #renewing: ReturnType<typeof setInterval> | undefined;
+  #renewals = new Set<number>();
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>();
 
   // The server's records up to #seq, without this app's unsaved edits.
@@ -182,23 +200,28 @@ export class HouseholdClient {
   };
 
   async #connect() {
-    let token: string;
+    let access: Access;
     try {
-      token = await this.#options.getToken();
-    } catch {
-      this.#retryLater();
+      access = await this.#options.getAccess();
+    } catch (error) {
+      if (error instanceof AccessRefused) this.#refuse(error.refusal);
+      else this.#retryLater();
       return;
     }
     if (this.#stopped || this.#socket) return;
     const open = this.#options.openSocket ?? ((url: string) => new WebSocket(url));
-    const socket = open(this.#options.url);
+    const socket = open(access.url);
     socket.binaryType = "arraybuffer";
     this.#socket = socket;
     socket.onopen = () => {
       const { appVersion } = this.#options;
       this.#request({
         case: "hello",
-        value: create(pb.HelloSchema, { accessToken: token, appVersion, protocol: PROTOCOL }),
+        value: create(pb.HelloSchema, {
+          accessToken: access.token,
+          appVersion,
+          protocol: PROTOCOL,
+        }),
       });
     };
     socket.onmessage = ({ data }) => {
@@ -220,6 +243,8 @@ export class HouseholdClient {
     this.#socket = null;
     this.#loading = null;
     this.#sent.clear();
+    clearInterval(this.#renewing);
+    this.#renewals.clear();
     for (const timeout of this.#timeouts.values()) clearTimeout(timeout);
     this.#timeouts.clear();
     socket?.close();
@@ -266,6 +291,9 @@ export class HouseholdClient {
     switch (message.case) {
       case "welcome":
         this.#welcome(message.value);
+        if (this.#renewals.delete(requestId)) break;
+        this.#load();
+        this.#renewLater();
         break;
       case "refused":
         this.#refused(message.value);
@@ -295,7 +323,25 @@ export class HouseholdClient {
     this.#store.setState({
       role: role === pb.Role.OWNER ? "owner" : role === pb.Role.EDITOR ? "editor" : "viewer",
     });
-    this.#load();
+  }
+
+  #renewLater() {
+    const { renewEveryMs } = this.#options;
+    if (renewEveryMs) this.#renewing = setInterval(() => void this.#renew(), renewEveryMs);
+  }
+
+  async #renew() {
+    const socket = this.#socket;
+    let access: Access;
+    try {
+      access = await this.#options.getAccess();
+    } catch {
+      // The server hangs up when the old token runs out, and connecting again deals with the error.
+      return;
+    }
+    if (!socket || socket !== this.#socket) return;
+    const renewToken = create(pb.RenewTokenSchema, { accessToken: access.token });
+    this.#renewals.add(this.#request({ case: "renewToken", value: renewToken }));
   }
 
   #refused({ reason }: pb.Refused) {
@@ -304,6 +350,10 @@ export class HouseholdClient {
       this.#lost();
       return;
     }
+    this.#refuse(refusal);
+  }
+
+  #refuse(refusal: Refusal) {
     this.#drop();
     this.#endOutage();
     this.#store.setState({ status: "refused", refusal });
