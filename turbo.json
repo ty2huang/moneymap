@@ -12,12 +12,18 @@
     "SSL_CERT_FILE"
   ],
   "tasks": {
-    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "bin/**"] },
+    "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "bin/**", ".cloudflare/output/**"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^test"] },
     "lint": { "dependsOn": ["^lint"] },
     "format": { "cache": false },
     "generate": { "cache": false },
-    "dev": { "cache": false, "persistent": true }
+    "dev": { "cache": false, "persistent": true },
+    "dev:database": { "cache": false, "persistent": true },
+    "dev:cloud": {
+      "cache": false,
+      "persistent": true,
+      "with": ["@moneymap/cloud#dev:database"]
+    }
   }
 }

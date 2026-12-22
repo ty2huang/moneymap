@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "turbo run dev",
+    "dev:cloud": "turbo run dev:cloud",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",

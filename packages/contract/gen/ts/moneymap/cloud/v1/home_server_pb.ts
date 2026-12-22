@@ -255,7 +255,9 @@ export const AddressReportSchema: GenMessage<AddressReport> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 7);
 
 /**
- * A new code to show. It replaces the last one. Not answered once the server is paired.
+ * A code to show, which can be used for at least 5 more minutes. While a code is on the screen, ask again every few
+ * seconds: the answer is a new one once the last was used or is about to run out. Not answered once the server is
+ * paired.
  *
  * @generated from message moneymap.cloud.v1.PairingCodeRequest
  */

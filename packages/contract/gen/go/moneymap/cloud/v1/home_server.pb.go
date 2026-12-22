@@ -563,7 +563,9 @@ func (x *AddressReport) GetUrl() string {
 	return ""
 }
 
-// A new code to show. It replaces the last one. Not answered once the server is paired.
+// A code to show, which can be used for at least 5 more minutes. While a code is on the screen, ask again every few
+// seconds: the answer is a new one once the last was used or is about to run out. Not answered once the server is
+// paired.
 type PairingCodeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

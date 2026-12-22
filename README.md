@@ -6,11 +6,12 @@ MoneyMap is at an early stage and isn't ready to use yet.
 
 ## What's here
 
-| Path                | What it is                                                             |
-| ------------------- | ---------------------------------------------------------------------- |
-| `apps/web`          | The web app: React, TypeScript and Vite                                |
-| `apps/server`       | MoneyMap Server, which runs on the home computer: Go                   |
-| `packages/contract` | The API they share: Protocol Buffers, with generated Go and TypeScript |
+| Path                | What it is                                                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `apps/web`          | The web app: React, TypeScript and Vite                                                                            |
+| `apps/cloud`        | Signing in, households, and pairing them with a home computer: Cloudflare Workers. It never sees financial records |
+| `apps/server`       | MoneyMap Server, which runs on the home computer: Go                                                               |
+| `packages/contract` | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
 
 ## Run it
 
@@ -21,7 +22,9 @@ pnpm install
 pnpm dev
 ```
 
-Then open http://localhost:5173. The server listens on port 47821, on this computer only.
+Then open http://localhost:5173. The server listens on port 47822, on this computer only. An installed MoneyMap Server uses 47821, so both can run at once.
+
+This picks who you are from a list instead of signing in. To try signing in and pairing, see [apps/cloud](apps/cloud/README.md).
 
 ## Other commands
 

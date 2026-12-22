@@ -2,7 +2,8 @@
   "name": "@moneymap/server",
   "private": true,
   "scripts": {
-    "dev": "go run ./cmd/moneymap-server -local -sample",
+    "dev": "go run ./cmd/moneymap-server -local -sample -addr 127.0.0.1:47822",
+    "dev:cloud": "go run ./cmd/moneymap-server -cloud http://localhost:5173 -no-tunnel -addr 127.0.0.1:47822",
     "build": "go build -o bin/ ./cmd/moneymap-server",
     "test": "go test ./...",
     "lint": "go vet ./... && go run github.com/mgechev/revive@v1.18.0 -config revive.toml ./...",
