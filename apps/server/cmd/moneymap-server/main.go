@@ -4,15 +4,16 @@ import (
 	"context"
 	"errors"
 	"flag"
+	"fmt"
 	"log/slog"
 	"net"
 	"net/http"
 	"os"
-	"os/signal"
 	"path/filepath"
-	"syscall"
+	"strings"
 	"time"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
@@ -32,23 +33,55 @@ type config struct {
 	local, sample                   bool
 }
 
+// defaultAddr is only reachable from this computer.
+const defaultAddr = "127.0.0.1:47821"
+
 func main() {
-	var c config
-	flag.StringVar(&c.addr, "addr", "127.0.0.1:47821", "address to listen on; :47821 lets other devices on the network connect")
-	flag.StringVar(&c.dataDir, "data", "data", "folder for the household's records")
-	flag.StringVar(&c.webDir, "web", "", "folder with the built web app, to serve it too")
-	flag.StringVar(&c.timeZone, "time-zone", "America/Toronto", "time zone for a new household")
-	flag.BoolVar(&c.local, "local", false, "let anyone who can reach the server in, as a made-up member; never use it with real records")
-	flag.BoolVar(&c.sample, "sample", false, "fill an empty household with made-up records; needs -local")
-	flag.Parse()
-
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-
-	if err := run(ctx, c); err != nil {
-		slog.Error("server stopped", "error", err)
+	if err := command(os.Args[1:]); err != nil {
+		slog.Error("moneymap-server failed", "error", err)
 		os.Exit(1)
 	}
+}
+
+func command(args []string) error {
+	switch strings.Join(args, " ") {
+	case "install":
+		return background.Install(defaultAddr)
+	case "uninstall":
+		return background.Uninstall()
+	}
+	c, err := parse(args)
+	if err != nil {
+		return err
+	}
+	return background.Run(func(ctx context.Context) error { return run(ctx, c) })
+}
+
+func parse(args []string) (config, error) {
+	var c config
+	flags := flag.NewFlagSet("moneymap-server", flag.ExitOnError)
+	flags.Usage = func() {
+		fmt.Fprint(flags.Output(), `moneymap-server [options]   runs the server until you close it
+moneymap-server install     runs it in the background, starting with the computer (Windows only)
+moneymap-server uninstall   stops that, and keeps the records
+
+Options:
+`)
+		flags.PrintDefaults()
+	}
+	flags.StringVar(&c.addr, "addr", defaultAddr, "address to listen on; :47821 lets other devices on the network connect")
+	flags.StringVar(&c.dataDir, "data", "data", "folder for the household's records")
+	flags.StringVar(&c.webDir, "web", "", "folder with the built web app, to serve it too")
+	flags.StringVar(&c.timeZone, "time-zone", "America/Toronto", "time zone for a new household")
+	flags.BoolVar(&c.local, "local", false, "let anyone who can reach the server in, as a made-up member; never use it with real records")
+	flags.BoolVar(&c.sample, "sample", false, "fill an empty household with made-up records; needs -local")
+	if err := flags.Parse(args); err != nil {
+		return config{}, err
+	}
+	if flags.NArg() > 0 {
+		return config{}, fmt.Errorf("unknown command %q", flags.Arg(0))
+	}
+	return c, nil
 }
 
 func run(ctx context.Context, c config) (err error) {
