@@ -123,11 +123,9 @@ func (q *Queries) GetChangeSetByCommit(ctx context.Context, commitID string) (Ch
 }
 
 const getHousehold = `-- name: GetHousehold :one
-
 SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, backup_every, backup_weekday, backup_hour, backup_folder, version FROM household WHERE only_row = 1
 `
 
-// After changing this file or a migration, run `go generate ./...` in apps/server.
 func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 	row := q.db.QueryRowContext(ctx, getHousehold)
 	var i Household

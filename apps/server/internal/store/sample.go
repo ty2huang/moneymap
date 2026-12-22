@@ -13,8 +13,6 @@ import (
 
 const sampleMonths = 16
 
-// AddSample fills an empty household with made-up accounts and about 16 months of transactions, as if m had entered
-// them. If there are accounts already, it changes nothing and returns false.
 func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 	if err := s.check(m); err != nil {
 		return false, err
@@ -53,7 +51,6 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		return false, err
 	}
 
-	// Amounts change a little from month to month, by up to vary cents.
 	monthly := []struct {
 		day                                   int
 		account, payee, category, description string
@@ -126,7 +123,6 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 			add(date, row.account, row.payee, row.category, row.description, cents, 0)
 		}
 	}
-	// One of each stage of being paid back: in full, in part and not at all. And one that isn't filled in yet.
 	daysAgo := func(n int) time.Time { return lastDay.AddDate(0, 0, -n) }
 	tickets := add(daysAgo(30), visa.ID, "Harbour Concert Hall", "entertainment.events-and-outings", "Four tickets", 340_00, 255_00)
 	hotel := add(daysAgo(24), visa.ID, "Lakeview Inn", "travel.hotels", "Work trip", 412_60, 412_60)

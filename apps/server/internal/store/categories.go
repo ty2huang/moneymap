@@ -13,8 +13,6 @@ type builtin struct {
 	subs       []string
 }
 
-// The categories every household starts with. Their ids come from their names and transactions point at them, so a name
-// here must never change.
 var (
 	builtinExpenses = []builtin{
 		{"Housing", "home", []string{"Rent", "Property tax", "Condo fees", "Home insurance", "Repairs & maintenance", "Furniture & appliances"}},
@@ -52,7 +50,6 @@ func slug(name string) string {
 	return strings.Trim(notInSlug.ReplaceAllString(name, "-"), "-")
 }
 
-// addBuiltinCategories adds the ones that aren't there yet, and says if there were any.
 func addBuiltinCategories(ctx context.Context, q *db.Queries) (added bool, err error) {
 	add := func(row db.AddBuiltinCategoryParams) error {
 		n, err := q.AddBuiltinCategory(ctx, row)

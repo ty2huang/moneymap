@@ -56,7 +56,6 @@ func (e *edit) applyReimbursement(ctx context.Context, change *homev1.Change) ([
 		if problems := checkExpected(change, current, names); len(problems) > 0 {
 			return problems, nil
 		}
-		// To link something else, delete this one and add another.
 		if merged.GetExpenseId() != row.ExpenseID {
 			return problem(homev1.Error_CODE_READ_ONLY, "expense_id"), nil
 		}
@@ -101,8 +100,6 @@ func (e *edit) deleteReimbursement(ctx context.Context, row db.Reimbursement) er
 	return e.remember(typeReimbursement, "delete", reimbursementRecord(row), row, nil)
 }
 
-// checkReimbursement returns the rules a link breaks. If it's fine, it returns the expense and how much of it would then
-// be linked in all.
 func (e *edit) checkReimbursement(ctx context.Context, link db.Reimbursement) (expense db.Transaction, linked int64, problems []*homev1.Error, err error) {
 	fail := func(problems []*homev1.Error) (db.Transaction, int64, []*homev1.Error, error) {
 		return db.Transaction{}, 0, problems, nil
@@ -160,14 +157,12 @@ func (e *edit) checkReimbursement(ctx context.Context, link db.Reimbursement) (e
 	return expense, linked, nil, nil
 }
 
-// raiseReimbursable marks more of an expense as reimbursable when more has been paid back than was expected.
 func (e *edit) raiseReimbursable(ctx context.Context, expense db.Transaction, linked int64) error {
 	next := expense
 	next.ReimbursableCents = max(expense.ReimbursableCents, linked)
 	return e.updateTransaction(ctx, expense, next)
 }
 
-// total adds up links, leaving out the one with the id except.
 func total(links []db.Reimbursement, except string) (sum int64) {
 	for _, link := range links {
 		if link.ID != except {

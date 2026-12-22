@@ -18,23 +18,16 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// MaxChanges is the most one commit can hold.
 const MaxChanges = 20_000
 
-// ErrBadCommit means the request couldn't be read as a commit at all.
 var ErrBadCommit = errors.New("bad commit")
 
-// Rows added or deleted within this long of each other count as one entry in the household's activity.
 const activityWindow = time.Hour
 
 const timeLayout = "2006-01-02T15:04:05.000Z"
 
-// errKeepNothing undoes a commit that saved nothing, or that was all or nothing and had a problem.
 var errKeepNothing = errors.New("keep nothing")
 
-// Commit saves an edit. Changes that break a rule are left out and their reasons returned, and the rest are saved
-// together. Changes are applied in order, so later ones see what earlier ones did. If the commit was already saved, its
-// first answer is returned again.
 func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
 	if err := s.check(m); err != nil {
 		return nil, err
@@ -88,7 +81,6 @@ func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitR
 	return response, nil
 }
 
-// savedBefore returns the answer to a commit that was already saved, or nil.
 func savedBefore(ctx context.Context, q *db.Queries, m member.Member, commitID string) (*homev1.CommitResponse, error) {
 	saved, err := q.GetChangeSetByCommit(ctx, commitID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -112,10 +104,8 @@ func savedBefore(ctx context.Context, q *db.Queries, m member.Member, commitID s
 	return response, nil
 }
 
-// finish writes the history of what the edit changed.
 func (s *Store) finish(ctx context.Context, e *edit, m member.Member, commitID string, results []*homev1.ChangeResult) (*homev1.ChangeSet, error) {
 	now := s.now().UTC().Truncate(time.Millisecond)
-	// Without the change set, which can be rebuilt from the history.
 	answer, err := proto.Marshal(&homev1.CommitResponse{Results: results})
 	if err != nil {
 		return nil, err
@@ -164,17 +154,15 @@ func logActivity(ctx context.Context, q *db.Queries, now time.Time, userID, acti
 	})
 }
 
-// edit is a commit being applied.
 type edit struct {
 	q       *db.Queries
 	seq     int64
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
 
-	added, deleted int64 // transactions
+	added, deleted int64
 }
 
-// apply makes one change, or returns the rules it breaks. An error means the whole commit failed.
 func (e *edit) apply(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {
 	if !isID(change.GetRecord().GetId()) {
 		return problem(homev1.Error_CODE_INVALID, "id"), nil
@@ -185,11 +173,9 @@ func (e *edit) apply(ctx context.Context, change *homev1.Change) ([]*homev1.Erro
 	case *homev1.Record_Reimbursement:
 		return e.applyReimbursement(ctx, change)
 	}
-	// Other kinds of record can be loaded but not changed yet.
 	return problem(homev1.Error_CODE_INVALID, "record"), nil
 }
 
-// remember adds a change to the history and to what apps are sent. before and after are database rows, or nil.
 func (e *edit) remember(recordType, operation string, record *homev1.Record, before, after any) error {
 	row := db.InsertChangeParams{
 		Seq: e.seq, Position: int64(len(e.history)), RecordType: recordType, RecordID: record.GetId(), Operation: operation,
@@ -229,8 +215,6 @@ func jsonText(f fields) (*string, error) {
 	return &text, err
 }
 
-// ---------- What every kind of record shares ----------
-
 func problem(code homev1.Error_Code, field string) []*homev1.Error {
 	return []*homev1.Error{{Code: code, Field: field}}
 }
@@ -239,13 +223,11 @@ func limited(code homev1.Error_Code, field string, limit int64, relatedID string
 	return []*homev1.Error{{Code: code, Field: field, LimitCents: &limit, RelatedId: relatedID}}
 }
 
-// isID is true for a UUID written the usual way, so one record can't have two spellings of its id.
 func isID(id string) bool {
 	parsed, err := uuid.Parse(id)
 	return err == nil && parsed.String() == id
 }
 
-// merge copies the named fields from one message to another of the same kind. A field that's missing becomes blank.
 func merge(into, from proto.Message, names []string) []*homev1.Error {
 	if len(names) == 0 {
 		return problem(homev1.Error_CODE_REQUIRED, "fields")
@@ -265,7 +247,6 @@ func merge(into, from proto.Message, names []string) []*homev1.Error {
 	return nil
 }
 
-// changedSince lists the named fields that aren't what the app expected, or any that aren't when no names are given.
 func changedSince(now, expected proto.Message, names []string) []*homev1.Error {
 	current, wanted := now.ProtoReflect(), expected.ProtoReflect()
 	all := current.Descriptor().Fields()

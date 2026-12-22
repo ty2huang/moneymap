@@ -8,18 +8,15 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// With more changes than this to catch up on, loading everything again is quicker.
 const maxCatchUpChanges = 5000
 
-// Loaded is what an app needs to be up to date: every record, or only the changes since it was last connected.
 type Loaded struct {
 	Everything bool
-	Records    []*homev1.Record    // when Everything
-	ChangeSets []*homev1.ChangeSet // otherwise
+	Records    []*homev1.Record
+	ChangeSets []*homev1.ChangeSet
 	Seq        uint64
 }
 
-// Load returns what changed since the app was last connected, or everything if it has nothing or that isn't possible.
 func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since uint64) (*Loaded, error) {
 	if err := s.check(m); err != nil {
 		return nil, err
@@ -51,7 +48,6 @@ func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since u
 	return loaded, nil
 }
 
-// allRecords lists records so that each one comes after those it points at.
 func allRecords(ctx context.Context, q *db.Queries, household db.Household, userID string) ([]*homev1.Record, error) {
 	record, err := householdRecord(household)
 	if err != nil {

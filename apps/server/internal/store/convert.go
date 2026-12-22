@@ -8,7 +8,6 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// How enums are written in the database.
 var (
 	currencies = map[string]homev1.Currency{
 		"CAD": homev1.Currency_CURRENCY_CAD,
@@ -52,7 +51,6 @@ var (
 	}
 )
 
-// nameIn is how an enum value is written in the database, or "" if it isn't one of them.
 func nameIn[E comparable](names map[string]E, value E) string {
 	for name, v := range names {
 		if v == value {

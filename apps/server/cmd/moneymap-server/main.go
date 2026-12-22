@@ -1,4 +1,3 @@
-// Command moneymap-server keeps a household's records on its own computer and serves them to its apps.
 package main
 
 import (
@@ -19,7 +18,6 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 )
 
-// Until there's sign-in and pairing, there is one household, and these are the people in it.
 var (
 	household    = store.Household{ID: "h_local", Currency: "CAD"}
 	localMembers = []live.LocalMember{

@@ -49,7 +49,6 @@ func startServer(t *testing.T) string {
 	return server.URL
 }
 
-// app is a small stand-in for the web app. It keeps the records it has been sent.
 type app struct {
 	t       *testing.T
 	ctx     context.Context
@@ -106,7 +105,6 @@ func (a *app) hello(token string) *homev1.ServerMessage {
 	return a.next()
 }
 
-// load asks for what's missing since the last time and applies it.
 func (a *app) load() (everything bool) {
 	a.t.Helper()
 	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{SinceSeq: a.seq, Epoch: a.epoch}}})
@@ -162,7 +160,6 @@ func (a *app) signInAndLoad(user string) *app {
 	return a
 }
 
-// until applies live updates up to seq.
 func (a *app) until(seq uint64) {
 	a.t.Helper()
 	for a.seq < seq {
@@ -228,7 +225,6 @@ func TestAnEditReachesTheOtherApp(t *testing.T) {
 	same(t, jordan, sam)
 }
 
-// Both apps edit as fast as they can while a third connects in the middle. Everyone ends up with the same records.
 func TestEveryoneEndsUpWithTheSameRecords(t *testing.T) {
 	const edits = 100
 	url := startServer(t)
@@ -343,7 +339,7 @@ func TestLoadingManyTransactions(t *testing.T) {
 	a.until(a.seq + 1)
 	saved := time.Now()
 	had := len(a.records)
-	a.next() // the same edit as a live update
+	a.next()
 	a.seq = 0
 	if !a.load() || len(a.records) != had || had < count {
 		t.Errorf("loaded %d records, had %d", len(a.records), had)

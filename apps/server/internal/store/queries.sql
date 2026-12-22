@@ -1,5 +1,3 @@
--- After changing this file or a migration, run `go generate ./...` in apps/server.
-
 -- name: GetHousehold :one
 SELECT * FROM household WHERE only_row = 1;
 

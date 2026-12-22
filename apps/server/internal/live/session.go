@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	// Protocol is the newest version of the contract the server knows, and oldestProtocol the oldest it still speaks.
 	Protocol       = 1
 	oldestProtocol = 1
 
@@ -26,11 +25,9 @@ const (
 
 	maxHello   = 64 << 10
 	maxMessage = 32 << 20
-	// An app this far behind is disconnected. When it reconnects, it catches up.
-	maxQueued = 64 << 20
+	maxQueued  = 64 << 20
 )
 
-// session is one open app.
 type session struct {
 	hub  *Hub
 	conn *websocket.Conn
@@ -38,7 +35,7 @@ type session struct {
 	mu     sync.Mutex
 	out    [][]byte
 	queued int
-	wake   chan struct{} // has something when out does
+	wake   chan struct{}
 	stop   context.CancelFunc
 }
 
@@ -80,7 +77,6 @@ func (s *session) run(ctx context.Context) {
 	}
 }
 
-// hello signs the app in. It answers directly, because nothing else is being sent yet.
 func (s *session) hello(ctx context.Context) (member.Member, bool) {
 	ctx, cancel := context.WithTimeout(ctx, helloTimeout)
 	defer cancel()
@@ -134,7 +130,6 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	}}}, nil
 }
 
-// handle answers one request, and returns who the app is signed in as after it.
 func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.ClientMessage) member.Member {
 	id := msg.GetRequestId()
 	var err error
@@ -155,9 +150,7 @@ func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.Clien
 			s.send(id, welcome)
 		}
 	case *homev1.ClientMessage_Presence:
-		// Not passed on yet, and never answered.
 	default:
-		// Reports and the rest of the contract aren't built yet.
 		s.sendError(id, homev1.Error_CODE_INVALID, "message")
 	}
 
@@ -206,7 +199,6 @@ func (s *session) send(requestID uint32, msg *homev1.ServerMessage) {
 	s.queue(data)
 }
 
-// queue adds a message to what's waiting to be sent. It never waits, so one slow app can't hold up the others.
 func (s *session) queue(data []byte) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -236,7 +228,6 @@ func (s *session) sent(n int) {
 	s.queued -= n
 }
 
-// write sends what's queued, and checks now and then that the app is still there.
 func (s *session) write(ctx context.Context) {
 	ping := time.NewTicker(pingEvery)
 	defer ping.Stop()

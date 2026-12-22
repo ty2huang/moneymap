@@ -16,7 +16,6 @@ import (
 )
 
 const (
-	// Far more than anyone spends, and small enough that adding up every row can't overflow.
 	maxCents = 10_000_000_000_000
 
 	maxPayee       = 500
@@ -94,7 +93,6 @@ func (e *edit) applyTransaction(ctx context.Context, change *homev1.Change) ([]*
 	return problem(homev1.Error_CODE_INVALID, "operation"), nil
 }
 
-// checkExpected compares a transaction or a link with what the app expected, when it said.
 func checkExpected(change *homev1.Change, current proto.Message, names []string) []*homev1.Error {
 	if change.GetExpected() == nil {
 		return nil
@@ -112,7 +110,6 @@ func checkExpected(change *homev1.Change, current proto.Message, names []string)
 	return changedSince(current, expected, names)
 }
 
-// updateTransaction saves a row that passed its checks. If nothing is different, there's nothing to save.
 func (e *edit) updateTransaction(ctx context.Context, before, next db.Transaction) error {
 	next.Version = before.Version
 	if reflect.DeepEqual(before, next) {
@@ -129,7 +126,6 @@ func (e *edit) updateTransaction(ctx context.Context, before, next db.Transactio
 	return e.remember(typeTransaction, "update", transactionRecord(next), before, next)
 }
 
-// checkTransaction returns the rules that next breaks. before is nil for a new one, and names are the fields being changed.
 func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transaction, names []string) ([]*homev1.Error, error) {
 	if problems := checkValues(next); len(problems) > 0 {
 		return problems, nil
@@ -176,7 +172,6 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 				return problems, nil
 			}
 		} else if spent == 0 && !slices.Contains(names, "reimbursable_cents") {
-			// It's no longer an expense with an amount, so there's nothing left to pay back.
 			next.ReimbursableCents = 0
 		}
 	}
@@ -189,7 +184,6 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 	return nil, nil
 }
 
-// checkLinked checks that what's already linked still fits.
 func checkLinked(next *db.Transaction, links []db.Reimbursement, newCurrency bool, amount, spent int64) []*homev1.Error {
 	linked := total(links, "")
 	switch isDeposit := links[0].DepositID == next.ID; {
@@ -205,7 +199,6 @@ func checkLinked(next *db.Transaction, links []db.Reimbursement, newCurrency boo
 	return nil
 }
 
-// checkValues checks each field by itself.
 func checkValues(t *db.Transaction) []*homev1.Error {
 	var problems []*homev1.Error
 	add := func(bad bool, code homev1.Error_Code, field string) {

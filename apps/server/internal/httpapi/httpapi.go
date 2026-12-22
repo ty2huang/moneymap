@@ -1,4 +1,3 @@
-// Package httpapi is what MoneyMap Server answers over HTTP.
 package httpapi
 
 import (
@@ -16,17 +15,14 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// Version is the server's own version. Release builds set it with -ldflags.
 var Version = "dev"
 
-// Options are what the server offers besides its health.
 type Options struct {
-	Live         http.Handler       // the WebSocket apps connect to
-	LocalMembers []live.LocalMember // in local mode, who there is to choose from
-	WebDir       string             // the built web app, if the server should serve it
+	Live         http.Handler
+	LocalMembers []live.LocalMember
+	WebDir       string
 }
 
-// New returns the server's routes.
 func New(options Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health)
@@ -43,7 +39,6 @@ func New(options Options) http.Handler {
 	return checkHost(mux)
 }
 
-// health says the server is running. It needs no sign-in, so it must never include anything about the household.
 func health(w http.ResponseWriter, _ *http.Request) {
 	body, err := protojson.Marshal(&homev1.ServerStatus{Version: Version})
 	if err != nil {
@@ -54,7 +49,6 @@ func health(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write(body)
 }
 
-// webApp serves the built files. An address without a file is one of the app's own pages, so it gets the app.
 func webApp(dir string) http.Handler {
 	root := os.DirFS(dir)
 	files := http.FileServerFS(root)
@@ -71,8 +65,6 @@ func webApp(dir string) http.Handler {
 	})
 }
 
-// checkHost only answers to addresses on the home network: a number, localhost or this computer's name. Otherwise a
-// website could point its own name at this computer and read the records through a member's browser.
 func checkHost(next http.Handler) http.Handler {
 	computer, _ := os.Hostname()
 	computer = strings.ToLower(computer)

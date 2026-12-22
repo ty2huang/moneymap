@@ -15,13 +15,11 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// What records are called in the history.
 const (
 	typeTransaction   = "transaction"
 	typeReimbursement = "reimbursement"
 )
 
-// fields is a row as the history keeps it: column names and values.
 type fields map[string]any
 
 func fieldsOf(row any) (fields, error) {
@@ -37,7 +35,6 @@ func parseFields(data []byte) (fields, error) {
 	return f, json.Unmarshal(data, &f)
 }
 
-// difference returns the fields that differ, as they were and as they are. The version always differs, so it's left out.
 func difference(before, after fields) (was, is fields) {
 	was, is = fields{}, fields{}
 	for name, value := range after {
@@ -48,7 +45,6 @@ func difference(before, after fields) (was, is fields) {
 	return was, is
 }
 
-// record turns the row back into what apps are sent.
 func (f fields) record(recordType string) (*homev1.Record, error) {
 	data, err := json.Marshal(f)
 	if err != nil {
@@ -71,8 +67,6 @@ func (f fields) record(recordType string) (*homev1.Record, error) {
 	return nil, fmt.Errorf("unknown record type %q in the history", recordType)
 }
 
-// changeSetsSince rebuilds the change sets after seq exactly as they were first sent. The history only keeps the fields
-// that changed, so it starts from the records as they are now and takes the changes back one at a time, newest first.
 func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.ChangeSet, error) {
 	rows, err := q.ListChangeSetsSince(ctx, seq)
 	if err != nil {

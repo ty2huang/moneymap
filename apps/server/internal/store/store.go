@@ -1,5 +1,3 @@
-// Package store keeps one household's records in SQLite. It applies the rules for changing them and keeps the history
-// that live updates and catching up are made from.
 package store
 
 import (
@@ -13,7 +11,7 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-	_ "time/tzdata" // Windows has no time zone database of its own.
+	_ "time/tzdata"
 
 	"github.com/google/uuid"
 	"github.com/pressly/goose/v3"
@@ -29,20 +27,16 @@ import (
 var migrations embed.FS
 
 var (
-	// ErrWrongHousehold means the member belongs to another household than the one kept here.
 	ErrWrongHousehold = errors.New("member of another household")
-	// ErrReadOnly means the member's role doesn't let them change records.
-	ErrReadOnly = errors.New("viewers can't change records")
+	ErrReadOnly       = errors.New("viewers can't change records")
 )
 
-// Household is what's needed to set up a new, empty database.
 type Household struct {
 	ID       string
-	Currency string // "CAD" or "USD"
-	TimeZone string // IANA name
+	Currency string
+	TimeZone string
 }
 
-// Store is one household's database.
 type Store struct {
 	sql       *sql.DB
 	household string
@@ -50,8 +44,6 @@ type Store struct {
 	now       func() time.Time
 }
 
-// Open opens the database at path, creating it for the household if it isn't there yet. If it already holds another
-// household, it fails.
 func Open(ctx context.Context, path string, household Household) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
@@ -64,7 +56,6 @@ func Open(ctx context.Context, path string, household Household) (*Store, error)
 	if err != nil {
 		return nil, err
 	}
-	// One connection, so reads and saves take turns and a reader never sees half a save.
 	conn.SetMaxOpenConns(1)
 
 	s := &Store{sql: conn, household: household.ID, now: time.Now}
@@ -74,7 +65,6 @@ func Open(ctx context.Context, path string, household Household) (*Store, error)
 	return s, nil
 }
 
-// Close closes the database.
 func (s *Store) Close() error { return s.sql.Close() }
 
 func (s *Store) prepare(ctx context.Context, household Household) error {
@@ -118,7 +108,6 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 			return err
 		}
 		if added && !isNew {
-			// They aren't in the history, so apps that have been open since before an update must load again.
 			return q.SetEpoch(ctx, newID())
 		}
 		return nil
@@ -144,14 +133,12 @@ func (s *Store) check(m member.Member) error {
 	return nil
 }
 
-// State is where the records are at.
 type State struct {
 	Epoch string
 	Seq   uint64
-	Today string // in the household's time zone
+	Today string
 }
 
-// State returns where the records are at now.
 func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
 	if err := s.check(m); err != nil {
 		return State{}, err

@@ -30,7 +30,6 @@ var (
 	editor = member.Member{UserID: "u_2", HouseholdID: "h_test", Role: homev1.Role_ROLE_EDITOR}
 )
 
-// fixture is a household with a CAD account and a USD one.
 type fixture struct {
 	*Store
 	t        *testing.T
@@ -64,7 +63,6 @@ func (f *fixture) commit(m member.Member, changes ...*homev1.Change) *homev1.Com
 	return res
 }
 
-// save commits changes that must all be fine.
 func (f *fixture) save(changes ...*homev1.Change) *homev1.ChangeSet {
 	f.t.Helper()
 	res := f.commit(owner, changes...)
@@ -76,7 +74,6 @@ func (f *fixture) save(changes ...*homev1.Change) *homev1.ChangeSet {
 	return res.GetChangeSet()
 }
 
-// refuse commits one change that must break a rule.
 func (f *fixture) refuse(change *homev1.Change, code homev1.Error_Code, field string) *homev1.Error {
 	f.t.Helper()
 	res := f.commit(owner, change)
@@ -294,7 +291,6 @@ func TestSendingACommitTwiceSavesItOnce(t *testing.T) {
 	}
 }
 
-// Whatever happened to the records, catching up must send exactly what was sent live.
 func TestCatchingUpRepeatsTheLiveUpdates(t *testing.T) {
 	f := setUp(t)
 	f.add(expense, 1, 0)
