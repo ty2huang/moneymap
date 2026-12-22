@@ -3,6 +3,8 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
+	"slices"
 
 	"google.golang.org/protobuf/proto"
 
@@ -45,6 +47,9 @@ func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since u
 				if err != nil {
 					return err
 				}
+				for i, set := range sets {
+					sets[i] = VisibleTo(m.UserID, set)
+				}
 				if totalSize(sets) <= maxCatchUpBytes {
 					loaded.ChangeSets = sets
 					return nil
@@ -61,6 +66,21 @@ func (s *Store) Load(ctx context.Context, m member.Member, epoch string, since u
 	return loaded, nil
 }
 
+// VisibleTo leaves out what other members changed in their own settings. A set that's left empty still has to be sent,
+// because apps take a missing seq to mean that they missed something.
+func VisibleTo(userID string, set *homev1.ChangeSet) *homev1.ChangeSet {
+	isPrivate := func(change *homev1.RecordChange) bool {
+		return change.GetRecord().GetMemberSettings() != nil && change.GetRecord().GetId() != userID
+	}
+	if !slices.ContainsFunc(set.GetChanges(), isPrivate) {
+		return set
+	}
+	return &homev1.ChangeSet{
+		Seq: set.GetSeq(), CommitId: set.GetCommitId(), UserId: set.GetUserId(), SavedAt: set.GetSavedAt(),
+		Changes: slices.DeleteFunc(slices.Clone(set.GetChanges()), isPrivate),
+	}
+}
+
 func totalSize(sets []*homev1.ChangeSet) (size int) {
 	for _, set := range sets {
 		size += proto.Size(set)
@@ -75,16 +95,14 @@ func allRecords(ctx context.Context, q *db.Queries, household db.Household, user
 	}
 	records := []*homev1.Record{record}
 
-	settings, err := q.ListMemberSettings(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range settings {
-		record, err := memberSettingsRecord(row)
-		if err != nil {
+	settings, err := q.GetMemberSettings(ctx, userID)
+	if err == nil {
+		if record, err = memberSettingsRecord(settings); err != nil {
 			return nil, err
 		}
 		records = append(records, record)
+	} else if !errors.Is(err, sql.ErrNoRows) {
+		return nil, err
 	}
 	accounts, err := q.ListAccounts(ctx)
 	if err != nil {

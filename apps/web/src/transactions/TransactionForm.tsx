@@ -1,9 +1,10 @@
 import { useId, useState } from "react";
+import { listedCategories, listedSubs } from "../categories/book";
 import type { Flow } from "../data/model";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
-import { Dialog, Field } from "../ui/Dialog";
+import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { listedCategories, listedSubs, setType } from "./categories";
+import { setType } from "./categories";
 import { payeesOf, type SheetContext, TYPES, usualCategory } from "./columns";
 import type { TransactionPatch, TransactionRow } from "./rows";
 
@@ -49,7 +50,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
   function submit(openLinks = false) {
     const fail = (field: Problem["field"], message: string) => {
       setProblem({ field, message });
-      setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+      focusFirstError();
     };
     const spent = parseMoney(amount);
     if (!spent?.cents) return fail("amount", "Enter an amount.");
@@ -205,7 +206,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
               onChange={(e) => change({ accountId: e.target.value })}
             >
               {accounts
-                .filter((a) => !a.disabled || a.id === row.accountId)
+                .filter((a) => !a.disabledOn || a.id === row.accountId)
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}

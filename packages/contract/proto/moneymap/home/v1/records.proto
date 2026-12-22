@@ -36,7 +36,7 @@ enum Currency {
   CURRENCY_USD = 2;
 }
 
-// Shared by everyone. Its id is always "household".
+// Shared by everyone. Its id is always "household", and it can only be updated.
 message HouseholdSettings {
   // Fixed when the household is created.
   Currency currency = 1;
@@ -57,10 +57,12 @@ enum Page {
   PAGE_NET_WORTH = 5;
 }
 
-// One member's own choices. Its id is their user id, and only they receive it.
+// One member's own choices. Its id is their user id, and only they receive it. Viewers can change theirs too.
+// There's none until they first choose something. Send an update even then, never a create.
 message MemberSettings {
   // Missing until they choose: the custom order if there is one, otherwise the default.
   CategorySort category_sort = 1;
+  // Ids of categories that don't exist are dropped.
   repeated string report_hidden_category_ids = 2;
 }
 
@@ -71,7 +73,9 @@ enum CategorySort {
   CATEGORY_SORT_CUSTOM = 3;
 }
 
+// Deleting one deletes its transactions and their reimbursements too, in the same ChangeSet. It has to be disabled first.
 message Account {
+  // Spaces around it are removed.
   string name = 1;
   AccountType type = 2;
   // Can't change once created.
@@ -81,14 +85,15 @@ message Account {
   string last4 = 5;
   // Missing means joint.
   optional string owner_user_id = 6;
+  // Today or earlier. Records from before it don't change the balance.
   string start_on = 7;
-  // At the start of start_on. On cards and loans, what was owed, as a positive number.
+  // At the start of start_on. On cards and loans, what was owed, which can't be negative.
   int64 start_balance_cents = 8;
-  // Credit cards only.
+  // Credit cards only. Cleared if type changes to anything else.
   optional int64 credit_limit_cents = 9;
-  // Cards and loans only. Thousandths of a percent: 4.89% is 4890.
+  // Cards and loans only, and cleared if type changes to anything else. Thousandths of a percent: 4.89% is 4890.
   optional int32 interest_rate_e3 = 10;
-  // Missing means active.
+  // Today or earlier. Missing means active.
   optional string disabled_on = 11;
 }
 
@@ -115,14 +120,21 @@ enum Flow {
   FLOW_INCOME = 2;
 }
 
+// Deleting one deletes its subcategories too, in the same ChangeSet. Transactions in a deleted category become
+// uncategorized, and those in a deleted subcategory move to its category.
 message Category {
+  // Can't change once created. A subcategory has its category's type.
   Flow type = 1;
+  // Set on subcategories, which can't have their own. Can't change once created.
   optional string parent_id = 2;
+  // Unique, ignoring case, among categories of the same type or among subcategories of the same category.
+  // Spaces around it are removed.
   string name = 3;
   // Categories only. A subcategory shows its category's.
   string icon = 4;
-  // Can be hidden and moved, but not renamed or removed.
+  // Can be hidden and moved, but not renamed or removed. Set by the server.
   bool builtin = 5;
+  // Set by the server. New ones go last.
   int32 default_position = 6;
   // The household's own order. Missing goes last.
   optional int32 custom_position = 7;

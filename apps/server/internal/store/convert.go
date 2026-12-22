@@ -3,10 +3,13 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
+
+const householdID = "household"
 
 var (
 	currencies = map[string]homev1.Currency{
@@ -72,7 +75,7 @@ func householdRecord(h db.Household) (*homev1.Record, error) {
 		settings.StartSkips = append(settings.StartSkips, pages[skip])
 	}
 	return &homev1.Record{
-		Id: "household", Version: uint64(h.Version), Kind: &homev1.Record_HouseholdSettings{HouseholdSettings: settings},
+		Id: householdID, Version: uint64(h.Version), Kind: &homev1.Record_HouseholdSettings{HouseholdSettings: settings},
 	}, nil
 }
 
@@ -105,6 +108,23 @@ func accountRecord(a db.Account) *homev1.Record {
 	}}}
 }
 
+func accountRow(id string, a *homev1.Account) db.Account {
+	return db.Account{
+		ID:                id,
+		Name:              strings.TrimSpace(a.GetName()),
+		Type:              nameIn(accountTypes, a.GetType()),
+		Currency:          nameIn(currencies, a.GetCurrency()),
+		Institution:       strings.TrimSpace(a.GetInstitution()),
+		Last4:             a.GetLast4(),
+		OwnerUserID:       a.OwnerUserId,
+		StartOn:           a.GetStartOn(),
+		StartBalanceCents: a.GetStartBalanceCents(),
+		CreditLimitCents:  a.CreditLimitCents,
+		InterestRateE3:    int64Of(a.InterestRateE3),
+		DisabledOn:        a.DisabledOn,
+	}
+}
+
 func categoryRecord(c db.Category) *homev1.Record {
 	return &homev1.Record{Id: c.ID, Version: uint64(c.Version), Kind: &homev1.Record_Category{Category: &homev1.Category{
 		Type:            flows[c.Type],
@@ -116,6 +136,20 @@ func categoryRecord(c db.Category) *homev1.Record {
 		CustomPosition:  int32Of(c.CustomPosition),
 		Hidden:          c.Hidden == 1,
 	}}}
+}
+
+func categoryRow(id string, c *homev1.Category) db.Category {
+	return db.Category{
+		ID:              id,
+		Type:            nameIn(flows, c.GetType()),
+		ParentID:        c.ParentId,
+		Name:            strings.TrimSpace(c.GetName()),
+		Icon:            c.GetIcon(),
+		Builtin:         flag(c.GetBuiltin()),
+		DefaultPosition: int64(c.GetDefaultPosition()),
+		CustomPosition:  int64Of(c.CustomPosition),
+		Hidden:          flag(c.GetHidden()),
+	}
 }
 
 func transactionRecord(t db.Transaction) *homev1.Record {
@@ -157,4 +191,19 @@ func int32Of(n *int64) *int32 {
 	}
 	v := int32(*n)
 	return &v
+}
+
+func int64Of(n *int32) *int64 {
+	if n == nil {
+		return nil
+	}
+	v := int64(*n)
+	return &v
+}
+
+func flag(on bool) int64 {
+	if on {
+		return 1
+	}
+	return 0
 }

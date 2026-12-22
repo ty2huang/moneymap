@@ -23,16 +23,40 @@ export interface Reimbursement {
   amount: number;
 }
 
-export type AccountGroup = "cash" | "investment" | "credit" | "loan";
+export type AccountType =
+  | "chequing"
+  | "savings"
+  | "cash"
+  | "tfsa"
+  | "rrsp"
+  | "fhsa"
+  | "nonRegistered"
+  | "creditCard"
+  | "mortgage"
+  | "lineOfCredit"
+  | "autoLoan"
+  | "studentLoan"
+  | "personalLoan";
 
 export interface Account {
   id: string;
   name: string;
-  group: AccountGroup;
+  type: AccountType;
   currency: Currency;
   institution: string;
+  // Four digits, or empty.
   last4: string;
-  disabled: boolean;
+  // Null is joint.
+  ownerId: string | null;
+  startOn: string;
+  // Cents at the start of startOn. On cards and loans, what was owed.
+  startBalance: number;
+  // Cents, on credit cards only.
+  creditLimit: number | null;
+  // Thousandths of a percent, on cards and loans only: 4.89% is 4890.
+  interestRate: number | null;
+  // Null is active.
+  disabledOn: string | null;
 }
 
 export interface Category {
@@ -98,7 +122,8 @@ export function noRecords(): Records {
   };
 }
 
-export type EditableKind = "transaction" | "reimbursement";
+export type EditableKind =
+  "transaction" | "reimbursement" | "account" | "category" | "memberSettings";
 export type Patch<K extends EditableKind = EditableKind> = Partial<Omit<RecordTypes[K], "id">>;
 
 export type Edit = {

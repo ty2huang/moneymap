@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { parseDate } from "./dates";
-import { money, parseMoney } from "./money";
+import { money, parseMoney, sumText } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -37,6 +37,14 @@ describe("money", () => {
   test("shows cents with a sign", () => {
     expect(money(-123450, "CAD")).toBe("−$1,234.50");
     expect(money(500, "CAD", { signed: true })).toBe("+$5.00");
+  });
+
+  test("adds up each currency on its own", () => {
+    const cad = { cents: 1000, currency: "CAD" } as const;
+    const usd = { cents: -250, currency: "USD" } as const;
+    expect(sumText([cad, usd, cad], "CAD")).toBe("$20.00 − US$2.50");
+    expect(sumText([usd], "CAD")).toBe("−US$2.50");
+    expect(sumText([], "CAD")).toBe("$0.00");
   });
 });
 

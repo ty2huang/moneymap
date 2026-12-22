@@ -1,0 +1,409 @@
+.group-icon.is-custom {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+.cat-row {
+  position: relative;
+  background: var(--surface);
+  display: grid;
+  grid-template-columns: 230px minmax(0, 1fr) 32px;
+  column-gap: 16px;
+  align-items: start;
+  padding: 11px 12px 11px 16px;
+  border-top: 1px solid var(--border);
+}
+.cat-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  min-height: 30px;
+}
+.cat-name h3 {
+  margin: 0;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.cat-menu {
+  margin-top: -1px;
+}
+.cat-list > :last-child {
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.cat-row.is-hidden .cat-name h3 {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.cat-row.is-hidden .group-icon {
+  color: var(--text-3);
+  background: var(--surface-2);
+}
+
+/* The grip sits in the row's left margin. It shows on hover, or always where there is no hover. */
+.grip {
+  position: absolute;
+  left: 0;
+  top: 11px;
+  width: 16px;
+  height: 30px;
+  display: grid;
+  place-items: center;
+  color: #a3aab4;
+  cursor: grab;
+  touch-action: none;
+  opacity: 0;
+}
+:is(.cat-row, .sub-row):hover > .grip {
+  opacity: 1;
+}
+.grip:hover {
+  color: var(--text-2);
+}
+@media (hover: none) {
+  .grip {
+    opacity: 1;
+  }
+}
+
+.drag-ghost {
+  position: fixed;
+  z-index: 150;
+  margin: 0;
+  list-style: none;
+  pointer-events: none;
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-lg);
+}
+.chip-item.drag-ghost {
+  border-radius: 999px;
+  background: var(--surface);
+}
+.drag-ghost .grip {
+  opacity: 1;
+}
+.is-lifted > * {
+  opacity: 0.25;
+}
+.cat-row.is-lifted {
+  background: var(--surface-2);
+}
+
+.cat-toolbar .switch + .segmented {
+  margin-left: 6px;
+}
+/* On phones, "Save as custom order" and "Show hidden" go on a second line. */
+@media (max-width: 600px) {
+  .cat-toolbar > .segmented.segmented {
+    margin-left: auto;
+  }
+  .cat-toolbar > .btn {
+    order: 1;
+    margin-left: -14px;
+  } /* lines its text up with the page */
+  .cat-toolbar .switch {
+    order: 2;
+  }
+  .cat-toolbar > .btn ~ .switch {
+    margin-left: auto;
+  }
+  .cat-toolbar .spacer {
+    display: none;
+  }
+}
+
+/* List view: each category opens to show its subcategories in rows. Names line up with the category's name. */
+.cat-group {
+  display: block;
+  padding: 0;
+  --indent: 82px;
+}
+.cat-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 12px 6px 8px;
+}
+.cat-head h3 {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+}
+.cat-head .cat-menu {
+  margin: 0;
+}
+.cat-toggle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.cat-toggle:hover {
+  background: var(--surface-2);
+}
+.cat-chevron {
+  flex: none;
+  color: var(--text-3);
+}
+.cat-toggle[aria-expanded="true"] .cat-chevron {
+  transform: rotate(90deg);
+}
+.cat-group.is-hidden .cat-toggle {
+  color: var(--text-3);
+  font-weight: 500;
+}
+.sub-list {
+  margin: 0;
+  padding: 0 0 10px;
+  list-style: none;
+}
+.sub-list > li:not(.sub-row) {
+  display: flex;
+  padding: 2px 12px 0 var(--indent);
+}
+.sub-list .chip-add {
+  margin-left: -7px;
+}
+.sub-row {
+  --indent: 82px;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 1px 12px 1px var(--indent);
+  background: var(--surface);
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.sub-row:hover {
+  background: var(--surface-2);
+}
+.sub-row .grip {
+  left: calc(var(--indent) - 22px);
+  top: 0;
+  height: 100%;
+}
+.sub-row .icon-btn {
+  margin-left: auto;
+  height: 28px;
+}
+.sub-name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.sub-row.is-hidden .sub-name,
+.cat-group.is-hidden .sub-name {
+  color: var(--text-3);
+}
+/* With a mouse, a subcategory's menu button shows on hover or focus. */
+@media (hover: hover) {
+  .sub-row .icon-btn {
+    opacity: 0;
+  }
+  .sub-row:hover .icon-btn,
+  .sub-row .icon-btn:is(:focus-visible, [aria-expanded="true"]) {
+    opacity: 1;
+  }
+}
+
+.chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 30px;
+  align-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 28px;
+  padding: 3px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--text-2);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.chip-custom {
+  background: var(--accent-soft);
+  border-color: transparent;
+  color: var(--accent-ink);
+  font-weight: 550;
+}
+button.chip {
+  cursor: pointer;
+}
+button.chip:hover,
+button.chip[aria-expanded="true"] {
+  border-color: #b9c0cb;
+  color: var(--text);
+}
+button.chip-custom:hover,
+button.chip-custom[aria-expanded="true"] {
+  color: var(--accent-ink);
+}
+button.chip-custom:hover,
+button.chip-custom[aria-expanded="true"] {
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+}
+.chip.is-hidden {
+  background: none;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-3);
+  font-weight: 400;
+}
+.cat-row.is-hidden .chip:not(.chip-add) {
+  background: none;
+  color: var(--text-3);
+  font-weight: 400;
+  border-color: var(--border);
+}
+.chip-add {
+  border-color: transparent;
+  background: none;
+  color: var(--text-3);
+  padding: 3px 9px 3px 7px;
+}
+button.chip-add:hover {
+  background: var(--surface-3);
+  border-color: transparent;
+  color: var(--text);
+}
+.add-sub-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.add-sub,
+.add-sub .field {
+  min-width: 0;
+}
+.add-sub-row .input {
+  /* Keeps it clear of the messages at the bottom when it scrolls into view. */
+  scroll-margin-block: 120px;
+  flex: 0 1 190px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+  margin-right: 2px;
+}
+
+.icon-picker {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.icon-picker legend {
+  padding: 0;
+  margin-bottom: 6px;
+  font-weight: 550;
+  font-size: 13px;
+}
+.icon-grid {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 4px;
+}
+.icon-grid label {
+  position: relative;
+  cursor: pointer;
+}
+.icon-grid input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  cursor: pointer;
+}
+.icon-grid span {
+  display: grid;
+  place-items: center;
+  height: 38px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  color: var(--text-2);
+}
+.icon-grid input:hover + span {
+  background: var(--surface-3);
+}
+.icon-grid input:checked + span {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+.icon-grid input:focus-visible + span {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.pad-empty {
+  padding: 4px 20px 18px;
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+/* After the rules above, so that its cursor wins. */
+body.is-dragging,
+body.is-dragging * {
+  cursor: grabbing;
+  user-select: none;
+}
+
+@media (max-width: 720px) {
+  .cat-row {
+    grid-template-columns: minmax(0, 1fr) 32px;
+    row-gap: 8px;
+    padding-left: 30px;
+  }
+  .grip {
+    width: 30px;
+    opacity: 1;
+  }
+  .cat-row .chips {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cat-group,
+  .sub-row {
+    --indent: 94px;
+  }
+  .cat-group {
+    padding-left: 0;
+  }
+  .cat-head {
+    padding-left: 20px;
+  }
+  .sub-row .grip {
+    left: calc(var(--indent) - 32px);
+  }
+  .icon-grid {
+    grid-template-columns: repeat(6, 1fr);
+  }
+}

@@ -1,0 +1,30 @@
+import type { IconName } from "../ui/Icon";
+import type { Account, AccountType } from "./model";
+
+export type AccountGroup = "cash" | "investment" | "credit" | "loan";
+
+export const ACCOUNT_GROUPS: { group: AccountGroup; label: string; icon: IconName }[] = [
+  { group: "cash", label: "Cash & deposits", icon: "landmark" },
+  { group: "investment", label: "Investments", icon: "trending" },
+  { group: "credit", label: "Credit cards", icon: "card" },
+  { group: "loan", label: "Loans & lines of credit", icon: "percent" },
+];
+
+export const ACCOUNT_TYPES: Record<AccountType, { label: string; group: AccountGroup }> = {
+  chequing: { label: "Chequing", group: "cash" },
+  savings: { label: "Savings", group: "cash" },
+  cash: { label: "Cash", group: "cash" },
+  tfsa: { label: "TFSA", group: "investment" },
+  rrsp: { label: "RRSP", group: "investment" },
+  fhsa: { label: "FHSA", group: "investment" },
+  nonRegistered: { label: "Non-registered", group: "investment" },
+  creditCard: { label: "Credit card", group: "credit" },
+  mortgage: { label: "Mortgage", group: "loan" },
+  lineOfCredit: { label: "Line of credit", group: "loan" },
+  autoLoan: { label: "Auto loan", group: "loan" },
+  studentLoan: { label: "Student loan", group: "loan" },
+  personalLoan: { label: "Personal loan", group: "loan" },
+};
+
+export const groupOf = ({ type }: Pick<Account, "type">) => ACCOUNT_TYPES[type].group;
+export const isOwed = (group: AccountGroup) => group === "credit" || group === "loan";

@@ -1,11 +1,13 @@
-import type { ChangeSet, Edit, EditableKind, Kind, Records } from "./model";
+import type { ChangeSet, Edit, Kind, Records } from "./model";
 
 type Fields = Record<string, unknown>;
 
+type UndoableKind = "transaction" | "reimbursement";
+
 type StepChange =
-  | { kind: EditableKind; id: string; what: "fields"; was: Fields; now: Fields }
-  | { kind: EditableKind; id: string; what: "added"; now: Fields }
-  | { kind: EditableKind; id: string; what: "deleted"; was: Fields };
+  | { kind: UndoableKind; id: string; what: "fields"; was: Fields; now: Fields }
+  | { kind: UndoableKind; id: string; what: "added"; now: Fields }
+  | { kind: UndoableKind; id: string; what: "deleted"; was: Fields };
 export type Step = StepChange[];
 
 export interface Left {
@@ -17,7 +19,7 @@ export interface Left {
   reason?: string;
 }
 
-const isEditable = (kind: Kind): kind is EditableKind =>
+export const isUndoable = (kind: Kind): kind is UndoableKind =>
   kind === "transaction" || kind === "reimbursement";
 
 export const sameFields = (a: object, b: object) =>
@@ -26,7 +28,7 @@ export const sameFields = (a: object, b: object) =>
 // before: the records just before this change set was applied.
 export function stepOf({ changes }: ChangeSet, before: Records): Step {
   return changes.flatMap(({ kind, id, op, record }): Step => {
-    if (!isEditable(kind)) return [];
+    if (!isUndoable(kind)) return [];
     const now = { ...record } as Fields;
     const was = before[kind].get(id) as Fields | undefined;
     if (op === "delete") return [{ kind, id, what: "deleted", was: was ?? now }];

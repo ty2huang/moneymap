@@ -525,6 +525,7 @@ export const LoadPageSchema: GenMessage<LoadPage> = /*@__PURE__*/
 /**
  * Everything one commit changed, including what followed from it, such as the links of a deleted transaction.
  * Apps apply them in order of seq. A gap means one was missed: load again from the last one.
+ * Other members' own settings are left out, so changes can be empty.
  *
  * @generated from message moneymap.home.v1.ChangeSet
  */

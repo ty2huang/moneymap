@@ -1346,6 +1346,7 @@ func (x *LoadPage) GetSeq() uint64 {
 
 // Everything one commit changed, including what followed from it, such as the links of a deleted transaction.
 // Apps apply them in order of seq. A gap means one was missed: load again from the last one.
+// Other members' own settings are left out, so changes can be empty.
 type ChangeSet struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Seq           uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`

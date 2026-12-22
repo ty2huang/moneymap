@@ -40,7 +40,6 @@ type Household struct {
 type Store struct {
 	sql       *sql.DB
 	household string
-	location  *time.Location
 	now       func() time.Time
 }
 
@@ -86,8 +85,8 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 		row, err := q.GetHousehold(ctx)
 		isNew := errors.Is(err, sql.ErrNoRows)
 		if isNew {
-			if _, err := time.LoadLocation(household.TimeZone); err != nil {
-				return err
+			if !isTimeZone(household.TimeZone) {
+				return fmt.Errorf("%q isn't a time zone, such as America/Toronto", household.TimeZone)
 			}
 			if err := q.InsertHousehold(ctx, db.InsertHouseholdParams{
 				HouseholdID: household.ID, Currency: household.Currency, TimeZone: household.TimeZone, Epoch: newID(),
@@ -101,9 +100,6 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 		}
 		if row.HouseholdID != household.ID {
 			return fmt.Errorf("the database belongs to household %q, not %q", row.HouseholdID, household.ID)
-		}
-		if s.location, err = time.LoadLocation(row.TimeZone); err != nil {
-			return err
 		}
 		added, err := addBuiltinCategories(ctx, q)
 		if err != nil {
@@ -150,7 +146,22 @@ func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	return State{Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: s.now().In(s.location).Format(time.DateOnly)}, nil
+	today, err := s.today(row)
+	return State{Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: today}, err
+}
+
+func (s *Store) today(household db.Household) (string, error) {
+	location, err := time.LoadLocation(household.TimeZone)
+	if err != nil {
+		return "", err
+	}
+	return s.now().In(location).Format(time.DateOnly), nil
+}
+
+// isTimeZone refuses the two names that Go accepts but that aren't IANA names: "" for UTC, and "Local".
+func isTimeZone(name string) bool {
+	_, err := time.LoadLocation(name)
+	return err == nil && name != "" && name != "Local"
 }
 
 func newID() string { return uuid.Must(uuid.NewV7()).String() }

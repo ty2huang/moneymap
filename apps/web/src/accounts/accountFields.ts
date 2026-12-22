@@ -1,0 +1,92 @@
+import { groupOf, isOwed } from "../data/accounts";
+import type { Account, AccountType } from "../data/model";
+import { type Currency, centsText, parseMoney } from "../lib/money";
+
+// What's typed in the form.
+export interface AccountFields {
+  name: string;
+  type: AccountType;
+  institution: string;
+  ownerId: string;
+  last4: string;
+  startOn: string;
+  currency: Currency;
+  startBalance: string;
+  creditLimit: string;
+  interestRate: string;
+}
+export type AccountProblems = Partial<Record<keyof AccountFields, string>>;
+
+export const percentText = (thousandths: number) => String(thousandths / 1000);
+
+export function fieldsOf(account: Account | null, home: Currency, today: string): AccountFields {
+  const text = <T>(value: T | null | undefined, write: (value: T) => string) =>
+    value == null ? "" : write(value);
+  return {
+    name: account?.name ?? "",
+    type: account?.type ?? "chequing",
+    institution: account?.institution ?? "",
+    ownerId: account?.ownerId ?? "",
+    last4: account?.last4 ?? "",
+    startOn: account?.startOn ?? today,
+    currency: account?.currency ?? home,
+    startBalance: text(account?.startBalance, centsText),
+    creditLimit: text(account?.creditLimit, centsText),
+    interestRate: text(account?.interestRate, percentText),
+  };
+}
+
+function parsePercent(text: string): number | null {
+  const percent = /^(\d+\.?\d*|\.\d+)\s*%?$/.exec(text.trim())?.[1];
+  // Not × 1000, which would turn 1.0005 into 1000.4999.
+  const thousandths = percent === undefined ? Number.NaN : Math.round(Number(`${percent}e3`));
+  return thousandths <= 100_000 ? thousandths : null;
+}
+
+export function readAccount(
+  fields: AccountFields,
+  today: string,
+): { values: Omit<Account, "id" | "disabledOn"> } | { problems: AccountProblems } {
+  const problems: AccountProblems = {};
+  const group = groupOf(fields);
+  const name = fields.name.trim();
+  const last4 = fields.last4.trim();
+  if (!name) problems.name = "Give this account a name.";
+  if (last4 && !/^\d{4}$/.test(last4)) problems.last4 = "Enter exactly 4 digits.";
+  if (!fields.startOn) problems.startOn = "Pick a date.";
+  else if (fields.startOn > today) problems.startOn = "The date can’t be in the future.";
+
+  const startBalance = parseMoney(fields.startBalance)?.cents;
+  if (startBalance === undefined) {
+    problems.startBalance = "Enter a balance. Use 0 if it was empty.";
+  } else if (isOwed(group) && startBalance < 0) {
+    problems.startBalance = "Enter the amount owed as a positive number.";
+  }
+
+  let creditLimit: number | null = null;
+  if (group === "credit" && fields.creditLimit.trim()) {
+    creditLimit = parseMoney(fields.creditLimit)?.cents ?? null;
+    if (creditLimit === null || creditLimit < 0) problems.creditLimit = "Enter a positive amount.";
+  }
+  let interestRate: number | null = null;
+  if (isOwed(group) && fields.interestRate.trim()) {
+    interestRate = parsePercent(fields.interestRate);
+    if (interestRate === null) problems.interestRate = "Enter a rate between 0 and 100.";
+  }
+
+  if (startBalance === undefined || Object.keys(problems).length) return { problems };
+  return {
+    values: {
+      name,
+      type: fields.type,
+      institution: fields.institution.trim(),
+      ownerId: fields.ownerId || null,
+      last4,
+      startOn: fields.startOn,
+      currency: fields.currency,
+      startBalance,
+      creditLimit,
+      interestRate,
+    },
+  };
+}

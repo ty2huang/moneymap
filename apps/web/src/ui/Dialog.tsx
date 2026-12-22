@@ -9,6 +9,9 @@ interface Props {
   isDanger?: boolean;
   onSubmit?: () => void;
   onClose: () => void;
+  // What gets focus once it's closed. Needed if a menu opened it, because the menu item that had
+  // focus is gone by then.
+  returnFocus?: () => HTMLElement | null;
   children: ReactNode;
 }
 
@@ -19,6 +22,7 @@ export function Dialog({
   isDanger = false,
   onSubmit,
   onClose,
+  returnFocus,
   children,
 }: Props) {
   const submit = (e: SubmitEvent) => {
@@ -35,6 +39,7 @@ export function Dialog({
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
+      {...(returnFocus && { restoreFocus: returnFocus })}
     >
       <Modal className={`modal modal-${size}`}>
         <AriaDialog>
@@ -65,12 +70,18 @@ export function Dialog({
   );
 }
 
+// Waits for the errors to be drawn.
+export const focusFirstError = () =>
+  setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
+
 interface FieldProps {
   label: string;
   isOptional?: boolean;
+  isWide?: boolean;
   hint?: string;
   error?: string | undefined;
-  prefix?: string;
+  prefix?: ReactNode;
+  suffix?: string;
   children: (props: {
     id: string;
     "aria-invalid"?: true;
@@ -78,7 +89,8 @@ interface FieldProps {
   }) => ReactNode;
 }
 
-export function Field({ label, isOptional, hint, error, prefix, children }: FieldProps) {
+export function Field(props: FieldProps) {
+  const { label, isOptional, isWide, hint, error, prefix, suffix, children } = props;
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   const control = children({
@@ -87,15 +99,16 @@ export function Field({ label, isOptional, hint, error, prefix, children }: Fiel
     ...(describedBy && { "aria-describedby": describedBy }),
   });
   return (
-    <div className={`field ${error ? "has-error" : ""}`}>
+    <div className={`field ${isWide ? "span-2" : ""} ${error ? "has-error" : ""}`}>
       <label htmlFor={id}>
         <span>{label}</span>
         {isOptional && <span className="optional">Optional</span>}
       </label>
-      {prefix ? (
+      {prefix || suffix ? (
         <div className="input-group">
-          <span className="input-addon">{prefix}</span>
+          {typeof prefix === "string" ? <span className="input-addon">{prefix}</span> : prefix}
           {control}
+          {suffix && <span className="input-addon">{suffix}</span>}
         </div>
       ) : (
         control

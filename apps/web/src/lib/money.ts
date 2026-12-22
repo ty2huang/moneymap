@@ -1,17 +1,26 @@
 export type Currency = "CAD" | "USD";
 
 const formats = new Map<string, Intl.NumberFormat>();
-function formatOf(currency: Currency) {
-  let format = formats.get(currency);
+function formatOf(currency: Currency, whole: boolean) {
+  const key = `${currency} ${whole}`;
+  let format = formats.get(key);
   if (!format) {
-    format = new Intl.NumberFormat("en-CA", { style: "currency", currency });
-    formats.set(currency, format);
+    format = new Intl.NumberFormat("en-CA", {
+      style: "currency",
+      currency,
+      ...(whole && { maximumFractionDigits: 0 }),
+    });
+    formats.set(key, format);
   }
   return format;
 }
 
-export function money(cents: number, currency: Currency, { signed = false } = {}): string {
-  const text = formatOf(currency).format(Math.abs(cents) / 100);
+export function money(
+  cents: number,
+  currency: Currency,
+  { signed = false, whole = false } = {},
+): string {
+  const text = formatOf(currency, whole).format(Math.abs(cents) / 100);
   if (cents < 0) return `−${text}`;
   return signed && cents > 0 ? `+${text}` : text;
 }
@@ -42,6 +51,9 @@ export function sumText(amounts: { cents: number; currency: Currency }[], home: 
   }
   return [...sums]
     .filter(([currency, cents], _, all) => cents || (currency === home && all.every(([, c]) => !c)))
-    .map(([currency, cents]) => money(cents, currency))
-    .join(" + ");
+    .map(([currency, cents], i) => {
+      if (i === 0) return money(cents, currency);
+      return `${cents < 0 ? "−" : "+"} ${money(Math.abs(cents), currency)}`;
+    })
+    .join(" ");
 }

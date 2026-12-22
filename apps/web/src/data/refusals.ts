@@ -6,6 +6,8 @@ const TEXTS: Partial<Record<Error_Code, string>> = {
   [Error_Code.NOT_FOUND]: "Someone has deleted it, or something it uses.",
   [Error_Code.NOT_ALLOWED]: "You don’t have permission to change this.",
   [Error_Code.CHANGED_SINCE]: "Someone else has changed it since.",
+  [Error_Code.DUPLICATE_NAME]: "Something else already has that name.",
+  [Error_Code.ACCOUNT_ACTIVE]: "The account has to be disabled first.",
   [Error_Code.READ_ONLY]: "It can’t be changed.",
   [Error_Code.REIMBURSABLE_TOO_HIGH]: "More would be reimbursable than was spent.",
   [Error_Code.ALREADY_LINKED]: "Part of it is linked to a reimbursement. Unlink that first.",

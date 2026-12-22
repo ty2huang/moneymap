@@ -145,6 +145,7 @@ message LoadPage {
 
 // Everything one commit changed, including what followed from it, such as the links of a deleted transaction.
 // Apps apply them in order of seq. A gap means one was missed: load again from the last one.
+// Other members' own settings are left out, so changes can be empty.
 message ChangeSet {
   uint64 seq = 1;
   string commit_id = 2;

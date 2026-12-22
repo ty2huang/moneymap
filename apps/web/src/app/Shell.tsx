@@ -10,7 +10,7 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  to?: "/transactions";
+  to?: "/transactions" | "/accounts" | "/categories";
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -26,7 +26,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   {
     label: "Balances",
     items: [
-      { label: "Accounts", icon: "wallet" },
+      { label: "Accounts", icon: "wallet", to: "/accounts" },
       { label: "Holdings", icon: "briefcase" },
       { label: "Assets", icon: "home" },
       { label: "Contribution limits", icon: "gauge" },
@@ -42,7 +42,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   {
     label: "Setup",
     items: [
-      { label: "Categories", icon: "tag" },
+      { label: "Categories", icon: "tag", to: "/categories" },
       { label: "Household", icon: "users" },
       { label: "Preferences", icon: "sliders" },
     ],

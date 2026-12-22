@@ -224,7 +224,7 @@ func (*GetBalancesRequest) Descriptor() ([]byte, []int) {
 type GetBalancesResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Accounts []*AccountBalance      `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
-	// Active accounts and assets still owned.
+	// Active accounts and assets still owned. Missing until the server has exchange rates.
 	Totals        *Totals `protobuf:"bytes,2,opt,name=totals,proto3" json:"totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -274,12 +274,14 @@ func (x *GetBalancesResponse) GetTotals() *Totals {
 	return nil
 }
 
+// At the end of today.
 type AccountBalance struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// In the account's currency. On cards and loans, what's owed.
-	BalanceCents     int64 `protobuf:"varint,2,opt,name=balance_cents,json=balanceCents,proto3" json:"balance_cents,omitempty"`
-	BalanceHomeCents int64 `protobuf:"varint,3,opt,name=balance_home_cents,json=balanceHomeCents,proto3" json:"balance_home_cents,omitempty"`
+	BalanceCents int64 `protobuf:"varint,2,opt,name=balance_cents,json=balanceCents,proto3" json:"balance_cents,omitempty"`
+	// Missing until the server has exchange rates.
+	BalanceHomeCents *int64 `protobuf:"varint,3,opt,name=balance_home_cents,json=balanceHomeCents,proto3,oneof" json:"balance_home_cents,omitempty"`
 	// What share prices have added or taken away since the account was added.
 	GrowthCents   int64 `protobuf:"varint,4,opt,name=growth_cents,json=growthCents,proto3" json:"growth_cents,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -331,8 +333,8 @@ func (x *AccountBalance) GetBalanceCents() int64 {
 }
 
 func (x *AccountBalance) GetBalanceHomeCents() int64 {
-	if x != nil {
-		return x.BalanceHomeCents
+	if x != nil && x.BalanceHomeCents != nil {
+		return *x.BalanceHomeCents
 	}
 	return 0
 }
@@ -1458,12 +1460,15 @@ type ActivityItem struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	At     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
-	// "added", "deleted", "renamed", "value_updated", ... Apps show ones they don't know as "changed".
+	// "added", "deleted", "edited", "disabled", "enabled", "renamed", "hidden", "unhidden", "time_zone_set",
+	// "start_date_set", ... Apps show ones they don't know as "changed".
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
-	// "transaction", "account", ...
-	RecordType    string `protobuf:"bytes,4,opt,name=record_type,json=recordType,proto3" json:"record_type,omitempty"`
-	Count         uint32 `protobuf:"varint,5,opt,name=count,proto3" json:"count,omitempty"`
-	Name          string `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
+	// "transaction", "account", "category", "household_settings", ...
+	RecordType string `protobuf:"bytes,4,opt,name=record_type,json=recordType,proto3" json:"record_type,omitempty"`
+	Count      uint32 `protobuf:"varint,5,opt,name=count,proto3" json:"count,omitempty"`
+	// What it was called at the time. Empty for transactions and settings.
+	Name string `protobuf:"bytes,6,opt,name=name,proto3" json:"name,omitempty"`
+	// The old name if it was renamed, or the new setting. Empty for "start_date_set" means all dates.
 	Detail        string `protobuf:"bytes,7,opt,name=detail,proto3" json:"detail,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1897,13 +1902,14 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x12GetBalancesRequest\"\x85\x01\n" +
 	"\x13GetBalancesResponse\x12<\n" +
 	"\baccounts\x18\x01 \x03(\v2 .moneymap.home.v1.AccountBalanceR\baccounts\x120\n" +
-	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\"\xa5\x01\n" +
+	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\"\xc1\x01\n" +
 	"\x0eAccountBalance\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12#\n" +
-	"\rbalance_cents\x18\x02 \x01(\x03R\fbalanceCents\x12,\n" +
-	"\x12balance_home_cents\x18\x03 \x01(\x03R\x10balanceHomeCents\x12!\n" +
-	"\fgrowth_cents\x18\x04 \x01(\x03R\vgrowthCents\"\x81\x02\n" +
+	"\rbalance_cents\x18\x02 \x01(\x03R\fbalanceCents\x121\n" +
+	"\x12balance_home_cents\x18\x03 \x01(\x03H\x00R\x10balanceHomeCents\x88\x01\x01\x12!\n" +
+	"\fgrowth_cents\x18\x04 \x01(\x03R\vgrowthCentsB\x15\n" +
+	"\x13_balance_home_cents\"\x81\x02\n" +
 	"\x06Totals\x12\x1d\n" +
 	"\n" +
 	"cash_cents\x18\x01 \x01(\x03R\tcashCents\x12+\n" +
@@ -2140,6 +2146,7 @@ func file_moneymap_home_v1_reports_proto_init() {
 		return
 	}
 	file_moneymap_home_v1_records_proto_init()
+	file_moneymap_home_v1_reports_proto_msgTypes[3].OneofWrappers = []any{}
 	file_moneymap_home_v1_reports_proto_msgTypes[8].OneofWrappers = []any{}
 	file_moneymap_home_v1_reports_proto_msgTypes[14].OneofWrappers = []any{}
 	file_moneymap_home_v1_reports_proto_msgTypes[17].OneofWrappers = []any{}

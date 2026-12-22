@@ -7,6 +7,8 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
+import { AccountsPage } from "../accounts/AccountsPage";
+import { CategoriesPage } from "../categories/CategoriesPage";
 import { HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
 import { fetchPeople, localToken, rememberedPersonId, rememberPerson } from "../data/people";
@@ -35,10 +37,23 @@ const root = createRootRouteWithContext<RouterContext>()({
 const transactions = createRoute({
   getParentRoute: () => root,
   path: "/transactions",
-  component: TransactionsPage,
+  // The account to show first. The filter can be changed on the page.
+  validateSearch: ({ account }: Record<string, unknown>): { account?: string } =>
+    typeof account === "string" ? { account } : {},
+  component: () => <TransactionsPage accountId={transactions.useSearch().account} />,
+});
+const accounts = createRoute({
+  getParentRoute: () => root,
+  path: "/accounts",
+  component: AccountsPage,
+});
+const categories = createRoute({
+  getParentRoute: () => root,
+  path: "/categories",
+  component: CategoriesPage,
 });
 const router = createRouter({
-  routeTree: root.addChildren([transactions]),
+  routeTree: root.addChildren([transactions, accounts, categories]),
   context: { onSwitchPerson: () => {} },
 });
 

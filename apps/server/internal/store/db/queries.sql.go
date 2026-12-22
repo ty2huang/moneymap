@@ -12,7 +12,7 @@ import (
 const addBuiltinCategory = `-- name: AddBuiltinCategory :execrows
 INSERT INTO categories (id, type, parent_id, name, icon, builtin, default_position, version)
 VALUES (?, ?, ?, ?, ?, 1, ?, 0)
-ON CONFLICT (id) DO NOTHING
+ON CONFLICT DO NOTHING
 `
 
 type AddBuiltinCategoryParams struct {
@@ -65,6 +65,24 @@ func (q *Queries) CountChangesSince(ctx context.Context, seq int64) (int64, erro
 	return count, err
 }
 
+const deleteAccount = `-- name: DeleteAccount :exec
+DELETE FROM accounts WHERE id = ?
+`
+
+func (q *Queries) DeleteAccount(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteAccount, id)
+	return err
+}
+
+const deleteCategory = `-- name: DeleteCategory :exec
+DELETE FROM categories WHERE id = ?
+`
+
+func (q *Queries) DeleteCategory(ctx context.Context, id string) error {
+	_, err := q.db.ExecContext(ctx, deleteCategory, id)
+	return err
+}
+
 const deleteReimbursement = `-- name: DeleteReimbursement :exec
 DELETE FROM reimbursements WHERE id = ?
 `
@@ -83,6 +101,31 @@ func (q *Queries) DeleteTransaction(ctx context.Context, id string) error {
 	return err
 }
 
+const getAccount = `-- name: GetAccount :one
+SELECT id, name, type, currency, institution, last4, owner_user_id, start_on, start_balance_cents, credit_limit_cents, interest_rate_e3, disabled_on, version FROM accounts WHERE id = ?
+`
+
+func (q *Queries) GetAccount(ctx context.Context, id string) (Account, error) {
+	row := q.db.QueryRowContext(ctx, getAccount, id)
+	var i Account
+	err := row.Scan(
+		&i.ID,
+		&i.Name,
+		&i.Type,
+		&i.Currency,
+		&i.Institution,
+		&i.Last4,
+		&i.OwnerUserID,
+		&i.StartOn,
+		&i.StartBalanceCents,
+		&i.CreditLimitCents,
+		&i.InterestRateE3,
+		&i.DisabledOn,
+		&i.Version,
+	)
+	return i, err
+}
+
 const getAccountCurrency = `-- name: GetAccountCurrency :one
 SELECT currency FROM accounts WHERE id = ?
 `
@@ -92,6 +135,28 @@ func (q *Queries) GetAccountCurrency(ctx context.Context, id string) (string, er
 	var currency string
 	err := row.Scan(&currency)
 	return currency, err
+}
+
+const getCategory = `-- name: GetCategory :one
+SELECT id, type, parent_id, name, icon, builtin, default_position, custom_position, hidden, version FROM categories WHERE id = ?
+`
+
+func (q *Queries) GetCategory(ctx context.Context, id string) (Category, error) {
+	row := q.db.QueryRowContext(ctx, getCategory, id)
+	var i Category
+	err := row.Scan(
+		&i.ID,
+		&i.Type,
+		&i.ParentID,
+		&i.Name,
+		&i.Icon,
+		&i.Builtin,
+		&i.DefaultPosition,
+		&i.CustomPosition,
+		&i.Hidden,
+		&i.Version,
+	)
+	return i, err
 }
 
 const getCategoryType = `-- name: GetCategoryType :one
@@ -186,6 +251,22 @@ func (q *Queries) GetLatestActivity(ctx context.Context) (Activity, error) {
 	return i, err
 }
 
+const getMemberSettings = `-- name: GetMemberSettings :one
+SELECT user_id, category_sort, report_hidden, version FROM member_settings WHERE user_id = ?
+`
+
+func (q *Queries) GetMemberSettings(ctx context.Context, userID string) (MemberSetting, error) {
+	row := q.db.QueryRowContext(ctx, getMemberSettings, userID)
+	var i MemberSetting
+	err := row.Scan(
+		&i.UserID,
+		&i.CategorySort,
+		&i.ReportHidden,
+		&i.Version,
+	)
+	return i, err
+}
+
 const getReimbursement = `-- name: GetReimbursement :one
 SELECT id, expense_id, deposit_id, amount_cents, version FROM reimbursements WHERE id = ?
 `
@@ -267,7 +348,7 @@ func (q *Queries) InsertAccount(ctx context.Context, arg InsertAccountParams) er
 }
 
 const insertActivity = `-- name: InsertActivity :exec
-INSERT INTO activity (user_id, last_at, action, record_type, record_count) VALUES (?, ?, ?, ?, ?)
+INSERT INTO activity (user_id, last_at, action, record_type, record_count, name, detail) VALUES (?, ?, ?, ?, ?, ?, ?)
 `
 
 type InsertActivityParams struct {
@@ -276,6 +357,8 @@ type InsertActivityParams struct {
 	Action      string `json:"action"`
 	RecordType  string `json:"record_type"`
 	RecordCount int64  `json:"record_count"`
+	Name        string `json:"name"`
+	Detail      string `json:"detail"`
 }
 
 func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) error {
@@ -285,6 +368,42 @@ func (q *Queries) InsertActivity(ctx context.Context, arg InsertActivityParams) 
 		arg.Action,
 		arg.RecordType,
 		arg.RecordCount,
+		arg.Name,
+		arg.Detail,
+	)
+	return err
+}
+
+const insertCategory = `-- name: InsertCategory :exec
+INSERT INTO categories (id, type, parent_id, name, icon, builtin, default_position, custom_position, hidden, version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+`
+
+type InsertCategoryParams struct {
+	ID              string  `json:"id"`
+	Type            string  `json:"type"`
+	ParentID        *string `json:"parent_id"`
+	Name            string  `json:"name"`
+	Icon            string  `json:"icon"`
+	Builtin         int64   `json:"builtin"`
+	DefaultPosition int64   `json:"default_position"`
+	CustomPosition  *int64  `json:"custom_position"`
+	Hidden          int64   `json:"hidden"`
+	Version         int64   `json:"version"`
+}
+
+func (q *Queries) InsertCategory(ctx context.Context, arg InsertCategoryParams) error {
+	_, err := q.db.ExecContext(ctx, insertCategory,
+		arg.ID,
+		arg.Type,
+		arg.ParentID,
+		arg.Name,
+		arg.Icon,
+		arg.Builtin,
+		arg.DefaultPosition,
+		arg.CustomPosition,
+		arg.Hidden,
+		arg.Version,
 	)
 	return err
 }
@@ -423,6 +542,49 @@ func (q *Queries) InsertTransaction(ctx context.Context, arg InsertTransactionPa
 		arg.Version,
 	)
 	return err
+}
+
+const listAccountChanges = `-- name: ListAccountChanges :many
+SELECT accounts.id, accounts.type, accounts.start_balance_cents,
+  CAST(ifnull(sum(iif(transactions.type = 'income', 1, -1) * transactions.amount_cents), 0) AS INTEGER) AS change_cents
+FROM accounts LEFT JOIN transactions ON transactions.account_id = accounts.id
+  AND transactions.happened_on >= accounts.start_on AND transactions.happened_on <= ?1
+GROUP BY accounts.id ORDER BY accounts.id
+`
+
+type ListAccountChangesRow struct {
+	ID                string `json:"id"`
+	Type              string `json:"type"`
+	StartBalanceCents int64  `json:"start_balance_cents"`
+	ChangeCents       int64  `json:"change_cents"`
+}
+
+func (q *Queries) ListAccountChanges(ctx context.Context, today string) ([]ListAccountChangesRow, error) {
+	rows, err := q.db.QueryContext(ctx, listAccountChanges, today)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListAccountChangesRow{}
+	for rows.Next() {
+		var i ListAccountChangesRow
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.StartBalanceCents,
+			&i.ChangeCents,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const listAccounts = `-- name: ListAccounts :many
@@ -652,38 +814,6 @@ func (q *Queries) ListLinksOf(ctx context.Context, transactionID string) ([]Reim
 	return items, nil
 }
 
-const listMemberSettings = `-- name: ListMemberSettings :many
-SELECT user_id, category_sort, report_hidden, version FROM member_settings WHERE user_id = ?
-`
-
-func (q *Queries) ListMemberSettings(ctx context.Context, userID string) ([]MemberSetting, error) {
-	rows, err := q.db.QueryContext(ctx, listMemberSettings, userID)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	items := []MemberSetting{}
-	for rows.Next() {
-		var i MemberSetting
-		if err := rows.Scan(
-			&i.UserID,
-			&i.CategorySort,
-			&i.ReportHidden,
-			&i.Version,
-		); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Close(); err != nil {
-		return nil, err
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const listReimbursements = `-- name: ListReimbursements :many
 SELECT id, expense_id, deposit_id, amount_cents, version FROM reimbursements ORDER BY id
 `
@@ -702,6 +832,50 @@ func (q *Queries) ListReimbursements(ctx context.Context) ([]Reimbursement, erro
 			&i.ExpenseID,
 			&i.DepositID,
 			&i.AmountCents,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSiblingCategories = `-- name: ListSiblingCategories :many
+SELECT id, type, parent_id, name, icon, builtin, default_position, custom_position, hidden, version FROM categories WHERE type = ? AND ifnull(parent_id, '') = CAST(?2 AS TEXT)
+ORDER BY default_position, id
+`
+
+type ListSiblingCategoriesParams struct {
+	Type     string `json:"type"`
+	ParentID string `json:"parent_id"`
+}
+
+func (q *Queries) ListSiblingCategories(ctx context.Context, arg ListSiblingCategoriesParams) ([]Category, error) {
+	rows, err := q.db.QueryContext(ctx, listSiblingCategories, arg.Type, arg.ParentID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Category{}
+	for rows.Next() {
+		var i Category
+		if err := rows.Scan(
+			&i.ID,
+			&i.Type,
+			&i.ParentID,
+			&i.Name,
+			&i.Icon,
+			&i.Builtin,
+			&i.DefaultPosition,
+			&i.CustomPosition,
+			&i.Hidden,
 			&i.Version,
 		); err != nil {
 			return nil, err
@@ -755,6 +929,105 @@ func (q *Queries) ListTransactions(ctx context.Context) ([]Transaction, error) {
 	return items, nil
 }
 
+const listTransactionsOfAccount = `-- name: ListTransactionsOfAccount :many
+SELECT id, happened_on, type, account_id, amount_cents, payee, category_id, description, reimbursable_cents, version FROM transactions WHERE account_id = ? ORDER BY happened_on, id
+`
+
+func (q *Queries) ListTransactionsOfAccount(ctx context.Context, accountID string) ([]Transaction, error) {
+	rows, err := q.db.QueryContext(ctx, listTransactionsOfAccount, accountID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Transaction{}
+	for rows.Next() {
+		var i Transaction
+		if err := rows.Scan(
+			&i.ID,
+			&i.HappenedOn,
+			&i.Type,
+			&i.AccountID,
+			&i.AmountCents,
+			&i.Payee,
+			&i.CategoryID,
+			&i.Description,
+			&i.ReimbursableCents,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTransactionsOfCategory = `-- name: ListTransactionsOfCategory :many
+SELECT id, happened_on, type, account_id, amount_cents, payee, category_id, description, reimbursable_cents, version FROM transactions WHERE category_id = ? ORDER BY happened_on, id
+`
+
+func (q *Queries) ListTransactionsOfCategory(ctx context.Context, categoryID *string) ([]Transaction, error) {
+	rows, err := q.db.QueryContext(ctx, listTransactionsOfCategory, categoryID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Transaction{}
+	for rows.Next() {
+		var i Transaction
+		if err := rows.Scan(
+			&i.ID,
+			&i.HappenedOn,
+			&i.Type,
+			&i.AccountID,
+			&i.AmountCents,
+			&i.Payee,
+			&i.CategoryID,
+			&i.Description,
+			&i.ReimbursableCents,
+			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const putMemberSettings = `-- name: PutMemberSettings :exec
+INSERT INTO member_settings (user_id, category_sort, report_hidden, version) VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET category_sort = excluded.category_sort, report_hidden = excluded.report_hidden,
+  version = excluded.version
+`
+
+type PutMemberSettingsParams struct {
+	UserID       string  `json:"user_id"`
+	CategorySort *string `json:"category_sort"`
+	ReportHidden string  `json:"report_hidden"`
+	Version      int64   `json:"version"`
+}
+
+func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, putMemberSettings,
+		arg.UserID,
+		arg.CategorySort,
+		arg.ReportHidden,
+		arg.Version,
+	)
+	return err
+}
+
 const setEpoch = `-- name: SetEpoch :exec
 UPDATE household SET epoch = ? WHERE only_row = 1
 `
@@ -770,6 +1043,91 @@ UPDATE household SET last_seq = ? WHERE only_row = 1
 
 func (q *Queries) SetLastSeq(ctx context.Context, lastSeq int64) error {
 	_, err := q.db.ExecContext(ctx, setLastSeq, lastSeq)
+	return err
+}
+
+const updateAccount = `-- name: UpdateAccount :exec
+UPDATE accounts SET name = ?, type = ?, institution = ?, last4 = ?, owner_user_id = ?, start_on = ?,
+  start_balance_cents = ?, credit_limit_cents = ?, interest_rate_e3 = ?, disabled_on = ?, version = ?
+WHERE id = ?
+`
+
+type UpdateAccountParams struct {
+	Name              string  `json:"name"`
+	Type              string  `json:"type"`
+	Institution       string  `json:"institution"`
+	Last4             string  `json:"last4"`
+	OwnerUserID       *string `json:"owner_user_id"`
+	StartOn           string  `json:"start_on"`
+	StartBalanceCents int64   `json:"start_balance_cents"`
+	CreditLimitCents  *int64  `json:"credit_limit_cents"`
+	InterestRateE3    *int64  `json:"interest_rate_e3"`
+	DisabledOn        *string `json:"disabled_on"`
+	Version           int64   `json:"version"`
+	ID                string  `json:"id"`
+}
+
+func (q *Queries) UpdateAccount(ctx context.Context, arg UpdateAccountParams) error {
+	_, err := q.db.ExecContext(ctx, updateAccount,
+		arg.Name,
+		arg.Type,
+		arg.Institution,
+		arg.Last4,
+		arg.OwnerUserID,
+		arg.StartOn,
+		arg.StartBalanceCents,
+		arg.CreditLimitCents,
+		arg.InterestRateE3,
+		arg.DisabledOn,
+		arg.Version,
+		arg.ID,
+	)
+	return err
+}
+
+const updateCategory = `-- name: UpdateCategory :exec
+UPDATE categories SET name = ?, icon = ?, custom_position = ?, hidden = ?, version = ? WHERE id = ?
+`
+
+type UpdateCategoryParams struct {
+	Name           string `json:"name"`
+	Icon           string `json:"icon"`
+	CustomPosition *int64 `json:"custom_position"`
+	Hidden         int64  `json:"hidden"`
+	Version        int64  `json:"version"`
+	ID             string `json:"id"`
+}
+
+func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) error {
+	_, err := q.db.ExecContext(ctx, updateCategory,
+		arg.Name,
+		arg.Icon,
+		arg.CustomPosition,
+		arg.Hidden,
+		arg.Version,
+		arg.ID,
+	)
+	return err
+}
+
+const updateHouseholdSettings = `-- name: UpdateHouseholdSettings :exec
+UPDATE household SET time_zone = ?, start_from = ?, start_skips = ?, version = ? WHERE only_row = 1
+`
+
+type UpdateHouseholdSettingsParams struct {
+	TimeZone   string  `json:"time_zone"`
+	StartFrom  *string `json:"start_from"`
+	StartSkips string  `json:"start_skips"`
+	Version    int64   `json:"version"`
+}
+
+func (q *Queries) UpdateHouseholdSettings(ctx context.Context, arg UpdateHouseholdSettingsParams) error {
+	_, err := q.db.ExecContext(ctx, updateHouseholdSettings,
+		arg.TimeZone,
+		arg.StartFrom,
+		arg.StartSkips,
+		arg.Version,
+	)
 	return err
 }
 

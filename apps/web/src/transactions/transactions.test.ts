@@ -1,7 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { type Category, noRecords, type Records, type Transaction } from "../data/model";
+import { makeBook } from "../categories/book";
+import {
+  type Account,
+  type Category,
+  noRecords,
+  type Records,
+  type Transaction,
+} from "../data/model";
 import type { Column, Option } from "../sheet/types";
-import { makeBook } from "./categories";
 import { transactionColumns } from "./columns";
 import { linkOptions, planLinks } from "./links";
 import { makeRowBuilder, type TransactionPatch, type TransactionRow } from "./rows";
@@ -31,14 +37,19 @@ const transaction = (id: string, patch: TransactionPatch = {}): Transaction => (
   reimbursable: 0,
   ...patch,
 });
-const account = (id: string, currency: "CAD" | "USD") => ({
+const account = (id: string, currency: "CAD" | "USD"): Account => ({
   id,
   name: id,
-  group: "cash" as const,
+  type: "chequing",
   currency,
   institution: "",
   last4: "1234",
-  disabled: false,
+  ownerId: null,
+  startOn: "2026-01-01",
+  startBalance: 0,
+  creditLimit: null,
+  interestRate: null,
+  disabledOn: null,
 });
 const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
 

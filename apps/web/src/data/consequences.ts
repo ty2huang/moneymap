@@ -18,16 +18,20 @@ function withEdits<T>(records: ReadonlyMap<string, T>, edits: readonly EditOf<T>
   return next;
 }
 
-// What the server changes by itself when it saves these edits: it deletes the links of a deleted
-// transaction, and raises what's reimbursable to cover what's linked. Only for showing before the
-// server answers. Sending them could overwrite what someone else saved meanwhile.
+// What the server changes by itself when it saves these edits: it deletes the transactions of a
+// deleted account, the links of a deleted transaction and the subcategories of a deleted category,
+// takes transactions out of deleted categories, and raises what's reimbursable to cover what's
+// linked. Only for showing before the server answers. Sending them could overwrite what someone else
+// saved meanwhile.
 export function consequencesOf(edits: readonly Edit[], records: Records): Edit[] {
   const linkEdits = edits.filter((e) => e.kind === "reimbursement");
   if (!linkEdits.length && !edits.some((e) => e.op === "delete")) return [];
-  const transactions = withEdits(
-    records.transaction,
-    edits.filter((e) => e.kind === "transaction"),
-  );
+
+  const emptied = ofDeletedAccounts(edits, records);
+  const transactions = withEdits(records.transaction, [
+    ...edits.filter((e) => e.kind === "transaction"),
+    ...emptied,
+  ]);
   const links = withEdits(records.reimbursement, linkEdits);
 
   const unlinked = [...links]
@@ -44,5 +48,31 @@ export function consequencesOf(edits: readonly Edit[], records: Records): Edit[]
     if (!expense || expense.reimbursable >= reimbursable) return [];
     return [{ op: "update", kind: "transaction", id, patch: { reimbursable } }];
   });
-  return [...unlinked, ...raised];
+  return [...emptied, ...unlinked, ...raised, ...ofDeletedCategories(edits, records)];
+}
+
+const deletedIds = (edits: readonly Edit[], kind: Edit["kind"]) =>
+  new Set(edits.filter((e) => e.kind === kind && e.op === "delete").map(({ id }) => id));
+
+function ofDeletedAccounts(edits: readonly Edit[], { transaction }: Records) {
+  const accountIds = deletedIds(edits, "account");
+  if (!accountIds.size) return [];
+  return [...transaction.values()]
+    .filter((t) => accountIds.has(t.accountId))
+    .map(({ id }) => ({ op: "delete", kind: "transaction", id }) as const);
+}
+
+function ofDeletedCategories(edits: readonly Edit[], { category, transaction }: Records): Edit[] {
+  const ids = deletedIds(edits, "category");
+  if (!ids.size) return [];
+  const subs = [...category.values()].filter((x) => x.parentId && ids.has(x.parentId));
+  const subIds = new Set(subs.map((x) => x.id));
+  const moved = [...transaction.values()].flatMap(({ id, categoryId }): Edit[] => {
+    if (!categoryId || !(ids.has(categoryId) || subIds.has(categoryId))) return [];
+    const patch = {
+      categoryId: subIds.has(categoryId) ? null : (category.get(categoryId)?.parentId ?? null),
+    };
+    return [{ op: "update", kind: "transaction", id, patch }];
+  });
+  return [...subs.map(({ id }): Edit => ({ op: "delete", kind: "category", id })), ...moved];
 }
