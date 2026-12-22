@@ -1,4 +1,3 @@
-// Command moneymap-server keeps a household's records on its own computer and serves them to its apps.
 package main
 
 import (

@@ -3,5 +3,4 @@ packages:
   - packages/*
 
 allowBuilds:
-  # Its install script only swaps in a faster launcher.
   "@bufbuild/buf": false
