@@ -1,0 +1,120 @@
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export const isoDate = (d: Date) =>
+  `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+// Months and days past the end carry over: (2026, 13, 1) is 2027-01-01, and (2026, 3, 0) is the
+// last day of February.
+export const dateOn = (y: number, m: number, d: number) => isoDate(new Date(y, m - 1, d));
+
+export function dateParts(date: string): [year: number, month: number, day: number] {
+  const [y = 0, m = 1, d = 1] = date.split("-").map(Number);
+  return [y, m, d];
+}
+
+export function toLocalDate(date: string): Date {
+  const [y, m, d] = dateParts(date);
+  return new Date(y, m - 1, d);
+}
+
+let zone: string | undefined;
+let zoneFormat = formatIn(undefined);
+
+function formatIn(timeZone: string | undefined) {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  });
+}
+
+// Today is the household's date, not the browser's, so it's the same for every member wherever
+// they are.
+export function setTimeZone(timeZone: string) {
+  if (timeZone === zone) return;
+  try {
+    zoneFormat = formatIn(timeZone || undefined);
+    zone = timeZone;
+  } catch {}
+}
+
+export function todayISO(now = new Date()): string {
+  const part = Object.fromEntries(zoneFormat.formatToParts(now).map((x) => [x.type, x.value]));
+  return `${part.year}-${part.month}-${part.day}`;
+}
+
+export function daysSince(date: string, today = todayISO()): number {
+  return Math.round((toLocalDate(today).getTime() - toLocalDate(date).getTime()) / 86_400_000);
+}
+
+// Kept because making a format is slow, and the sheet formats hundreds of dates.
+const formats = new Map<string, Intl.DateTimeFormat>();
+
+export function fmtDate(
+  date: string,
+  options: Intl.DateTimeFormatOptions = { month: "short", day: "numeric", year: "numeric" },
+): string {
+  const key = JSON.stringify(options);
+  let format = formats.get(key);
+  if (!format) {
+    format = new Intl.DateTimeFormat("en-US", options);
+    formats.set(key, format);
+  }
+  return format.format(toLocalDate(date));
+}
+
+export const WEEKDAYS = [
+  "Sunday",
+  "Monday",
+  "Tuesday",
+  "Wednesday",
+  "Thursday",
+  "Friday",
+  "Saturday",
+];
+
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+
+export function parseDate(text: string, today = todayISO()): string | null {
+  const s = text.trim().toLowerCase().replace(/,/g, " ");
+  const [thisYear, thisMonth, thisDay] = dateParts(today);
+  const make = (y: number, m: number, d: number) => {
+    const date = new Date(y, m - 1, d);
+    return y >= 1000 && date.getMonth() === m - 1 && date.getDate() === d ? isoDate(date) : null;
+  };
+  // Without a year, a date more than a month ahead means last year, such as "Dec 28" typed in
+  // January.
+  const guess = (m: number, d: number) => {
+    const date = make(thisYear, m, d);
+    return date && daysSince(date, today) < -31 ? make(thisYear - 1, m, d) : date;
+  };
+  const withYear = (year: string | undefined, m: number, d: number) =>
+    year ? make(year.length === 2 ? 2000 + Number(year) : Number(year), m, d) : guess(m, d);
+
+  if (s === "today") return today;
+  if (s === "yesterday") return dateOn(thisYear, thisMonth, thisDay - 1);
+
+  const full = /^(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})$/.exec(s);
+  if (full) return make(Number(full[1]), Number(full[2]), Number(full[3]));
+
+  const numbers = /^(\d{1,2})[-/.](\d{1,2})(?:[-/.](\d{4}|\d{2}))?$/.exec(s);
+  if (numbers) {
+    const [a, b] = [Number(numbers[1]), Number(numbers[2])];
+    return a > 12 ? withYear(numbers[3], b, a) : withYear(numbers[3], a, b);
+  }
+
+  const monthFirst = /^([a-z]{3,9})\.?\s+(\d{1,2})(?:\s+(\d{4}|\d{2}))?$/.exec(s);
+  const dayFirst = /^(\d{1,2})\s+([a-z]{3,9})\.?(?:\s+(\d{4}|\d{2}))?$/.exec(s);
+  const words = monthFirst
+    ? [monthFirst[1], monthFirst[2], monthFirst[3]]
+    : dayFirst
+      ? [dayFirst[2], dayFirst[1], dayFirst[3]]
+      : null;
+  if (words) {
+    const month = MONTHS.indexOf((words[0] ?? "").slice(0, 3)) + 1;
+    return month ? withYear(words[2], month, Number(words[1])) : null;
+  }
+
+  return /^\d{1,2}$/.test(s) ? make(thisYear, thisMonth, Number(s)) : null;
+}

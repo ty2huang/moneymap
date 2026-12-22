@@ -1,0 +1,189 @@
+import { Link, Outlet } from "@tanstack/react-router";
+import { type KeyboardEvent, useState } from "react";
+import { Icon, type IconName } from "../ui/Icon";
+import { Menu } from "../ui/Menu";
+import { toast } from "../ui/toast";
+import { Avatar } from "./Avatar";
+import { Brand } from "./Brand";
+import { useHousehold, useHouseholdState } from "./household";
+
+interface NavItem {
+  label: string;
+  icon: IconName;
+  to?: "/transactions";
+}
+
+const NAV: { label?: string; items: NavItem[] }[] = [
+  { items: [{ label: "Overview", icon: "grid" }] },
+  {
+    label: "Activity",
+    items: [
+      { label: "Transactions", icon: "list", to: "/transactions" },
+      { label: "Transfers", icon: "transfer" },
+      { label: "Investments", icon: "trending" },
+    ],
+  },
+  {
+    label: "Balances",
+    items: [
+      { label: "Accounts", icon: "wallet" },
+      { label: "Holdings", icon: "briefcase" },
+      { label: "Assets", icon: "home" },
+      { label: "Contribution limits", icon: "gauge" },
+    ],
+  },
+  {
+    label: "Reports",
+    items: [
+      { label: "Income & expenses", icon: "bars" },
+      { label: "Net worth", icon: "lineChart" },
+    ],
+  },
+  {
+    label: "Setup",
+    items: [
+      { label: "Categories", icon: "tag" },
+      { label: "Household", icon: "users" },
+      { label: "Preferences", icon: "sliders" },
+    ],
+  },
+];
+
+const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
+
+export function Shell({ onSwitchPerson }: { onSwitchPerson: (userId: string) => void }) {
+  const { me, people } = useHousehold();
+  const [isNavOpen, setIsNavOpen] = useState(false);
+  const [userMenu, setUserMenu] = useState<Element | null>(null);
+
+  const closeNav = () => setIsNavOpen(false);
+  const closeOnEscape = (e: KeyboardEvent) => {
+    if (e.key === "Escape") closeNav();
+  };
+
+  const itemOf = ({ label, icon, to }: NavItem) => (
+    <li key={label}>
+      {to ? (
+        <Link
+          to={to}
+          className="nav-item"
+          activeProps={{ className: "is-active" }}
+          onClick={closeNav}
+          onKeyDown={closeOnEscape}
+        >
+          <Icon name={icon} />
+          <span>{label}</span>
+        </Link>
+      ) : (
+        <button
+          type="button"
+          className="nav-item is-soon"
+          onClick={() => toast(`${label} isn’t built yet.`, "info")}
+          onKeyDown={closeOnEscape}
+        >
+          <Icon name={icon} />
+          <span>{label}</span>
+          <span className="soon-tag">Soon</span>
+        </button>
+      )}
+    </li>
+  );
+
+  return (
+    <div className={`shell ${isNavOpen ? "nav-open" : ""}`}>
+      <aside className="sidebar" aria-label="Main navigation">
+        <div className="sidebar-top">
+          <Brand />
+        </div>
+        <nav className="nav">
+          {NAV.map(({ label, items }) => (
+            <div key={label ?? ""} className="nav-section">
+              {label && (
+                <div className="nav-heading" aria-hidden="true">
+                  {label}
+                </div>
+              )}
+              <ul aria-label={label}>{items.map(itemOf)}</ul>
+            </div>
+          ))}
+        </nav>
+        <div className="sidebar-bottom">
+          <Connection />
+          <button
+            type="button"
+            className="user-btn"
+            aria-haspopup="menu"
+            onClick={(e) => setUserMenu(e.currentTarget)}
+            onKeyDown={closeOnEscape}
+          >
+            <Avatar person={me} />
+            <span className="user-meta">
+              <span className="user-name">{me.name}</span>
+              <span className="user-email">{ROLES[me.role]}</span>
+            </span>
+            <Icon name="selector" size={16} />
+          </button>
+        </div>
+      </aside>
+      <button
+        type="button"
+        className="scrim"
+        tabIndex={-1}
+        aria-label="Close navigation"
+        onClick={closeNav}
+      />
+      <div className="main-wrap">
+        <header className="topbar">
+          <button
+            type="button"
+            className="icon-btn nav-toggle"
+            aria-label="Open navigation"
+            aria-expanded={isNavOpen}
+            onClick={() => setIsNavOpen(true)}
+            onKeyDown={closeOnEscape}
+          >
+            <Icon name="menu" />
+          </button>
+          <Brand />
+        </header>
+        <main className="main" id="main">
+          <Outlet />
+        </main>
+      </div>
+      {userMenu && (
+        <Menu
+          label="Who’s using MoneyMap"
+          header="Use MoneyMap as"
+          anchor={userMenu}
+          placement="top start"
+          onClose={() => setUserMenu(null)}
+          entries={people.map((p) => ({
+            label: p.name,
+            meta: ROLES[p.role],
+            isActive: p.userId === me.userId,
+            onAction: () => onSwitchPerson(p.userId),
+          }))}
+        />
+      )}
+    </div>
+  );
+}
+
+function Connection() {
+  const isDown = useHouseholdState((s) => s.outage !== "none");
+  const unsaved = useHouseholdState((s) => s.unsaved);
+
+  if (!isDown) {
+    return (
+      <div className="conn" role="status">
+        {unsaved ? "Saving…" : "Connected"}
+      </div>
+    );
+  }
+  const changes = `${unsaved} change${unsaved === 1 ? "" : "s"}`;
+  return (
+    <div className="conn is-waiting" role="status">
+      {unsaved ? `Reconnecting. ${changes} not saved yet` : "Reconnecting…"}
+    </div>
+  );
+}

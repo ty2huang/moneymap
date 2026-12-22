@@ -8,6 +8,7 @@ export default defineConfig({
   server: {
     proxy: {
       "/healthz": homeServer,
+      "/api": homeServer,
       "/ws": { target: homeServer, ws: true },
     },
   },

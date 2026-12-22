@@ -1,0 +1,48 @@
+import { describe, expect, test } from "vitest";
+import { parseDate } from "./dates";
+import { money, parseMoney } from "./money";
+import { uuidv7 } from "./uuid";
+
+describe("parseDate", () => {
+  test.each([
+    ["2026-12-05", "2026-12-05"],
+    ["Dec 5", "2026-12-05"],
+    ["5 Dec 2025", "2025-12-05"],
+    ["12/5", "2026-12-05"],
+    ["31/1/26", "2026-01-31"],
+    ["5", "2026-12-05"],
+    ["yesterday", "2026-12-21"],
+    ["Feb 30", null],
+    ["soon", null],
+  ])("%s", (text, date) => expect(parseDate(text, "2026-12-22")).toBe(date));
+
+  test("a date far ahead without a year means last year", () => {
+    expect(parseDate("Dec 28", "2026-01-03")).toBe("2025-12-28");
+  });
+});
+
+describe("money", () => {
+  test.each([
+    ["$1,234.50", 123450, false],
+    ["-45", -4500, true],
+    ["(45)", -4500, true],
+    ["+1.005", 101, true],
+    ["0.1", 10, false],
+  ])("reads %s", (text, cents, signed) => expect(parseMoney(text)).toEqual({ cents, signed }));
+
+  test.each(["", "abc", "1.2.3", "--5"])("doesn’t read “%s”", (text) =>
+    expect(parseMoney(text)).toBeNull(),
+  );
+
+  test("shows cents with a sign", () => {
+    expect(money(-123450, "CAD")).toBe("−$1,234.50");
+    expect(money(500, "CAD", { signed: true })).toBe("+$5.00");
+  });
+});
+
+test("ids are UUIDs that sort in the order they were made", () => {
+  const ids = Array.from({ length: 200 }, () => uuidv7());
+  expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  expect([...ids].sort()).toEqual(ids);
+  expect(new Set(ids).size).toBe(200);
+});

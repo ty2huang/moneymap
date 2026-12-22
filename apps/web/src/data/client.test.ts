@@ -1,0 +1,288 @@
+import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+import * as pb from "@moneymap/contract/home";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { HouseholdClient } from "./client";
+import type { Transaction } from "./model";
+
+class FakeServer {
+  rows = new Map<string, pb.Record>();
+  log: pb.ChangeSet[] = [];
+  answers = new Map<string, pb.CommitResponse>();
+  sockets = new Set<FakeSocket>();
+  isUp = true;
+  isLosingAnswers = false;
+  isForgetful = false;
+
+  broadcast(set: pb.ChangeSet, except?: FakeSocket) {
+    for (const socket of this.sockets) {
+      if (socket !== except) socket.receive(0, { case: "changeSet", value: set });
+    }
+  }
+
+  commit(userId: string, { commitId, changes }: pb.CommitRequest, from: FakeSocket) {
+    const known = this.answers.get(commitId);
+    if (known) return known;
+    const saved: pb.RecordChange[] = [];
+    const results = changes.map(({ operation, record, fields, expected }) => {
+      const refuse = (code: pb.Error_Code) =>
+        create(pb.ChangeResultSchema, { errors: [create(pb.ErrorSchema, { code })] });
+      if (!record) return refuse(pb.Error_Code.INVALID);
+      const now = this.rows.get(record.id);
+      if (operation !== pb.Operation.CREATE && !now) return refuse(pb.Error_Code.NOT_FOUND);
+      const has = now?.kind.case === "transaction" ? now.kind.value : undefined;
+      const given = record.kind.case === "transaction" ? record.kind.value : undefined;
+      const hoped = expected?.kind.case === "transaction" ? expected.kind.value : undefined;
+      let next = record;
+      if (operation === pb.Operation.UPDATE && has && given) {
+        const patch: Partial<pb.Transaction> = {};
+        for (const path of fields?.paths ?? []) {
+          const field = path === "amount_cents" ? "amountCents" : "payee";
+          if (hoped && hoped[field] !== has[field]) return refuse(pb.Error_Code.CHANGED_SINCE);
+          Object.assign(patch, { [field]: given[field] });
+        }
+        const value = create(pb.TransactionSchema, { ...has, ...patch });
+        next = create(pb.RecordSchema, { id: record.id, kind: { case: "transaction", value } });
+      }
+      if (operation === pb.Operation.DELETE) this.rows.delete(record.id);
+      else this.rows.set(record.id, next);
+      const after = operation === pb.Operation.DELETE ? now : next;
+      saved.push(create(pb.RecordChangeSchema, { operation, ...(after && { record: after }) }));
+      return create(pb.ChangeResultSchema, { saved: true });
+    });
+    const response = create(pb.CommitResponseSchema, { results });
+    if (saved.length) {
+      const seq = BigInt(this.log.length + 1);
+      const set = create(pb.ChangeSetSchema, { seq, commitId, userId, changes: saved });
+      this.log.push(set);
+      response.changeSet = set;
+      this.broadcast(set, from);
+    }
+    this.answers.set(commitId, response);
+    return response;
+  }
+}
+
+class FakeSocket {
+  binaryType = "";
+  onopen: (() => void) | null = null;
+  onmessage: ((e: { data: ArrayBuffer }) => void) | null = null;
+  onclose: (() => void) | null = null;
+  #userId = "";
+
+  constructor(readonly server: FakeServer) {
+    queueMicrotask(() => {
+      if (!server.isUp) return this.onclose?.();
+      server.sockets.add(this);
+      this.onopen?.();
+    });
+  }
+  receive(requestId: number, message: pb.ServerMessage["message"]) {
+    const sent = create(pb.ServerMessageSchema, { requestId, message });
+    const bytes = toBinary(pb.ServerMessageSchema, sent);
+    this.onmessage?.({ data: new Uint8Array(bytes).buffer });
+  }
+  send(bytes: Uint8Array) {
+    const { requestId, message } = fromBinary(pb.ClientMessageSchema, bytes);
+    queueMicrotask(() => {
+      if (!this.server.sockets.has(this)) return;
+      if (message.case === "hello") {
+        this.#userId = message.value.accessToken;
+        const value = create(pb.WelcomeSchema, { role: pb.Role.EDITOR, epoch: "one" });
+        this.receive(requestId, { case: "welcome", value });
+      } else if (message.case === "load") {
+        const { log, rows } = this.server;
+        const since = Number(message.value.sinceSeq);
+        const isFull = !since || this.server.isForgetful;
+        const value = create(pb.LoadPageSchema, {
+          replacesAll: isFull,
+          records: isFull ? [...rows.values()] : [],
+          changeSets: isFull ? [] : log.slice(since),
+          done: true,
+          seq: BigInt(log.length),
+        });
+        this.receive(requestId, { case: "loadPage", value });
+      } else if (message.case === "commit") {
+        const value = this.server.commit(this.#userId, message.value, this);
+        if (!this.server.isLosingAnswers) this.receive(requestId, { case: "commit", value });
+      }
+    });
+  }
+  close() {
+    this.server.sockets.delete(this);
+  }
+  drop() {
+    this.close();
+    this.onclose?.();
+  }
+}
+
+let server: FakeServer;
+const clients: HouseholdClient[] = [];
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  server = new FakeServer();
+});
+afterEach(() => {
+  for (const client of clients.splice(0)) client.stop();
+  vi.useRealTimers();
+});
+
+const settle = () => vi.advanceTimersByTimeAsync(20);
+
+async function join(userId: string) {
+  const client = new HouseholdClient({
+    url: "ws://test/ws",
+    getToken: () => userId,
+    appVersion: "test",
+    openSocket: () => new FakeSocket(server) as unknown as WebSocket,
+  });
+  clients.push(client);
+  client.start();
+  await settle();
+  return client;
+}
+
+const ID = "019a0000-0000-7000-8000-000000000001";
+const coffee: Transaction = {
+  id: ID,
+  date: "2026-12-01",
+  type: "expense",
+  accountId: "a",
+  amount: 500,
+  payee: "Coffee",
+  categoryId: null,
+  description: "",
+  reimbursable: 0,
+};
+const add = (client: HouseholdClient) =>
+  client.save([{ op: "create", kind: "transaction", id: ID, record: coffee }]);
+const change = (client: HouseholdClient, patch: Partial<Transaction>) =>
+  client.save([{ op: "update", kind: "transaction", id: ID, patch }]);
+const rowOf = (client: HouseholdClient) => client.store.getState().records.transaction.get(ID);
+
+test("an edit shows at once, and then for everyone", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  const saving = add(jordan);
+  expect(rowOf(jordan)).toEqual(coffee);
+  expect(jordan.store.getState().unsaved).toBe(1);
+  expect(rowOf(sam)).toBeUndefined();
+  await settle();
+  expect(await saving).toEqual({ saved: true, refused: [] });
+  expect(rowOf(sam)).toEqual(coffee);
+  expect(jordan.store.getState().unsaved).toBe(0);
+});
+
+test("undo takes back only your own edits", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  void add(jordan);
+  await settle();
+  void change(jordan, { payee: "Coffee bar", amount: 700 });
+  await settle();
+  void change(sam, { payee: "Sam’s" });
+  await settle();
+
+  const undoing = jordan.undo();
+  await settle();
+  expect(await undoing).toEqual({ done: true, left: [{ what: "cell", by: "sam" }] });
+  expect(rowOf(sam)).toMatchObject({ payee: "Sam’s", amount: 500 });
+
+  const again = jordan.undo();
+  await settle();
+  expect(await again).toMatchObject({ done: false, left: [{ what: "row", by: "sam" }] });
+  expect(rowOf(sam)).toBeDefined();
+  expect(jordan.store.getState().canUndo).toBe(false);
+});
+
+test("redo puts it back, until there’s a new edit", async () => {
+  const jordan = await join("jordan");
+  void add(jordan);
+  await settle();
+  void change(jordan, { amount: 700 });
+  await settle();
+  void jordan.undo();
+  await settle();
+  expect(rowOf(jordan)?.amount).toBe(500);
+  void jordan.redo();
+  await settle();
+  expect(rowOf(jordan)?.amount).toBe(700);
+  void jordan.undo();
+  await settle();
+  void change(jordan, { payee: "Tea" });
+  await settle();
+  expect(jordan.store.getState().canRedo).toBe(false);
+});
+
+test("edits made while it’s offline are saved once it’s back", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  void add(jordan);
+  await settle();
+  server.isUp = false;
+  for (const socket of [...server.sockets]) socket.drop();
+  void change(jordan, { payee: "Offline" });
+  await settle();
+  expect(jordan.store.getState()).toMatchObject({ status: "connecting", unsaved: 1 });
+  expect(rowOf(jordan)?.payee).toBe("Offline");
+  server.isUp = true;
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(jordan.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
+  expect(rowOf(sam)?.payee).toBe("Offline");
+});
+
+test("an edit whose answer got lost isn’t saved twice", async () => {
+  const jordan = await join("jordan");
+  server.isLosingAnswers = true;
+  const saving = add(jordan);
+  await settle();
+  for (const socket of [...server.sockets]) socket.drop();
+  server.isLosingAnswers = false;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await saving).toEqual({ saved: true, refused: [] });
+  expect(server.log).toHaveLength(1);
+  expect(rowOf(jordan)).toEqual(coffee);
+});
+
+test("a refused edit goes back to how it was", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  void add(jordan);
+  await settle();
+  const deleting = sam.save([{ op: "delete", kind: "transaction", id: ID }]);
+  const saving = change(jordan, { payee: "Too late" });
+  await settle();
+  await deleting;
+  const { saved, refused } = await saving;
+  expect(saved).toBe(false);
+  expect(refused[0]?.errors[0]?.code).toBe(pb.Error_Code.NOT_FOUND);
+  expect(rowOf(jordan)).toBeUndefined();
+});
+
+test("a missed update is fetched", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  const [, socket] = [...server.sockets];
+  const receive = socket?.receive.bind(socket);
+  if (!socket || !receive) throw new Error("Sam isn't connected");
+  void add(jordan);
+  socket.receive = () => {};
+  await settle();
+  socket.receive = receive;
+  void change(jordan, { amount: 900 });
+  await settle();
+  expect(rowOf(sam)?.amount).toBe(900);
+});
+
+test("a saved edit settles when everything is loaded again instead of the changes since", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  await add(jordan);
+  const [, socket] = [...server.sockets];
+  const receive = socket?.receive.bind(socket);
+  if (!socket || !receive) throw new Error("Sam isn't connected");
+  socket.receive = () => {};
+  await change(jordan, { amount: 900 });
+  socket.receive = receive;
+  server.isForgetful = true;
+  const saving = change(sam, { payee: "Tea" });
+  await settle();
+  expect(sam.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
+  expect(await saving).toEqual({ saved: true, refused: [] });
+  expect(rowOf(sam)).toMatchObject({ payee: "Tea", amount: 900 });
+});
