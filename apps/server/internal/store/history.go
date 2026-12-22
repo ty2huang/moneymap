@@ -1,0 +1,183 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"reflect"
+	"slices"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+const (
+	typeTransaction   = "transaction"
+	typeReimbursement = "reimbursement"
+)
+
+type fields map[string]any
+
+func fieldsOf(row any) (fields, error) {
+	data, err := json.Marshal(row)
+	if err != nil {
+		return nil, err
+	}
+	return parseFields(data)
+}
+
+func parseFields(data []byte) (fields, error) {
+	var f fields
+	return f, json.Unmarshal(data, &f)
+}
+
+func difference(before, after fields) (was, is fields) {
+	was, is = fields{}, fields{}
+	for name, value := range after {
+		if name != "version" && !reflect.DeepEqual(before[name], value) {
+			was[name], is[name] = before[name], value
+		}
+	}
+	return was, is
+}
+
+func (f fields) record(recordType string) (*homev1.Record, error) {
+	data, err := json.Marshal(f)
+	if err != nil {
+		return nil, err
+	}
+	switch recordType {
+	case typeTransaction:
+		var row db.Transaction
+		if err := json.Unmarshal(data, &row); err != nil {
+			return nil, err
+		}
+		return transactionRecord(row), nil
+	case typeReimbursement:
+		var row db.Reimbursement
+		if err := json.Unmarshal(data, &row); err != nil {
+			return nil, err
+		}
+		return reimbursementRecord(row), nil
+	}
+	return nil, fmt.Errorf("unknown record type %q in the history", recordType)
+}
+
+func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.ChangeSet, error) {
+	rows, err := q.ListChangeSetsSince(ctx, seq)
+	if err != nil {
+		return nil, err
+	}
+	changes, err := q.ListChangesSinceNewestFirst(ctx, seq)
+	if err != nil {
+		return nil, err
+	}
+	return rebuild(ctx, q, rows, changes)
+}
+
+func changeSetOfCommit(ctx context.Context, q *db.Queries, commitID string) (*homev1.ChangeSet, error) {
+	row, err := q.GetChangeSetOfCommit(ctx, commitID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	changes, err := q.ListLaterChangesToSameRecords(ctx, row.Seq)
+	if err != nil {
+		return nil, err
+	}
+	sets, err := rebuild(ctx, q, []db.ListChangeSetsSinceRow{db.ListChangeSetsSinceRow(row)}, changes)
+	if err != nil {
+		return nil, err
+	}
+	return sets[0], nil
+}
+
+// rebuild must return exactly what was sent live. The history only has the fields that changed, so it starts from the
+// records as they are now and takes changes back. So changes must be newest first, and include every later change to the
+// same records, even those from sets that aren't wanted.
+func rebuild(ctx context.Context, q *db.Queries, rows []db.ListChangeSetsSinceRow, changes []db.Change) ([]*homev1.ChangeSet, error) {
+	sets := make([]*homev1.ChangeSet, len(rows))
+	bySeq := make(map[int64]*homev1.ChangeSet, len(rows))
+	for i, row := range rows {
+		savedAt, err := time.Parse(time.RFC3339Nano, row.SavedAt)
+		if err != nil {
+			return nil, err
+		}
+		sets[i] = &homev1.ChangeSet{
+			Seq: uint64(row.Seq), CommitId: row.CommitID, UserId: row.UserID, SavedAt: timestamppb.New(savedAt),
+		}
+		bySeq[row.Seq] = sets[i]
+	}
+
+	type key struct{ recordType, id string }
+	states := map[key]fields{}
+	for _, change := range changes {
+		k := key{change.RecordType, change.RecordID}
+		var before fields
+		var err error
+		if change.Before != nil {
+			if before, err = parseFields([]byte(*change.Before)); err != nil {
+				return nil, err
+			}
+		}
+
+		state := states[k]
+		switch change.Operation {
+		case "delete":
+			state = before
+		default:
+			if state == nil {
+				if state, err = currentFields(ctx, q, change.RecordType, change.RecordID); err != nil {
+					return nil, err
+				}
+			}
+			state["version"] = change.Seq
+		}
+		if set := bySeq[change.Seq]; set != nil {
+			record, err := state.record(change.RecordType)
+			if err != nil {
+				return nil, err
+			}
+			set.Changes = append(set.Changes, &homev1.RecordChange{Operation: operations[change.Operation], Record: record})
+		}
+
+		switch change.Operation {
+		case "create":
+			state = nil
+		case "update":
+			for name, value := range before {
+				state[name] = value
+			}
+		}
+		states[k] = state
+	}
+	for _, set := range sets {
+		slices.Reverse(set.Changes)
+	}
+	return sets, nil
+}
+
+func currentFields(ctx context.Context, q *db.Queries, recordType, id string) (fields, error) {
+	switch recordType {
+	case typeTransaction:
+		row, err := q.GetTransaction(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return fieldsOf(row)
+	case typeReimbursement:
+		row, err := q.GetReimbursement(ctx, id)
+		if err != nil {
+			return nil, err
+		}
+		return fieldsOf(row)
+	}
+	return nil, errors.New("unknown record type " + recordType)
+}

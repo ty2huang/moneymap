@@ -1,0 +1,290 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+const (
+	MaxChanges = 20_000
+	// Limits what an edit sends to every app, because a small request can change many large records.
+	MaxChangeSetBytes = 16 << 20
+)
+
+var ErrBadCommit = errors.New("bad commit")
+
+const activityWindow = time.Hour
+
+const timeLayout = "2006-01-02T15:04:05.000Z"
+
+func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
+	if err := s.check(m); err != nil {
+		return nil, err
+	}
+	if !m.CanEdit() {
+		return nil, ErrReadOnly
+	}
+	if !isID(req.GetCommitId()) {
+		return nil, fmt.Errorf("%w: commit_id isn't a UUID", ErrBadCommit)
+	}
+	if len(req.GetChanges()) > MaxChanges {
+		return nil, fmt.Errorf("%w: more than %d changes", ErrBadCommit, MaxChanges)
+	}
+
+	var response *homev1.CommitResponse
+	err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
+		response, err = s.commit(ctx, tx, m, req)
+		return err
+	})
+	if err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
+	q := db.New(tx)
+	if answered, err := earlierAnswer(ctx, q, m, req.GetCommitId()); answered != nil || err != nil {
+		return answered, err
+	}
+	household, err := q.GetHousehold(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if _, err := tx.ExecContext(ctx, "SAVEPOINT changes"); err != nil {
+		return nil, err
+	}
+	e := &edit{q: q, seq: household.LastSeq + 1}
+	response := &homev1.CommitResponse{}
+	failed := false
+	for _, change := range req.GetChanges() {
+		problems, err := e.apply(ctx, change)
+		if err != nil {
+			return nil, err
+		}
+		if e.size > MaxChangeSetBytes {
+			return nil, fmt.Errorf("%w: more than %d bytes of changed records", ErrBadCommit, MaxChangeSetBytes)
+		}
+		failed = failed || len(problems) > 0
+		response.Results = append(response.Results, &homev1.ChangeResult{Saved: len(problems) == 0, Errors: problems})
+	}
+	if failed && req.GetAllOrNothing() {
+		if _, err := tx.ExecContext(ctx, "ROLLBACK TO changes"); err != nil {
+			return nil, err
+		}
+		e = &edit{q: q}
+		for _, result := range response.Results {
+			result.Saved = false
+		}
+	}
+
+	// The change set is left out because the history can rebuild it.
+	answer, err := proto.Marshal(response)
+	if err != nil {
+		return nil, err
+	}
+	if err := q.InsertCommit(ctx, db.InsertCommitParams{CommitID: req.GetCommitId(), UserID: m.UserID, Results: answer}); err != nil {
+		return nil, err
+	}
+	if len(e.changes) > 0 {
+		if response.ChangeSet, err = s.recordHistory(ctx, e, m, req.GetCommitId()); err != nil {
+			return nil, err
+		}
+	}
+	return response, nil
+}
+
+func earlierAnswer(ctx context.Context, q *db.Queries, m member.Member, commitID string) (*homev1.CommitResponse, error) {
+	earlier, err := q.GetCommit(ctx, commitID)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if earlier.UserID != m.UserID {
+		return nil, fmt.Errorf("%w: commit_id was used by someone else", ErrBadCommit)
+	}
+	response := &homev1.CommitResponse{}
+	if err := proto.Unmarshal(earlier.Results, response); err != nil {
+		return nil, err
+	}
+	if response.ChangeSet, err = changeSetOfCommit(ctx, q, commitID); err != nil {
+		return nil, err
+	}
+	return response, nil
+}
+
+func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, commitID string) (*homev1.ChangeSet, error) {
+	now := s.now().UTC().Truncate(time.Millisecond)
+	if err := e.q.InsertChangeSet(ctx, db.InsertChangeSetParams{Seq: e.seq, CommitID: commitID, SavedAt: now.Format(timeLayout)}); err != nil {
+		return nil, err
+	}
+	for _, row := range e.history {
+		if err := e.q.InsertChange(ctx, row); err != nil {
+			return nil, err
+		}
+	}
+	if err := e.q.SetLastSeq(ctx, e.seq); err != nil {
+		return nil, err
+	}
+	for _, did := range []struct {
+		action string
+		count  int64
+	}{{"added", e.added}, {"deleted", e.deleted}} {
+		if err := logActivity(ctx, e.q, now, m.UserID, did.action, did.count); err != nil {
+			return nil, err
+		}
+	}
+	return &homev1.ChangeSet{
+		Seq: uint64(e.seq), CommitId: commitID, UserId: m.UserID, SavedAt: timestamppb.New(now), Changes: e.changes,
+	}, nil
+}
+
+func logActivity(ctx context.Context, q *db.Queries, now time.Time, userID, action string, count int64) error {
+	if count == 0 {
+		return nil
+	}
+	last, err := q.GetLatestActivity(ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if err == nil && last.UserID == userID && last.Action == action && last.RecordType == typeTransaction {
+		if at, err := time.Parse(time.RFC3339Nano, last.LastAt); err == nil && now.Sub(at) < activityWindow {
+			return q.AddToActivity(ctx, db.AddToActivityParams{More: count, LastAt: now.Format(timeLayout), ID: last.ID})
+		}
+	}
+	return q.InsertActivity(ctx, db.InsertActivityParams{
+		UserID: userID, LastAt: now.Format(timeLayout), Action: action, RecordType: typeTransaction, RecordCount: count,
+	})
+}
+
+type edit struct {
+	q       *db.Queries
+	seq     int64
+	changes []*homev1.RecordChange
+	history []db.InsertChangeParams
+	size    int // bytes of changes
+
+	added, deleted int64
+}
+
+func (e *edit) apply(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {
+	if !isID(change.GetRecord().GetId()) {
+		return problem(homev1.Error_CODE_INVALID, "id"), nil
+	}
+	switch change.GetRecord().GetKind().(type) {
+	case *homev1.Record_Transaction:
+		return e.applyTransaction(ctx, change)
+	case *homev1.Record_Reimbursement:
+		return e.applyReimbursement(ctx, change)
+	}
+	return problem(homev1.Error_CODE_INVALID, "record"), nil
+}
+
+func (e *edit) remember(recordType, operation string, record *homev1.Record, before, after any) error {
+	row := db.InsertChangeParams{
+		Seq: e.seq, Position: int64(len(e.history)), RecordType: recordType, RecordID: record.GetId(), Operation: operation,
+	}
+	var was, is fields
+	var err error
+	if before != nil {
+		if was, err = fieldsOf(before); err != nil {
+			return err
+		}
+	}
+	if after != nil {
+		if is, err = fieldsOf(after); err != nil {
+			return err
+		}
+	}
+	if before != nil && after != nil {
+		was, is = difference(was, is)
+	}
+	if row.Before, err = jsonText(was); err != nil {
+		return err
+	}
+	if row.After, err = jsonText(is); err != nil {
+		return err
+	}
+	e.history = append(e.history, row)
+	change := &homev1.RecordChange{Operation: operations[operation], Record: record}
+	e.changes = append(e.changes, change)
+	e.size += proto.Size(change)
+	return nil
+}
+
+func jsonText(f fields) (*string, error) {
+	if f == nil {
+		return nil, nil
+	}
+	data, err := json.Marshal(f)
+	text := string(data)
+	return &text, err
+}
+
+func problem(code homev1.Error_Code, field string) []*homev1.Error {
+	return []*homev1.Error{{Code: code, Field: field}}
+}
+
+func limited(code homev1.Error_Code, field string, limit int64, relatedID string) []*homev1.Error {
+	return []*homev1.Error{{Code: code, Field: field, LimitCents: &limit, RelatedId: relatedID}}
+}
+
+func isID(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed.String() == id
+}
+
+func merge(into, from proto.Message, names []string) []*homev1.Error {
+	if len(names) == 0 {
+		return problem(homev1.Error_CODE_REQUIRED, "fields")
+	}
+	target, source := into.ProtoReflect(), from.ProtoReflect()
+	for _, name := range names {
+		field := target.Descriptor().Fields().ByName(protoreflect.Name(name))
+		if field == nil {
+			return problem(homev1.Error_CODE_INVALID, name)
+		}
+		if source.Has(field) {
+			target.Set(field, source.Get(field))
+		} else {
+			target.Clear(field)
+		}
+	}
+	return nil
+}
+
+func changedSince(now, expected proto.Message, names []string) []*homev1.Error {
+	current, wanted := now.ProtoReflect(), expected.ProtoReflect()
+	all := current.Descriptor().Fields()
+	if len(names) == 0 {
+		for i := range all.Len() {
+			names = append(names, string(all.Get(i).Name()))
+		}
+	}
+	var problems []*homev1.Error
+	for _, name := range names {
+		field := all.ByName(protoreflect.Name(name))
+		if field == nil {
+			return problem(homev1.Error_CODE_INVALID, name)
+		}
+		if current.Has(field) != wanted.Has(field) || !current.Get(field).Equal(wanted.Get(field)) {
+			problems = append(problems, problem(homev1.Error_CODE_CHANGED_SINCE, name)...)
+		}
+	}
+	return problems
+}

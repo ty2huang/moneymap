@@ -1,0 +1,384 @@
+package live
+
+import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/coder/websocket"
+	"github.com/google/uuid"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+var signIn = LocalSignIn{HouseholdID: "h_test", Members: []LocalMember{
+	{UserID: "jordan", Name: "Jordan", Role: "owner"},
+	{UserID: "sam", Name: "Sam", Role: "editor"},
+	{UserID: "dev", Name: "Dev", Role: "viewer"},
+}}
+
+func startServer(t *testing.T, configure ...func(*Hub)) string {
+	t.Helper()
+	records, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "household.db"),
+		store.Household{ID: "h_test", Currency: "CAD", TimeZone: "America/Toronto"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jordan, err := signIn.Member("local:jordan")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := records.AddSample(t.Context(), jordan); err != nil {
+		t.Fatal(err)
+	}
+	hub := NewHub(records, signIn, "test")
+	for _, change := range configure {
+		change(hub)
+	}
+	server := httptest.NewServer(hub)
+	t.Cleanup(func() {
+		hub.Close()
+		server.Close()
+		_ = records.Close()
+	})
+	return server.URL
+}
+
+type app struct {
+	t       *testing.T
+	ctx     context.Context
+	conn    *websocket.Conn
+	last    uint32
+	epoch   string
+	seq     uint64
+	records map[string]*homev1.Record
+}
+
+func connect(t *testing.T, url string) *app {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	t.Cleanup(cancel)
+	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{CompressionMode: websocket.CompressionNoContextTakeover})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = conn.CloseNow() })
+	conn.SetReadLimit(maxMessage)
+	return &app{t: t, ctx: ctx, conn: conn, records: map[string]*homev1.Record{}}
+}
+
+func (a *app) send(msg *homev1.ClientMessage) uint32 {
+	a.t.Helper()
+	a.last++
+	msg.RequestId = a.last
+	data, err := proto.Marshal(msg)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	if err := a.conn.Write(a.ctx, websocket.MessageBinary, data); err != nil {
+		a.t.Fatal(err)
+	}
+	return a.last
+}
+
+func (a *app) next() *homev1.ServerMessage {
+	a.t.Helper()
+	_, data, err := a.conn.Read(a.ctx)
+	if err != nil {
+		a.t.Fatal(err)
+	}
+	msg := &homev1.ServerMessage{}
+	if err := proto.Unmarshal(data, msg); err != nil {
+		a.t.Fatal(err)
+	}
+	return msg
+}
+
+func (a *app) hello(token string) *homev1.ServerMessage {
+	a.t.Helper()
+	a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{AccessToken: token, Protocol: 1}}})
+	return a.next()
+}
+
+func (a *app) load() (everything bool) {
+	a.t.Helper()
+	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{SinceSeq: a.seq, Epoch: a.epoch}}})
+	for {
+		msg := a.next()
+		page := msg.GetLoadPage()
+		if page == nil || msg.GetRequestId() != id {
+			a.t.Fatalf("got %v, want a page", msg)
+		}
+		if page.GetReplacesAll() {
+			everything = true
+			a.records = map[string]*homev1.Record{}
+		}
+		for _, record := range page.GetRecords() {
+			a.records[record.GetId()] = record
+		}
+		for _, set := range page.GetChangeSets() {
+			a.apply(set)
+		}
+		if page.GetDone() {
+			a.seq = page.GetSeq()
+			return everything
+		}
+	}
+}
+
+func (a *app) apply(set *homev1.ChangeSet) {
+	a.t.Helper()
+	if set.GetSeq() <= a.seq {
+		return
+	}
+	if set.GetSeq() != a.seq+1 {
+		a.t.Fatalf("got change %d after %d", set.GetSeq(), a.seq)
+	}
+	for _, change := range set.GetChanges() {
+		if change.GetOperation() == homev1.Operation_OPERATION_DELETE {
+			delete(a.records, change.GetRecord().GetId())
+		} else {
+			a.records[change.GetRecord().GetId()] = change.GetRecord()
+		}
+	}
+	a.seq = set.GetSeq()
+}
+
+func (a *app) signInAndLoad(user string) *app {
+	a.t.Helper()
+	welcome := a.hello("local:" + user).GetWelcome()
+	if welcome == nil {
+		a.t.Fatalf("%s wasn't welcomed", user)
+	}
+	a.epoch = welcome.GetEpoch()
+	a.load()
+	return a
+}
+
+func (a *app) until(seq uint64) {
+	a.t.Helper()
+	for a.seq < seq {
+		msg := a.next()
+		a.apply(msg.GetCommit().GetChangeSet())
+		a.apply(msg.GetChangeSet())
+	}
+}
+
+func (a *app) anyTransaction() *homev1.Record {
+	for _, record := range a.records {
+		if record.GetTransaction() != nil {
+			return record
+		}
+	}
+	a.t.Fatal("no transactions")
+	return nil
+}
+
+func setPayee(id, payee string) *homev1.ClientMessage {
+	return &homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{
+		CommitId: uuid.NewString(),
+		Changes: []*homev1.Change{{
+			Operation: homev1.Operation_OPERATION_UPDATE,
+			Record:    &homev1.Record{Id: id, Kind: &homev1.Record_Transaction{Transaction: &homev1.Transaction{Payee: payee}}},
+			Fields:    &fieldmaskpb.FieldMask{Paths: []string{"payee"}},
+		}},
+	}}}
+}
+
+func same(t *testing.T, a, b *app) {
+	t.Helper()
+	if a.seq != b.seq || len(a.records) != len(b.records) {
+		t.Fatalf("one has %d records at %d, the other %d at %d", len(a.records), a.seq, len(b.records), b.seq)
+	}
+	for id, record := range a.records {
+		if !proto.Equal(record, b.records[id]) {
+			t.Fatalf("got %v and %v", record, b.records[id])
+		}
+	}
+}
+
+func TestAnEditReachesTheOtherApp(t *testing.T) {
+	url := startServer(t)
+	jordan, sam := connect(t, url).signInAndLoad("jordan"), connect(t, url).signInAndLoad("sam")
+	id := jordan.anyTransaction().GetId()
+
+	request := jordan.send(setPayee(id, "New payee"))
+	answer := jordan.next()
+	if answer.GetRequestId() != request || !answer.GetCommit().GetResults()[0].GetSaved() {
+		t.Fatalf("got %v", answer)
+	}
+	jordan.apply(answer.GetCommit().GetChangeSet())
+
+	update := sam.next()
+	if update.GetRequestId() != 0 || update.GetChangeSet().GetUserId() != "jordan" {
+		t.Fatalf("got %v", update)
+	}
+	sam.apply(update.GetChangeSet())
+	if got := sam.records[id].GetTransaction().GetPayee(); got != "New payee" {
+		t.Errorf("Sam sees %q", got)
+	}
+	same(t, jordan, sam)
+}
+
+func TestEveryoneEndsUpWithTheSameRecords(t *testing.T) {
+	const edits = 100
+	url := startServer(t)
+	jordan, sam := connect(t, url).signInAndLoad("jordan"), connect(t, url).signInAndLoad("sam")
+	id, start := jordan.anyTransaction().GetId(), jordan.seq
+
+	var sending sync.WaitGroup
+	for i, a := range []*app{jordan, sam} {
+		sending.Go(func() {
+			for n := range edits {
+				a.send(setPayee(id, fmt.Sprintf("%d-%d", i, n)))
+			}
+		})
+	}
+	late := connect(t, url).signInAndLoad("dev")
+	var receiving sync.WaitGroup
+	for _, a := range []*app{jordan, sam, late} {
+		receiving.Go(func() { a.until(start + 2*edits) })
+	}
+	sending.Wait()
+	receiving.Wait()
+	same(t, jordan, sam)
+	same(t, jordan, late)
+}
+
+func TestReconnectingOnlySendsWhatWasMissed(t *testing.T) {
+	url := startServer(t)
+	jordan, sam := connect(t, url).signInAndLoad("jordan"), connect(t, url).signInAndLoad("sam")
+	_ = sam.conn.CloseNow()
+	jordan.send(setPayee(jordan.anyTransaction().GetId(), "While Sam was away"))
+	jordan.until(jordan.seq + 1)
+
+	back := connect(t, url)
+	back.epoch, back.seq, back.records = sam.epoch, sam.seq, sam.records
+	back.hello("local:sam")
+	if back.load() {
+		t.Error("everything was sent again")
+	}
+	same(t, jordan, back)
+}
+
+func TestWhoIsLetIn(t *testing.T) {
+	url := startServer(t)
+	for name, test := range map[string]struct {
+		hello *homev1.Hello
+		want  homev1.Refused_Reason
+	}{
+		"unknown person": {&homev1.Hello{AccessToken: "local:nobody", Protocol: 1}, homev1.Refused_REASON_BAD_TOKEN},
+		"no token":       {&homev1.Hello{Protocol: 1}, homev1.Refused_REASON_BAD_TOKEN},
+		"old app":        {&homev1.Hello{AccessToken: "local:sam"}, homev1.Refused_REASON_APP_TOO_OLD},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a := connect(t, url)
+			a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: test.hello}})
+			if got := a.next().GetRefused(); got.GetReason() != test.want {
+				t.Errorf("got %v, want %v", got, test.want)
+			}
+		})
+	}
+
+	t.Run("no hello", func(t *testing.T) {
+		a := connect(t, url)
+		a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+		if _, _, err := a.conn.Read(a.ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+			t.Errorf("got %v", err)
+		}
+	})
+	t.Run("page on another website", func(t *testing.T) {
+		_, res, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://evil.example"}}})
+		if err == nil || res.StatusCode != http.StatusForbidden {
+			t.Errorf("got %v", err)
+		}
+	})
+	t.Run("nobody without sign-in", func(t *testing.T) {
+		if _, err := (NoSignIn{}).Member("local:jordan"); err == nil {
+			t.Error("let someone in")
+		}
+	})
+}
+
+func TestViewersSeeButDontChange(t *testing.T) {
+	a := connect(t, startServer(t)).signInAndLoad("dev")
+	a.send(setPayee(a.anyTransaction().GetId(), "Nope"))
+	if got := a.next().GetError(); got.GetCode() != homev1.Error_CODE_NOT_ALLOWED {
+		t.Errorf("got %v", got)
+	}
+}
+
+func TestRequestsThatArentBuiltYetAreAnswered(t *testing.T) {
+	a := connect(t, startServer(t)).signInAndLoad("dev")
+	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetBalances{GetBalances: &homev1.GetBalancesRequest{}}})
+	if msg := a.next(); msg.GetRequestId() != id || msg.GetError() == nil {
+		t.Errorf("got %v", msg)
+	}
+}
+
+func TestLoadingManyTransactions(t *testing.T) {
+	const count = 20_000
+	a := connect(t, startServer(t)).signInAndLoad("jordan")
+	account := a.anyTransaction().GetTransaction().GetAccountId()
+	changes := make([]*homev1.Change, count)
+	for i := range changes {
+		changes[i] = &homev1.Change{Operation: homev1.Operation_OPERATION_CREATE, Record: &homev1.Record{
+			Id: uuid.NewString(), Kind: &homev1.Record_Transaction{Transaction: &homev1.Transaction{
+				HappenedOn: "2026-01-02", Type: homev1.Flow_FLOW_EXPENSE, AccountId: account, AmountCents: proto.Int64(int64(i + 1)),
+				Payee: "Greenleaf Market",
+			}},
+		}}
+	}
+	began := time.Now()
+	a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{CommitId: uuid.NewString(), Changes: changes}}})
+	a.until(a.seq + 1)
+	saved := time.Now()
+	had := len(a.records)
+	a.next()
+	a.seq = 0
+	if !a.load() || len(a.records) != had || had < count {
+		t.Errorf("loaded %d records, had %d", len(a.records), had)
+	}
+	t.Logf("saved in %v, loaded in %v", saved.Sub(began), time.Since(saved))
+}
+
+func TestALoadBiggerThanTheQueueArrives(t *testing.T) {
+	url := startServer(t, func(h *Hub) { h.maxPage, h.maxQueued = 1<<10, 4<<10 })
+	slow, sam := connect(t, url), connect(t, url).signInAndLoad("sam")
+	slow.epoch = slow.hello("local:jordan").GetWelcome().GetEpoch()
+	load := slow.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+	first := slow.next()
+	if first.GetRequestId() != load || !first.GetLoadPage().GetReplacesAll() || first.GetLoadPage().GetDone() {
+		t.Fatalf("got %v, want the first of several pages", first)
+	}
+	sam.send(setPayee(sam.anyTransaction().GetId(), "During the load"))
+	sam.until(sam.seq + 1)
+
+	pages := 1
+	for page := first.GetLoadPage(); ; page = slow.next().GetLoadPage() {
+		if page == nil {
+			t.Fatal("something else arrived during the load")
+		}
+		for _, record := range page.GetRecords() {
+			slow.records[record.GetId()] = record
+		}
+		if page.GetDone() {
+			slow.seq = page.GetSeq()
+			break
+		}
+		pages++
+	}
+	if pages < 10 {
+		t.Errorf("got %d pages, want many", pages)
+	}
+	slow.until(sam.seq)
+	same(t, slow, sam)
+}

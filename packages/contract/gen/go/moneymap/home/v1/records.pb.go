@@ -1241,6 +1241,8 @@ func (x *Transaction) GetReimbursableCents() int64 {
 }
 
 // The expense and the deposit are in the same currency.
+// If more is linked to the expense than its reimbursable_cents, saving the link raises that to match, in the same
+// ChangeSet. Lowering or deleting a link leaves it as it is.
 type Reimbursement struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	ExpenseId     string                 `protobuf:"bytes,1,opt,name=expense_id,json=expenseId,proto3" json:"expense_id,omitempty"`

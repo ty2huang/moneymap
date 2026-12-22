@@ -589,6 +589,8 @@ export const RecordChangeSchema: GenMessage<RecordChange> = /*@__PURE__*/
 /**
  * One edit: a cell, a paste of 50 rows, a fill, a delete, or an undo of any of them.
  * Changes that break a rule are left out, and the rest are saved together, unless all_or_nothing is set.
+ * The whole commit fails with CODE_INVALID if it has more than 20,000 changes, or if the records it changes come to more
+ * than 16 MB in the ChangeSet. Split it into smaller ones.
  *
  * @generated from message moneymap.home.v1.CommitRequest
  */

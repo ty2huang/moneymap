@@ -18,3 +18,4 @@ go.work.sum
 *.sqlite
 *.sqlite-shm
 *.sqlite-wal
+/apps/server/data/
