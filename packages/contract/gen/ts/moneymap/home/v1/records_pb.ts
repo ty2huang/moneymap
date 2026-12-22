@@ -274,8 +274,6 @@ export type Category = Message<"moneymap.home.v1.Category"> & {
   type: Flow;
 
   /**
-   * Set on a subcategory.
-   *
    * @generated from field: optional string parent_id = 2;
    */
   parentId?: string | undefined;

@@ -1,5 +1,12 @@
 # Rules for working in this repository
 
 - Avoid shortcuts and tech debt. Build things optimally the first time, unless an external dependency prevents it.
-- Avoid writing code comments, unless the comment links to external documentation for why something is not done optimally.
-  - Exception: `.proto` files. Keep, and write, comments for what the names and types can't say: what a blank means, signs, units, formats, currency, rules between fields, message order and reasons. Don't write ones that restate the code.
+
+## Comments
+
+- Only write a comment if a careful reader could make a mistake without it. Good reasons are why something is done, a limit set from outside, a unit or format, or an effect somewhere else.
+- Try a clearer name, a type or a test first.
+- Don't restate the code, narrate steps, label sections or describe past changes.
+- In API definitions, include what a caller needs to know. They shouldn't have to read the server's code to use it.
+- If something isn't done optimally, say why and link to the source.
+- When code changes, fix or delete its comments in the same change.

@@ -45,8 +45,6 @@ export type ClientMessage = Message<"moneymap.home.v1.ClientMessage"> & {
    */
   message: {
     /**
-     * Always first.
-     *
      * @generated from field: moneymap.home.v1.Hello hello = 10;
      */
     value: Hello;
@@ -608,8 +606,6 @@ export type CommitRequest = Message<"moneymap.home.v1.CommitRequest"> & {
   changes: Change[];
 
   /**
-   * Save nothing unless every change can be saved.
-   *
    * @generated from field: bool all_or_nothing = 3;
    */
   allOrNothing: boolean;
@@ -758,8 +754,6 @@ export enum Error_Code {
   UNSPECIFIED = 0,
 
   /**
-   * Couldn't be read, or out of range.
-   *
    * @generated from enum value: CODE_INVALID = 1;
    */
   INVALID = 1,
@@ -792,7 +786,7 @@ export enum Error_Code {
   CHANGED_SINCE = 6,
 
   /**
-   * Built-in categories, or a field set by the server.
+   * Built-in categories, or a field that can't change.
    *
    * @generated from enum value: CODE_READ_ONLY = 7;
    */

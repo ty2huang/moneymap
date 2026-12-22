@@ -203,7 +203,6 @@ type Error_Code int32
 
 const (
 	Error_CODE_UNSPECIFIED Error_Code = 0
-	// Couldn't be read, or out of range.
 	Error_CODE_INVALID     Error_Code = 1
 	Error_CODE_REQUIRED    Error_Code = 2
 	Error_CODE_NOT_FOUND   Error_Code = 3
@@ -211,7 +210,7 @@ const (
 	// The name is already used. related_id is the other category.
 	Error_CODE_DUPLICATE_NAME Error_Code = 5
 	Error_CODE_CHANGED_SINCE  Error_Code = 6
-	// Built-in categories, or a field set by the server.
+	// Built-in categories, or a field that can't change.
 	Error_CODE_READ_ONLY Error_Code = 7
 	// The account has to be disabled first.
 	Error_CODE_ACCOUNT_ACTIVE Error_Code = 8
@@ -521,7 +520,6 @@ type isClientMessage_Message interface {
 }
 
 type ClientMessage_Hello struct {
-	// Always first.
 	Hello *Hello `protobuf:"bytes,10,opt,name=hello,proto3,oneof"`
 }
 
@@ -1482,10 +1480,9 @@ func (x *RecordChange) GetRecord() *Record {
 type CommitRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// UUID made by the app. Sending the same one again gets the same answer and saves nothing twice.
-	CommitId string    `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
-	Changes  []*Change `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
-	// Save nothing unless every change can be saved.
-	AllOrNothing  bool `protobuf:"varint,3,opt,name=all_or_nothing,json=allOrNothing,proto3" json:"all_or_nothing,omitempty"`
+	CommitId      string    `protobuf:"bytes,1,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	Changes       []*Change `protobuf:"bytes,2,rep,name=changes,proto3" json:"changes,omitempty"`
+	AllOrNothing  bool      `protobuf:"varint,3,opt,name=all_or_nothing,json=allOrNothing,proto3" json:"all_or_nothing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
