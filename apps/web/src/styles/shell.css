@@ -1,0 +1,269 @@
+/* The sidebar and top bar around every page. */
+
+.shell {
+  display: grid;
+  grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+  min-height: 100vh;
+}
+.sidebar {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 18px 12px 12px;
+  background: var(--surface);
+  border-right: 1px solid var(--border);
+}
+.sidebar-top {
+  padding: 0 8px;
+}
+
+.hh-switcher {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.hh-switcher:hover,
+.hh-switcher[aria-expanded="true"] {
+  border-color: var(--border-strong);
+  background: var(--surface);
+}
+.hh-switcher > .icon {
+  color: var(--text-3);
+}
+.hh-avatar {
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 650;
+  font-size: 13px;
+}
+.hh-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.25;
+}
+.hh-label {
+  font-size: 11px;
+  color: var(--text-3);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  font-weight: 600;
+}
+.hh-name {
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* In a short window the pages scroll, between the household and the person. */
+.nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  margin: 0 -12px;
+  padding: 0 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.nav-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.nav-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 0;
+  background: none;
+  color: var(--text-2);
+  font: inherit;
+  font-weight: 500;
+  text-decoration: none;
+  text-align: left;
+  cursor: pointer;
+}
+.nav-item .icon {
+  color: var(--text-3);
+}
+.nav-item:hover {
+  background: var(--surface-3);
+  color: var(--text);
+}
+.nav-item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+.nav-item.is-active .icon {
+  color: var(--accent);
+}
+.nav-heading {
+  margin: 0 10px 3px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+}
+.nav-item.is-soon {
+  color: var(--text-3);
+}
+.nav-item.is-soon .icon {
+  color: #a3aab4;
+}
+.soon-tag {
+  margin-left: auto;
+  font-size: 11.5px;
+}
+
+.sidebar-bottom {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.user-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px;
+  border-radius: 8px;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.user-btn:hover,
+.user-btn[aria-expanded="true"] {
+  background: var(--surface-3);
+}
+.user-btn > .icon {
+  color: var(--text-3);
+}
+.user-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  line-height: 1.3;
+}
+.user-name {
+  font-weight: 600;
+}
+.user-email {
+  font-size: 12px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.main-wrap {
+  min-width: 0;
+}
+.main {
+  width: 100%;
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 32px 40px 72px;
+}
+.topbar,
+.scrim {
+  display: none;
+}
+
+/* Whether the home server can be reached, above the person. */
+.conn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 10px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.conn::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
+}
+.conn.is-waiting::before {
+  background: #e5a22b;
+}
+
+/* ---------- Before the records are loaded ---------- */
+
+.notice {
+  max-width: 560px;
+  padding: 36px 32px;
+}
+.notice h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.notice p {
+  margin: 0 0 16px;
+  color: var(--text-2);
+}
+.notice .btn {
+  margin-top: 4px;
+}
+.loading {
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--text-3);
+}
+
+.outside {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 20px;
+  padding: 12vh 18px 40px;
+}
+.outside .notice {
+  width: 100%;
+  max-width: 440px;
+}
+.outside ol {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--text-2);
+}
+.outside li + li {
+  margin-top: 6px;
+}
+.outside .people {
+  list-style: none;
+  padding: 0;
+}
+.outside .people li + li {
+  margin-top: 2px;
+}

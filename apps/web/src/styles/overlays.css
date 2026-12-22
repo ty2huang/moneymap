@@ -1,0 +1,392 @@
+/* What opens over a page: dialogs, menus, the calendar, toasts and tooltips. */
+
+/* ---------- Modal ---------- */
+
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 8vh 16px 24px;
+  overflow-y: auto;
+  background: rgba(16, 24, 40, 0.45);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.modal-backdrop.is-open {
+  opacity: 1;
+}
+.modal {
+  width: 100%;
+  max-width: 560px;
+  background: var(--surface);
+  border-radius: 16px;
+  box-shadow: var(--shadow-lg);
+  transform: translateY(8px) scale(0.985);
+  transition: transform 0.18s;
+}
+.modal-backdrop.is-open .modal {
+  transform: none;
+}
+.modal-sm {
+  max-width: 440px;
+}
+.modal-lg {
+  max-width: 680px;
+}
+.modal-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 20px 24px 0;
+}
+.modal-header h2 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 650;
+}
+.modal-header .icon-btn {
+  margin: -4px -8px 0 0;
+}
+.modal-desc {
+  margin: 4px 0 0;
+  font-size: 13.5px;
+  color: var(--text-2);
+}
+.modal-body {
+  padding: 20px 24px 22px;
+}
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 14px 24px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 0 0 16px 16px;
+}
+.confirm-text {
+  margin: 0;
+  color: var(--text-2);
+}
+
+/* ---------- Menu, toast, tooltip ---------- */
+
+.menu {
+  position: fixed;
+  z-index: 200;
+  min-width: 200px;
+  padding: 4px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-lg);
+  animation: pop 0.12s ease-out;
+}
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.menu-item .icon {
+  color: var(--text-3);
+}
+.menu-item:hover,
+.menu-item:focus-visible {
+  background: var(--surface-3);
+  outline: none;
+}
+.menu-item.is-danger,
+.menu-item.is-danger .icon {
+  color: var(--danger);
+}
+.menu-item.is-danger:hover {
+  background: var(--danger-soft);
+}
+.menu-item:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+.menu-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.menu-meta {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.menu-item .menu-check {
+  color: var(--accent);
+}
+.menu-divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border);
+}
+.menu-header {
+  padding: 8px 10px 6px;
+  font-size: 12px;
+  color: var(--text-3);
+  line-height: 1.45;
+}
+.menu-header strong {
+  color: var(--text);
+  font-size: 13px;
+}
+
+/* ---------- Calendar: a menu too ---------- */
+
+.date-pop {
+  width: 280px;
+  padding: 10px;
+}
+.cal-head {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin-bottom: 4px;
+}
+.cal-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-right: auto;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.cal-title:enabled:hover {
+  background: var(--surface-3);
+}
+.cal-title:disabled {
+  cursor: default;
+}
+.cal-title .icon {
+  color: var(--text-3);
+}
+.cal-head .icon-btn:disabled {
+  opacity: 0.35;
+}
+/* As tall in every view, so nothing jumps. */
+.cal-grid {
+  display: grid;
+  gap: 2px;
+  height: 238px;
+}
+.cal-grid.is-days {
+  grid-template: 26px repeat(6, 1fr) / repeat(7, 1fr);
+}
+.cal-grid:is(.is-months, .is-years) {
+  grid-template: repeat(4, 1fr) / repeat(3, 1fr);
+  gap: 6px;
+}
+.cal-weekday {
+  display: grid;
+  place-items: center;
+  color: var(--text-3);
+  font-size: 12px;
+  text-decoration: none;
+}
+.cal-cell {
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.cal-cell.is-out {
+  color: #9aa2ad;
+}
+.cal-cell:hover,
+.cal-cell.is-at {
+  background: var(--surface-3);
+}
+.cal-cell.is-now {
+  color: var(--accent-ink);
+  font-weight: 650;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+.cal-cell.is-on,
+.cal-cell.is-on:hover {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  box-shadow: none;
+}
+.cal-cell.is-at,
+.cal-cell:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.cal-cell:disabled {
+  background: none;
+  color: #c3c8cf;
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.cal-foot {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+#toast-root {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 300;
+  width: max-content;
+  max-width: calc(100vw - 24px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  pointer-events: none;
+}
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  max-width: 520px;
+  padding: 10px 16px 10px 12px;
+  border-radius: 10px;
+  background: #1f2937;
+  color: #f3f4f6;
+  font-size: 13.5px;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transform: translateY(8px);
+  transition:
+    opacity 0.2s,
+    transform 0.2s;
+}
+.toast.is-in {
+  opacity: 1;
+  transform: none;
+}
+.toast strong {
+  color: #fff;
+}
+.toast-action {
+  flex: none;
+  white-space: nowrap;
+  margin: -2px -6px -2px 2px;
+  padding: 5px 8px;
+  border: 0;
+  border-radius: 6px;
+  background: none;
+  color: #fff;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  pointer-events: auto;
+}
+.toast-action:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.toast-action:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 0;
+}
+.toast-success .icon {
+  color: #6ce9a6;
+}
+.toast-error .icon {
+  color: #fda29b;
+}
+.toast-info .icon {
+  color: #93c5fd;
+}
+
+.tooltip {
+  position: fixed;
+  z-index: 400;
+  pointer-events: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: #1f2937;
+  color: #e5e7eb;
+  font-size: 12.5px;
+  line-height: 1.45;
+  box-shadow: var(--shadow-lg);
+  opacity: 0;
+  transition: opacity 0.1s;
+}
+.tooltip.is-on {
+  opacity: 1;
+}
+.tooltip.is-wide {
+  max-width: 300px;
+  padding: 10px 12px;
+}
+.tip-row {
+  display: block;
+}
+.tip-line {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 210px;
+  margin-top: 3px;
+}
+.tip-line i {
+  width: 9px;
+  height: 9px;
+  border-radius: 2px;
+  flex: none;
+}
+.tip-line i.is-line {
+  height: 3px;
+  border-radius: 2px;
+}
+.tip-line b {
+  margin-left: auto;
+  padding-left: 14px;
+  color: #fff;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+.tip-row + .tip-row {
+  margin-top: 6px;
+}
+.tooltip strong {
+  color: #fff;
+}

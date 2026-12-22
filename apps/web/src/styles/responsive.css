@@ -1,0 +1,116 @@
+/* Narrower windows. After the other styles, so these win. */
+
+@media (max-width: 960px) {
+  .shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .sidebar {
+    position: fixed;
+    left: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 90;
+    width: 280px;
+    visibility: hidden;
+    transform: translateX(-100%);
+    transition:
+      transform 0.2s ease,
+      visibility 0.2s;
+  }
+  .shell.nav-open .sidebar {
+    transform: none;
+    visibility: visible;
+    box-shadow: var(--shadow-lg);
+  }
+  .shell.nav-open .scrim {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 80;
+    padding: 0;
+    border: 0;
+    background: rgba(16, 24, 40, 0.4);
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    padding: 10px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .main {
+    padding: 24px 18px 56px;
+  }
+  .main-wrap:has(.sheet-page) {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    min-height: 560px;
+  }
+  .main:has(.sheet-page) {
+    flex: 1;
+    height: auto;
+    min-height: 0;
+    padding: 24px 18px 18px;
+  }
+}
+
+@media (max-width: 720px) {
+  /* Title and button share the first row; the description gets a full-width row below. */
+  .page-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+    margin-bottom: 20px;
+  }
+  .page-header :is(.page-heading, .page-actions) {
+    display: contents;
+  }
+  .page-header h1 {
+    grid-area: 1 / 1;
+  }
+  .page-header .page-actions .btn {
+    grid-area: 1 / 2;
+  }
+  .page-header .page-heading p {
+    grid-column: 1 / -1;
+    margin: 0;
+  }
+  .page-heading h1 {
+    font-size: 21px;
+  }
+
+  .search {
+    flex: 1 1 100%;
+  }
+  .sheet-toolbar .search {
+    flex: 1 1 0;
+  }
+  .sheet-page .sheet-toolbar {
+    flex-wrap: wrap;
+  }
+  .filter-chips {
+    order: 1;
+    flex-basis: 100%;
+  }
+  .filter-chips:empty {
+    display: none;
+  }
+  .link-tools .search {
+    flex-basis: 100%;
+  }
+  .link-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .link-main {
+    flex-wrap: wrap;
+  }
+  .link-amount {
+    margin-left: 28px;
+  }
+}

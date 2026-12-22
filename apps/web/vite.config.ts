@@ -9,6 +9,7 @@ export default defineConfig({
     // In development, MoneyMap Server runs beside Vite and is reached through it.
     proxy: {
       "/healthz": homeServer,
+      "/api": homeServer,
       "/ws": { target: homeServer, ws: true },
     },
   },
