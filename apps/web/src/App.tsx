@@ -1,24 +1,20 @@
-import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import { fetchServerStatus } from "./serverStatus";
 
 export function App() {
-  const [message, setMessage] = useState("Connecting to your home server…");
-
-  useEffect(() => {
-    const abort = new AbortController();
-    fetchServerStatus(abort.signal).then(
-      (status) => setMessage(`Connected to MoneyMap Server ${status.version}`),
-      () => {
-        if (!abort.signal.aborted) setMessage("Home server offline");
-      },
-    );
-    return () => abort.abort();
-  }, []);
+  const status = useQuery({
+    queryKey: ["serverStatus"],
+    queryFn: ({ signal }) => fetchServerStatus(signal),
+  });
 
   return (
     <main>
       <h1>MoneyMap</h1>
-      <p role="status">{message}</p>
+      <p role="status">
+        {status.isSuccess && `Connected to MoneyMap Server ${status.data.version}`}
+        {status.isPending && "Connecting to your home server…"}
+        {status.isError && "Home server offline"}
+      </p>
     </main>
   );
 }
