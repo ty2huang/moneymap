@@ -1,4 +1,4 @@
-import { parseCells } from "./clipboard";
+import { formatCells, parseCells } from "./clipboard";
 import { rangeOf, type Selected } from "./selection";
 import type { Change, Column, SheetRow } from "./types";
 
@@ -15,11 +15,8 @@ export function blockText<R extends SheetRow, P>(
 ): string {
   const { r1, r2, c1, c2 } = rangeOf(selected);
   const covered = columns.slice(c1, c2 + 1);
-  return rows
-    .slice(r1, r2 + 1)
-    .filter((row) => !row.isNew || r1 === r2)
-    .map((row) => covered.map((col) => col.text(row)).join("\t"))
-    .join("\n");
+  const copied = rows.slice(r1, r2 + 1).filter((row) => !row.isNew || r1 === r2);
+  return formatCells(copied.map((row) => covered.map((col) => col.text(row))));
 }
 
 export function pastedBlock<R extends SheetRow>(

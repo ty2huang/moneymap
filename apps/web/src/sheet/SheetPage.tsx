@@ -96,6 +96,11 @@ export function SheetPage<R extends SheetRow, P extends object>(props: Props<R, 
           >
             <Icon name="filter" size={16} /> Filter
           </button>
+          {canEdit && (
+            <div className="sheet-tools">
+              <HistoryButtons model={model} />
+            </div>
+          )}
           <FilterChips model={model} />
         </div>
         <div className="sheet-totals card">

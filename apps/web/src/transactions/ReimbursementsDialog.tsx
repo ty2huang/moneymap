@@ -5,7 +5,7 @@ import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Amount } from "./columns";
 import { REFUNDS } from "./LinkPill";
-import type { LinkOption } from "./links";
+import type { LinkChange, LinkOption } from "./links";
 import type { TransactionRow } from "./rows";
 
 interface Props {
@@ -14,14 +14,13 @@ interface Props {
   canEdit: boolean;
   accountName: (id: string) => string;
   categoryOf: (row: TransactionRow) => string | undefined;
-  onSave: (picked: ReadonlyMap<string, number>) => void;
+  onSave: (changes: LinkChange[]) => void;
   onClose: () => void;
 }
 
 export function ReimbursementsDialog(props: Props) {
   const { row, canEdit, accountName, categoryOf, onSave, onClose } = props;
-  // Kept from when it opened. The server checks again on saving, in case someone changed them
-  // meanwhile.
+  // Kept from when it opened, so that saving can tell this person's changes from other people's.
   const [options] = useState(props.options);
   const [picked, setPicked] = useState<ReadonlyMap<string, string>>(
     () => new Map(options.filter((x) => x.here).map((x) => [x.id, centsText(x.here)])),
@@ -103,7 +102,12 @@ export function ReimbursementsDialog(props: Props) {
       const what = isExpense ? "you spent" : "you received";
       return fail(last, `These add up to ${m(total)}, more than the ${m(size)} ${what}.`);
     }
-    onSave(new Map([...picked].map(([id, text]) => [id, amountOf(text)])));
+    const changes = options.map(({ id, link }) => ({
+      otherId: id,
+      before: link,
+      amount: amountOf(picked.get(id) ?? ""),
+    }));
+    onSave(changes.filter(({ before, amount }) => amount !== (before?.amount ?? 0)));
   }
 
   const rest = target - total;

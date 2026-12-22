@@ -8,7 +8,7 @@ import { Icon, iconNamed } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { Amount } from "./columns";
 import { LinkPill } from "./LinkPill";
-import { linkOptions, planLinks } from "./links";
+import { type LinkChange, linkOptions, planLinks } from "./links";
 import { ReimbursementsDialog } from "./ReimbursementsDialog";
 import type { TransactionRow } from "./rows";
 import { transactionSource } from "./source";
@@ -25,12 +25,14 @@ export function TransactionsPage() {
   );
   const { book, accountName } = context;
 
-  async function saveLinks(row: TransactionRow, picked: ReadonlyMap<string, number>) {
+  async function saveLinks(row: TransactionRow, changes: LinkChange[]) {
     setLinking(null);
     const { client } = household;
-    const edits = planLinks(row, picked, client.store.getState().records);
+    const edits = planLinks(row, changes, client.store.getState().records);
     if (!edits.length || !(await saveEdits(client, edits, { allOrNothing: true }))) return;
-    const total = [...picked.values()].reduce((sum, cents) => sum + cents, 0);
+    const total = [...client.store.getState().records.reimbursement.values()]
+      .filter((link) => link.expenseId === row.id || link.depositId === row.id)
+      .reduce((sum, link) => sum + link.amount, 0);
     toast(
       total ? (
         <>
@@ -126,7 +128,7 @@ export function TransactionsPage() {
           canEdit={canEdit}
           accountName={accountName}
           categoryOf={(row) => book.categoryOf(row.categoryId)?.id}
-          onSave={(picked) => void saveLinks(linkingRow, picked)}
+          onSave={(changes) => void saveLinks(linkingRow, changes)}
           onClose={() => setLinking(null)}
         />
       )}

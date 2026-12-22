@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { leftText } from "../app/undoText";
 import { arrange, comparerOf } from "./arrange";
-import { parseCells } from "./clipboard";
+import { formatCells, parseCells } from "./clipboard";
 import { matchesFilter } from "./filters";
 import { chooseMonths, includesMonth, startMonths } from "./months";
 
@@ -14,6 +14,14 @@ describe("pasted cells", () => {
   });
   test("a quoted cell can have quotes, tabs and line breaks in it", () => {
     expect(parseCells('"say ""hi""\tthere\nyou"\tb')).toEqual([['say "hi"\tthere you', "b"]]);
+  });
+  test("copied cells paste back as they were", () => {
+    const cells = [
+      ['"Quoted" shop', 'the 6" one', "tab\there"],
+      ["", '"', "plain"],
+    ];
+    expect(parseCells(formatCells(cells))).toEqual(cells);
+    expect(formatCells([["two\nlines", 'the 6" one']])).toBe('"two\nlines"\tthe 6" one');
   });
 });
 

@@ -11,6 +11,7 @@ class FakeServer {
   sockets = new Set<FakeSocket>();
   isUp = true;
   isLosingAnswers = false;
+  isForgetful = false;
 
   broadcast(set: pb.ChangeSet, except?: FakeSocket) {
     for (const socket of this.sockets) {
@@ -91,10 +92,11 @@ class FakeSocket {
       } else if (message.case === "load") {
         const { log, rows } = this.server;
         const since = Number(message.value.sinceSeq);
+        const isFull = !since || this.server.isForgetful;
         const value = create(pb.LoadPageSchema, {
-          replacesAll: since === 0,
-          records: since ? [] : [...rows.values()],
-          changeSets: since ? log.slice(since) : [],
+          replacesAll: isFull,
+          records: isFull ? [...rows.values()] : [],
+          changeSets: isFull ? [] : log.slice(since),
           done: true,
           seq: BigInt(log.length),
         });
@@ -266,4 +268,21 @@ test("a missed update is fetched", async () => {
   void change(jordan, { amount: 900 });
   await settle();
   expect(rowOf(sam)?.amount).toBe(900);
+});
+
+test("a saved edit settles when everything is loaded again instead of the changes since", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  await add(jordan);
+  const [, socket] = [...server.sockets];
+  const receive = socket?.receive.bind(socket);
+  if (!socket || !receive) throw new Error("Sam isn't connected");
+  socket.receive = () => {};
+  await change(jordan, { amount: 900 });
+  socket.receive = receive;
+  server.isForgetful = true;
+  const saving = change(sam, { payee: "Tea" });
+  await settle();
+  expect(sam.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
+  expect(await saving).toEqual({ saved: true, refused: [] });
+  expect(rowOf(sam)).toMatchObject({ payee: "Tea", amount: 900 });
 });

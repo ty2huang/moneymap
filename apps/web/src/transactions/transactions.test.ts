@@ -42,6 +42,7 @@ const account = (id: string, currency: "CAD" | "USD") => ({
 });
 const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
 
+const link = { id: "link", expenseId: "lunch", depositId: "pay", amount: 4000 };
 const records: Records = {
   ...noRecords(),
   account: byId([account("chequing", "CAD"), account("dollars", "USD")]),
@@ -56,7 +57,7 @@ const records: Records = {
     transaction("taxi", { amount: 3000 }),
     transaction("pay", { type: "income", amount: 8000 }),
   ]),
-  reimbursement: byId([{ id: "link", expenseId: "lunch", depositId: "pay", amount: 4000 }]),
+  reimbursement: byId([link]),
 };
 const rows = makeRowBuilder()(records.transaction, records.reimbursement, records.account);
 const row = (id: string): TransactionRow => {
@@ -171,10 +172,10 @@ describe("linking", () => {
   test("lowers first, then raises what’s expected, then links", () => {
     const edits = planLinks(
       row("pay"),
-      new Map([
-        ["lunch", 1000],
-        ["taxi", 2500],
-      ]),
+      [
+        { otherId: "taxi", before: undefined, amount: 2500 },
+        { otherId: "lunch", before: link, amount: 1000 },
+      ],
       records,
     );
     expect(edits).toMatchObject([
@@ -184,8 +185,27 @@ describe("linking", () => {
     ]);
   });
   test("unticking removes the link", () => {
-    expect(planLinks(row("lunch"), new Map(), records)).toEqual([
-      { op: "delete", kind: "reimbursement", id: "link" },
+    const changes = [{ otherId: "pay", before: link, amount: 0 }];
+    expect(planLinks(row("lunch"), changes, records)).toEqual([
+      { op: "delete", kind: "reimbursement", id: "link", expected: link },
     ]);
+  });
+  test("leaves alone the links someone else changed meanwhile", () => {
+    const changes = [{ otherId: "taxi", before: undefined, amount: 2500 }];
+    const edits = planLinks(row("pay"), changes, records);
+    expect(edits.filter((e) => e.kind === "reimbursement").map((e) => e.op)).toEqual(["create"]);
+  });
+  test("says what it expects, so the server can refuse to overwrite someone else’s change", () => {
+    const before = { ...link, amount: 3000 };
+    const lower = [{ otherId: "lunch", before, amount: 1000 }];
+    expect(planLinks(row("pay"), lower, records)).toMatchObject([
+      { op: "update", id: "link", patch: { amount: 1000 }, expected: { amount: 3000 } },
+    ]);
+    const add = [{ otherId: "lunch", before: undefined, amount: 1000 }];
+    expect(planLinks(row("pay"), add, records)).toMatchObject([
+      { op: "update", id: "link", expected: { amount: 0 } },
+    ]);
+    const unlinked = { ...records, reimbursement: new Map() };
+    expect(planLinks(row("pay"), lower, unlinked)).toMatchObject([{ op: "update", id: "link" }]);
   });
 });

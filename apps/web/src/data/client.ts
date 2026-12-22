@@ -350,6 +350,13 @@ export class HouseholdClient {
     this.#seq = Math.max(this.#seq, Number(seq));
     for (const set of loading.waiting) this.#changeSet(set);
     if (this.#loading) return;
+    // A full load has the records but not which commits they came from, so nothing else would settle
+    // the commits it covers.
+    for (const pending of this.#pending) {
+      if (!pending.answer) continue;
+      pending.landed = true;
+      this.#settle(pending);
+    }
 
     this.#attempt = 0;
     this.#store.setState({ status: "live", refusal: null, loaded: true });

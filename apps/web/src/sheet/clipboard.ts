@@ -1,3 +1,13 @@
+// The quoting that Excel and Google Sheets use for tab-separated text.
+export const formatCells = (rows: readonly (readonly string[])[]): string =>
+  rows
+    .map((cells) =>
+      cells
+        .map((text) => (/^"|[\t\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text))
+        .join("\t"),
+    )
+    .join("\n");
+
 export function parseCells(text: string): string[][] {
   const rows = [[""]];
   const add = (s: string) => {
