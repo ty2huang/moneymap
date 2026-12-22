@@ -1,0 +1,34 @@
+import { importJWK, type JWK, SignJWT } from "jose";
+import type { MemberRole } from "./api/roles";
+
+const LASTS_SECONDS = 10 * 60;
+
+// ACCESS_TOKEN_KEYS is a JSON array of private Ed25519 JWKs. The first signs. To replace it without refusing anyone, add
+// the new key second, then swap them once every server has had time to reconnect, then remove the old one.
+const readKeys = (env: Env) => JSON.parse(env.ACCESS_TOKEN_KEYS) as [JWK, ...JWK[]];
+
+export const publicKeys = (env: Env): Uint8Array[] =>
+  readKeys(env).map(({ x }) => {
+    if (!x) throw new Error("ACCESS_TOKEN_KEYS has a key without its public part");
+    return Uint8Array.fromBase64(x, { alphabet: "base64url" });
+  });
+
+interface Access {
+  userId: string;
+  householdId: string;
+  serverId: string;
+  role: MemberRole;
+}
+
+export async function signAccessToken(env: Env, { userId, householdId, serverId, role }: Access) {
+  const now = Math.floor(Date.now() / 1000);
+  const expiresAt = now + LASTS_SECONDS;
+  const token = await new SignJWT({ hid: householdId, role })
+    .setProtectedHeader({ alg: "EdDSA" })
+    .setSubject(userId)
+    .setAudience(serverId)
+    .setIssuedAt(now)
+    .setExpirationTime(expiresAt)
+    .sign(await importJWK(readKeys(env)[0], "EdDSA"));
+  return { token, expiresAt: new Date(expiresAt * 1000) };
+}

@@ -1,0 +1,95 @@
+import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
+import { exports } from "cloudflare:workers";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { assignTunnel } from "../src/tunnels";
+import { connectedComputer } from "./helpers";
+
+const settings = { domain: "example.com", accountId: "acc", zoneId: "zone", apiToken: "secret" };
+const API = "https://api.cloudflare.com/client/v4";
+
+// As much of Cloudflare's API as this uses.
+class FakeCloudflare {
+  tunnels = new Map<string, Record<string, unknown>>();
+  records = new Map<string, Record<string, unknown>>();
+  failsOn = "";
+
+  answer = async (input: RequestInfo | URL, init?: RequestInit) => {
+    const request = new Request(input, init);
+    expect(request.headers.get("Authorization")).toBe("Bearer secret");
+    const { pathname, searchParams } = new URL(request.url);
+    const path = `${request.method} ${pathname.slice(new URL(API).pathname.length)}`;
+    if (this.failsOn && path.startsWith(this.failsOn)) {
+      return Response.json({ success: false, errors: [{ message: "try later" }], result: null });
+    }
+    const named = (items: Map<string, Record<string, unknown>>) =>
+      [...items.values()].filter(({ name }) => name === searchParams.get("name"));
+    const add = async (items: Map<string, Record<string, unknown>>, id: string) => {
+      const item = { id, ...((await request.json()) as object) };
+      items.set(id, item);
+      return item;
+    };
+    const ok = (result: unknown) => Response.json({ success: true, errors: [], result });
+    switch (path) {
+      case "GET /accounts/acc/cfd_tunnel":
+        return ok(named(this.tunnels));
+      case "POST /accounts/acc/cfd_tunnel":
+        return ok(await add(this.tunnels, `t${this.tunnels.size + 1}`));
+      case "GET /accounts/acc/cfd_tunnel/t1/token":
+        return ok("t1-token");
+      case "GET /zones/zone/dns_records":
+        return ok(named(this.records));
+      case "POST /zones/zone/dns_records":
+        return ok(await add(this.records, "r1"));
+      case "PUT /zones/zone/dns_records/r1":
+        return ok(await add(this.records, "r1"));
+    }
+    throw new Error(`unexpected call: ${path}`);
+  };
+}
+
+let cloudflare: FakeCloudflare;
+beforeEach(() => {
+  cloudflare = new FakeCloudflare();
+  vi.spyOn(globalThis, "fetch").mockImplementation(cloudflare.answer);
+});
+afterEach(() => vi.restoreAllMocks());
+
+test("makes one tunnel for a household, even if the first try stops halfway", async () => {
+  cloudflare.failsOn = "POST /zones";
+  await expect(assignTunnel(settings, "h1")).rejects.toThrow("try later");
+  cloudflare.failsOn = "";
+  const expected = { hostname: "home-h1.example.com", token: "t1-token" };
+  expect(await assignTunnel(settings, "h1")).toEqual(expected);
+  expect(await assignTunnel(settings, "h1")).toEqual(expected);
+
+  expect([...cloudflare.tunnels.values()]).toEqual([
+    { id: "t1", name: "moneymap-h1", config_src: "local" },
+  ]);
+  expect([...cloudflare.records.values()]).toEqual([
+    {
+      id: "r1",
+      type: "CNAME",
+      name: "home-h1.example.com",
+      content: "t1.cfargotunnel.com",
+      proxied: true,
+    },
+  ]);
+});
+
+test("gives a paired home server its tunnel", async () => {
+  const computer = await connectedComputer();
+  const server = exports.HomeServer.getByName(computer.id);
+  await runInDurableObject(server, (instance) => {
+    const inside = instance as unknown as { env: Env };
+    inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
+  });
+  const id = crypto.randomUUID();
+  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+  await server.confirm(id);
+  expect((await computer.next("assignment")).tunnel).toBeUndefined();
+  await runDurableObjectAlarm(server);
+  expect((await computer.next("assignment")).tunnel).toMatchObject({
+    hostname: `home-${id}.example.com`,
+    token: "t1-token",
+  });
+});

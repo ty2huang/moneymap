@@ -19,3 +19,5 @@ go.work.sum
 *.sqlite-shm
 *.sqlite-wal
 /apps/server/data/
+.cloudflare/
+/apps/cloud/data/

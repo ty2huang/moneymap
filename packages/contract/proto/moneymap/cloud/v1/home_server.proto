@@ -1,0 +1,87 @@
+syntax = "proto3";
+
+// The conversation between MoneyMap Server and the cloud, over one WebSocket that the server opens and keeps open.
+// It's how the cloud reaches a server without the server accepting connections.
+//
+// A server's id is its Ed25519 public key, in base64url without padding. It connects to /api/home-servers/<id>.
+// Each binary message holds one FromServer or ToServer:
+//
+//   cloud  -> Challenge
+//   server -> Proof
+//   cloud  -> Assignment, and again whenever it changes
+//   then, in any order:
+//   server -> AddressReport
+//   server -> PairingCodeRequest   cloud -> PairingCode
+//
+// The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
+// two missed.
+package moneymap.cloud.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1";
+
+message FromServer {
+  oneof message {
+    Proof proof = 1;
+    AddressReport address = 2;
+    PairingCodeRequest pairing_code_request = 3;
+  }
+}
+
+message ToServer {
+  oneof message {
+    Challenge challenge = 1;
+    Assignment assignment = 2;
+    PairingCode pairing_code = 3;
+  }
+}
+
+message Challenge {
+  bytes nonce = 1;
+}
+
+message Proof {
+  // Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n" and then the nonce.
+  // The origin is there so that a look-alike of the cloud can't pass the proof on.
+  bytes signature = 1;
+  string computer_name = 2;
+  string version = 3;
+}
+
+message Assignment {
+  // Any of these Ed25519 public keys can have signed an access token.
+  repeated bytes token_keys = 1;
+  // Missing until the server is paired. If it goes missing later, stop serving the household but keep its records.
+  AssignedHousehold household = 2;
+  // Missing if the cloud has no domain for tunnels. The server then makes a temporary one itself.
+  Tunnel tunnel = 3;
+}
+
+message AssignedHousehold {
+  string id = 1;
+  // "CAD" or "USD".
+  string currency = 2;
+  // For new records. After that, the household's own setting is the one to use.
+  string time_zone = 3;
+}
+
+message Tunnel {
+  // For cloudflared. Anyone who has it can answer as this server, so never log it.
+  string token = 1;
+  string hostname = 2;
+}
+
+// Where apps reach the server, such as "https://example.trycloudflare.com". Empty when they can't.
+message AddressReport {
+  string url = 1;
+}
+
+// A new code to show. It replaces the last one. Not answered once the server is paired.
+message PairingCodeRequest {}
+
+message PairingCode {
+  // Six letters and numbers.
+  string code = 1;
+  google.protobuf.Timestamp expires_at = 2;
+}

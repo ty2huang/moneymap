@@ -1,0 +1,240 @@
+import { env, exports } from "cloudflare:workers";
+import { Code, ConnectError } from "@connectrpc/connect";
+import { Role, ServerState } from "@moneymap/contract/cloud";
+import { importJWK, jwtVerify } from "jose";
+import postgres from "postgres";
+import { expect, test, vi } from "vitest";
+import {
+  apiFor,
+  callWorker,
+  connectedComputer,
+  HomeComputer,
+  newHousehold,
+  signIn,
+} from "./helpers";
+
+const codeOf = async (call: Promise<unknown>) => {
+  try {
+    await call;
+  } catch (error) {
+    return error instanceof ConnectError ? Code[error.code] : error;
+  }
+  return "worked";
+};
+
+async function query(text: string, values: string[]) {
+  const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
+  return await sql.unsafe(text, values);
+}
+
+test("signs people in with Google, and keeps none of Google's tokens", async () => {
+  const { email, cookie, google, landedOn } = await signIn("Jordan Lee");
+  expect(google.origin).toBe("https://accounts.google.com");
+  expect(google.searchParams.get("redirect_uri")).toBe(
+    "https://moneymap.test/api/auth/callback/google",
+  );
+  expect(landedOn.headers.get("Location")).toBe("/");
+  expect(landedOn.headers.getSetCookie().join()).toMatch(/__Secure-.*HttpOnly.*SameSite=Lax/i);
+
+  const { user, households } = await apiFor(cookie).users.getMe({});
+  expect(user).toMatchObject({ name: "Jordan Lee", email });
+  expect(households).toEqual([]);
+
+  const [account] = await query(
+    "SELECT a.* FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1",
+    [email],
+  );
+  expect(account).toMatchObject({ access_token: null, refresh_token: null, id_token: null });
+});
+
+test("answers nobody who isn't signed in", async () => {
+  const api = apiFor();
+  expect(await codeOf(api.users.getMe({}))).toBe("Unauthenticated");
+  expect(await codeOf(api.households.checkPairingCode({ code: "AAAAAA" }))).toBe("Unauthenticated");
+  expect(await codeOf(api.accessTokens.createAccessToken({}))).toBe("Unauthenticated");
+});
+
+test("signing out ends the session", async () => {
+  const { cookie } = await signIn("Jordan Lee");
+  const headers = { Cookie: cookie, Origin: env.APP_ORIGIN, "Content-Type": "application/json" };
+  await callWorker("/api/auth/sign-out", { method: "POST", headers, body: "{}" });
+  expect(await codeOf(apiFor(cookie).users.getMe({}))).toBe("Unauthenticated");
+});
+
+test("pairs a home server with a new household, and lets its owner in", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const computer = await connectedComputer("DEN-PC");
+  const code = await computer.pairingCode();
+
+  const typed = ` ${code.slice(0, 3)}-${code.slice(3).toLowerCase()}`;
+  expect(await jordan.households.checkPairingCode({ code: typed })).toMatchObject({
+    computerName: "DEN-PC",
+  });
+  const { household } = await jordan.households.createHousehold(newHousehold(typed));
+  expect(household).toMatchObject({
+    name: "The Lee Household",
+    myRole: Role.OWNER,
+    server: { label: "Den PC", state: ServerState.ONLINE, version: "1.0.0" },
+  });
+  const householdId = household?.id ?? "";
+  const { household: assigned, tokenKeys } = await computer.next("assignment");
+  expect(assigned).toMatchObject({
+    id: householdId,
+    currency: "CAD",
+    timeZone: "America/Toronto",
+  });
+
+  expect(await jordan.accessTokens.createAccessToken({ householdId })).toMatchObject({ url: "" });
+  computer.send({ case: "address", value: { url: "https://home.example" } });
+  await expect
+    .poll(async () => (await jordan.accessTokens.createAccessToken({ householdId })).url)
+    .toBe("wss://home.example/ws");
+
+  const { accessToken } = await jordan.accessTokens.createAccessToken({ householdId });
+  const x = tokenKeys[0]?.toBase64({ alphabet: "base64url", omitPadding: true }) ?? "";
+  const { payload } = await jwtVerify(
+    accessToken,
+    await importJWK({ kty: "OKP", crv: "Ed25519", x }, "EdDSA"),
+    { audience: computer.id },
+  );
+  const { user } = await jordan.users.getMe({});
+  expect(payload).toMatchObject({ sub: user?.id, hid: householdId, role: "owner" });
+  expect(Number(payload.exp) - Number(payload.iat)).toBe(600);
+
+  const { members } = await jordan.households.getHousehold({ householdId });
+  expect(members).toMatchObject([{ user: { name: "Jordan Lee" }, role: Role.OWNER }]);
+});
+
+test("keeps other people out of a household", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const computer = await connectedComputer();
+  const { household } = await jordan.households.createHousehold(
+    newHousehold(await computer.pairingCode()),
+  );
+  const householdId = household?.id ?? "";
+
+  const stranger = apiFor((await signIn("Sam Stranger")).cookie);
+  expect((await stranger.users.getMe({})).households).toEqual([]);
+  expect(await codeOf(stranger.accessTokens.createAccessToken({ householdId }))).toBe("NotFound");
+  expect(await codeOf(stranger.households.getHousehold({ householdId }))).toBe("NotFound");
+  expect(await codeOf(stranger.households.getHousehold({ householdId: "x" }))).toBe("NotFound");
+
+  await query("UPDATE members SET left_at = now() WHERE household_id = $1", [householdId]);
+  expect(await codeOf(jordan.accessTokens.createAccessToken({ householdId }))).toBe("NotFound");
+});
+
+test("a pairing code works once, and only while its computer is online", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const computer = await connectedComputer();
+  const code = await computer.pairingCode();
+  expect(await computer.pairingCode()).toBe(code);
+
+  computer.disconnect();
+  await expect.poll(() => codeOf(jordan.households.checkPairingCode({ code }))).toBe("NotFound");
+  await computer.connect();
+  await computer.next("assignment");
+
+  const both = await Promise.all([
+    codeOf(jordan.households.createHousehold(newHousehold(code))),
+    codeOf(jordan.households.createHousehold(newHousehold(code))),
+  ]);
+  expect(both.sort()).toEqual(["NotFound", "worked"]);
+  expect((await jordan.users.getMe({})).households).toHaveLength(1);
+});
+
+test("a computer gets a new code after its last one was used in vain", async () => {
+  const computer = await connectedComputer();
+  const code = await computer.pairingCode();
+  await exports.PairingCode.getByName(code).take();
+  expect(await computer.pairingCode()).not.toBe(code);
+});
+
+test("finishes a pairing that stopped once the database had the household", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const { user } = await jordan.users.getMe({});
+  const computer = await connectedComputer();
+  const id = crypto.randomUUID();
+  await exports.HomeServer.getByName(computer.id).reserve({
+    id,
+    currency: "CAD",
+    timeZone: "America/Toronto",
+  });
+  await query(
+    "INSERT INTO households (id, name, currency, server_id, server_label) VALUES ($1, 'H', 'CAD', $2, 'PC')",
+    [id, computer.id],
+  );
+  await query("INSERT INTO members (household_id, user_id, role) VALUES ($1, $2, 'owner')", [
+    id,
+    user?.id ?? "",
+  ]);
+  await jordan.accessTokens.createAccessToken({ householdId: id });
+  expect((await computer.next("assignment")).household?.id).toBe(id);
+});
+
+test("limits guesses at pairing codes", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const answers = [];
+  for (let i = 0; i < 7; i++) {
+    answers.push(await codeOf(jordan.households.checkPairingCode({ code: "222222" })));
+  }
+  expect(answers.at(0)).toBe("NotFound");
+  expect(answers.at(-1)).toBe("ResourceExhausted");
+});
+
+test("refuses a household it can't use, and leaves the code for another try", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const computer = await connectedComputer();
+  const good = newHousehold(await computer.pairingCode());
+  for (const bad of [
+    { name: "  " },
+    { name: "x".repeat(81) },
+    { currency: "EUR" },
+    { timeZone: "Mars/Olympus" },
+    { timeZone: "+05:00" },
+  ]) {
+    expect(await codeOf(jordan.households.createHousehold({ ...good, ...bad }))).toBe(
+      "InvalidArgument",
+    );
+  }
+  expect(await codeOf(jordan.households.createHousehold(good))).toBe("worked");
+});
+
+test("a home server has to prove that it has its key, to this cloud", async () => {
+  const fooled = await HomeComputer.create();
+  await fooled.connect({ origin: "https://look-alike.example" });
+  await expect(fooled.next("assignment")).rejects.toThrow("prove who you are first");
+
+  const silent = await HomeComputer.create();
+  await silent.connect();
+  await silent.next("assignment");
+  expect((await callWorker("/api/home-servers/not-a-key")).status).toBe(404);
+  expect((await callWorker(`/api/home-servers/${silent.id}`)).status).toBe(426);
+});
+
+test("ignores addresses that apps shouldn't be sent to", async () => {
+  const computer = await connectedComputer();
+  const info = () => exports.HomeServer.getByName(computer.id).info();
+  for (const url of [
+    "http://home.example",
+    "javascript:alert(1)",
+    "https://home.example/path",
+    "nonsense",
+  ]) {
+    computer.send({ case: "address", value: { url } });
+  }
+  computer.send({ case: "address", value: { url: "http://127.0.0.1:47822" } });
+  await expect.poll(async () => (await info()).address).not.toBe("");
+  expect((await info()).address).toBe("http://127.0.0.1:47822");
+});
+
+test("a server that stops answering counts as offline", async () => {
+  const computer = await connectedComputer();
+  const info = () => exports.HomeServer.getByName(computer.id).info();
+  expect((await info()).isOnline).toBe(true);
+  vi.useFakeTimers({ now: Date.now() + 80_000, toFake: ["Date"] });
+  try {
+    expect((await info()).isOnline).toBe(false);
+  } finally {
+    vi.useRealTimers();
+  }
+});

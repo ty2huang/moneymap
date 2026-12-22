@@ -2,6 +2,8 @@ packages:
   - apps/*
   - packages/*
 
+# None of these are needed: their install scripts only check the download or swap in a faster launcher.
 allowBuilds:
-  # Not needed: its install script only swaps in a faster launcher.
   "@bufbuild/buf": false
+  esbuild: false
+  workerd: false
