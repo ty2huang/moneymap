@@ -17,6 +17,8 @@ type Options struct {
 	// WebOrigin is where people open MoneyMap, such as "https://example.com".
 	WebOrigin    string
 	ComputerName string
+	// SecurityCode is what apps show too, so that people can check they're connected to this computer.
+	SecurityCode string
 	IsPaired     func() bool
 	WatchPairing func() cloud.Status
 }
@@ -27,6 +29,7 @@ type status struct {
 	Connected    bool   `json:"connected"`
 	Paired       bool   `json:"paired"`
 	Code         string `json:"code,omitempty"`
+	SecurityCode string `json:"securityCode"`
 }
 
 // New must only be reachable from this computer. Anyone who sees the code can pair the server with their own household.
@@ -38,7 +41,7 @@ func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, _ *http.Request) {
-		s := status{WebOrigin: o.WebOrigin, ComputerName: o.ComputerName, Paired: o.IsPaired()}
+		s := status{WebOrigin: o.WebOrigin, ComputerName: o.ComputerName, Paired: o.IsPaired(), SecurityCode: o.SecurityCode}
 		link := o.WatchPairing()
 		s.Connected = link.Connected
 		if !s.Paired {

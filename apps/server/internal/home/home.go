@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
@@ -26,9 +27,10 @@ import (
 )
 
 type Options struct {
-	Dir      string
-	ServerID string
-	Version  string
+	Dir        string
+	ServerID   string
+	ChannelKey channel.Key
+	Version    string
 	// WebOrigin is the address of the web app that may connect, such as "https://example.com".
 	WebOrigin string
 }
@@ -122,7 +124,7 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 	if err != nil {
 		return nil, err
 	}
-	hub := live.NewHub(records, signIn{h, id.String()}, h.options.Version, h.options.WebOrigin)
+	hub := live.NewHub(records, signIn{h, id.String()}, channel.Encrypted(h.options.ChannelKey), h.options.Version, h.options.WebOrigin)
 	return &household{id: id.String(), records: records, hub: hub}, nil
 }
 

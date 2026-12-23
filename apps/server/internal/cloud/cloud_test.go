@@ -184,6 +184,7 @@ func startCloud(t *testing.T) *fakeCloud {
 		}
 		c.proof = first.GetProof()
 		signed := append([]byte("moneymap-home-server\n"+cloud.origin+"\n"), nonce...)
+		signed = append(signed, c.proof.GetChannelKey()...)
 		if !ed25519.Verify(key, signed, c.proof.GetSignature()) {
 			t.Error("the proof is wrong")
 		}
@@ -240,7 +241,7 @@ func startLink(t *testing.T, cloud *fakeCloud, onAssignment func(*cloudv1.Assign
 		t.Fatal(err)
 	}
 	link := NewLink(Options{
-		Origin: cloud.origin, Identity: identity, ComputerName: "Den PC", Version: "test",
+		Origin: cloud.origin, Identity: identity, ComputerName: "Den PC", Version: "test", ChannelKey: []byte("the public key that apps encrypt")[:32],
 		OnAssignment: func(_ context.Context, a *cloudv1.Assignment) error { return onAssignment(a) },
 	})
 	link.timing = timing{

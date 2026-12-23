@@ -14,6 +14,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -26,7 +27,11 @@ const (
 
 func open(t *testing.T, dir string) *Home {
 	t.Helper()
-	h, err := Open(t.Context(), Options{Dir: dir, ServerID: "server", Version: "test", WebOrigin: "https://app.example"})
+	key, err := channel.LoadKey(filepath.Join(dir, "channel-key.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := Open(t.Context(), Options{Dir: dir, ServerID: "server", ChannelKey: key, Version: "test", WebOrigin: "https://app.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -48,7 +53,7 @@ func assign(t *testing.T, h *Home, a *cloudv1.Assignment) {
 	}
 }
 
-func signInTo(t *testing.T, url string, key ed25519.PrivateKey, household string) (*websocket.Conn, *homev1.ServerMessage) {
+func signInTo(t *testing.T, h *Home, url string, key ed25519.PrivateKey, household string) (channel.Conn, *homev1.ServerMessage) {
 	t.Helper()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
 		"sub": "jordan", "hid": household, "aud": "server", "role": "owner", "exp": time.Now().Add(time.Minute).Unix(),
@@ -58,16 +63,20 @@ func signInTo(t *testing.T, url string, key ed25519.PrivateKey, household string
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, url+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
+	socket, _, err := websocket.Dial(ctx, url+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = conn.CloseNow() })
-	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1, AccessToken: token}}})
-	if err := conn.Write(ctx, websocket.MessageBinary, hello); err != nil {
+	t.Cleanup(func() { _ = socket.CloseNow() })
+	conn, err := channel.Dial(ctx, socket, h.options.ChannelKey.Public())
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, data, err := conn.Read(ctx)
+	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1, AccessToken: token}}})
+	if err := conn.Write(ctx, hello); err != nil {
+		t.Fatal(err)
+	}
+	data, err := conn.Read(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -91,11 +100,11 @@ func TestAHouseholdIsServedOnceItsAssigned(t *testing.T) {
 	if h.Route() != (tunnel.Route{Quick: true}) {
 		t.Errorf("got route %+v", h.Route())
 	}
-	conn, answer := signInTo(t, server.URL, private, oneHousehold)
+	conn, answer := signInTo(t, h, server.URL, private, oneHousehold)
 	if answer.GetWelcome().GetRole() != homev1.Role_ROLE_OWNER {
 		t.Fatalf("got %v", answer)
 	}
-	if _, answer := signInTo(t, server.URL, private, anotherHousehold); answer.GetRefused() == nil {
+	if _, answer := signInTo(t, h, server.URL, private, anotherHousehold); answer.GetRefused() == nil {
 		t.Errorf("got %v", answer)
 	}
 
@@ -108,7 +117,7 @@ func TestAHouseholdIsServedOnceItsAssigned(t *testing.T) {
 
 	hungUp := make(chan error, 1)
 	go func() {
-		_, _, err := conn.Read(t.Context())
+		_, err := conn.Read(t.Context())
 		hungUp <- err
 	}()
 	assign(t, h, &cloudv1.Assignment{TokenKeys: [][]byte{public}})
@@ -131,9 +140,10 @@ func TestTheHouseholdIsServedAgainWithoutTheCloud(t *testing.T) {
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(open(t, dir))
+	h := open(t, dir)
+	server := httptest.NewServer(h)
 	defer server.Close()
-	if _, answer := signInTo(t, server.URL, private, oneHousehold); answer.GetWelcome() == nil {
+	if _, answer := signInTo(t, h, server.URL, private, oneHousehold); answer.GetWelcome() == nil {
 		t.Errorf("got %v", answer)
 	}
 }
@@ -155,5 +165,35 @@ func TestAHouseholdIDThatIsAPathIsRefused(t *testing.T) {
 	public, _, _ := ed25519.GenerateKey(nil)
 	if err := open(t, t.TempDir()).Assign(t.Context(), assignment(public, "../../elsewhere")); err == nil {
 		t.Error("accepted it")
+	}
+}
+
+func TestAnAppWithoutEncryptionIsToldToUpdate(t *testing.T) {
+	public, _, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	assign(t, h, assignment(public, oneHousehold))
+	server := httptest.NewServer(h)
+	defer server.Close()
+	say := func(message []byte) ([]byte, error) {
+		socket, _, err := websocket.Dial(t.Context(), server.URL+"/ws", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = socket.CloseNow() }()
+		if err := socket.Write(t.Context(), websocket.MessageBinary, message); err != nil {
+			t.Fatal(err)
+		}
+		_, data, err := socket.Read(t.Context())
+		return data, err
+	}
+
+	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1}}})
+	data, err := say(hello)
+	answer := &homev1.ServerMessage{}
+	if err != nil || proto.Unmarshal(data, answer) != nil || answer.GetRefused().GetReason() != homev1.Refused_REASON_APP_TOO_OLD {
+		t.Errorf("got %v, %v", answer, err)
+	}
+	if data, err := say(make([]byte, 48)); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Errorf("got %x, %v", data, err)
 	}
 }

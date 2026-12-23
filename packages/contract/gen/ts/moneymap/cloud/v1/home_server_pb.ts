@@ -28,7 +28,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEivgEKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIAEIJCgdtZXNzYWdlIrUBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiQgoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCSKEAQoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbCJEChFBc3NpZ25lZEhvdXNlaG9sZBIKCgJpZBgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkiKQoGVHVubmVsEg0KBXRva2VuGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIhwKDUFkZHJlc3NSZXBvcnQSCwoDdXJsGAEgASgJIhQKElBhaXJpbmdDb2RlUmVxdWVzdCJLCgtQYWlyaW5nQ29kZRIMCgRjb2RlGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEivgEKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIAEIJCgdtZXNzYWdlIrUBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiVwoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDCKEAQoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbCJEChFBc3NpZ25lZEhvdXNlaG9sZBIKCgJpZBgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkiKQoGVHVubmVsEg0KBXRva2VuGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIhwKDUFkZHJlc3NSZXBvcnQSCwoDdXJsGAEgASgJIhQKElBhaXJpbmdDb2RlUmVxdWVzdCJLCgtQYWlyaW5nQ29kZRIMCgRjb2RlGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -122,8 +122,8 @@ export const ChallengeSchema: GenMessage<Challenge> = /*@__PURE__*/
  */
 export type Proof = Message<"moneymap.cloud.v1.Proof"> & {
   /**
-   * Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n" and then the nonce.
-   * The origin is there so that a look-alike of the cloud can't pass the proof on.
+   * Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n", the nonce and then
+   * channel_key. The origin is there so that a look-alike of the cloud can't pass the proof on.
    *
    * @generated from field: bytes signature = 1;
    */
@@ -138,6 +138,13 @@ export type Proof = Message<"moneymap.cloud.v1.Proof"> & {
    * @generated from field: string version = 3;
    */
   version: string;
+
+  /**
+   * The X25519 public key that apps encrypt to. Its private key never leaves the server.
+   *
+   * @generated from field: bytes channel_key = 4;
+   */
+  channelKey: Uint8Array;
 };
 
 /**

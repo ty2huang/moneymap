@@ -20,7 +20,7 @@ export const accessTokenService: Partial<ServiceImpl<typeof AccessTokenService>>
       throw new ConnectError("the server is for another household", Code.FailedPrecondition);
     }
     const access = { userId, householdId, serverId, role };
-    const [{ address }, { token, expiresAt }] = await Promise.all([
+    const [{ address, channelKey }, { token, expiresAt }] = await Promise.all([
       server.info(),
       signAccessToken(values.get(envKey)(), access),
     ]);
@@ -28,6 +28,7 @@ export const accessTokenService: Partial<ServiceImpl<typeof AccessTokenService>>
       accessToken: token,
       expiresAt: timestampFromDate(expiresAt),
       url: webSocketUrl(address),
+      channelKey,
     };
   },
 };

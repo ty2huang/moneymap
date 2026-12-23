@@ -22,6 +22,7 @@ interface Saved {
   serverId: string;
   computerName: string;
   version: string;
+  channelKey: Uint8Array;
   address: string;
   lastSeenAt: number;
   // One of these becomes household once the database has it too.
@@ -40,6 +41,8 @@ export interface ServerInfo {
   isPaired: boolean;
   computerName: string;
   version: string;
+  // What apps encrypt to. Empty if the server is too old to have one.
+  channelKey: Uint8Array;
   lastSeenAt: number;
   // An https or loopback http URL, or "" if the server has none.
   address: string;
@@ -111,15 +114,16 @@ export class HomeServer extends DurableObject<Env> {
     this.#rememberLastSeen(socket);
   }
 
-  async #proved(socket: WebSocket, serverId: string, { computerName, version }: Proof) {
+  async #proved(socket: WebSocket, serverId: string, proof: Proof) {
     for (const other of this.ctx.getWebSockets()) {
       if (other !== socket) other.close(1008, "replaced by a newer connection");
     }
     const now = Date.now();
     socket.serializeAttachment({ provedAt: now } satisfies Connection);
     this.#put("serverId", serverId);
-    this.#put("computerName", computerName.slice(0, MAX_TEXT));
-    this.#put("version", version.slice(0, MAX_TEXT));
+    this.#put("computerName", proof.computerName.slice(0, MAX_TEXT));
+    this.#put("version", proof.version.slice(0, MAX_TEXT));
+    this.#put("channelKey", proof.channelKey);
     this.#put("lastSeenAt", now);
     // It hasn't said yet where it can be reached since it started.
     this.#put("address", "");
@@ -242,6 +246,7 @@ export class HomeServer extends DurableObject<Env> {
       isPaired: !!this.#get("household"),
       computerName: this.#get("computerName") ?? "",
       version: this.#get("version") ?? "",
+      channelKey: this.#get("channelKey") ?? new Uint8Array(),
       lastSeenAt: socket ? this.#lastHeard(socket) : (this.#get("lastSeenAt") ?? 0),
       address: this.#get("address") ?? "",
     };
@@ -295,11 +300,13 @@ export function readServerId(id: string): Uint8Array<ArrayBuffer> | null {
 
 async function isProof(origin: string, serverId: string, nonce: Uint8Array, proof: Proof) {
   const publicKey = readServerId(serverId);
-  if (!publicKey) return false;
+  if (!publicKey || ![0, 32].includes(proof.channelKey.length)) return false;
   const text = new TextEncoder().encode(`moneymap-home-server\n${origin}\n`);
-  const signed = new Uint8Array(text.length + nonce.length);
-  signed.set(text);
-  signed.set(nonce, text.length);
+  const signed = await new Blob([
+    text,
+    new Uint8Array(nonce),
+    new Uint8Array(proof.channelKey),
+  ]).arrayBuffer();
   const key = await crypto.subtle.importKey("raw", publicKey, "Ed25519", false, ["verify"]);
   return crypto.subtle.verify("Ed25519", key, new Uint8Array(proof.signature), signed);
 }

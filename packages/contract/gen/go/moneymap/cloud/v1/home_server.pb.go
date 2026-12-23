@@ -280,11 +280,13 @@ func (x *Challenge) GetNonce() []byte {
 
 type Proof struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n" and then the nonce.
-	// The origin is there so that a look-alike of the cloud can't pass the proof on.
-	Signature     []byte `protobuf:"bytes,1,opt,name=signature,proto3" json:"signature,omitempty"`
-	ComputerName  string `protobuf:"bytes,2,opt,name=computer_name,json=computerName,proto3" json:"computer_name,omitempty"`
-	Version       string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	// Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n", the nonce and then
+	// channel_key. The origin is there so that a look-alike of the cloud can't pass the proof on.
+	Signature    []byte `protobuf:"bytes,1,opt,name=signature,proto3" json:"signature,omitempty"`
+	ComputerName string `protobuf:"bytes,2,opt,name=computer_name,json=computerName,proto3" json:"computer_name,omitempty"`
+	Version      string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
+	// The X25519 public key that apps encrypt to. Its private key never leaves the server.
+	ChannelKey    []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -338,6 +340,13 @@ func (x *Proof) GetVersion() string {
 		return x.Version
 	}
 	return ""
+}
+
+func (x *Proof) GetChannelKey() []byte {
+	if x != nil {
+		return x.ChannelKey
+	}
+	return nil
 }
 
 type Assignment struct {
@@ -674,11 +683,13 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\fpairing_code\x18\x03 \x01(\v2\x1e.moneymap.cloud.v1.PairingCodeH\x00R\vpairingCodeB\t\n" +
 	"\amessage\"!\n" +
 	"\tChallenge\x12\x14\n" +
-	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"d\n" +
+	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\x85\x01\n" +
 	"\x05Proof\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x18\n" +
-	"\aversion\x18\x03 \x01(\tR\aversion\"\xa2\x01\n" +
+	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
+	"\vchannel_key\x18\x04 \x01(\fR\n" +
+	"channelKey\"\xa2\x01\n" +
 	"\n" +
 	"Assignment\x12\x1d\n" +
 	"\n" +

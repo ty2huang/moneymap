@@ -1,12 +1,14 @@
 import { Code } from "@connectrpc/connect";
 import type { GetMeResponse } from "@moneymap/contract/cloud";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { OpenHousehold, Outside } from "../app/OpenHousehold";
 import { Toasts, toast } from "../ui/toast";
-import { accessTo, codeOf, fetchMe, fetchPeople, RENEW_EVERY_MS } from "./api";
+import { HouseholdAccess, RENEW_EVERY_MS, trustServer } from "./access";
+import { codeOf, fetchMe, fetchPeople } from "./api";
 import { leave } from "./leave";
 import { Onboarding } from "./Onboarding";
+import { ServerChanged } from "./ServerChanged";
 import { SignIn } from "./SignIn";
 import { SignOut } from "./SignOut";
 
@@ -47,6 +49,7 @@ function SignedIn({ me: { user, households } }: { me: GetMeResponse }) {
 
 function OpenPaired({ householdId, userId }: { householdId: string; userId: string }) {
   const queries = useQueryClient();
+  const [access] = useState(() => new HouseholdAccess(householdId));
   const people = useQuery({
     queryKey: ["people", householdId],
     async queryFn({ signal }) {
@@ -68,9 +71,18 @@ function OpenPaired({ householdId, userId }: { householdId: string; userId: stri
     <OpenHousehold
       me={me}
       people={people.data}
-      getAccess={accessTo(householdId)}
+      getAccess={access.get}
       renewEveryMs={RENEW_EVERY_MS}
       footer={<SignOut />}
+      onServerChanged={(retry) => {
+        const { serverKey } = access;
+        if (!serverKey) throw new Error("The cloud didn't say which computer it is");
+        const trust = () => {
+          trustServer(householdId, serverKey);
+          retry();
+        };
+        return <ServerChanged serverKey={serverKey} onTrust={trust} footer={<SignOut />} />;
+      }}
       userMenu={(client) => ({
         label: "Your account",
         entries: [

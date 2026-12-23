@@ -148,7 +148,7 @@ type Options = ConstructorParameters<typeof HouseholdClient>[0];
 
 async function join(userId: string, options: Partial<Options> = {}) {
   const client = new HouseholdClient({
-    getAccess: () => ({ url: "ws://test/ws", token: userId }),
+    getAccess: () => ({ url: "ws://test/ws", token: userId, serverKey: null }),
     appVersion: "test",
     openSocket: () => new FakeSocket(server) as unknown as WebSocket,
     ...options,
@@ -306,7 +306,7 @@ test("a saved edit settles when everything is loaded again instead of the change
 test("the token is renewed without reconnecting, and the role can change with it", async () => {
   let asked = 0;
   const client = await join("jordan", {
-    getAccess: () => ({ url: "ws://test/ws", token: `token ${++asked}` }),
+    getAccess: () => ({ url: "ws://test/ws", token: `token ${++asked}`, serverKey: null }),
     renewEveryMs: 60_000,
   });
   const sockets = [...server.sockets];
@@ -319,7 +319,7 @@ test("the token is renewed without reconnecting, and the role can change with it
 
 test("a late answer to an earlier attempt doesn’t close the connection", async () => {
   let refuse = () => {};
-  const getAccess = vi.fn(async () => ({ url: "ws://test/ws", token: "jordan" }));
+  const getAccess = vi.fn(async () => ({ url: "ws://test/ws", token: "jordan", serverKey: null }));
   getAccess.mockImplementationOnce(
     () =>
       new Promise((_, reject) => {
