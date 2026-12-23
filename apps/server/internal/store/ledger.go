@@ -28,6 +28,7 @@ type ledger struct {
 	assetValues  map[string][]db.AssetValue // by asset id, oldest first
 	roomEntries  []db.RoomEntry             // oldest first
 	rates        rates
+	market       *market
 
 	quotes   map[share][]quote
 	holdings map[string][]*holding // by account id, those sold off included
@@ -52,18 +53,19 @@ type flow struct {
 }
 
 type ledgerKey struct {
-	seq   int64
-	today string
-	rates int64
+	seq       int64
+	today     string
+	downloads int64
 }
 
-// ledgerCache keeps the last ledger until a record, an exchange rate or the day changes, because every app asks for its
-// reports again after each edit.
+// ledgerCache keeps the last ledger until a record, an exchange rate, a downloaded price or the day changes, because every
+// app asks for its reports again after each edit.
 type ledgerCache struct {
-	mu     sync.Mutex
-	key    ledgerKey
-	ledger *ledger
-	rates  int64 // goes up when exchange rates change
+	mu        sync.Mutex
+	key       ledgerKey
+	ledger    *ledger
+	market    *market // nil once exchange rates or downloaded prices have changed
+	downloads int64   // goes up when they change
 }
 
 func (s *Store) ledger(ctx context.Context, m member.Member) (*ledger, error) {
@@ -83,15 +85,15 @@ func (s *Store) ledger(ctx context.Context, m member.Member) (*ledger, error) {
 		if err != nil {
 			return err
 		}
-		key := ledgerKey{seq: household.LastSeq, today: today, rates: cache.rates}
+		key := ledgerKey{seq: household.LastSeq, today: today, downloads: cache.downloads}
 		if cache.ledger != nil && cache.key == key {
 			return nil
 		}
-		loaded, err := loadLedger(ctx, q, household.Currency, today)
+		loaded, err := loadLedger(ctx, q, household.Currency, today, cache.market)
 		if err != nil {
 			return err
 		}
-		cache.key, cache.ledger = key, loaded
+		cache.key, cache.ledger, cache.market = key, loaded, loaded.market
 		return nil
 	})
 	if err != nil {
@@ -100,7 +102,8 @@ func (s *Store) ledger(ctx context.Context, m member.Member) (*ledger, error) {
 	return cache.ledger, nil
 }
 
-func loadLedger(ctx context.Context, q *db.Queries, home, today string) (*ledger, error) {
+// loadLedger also loads the market, unless it's given one.
+func loadLedger(ctx context.Context, q *db.Queries, home, today string, m *market) (*ledger, error) {
 	l := &ledger{home: home, today: today, accountByID: map[string]db.Account{}, assetValues: map[string][]db.AssetValue{}}
 	var prices []db.SharePrice
 	var values []db.AssetValue
@@ -129,7 +132,14 @@ func loadLedger(ctx context.Context, q *db.Queries, home, today string) (*ledger
 	}
 	l.trades = inOrder(l.accountByID, l.trades)
 	l.rates = newRates(rateRows)
-	l.quotes = quotesOf(l.accountByID, l.trades, prices, today)
+	if m == nil {
+		var err error
+		if m, err = loadMarket(ctx, q, l.rates); err != nil {
+			return nil, err
+		}
+	}
+	l.market = m
+	l.quotes = quotesOf(l.accountByID, l.trades, prices, m, today)
 	l.holdings = holdingsOf(l.accountByID, l.trades, l.quotes)
 	l.flows = l.flowsOf()
 	l.balancesReport = sync.OnceValue(l.balances)

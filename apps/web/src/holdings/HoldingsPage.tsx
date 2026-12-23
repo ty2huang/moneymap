@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { useKeptState } from "../app/useKeptState";
@@ -7,7 +7,7 @@ import { useReport } from "../app/useReport";
 import type { Edit } from "../data/model";
 import { shareKey } from "../data/prices";
 import { fetchHoldings } from "../data/reports";
-import { stockKey } from "../investments/rows";
+import { stockKey, unclearSymbols } from "../investments/rows";
 import { mainButton } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
@@ -16,8 +16,8 @@ import { NARROW, useMedia } from "../ui/media";
 import { toast } from "../ui/toast";
 import { HoldingsTable } from "./HoldingsTable";
 import { PriceHistory } from "./PriceHistory";
-import { type PricedShare, PricesDialog } from "./PricesDialog";
-import type { HeldStock, Position } from "./positions";
+import { PricesDialog } from "./PricesDialog";
+import { type HeldStock, isDownloaded, type Position } from "./positions";
 
 type Open =
   | { what: "menu"; stock: HeldStock; accountIds: string[]; anchor: Element }
@@ -31,6 +31,7 @@ export function HoldingsPage() {
   const { client } = useHousehold();
   const navigate = useNavigate();
   const accounts = useHouseholdState((s) => s.records.account);
+  const trades = useHouseholdState((s) => s.records.trade);
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
   const home = useHomeCurrency();
   const isNarrow = useMedia(NARROW);
@@ -42,8 +43,13 @@ export function HoldingsPage() {
   // A menu item can open a dialog just before its menu closes, and that dialog has to stay.
   const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
 
+  const unclear = useMemo(() => unclearSymbols(trades.values()), [trades]);
   const positions = (holdings ?? []).map(
-    (h): Position => ({ ...h, currency: accounts.get(h.accountId)?.currency ?? home }),
+    (h): Position => ({
+      ...h,
+      currency: accounts.get(h.accountId)?.currency ?? home,
+      isUnclear: unclear.has(h.symbol),
+    }),
   );
   const holding = [...new Set(positions.map((h) => h.accountId))]
     .flatMap((id) => accounts.get(id) ?? [])
@@ -53,14 +59,16 @@ export function HoldingsPage() {
   const isForeign = shown.some(({ currency }) => currency !== home);
   const unpriced = new Set(shown.filter((h) => h.price === null).map(stockKey)).size;
   const notes = [
+    shown.some(isDownloaded) && "Prices from Yahoo Finance",
     isForeign && `Values and gains in ${home}`,
     unpriced > 0 && `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`,
   ].filter(Boolean);
   const unconverted = shown.filter((h) => h.value !== null && h.valueHome === null);
 
-  const priced: PricedShare[] = [
-    ...new Map(positions.map((h): [string, PricedShare] => [shareKey(h), h])).values(),
-  ].sort((a, b) => a.symbol.localeCompare(b.symbol));
+  const priced = [...new Map(positions.map((h) => [shareKey(h), h])).values()].sort((a, b) =>
+    a.symbol.localeCompare(b.symbol),
+  );
+  const notDownloaded = priced.filter((h) => !isDownloaded(h));
 
   async function savePrices(edits: Edit[]) {
     close();
@@ -83,7 +91,7 @@ export function HoldingsPage() {
     ...(canEdit
       ? [
           {
-            label: "Update price",
+            label: "Type in a price",
             icon: "pencil",
             onAction: () => setOpen({ what: "prices", stock, anchor }),
           } as const,
@@ -108,13 +116,13 @@ export function HoldingsPage() {
       subtitle="Stocks and funds your household holds now."
       canEdit={canEdit}
     >
-      {priced.length > 0 && (
+      {notDownloaded.length > 0 && (
         <button
           type="button"
-          className="btn btn-primary"
+          className="btn btn-secondary"
           onClick={() => setOpen({ what: "prices", stock: null })}
         >
-          <Icon name="refresh" size={16} /> Update prices
+          <Icon name="pencil" size={16} /> Type in prices
         </button>
       )}
     </PageHeader>
@@ -144,7 +152,7 @@ export function HoldingsPage() {
         currencies={[...new Set(unconverted.map(({ currency }) => currency))]}
         what="Stocks and funds"
       />
-      {(holding.length > 1 || isForeign) && (
+      {(holding.length > 1 || notes.length > 0) && (
         <div className="toolbar">
           {holding.length > 1 && (
             <select
@@ -208,7 +216,7 @@ export function HoldingsPage() {
           shares={
             open.stock
               ? priced.filter((x) => open.stock && shareKey(x) === shareKey(open.stock))
-              : priced
+              : notDownloaded
           }
           onSave={(edits) => void savePrices(edits)}
           onClose={close}

@@ -45,7 +45,7 @@ type Message = pb.ServerMessage["message"];
 type Answer = Exclude<Message, { case: undefined }>;
 type ValueOf<C extends Answer["case"]> = Extract<Answer, { case: C }>["value"];
 
-async function answerTo<C extends Answer["case"]>(
+export async function answerTo<C extends Answer["case"]>(
   client: HouseholdClient,
   request: pb.ClientMessage["message"],
   expected: C,
@@ -164,7 +164,7 @@ export interface Holding {
   averagePrice: number | null;
   price: number | null;
   // Where the price is from.
-  priceFrom: { what: "trade" | "typed"; date: string } | null;
+  priceFrom: { what: "market" | "trade" | "typed"; date: string } | null;
   // Cents in the account's currency.
   value: number | null;
   gain: number | null;
@@ -172,6 +172,16 @@ export interface Holding {
   gainHome: number | null;
   // More were sold than bought in an account that can't sell short.
   isMissingTrades: boolean;
+}
+
+function readPriceFrom({
+  marketPriceOn,
+  pricedOn,
+  priceFromTradeOn,
+}: pb.Holding): Holding["priceFrom"] {
+  if (marketPriceOn) return { what: "market", date: marketPriceOn };
+  if (pricedOn) return { what: "typed", date: pricedOn };
+  return priceFromTradeOn ? { what: "trade", date: priceFromTradeOn } : null;
 }
 
 export async function fetchHoldings(client: HouseholdClient): Promise<Holding[]> {
@@ -185,11 +195,7 @@ export async function fetchHoldings(client: HouseholdClient): Promise<Holding[]>
     shares: Number(h.sharesE8),
     averagePrice: readOptional(h.averagePriceE8),
     price: readOptional(h.priceE8),
-    priceFrom: h.pricedOn
-      ? { what: "typed", date: h.pricedOn }
-      : h.priceFromTradeOn
-        ? { what: "trade", date: h.priceFromTradeOn }
-        : null,
+    priceFrom: readPriceFrom(h),
     value: readOptional(h.valueCents),
     gain: readOptional(h.gainCents),
     valueHome: readOptional(h.valueHomeCents),

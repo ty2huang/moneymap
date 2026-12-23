@@ -44,6 +44,10 @@ type session struct {
 	wake    chan struct{}
 	stop    context.CancelFunc
 	end     *time.Timer
+
+	// The search that's still running, if any. Only one runs at a time.
+	stopSearch context.CancelFunc
+	searches   sync.WaitGroup
 }
 
 // outgoing has either data or a page. Pages are encoded only when they're sent, so that a load takes little more memory
@@ -55,7 +59,7 @@ type outgoing struct {
 }
 
 func newSession(h *Hub, socket *websocket.Conn) *session {
-	return &session{hub: h, socket: socket, wake: make(chan struct{}, 1), stop: func() {}}
+	return &session{hub: h, socket: socket, wake: make(chan struct{}, 1), stop: func() {}, stopSearch: func() {}}
 }
 
 func (s *session) run(ctx context.Context) {
@@ -87,6 +91,7 @@ func (s *session) run(ctx context.Context) {
 		s.write(ctx)
 	}()
 	defer func() { stop(); <-written }()
+	defer func() { stop(); s.searches.Wait() }()
 
 	s.socket.SetReadLimit(maxMessage)
 	for {
@@ -206,6 +211,8 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 		if answer, err = s.hub.report(ctx, m, msg); err == nil {
 			s.send(id, answer)
 		}
+	case *homev1.ClientMessage_SearchSecurities:
+		err = s.searchSecurities(ctx, m, id, request.SearchSecurities)
 	case *homev1.ClientMessage_GetServerStatus:
 		err = s.sendServerStatus(ctx, m, id)
 	case *homev1.ClientMessage_SetBackupSchedule:

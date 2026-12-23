@@ -117,14 +117,17 @@ message Holding {
   string account_id = 1;
   string symbol = 2;
   string exchange = 3;
-  // Empty if not known.
+  // Of the company or fund. Empty if not known.
   string name = 4;
   // Negative when sold short.
   int64 shares_e8 = 5;
   // Missing if a trade has no price.
   optional int64 average_price_e8 = 6;
   optional int64 price_e8 = 7;
-  // Set when there's no market price and this is from the last trade.
+  // Where price_e8 is from: the latest of the market's, the typed-in ones and the trades. This or one of the next two is
+  // set, to the day it's from.
+  optional string market_price_on = 15;
+  // Set when it's from a trade.
   optional string price_from_trade_on = 8;
   // Missing without a price, and if missing_trades is set. Balances leave those shares out too.
   optional int64 value_cents = 9;
@@ -133,7 +136,7 @@ message Holding {
   optional int64 gain_home_cents = 12;
   // More were sold than bought in an account that can't sell short, so a purchase is missing.
   bool missing_trades = 13;
-  // Set when the price was typed in: the day it's from.
+  // Set when it was typed in.
   optional string priced_on = 14;
 }
 
@@ -239,9 +242,14 @@ message HistoryEntry {
   Record after = 6;
 }
 
-// Matches symbols and company names in the server's own list, so searches stay in the house.
+// Shares listed in Canada and the US. The home server looks them up on Yahoo Finance itself, so MoneyMap's cloud never
+// learns what anyone searches for. Fails with CODE_UNAVAILABLE if Yahoo Finance doesn't answer, and any symbol can still be
+// typed in then. Asking again before an answer has arrived ends the earlier search, with the same error.
 message SearchSecuritiesRequest {
+  // A symbol, or part of a name. Empty asks for the household's own shares: all that the server has looked up for its
+  // trades. Viewers can only ask for those.
   string query = 1;
+  // At most 20, which 0 stands for too. The household's own always come in full.
   uint32 limit = 2;
 }
 
@@ -249,9 +257,11 @@ message SearchSecuritiesResponse {
   repeated Security securities = 1;
 }
 
+// symbol and exchange are written as on trades.
 message Security {
   string symbol = 1;
   string exchange = 2;
   string name = 3;
+  // What it's traded in. Unspecified in search results, because Yahoo Finance doesn't say.
   Currency currency = 4;
 }

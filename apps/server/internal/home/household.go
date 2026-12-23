@@ -11,6 +11,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/market"
 	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 )
@@ -22,7 +23,9 @@ type HouseholdOptions struct {
 	Channel   channel.Opener
 	Backups   *backup.Backups
 	// Rates is where to download exchange rates, such as rates.BankOfCanada. Empty is nowhere.
-	Rates   string
+	Rates string
+	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
+	Prices  string
 	Version string
 	// Origins are the web apps that may connect, besides one that this server serves itself.
 	Origins []string
@@ -31,6 +34,7 @@ type HouseholdOptions struct {
 // Household is an open database and the apps connected to it.
 type Household struct {
 	options HouseholdOptions
+	yahoo   *market.Yahoo
 
 	mu      sync.RWMutex
 	records *store.Store // nil once closed, or if opening it again failed
@@ -38,8 +42,8 @@ type Household struct {
 	// While the records move to another computer, no app may change them.
 	movingOut string // the move's id, or ""
 
-	// stopRates waits for the download of exchange rates to end. It's set whenever hub is.
-	stopRates func()
+	// stopDownloads waits for the downloads of exchange rates and share prices to end. It's set whenever hub is.
+	stopDownloads func()
 }
 
 var (
@@ -48,7 +52,7 @@ var (
 )
 
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
-	h := &Household{options: options}
+	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices)}
 	return h, h.open(ctx)
 }
 
@@ -63,34 +67,34 @@ func (h *Household) open(ctx context.Context) error {
 }
 
 func (h *Household) letAppsIn() {
-	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
+	prices := market.NewKeeper(h.yahoo, h.records)
+	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, prices, h.options.Version, h.options.Origins...)
 	if h.movingOut != "" {
 		h.hub.MoveOut(h.options.Path + ".leaving")
-		h.stopRates = func() {}
+		h.stopDownloads = func() {}
 		return
 	}
-	h.stopRates = keepRates(h.options.Rates, h.records, h.hub)
+	h.stopDownloads = startDownloads(h.options, h.records, prices, h.hub.ReportsChanged)
 }
 
-func keepRates(source string, records *store.Store, hub *live.Hub) (stop func()) {
-	if source == "" {
-		return func() {}
-	}
+func startDownloads(options HouseholdOptions, records *store.Store, prices *market.Keeper, changed func()) (stop func()) {
 	ctx, cancel := context.WithCancel(context.Background())
-	done := make(chan struct{})
-	go func() {
-		defer close(done)
-		rates.Keep(ctx, source, records, hub.RatesChanged)
-	}()
+	var running sync.WaitGroup
+	if options.Rates != "" {
+		running.Go(func() { rates.Keep(ctx, options.Rates, records, changed) })
+	}
+	if options.Prices != "" {
+		running.Go(func() { prices.Run(ctx, changed) })
+	}
 	return func() {
 		cancel()
-		<-done
+		running.Wait()
 	}
 }
 
 func (h *Household) disconnectApps() {
 	if h.hub != nil {
-		h.stopRates()
+		h.stopDownloads()
 		h.hub.Close()
 		h.hub = nil
 	}

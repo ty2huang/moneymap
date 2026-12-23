@@ -18,6 +18,7 @@ const TEXTS: Partial<Record<Error_Code, string>> = {
   [Error_Code.RECEIVED_TOO_HIGH]: "More would arrive than was sent.",
   [Error_Code.SAME_ACCOUNT]: "It would go from an account to itself.",
   [Error_Code.NOT_INVESTMENT_ACCOUNT]: "Trades need an investment account.",
+  [Error_Code.UNAVAILABLE]: "Something it needs on the internet didn’t answer.",
   [Error_Code.INTERNAL]: "The server had a problem.",
 };
 

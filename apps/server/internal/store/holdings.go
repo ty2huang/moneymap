@@ -29,7 +29,7 @@ const (
 	// A split counts before the stock market opens, so every price of that day is for the shares after it.
 	beforeOpening partOfDay = iota
 	whileOpen
-	// Typed-in prices are for the end of the day.
+	// Downloaded and typed-in prices are for the end of the day. Downloaded ones have no id, so they come first.
 	afterClosing
 )
 
@@ -46,8 +46,16 @@ func (m moment) compare(other moment) int {
 type quote struct {
 	at      moment
 	priceE8 int64
-	isTyped bool
+	source  priceSource
 }
+
+type priceSource int
+
+const (
+	fromTrade priceSource = iota
+	fromMarket
+	typedIn
+)
 
 // step is a trade, and what a holding had after it.
 type step struct {
@@ -142,7 +150,7 @@ func signed(side string, n int64) int64 {
 	return n
 }
 
-func quotesOf(accounts map[string]db.Account, trades []db.Trade, prices []db.SharePrice, today string) map[share][]quote {
+func quotesOf(accounts map[string]db.Account, trades []db.Trade, prices []db.SharePrice, m *market, today string) map[share][]quote {
 	quotes := map[share][]quote{}
 	for _, t := range trades {
 		if t.TradedOn <= today && t.Symbol != "" && t.PriceE8 != nil && *t.PriceE8 > 0 {
@@ -153,10 +161,11 @@ func quotesOf(accounts map[string]db.Account, trades []db.Trade, prices []db.Sha
 	for _, p := range prices {
 		of := share{p.Symbol, p.Exchange, p.Currency}
 		at := moment{on: p.PricedOn, part: afterClosing, id: p.ID}
-		quotes[of] = append(quotes[of], quote{at: at, priceE8: p.PriceE8, isTyped: true})
+		quotes[of] = append(quotes[of], quote{at: at, priceE8: p.PriceE8, source: typedIn})
 	}
-	for _, list := range quotes {
+	for of, list := range quotes {
 		slices.SortFunc(list, func(a, b quote) int { return a.at.compare(b.at) })
+		quotes[of] = merged(upTo(m.quotesOf(of), today), list)
 	}
 	return quotes
 }
@@ -316,7 +325,7 @@ func (l *ledger) held() *homev1.GetHoldingsResponse {
 		}
 		account := l.accountByID[k.accountID]
 		row := &homev1.Holding{
-			AccountId: k.accountID, Symbol: k.share.symbol, Exchange: k.share.exchange, SharesE8: p.sharesE8,
+			AccountId: k.accountID, Symbol: k.share.symbol, Exchange: k.share.exchange, Name: l.market.nameOf(k.share), SharesE8: p.sharesE8,
 			MissingTrades: p.sharesE8 < 0 && !canSellShort(account),
 		}
 		answer.Holdings = append(answer.Holdings, row)
@@ -330,9 +339,12 @@ func (l *ledger) held() *homev1.GetHoldingsResponse {
 		}
 		row.PriceE8 = &price
 		from := held.quoteOn(l.today)
-		if from.isTyped {
+		switch from.source {
+		case fromMarket:
+			row.MarketPriceOn = &from.at.on
+		case typedIn:
 			row.PricedOn = &from.at.on
-		} else {
+		case fromTrade:
 			row.PriceFromTradeOn = &from.at.on
 		}
 		if row.MissingTrades {

@@ -72,7 +72,8 @@ func (s *Store) SaveRates(ctx context.Context, list []Rate) error {
 	cache := &s.ledgers
 	cache.mu.Lock()
 	defer cache.mu.Unlock()
-	cache.rates++
+	cache.downloads++
+	cache.market = nil
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
 		for _, rate := range list {

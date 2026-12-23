@@ -256,6 +256,9 @@ message Error {
 
     CODE_NOT_INVESTMENT_ACCOUNT = 40;
 
+    // Something on the internet that the server needs for this didn't answer.
+    CODE_UNAVAILABLE = 50;
+
     // The server had a problem. Nothing was saved.
     CODE_INTERNAL = 99;
   }

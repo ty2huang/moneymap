@@ -5,6 +5,10 @@ import { worth } from "../lib/shares";
 export interface TradeRow extends Trade {
   isNew?: boolean;
   currency: Currency;
+  // Of the company or fund. Empty if it's not known.
+  name: string;
+  // Its exchange has to be beside the symbol: the household has traded it on more than one, or this one isn't known.
+  isUnclear: boolean;
 }
 export type TradePatch = Partial<Omit<Trade, "id">>;
 
@@ -13,13 +17,24 @@ export const NEW_ROW = "new";
 // Unchanged rows stay the same objects, so only the others are drawn again.
 export function makeRowBuilder() {
   let last = new Map<string, { of: Trade; row: TradeRow }>();
-  return (trade: Records["trade"], account: Records["account"]): TradeRow[] => {
+  return (
+    trade: Records["trade"],
+    account: Records["account"],
+    names: ReadonlyMap<string, string>,
+  ): TradeRow[] => {
     const next: typeof last = new Map();
+    const unclear = unclearSymbols(trade.values());
     for (const of of trade.values()) {
       const currency = account.get(of.accountId)?.currency ?? "CAD";
+      const name = names.get(stockKey(of)) ?? "";
+      const isUnclear = unclear.has(of.symbol);
       const old = last.get(of.id);
-      const isSame = old?.of === of && old.row.currency === currency;
-      next.set(of.id, isSame ? old : { of, row: { ...of, currency } });
+      const isSame =
+        old?.of === of &&
+        old.row.currency === currency &&
+        old.row.name === name &&
+        old.row.isUnclear === isUnclear;
+      next.set(of.id, isSame ? old : { of, row: { ...of, currency, name, isUnclear } });
     }
     last = next;
     return [...next.values()].map((x) => x.row);
@@ -47,11 +62,25 @@ export const stockKey = ({ symbol, exchange }: Stock) =>
 export const isSameStock = (a: Stock, b: Stock) =>
   a.symbol === b.symbol && a.exchange === b.exchange;
 
-// Reads "TSX:XEQT" and "XEQT.TO". Without an exchange if the text doesn't say which.
+// The symbols that need their exchange beside them.
+export function unclearSymbols(trades: Iterable<Stock>): ReadonlySet<string> {
+  const exchanges = new Map<string, string>();
+  const unclear = new Set<string>();
+  for (const { symbol, exchange } of trades) {
+    if (!symbol) continue;
+    if (!exchange || (exchanges.get(symbol) ?? exchange) !== exchange) unclear.add(symbol);
+    exchanges.set(symbol, exchange);
+  }
+  return unclear;
+}
+
+// Reads "TSX:XEQT", and symbols the way Yahoo Finance writes them: "XEQT.TO" and "RCI-B.TO". Without an exchange if the
+// text doesn't say which.
 export function readStock(text: string): { symbol: string; exchange?: string } {
   const plain = text.trim().toUpperCase();
   const [, exchange, symbol] = /^([^:]+):\s*(.+)$/.exec(plain) ?? [];
   if (exchange && symbol) return { symbol: symbol.replace(/\.TO$/, ""), exchange };
-  if (/.\.TO$/.test(plain)) return { symbol: plain.slice(0, -3), exchange: "TSX" };
-  return { symbol: plain };
+  const [, own, suffix] = /^(.+)\.(TO|V)$/.exec(plain) ?? [];
+  if (!own) return { symbol: plain };
+  return { symbol: own.replaceAll("-", "."), exchange: suffix === "TO" ? "TSX" : "TSXV" };
 }

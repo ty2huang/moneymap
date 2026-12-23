@@ -5,9 +5,10 @@ import { fmtDate } from "../lib/dates";
 import { priceText } from "../lib/shares";
 import { DatedList } from "../ui/DatedList";
 import { Dialog } from "../ui/Dialog";
+import type { HeldStock } from "./positions";
 
 interface Props {
-  share: Share;
+  share: Share & Pick<HeldStock, "price" | "priceFrom">;
   canEdit: boolean;
   onDelete: (price: SharePrice) => void;
   onClose: () => void;
@@ -40,9 +41,21 @@ export function PriceHistory({ share, canEdit, onDelete, ...dialog }: Props) {
       deleteLabel: `Delete the price from ${fmtDate(p.date)}`,
     }),
   }));
+  const { price, priceFrom, currency } = share;
+  const downloaded =
+    price !== null && priceFrom?.what === "market"
+      ? [
+          {
+            id: "market",
+            date: priceFrom.date,
+            text: priceText(price, currency),
+            note: "Yahoo Finance",
+          },
+        ]
+      : [];
   return (
     <Dialog title="Price history" description={share.symbol} {...dialog}>
-      <DatedList title="Prices" amount="Price" items={[...typed, ...trades]} />
+      <DatedList title="Prices" amount="Price" items={[...downloaded, ...typed, ...trades]} />
     </Dialog>
   );
 }

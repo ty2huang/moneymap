@@ -7,6 +7,8 @@ export interface Draft<P> {
   isTypedOver: boolean;
   isDirty: boolean;
   options: Option<P>[];
+  // From the column's search. Until the next answer, those for the text before stay.
+  found: Option<P>[];
   picked: number | null;
   error: string | null;
   calendar: CalendarState | null;
@@ -22,6 +24,7 @@ export function openDraft<R extends SheetRow, P>(
     isTypedOver: typed !== undefined,
     isDirty: typed !== undefined,
     options: column.options?.(row) ?? [],
+    found: [],
     picked: null,
     error: null,
     calendar: null,
@@ -32,6 +35,7 @@ export const typeText = <P>(draft: Draft<P>, text: string): Draft<P> => ({
   ...draft,
   text,
   isDirty: true,
+  found: text.trim() ? draft.found : [],
   picked: null,
   error: null,
   calendar: null,
@@ -48,25 +52,31 @@ export const toggleCalendar = <R, P>(column: Column<R, P>, row: R, draft: Draft<
 export const queryOf = <P>({ isDirty, text }: Draft<P>) =>
   isDirty ? text.trim().toLowerCase() : "";
 
-function rank(label: string, q: string): number {
+function rank({ label, also }: Option<unknown>, q: string): number {
   const text = label.toLowerCase();
-  if (text.startsWith(q)) return 0;
-  if (text.split(/[\s&-]+/).some((word) => word.startsWith(q))) return 1;
-  return text.includes(q) ? 2 : -1;
+  if (text === q) return 0;
+  if (text.startsWith(q)) return 1;
+  if (text.split(/[\s&-]+/).some((word) => word.startsWith(q))) return 2;
+  if (text.includes(q)) return 3;
+  return also?.toLowerCase().includes(q) ? 4 : -1;
 }
+// After the column's own options, except for exactly what someone typed: T may be in the names of many others.
+const rankFound = (option: Option<unknown>, q: string) => (rank(option, q) === 0 ? 0 : 5);
 
 const MOST_SUGGESTIONS = 8;
 
 export function listedOptions<R, P>(column: Column<R, P>, draft: Draft<P>): Option<P>[] {
   const q = queryOf(draft);
-  const found = q
-    ? draft.options
-        .map((option) => ({ option, rank: rank(option.label, q) }))
+  const listed = q
+    ? [
+        ...draft.options.map((option) => ({ option, rank: rank(option, q) })),
+        ...draft.found.map((option) => ({ option, rank: rankFound(option, q) })),
+      ]
         .filter((x) => x.rank >= 0)
         .sort((a, b) => a.rank - b.rank)
         .map((x) => x.option)
     : draft.options.filter((x) => !x.isSearchOnly);
-  return column.isFree ? found.slice(0, MOST_SUGGESTIONS) : found;
+  return column.isFree ? listed.slice(0, MOST_SUGGESTIONS) : listed;
 }
 
 export function activeOption<R, P>(
