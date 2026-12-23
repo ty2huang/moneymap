@@ -1,0 +1,51 @@
+name: Staging
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  deployments: read
+
+# One at a time and in order, so that staging ends up with the newest commit.
+concurrency:
+  group: staging
+  queue: max
+
+jobs:
+  checks:
+    name: Checks
+    uses: ./.github/workflows/checks.yml
+
+  # Releases look for this job's deployments, so it must never succeed without putting its commit online.
+  deploy:
+    name: Put it on staging
+    needs: checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: staging
+    steps:
+      - name: Check that main hasn't moved on since the first attempt
+        if: github.run_attempt > 1
+        run: |
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) != "$GITHUB_SHA" ]]; then
+            echo "::error::This would put an older commit on staging. Start the workflow on main instead."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: deploy
+        uses: ./.github/actions/deploy
+        with:
+          to: staging
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          database-url: ${{ secrets.DATABASE_URL }}
+      - run: node scripts/checkLive.ts "$ADDRESS"
+        working-directory: apps/cloud
+        env:
+          ADDRESS: ${{ steps.deploy.outputs.address }}

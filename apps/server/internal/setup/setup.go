@@ -30,6 +30,7 @@ type status struct {
 	Connected    bool   `json:"connected"`
 	Paired       bool   `json:"paired"`
 	MovingIn     bool   `json:"movingIn"`
+	// The end-to-end tests of web apps that were already released read this from newer servers.
 	Code         string `json:"code,omitempty"`
 	SecurityCode string `json:"securityCode"`
 }

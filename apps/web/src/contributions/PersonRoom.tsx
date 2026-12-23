@@ -146,7 +146,16 @@ function Facts({ plan, now }: { plan: Plan; now: Now }) {
           label="Withdrawn"
           tip={
             <>
-              {next && <span className="tip-row">Comes back on {fmtDate(next.on)}.</span>}
+              {next && withdrawn > next.comesBack && (
+                <span className="tip-row">
+                  {cad(withdrawn - next.comesBack)} took off the excess, so it doesn’t come back.
+                </span>
+              )}
+              {next && next.comesBack > 0 && (
+                <span className="tip-row">
+                  {cad(next.comesBack)} comes back on {fmtDate(next.on)}.
+                </span>
+              )}
               <Flows title="Withdrawals" flows={now.withdrawals} />
             </>
           }
@@ -194,7 +203,6 @@ interface NextProps {
 
 function NextTip({ plan, now, next }: NextProps) {
   const year = yearOf(next.on);
-  const withdrawn = sum(now.withdrawals);
   const isOver = now.left < 0;
   const isTfsa = plan === "tfsa";
   const carried = isTfsa ? now.left : next.carriedOver;
@@ -206,8 +214,8 @@ function NextTip({ plan, now, next }: NextProps) {
         <TipLine label={isTfsa ? "Left today" : "Carried over"}>{cad(carried)}</TipLine>
       )}
       <TipLine label={`${year} limit`}>+{cad(next.newLimit)}</TipLine>
-      {isTfsa && withdrawn > 0 && (
-        <TipLine label={`Withdrawn in ${year - 1}`}>+{cad(withdrawn)}</TipLine>
+      {next.comesBack > 0 && (
+        <TipLine label={`Comes back from ${year - 1}`}>+{cad(next.comesBack)}</TipLine>
       )}
       {next.isEstimated && (
         <span className="tip-row">
