@@ -14,6 +14,10 @@ import { type Access, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
 import { HoldingsPage } from "../holdings/HoldingsPage";
 import { InvestmentsPage } from "../investments/InvestmentsPage";
+import { OverviewPage } from "../overview/OverviewPage";
+import { PreferencesPage } from "../preferences/PreferencesPage";
+import { IncomeExpensesPage } from "../reports/IncomeExpensesPage";
+import { NetWorthPage } from "../reports/NetWorthPage";
 import { TransactionsPage } from "../transactions/TransactionsPage";
 import { TransfersPage } from "../transfers/TransfersPage";
 import { Brand } from "./Brand";
@@ -29,7 +33,12 @@ const root = createRootRouteWithContext<RouterContext>()({
   component: function Root() {
     return <Shell userMenu={root.useRouteContext().userMenu} />;
   },
-  notFoundComponent: () => <Navigate to="/transactions" replace />,
+  notFoundComponent: () => <Navigate to="/" replace />,
+});
+const overview = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  component: OverviewPage,
 });
 // The account to show first. The filter can be changed on the page.
 const onlyAccount = ({ account }: Record<string, unknown>): { account?: string } =>
@@ -82,6 +91,21 @@ const contributionLimits = createRoute({
   path: "/contribution-limits",
   component: ContributionLimitsPage,
 });
+const incomeExpenses = createRoute({
+  getParentRoute: () => root,
+  path: "/income-expenses",
+  component: IncomeExpensesPage,
+});
+const netWorth = createRoute({
+  getParentRoute: () => root,
+  path: "/net-worth",
+  component: NetWorthPage,
+});
+const preferences = createRoute({
+  getParentRoute: () => root,
+  path: "/preferences",
+  component: PreferencesPage,
+});
 const categories = createRoute({
   getParentRoute: () => root,
   path: "/categories",
@@ -89,6 +113,7 @@ const categories = createRoute({
 });
 const router = createRouter({
   routeTree: root.addChildren([
+    overview,
     transactions,
     transfers,
     investments,
@@ -96,7 +121,10 @@ const router = createRouter({
     holdings,
     assets,
     contributionLimits,
+    incomeExpenses,
+    netWorth,
     categories,
+    preferences,
   ]),
   context: { userMenu: { label: "", entries: [] } },
 });

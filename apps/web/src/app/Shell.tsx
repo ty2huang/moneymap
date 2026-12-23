@@ -14,7 +14,7 @@ interface NavItem {
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
-  { items: [{ label: "Overview", icon: "grid" }] },
+  { items: [{ label: "Overview", icon: "grid", to: "/" }] },
   {
     label: "Activity",
     items: [
@@ -35,8 +35,8 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   {
     label: "Reports",
     items: [
-      { label: "Income & expenses", icon: "bars" },
-      { label: "Net worth", icon: "lineChart" },
+      { label: "Income & expenses", icon: "bars", to: "/income-expenses" },
+      { label: "Net worth", icon: "lineChart", to: "/net-worth" },
     ],
   },
   {
@@ -44,7 +44,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     items: [
       { label: "Categories", icon: "tag", to: "/categories" },
       { label: "Household", icon: "users" },
-      { label: "Preferences", icon: "sliders" },
+      { label: "Preferences", icon: "sliders", to: "/preferences" },
     ],
   },
 ];

@@ -1,4 +1,4 @@
-import { type Household, saveEdits, takeStep } from "../app/household";
+import { type Household, saveEdits, startFor, takeStep } from "../app/household";
 import type { SheetName } from "../data/history";
 import type { Account, Edit, Kind, Patch, Records, RecordTypes } from "../data/model";
 import type { Change, Edited, SheetData, SheetRow, SheetSource } from "./types";
@@ -27,7 +27,7 @@ export function sheetSettings({ householdSettings }: Records, sheet: SheetName) 
   const own = householdSettings.values().next().value;
   return {
     home: own?.currency ?? "CAD",
-    startFrom: own && !own.startSkips.includes(sheet) ? own.startFrom : null,
+    startFrom: startFor(own, sheet),
   };
 }
 

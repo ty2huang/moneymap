@@ -68,11 +68,17 @@ export function describeMonths(chosen: Months, dates: readonly string[]): string
   );
 }
 
+// The month that a household's start date means today: "2026", "2026-05", "this-year" or "last-12".
+export function startMonthOf(from: string, today = todayISO()): string {
+  const [y, m] = dateParts(today);
+  if (from === "last-12") return dateOn(y, m - 11, 1).slice(0, 7);
+  const start = from === "this-year" ? String(y) : from;
+  return start.length === 4 ? `${start}-01` : start;
+}
+
 export function startMonths(from: string | null, dates: readonly string[]): Months | null {
   if (!from) return null;
-  const [y, m] = dateParts(todayISO());
-  const start =
-    from === "this-year" ? String(y) : from === "last-12" ? dateOn(y, m - 11, 1).slice(0, 7) : from;
+  const start = startMonthOf(from);
   const months = monthsOf(dates);
   const on = months.filter((month) => month >= start);
   return on.length < months.length ? chooseMonths(on) : null;
