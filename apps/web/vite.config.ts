@@ -12,6 +12,7 @@ const proxies: Record<string, Record<string, string | ProxyOptions>> = {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react()],
+  build: { rolldownOptions: { input: ["index.html", "download/index.html"] } },
   server: {
     // Google only sends people back to the exact address it was given.
     strictPort: mode === "cloud",

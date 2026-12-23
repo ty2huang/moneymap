@@ -4,13 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"log/slog"
-	"net"
-	"net/http"
 	"os"
 	"path/filepath"
-	"time"
 
 	"github.com/kardianos/service"
 	"golang.org/x/sys/windows"
@@ -24,8 +20,6 @@ const (
 	// Windows makes this account for the service and gives it no other rights, so that no other service can read the
 	// household's records.
 	account = `NT SERVICE\` + name
-
-	startLimit = time.Minute
 )
 
 type folders struct {
@@ -45,6 +39,12 @@ func findFolders() (folders, error) {
 		return folders{}, err
 	}
 	return folders{program: filepath.Join(programs, name), data: filepath.Join(data, name)}, nil
+}
+
+// DataFolder is where the installed server keeps its records.
+func DataFolder() (string, error) {
+	f, err := findFolders()
+	return f.data, err
 }
 
 type program struct {
@@ -121,7 +121,7 @@ func Install(address string) error {
 	if err != nil {
 		return err
 	}
-	if err := replaceProgram(f, address); err != nil {
+	if err := replaceProgram(f.exe(), address); err != nil {
 		if before == service.StatusRunning {
 			err = errors.Join(err, s.Start())
 		}
@@ -147,7 +147,10 @@ func Install(address string) error {
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see %s: %w", f.log(), err)
 	}
-	fmt.Printf("MoneyMap Server is running, and will start with this computer.\nIts records are in %s\n", f.data)
+	if err := addToSearchPath(f.program); err != nil {
+		return fmt.Errorf("the server is running, but terminals won't find the moneymap-server command: %w", err)
+	}
+	printInstalled(address, f.data)
 	return nil
 }
 
@@ -156,11 +159,6 @@ func Uninstall() error {
 	f, s, err := prepare()
 	if err != nil {
 		return err
-	}
-	if running, err := isThisProgram(f.exe()); err != nil {
-		return err
-	} else if running {
-		return errors.New("Windows can't delete a program while it's running; uninstall with another copy of it")
 	}
 	before, err := stop(s)
 	if err != nil {
@@ -171,10 +169,60 @@ func Uninstall() error {
 			return err
 		}
 	}
-	if err := fileswap.RemoveAll(context.Background(), f.program); err != nil {
+	if err := removeProgram(f.exe()); err != nil {
 		return err
 	}
-	fmt.Printf("MoneyMap Server is uninstalled. Its records are still in %s\n", f.data)
+	if err := removeFromSearchPath(f.program); err != nil {
+		return err
+	}
+	printUninstalled(f.data)
+	return nil
+}
+
+// removeProgram also works when it's this program that is being removed. Windows won't delete a running program, but it
+// lets it be moved, and deletes it from there when the computer restarts.
+func removeProgram(exe string) error {
+	running, err := isThisProgram(exe)
+	if err != nil {
+		return err
+	}
+	if running {
+		err = moveAway(exe)
+	} else {
+		err = fileswap.Remove(context.Background(), exe)
+	}
+	if err != nil {
+		return fmt.Errorf("removing %s: %w", exe, err)
+	}
+	// The desktop app may still be in the folder.
+	if err := os.Remove(filepath.Dir(exe)); err != nil && !os.IsNotExist(err) && !errors.Is(err, windows.ERROR_DIR_NOT_EMPTY) {
+		return err
+	}
+	return nil
+}
+
+func moveAway(exe string) error {
+	system, err := windows.GetSystemWindowsDirectory()
+	if err != nil {
+		return err
+	}
+	away, err := os.MkdirTemp(filepath.Join(system, "Temp"), "moneymap-*")
+	if err != nil {
+		return err
+	}
+	moved := filepath.Join(away, filepath.Base(exe))
+	if err := os.Rename(exe, moved); err != nil {
+		return errors.Join(err, os.Remove(away))
+	}
+	for _, path := range []string{moved, away} {
+		name, err := windows.UTF16PtrFromString(path)
+		if err != nil {
+			return err
+		}
+		if err := windows.MoveFileEx(name, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT); err != nil {
+			return err
+		}
+	}
 	return nil
 }
 
@@ -200,83 +248,4 @@ func stop(s service.Service) (before service.Status, err error) {
 		err = s.Stop()
 	}
 	return before, err
-}
-
-// replaceProgram leaves the installed program as it was if it fails.
-func replaceProgram(f folders, address string) error {
-	if err := checkFree(address); err != nil {
-		return err
-	}
-	if err := copySelf(f.exe()); err != nil {
-		return fmt.Errorf("copying the server to %s: %w", f.program, err)
-	}
-	return nil
-}
-
-func checkFree(address string) error {
-	listener, err := net.Listen("tcp", address)
-	if err != nil {
-		return fmt.Errorf("another program is using %s: %w", address, err)
-	}
-	return listener.Close()
-}
-
-func isThisProgram(path string) (bool, error) {
-	self, err := os.Executable()
-	if err != nil {
-		return false, err
-	}
-	a, err := os.Stat(self)
-	if err != nil {
-		return false, err
-	}
-	b, err := os.Stat(path)
-	if os.IsNotExist(err) {
-		return false, nil
-	}
-	return err == nil && os.SameFile(a, b), err
-}
-
-func copySelf(to string) (err error) {
-	if same, err := isThisProgram(to); same || err != nil {
-		return err
-	}
-	self, err := os.Executable()
-	if err != nil {
-		return err
-	}
-	from, err := os.Open(self)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = from.Close() }()
-	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
-		return err
-	}
-	partial, err := os.Create(to + ".new")
-	if err != nil {
-		return err
-	}
-	_, err = io.Copy(partial, from)
-	if err := errors.Join(err, partial.Close()); err != nil {
-		return errors.Join(err, os.Remove(partial.Name()))
-	}
-	return fileswap.Rename(context.Background(), partial.Name(), to)
-}
-
-func waitUntilUp(address string) error {
-	client := http.Client{Timeout: 2 * time.Second}
-	for deadline := time.Now().Add(startLimit); ; time.Sleep(500 * time.Millisecond) {
-		res, err := client.Get("http://" + address + "/healthz")
-		if err == nil {
-			_ = res.Body.Close()
-			if res.StatusCode == http.StatusOK {
-				return nil
-			}
-			err = errors.New(res.Status)
-		}
-		if time.Now().After(deadline) {
-			return err
-		}
-	}
 }
