@@ -120,6 +120,18 @@ if (Get-RunningVersion) { Fail 'the server is still running' }
 if (Test-OnSearchPath) { Fail 'the command is still on the search path' }
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
 
+Step 'Leave nothing behind when it cannot install'
+Rename-Item $data "$data-kept"
+New-Item -ItemType Directory $data | Out-Null
+# The server refuses a folder that belongs to people who aren't administrators.
+icacls.exe $data /setowner '*S-1-5-32-545' | Out-Host
+if ($LASTEXITCODE -ne 0) { Fail "the folder's owner didn't change" }
+if ((Install $New) -eq 0) { Fail "it used a folder that isn't its own" }
+if (Test-Path "$env:ProgramFiles\MoneyMap") { Fail 'the program was left behind' }
+if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service was left behind' }
+Remove-Item $data
+Rename-Item "$data-kept" $data
+
 Step 'Install again, with the records that were kept'
 if ((Install $New) -ne 0) { Fail "it didn't install again" }
 Assert-Version $NewVersion
