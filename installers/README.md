@@ -1,6 +1,6 @@
 # Installers
 
-What people download to install MoneyMap Server. The download page is in `apps/web/src/download`, and is online at `/download`.
+What people download to install MoneyMap Server. The download page is in `apps/web/src/download`, and is online at `/download`. It links to [the setup guide](../docs/install.md).
 
 | File                                            | What it is                                                           |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
@@ -23,7 +23,7 @@ Start the [Release workflow](../.github/workflows/release.yml) on `main` with a 
 
 It looks up the cloud's address the way the Deploy workflow does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so people have to update before it can change.
 
-On pull requests the same workflow only builds and tests, with a made-up address.
+On pull requests that change this folder or the workflow, it only builds and tests, with a made-up address. Other changes, such as to the server, are first tested with the installers when a release starts. A failure there publishes nothing.
 
 ## Try it on your computer
 

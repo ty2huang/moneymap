@@ -1,6 +1,7 @@
 name: Release
 
-# Pull requests build and test everything that a release has, but only a run on main publishes it.
+# Only a run on main publishes a release. It first builds and tests everything again, because pull requests that change
+# only the server, the desktop app or the download page don't run this.
 on:
   workflow_dispatch:
     inputs:
@@ -11,9 +12,6 @@ on:
     paths:
       - .github/workflows/release.yml
       - installers/**
-      - apps/server/**
-      - packages/contract/gen/go/**
-      - apps/web/src/download/**
 
 permissions:
   contents: read

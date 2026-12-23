@@ -1,125 +1,162 @@
 @import "./base.css";
 @import "./overlays.css";
 
-.download {
-  font-size: 15px;
+.download-hero {
+  color: #fff;
+}
+.download-hero a:not(.btn, .brand) {
+  color: inherit;
+}
+.download-hero :focus-visible {
+  outline-color: #fff;
 }
 .download-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 14px 28px;
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
+  padding: 24px 48px;
 }
-.download-main {
-  max-width: 1000px;
-  margin: 0 auto;
-  padding: 56px 24px 72px;
+.download-top a:not(.brand) {
+  font-weight: 550;
+  text-decoration: none;
+}
+.download-top a:not(.brand):hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 .download-intro {
-  max-width: 580px;
-  margin: 0 auto 36px;
+  padding: 56px 24px 80px;
   text-align: center;
 }
 .download-intro h1 {
-  margin: 0 0 10px;
-  font-size: 32px;
+  margin: 0;
+  font-size: 48px;
   font-weight: 650;
-  letter-spacing: -0.02em;
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
 }
 .download-intro p {
-  margin: 0;
-  color: var(--text-2);
+  margin: 14px 0 0;
+  font-size: 18px;
+  color: rgba(255, 255, 255, 0.85);
+  text-wrap: balance;
 }
-.download-systems {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
-  gap: 20px;
+.download-intro .btn {
+  height: 48px;
+  margin-top: 32px;
+  padding: 0 24px;
+  font-size: 16px;
 }
-.download-system {
+.download-intro .download-note {
+  font-size: 13px;
+}
+.btn-light {
+  background: #fff;
+  color: var(--accent-ink);
+  box-shadow: 0 14px 30px -10px rgba(0, 0, 0, 0.4);
+}
+.btn-light:hover {
+  background: var(--accent-soft);
+}
+
+.download-main {
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  padding: 24px;
+  gap: 36px;
+  max-width: 848px;
+  margin: 0 auto;
+  padding: 48px 24px 64px;
 }
-.download-system h2 {
-  margin: 0;
-  font-size: 19px;
+.download-main h2 {
+  margin: 0 0 12px;
+  font-size: 17px;
   font-weight: 650;
 }
-.download-system > p {
+.download-main h3 {
   margin: 0;
-  color: var(--text-2);
 }
-.download-system > .btn {
-  margin: 18px 0 12px;
+.download-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 20px;
+}
+.download-main .card > * + * {
+  border-top: 1px solid var(--border);
+}
+.download-system {
+  flex: 1;
+  min-width: 0;
 }
 .download-system h3 {
-  margin: 22px 0 4px;
-  padding-top: 18px;
   font-size: 15px;
   font-weight: 600;
-  border-top: 1px solid var(--border);
 }
-.download-section {
-  max-width: 680px;
-  margin: 48px auto 0;
-}
-.download-section h2 {
-  margin: 0 0 14px;
-  font-size: 21px;
-  font-weight: 650;
-  letter-spacing: -0.01em;
-}
-.download-steps {
+.download-system p {
   margin: 0;
-  padding-left: 22px;
-  color: var(--text-2);
+  font-size: 13px;
+  color: var(--text-3);
 }
-.download-steps li + li {
-  margin-top: 8px;
+.download-files {
+  display: flex;
+  gap: 8px;
 }
-.download-steps strong {
-  color: var(--text);
-}
-.download details {
-  border-top: 1px solid var(--border);
-}
-.download details:last-child {
-  border-bottom: 1px solid var(--border);
-}
-.download summary {
-  padding: 13px 0;
+.download-links {
+  display: flex;
+  justify-content: center;
+  gap: 24px;
   font-weight: 550;
-  cursor: pointer;
-}
-.download details > div {
-  scroll-margin-top: 64px;
-  padding-bottom: 14px;
-  color: var(--text-2);
-}
-.download details p {
-  margin: 0 0 10px;
 }
 
 .command {
+  padding: 14px 12px 14px 20px;
+}
+.command h3 {
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--text-2);
+}
+.command-line {
+  margin-top: 2px;
   display: flex;
-  align-items: flex-start;
-  gap: 4px;
-  margin: 8px 0;
-  padding: 8px 8px 8px 12px;
-  background: var(--surface-2);
-  border: 1px solid var(--border);
-  border-radius: 8px;
+  align-items: center;
+  gap: 8px;
 }
 .command code {
   flex: 1;
   min-width: 0;
-  padding: 6px 0;
-  font-size: 13px;
-  color: var(--text);
+  padding: 0;
+  font-size: 12.5px;
   background: none;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+@media (max-width: 720px) {
+  .download-top {
+    padding: 20px 24px;
+  }
+  .download-intro {
+    padding: 40px 24px 56px;
+  }
+  .download-intro h1 {
+    font-size: 36px;
+  }
+  .download-intro p {
+    font-size: 16px;
+  }
+}
+@media (max-width: 480px) {
+  .download-row {
+    flex-wrap: wrap;
+  }
+  .download-files {
+    width: 100%;
+  }
+  .download-files .btn {
+    flex: 1;
+  }
 }
