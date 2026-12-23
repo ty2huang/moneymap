@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -56,6 +57,10 @@ func TestSearchingForShares(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 
+	if got := sam.answerTo(sam.searchFor(strings.Repeat("é", longestQuery+1))).GetError(); got.GetCode() != homev1.Error_CODE_INVALID {
+		t.Errorf("got %v", got)
+	}
+
 	dev := connect(t, url).signInAndLoad("dev")
 	if got := dev.answerTo(dev.searchFor("telus")).GetError().GetCode(); got != homev1.Error_CODE_NOT_ALLOWED {
 		t.Errorf("a viewer got %v", got)
@@ -66,9 +71,11 @@ func TestSearchingForShares(t *testing.T) {
 }
 
 func TestSavingDoesNotWaitForASearch(t *testing.T) {
+	ended := make(chan struct{})
 	url := startServer(t, use(&fakeMarket{search: func(ctx context.Context, text string) ([]store.Security, error) {
 		if text == "slow" {
 			<-ctx.Done()
+			close(ended)
 			return nil, ctx.Err()
 		}
 		return nil, nil
@@ -78,6 +85,14 @@ func TestSavingDoesNotWaitForASearch(t *testing.T) {
 	saved := jordan.send(setPayee(jordan.anyTransaction().GetId(), "Meanwhile"))
 	if got := jordan.answerTo(saved); got.GetCommit() == nil {
 		t.Fatalf("got %v", got)
+	}
+	if got := jordan.answerTo(jordan.searchFor("")); got.GetSecurities() == nil {
+		t.Fatalf("got %v", got)
+	}
+	select {
+	case <-ended:
+		t.Fatal("asking for the household's own shares ended the search")
+	default:
 	}
 	next := jordan.searchFor("next")
 	answers := map[uint32]*homev1.ServerMessage{}

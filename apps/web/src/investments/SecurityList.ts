@@ -3,13 +3,16 @@ import type { HouseholdClient } from "../data/client";
 import { fetchOwnSecurities, type Security, searchSecurities } from "../data/securities";
 import type { Currency } from "../lib/money";
 import { whileUsed } from "../lib/whileUsed";
-import { readStock, type Stock, stockKey } from "./rows";
+import { readStock, type Stock, stockKey, type TradeRow } from "./rows";
 
-const IN_CANADA = ["TSX", "TSXV", "CSE", "CBOE CANADA"];
+const CBOE_CANADA = "CBOE CANADA";
+const IN_CANADA = ["TSX", "TSXV", "CSE", CBOE_CANADA];
 export const isAtHome = ({ exchange }: Stock, currency: Currency) =>
   IN_CANADA.includes(exchange) === (currency === "CAD");
 
-const SYMBOL = /^[A-Z0-9][A-Z0-9.-]{0,19}$/;
+const SYMBOL = /^[A-Z0-9][A-Z0-9./-]{0,19}$/;
+
+export type TradedStock = Stock & Pick<TradeRow, "currency" | "date">;
 
 const isSameList = (a: readonly Security[], b: readonly Security[]) =>
   a.length === b.length &&
@@ -23,6 +26,10 @@ export class SecurityList {
   readonly names = whileUsed(this.#names, () => this.#follow());
   #own: readonly Security[] = [];
   readonly #found = new Map<string, Security>();
+  // The symbols that were searched for by themselves, so that every listing of theirs is in #found.
+  readonly #lookedUp = new Set<string>();
+  // The latest search for what someone is typing.
+  #typed: Promise<unknown> = Promise.resolve();
 
   constructor(client: HouseholdClient) {
     this.#client = client;
@@ -53,9 +60,18 @@ export class SecurityList {
     this.#names.setState(new Map(own.map((x) => [stockKey(x), x.name])), true);
   }
 
-  async search(text: string): Promise<Security[]> {
+  // For what someone is typing. It ends the search before it, because the home server only runs one for each app.
+  search(text: string): Promise<Security[]> {
+    const searching = this.#ask(text);
+    this.#typed = searching.catch(() => undefined);
+    return searching;
+  }
+
+  async #ask(text: string): Promise<Security[]> {
     const list = await searchSecurities(this.#client, text);
     for (const x of list) this.#found.set(stockKey(x), x);
+    const { symbol, exchange } = readStock(text);
+    if (!exchange) this.#lookedUp.add(symbol);
     return list;
   }
 
@@ -64,34 +80,53 @@ export class SecurityList {
     return this.#names.getState().get(key) ?? this.#found.get(key)?.name ?? "";
   }
 
-  // Reads a symbol, with or without its exchange, or the whole name of a stock that a search found. Null if it's neither.
+  // Reads a symbol, or the whole name of a stock that a search found. The exchange is empty if the text doesn't say which.
+  // Null if it's neither.
   read(text: string, currency: Currency, traded: readonly Stock[]): Stock | null {
-    const { symbol, exchange } = readStock(text);
-    const typed = text.trim().toLowerCase();
-    const named = [...this.#found.values()].find((x) => x.name.toLowerCase() === typed);
-    if (named && named.symbol !== symbol) return { symbol: named.symbol, exchange: named.exchange };
-    if (!SYMBOL.test(symbol)) return null;
-    return { symbol, exchange: exchange ?? this.exchangeFor(symbol, currency, traded) };
-  }
-
-  // The exchange that a symbol is on when nobody says. T is Telus in a CAD account and AT&T in a USD one. Empty if the
-  // symbol isn't known.
-  exchangeFor(symbol: string, currency: Currency, traded: readonly Stock[]): string {
-    const known = [...traded, ...this.#found.values()].filter(
-      (x) => x.symbol === symbol && x.exchange,
-    );
-    return (known.find((x) => isAtHome(x, currency)) ?? known[0])?.exchange ?? "";
-  }
-
-  // False if it couldn't be looked up.
-  async lookUp(symbol: string): Promise<boolean> {
-    // Someone typing in another cell ends this search, so it gets a second try.
-    for (let tries = 0; tries < 2; tries++) {
-      try {
-        await this.search(symbol);
-        return true;
-      } catch {}
+    const { symbol, exchange = "" } = readStock(text);
+    const name = text.trim().toLowerCase();
+    const named = [...this.#found.values()].filter((x) => x.name.toLowerCase() === name);
+    const best = named.find((x) => isAtHome(x, currency)) ?? named[0];
+    if (best && best.symbol !== symbol) {
+      const isOnOne = named.filter((x) => x.symbol === best.symbol).length === 1;
+      return { symbol: best.symbol, exchange: isOnOne ? best.exchange : "" };
     }
-    return false;
+    // The home server takes any text, so there can be older trades with others.
+    const isSymbol = SYMBOL.test(symbol) || traded.some((x) => x.symbol === symbol);
+    return isSymbol ? { symbol, exchange } : null;
+  }
+
+  // The exchange that a symbol is on when nobody says. T is Telus in a CAD account and AT&T in a USD one. Empty if it isn't
+  // clear, because another company's price would be worse than none.
+  exchangeFor(symbol: string, currency: Currency, traded: readonly TradedStock[]): string {
+    let last: TradedStock | undefined;
+    for (const x of traded) {
+      const isSame = x.symbol === symbol && x.currency === currency && x.exchange;
+      if (isSame && (!last || x.date > last.date)) last = x;
+    }
+    if (last) return last.exchange;
+    if (!this.#lookedUp.has(symbol)) return "";
+    const listings = [...this.#found.values()].filter((x) => x.symbol === symbol);
+    const atHome = listings.filter((x) => isAtHome(x, currency));
+    const main = atHome.find((x) => x.exchange !== CBOE_CANADA);
+    if (main) return main.exchange;
+    // Cboe Canada has Canadian depositary receipts with the symbols of US companies, at a fraction of their price. In a CAD
+    // account it can be either.
+    return (atHome.length === listings.length && atHome[0]?.exchange) || "";
+  }
+
+  // False if it couldn't be looked up. What someone types goes first.
+  async lookUp(symbol: string): Promise<boolean> {
+    while (true) {
+      const typed = this.#typed;
+      await typed;
+      if (typed !== this.#typed) continue;
+      try {
+        await this.#ask(symbol);
+        return true;
+      } catch {
+        if (typed === this.#typed) return false;
+      }
+    }
   }
 }

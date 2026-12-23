@@ -7,7 +7,7 @@ export interface Draft<P> {
   isTypedOver: boolean;
   isDirty: boolean;
   options: Option<P>[];
-  // From the column's search. Until the next answer, those for the text before stay.
+  // From the column's search. Until the next answer, those for the text before stay if they fit.
   found: Option<P>[];
   picked: number | null;
   error: string | null;
@@ -35,7 +35,9 @@ export const typeText = <P>(draft: Draft<P>, text: string): Draft<P> => ({
   ...draft,
   text,
   isDirty: true,
-  found: text.trim() ? draft.found : [],
+  found: draft.found.filter(
+    (option) => text.trim() && rank(option, text.trim().toLowerCase()) >= 0,
+  ),
   picked: null,
   error: null,
   calendar: null,

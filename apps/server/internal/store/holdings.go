@@ -153,10 +153,16 @@ func signed(side string, n int64) int64 {
 func quotesOf(accounts map[string]db.Account, trades []db.Trade, prices []db.SharePrice, m *market, today string) map[share][]quote {
 	quotes := map[share][]quote{}
 	for _, t := range trades {
-		if t.TradedOn <= today && t.Symbol != "" && t.PriceE8 != nil && *t.PriceE8 > 0 {
-			of := shareOf(accounts, t)
-			quotes[of] = append(quotes[of], quote{at: moment{on: t.TradedOn, part: whileOpen, id: t.ID}, priceE8: *t.PriceE8})
+		if t.TradedOn > today || t.Symbol == "" {
+			continue
 		}
+		of := shareOf(accounts, t)
+		// Even without a price here, it can have a downloaded one.
+		list := quotes[of]
+		if t.PriceE8 != nil && *t.PriceE8 > 0 {
+			list = append(list, quote{at: moment{on: t.TradedOn, part: whileOpen, id: t.ID}, priceE8: *t.PriceE8})
+		}
+		quotes[of] = list
 	}
 	for _, p := range prices {
 		of := share{p.Symbol, p.Exchange, p.Currency}

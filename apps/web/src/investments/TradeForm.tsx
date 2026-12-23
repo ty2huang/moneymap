@@ -8,7 +8,7 @@ import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { EXCHANGES, inOrder, notASymbol, type SheetContext, SIDES, stocksIn } from "./columns";
-import { cashChange, readStock, stockKey, type TradePatch, type TradeRow } from "./rows";
+import { cashChange, type Stock, stockKey, type TradePatch, type TradeRow } from "./rows";
 import { MOST_SYMBOL } from "./rules";
 
 interface Props {
@@ -45,7 +45,8 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
   const symbols = useId();
   const exchanges = useId();
-  const stocks = stocksIn(getRows());
+  const rows = getRows();
+  const stocks = stocksIn(rows);
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
 
   const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
@@ -69,10 +70,11 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
       ...inOrder(found, fields.symbol, currency),
     ].map((x) => [stockKey(x), x]),
   );
-  const name = securities.nameOf({
-    symbol: fields.symbol.trim().toUpperCase(),
-    exchange: fields.exchange.trim().toUpperCase(),
-  });
+  const typedStock = readFields();
+  const exchangeGuess = typedStock ? securities.exchangeFor(typedStock.symbol, currency, rows) : "";
+  const name = typedStock
+    ? securities.nameOf({ ...typedStock, exchange: typedStock.exchange || exchangeGuess })
+    : "";
 
   function typeSymbol(text: string) {
     const chosen = suggested.get(text);
@@ -83,10 +85,11 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
     );
   }
   // An exchange that's typed in the symbol field counts before one in its own field.
-  function readFields() {
+  function readFields(): Stock | null {
+    const exchange = fields.exchange.trim().toUpperCase();
+    if (row.symbol && fields.symbol === row.symbol) return { symbol: row.symbol, exchange };
     const stock = securities.read(fields.symbol, currency, stocks);
-    const isGiven = fields.exchange.trim() && !readStock(fields.symbol).exchange;
-    return stock && isGiven ? { ...stock, exchange: fields.exchange } : stock;
+    return stock && { symbol: stock.symbol, exchange: stock.exchange || exchange };
   }
   const shares = parseE8(fields.shares);
   const price = parseE8(fields.price);
@@ -215,6 +218,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                   list={exchanges}
                   autoComplete="off"
                   maxLength={MOST_SYMBOL}
+                  placeholder={exchangeGuess}
                   value={fields.exchange}
                   onChange={(e) => change({ exchange: e.target.value })}
                 />

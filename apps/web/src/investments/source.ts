@@ -1,10 +1,11 @@
-import { type Household, saveEdits } from "../app/household";
-import type { Edit, Records } from "../data/model";
+import type { Household } from "../app/household";
+import type { Records } from "../data/model";
 import { type Currency, centsText, money } from "../lib/money";
 import { remember } from "../lib/remember";
 import { recordSheet, sheetSettings, sortedAccounts } from "../sheet/recordSheet";
-import type { SheetData, SheetSource } from "../sheet/types";
+import type { Change, SheetData, SheetSource } from "../sheet/types";
 import { isInvesting, type SheetContext, tradeColumns } from "./columns";
+import { ExchangeFinder } from "./ExchangeFinder";
 import { cashChange, makeRowBuilder, NEW_ROW, type TradePatch, type TradeRow } from "./rows";
 import { planEdit } from "./rules";
 import { SecurityList } from "./SecurityList";
@@ -77,24 +78,17 @@ export function tradeSource(household: Household): TradeSource {
     return dataOf(rows, sheetOf(records.account, home, role !== "viewer"), startFrom);
   }
 
-  // Only shares whose exchange is known get prices, and people often type or paste just the symbol.
-  async function addExchanges(ids: readonly string[]) {
-    const lacking = () =>
-      ids
-        .flatMap((id) => client.store.getState().records.trade.get(id) ?? [])
-        .filter(({ symbol, exchange }) => symbol && !exchange);
-    for (const symbol of new Set(lacking().map((t) => t.symbol))) {
-      if (!(await securities.lookUp(symbol))) continue;
-      const { account } = client.store.getState().records;
-      const edits = lacking().flatMap((t): Edit[] => {
-        const currency = currencyOf(account, t.accountId);
-        const exchange = t.symbol === symbol && securities.exchangeFor(symbol, currency, []);
-        return exchange ? [{ op: "update", kind: "trade", id: t.id, patch: { exchange } }] : [];
-      });
-      await saveEdits(client, edits);
-    }
+  const finder = new ExchangeFinder(client, securities);
+
+  // The account counts, and a pasted row only has that after its symbol.
+  function withExchange(change: Change<TradeRow, TradePatch>): Change<TradeRow, TradePatch> {
+    const { row, patch } = change;
+    if (!patch.symbol || patch.exchange) return change;
+    const { records } = client.store.getState();
+    const currency = currencyOf(records.account, patch.accountId ?? row.accountId);
+    const exchange = securities.exchangeFor(patch.symbol, currency, read().rows);
+    return { row, patch: { ...patch, exchange } };
   }
-  let adding: Promise<void> = Promise.resolve();
 
   const sheet = recordSheet<TradeRow, TradePatch, TradeData>(
     household,
@@ -112,10 +106,9 @@ export function tradeSource(household: Household): TradeSource {
       };
     },
     edit(changes) {
-      const edited = sheet.edit(changes);
+      const edited = sheet.edit(changes.map(withExchange));
       const typed = changes.filter(({ row, patch }) => patch.symbol && !row.isNew);
-      const ids = [...edited.added, ...typed.map(({ row }) => row.id)];
-      if (ids.length) adding = adding.then(() => addExchanges(ids));
+      finder.find([...edited.added, ...typed.map(({ row }) => row.id)]);
       return edited;
     },
     noun: "trade",

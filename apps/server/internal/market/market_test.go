@@ -32,6 +32,9 @@ var (
 	owner = member.Member{UserID: "u", HouseholdID: "h", Role: homev1.Role_ROLE_OWNER}
 )
 
+// A page that says 400 instead of an answer.
+const refused = "refused"
+
 // fakeYahoo answers by path and query, and with a 404 for anything else.
 type fakeYahoo struct {
 	*Yahoo
@@ -59,6 +62,9 @@ func startYahoo(t *testing.T, answers map[string]string) *fakeYahoo {
 		answer, ok := fake.answers[what]
 		if !ok {
 			w.WriteHeader(http.StatusNotFound)
+		}
+		if answer == refused {
+			w.WriteHeader(http.StatusBadRequest)
 		}
 		_, _ = io.WriteString(w, answer)
 	}))
@@ -102,12 +108,13 @@ func TestAnswersWithoutPrices(t *testing.T) {
 	yahoo := startYahoo(t, map[string]string{
 		"EMPTY.TO":   `{"chart":{"result":[{"meta":{"currency":"CAD","longName":null,"shortName":"Short"},"indicators":{"quote":[{}]}}]}}`,
 		"PAGE.TO":    `<html>`,
+		"REFUSED.TO": refused,
 		"NONE.TO":    `{"chart":{"result":[]}}`,
 		"UNEVEN.TO":  `{"chart":{"result":[{"timestamp":[1,2],"indicators":{"quote":[{"close":[1]}]}}]}}`,
 		"STRANGE.TO": `{"chart":{"result":[{"timestamp":[1,2],"indicators":{"quote":[{"close":[-1,0]}]}}]}}`,
 	})
 	for symbol, want := range map[string]error{
-		"EMPTY": nil, "STRANGE": nil, "PAGE": ErrUnavailable, "NONE": ErrUnavailable, "UNEVEN": ErrUnavailable, "GONE": errUnknown,
+		"EMPTY": nil, "STRANGE": nil, "PAGE": ErrUnavailable, "NONE": errNoUse, "UNEVEN": errNoUse, "GONE": errUnknown, "REFUSED": errNoUse,
 	} {
 		security, closes, err := yahoo.Closes(t.Context(), store.Listing{Symbol: symbol, Exchange: "TSX"}, time.Now())
 		if !errors.Is(err, want) || len(closes) > 0 {
@@ -140,6 +147,7 @@ func TestSymbolsOnYahoo(t *testing.T) {
 		{"PNG", "TSXV", "VAN", "PNG.V"},
 		{"BRK.B", "NYSE", "NYQ", "BRK-B"},
 		{"AAPL", "NASDAQ", "NMS", "AAPL"},
+		{"BCE.PR.A", "TSX", "TOR", "BCE-PA.TO"},
 	} {
 		listing := store.Listing{Symbol: test.symbol, Exchange: test.exchange}
 		if got, ok := yahooSymbol(listing); !ok || got != test.want {
@@ -148,9 +156,6 @@ func TestSymbolsOnYahoo(t *testing.T) {
 		if got, ok := listingOf(test.want, test.code); !ok || got != listing {
 			t.Errorf("got %v for %q", got, test.want)
 		}
-	}
-	if got, _ := yahooSymbol(store.Listing{Symbol: "BCE.PR.A", Exchange: "TSX"}); got != "BCE-PA.TO" {
-		t.Errorf("got %q", got)
 	}
 }
 
@@ -189,6 +194,13 @@ func TestSearch(t *testing.T) {
 		if asked := yahoo.takeAsked(); err != nil || strings.Join(found, " ") != want.found || len(asked) != want.asked {
 			t.Errorf("%s: got %v, %v after asking %v", text, found, err, asked)
 		}
+	}
+}
+
+func TestASearchThatHalfFailsFindsNothing(t *testing.T) {
+	yahoo := startYahoo(t, map[string]string{"T": `{"quotes":[{"symbol":"T","exchange":"NYQ","quoteType":"EQUITY"}]}`, "T.TO": "<html>"})
+	if list, err := yahoo.Search(t.Context(), "T"); !errors.Is(err, ErrUnavailable) || len(list) > 0 {
+		t.Errorf("got %v, %v", list, err)
 	}
 }
 
@@ -303,20 +315,39 @@ func TestAsksOnlyForWhatIsMissing(t *testing.T) {
 	}
 }
 
-func TestGoesOnWhereItStoppedAfterAProblem(t *testing.T) {
-	yahoo := startYahoo(t, map[string]string{"AAA.TO": chartOn("2026-06-30", 30), "BBB.TO": "<html>", "CCC.TO": chartOn("2026-06-30", 30)})
+func TestAProblemWithOneShareLeavesTheOthers(t *testing.T) {
+	prices := chartOn("2026-06-30", 30)
+	yahoo := startYahoo(t, map[string]string{"AAA.TO": prices, "BBB.TO": "<html>", "CCC.TO": refused, "DDD.TO": prices})
 	records := openHousehold(t)
-	for _, symbol := range []string{"AAA", "BBB", "CCC"} {
+	for _, symbol := range []string{"AAA", "BBB", "CCC", "DDD"} {
 		records.trade(store.Listing{Symbol: symbol, Exchange: "TSX"}, "2026-06-01", homev1.Side_SIDE_BUY)
 	}
 	keeper := NewKeeper(yahoo.Yahoo, records.Store)
 	keeper.round = time.Now()
-	if hasNew, err := keeper.update(t.Context()); !hasNew || !errors.Is(err, ErrUnavailable) || len(yahoo.takeAsked()) != 2 {
+	if hasNew, err := keeper.update(t.Context()); !hasNew || err != nil || len(yahoo.takeAsked()) != 4 {
 		t.Errorf("got %v, %v", hasNew, err)
 	}
-	yahoo.answers["BBB.TO"] = chartOn("2026-06-30", 30)
-	if hasNew, err := keeper.update(t.Context()); !hasNew || err != nil || len(yahoo.takeAsked()) != 2 {
-		t.Errorf("got %v, %v", hasNew, err)
+	if _, err := keeper.update(t.Context()); err != nil || len(yahoo.takeAsked()) != 0 {
+		t.Errorf("asked again in the same round, or got %v", err)
+	}
+}
+
+func TestGivesUpWhileYahooIsDown(t *testing.T) {
+	yahoo := startYahoo(t, map[string]string{})
+	records := openHousehold(t)
+	for _, symbol := range []string{"AAA", "BBB", "CCC", "DDD"} {
+		yahoo.answers[symbol+".TO"] = "<html>"
+		records.trade(store.Listing{Symbol: symbol, Exchange: "TSX"}, "2026-06-01", homev1.Side_SIDE_BUY)
+	}
+	keeper := NewKeeper(yahoo.Yahoo, records.Store)
+	keeper.round = time.Now()
+	if _, err := keeper.update(t.Context()); !errors.Is(err, ErrUnavailable) || len(yahoo.takeAsked()) != mostFailures {
+		t.Errorf("got %v", err)
+	}
+	yahoo.answers["DDD.TO"] = chartOn("2026-06-30", 30)
+	hasNew, err := keeper.update(t.Context())
+	if asked := yahoo.takeAsked(); !hasNew || !errors.Is(err, ErrUnavailable) || !strings.HasPrefix(asked[0], "DDD.TO") {
+		t.Errorf("got %v, %v after asking for %q", hasNew, err, asked)
 	}
 }
 

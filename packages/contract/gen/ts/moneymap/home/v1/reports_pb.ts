@@ -930,14 +930,14 @@ export const HistoryEntrySchema: GenMessage<HistoryEntry> = /*@__PURE__*/
 /**
  * Shares listed in Canada and the US. The home server looks them up on Yahoo Finance itself, so MoneyMap's cloud never
  * learns what anyone searches for. Fails with CODE_UNAVAILABLE if Yahoo Finance doesn't answer, and any symbol can still be
- * typed in then. Asking again before an answer has arrived ends the earlier search, with the same error.
+ * typed in then. Searching again before an answer has arrived ends the earlier search, with the same error.
  *
  * @generated from message moneymap.home.v1.SearchSecuritiesRequest
  */
 export type SearchSecuritiesRequest = Message<"moneymap.home.v1.SearchSecuritiesRequest"> & {
   /**
-   * A symbol, or part of a name. Empty asks for the household's own shares: all that the server has looked up for its
-   * trades. Viewers can only ask for those.
+   * A symbol, or part of a name, of at most 100 characters. Empty asks for the household's own shares: all that the
+   * server has looked up for its trades. Viewers can only ask for those.
    *
    * @generated from field: string query = 1;
    */

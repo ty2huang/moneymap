@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"slices"
 	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
@@ -13,10 +14,12 @@ const (
 	// Yahoo's prices are up to 20 minutes behind the market anyway.
 	checkEvery = 30 * time.Minute
 	firstRetry = time.Minute
-	// How long to leave a share that Yahoo doesn't know.
+	// How long to leave a share that Yahoo doesn't know, or that it has no usable answer for.
 	unknownFor = 24 * time.Hour
 	// Asked for again each time, because a day's price can come late or change.
 	overlapDays = 10
+	// After this many shares in one go, the problem is more likely Yahoo or the connection.
+	mostFailures = 3
 )
 
 // Keeper keeps the prices of the shares that a household has traded up to date.
@@ -33,8 +36,9 @@ type Keeper struct {
 type check struct {
 	at time.Time
 	// The earliest day that was ever asked for. Yahoo may not have prices from that far back.
-	from     string
-	leaveFor time.Time
+	from       string
+	leaveUntil time.Time
+	failedAt   time.Time
 }
 
 func NewKeeper(yahoo *Yahoo, records *store.Store) *Keeper {
@@ -87,12 +91,19 @@ func (k *Keeper) Run(ctx context.Context, changed func()) {
 	}
 }
 
-// update stops at the first problem that isn't about a single share.
+// update goes on after a problem with a single share, and only returns an error if it's more likely about all of them.
 func (k *Keeper) update(ctx context.Context) (hasNew bool, err error) {
 	listings, err := k.records.TradedListings(ctx)
 	if err != nil {
 		return false, err
 	}
+	// Those that failed go last, so that they never keep the others from their turn.
+	slices.SortStableFunc(listings, func(a, b store.TradedListing) int {
+		return k.checked[a.Listing].failedAt.Compare(k.checked[b.Listing].failedAt)
+	})
+	var failed []store.Listing
+	var failure error
+	hasAnswer := false
 	for _, of := range listings {
 		if _, ok := yahooSymbol(of.Listing); !ok {
 			continue
@@ -107,15 +118,24 @@ func (k *Keeper) update(ctx context.Context) (hasNew bool, err error) {
 			return hasNew, err
 		}
 		security, closes, err := k.yahoo.Closes(ctx, of.Listing, start)
-		if err != nil && !errors.Is(err, errUnknown) {
-			return hasNew, err
+		if ctx.Err() != nil {
+			return hasNew, ctx.Err()
 		}
+		if errors.Is(err, ErrUnavailable) {
+			last.failedAt, failure = time.Now(), err
+			k.checked[of.Listing] = last
+			if failed = append(failed, of.Listing); len(failed) == mostFailures {
+				return hasNew, err
+			}
+			continue
+		}
+		hasAnswer = true
 		now := check{at: time.Now(), from: from}
 		if last.from != "" {
 			now.from = min(from, last.from)
 		}
 		if err != nil {
-			now.leaveFor = now.at.Add(unknownFor)
+			now.leaveUntil = now.at.Add(unknownFor)
 		} else if isNew, err := k.records.SaveCloses(ctx, security, closes); err != nil {
 			return hasNew, err
 		} else if isNew {
@@ -123,12 +143,20 @@ func (k *Keeper) update(ctx context.Context) (hasNew bool, err error) {
 		}
 		k.checked[of.Listing] = now
 	}
+	if !hasAnswer {
+		return hasNew, failure
+	}
+	for _, listing := range failed {
+		last := k.checked[listing]
+		last.leaveUntil = k.round.Add(checkEvery)
+		k.checked[listing] = last
+	}
 	return hasNew, nil
 }
 
 // neededFrom is the first day to ask for, if anything is missing.
 func (k *Keeper) neededFrom(of store.TradedListing, last check) (string, bool) {
-	if time.Now().Before(last.leaveFor) {
+	if time.Now().Before(last.leaveUntil) {
 		return "", false
 	}
 	isMissingStart := of.PricedFrom == "" || of.PricedFrom > of.FirstOn

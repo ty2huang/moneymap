@@ -88,8 +88,6 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
   const { accounts, accountName, getRows, securities, canEdit } = context;
   const stocksOf = remember(stocksIn);
   const stocks = () => stocksOf(getRows());
-  const exchangeFor = (symbol: string, currency: Currency) =>
-    securities.exchangeFor(symbol, currency, stocks());
   const optionOf = (x: Security) => ({
     label: x.symbol,
     meta: about(x),
@@ -138,9 +136,8 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
         if (row.isNew) return <Ghost text="New trade" />;
         return row.symbol ? <StockName row={row} canEdit={canEdit} /> : <Need text="Add symbol" />;
       },
-      // Only names the exchange where the symbol alone would be read as another stock.
-      text: (row) =>
-        exchangeFor(row.symbol, row.currency) === row.exchange ? row.symbol : stockKey(row),
+      // With the exchange, because the symbol alone can be another stock in the account that it's pasted into.
+      text: stockKey,
       options: () => stocks().map((x) => optionOf({ ...x, name: securities.nameOf(x) })),
       async search(text, { currency }) {
         const own = new Set(stocks().map(stockKey));

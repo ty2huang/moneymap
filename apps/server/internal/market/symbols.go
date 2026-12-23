@@ -1,6 +1,7 @@
 package market
 
 import (
+	"regexp"
 	"strings"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
@@ -36,6 +37,13 @@ func dashed(symbol string) string {
 	return strings.ReplaceAll(strings.ReplaceAll(symbol, ".PR.", "-P"), ".", "-")
 }
 
+var preferred = regexp.MustCompile(`-P([A-Z])$`)
+
+// dotted is the reverse of dashed.
+func dotted(symbol string) string {
+	return strings.ReplaceAll(preferred.ReplaceAllString(symbol, ".PR.$1"), "-", ".")
+}
+
 // listingOf is false for exchanges that aren't supported.
 func listingOf(yahooSymbol, exchangeCode string) (store.Listing, bool) {
 	exchange, ok := exchanges[exchangeCode]
@@ -43,5 +51,5 @@ func listingOf(yahooSymbol, exchangeCode string) (store.Listing, bool) {
 		return store.Listing{}, false
 	}
 	symbol, ok := strings.CutSuffix(yahooSymbol, suffixes[exchange])
-	return store.Listing{Symbol: strings.ReplaceAll(symbol, "-", "."), Exchange: exchange}, ok && symbol != ""
+	return store.Listing{Symbol: dotted(symbol), Exchange: exchange}, ok && symbol != ""
 }

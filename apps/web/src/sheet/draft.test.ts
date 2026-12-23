@@ -41,7 +41,8 @@ describe("editing a cell", () => {
     const found = [{ label: "Persimmon", patch: { fruit: "Persimmon" } }];
     const typed = { ...typeText(opened, "gra"), found };
     expect(listedOptions(column, typed).map((x) => x.label)).toEqual(["Grape", "Persimmon"]);
-    expect(typeText(typed, "grap").found).toBe(found);
+    expect(typeText(typed, "pers").found).toEqual(found);
+    expect(typeText(typed, "grap").found).toEqual([]);
     expect(typeText(typed, "").found).toEqual([]);
   });
   test("lists exactly what was typed first, even if a search found it", () => {

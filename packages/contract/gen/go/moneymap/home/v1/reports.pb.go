@@ -1853,11 +1853,11 @@ func (x *HistoryEntry) GetAfter() *Record {
 
 // Shares listed in Canada and the US. The home server looks them up on Yahoo Finance itself, so MoneyMap's cloud never
 // learns what anyone searches for. Fails with CODE_UNAVAILABLE if Yahoo Finance doesn't answer, and any symbol can still be
-// typed in then. Asking again before an answer has arrived ends the earlier search, with the same error.
+// typed in then. Searching again before an answer has arrived ends the earlier search, with the same error.
 type SearchSecuritiesRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A symbol, or part of a name. Empty asks for the household's own shares: all that the server has looked up for its
-	// trades. Viewers can only ask for those.
+	// A symbol, or part of a name, of at most 100 characters. Empty asks for the household's own shares: all that the
+	// server has looked up for its trades. Viewers can only ask for those.
 	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
 	// At most 20, which 0 stands for too. The household's own always come in full.
 	Limit         uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`

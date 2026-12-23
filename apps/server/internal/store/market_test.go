@@ -61,6 +61,16 @@ func TestDownloadedPricesAreConvertedToTheAccountsCurrency(t *testing.T) {
 	}
 }
 
+func TestSharesThatCostNothingGetDownloadedPrices(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(taxable, cadCurrency, "2026-01-01", 0, "")
+	f.trade("2026-12-01", buy, account, 10, 0, 0)
+	f.closes("CAD", Close{"2026-12-21", 120 * e8})
+	if got := f.held()[0]; got.GetPriceE8() != 120*e8 || f.balance(account) != 1200_00 {
+		t.Errorf("got %v and a balance of %d", got, f.balance(account))
+	}
+}
+
 func TestADownloadedPriceFromBeforeASplitIsScaled(t *testing.T) {
 	f := setUpOn(t, "2026-12-22")
 	account := f.open(taxable, cadCurrency, "2026-01-01", 1000_00, "")

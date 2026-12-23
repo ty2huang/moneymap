@@ -41,6 +41,8 @@ const (
 var (
 	ErrUnavailable = errors.New("Yahoo Finance didn't answer")
 	errUnknown     = errors.New("Yahoo Finance doesn't know the share")
+	// It answers, but asking for the same share again won't help.
+	errNoUse = errors.New("Yahoo Finance has no usable answer for the share")
 )
 
 // Yahoo spreads out its requests, whoever makes them.
@@ -84,6 +86,8 @@ func (y *Yahoo) get(ctx context.Context, path string, query url.Values, answer a
 	case http.StatusOK:
 	case http.StatusNotFound:
 		return errUnknown
+	case http.StatusBadRequest, http.StatusUnprocessableEntity:
+		return fmt.Errorf("%w: it said %s", errNoUse, response.Status)
 	case http.StatusTooManyRequests:
 		y.stayQuiet(response.Header.Get("Retry-After"))
 		fallthrough
@@ -134,7 +138,7 @@ func (y *Yahoo) Closes(ctx context.Context, of store.Listing, from time.Time) (s
 		return store.Security{}, nil, err
 	}
 	if len(answer.Chart.Result) != 1 {
-		return store.Security{}, nil, fmt.Errorf("%w: it sent %d shares instead of one", ErrUnavailable, len(answer.Chart.Result))
+		return store.Security{}, nil, fmt.Errorf("%w: it sent %d shares instead of one", errNoUse, len(answer.Chart.Result))
 	}
 	result := answer.Chart.Result[0]
 	closes, err := result.closes()
@@ -177,7 +181,7 @@ func (c *chart) closes() ([]store.Close, error) {
 		return nil, nil
 	}
 	if len(c.Indicators.Quote) != 1 || len(c.Indicators.Quote[0].Close) != len(c.Timestamp) {
-		return nil, fmt.Errorf("%w: its days and prices don't match", ErrUnavailable)
+		return nil, fmt.Errorf("%w: its days and prices don't match", errNoUse)
 	}
 	zone := time.FixedZone("", c.Meta.GMTOffset)
 	list := make([]store.Close, 0, len(c.Timestamp))
@@ -236,7 +240,7 @@ func (y *Yahoo) Search(ctx context.Context, text string) ([]store.Security, erro
 		return nil, err
 	}
 	// Looking for T finds AT&T but not Telus, whose symbol is T too, and looking for RCI-B finds nothing.
-	onTSX := store.Listing{Symbol: strings.ReplaceAll(symbol, "-", "."), Exchange: "TSX"}
+	onTSX := store.Listing{Symbol: dotted(symbol), Exchange: "TSX"}
 	for _, found := range list {
 		if found.Listing == onTSX {
 			return list, nil
@@ -244,7 +248,8 @@ func (y *Yahoo) Search(ctx context.Context, text string) ([]store.Security, erro
 	}
 	more, err := y.search(ctx, symbol+suffixes["TSX"])
 	if err != nil {
-		return list, nil
+		// Without this half, T would look like it's only AT&T.
+		return nil, err
 	}
 	for _, found := range more {
 		if found.Listing == onTSX {
@@ -265,7 +270,7 @@ func (y *Yahoo) search(ctx context.Context, text string) ([]store.Security, erro
 		} `json:"quotes"`
 	}
 	err := y.get(ctx, "/v1/finance/search", url.Values{"q": {text}, "quotesCount": {"20"}, "newsCount": {"0"}}, &answer)
-	if errors.Is(err, errUnknown) {
+	if errors.Is(err, errUnknown) || errors.Is(err, errNoUse) {
 		return nil, nil
 	}
 	if err != nil {

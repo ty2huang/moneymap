@@ -50,6 +50,25 @@ export function stepOf({ changes }: ChangeSet, before: Records): Step {
   });
 }
 
+// Adds later changes to the steps that changed the given field of the same records. Those that have no such step are left
+// out.
+export function joinStep(steps: readonly Step[], later: Step, field: string): Step[] {
+  const joined = [...steps];
+  for (const change of later) {
+    if (change.what !== "fields") continue;
+    const { kind, id, was, now } = change;
+    const isCause = (x: StepChange) =>
+      x.kind === kind && x.id === id && x.what !== "deleted" && field in x.now;
+    const at = joined.findLastIndex((step) => step.some(isCause));
+    joined[at] &&= joined[at].map((x) => {
+      if (!isCause(x) || x.what === "deleted") return x;
+      const next = { ...x, now: { ...x.now, ...now } };
+      return next.what === "fields" ? { ...next, was: { ...was, ...next.was } } : next;
+    });
+  }
+  return joined;
+}
+
 export class Touched {
   #by = new Map<string, string>();
 

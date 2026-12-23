@@ -74,13 +74,18 @@ export function unclearSymbols(trades: Iterable<Stock>): ReadonlySet<string> {
   return unclear;
 }
 
+// Yahoo Finance writes RCI-B, AP-UN and BCE-PA for what brokers write as RCI.B, AP.UN and BCE.PR.A. The home server writes
+// them like brokers.
+const dotted = (symbol: string) =>
+  symbol.replace(/-P([A-Z])$/, ".PR.$1").replace(/-([A-Z]{1,2})$/, ".$1");
+
 // Reads "TSX:XEQT", and symbols the way Yahoo Finance writes them: "XEQT.TO" and "RCI-B.TO". Without an exchange if the
 // text doesn't say which.
 export function readStock(text: string): { symbol: string; exchange?: string } {
   const plain = text.trim().toUpperCase();
   const [, exchange, symbol] = /^([^:]+):\s*(.+)$/.exec(plain) ?? [];
-  if (exchange && symbol) return { symbol: symbol.replace(/\.TO$/, ""), exchange };
+  if (exchange && symbol) return { symbol: dotted(symbol.replace(/\.TO$/, "")), exchange };
   const [, own, suffix] = /^(.+)\.(TO|V)$/.exec(plain) ?? [];
-  if (!own) return { symbol: plain };
-  return { symbol: own.replaceAll("-", "."), exchange: suffix === "TO" ? "TSX" : "TSXV" };
+  if (!own) return { symbol: dotted(plain) };
+  return { symbol: dotted(own), exchange: suffix === "TO" ? "TSX" : "TSXV" };
 }
