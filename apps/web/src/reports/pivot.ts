@@ -104,8 +104,7 @@ const TRANSFER_FEES: AccountGroup = {
   section: "transferFees",
   label: "Transfer fees",
   page: "/transfers",
-  // The account it was sent from, or the one it arrived in if that's the only one in the household.
-  filter: "account",
+  filter: "feePayer",
 };
 const TRADING_FEES: AccountGroup = {
   section: "tradingFees",
