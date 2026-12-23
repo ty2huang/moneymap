@@ -54,18 +54,10 @@ jobs:
         env:
           COMMIT: ${{ steps.staged.outputs.commit }}
           ONLINE: ${{ steps.online.outputs.commit }}
-      # They're never changed back, so after going back, the database has newer ones than the version that's online.
-      - name: Get the newest tables that the database will have
-        id: tables
-        run: |
-          released=$(gh api --paginate "repos/$GITHUB_REPOSITORY/deployments?environment=web-app&per_page=100" --jq '.[].sha')
-          # shellcheck disable=SC2086
-          newest=$(git rev-list --topo-order --max-count=1 "$COMMIT" $released)
-          git worktree add --detach "$RUNNER_TEMP/newest" "$newest"
-          echo "migrations=$RUNNER_TEMP/newest/apps/cloud/migrations" >>"$GITHUB_OUTPUT"
-        env:
-          COMMIT: ${{ steps.staged.outputs.commit }}
-          GH_TOKEN: ${{ github.token }}
+      - id: tables
+        uses: ./.github/actions/tables
+        with:
+          commit: ${{ steps.staged.outputs.commit }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -129,6 +121,12 @@ jobs:
           TESTED_SERVER: ${{ needs.test.outputs.server }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+      # Before they're updated, because the update stays even if the deploy fails.
+      - name: Record whose tables the database gets
+        uses: ./.github/actions/record
+        with:
+          environment: web-app-tables
+          commit: ${{ needs.test.outputs.commit }}
       - id: deploy
         uses: ./.github/actions/deploy
         with:
@@ -138,14 +136,10 @@ jobs:
       # Before the check, because it's online even if that fails. GitHub's own record of this job, in web-release, has the
       # commit of the workflow instead of the released one.
       - name: Record it as the version that's online
-        run: |
-          id=$(jq --null-input --arg ref "$COMMIT" \
-            '{$ref, environment: "web-app", production_environment: true, auto_merge: false, required_contexts: []}' |
-            gh api "repos/$GITHUB_REPOSITORY/deployments" --input - --jq .id)
-          gh api "repos/$GITHUB_REPOSITORY/deployments/$id/statuses" -f state=success --silent
-        env:
-          COMMIT: ${{ needs.test.outputs.commit }}
-          GH_TOKEN: ${{ github.token }}
+        uses: ./.github/actions/record
+        with:
+          environment: web-app
+          commit: ${{ needs.test.outputs.commit }}
       - run: node scripts/checkLive.ts "$ADDRESS"
         working-directory: apps/cloud
         env:

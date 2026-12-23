@@ -241,6 +241,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
           ref: ${{ needs.source.outputs.commit }}
       - id: online
         uses: ./.github/actions/online
@@ -258,11 +259,14 @@ jobs:
           path: ${{ runner.temp }}/server
       - run: tar -xzf moneymap-server-linux-amd64.tar.gz
         working-directory: ${{ runner.temp }}/server
+      - id: tables
+        uses: ./.github/actions/tables
       - if: steps.online.outputs.commit != ''
         uses: ./.github/actions/e2e
         with:
           web: ${{ steps.online.outputs.commit }}
           server: ${{ runner.temp }}/server/moneymap-server
+          migrations: ${{ steps.tables.outputs.migrations }}
 
   collect:
     name: Collect the release

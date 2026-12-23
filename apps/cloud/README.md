@@ -43,7 +43,7 @@ These are under Settings > Environments and Settings > Secrets and variables > A
 
 The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
 
-`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release workflow makes the environment `web-app` itself, to list what was online.
+`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release workflow makes two more environments, and only keeps lists in them: `web-app` has what was online, and `web-app-tables` whose migrations were applied.
 
 ### The first time
 

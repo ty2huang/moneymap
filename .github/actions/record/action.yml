@@ -1,0 +1,23 @@
+name: Record a commit
+description: Adds a commit to one of the lists under Deployments on GitHub. The job needs write access to deployments.
+inputs:
+  environment:
+    description: The list, "web-app" or "web-app-tables". The first record makes it.
+    required: true
+  commit:
+    description: Its full id.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        id=$(jq --null-input --arg ref "$COMMIT" --arg environment "$ENVIRONMENT" \
+          '{$ref, $environment, auto_merge: false, required_contexts: []}' |
+          gh api "repos/$GH_REPO/deployments" --input - --jq .id)
+        gh api "repos/$GH_REPO/deployments/$id/statuses" -f state=success --silent
+      env:
+        COMMIT: ${{ inputs.commit }}
+        ENVIRONMENT: ${{ inputs.environment }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}

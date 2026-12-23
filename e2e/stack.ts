@@ -9,10 +9,9 @@ import { type BrowserContext, test as base } from "@playwright/test";
 import { makeSignature } from "better-auth/crypto";
 import postgres from "postgres";
 
-const ORIGIN = "http://localhost:5174";
+// Other ports than development and installed servers use, so that they can run at the same time.
+const ORIGIN = "http://localhost:5175";
 const SETUP = "http://127.0.0.1:47823";
-// In cloudflare.config.ts.
-const DATABASE_PORT = 54329;
 const AUTH_SECRET = randomBytes(32).toString("base64url");
 const STARTS_WITHIN_MS = 60_000;
 
@@ -45,11 +44,12 @@ async function stop(child: ChildProcess) {
   await exited;
 }
 
-function startCloud() {
+function startCloud(databaseUrl: string) {
   const tokenKey = generateKeyPairSync("ed25519").privateKey.export({ format: "jwk" });
   const vite = inRepository("apps/cloud/node_modules/vite/bin/vite.js");
   const args = [vite, "preview", "--port", new URL(ORIGIN).port, "--strictPort"];
   return start(process.execPath, args, inRepository("apps/cloud"), {
+    CLOUDFLARE_HYPERDRIVE_LOCAL_CONNECTION_STRING_HYPERDRIVE: databaseUrl,
     APP_ORIGIN: ORIGIN,
     AUTH_SECRET,
     GOOGLE_CLIENT_ID: "test-client",
@@ -88,13 +88,13 @@ export const test = base.extend<object, { stack: Stack }>({
       const cleanUps = [() => rm(data, { recursive: true })];
       try {
         const database = await startLocalDatabase({
-          port: DATABASE_PORT,
+          port: 0,
           ...(migrations && { migrations }),
         });
         cleanUps.unshift(database.stop);
         const sql = postgres(database.url, { max: 1, fetch_types: false });
         cleanUps.unshift(() => sql.end());
-        const cloud = startCloud();
+        const cloud = startCloud(database.url);
         cleanUps.unshift(() => stop(cloud));
         await eventually("The web app", async () => (await fetch(ORIGIN)).ok);
         const address = new URL(SETUP).host;

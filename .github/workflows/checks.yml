@@ -47,6 +47,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -60,6 +61,8 @@ jobs:
       - run: pnpm e2e
       - id: online
         uses: ./.github/actions/online
+      - id: tables
+        uses: ./.github/actions/tables
       # Servers are released first, so a new one has to work with the web app that people have.
       - name: Test this server with the web app that's online
         if: steps.online.outputs.commit != ''
@@ -67,6 +70,7 @@ jobs:
         with:
           web: ${{ steps.online.outputs.commit }}
           server: ${{ github.workspace }}/apps/server/bin/moneymap-server
+          migrations: ${{ steps.tables.outputs.migrations }}
 
   desktop:
     name: Server desktop app on ${{ matrix.os }}

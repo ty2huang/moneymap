@@ -1,0 +1,30 @@
+name: Get the tables that production has
+description: >
+  Gets the newest migrations that a web app release has applied. Migrations are never undone, so these can be newer than
+  the ones of the version that's online. The job needs the permission "deployments" and all of the git history.
+inputs:
+  commit:
+    description: A commit that's about to be released. Its migrations count as applied.
+    default: ""
+outputs:
+  migrations:
+    description: Their folder. Empty if nothing was released yet and there's no commit.
+    value: ${{ steps.find.outputs.migrations }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      run: |
+        applied=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app-tables&per_page=100" --jq '.[].sha')
+        mapfile -t commits < <(printf '%s\n' "$applied" "$COMMIT" | grep .)
+        ((${#commits[@]})) || exit 0
+        git fetch origin "${commits[@]}"
+        newest=$(git rev-list --topo-order --max-count=1 "${commits[@]}")
+        folder=$(mktemp -d)
+        git worktree add --detach "$folder" "$newest"
+        echo "migrations=$folder/apps/cloud/migrations" >>"$GITHUB_OUTPUT"
+      env:
+        COMMIT: ${{ inputs.commit }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
