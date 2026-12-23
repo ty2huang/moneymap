@@ -25,6 +25,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 OutputBaseFilename=MoneyMap-Server-Setup
 
+[Dirs]
+; The server makes it first, and Setup only removes folders that it made itself, unless told to.
+Name: "{app}"; Flags: uninsalwaysuninstall
+
 [Files]
 ; The server installs itself, the same way as without this setup program. See PrepareToInstall.
 Source: "{#Server}"; DestName: "moneymap-server.exe"; Flags: dontcopy

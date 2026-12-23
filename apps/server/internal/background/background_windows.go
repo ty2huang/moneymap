@@ -194,10 +194,8 @@ func removeProgram(exe string) error {
 	if err != nil {
 		return fmt.Errorf("removing %s: %w", exe, err)
 	}
-	// The desktop app may still be in the folder.
-	if err := os.Remove(filepath.Dir(exe)); err != nil && !os.IsNotExist(err) && !errors.Is(err, windows.ERROR_DIR_NOT_EMPTY) {
-		return err
-	}
+	// The folder stays if the desktop app is still in it, or if a terminal is open there.
+	_ = os.Remove(filepath.Dir(exe))
 	return nil
 }
 

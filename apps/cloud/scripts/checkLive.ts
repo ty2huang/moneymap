@@ -26,9 +26,10 @@ const post = (path: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
-async function servesThisBuild() {
-  const built = await readFile(new URL("../../web/dist/index.html", import.meta.url), "utf8");
-  const page = await request("/");
+async function servesPage(folder: string) {
+  const file = new URL(`../../web/dist${folder}index.html`, import.meta.url);
+  const built = await readFile(file, "utf8");
+  const page = await request(folder);
   expect(page.ok, `the page answered ${page.status}`);
   expect((await page.text()) === built, "the page is from another build");
   expect(page.headers.has("Content-Security-Policy"), "the security headers are missing");
@@ -40,6 +41,9 @@ async function servesThisBuild() {
   const isScript = code.headers.get("Content-Type")?.includes("javascript");
   expect(code.ok && isScript, "the page's script is missing");
 }
+
+const servesTheApp = () => servesPage("/");
+const servesTheDownloadPage = () => servesPage("/download/");
 
 async function keepsStrangersOut() {
   const { status } = await post("/api/moneymap.cloud.v1.UserService/GetMe", {});
@@ -72,4 +76,5 @@ async function eventually(check: () => Promise<void>) {
   }
 }
 
-for (const check of [servesThisBuild, keepsStrangersOut, startsSignIn]) await eventually(check);
+const checks = [servesTheApp, servesTheDownloadPage, keepsStrangersOut, startsSignIn];
+for (const check of checks) await eventually(check);
