@@ -78,6 +78,71 @@ func (Role) EnumDescriptor() ([]byte, []int) {
 	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{0}
 }
 
+type MoveState int32
+
+const (
+	MoveState_MOVE_STATE_UNSPECIFIED MoveState = 0
+	MoveState_MOVE_STATE_COPYING     MoveState = 1
+	// The new computer has the records, and is about to take over. It's too late to cancel.
+	MoveState_MOVE_STATE_FINISHING MoveState = 2
+	// The new computer keeps trying in the states below.
+	MoveState_MOVE_STATE_NEW_SERVER_OFFLINE     MoveState = 3
+	MoveState_MOVE_STATE_OLD_SERVER_UNREACHABLE MoveState = 4
+	// The old computer has a newer version of MoneyMap Server.
+	MoveState_MOVE_STATE_NEW_SERVER_TOO_OLD MoveState = 5
+	// Something else went wrong on the new computer, such as a full disk. Its log says what.
+	MoveState_MOVE_STATE_FAILED MoveState = 6
+)
+
+// Enum value maps for MoveState.
+var (
+	MoveState_name = map[int32]string{
+		0: "MOVE_STATE_UNSPECIFIED",
+		1: "MOVE_STATE_COPYING",
+		2: "MOVE_STATE_FINISHING",
+		3: "MOVE_STATE_NEW_SERVER_OFFLINE",
+		4: "MOVE_STATE_OLD_SERVER_UNREACHABLE",
+		5: "MOVE_STATE_NEW_SERVER_TOO_OLD",
+		6: "MOVE_STATE_FAILED",
+	}
+	MoveState_value = map[string]int32{
+		"MOVE_STATE_UNSPECIFIED":            0,
+		"MOVE_STATE_COPYING":                1,
+		"MOVE_STATE_FINISHING":              2,
+		"MOVE_STATE_NEW_SERVER_OFFLINE":     3,
+		"MOVE_STATE_OLD_SERVER_UNREACHABLE": 4,
+		"MOVE_STATE_NEW_SERVER_TOO_OLD":     5,
+		"MOVE_STATE_FAILED":                 6,
+	}
+)
+
+func (x MoveState) Enum() *MoveState {
+	p := new(MoveState)
+	*p = x
+	return p
+}
+
+func (x MoveState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MoveState) Descriptor() protoreflect.EnumDescriptor {
+	return file_moneymap_cloud_v1_cloud_proto_enumTypes[1].Descriptor()
+}
+
+func (MoveState) Type() protoreflect.EnumType {
+	return &file_moneymap_cloud_v1_cloud_proto_enumTypes[1]
+}
+
+func (x MoveState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MoveState.Descriptor instead.
+func (MoveState) EnumDescriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{1}
+}
+
 type ServerState int32
 
 const (
@@ -120,11 +185,11 @@ func (x ServerState) String() string {
 }
 
 func (ServerState) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_cloud_v1_cloud_proto_enumTypes[1].Descriptor()
+	return file_moneymap_cloud_v1_cloud_proto_enumTypes[2].Descriptor()
 }
 
 func (ServerState) Type() protoreflect.EnumType {
-	return &file_moneymap_cloud_v1_cloud_proto_enumTypes[1]
+	return &file_moneymap_cloud_v1_cloud_proto_enumTypes[2]
 }
 
 func (x ServerState) Number() protoreflect.EnumNumber {
@@ -133,7 +198,7 @@ func (x ServerState) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ServerState.Descriptor instead.
 func (ServerState) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{1}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{2}
 }
 
 type User struct {
@@ -201,9 +266,12 @@ type Household struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	Name  string                 `protobuf:"bytes,2,opt,name=name,proto3" json:"name,omitempty"`
 	// "CAD" or "USD". Fixed when created.
-	Currency      string      `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
-	MyRole        Role        `protobuf:"varint,4,opt,name=my_role,json=myRole,proto3,enum=moneymap.cloud.v1.Role" json:"my_role,omitempty"`
-	Server        *HomeServer `protobuf:"bytes,5,opt,name=server,proto3" json:"server,omitempty"`
+	Currency string      `protobuf:"bytes,3,opt,name=currency,proto3" json:"currency,omitempty"`
+	MyRole   Role        `protobuf:"varint,4,opt,name=my_role,json=myRole,proto3,enum=moneymap.cloud.v1.Role" json:"my_role,omitempty"`
+	Server   *HomeServer `protobuf:"bytes,5,opt,name=server,proto3" json:"server,omitempty"`
+	// Set while the household moves to another computer. Until that's done, server is the old one, which answers apps with
+	// Refused.REASON_BUSY.
+	Move          *ServerMove `protobuf:"bytes,6,opt,name=move,proto3" json:"move,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +341,66 @@ func (x *Household) GetServer() *HomeServer {
 	return nil
 }
 
+func (x *Household) GetMove() *ServerMove {
+	if x != nil {
+		return x.Move
+	}
+	return nil
+}
+
+type ServerMove struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The name for the new computer.
+	ServerLabel   string    `protobuf:"bytes,1,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
+	State         MoveState `protobuf:"varint,2,opt,name=state,proto3,enum=moneymap.cloud.v1.MoveState" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ServerMove) Reset() {
+	*x = ServerMove{}
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ServerMove) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ServerMove) ProtoMessage() {}
+
+func (x *ServerMove) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ServerMove.ProtoReflect.Descriptor instead.
+func (*ServerMove) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *ServerMove) GetServerLabel() string {
+	if x != nil {
+		return x.ServerLabel
+	}
+	return ""
+}
+
+func (x *ServerMove) GetState() MoveState {
+	if x != nil {
+		return x.State
+	}
+	return MoveState_MOVE_STATE_UNSPECIFIED
+}
+
 type Member struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	User     *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
@@ -286,7 +414,7 @@ type Member struct {
 
 func (x *Member) Reset() {
 	*x = Member{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[2]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -298,7 +426,7 @@ func (x *Member) String() string {
 func (*Member) ProtoMessage() {}
 
 func (x *Member) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[2]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -311,7 +439,7 @@ func (x *Member) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Member.ProtoReflect.Descriptor instead.
 func (*Member) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{2}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *Member) GetUser() *User {
@@ -352,7 +480,7 @@ type JoinRequest struct {
 
 func (x *JoinRequest) Reset() {
 	*x = JoinRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[3]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -364,7 +492,7 @@ func (x *JoinRequest) String() string {
 func (*JoinRequest) ProtoMessage() {}
 
 func (x *JoinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[3]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -377,7 +505,7 @@ func (x *JoinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use JoinRequest.ProtoReflect.Descriptor instead.
 func (*JoinRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{3}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *JoinRequest) GetUser() *User {
@@ -419,7 +547,7 @@ type HomeServer struct {
 
 func (x *HomeServer) Reset() {
 	*x = HomeServer{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[4]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -431,7 +559,7 @@ func (x *HomeServer) String() string {
 func (*HomeServer) ProtoMessage() {}
 
 func (x *HomeServer) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[4]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -444,7 +572,7 @@ func (x *HomeServer) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HomeServer.ProtoReflect.Descriptor instead.
 func (*HomeServer) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{4}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *HomeServer) GetId() string {
@@ -553,7 +681,7 @@ type GetMeRequest struct {
 
 func (x *GetMeRequest) Reset() {
 	*x = GetMeRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[5]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -565,7 +693,7 @@ func (x *GetMeRequest) String() string {
 func (*GetMeRequest) ProtoMessage() {}
 
 func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[5]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -578,7 +706,7 @@ func (x *GetMeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeRequest.ProtoReflect.Descriptor instead.
 func (*GetMeRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{5}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{6}
 }
 
 type GetMeResponse struct {
@@ -593,7 +721,7 @@ type GetMeResponse struct {
 
 func (x *GetMeResponse) Reset() {
 	*x = GetMeResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[6]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -605,7 +733,7 @@ func (x *GetMeResponse) String() string {
 func (*GetMeResponse) ProtoMessage() {}
 
 func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[6]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -618,7 +746,7 @@ func (x *GetMeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetMeResponse.ProtoReflect.Descriptor instead.
 func (*GetMeResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{6}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetMeResponse) GetUser() *User {
@@ -651,7 +779,7 @@ type UpdateMeRequest struct {
 
 func (x *UpdateMeRequest) Reset() {
 	*x = UpdateMeRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[7]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -663,7 +791,7 @@ func (x *UpdateMeRequest) String() string {
 func (*UpdateMeRequest) ProtoMessage() {}
 
 func (x *UpdateMeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[7]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -676,7 +804,7 @@ func (x *UpdateMeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMeRequest.ProtoReflect.Descriptor instead.
 func (*UpdateMeRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{7}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *UpdateMeRequest) GetName() string {
@@ -695,7 +823,7 @@ type UpdateMeResponse struct {
 
 func (x *UpdateMeResponse) Reset() {
 	*x = UpdateMeResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[8]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -707,7 +835,7 @@ func (x *UpdateMeResponse) String() string {
 func (*UpdateMeResponse) ProtoMessage() {}
 
 func (x *UpdateMeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[8]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -720,7 +848,7 @@ func (x *UpdateMeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateMeResponse.ProtoReflect.Descriptor instead.
 func (*UpdateMeResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{8}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *UpdateMeResponse) GetUser() *User {
@@ -739,7 +867,7 @@ type CheckPairingCodeRequest struct {
 
 func (x *CheckPairingCodeRequest) Reset() {
 	*x = CheckPairingCodeRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[9]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -751,7 +879,7 @@ func (x *CheckPairingCodeRequest) String() string {
 func (*CheckPairingCodeRequest) ProtoMessage() {}
 
 func (x *CheckPairingCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[9]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -764,7 +892,7 @@ func (x *CheckPairingCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPairingCodeRequest.ProtoReflect.Descriptor instead.
 func (*CheckPairingCodeRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{9}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CheckPairingCodeRequest) GetCode() string {
@@ -783,7 +911,7 @@ type CheckPairingCodeResponse struct {
 
 func (x *CheckPairingCodeResponse) Reset() {
 	*x = CheckPairingCodeResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[10]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -795,7 +923,7 @@ func (x *CheckPairingCodeResponse) String() string {
 func (*CheckPairingCodeResponse) ProtoMessage() {}
 
 func (x *CheckPairingCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[10]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -808,7 +936,7 @@ func (x *CheckPairingCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckPairingCodeResponse.ProtoReflect.Descriptor instead.
 func (*CheckPairingCodeResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{10}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CheckPairingCodeResponse) GetComputerName() string {
@@ -832,7 +960,7 @@ type CreateHouseholdRequest struct {
 
 func (x *CreateHouseholdRequest) Reset() {
 	*x = CreateHouseholdRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[11]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -844,7 +972,7 @@ func (x *CreateHouseholdRequest) String() string {
 func (*CreateHouseholdRequest) ProtoMessage() {}
 
 func (x *CreateHouseholdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[11]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -857,7 +985,7 @@ func (x *CreateHouseholdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateHouseholdRequest.ProtoReflect.Descriptor instead.
 func (*CreateHouseholdRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{11}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *CreateHouseholdRequest) GetName() string {
@@ -904,7 +1032,7 @@ type CreateHouseholdResponse struct {
 
 func (x *CreateHouseholdResponse) Reset() {
 	*x = CreateHouseholdResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[12]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -916,7 +1044,7 @@ func (x *CreateHouseholdResponse) String() string {
 func (*CreateHouseholdResponse) ProtoMessage() {}
 
 func (x *CreateHouseholdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[12]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -929,7 +1057,7 @@ func (x *CreateHouseholdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateHouseholdResponse.ProtoReflect.Descriptor instead.
 func (*CreateHouseholdResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{12}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CreateHouseholdResponse) GetHousehold() *Household {
@@ -948,7 +1076,7 @@ type GetHouseholdRequest struct {
 
 func (x *GetHouseholdRequest) Reset() {
 	*x = GetHouseholdRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[13]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1088,7 @@ func (x *GetHouseholdRequest) String() string {
 func (*GetHouseholdRequest) ProtoMessage() {}
 
 func (x *GetHouseholdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[13]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1101,7 @@ func (x *GetHouseholdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHouseholdRequest.ProtoReflect.Descriptor instead.
 func (*GetHouseholdRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{13}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *GetHouseholdRequest) GetHouseholdId() string {
@@ -999,7 +1127,7 @@ type GetHouseholdResponse struct {
 
 func (x *GetHouseholdResponse) Reset() {
 	*x = GetHouseholdResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[14]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1011,7 +1139,7 @@ func (x *GetHouseholdResponse) String() string {
 func (*GetHouseholdResponse) ProtoMessage() {}
 
 func (x *GetHouseholdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[14]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1024,7 +1152,7 @@ func (x *GetHouseholdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetHouseholdResponse.ProtoReflect.Descriptor instead.
 func (*GetHouseholdResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{14}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetHouseholdResponse) GetHousehold() *Household {
@@ -1074,7 +1202,7 @@ type UpdateHouseholdRequest struct {
 
 func (x *UpdateHouseholdRequest) Reset() {
 	*x = UpdateHouseholdRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[15]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1086,7 +1214,7 @@ func (x *UpdateHouseholdRequest) String() string {
 func (*UpdateHouseholdRequest) ProtoMessage() {}
 
 func (x *UpdateHouseholdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[15]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1099,7 +1227,7 @@ func (x *UpdateHouseholdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateHouseholdRequest.ProtoReflect.Descriptor instead.
 func (*UpdateHouseholdRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{15}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *UpdateHouseholdRequest) GetHouseholdId() string {
@@ -1139,7 +1267,7 @@ type UpdateHouseholdResponse struct {
 
 func (x *UpdateHouseholdResponse) Reset() {
 	*x = UpdateHouseholdResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[16]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +1279,7 @@ func (x *UpdateHouseholdResponse) String() string {
 func (*UpdateHouseholdResponse) ProtoMessage() {}
 
 func (x *UpdateHouseholdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[16]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,7 +1292,7 @@ func (x *UpdateHouseholdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateHouseholdResponse.ProtoReflect.Descriptor instead.
 func (*UpdateHouseholdResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{16}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *UpdateHouseholdResponse) GetHousehold() *Household {
@@ -1186,7 +1314,7 @@ type DeleteHouseholdRequest struct {
 
 func (x *DeleteHouseholdRequest) Reset() {
 	*x = DeleteHouseholdRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[17]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1198,7 +1326,7 @@ func (x *DeleteHouseholdRequest) String() string {
 func (*DeleteHouseholdRequest) ProtoMessage() {}
 
 func (x *DeleteHouseholdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[17]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1211,7 +1339,7 @@ func (x *DeleteHouseholdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteHouseholdRequest.ProtoReflect.Descriptor instead.
 func (*DeleteHouseholdRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{17}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeleteHouseholdRequest) GetHouseholdId() string {
@@ -1236,7 +1364,7 @@ type DeleteHouseholdResponse struct {
 
 func (x *DeleteHouseholdResponse) Reset() {
 	*x = DeleteHouseholdResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[18]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1248,7 +1376,7 @@ func (x *DeleteHouseholdResponse) String() string {
 func (*DeleteHouseholdResponse) ProtoMessage() {}
 
 func (x *DeleteHouseholdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[18]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1261,7 +1389,7 @@ func (x *DeleteHouseholdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteHouseholdResponse.ProtoReflect.Descriptor instead.
 func (*DeleteHouseholdResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{18}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{19}
 }
 
 type ListActivityRequest struct {
@@ -1274,7 +1402,7 @@ type ListActivityRequest struct {
 
 func (x *ListActivityRequest) Reset() {
 	*x = ListActivityRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[19]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1286,7 +1414,7 @@ func (x *ListActivityRequest) String() string {
 func (*ListActivityRequest) ProtoMessage() {}
 
 func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[19]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1299,7 +1427,7 @@ func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityRequest.ProtoReflect.Descriptor instead.
 func (*ListActivityRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{19}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListActivityRequest) GetHouseholdId() string {
@@ -1325,7 +1453,7 @@ type ListActivityResponse struct {
 
 func (x *ListActivityResponse) Reset() {
 	*x = ListActivityResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[20]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1337,7 +1465,7 @@ func (x *ListActivityResponse) String() string {
 func (*ListActivityResponse) ProtoMessage() {}
 
 func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[20]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1350,7 +1478,7 @@ func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityResponse.ProtoReflect.Descriptor instead.
 func (*ListActivityResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{20}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListActivityResponse) GetItems() []*ActivityItem {
@@ -1374,7 +1502,7 @@ type ActivityItem struct {
 
 func (x *ActivityItem) Reset() {
 	*x = ActivityItem{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[21]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1386,7 +1514,7 @@ func (x *ActivityItem) String() string {
 func (*ActivityItem) ProtoMessage() {}
 
 func (x *ActivityItem) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[21]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1399,7 +1527,7 @@ func (x *ActivityItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityItem.ProtoReflect.Descriptor instead.
 func (*ActivityItem) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{21}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ActivityItem) GetUserId() string {
@@ -1446,7 +1574,7 @@ type CheckInviteCodeRequest struct {
 
 func (x *CheckInviteCodeRequest) Reset() {
 	*x = CheckInviteCodeRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[22]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1458,7 +1586,7 @@ func (x *CheckInviteCodeRequest) String() string {
 func (*CheckInviteCodeRequest) ProtoMessage() {}
 
 func (x *CheckInviteCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[22]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1471,7 +1599,7 @@ func (x *CheckInviteCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckInviteCodeRequest.ProtoReflect.Descriptor instead.
 func (*CheckInviteCodeRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{22}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *CheckInviteCodeRequest) GetInviteCode() string {
@@ -1490,7 +1618,7 @@ type CheckInviteCodeResponse struct {
 
 func (x *CheckInviteCodeResponse) Reset() {
 	*x = CheckInviteCodeResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[23]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1502,7 +1630,7 @@ func (x *CheckInviteCodeResponse) String() string {
 func (*CheckInviteCodeResponse) ProtoMessage() {}
 
 func (x *CheckInviteCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[23]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1515,7 +1643,7 @@ func (x *CheckInviteCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CheckInviteCodeResponse.ProtoReflect.Descriptor instead.
 func (*CheckInviteCodeResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{23}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *CheckInviteCodeResponse) GetHouseholdName() string {
@@ -1534,7 +1662,7 @@ type AskToJoinRequest struct {
 
 func (x *AskToJoinRequest) Reset() {
 	*x = AskToJoinRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[24]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1546,7 +1674,7 @@ func (x *AskToJoinRequest) String() string {
 func (*AskToJoinRequest) ProtoMessage() {}
 
 func (x *AskToJoinRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[24]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1559,7 +1687,7 @@ func (x *AskToJoinRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskToJoinRequest.ProtoReflect.Descriptor instead.
 func (*AskToJoinRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{24}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AskToJoinRequest) GetInviteCode() string {
@@ -1579,7 +1707,7 @@ type AskToJoinResponse struct {
 
 func (x *AskToJoinResponse) Reset() {
 	*x = AskToJoinResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[25]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1591,7 +1719,7 @@ func (x *AskToJoinResponse) String() string {
 func (*AskToJoinResponse) ProtoMessage() {}
 
 func (x *AskToJoinResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[25]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1604,7 +1732,7 @@ func (x *AskToJoinResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AskToJoinResponse.ProtoReflect.Descriptor instead.
 func (*AskToJoinResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{25}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *AskToJoinResponse) GetHouseholdId() string {
@@ -1630,7 +1758,7 @@ type CancelJoinRequestRequest struct {
 
 func (x *CancelJoinRequestRequest) Reset() {
 	*x = CancelJoinRequestRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[26]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1642,7 +1770,7 @@ func (x *CancelJoinRequestRequest) String() string {
 func (*CancelJoinRequestRequest) ProtoMessage() {}
 
 func (x *CancelJoinRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[26]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1655,7 +1783,7 @@ func (x *CancelJoinRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJoinRequestRequest.ProtoReflect.Descriptor instead.
 func (*CancelJoinRequestRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{26}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *CancelJoinRequestRequest) GetHouseholdId() string {
@@ -1673,7 +1801,7 @@ type CancelJoinRequestResponse struct {
 
 func (x *CancelJoinRequestResponse) Reset() {
 	*x = CancelJoinRequestResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[27]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1813,7 @@ func (x *CancelJoinRequestResponse) String() string {
 func (*CancelJoinRequestResponse) ProtoMessage() {}
 
 func (x *CancelJoinRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[27]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1826,7 @@ func (x *CancelJoinRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelJoinRequestResponse.ProtoReflect.Descriptor instead.
 func (*CancelJoinRequestResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{27}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{28}
 }
 
 type AdmitMemberRequest struct {
@@ -1712,7 +1840,7 @@ type AdmitMemberRequest struct {
 
 func (x *AdmitMemberRequest) Reset() {
 	*x = AdmitMemberRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[28]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1724,7 +1852,7 @@ func (x *AdmitMemberRequest) String() string {
 func (*AdmitMemberRequest) ProtoMessage() {}
 
 func (x *AdmitMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[28]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1737,7 +1865,7 @@ func (x *AdmitMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdmitMemberRequest.ProtoReflect.Descriptor instead.
 func (*AdmitMemberRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{28}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *AdmitMemberRequest) GetHouseholdId() string {
@@ -1770,7 +1898,7 @@ type AdmitMemberResponse struct {
 
 func (x *AdmitMemberResponse) Reset() {
 	*x = AdmitMemberResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[29]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1782,7 +1910,7 @@ func (x *AdmitMemberResponse) String() string {
 func (*AdmitMemberResponse) ProtoMessage() {}
 
 func (x *AdmitMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[29]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1795,7 +1923,7 @@ func (x *AdmitMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AdmitMemberResponse.ProtoReflect.Descriptor instead.
 func (*AdmitMemberResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{29}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *AdmitMemberResponse) GetMember() *Member {
@@ -1815,7 +1943,7 @@ type DeclineJoinRequestRequest struct {
 
 func (x *DeclineJoinRequestRequest) Reset() {
 	*x = DeclineJoinRequestRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[30]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1827,7 +1955,7 @@ func (x *DeclineJoinRequestRequest) String() string {
 func (*DeclineJoinRequestRequest) ProtoMessage() {}
 
 func (x *DeclineJoinRequestRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[30]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1840,7 +1968,7 @@ func (x *DeclineJoinRequestRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineJoinRequestRequest.ProtoReflect.Descriptor instead.
 func (*DeclineJoinRequestRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{30}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *DeclineJoinRequestRequest) GetHouseholdId() string {
@@ -1865,7 +1993,7 @@ type DeclineJoinRequestResponse struct {
 
 func (x *DeclineJoinRequestResponse) Reset() {
 	*x = DeclineJoinRequestResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[31]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1877,7 +2005,7 @@ func (x *DeclineJoinRequestResponse) String() string {
 func (*DeclineJoinRequestResponse) ProtoMessage() {}
 
 func (x *DeclineJoinRequestResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[31]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1890,7 +2018,7 @@ func (x *DeclineJoinRequestResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeclineJoinRequestResponse.ProtoReflect.Descriptor instead.
 func (*DeclineJoinRequestResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{31}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{32}
 }
 
 type RegenerateInviteCodeRequest struct {
@@ -1902,7 +2030,7 @@ type RegenerateInviteCodeRequest struct {
 
 func (x *RegenerateInviteCodeRequest) Reset() {
 	*x = RegenerateInviteCodeRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[32]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[33]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1914,7 +2042,7 @@ func (x *RegenerateInviteCodeRequest) String() string {
 func (*RegenerateInviteCodeRequest) ProtoMessage() {}
 
 func (x *RegenerateInviteCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[32]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[33]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1927,7 +2055,7 @@ func (x *RegenerateInviteCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegenerateInviteCodeRequest.ProtoReflect.Descriptor instead.
 func (*RegenerateInviteCodeRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{32}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{33}
 }
 
 func (x *RegenerateInviteCodeRequest) GetHouseholdId() string {
@@ -1946,7 +2074,7 @@ type RegenerateInviteCodeResponse struct {
 
 func (x *RegenerateInviteCodeResponse) Reset() {
 	*x = RegenerateInviteCodeResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[33]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1958,7 +2086,7 @@ func (x *RegenerateInviteCodeResponse) String() string {
 func (*RegenerateInviteCodeResponse) ProtoMessage() {}
 
 func (x *RegenerateInviteCodeResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[33]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1971,7 +2099,7 @@ func (x *RegenerateInviteCodeResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegenerateInviteCodeResponse.ProtoReflect.Descriptor instead.
 func (*RegenerateInviteCodeResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{33}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *RegenerateInviteCodeResponse) GetInviteCode() string {
@@ -1992,7 +2120,7 @@ type SetMemberRoleRequest struct {
 
 func (x *SetMemberRoleRequest) Reset() {
 	*x = SetMemberRoleRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[34]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2004,7 +2132,7 @@ func (x *SetMemberRoleRequest) String() string {
 func (*SetMemberRoleRequest) ProtoMessage() {}
 
 func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[34]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2017,7 +2145,7 @@ func (x *SetMemberRoleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleRequest.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{34}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *SetMemberRoleRequest) GetHouseholdId() string {
@@ -2050,7 +2178,7 @@ type SetMemberRoleResponse struct {
 
 func (x *SetMemberRoleResponse) Reset() {
 	*x = SetMemberRoleResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[35]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[36]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2062,7 +2190,7 @@ func (x *SetMemberRoleResponse) String() string {
 func (*SetMemberRoleResponse) ProtoMessage() {}
 
 func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[35]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[36]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2075,7 +2203,7 @@ func (x *SetMemberRoleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetMemberRoleResponse.ProtoReflect.Descriptor instead.
 func (*SetMemberRoleResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{35}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{36}
 }
 
 func (x *SetMemberRoleResponse) GetMember() *Member {
@@ -2095,7 +2223,7 @@ type RemoveMemberRequest struct {
 
 func (x *RemoveMemberRequest) Reset() {
 	*x = RemoveMemberRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[36]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[37]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2107,7 +2235,7 @@ func (x *RemoveMemberRequest) String() string {
 func (*RemoveMemberRequest) ProtoMessage() {}
 
 func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[36]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[37]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2120,7 +2248,7 @@ func (x *RemoveMemberRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberRequest.ProtoReflect.Descriptor instead.
 func (*RemoveMemberRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{36}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{37}
 }
 
 func (x *RemoveMemberRequest) GetHouseholdId() string {
@@ -2145,7 +2273,7 @@ type RemoveMemberResponse struct {
 
 func (x *RemoveMemberResponse) Reset() {
 	*x = RemoveMemberResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[37]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[38]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2157,7 +2285,7 @@ func (x *RemoveMemberResponse) String() string {
 func (*RemoveMemberResponse) ProtoMessage() {}
 
 func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[37]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[38]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2170,7 +2298,7 @@ func (x *RemoveMemberResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RemoveMemberResponse.ProtoReflect.Descriptor instead.
 func (*RemoveMemberResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{37}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{38}
 }
 
 type LeaveHouseholdRequest struct {
@@ -2182,7 +2310,7 @@ type LeaveHouseholdRequest struct {
 
 func (x *LeaveHouseholdRequest) Reset() {
 	*x = LeaveHouseholdRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[38]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[39]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2194,7 +2322,7 @@ func (x *LeaveHouseholdRequest) String() string {
 func (*LeaveHouseholdRequest) ProtoMessage() {}
 
 func (x *LeaveHouseholdRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[38]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[39]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2207,7 +2335,7 @@ func (x *LeaveHouseholdRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveHouseholdRequest.ProtoReflect.Descriptor instead.
 func (*LeaveHouseholdRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{38}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{39}
 }
 
 func (x *LeaveHouseholdRequest) GetHouseholdId() string {
@@ -2225,7 +2353,7 @@ type LeaveHouseholdResponse struct {
 
 func (x *LeaveHouseholdResponse) Reset() {
 	*x = LeaveHouseholdResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[39]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[40]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2237,7 +2365,7 @@ func (x *LeaveHouseholdResponse) String() string {
 func (*LeaveHouseholdResponse) ProtoMessage() {}
 
 func (x *LeaveHouseholdResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[39]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[40]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2250,21 +2378,24 @@ func (x *LeaveHouseholdResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LeaveHouseholdResponse.ProtoReflect.Descriptor instead.
 func (*LeaveHouseholdResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{39}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{40}
 }
 
 type MoveServerRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HouseholdId   string                 `protobuf:"bytes,1,opt,name=household_id,json=householdId,proto3" json:"household_id,omitempty"`
-	PairingCode   string                 `protobuf:"bytes,2,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
-	ServerLabel   string                 `protobuf:"bytes,3,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	HouseholdId string                 `protobuf:"bytes,1,opt,name=household_id,json=householdId,proto3" json:"household_id,omitempty"`
+	PairingCode string                 `protobuf:"bytes,2,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
+	ServerLabel string                 `protobuf:"bytes,3,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
+	// For when the old computer is lost. The new one takes over right away, without any records unless it had this
+	// household before. An owner can restore a backup on it.
+	WithoutRecords bool `protobuf:"varint,4,opt,name=without_records,json=withoutRecords,proto3" json:"without_records,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MoveServerRequest) Reset() {
 	*x = MoveServerRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[40]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[41]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2276,7 +2407,7 @@ func (x *MoveServerRequest) String() string {
 func (*MoveServerRequest) ProtoMessage() {}
 
 func (x *MoveServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[40]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[41]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2289,7 +2420,7 @@ func (x *MoveServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveServerRequest.ProtoReflect.Descriptor instead.
 func (*MoveServerRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{40}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{41}
 }
 
 func (x *MoveServerRequest) GetHouseholdId() string {
@@ -2313,16 +2444,23 @@ func (x *MoveServerRequest) GetServerLabel() string {
 	return ""
 }
 
+func (x *MoveServerRequest) GetWithoutRecords() bool {
+	if x != nil {
+		return x.WithoutRecords
+	}
+	return false
+}
+
 type MoveServerResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Server        *HomeServer            `protobuf:"bytes,1,opt,name=server,proto3" json:"server,omitempty"`
+	Household     *Household             `protobuf:"bytes,1,opt,name=household,proto3" json:"household,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MoveServerResponse) Reset() {
 	*x = MoveServerResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[41]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[42]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2334,7 +2472,7 @@ func (x *MoveServerResponse) String() string {
 func (*MoveServerResponse) ProtoMessage() {}
 
 func (x *MoveServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[41]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[42]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2347,14 +2485,94 @@ func (x *MoveServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MoveServerResponse.ProtoReflect.Descriptor instead.
 func (*MoveServerResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{41}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{42}
 }
 
-func (x *MoveServerResponse) GetServer() *HomeServer {
+func (x *MoveServerResponse) GetHousehold() *Household {
 	if x != nil {
-		return x.Server
+		return x.Household
 	}
 	return nil
+}
+
+type CancelServerMoveRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	HouseholdId   string                 `protobuf:"bytes,1,opt,name=household_id,json=householdId,proto3" json:"household_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelServerMoveRequest) Reset() {
+	*x = CancelServerMoveRequest{}
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[43]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelServerMoveRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelServerMoveRequest) ProtoMessage() {}
+
+func (x *CancelServerMoveRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[43]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelServerMoveRequest.ProtoReflect.Descriptor instead.
+func (*CancelServerMoveRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{43}
+}
+
+func (x *CancelServerMoveRequest) GetHouseholdId() string {
+	if x != nil {
+		return x.HouseholdId
+	}
+	return ""
+}
+
+type CancelServerMoveResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CancelServerMoveResponse) Reset() {
+	*x = CancelServerMoveResponse{}
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[44]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CancelServerMoveResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CancelServerMoveResponse) ProtoMessage() {}
+
+func (x *CancelServerMoveResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[44]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CancelServerMoveResponse.ProtoReflect.Descriptor instead.
+func (*CancelServerMoveResponse) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{44}
 }
 
 type UpdateServerRequest struct {
@@ -2366,7 +2584,7 @@ type UpdateServerRequest struct {
 
 func (x *UpdateServerRequest) Reset() {
 	*x = UpdateServerRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[42]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[45]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2378,7 +2596,7 @@ func (x *UpdateServerRequest) String() string {
 func (*UpdateServerRequest) ProtoMessage() {}
 
 func (x *UpdateServerRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[42]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[45]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2391,7 +2609,7 @@ func (x *UpdateServerRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateServerRequest.ProtoReflect.Descriptor instead.
 func (*UpdateServerRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{42}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{45}
 }
 
 func (x *UpdateServerRequest) GetHouseholdId() string {
@@ -2409,7 +2627,7 @@ type UpdateServerResponse struct {
 
 func (x *UpdateServerResponse) Reset() {
 	*x = UpdateServerResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[43]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[46]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2421,7 +2639,7 @@ func (x *UpdateServerResponse) String() string {
 func (*UpdateServerResponse) ProtoMessage() {}
 
 func (x *UpdateServerResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[43]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[46]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2434,7 +2652,7 @@ func (x *UpdateServerResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateServerResponse.ProtoReflect.Descriptor instead.
 func (*UpdateServerResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{43}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{46}
 }
 
 type CreateAccessTokenRequest struct {
@@ -2446,7 +2664,7 @@ type CreateAccessTokenRequest struct {
 
 func (x *CreateAccessTokenRequest) Reset() {
 	*x = CreateAccessTokenRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[44]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[47]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2458,7 +2676,7 @@ func (x *CreateAccessTokenRequest) String() string {
 func (*CreateAccessTokenRequest) ProtoMessage() {}
 
 func (x *CreateAccessTokenRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[44]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[47]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2471,7 +2689,7 @@ func (x *CreateAccessTokenRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAccessTokenRequest.ProtoReflect.Descriptor instead.
 func (*CreateAccessTokenRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{44}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{47}
 }
 
 func (x *CreateAccessTokenRequest) GetHouseholdId() string {
@@ -2499,7 +2717,7 @@ type CreateAccessTokenResponse struct {
 
 func (x *CreateAccessTokenResponse) Reset() {
 	*x = CreateAccessTokenResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[45]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[48]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2511,7 +2729,7 @@ func (x *CreateAccessTokenResponse) String() string {
 func (*CreateAccessTokenResponse) ProtoMessage() {}
 
 func (x *CreateAccessTokenResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[45]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[48]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2524,7 +2742,7 @@ func (x *CreateAccessTokenResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAccessTokenResponse.ProtoReflect.Descriptor instead.
 func (*CreateAccessTokenResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{45}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{48}
 }
 
 func (x *CreateAccessTokenResponse) GetAccessToken() string {
@@ -2565,7 +2783,7 @@ type GetReferenceDataRequest struct {
 
 func (x *GetReferenceDataRequest) Reset() {
 	*x = GetReferenceDataRequest{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[46]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[49]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2577,7 +2795,7 @@ func (x *GetReferenceDataRequest) String() string {
 func (*GetReferenceDataRequest) ProtoMessage() {}
 
 func (x *GetReferenceDataRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[46]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[49]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2590,7 +2808,7 @@ func (x *GetReferenceDataRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferenceDataRequest.ProtoReflect.Descriptor instead.
 func (*GetReferenceDataRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{46}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{49}
 }
 
 func (x *GetReferenceDataRequest) GetOn() string {
@@ -2612,7 +2830,7 @@ type GetReferenceDataResponse struct {
 
 func (x *GetReferenceDataResponse) Reset() {
 	*x = GetReferenceDataResponse{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[47]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[50]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2624,7 +2842,7 @@ func (x *GetReferenceDataResponse) String() string {
 func (*GetReferenceDataResponse) ProtoMessage() {}
 
 func (x *GetReferenceDataResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[47]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[50]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2637,7 +2855,7 @@ func (x *GetReferenceDataResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetReferenceDataResponse.ProtoReflect.Descriptor instead.
 func (*GetReferenceDataResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{47}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{50}
 }
 
 func (x *GetReferenceDataResponse) GetOn() string {
@@ -2681,7 +2899,7 @@ type SecurityPrice struct {
 
 func (x *SecurityPrice) Reset() {
 	*x = SecurityPrice{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[48]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[51]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2693,7 +2911,7 @@ func (x *SecurityPrice) String() string {
 func (*SecurityPrice) ProtoMessage() {}
 
 func (x *SecurityPrice) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[48]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[51]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2706,7 +2924,7 @@ func (x *SecurityPrice) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SecurityPrice.ProtoReflect.Descriptor instead.
 func (*SecurityPrice) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{48}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{51}
 }
 
 func (x *SecurityPrice) GetSymbol() string {
@@ -2755,7 +2973,7 @@ type ExchangeRate struct {
 
 func (x *ExchangeRate) Reset() {
 	*x = ExchangeRate{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[49]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[52]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2767,7 +2985,7 @@ func (x *ExchangeRate) String() string {
 func (*ExchangeRate) ProtoMessage() {}
 
 func (x *ExchangeRate) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[49]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[52]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2780,7 +2998,7 @@ func (x *ExchangeRate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ExchangeRate.ProtoReflect.Descriptor instead.
 func (*ExchangeRate) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{49}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{52}
 }
 
 func (x *ExchangeRate) GetCurrency() string {
@@ -2807,7 +3025,7 @@ type TfsaLimit struct {
 
 func (x *TfsaLimit) Reset() {
 	*x = TfsaLimit{}
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[50]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[53]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2819,7 +3037,7 @@ func (x *TfsaLimit) String() string {
 func (*TfsaLimit) ProtoMessage() {}
 
 func (x *TfsaLimit) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[50]
+	mi := &file_moneymap_cloud_v1_cloud_proto_msgTypes[53]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2832,7 +3050,7 @@ func (x *TfsaLimit) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TfsaLimit.ProtoReflect.Descriptor instead.
 func (*TfsaLimit) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{50}
+	return file_moneymap_cloud_v1_cloud_proto_rawDescGZIP(), []int{53}
 }
 
 func (x *TfsaLimit) GetYear() int32 {
@@ -2857,13 +3075,18 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x04User\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x14\n" +
-	"\x05email\x18\x03 \x01(\tR\x05email\"\xb4\x01\n" +
+	"\x05email\x18\x03 \x01(\tR\x05email\"\xe7\x01\n" +
 	"\tHousehold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x12\n" +
 	"\x04name\x18\x02 \x01(\tR\x04name\x12\x1a\n" +
 	"\bcurrency\x18\x03 \x01(\tR\bcurrency\x120\n" +
 	"\amy_role\x18\x04 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\x06myRole\x125\n" +
-	"\x06server\x18\x05 \x01(\v2\x1d.moneymap.cloud.v1.HomeServerR\x06server\"\xd0\x01\n" +
+	"\x06server\x18\x05 \x01(\v2\x1d.moneymap.cloud.v1.HomeServerR\x06server\x121\n" +
+	"\x04move\x18\x06 \x01(\v2\x1d.moneymap.cloud.v1.ServerMoveR\x04move\"c\n" +
+	"\n" +
+	"ServerMove\x12!\n" +
+	"\fserver_label\x18\x01 \x01(\tR\vserverLabel\x122\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x1c.moneymap.cloud.v1.MoveStateR\x05state\"\xd0\x01\n" +
 	"\x06Member\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.moneymap.cloud.v1.UserR\x04user\x12+\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\x04role\x127\n" +
@@ -2992,13 +3215,17 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x14RemoveMemberResponse\":\n" +
 	"\x15LeaveHouseholdRequest\x12!\n" +
 	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\"\x18\n" +
-	"\x16LeaveHouseholdResponse\"|\n" +
+	"\x16LeaveHouseholdResponse\"\xa5\x01\n" +
 	"\x11MoveServerRequest\x12!\n" +
 	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\x12!\n" +
 	"\fpairing_code\x18\x02 \x01(\tR\vpairingCode\x12!\n" +
-	"\fserver_label\x18\x03 \x01(\tR\vserverLabel\"K\n" +
-	"\x12MoveServerResponse\x125\n" +
-	"\x06server\x18\x01 \x01(\v2\x1d.moneymap.cloud.v1.HomeServerR\x06server\"8\n" +
+	"\fserver_label\x18\x03 \x01(\tR\vserverLabel\x12'\n" +
+	"\x0fwithout_records\x18\x04 \x01(\bR\x0ewithoutRecords\"P\n" +
+	"\x12MoveServerResponse\x12:\n" +
+	"\thousehold\x18\x01 \x01(\v2\x1c.moneymap.cloud.v1.HouseholdR\thousehold\"<\n" +
+	"\x17CancelServerMoveRequest\x12!\n" +
+	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\"\x1a\n" +
+	"\x18CancelServerMoveResponse\"8\n" +
 	"\x13UpdateServerRequest\x12!\n" +
 	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\"\x16\n" +
 	"\x14UpdateServerResponse\"=\n" +
@@ -3037,7 +3264,15 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\vROLE_VIEWER\x10\x01\x12\x0f\n" +
 	"\vROLE_EDITOR\x10\x02\x12\x0e\n" +
 	"\n" +
-	"ROLE_OWNER\x10\x03*\xb3\x01\n" +
+	"ROLE_OWNER\x10\x03*\xdd\x01\n" +
+	"\tMoveState\x12\x1a\n" +
+	"\x16MOVE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
+	"\x12MOVE_STATE_COPYING\x10\x01\x12\x18\n" +
+	"\x14MOVE_STATE_FINISHING\x10\x02\x12!\n" +
+	"\x1dMOVE_STATE_NEW_SERVER_OFFLINE\x10\x03\x12%\n" +
+	"!MOVE_STATE_OLD_SERVER_UNREACHABLE\x10\x04\x12!\n" +
+	"\x1dMOVE_STATE_NEW_SERVER_TOO_OLD\x10\x05\x12\x15\n" +
+	"\x11MOVE_STATE_FAILED\x10\x06*\xb3\x01\n" +
 	"\vServerState\x12\x1c\n" +
 	"\x18SERVER_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SERVER_STATE_ONLINE\x10\x01\x12\x18\n" +
@@ -3047,7 +3282,7 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x1aSERVER_STATE_UPDATE_FAILED\x10\x052\xae\x01\n" +
 	"\vUserService\x12J\n" +
 	"\x05GetMe\x12\x1f.moneymap.cloud.v1.GetMeRequest\x1a .moneymap.cloud.v1.GetMeResponse\x12S\n" +
-	"\bUpdateMe\x12\".moneymap.cloud.v1.UpdateMeRequest\x1a#.moneymap.cloud.v1.UpdateMeResponse2\xe3\r\n" +
+	"\bUpdateMe\x12\".moneymap.cloud.v1.UpdateMeRequest\x1a#.moneymap.cloud.v1.UpdateMeResponse2\xd0\x0e\n" +
 	"\x10HouseholdService\x12k\n" +
 	"\x10CheckPairingCode\x12*.moneymap.cloud.v1.CheckPairingCodeRequest\x1a+.moneymap.cloud.v1.CheckPairingCodeResponse\x12h\n" +
 	"\x0fCreateHousehold\x12).moneymap.cloud.v1.CreateHouseholdRequest\x1a*.moneymap.cloud.v1.CreateHouseholdResponse\x12_\n" +
@@ -3065,7 +3300,8 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\fRemoveMember\x12&.moneymap.cloud.v1.RemoveMemberRequest\x1a'.moneymap.cloud.v1.RemoveMemberResponse\x12e\n" +
 	"\x0eLeaveHousehold\x12(.moneymap.cloud.v1.LeaveHouseholdRequest\x1a).moneymap.cloud.v1.LeaveHouseholdResponse\x12Y\n" +
 	"\n" +
-	"MoveServer\x12$.moneymap.cloud.v1.MoveServerRequest\x1a%.moneymap.cloud.v1.MoveServerResponse\x12_\n" +
+	"MoveServer\x12$.moneymap.cloud.v1.MoveServerRequest\x1a%.moneymap.cloud.v1.MoveServerResponse\x12k\n" +
+	"\x10CancelServerMove\x12*.moneymap.cloud.v1.CancelServerMoveRequest\x1a+.moneymap.cloud.v1.CancelServerMoveResponse\x12_\n" +
 	"\fUpdateServer\x12&.moneymap.cloud.v1.UpdateServerRequest\x1a'.moneymap.cloud.v1.UpdateServerResponse2\x84\x01\n" +
 	"\x12AccessTokenService\x12n\n" +
 	"\x11CreateAccessToken\x12+.moneymap.cloud.v1.CreateAccessTokenRequest\x1a,.moneymap.cloud.v1.CreateAccessTokenResponse2\x83\x01\n" +
@@ -3084,145 +3320,153 @@ func file_moneymap_cloud_v1_cloud_proto_rawDescGZIP() []byte {
 	return file_moneymap_cloud_v1_cloud_proto_rawDescData
 }
 
-var file_moneymap_cloud_v1_cloud_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_moneymap_cloud_v1_cloud_proto_msgTypes = make([]protoimpl.MessageInfo, 51)
+var file_moneymap_cloud_v1_cloud_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_moneymap_cloud_v1_cloud_proto_msgTypes = make([]protoimpl.MessageInfo, 54)
 var file_moneymap_cloud_v1_cloud_proto_goTypes = []any{
 	(Role)(0),                            // 0: moneymap.cloud.v1.Role
-	(ServerState)(0),                     // 1: moneymap.cloud.v1.ServerState
-	(*User)(nil),                         // 2: moneymap.cloud.v1.User
-	(*Household)(nil),                    // 3: moneymap.cloud.v1.Household
-	(*Member)(nil),                       // 4: moneymap.cloud.v1.Member
-	(*JoinRequest)(nil),                  // 5: moneymap.cloud.v1.JoinRequest
-	(*HomeServer)(nil),                   // 6: moneymap.cloud.v1.HomeServer
-	(*GetMeRequest)(nil),                 // 7: moneymap.cloud.v1.GetMeRequest
-	(*GetMeResponse)(nil),                // 8: moneymap.cloud.v1.GetMeResponse
-	(*UpdateMeRequest)(nil),              // 9: moneymap.cloud.v1.UpdateMeRequest
-	(*UpdateMeResponse)(nil),             // 10: moneymap.cloud.v1.UpdateMeResponse
-	(*CheckPairingCodeRequest)(nil),      // 11: moneymap.cloud.v1.CheckPairingCodeRequest
-	(*CheckPairingCodeResponse)(nil),     // 12: moneymap.cloud.v1.CheckPairingCodeResponse
-	(*CreateHouseholdRequest)(nil),       // 13: moneymap.cloud.v1.CreateHouseholdRequest
-	(*CreateHouseholdResponse)(nil),      // 14: moneymap.cloud.v1.CreateHouseholdResponse
-	(*GetHouseholdRequest)(nil),          // 15: moneymap.cloud.v1.GetHouseholdRequest
-	(*GetHouseholdResponse)(nil),         // 16: moneymap.cloud.v1.GetHouseholdResponse
-	(*UpdateHouseholdRequest)(nil),       // 17: moneymap.cloud.v1.UpdateHouseholdRequest
-	(*UpdateHouseholdResponse)(nil),      // 18: moneymap.cloud.v1.UpdateHouseholdResponse
-	(*DeleteHouseholdRequest)(nil),       // 19: moneymap.cloud.v1.DeleteHouseholdRequest
-	(*DeleteHouseholdResponse)(nil),      // 20: moneymap.cloud.v1.DeleteHouseholdResponse
-	(*ListActivityRequest)(nil),          // 21: moneymap.cloud.v1.ListActivityRequest
-	(*ListActivityResponse)(nil),         // 22: moneymap.cloud.v1.ListActivityResponse
-	(*ActivityItem)(nil),                 // 23: moneymap.cloud.v1.ActivityItem
-	(*CheckInviteCodeRequest)(nil),       // 24: moneymap.cloud.v1.CheckInviteCodeRequest
-	(*CheckInviteCodeResponse)(nil),      // 25: moneymap.cloud.v1.CheckInviteCodeResponse
-	(*AskToJoinRequest)(nil),             // 26: moneymap.cloud.v1.AskToJoinRequest
-	(*AskToJoinResponse)(nil),            // 27: moneymap.cloud.v1.AskToJoinResponse
-	(*CancelJoinRequestRequest)(nil),     // 28: moneymap.cloud.v1.CancelJoinRequestRequest
-	(*CancelJoinRequestResponse)(nil),    // 29: moneymap.cloud.v1.CancelJoinRequestResponse
-	(*AdmitMemberRequest)(nil),           // 30: moneymap.cloud.v1.AdmitMemberRequest
-	(*AdmitMemberResponse)(nil),          // 31: moneymap.cloud.v1.AdmitMemberResponse
-	(*DeclineJoinRequestRequest)(nil),    // 32: moneymap.cloud.v1.DeclineJoinRequestRequest
-	(*DeclineJoinRequestResponse)(nil),   // 33: moneymap.cloud.v1.DeclineJoinRequestResponse
-	(*RegenerateInviteCodeRequest)(nil),  // 34: moneymap.cloud.v1.RegenerateInviteCodeRequest
-	(*RegenerateInviteCodeResponse)(nil), // 35: moneymap.cloud.v1.RegenerateInviteCodeResponse
-	(*SetMemberRoleRequest)(nil),         // 36: moneymap.cloud.v1.SetMemberRoleRequest
-	(*SetMemberRoleResponse)(nil),        // 37: moneymap.cloud.v1.SetMemberRoleResponse
-	(*RemoveMemberRequest)(nil),          // 38: moneymap.cloud.v1.RemoveMemberRequest
-	(*RemoveMemberResponse)(nil),         // 39: moneymap.cloud.v1.RemoveMemberResponse
-	(*LeaveHouseholdRequest)(nil),        // 40: moneymap.cloud.v1.LeaveHouseholdRequest
-	(*LeaveHouseholdResponse)(nil),       // 41: moneymap.cloud.v1.LeaveHouseholdResponse
-	(*MoveServerRequest)(nil),            // 42: moneymap.cloud.v1.MoveServerRequest
-	(*MoveServerResponse)(nil),           // 43: moneymap.cloud.v1.MoveServerResponse
-	(*UpdateServerRequest)(nil),          // 44: moneymap.cloud.v1.UpdateServerRequest
-	(*UpdateServerResponse)(nil),         // 45: moneymap.cloud.v1.UpdateServerResponse
-	(*CreateAccessTokenRequest)(nil),     // 46: moneymap.cloud.v1.CreateAccessTokenRequest
-	(*CreateAccessTokenResponse)(nil),    // 47: moneymap.cloud.v1.CreateAccessTokenResponse
-	(*GetReferenceDataRequest)(nil),      // 48: moneymap.cloud.v1.GetReferenceDataRequest
-	(*GetReferenceDataResponse)(nil),     // 49: moneymap.cloud.v1.GetReferenceDataResponse
-	(*SecurityPrice)(nil),                // 50: moneymap.cloud.v1.SecurityPrice
-	(*ExchangeRate)(nil),                 // 51: moneymap.cloud.v1.ExchangeRate
-	(*TfsaLimit)(nil),                    // 52: moneymap.cloud.v1.TfsaLimit
-	(*timestamppb.Timestamp)(nil),        // 53: google.protobuf.Timestamp
+	(MoveState)(0),                       // 1: moneymap.cloud.v1.MoveState
+	(ServerState)(0),                     // 2: moneymap.cloud.v1.ServerState
+	(*User)(nil),                         // 3: moneymap.cloud.v1.User
+	(*Household)(nil),                    // 4: moneymap.cloud.v1.Household
+	(*ServerMove)(nil),                   // 5: moneymap.cloud.v1.ServerMove
+	(*Member)(nil),                       // 6: moneymap.cloud.v1.Member
+	(*JoinRequest)(nil),                  // 7: moneymap.cloud.v1.JoinRequest
+	(*HomeServer)(nil),                   // 8: moneymap.cloud.v1.HomeServer
+	(*GetMeRequest)(nil),                 // 9: moneymap.cloud.v1.GetMeRequest
+	(*GetMeResponse)(nil),                // 10: moneymap.cloud.v1.GetMeResponse
+	(*UpdateMeRequest)(nil),              // 11: moneymap.cloud.v1.UpdateMeRequest
+	(*UpdateMeResponse)(nil),             // 12: moneymap.cloud.v1.UpdateMeResponse
+	(*CheckPairingCodeRequest)(nil),      // 13: moneymap.cloud.v1.CheckPairingCodeRequest
+	(*CheckPairingCodeResponse)(nil),     // 14: moneymap.cloud.v1.CheckPairingCodeResponse
+	(*CreateHouseholdRequest)(nil),       // 15: moneymap.cloud.v1.CreateHouseholdRequest
+	(*CreateHouseholdResponse)(nil),      // 16: moneymap.cloud.v1.CreateHouseholdResponse
+	(*GetHouseholdRequest)(nil),          // 17: moneymap.cloud.v1.GetHouseholdRequest
+	(*GetHouseholdResponse)(nil),         // 18: moneymap.cloud.v1.GetHouseholdResponse
+	(*UpdateHouseholdRequest)(nil),       // 19: moneymap.cloud.v1.UpdateHouseholdRequest
+	(*UpdateHouseholdResponse)(nil),      // 20: moneymap.cloud.v1.UpdateHouseholdResponse
+	(*DeleteHouseholdRequest)(nil),       // 21: moneymap.cloud.v1.DeleteHouseholdRequest
+	(*DeleteHouseholdResponse)(nil),      // 22: moneymap.cloud.v1.DeleteHouseholdResponse
+	(*ListActivityRequest)(nil),          // 23: moneymap.cloud.v1.ListActivityRequest
+	(*ListActivityResponse)(nil),         // 24: moneymap.cloud.v1.ListActivityResponse
+	(*ActivityItem)(nil),                 // 25: moneymap.cloud.v1.ActivityItem
+	(*CheckInviteCodeRequest)(nil),       // 26: moneymap.cloud.v1.CheckInviteCodeRequest
+	(*CheckInviteCodeResponse)(nil),      // 27: moneymap.cloud.v1.CheckInviteCodeResponse
+	(*AskToJoinRequest)(nil),             // 28: moneymap.cloud.v1.AskToJoinRequest
+	(*AskToJoinResponse)(nil),            // 29: moneymap.cloud.v1.AskToJoinResponse
+	(*CancelJoinRequestRequest)(nil),     // 30: moneymap.cloud.v1.CancelJoinRequestRequest
+	(*CancelJoinRequestResponse)(nil),    // 31: moneymap.cloud.v1.CancelJoinRequestResponse
+	(*AdmitMemberRequest)(nil),           // 32: moneymap.cloud.v1.AdmitMemberRequest
+	(*AdmitMemberResponse)(nil),          // 33: moneymap.cloud.v1.AdmitMemberResponse
+	(*DeclineJoinRequestRequest)(nil),    // 34: moneymap.cloud.v1.DeclineJoinRequestRequest
+	(*DeclineJoinRequestResponse)(nil),   // 35: moneymap.cloud.v1.DeclineJoinRequestResponse
+	(*RegenerateInviteCodeRequest)(nil),  // 36: moneymap.cloud.v1.RegenerateInviteCodeRequest
+	(*RegenerateInviteCodeResponse)(nil), // 37: moneymap.cloud.v1.RegenerateInviteCodeResponse
+	(*SetMemberRoleRequest)(nil),         // 38: moneymap.cloud.v1.SetMemberRoleRequest
+	(*SetMemberRoleResponse)(nil),        // 39: moneymap.cloud.v1.SetMemberRoleResponse
+	(*RemoveMemberRequest)(nil),          // 40: moneymap.cloud.v1.RemoveMemberRequest
+	(*RemoveMemberResponse)(nil),         // 41: moneymap.cloud.v1.RemoveMemberResponse
+	(*LeaveHouseholdRequest)(nil),        // 42: moneymap.cloud.v1.LeaveHouseholdRequest
+	(*LeaveHouseholdResponse)(nil),       // 43: moneymap.cloud.v1.LeaveHouseholdResponse
+	(*MoveServerRequest)(nil),            // 44: moneymap.cloud.v1.MoveServerRequest
+	(*MoveServerResponse)(nil),           // 45: moneymap.cloud.v1.MoveServerResponse
+	(*CancelServerMoveRequest)(nil),      // 46: moneymap.cloud.v1.CancelServerMoveRequest
+	(*CancelServerMoveResponse)(nil),     // 47: moneymap.cloud.v1.CancelServerMoveResponse
+	(*UpdateServerRequest)(nil),          // 48: moneymap.cloud.v1.UpdateServerRequest
+	(*UpdateServerResponse)(nil),         // 49: moneymap.cloud.v1.UpdateServerResponse
+	(*CreateAccessTokenRequest)(nil),     // 50: moneymap.cloud.v1.CreateAccessTokenRequest
+	(*CreateAccessTokenResponse)(nil),    // 51: moneymap.cloud.v1.CreateAccessTokenResponse
+	(*GetReferenceDataRequest)(nil),      // 52: moneymap.cloud.v1.GetReferenceDataRequest
+	(*GetReferenceDataResponse)(nil),     // 53: moneymap.cloud.v1.GetReferenceDataResponse
+	(*SecurityPrice)(nil),                // 54: moneymap.cloud.v1.SecurityPrice
+	(*ExchangeRate)(nil),                 // 55: moneymap.cloud.v1.ExchangeRate
+	(*TfsaLimit)(nil),                    // 56: moneymap.cloud.v1.TfsaLimit
+	(*timestamppb.Timestamp)(nil),        // 57: google.protobuf.Timestamp
 }
 var file_moneymap_cloud_v1_cloud_proto_depIdxs = []int32{
 	0,  // 0: moneymap.cloud.v1.Household.my_role:type_name -> moneymap.cloud.v1.Role
-	6,  // 1: moneymap.cloud.v1.Household.server:type_name -> moneymap.cloud.v1.HomeServer
-	2,  // 2: moneymap.cloud.v1.Member.user:type_name -> moneymap.cloud.v1.User
-	0,  // 3: moneymap.cloud.v1.Member.role:type_name -> moneymap.cloud.v1.Role
-	53, // 4: moneymap.cloud.v1.Member.joined_at:type_name -> google.protobuf.Timestamp
-	53, // 5: moneymap.cloud.v1.Member.left_at:type_name -> google.protobuf.Timestamp
-	2,  // 6: moneymap.cloud.v1.JoinRequest.user:type_name -> moneymap.cloud.v1.User
-	53, // 7: moneymap.cloud.v1.JoinRequest.asked_at:type_name -> google.protobuf.Timestamp
-	1,  // 8: moneymap.cloud.v1.HomeServer.state:type_name -> moneymap.cloud.v1.ServerState
-	53, // 9: moneymap.cloud.v1.HomeServer.last_seen_at:type_name -> google.protobuf.Timestamp
-	53, // 10: moneymap.cloud.v1.HomeServer.last_backup_at:type_name -> google.protobuf.Timestamp
-	2,  // 11: moneymap.cloud.v1.GetMeResponse.user:type_name -> moneymap.cloud.v1.User
-	3,  // 12: moneymap.cloud.v1.GetMeResponse.households:type_name -> moneymap.cloud.v1.Household
-	3,  // 13: moneymap.cloud.v1.GetMeResponse.waiting_for:type_name -> moneymap.cloud.v1.Household
-	2,  // 14: moneymap.cloud.v1.UpdateMeResponse.user:type_name -> moneymap.cloud.v1.User
-	3,  // 15: moneymap.cloud.v1.CreateHouseholdResponse.household:type_name -> moneymap.cloud.v1.Household
-	3,  // 16: moneymap.cloud.v1.GetHouseholdResponse.household:type_name -> moneymap.cloud.v1.Household
-	4,  // 17: moneymap.cloud.v1.GetHouseholdResponse.members:type_name -> moneymap.cloud.v1.Member
-	5,  // 18: moneymap.cloud.v1.GetHouseholdResponse.join_requests:type_name -> moneymap.cloud.v1.JoinRequest
-	0,  // 19: moneymap.cloud.v1.GetHouseholdResponse.suggested_role:type_name -> moneymap.cloud.v1.Role
-	0,  // 20: moneymap.cloud.v1.UpdateHouseholdRequest.suggested_role:type_name -> moneymap.cloud.v1.Role
-	3,  // 21: moneymap.cloud.v1.UpdateHouseholdResponse.household:type_name -> moneymap.cloud.v1.Household
-	23, // 22: moneymap.cloud.v1.ListActivityResponse.items:type_name -> moneymap.cloud.v1.ActivityItem
-	53, // 23: moneymap.cloud.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
-	0,  // 24: moneymap.cloud.v1.AdmitMemberRequest.role:type_name -> moneymap.cloud.v1.Role
-	4,  // 25: moneymap.cloud.v1.AdmitMemberResponse.member:type_name -> moneymap.cloud.v1.Member
-	0,  // 26: moneymap.cloud.v1.SetMemberRoleRequest.role:type_name -> moneymap.cloud.v1.Role
-	4,  // 27: moneymap.cloud.v1.SetMemberRoleResponse.member:type_name -> moneymap.cloud.v1.Member
-	6,  // 28: moneymap.cloud.v1.MoveServerResponse.server:type_name -> moneymap.cloud.v1.HomeServer
-	53, // 29: moneymap.cloud.v1.CreateAccessTokenResponse.expires_at:type_name -> google.protobuf.Timestamp
-	50, // 30: moneymap.cloud.v1.GetReferenceDataResponse.prices:type_name -> moneymap.cloud.v1.SecurityPrice
-	51, // 31: moneymap.cloud.v1.GetReferenceDataResponse.rates:type_name -> moneymap.cloud.v1.ExchangeRate
-	52, // 32: moneymap.cloud.v1.GetReferenceDataResponse.tfsa_limits:type_name -> moneymap.cloud.v1.TfsaLimit
-	7,  // 33: moneymap.cloud.v1.UserService.GetMe:input_type -> moneymap.cloud.v1.GetMeRequest
-	9,  // 34: moneymap.cloud.v1.UserService.UpdateMe:input_type -> moneymap.cloud.v1.UpdateMeRequest
-	11, // 35: moneymap.cloud.v1.HouseholdService.CheckPairingCode:input_type -> moneymap.cloud.v1.CheckPairingCodeRequest
-	13, // 36: moneymap.cloud.v1.HouseholdService.CreateHousehold:input_type -> moneymap.cloud.v1.CreateHouseholdRequest
-	15, // 37: moneymap.cloud.v1.HouseholdService.GetHousehold:input_type -> moneymap.cloud.v1.GetHouseholdRequest
-	17, // 38: moneymap.cloud.v1.HouseholdService.UpdateHousehold:input_type -> moneymap.cloud.v1.UpdateHouseholdRequest
-	19, // 39: moneymap.cloud.v1.HouseholdService.DeleteHousehold:input_type -> moneymap.cloud.v1.DeleteHouseholdRequest
-	21, // 40: moneymap.cloud.v1.HouseholdService.ListActivity:input_type -> moneymap.cloud.v1.ListActivityRequest
-	24, // 41: moneymap.cloud.v1.HouseholdService.CheckInviteCode:input_type -> moneymap.cloud.v1.CheckInviteCodeRequest
-	26, // 42: moneymap.cloud.v1.HouseholdService.AskToJoin:input_type -> moneymap.cloud.v1.AskToJoinRequest
-	28, // 43: moneymap.cloud.v1.HouseholdService.CancelJoinRequest:input_type -> moneymap.cloud.v1.CancelJoinRequestRequest
-	30, // 44: moneymap.cloud.v1.HouseholdService.AdmitMember:input_type -> moneymap.cloud.v1.AdmitMemberRequest
-	32, // 45: moneymap.cloud.v1.HouseholdService.DeclineJoinRequest:input_type -> moneymap.cloud.v1.DeclineJoinRequestRequest
-	34, // 46: moneymap.cloud.v1.HouseholdService.RegenerateInviteCode:input_type -> moneymap.cloud.v1.RegenerateInviteCodeRequest
-	36, // 47: moneymap.cloud.v1.HouseholdService.SetMemberRole:input_type -> moneymap.cloud.v1.SetMemberRoleRequest
-	38, // 48: moneymap.cloud.v1.HouseholdService.RemoveMember:input_type -> moneymap.cloud.v1.RemoveMemberRequest
-	40, // 49: moneymap.cloud.v1.HouseholdService.LeaveHousehold:input_type -> moneymap.cloud.v1.LeaveHouseholdRequest
-	42, // 50: moneymap.cloud.v1.HouseholdService.MoveServer:input_type -> moneymap.cloud.v1.MoveServerRequest
-	44, // 51: moneymap.cloud.v1.HouseholdService.UpdateServer:input_type -> moneymap.cloud.v1.UpdateServerRequest
-	46, // 52: moneymap.cloud.v1.AccessTokenService.CreateAccessToken:input_type -> moneymap.cloud.v1.CreateAccessTokenRequest
-	48, // 53: moneymap.cloud.v1.ReferenceDataService.GetReferenceData:input_type -> moneymap.cloud.v1.GetReferenceDataRequest
-	8,  // 54: moneymap.cloud.v1.UserService.GetMe:output_type -> moneymap.cloud.v1.GetMeResponse
-	10, // 55: moneymap.cloud.v1.UserService.UpdateMe:output_type -> moneymap.cloud.v1.UpdateMeResponse
-	12, // 56: moneymap.cloud.v1.HouseholdService.CheckPairingCode:output_type -> moneymap.cloud.v1.CheckPairingCodeResponse
-	14, // 57: moneymap.cloud.v1.HouseholdService.CreateHousehold:output_type -> moneymap.cloud.v1.CreateHouseholdResponse
-	16, // 58: moneymap.cloud.v1.HouseholdService.GetHousehold:output_type -> moneymap.cloud.v1.GetHouseholdResponse
-	18, // 59: moneymap.cloud.v1.HouseholdService.UpdateHousehold:output_type -> moneymap.cloud.v1.UpdateHouseholdResponse
-	20, // 60: moneymap.cloud.v1.HouseholdService.DeleteHousehold:output_type -> moneymap.cloud.v1.DeleteHouseholdResponse
-	22, // 61: moneymap.cloud.v1.HouseholdService.ListActivity:output_type -> moneymap.cloud.v1.ListActivityResponse
-	25, // 62: moneymap.cloud.v1.HouseholdService.CheckInviteCode:output_type -> moneymap.cloud.v1.CheckInviteCodeResponse
-	27, // 63: moneymap.cloud.v1.HouseholdService.AskToJoin:output_type -> moneymap.cloud.v1.AskToJoinResponse
-	29, // 64: moneymap.cloud.v1.HouseholdService.CancelJoinRequest:output_type -> moneymap.cloud.v1.CancelJoinRequestResponse
-	31, // 65: moneymap.cloud.v1.HouseholdService.AdmitMember:output_type -> moneymap.cloud.v1.AdmitMemberResponse
-	33, // 66: moneymap.cloud.v1.HouseholdService.DeclineJoinRequest:output_type -> moneymap.cloud.v1.DeclineJoinRequestResponse
-	35, // 67: moneymap.cloud.v1.HouseholdService.RegenerateInviteCode:output_type -> moneymap.cloud.v1.RegenerateInviteCodeResponse
-	37, // 68: moneymap.cloud.v1.HouseholdService.SetMemberRole:output_type -> moneymap.cloud.v1.SetMemberRoleResponse
-	39, // 69: moneymap.cloud.v1.HouseholdService.RemoveMember:output_type -> moneymap.cloud.v1.RemoveMemberResponse
-	41, // 70: moneymap.cloud.v1.HouseholdService.LeaveHousehold:output_type -> moneymap.cloud.v1.LeaveHouseholdResponse
-	43, // 71: moneymap.cloud.v1.HouseholdService.MoveServer:output_type -> moneymap.cloud.v1.MoveServerResponse
-	45, // 72: moneymap.cloud.v1.HouseholdService.UpdateServer:output_type -> moneymap.cloud.v1.UpdateServerResponse
-	47, // 73: moneymap.cloud.v1.AccessTokenService.CreateAccessToken:output_type -> moneymap.cloud.v1.CreateAccessTokenResponse
-	49, // 74: moneymap.cloud.v1.ReferenceDataService.GetReferenceData:output_type -> moneymap.cloud.v1.GetReferenceDataResponse
-	54, // [54:75] is the sub-list for method output_type
-	33, // [33:54] is the sub-list for method input_type
-	33, // [33:33] is the sub-list for extension type_name
-	33, // [33:33] is the sub-list for extension extendee
-	0,  // [0:33] is the sub-list for field type_name
+	8,  // 1: moneymap.cloud.v1.Household.server:type_name -> moneymap.cloud.v1.HomeServer
+	5,  // 2: moneymap.cloud.v1.Household.move:type_name -> moneymap.cloud.v1.ServerMove
+	1,  // 3: moneymap.cloud.v1.ServerMove.state:type_name -> moneymap.cloud.v1.MoveState
+	3,  // 4: moneymap.cloud.v1.Member.user:type_name -> moneymap.cloud.v1.User
+	0,  // 5: moneymap.cloud.v1.Member.role:type_name -> moneymap.cloud.v1.Role
+	57, // 6: moneymap.cloud.v1.Member.joined_at:type_name -> google.protobuf.Timestamp
+	57, // 7: moneymap.cloud.v1.Member.left_at:type_name -> google.protobuf.Timestamp
+	3,  // 8: moneymap.cloud.v1.JoinRequest.user:type_name -> moneymap.cloud.v1.User
+	57, // 9: moneymap.cloud.v1.JoinRequest.asked_at:type_name -> google.protobuf.Timestamp
+	2,  // 10: moneymap.cloud.v1.HomeServer.state:type_name -> moneymap.cloud.v1.ServerState
+	57, // 11: moneymap.cloud.v1.HomeServer.last_seen_at:type_name -> google.protobuf.Timestamp
+	57, // 12: moneymap.cloud.v1.HomeServer.last_backup_at:type_name -> google.protobuf.Timestamp
+	3,  // 13: moneymap.cloud.v1.GetMeResponse.user:type_name -> moneymap.cloud.v1.User
+	4,  // 14: moneymap.cloud.v1.GetMeResponse.households:type_name -> moneymap.cloud.v1.Household
+	4,  // 15: moneymap.cloud.v1.GetMeResponse.waiting_for:type_name -> moneymap.cloud.v1.Household
+	3,  // 16: moneymap.cloud.v1.UpdateMeResponse.user:type_name -> moneymap.cloud.v1.User
+	4,  // 17: moneymap.cloud.v1.CreateHouseholdResponse.household:type_name -> moneymap.cloud.v1.Household
+	4,  // 18: moneymap.cloud.v1.GetHouseholdResponse.household:type_name -> moneymap.cloud.v1.Household
+	6,  // 19: moneymap.cloud.v1.GetHouseholdResponse.members:type_name -> moneymap.cloud.v1.Member
+	7,  // 20: moneymap.cloud.v1.GetHouseholdResponse.join_requests:type_name -> moneymap.cloud.v1.JoinRequest
+	0,  // 21: moneymap.cloud.v1.GetHouseholdResponse.suggested_role:type_name -> moneymap.cloud.v1.Role
+	0,  // 22: moneymap.cloud.v1.UpdateHouseholdRequest.suggested_role:type_name -> moneymap.cloud.v1.Role
+	4,  // 23: moneymap.cloud.v1.UpdateHouseholdResponse.household:type_name -> moneymap.cloud.v1.Household
+	25, // 24: moneymap.cloud.v1.ListActivityResponse.items:type_name -> moneymap.cloud.v1.ActivityItem
+	57, // 25: moneymap.cloud.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
+	0,  // 26: moneymap.cloud.v1.AdmitMemberRequest.role:type_name -> moneymap.cloud.v1.Role
+	6,  // 27: moneymap.cloud.v1.AdmitMemberResponse.member:type_name -> moneymap.cloud.v1.Member
+	0,  // 28: moneymap.cloud.v1.SetMemberRoleRequest.role:type_name -> moneymap.cloud.v1.Role
+	6,  // 29: moneymap.cloud.v1.SetMemberRoleResponse.member:type_name -> moneymap.cloud.v1.Member
+	4,  // 30: moneymap.cloud.v1.MoveServerResponse.household:type_name -> moneymap.cloud.v1.Household
+	57, // 31: moneymap.cloud.v1.CreateAccessTokenResponse.expires_at:type_name -> google.protobuf.Timestamp
+	54, // 32: moneymap.cloud.v1.GetReferenceDataResponse.prices:type_name -> moneymap.cloud.v1.SecurityPrice
+	55, // 33: moneymap.cloud.v1.GetReferenceDataResponse.rates:type_name -> moneymap.cloud.v1.ExchangeRate
+	56, // 34: moneymap.cloud.v1.GetReferenceDataResponse.tfsa_limits:type_name -> moneymap.cloud.v1.TfsaLimit
+	9,  // 35: moneymap.cloud.v1.UserService.GetMe:input_type -> moneymap.cloud.v1.GetMeRequest
+	11, // 36: moneymap.cloud.v1.UserService.UpdateMe:input_type -> moneymap.cloud.v1.UpdateMeRequest
+	13, // 37: moneymap.cloud.v1.HouseholdService.CheckPairingCode:input_type -> moneymap.cloud.v1.CheckPairingCodeRequest
+	15, // 38: moneymap.cloud.v1.HouseholdService.CreateHousehold:input_type -> moneymap.cloud.v1.CreateHouseholdRequest
+	17, // 39: moneymap.cloud.v1.HouseholdService.GetHousehold:input_type -> moneymap.cloud.v1.GetHouseholdRequest
+	19, // 40: moneymap.cloud.v1.HouseholdService.UpdateHousehold:input_type -> moneymap.cloud.v1.UpdateHouseholdRequest
+	21, // 41: moneymap.cloud.v1.HouseholdService.DeleteHousehold:input_type -> moneymap.cloud.v1.DeleteHouseholdRequest
+	23, // 42: moneymap.cloud.v1.HouseholdService.ListActivity:input_type -> moneymap.cloud.v1.ListActivityRequest
+	26, // 43: moneymap.cloud.v1.HouseholdService.CheckInviteCode:input_type -> moneymap.cloud.v1.CheckInviteCodeRequest
+	28, // 44: moneymap.cloud.v1.HouseholdService.AskToJoin:input_type -> moneymap.cloud.v1.AskToJoinRequest
+	30, // 45: moneymap.cloud.v1.HouseholdService.CancelJoinRequest:input_type -> moneymap.cloud.v1.CancelJoinRequestRequest
+	32, // 46: moneymap.cloud.v1.HouseholdService.AdmitMember:input_type -> moneymap.cloud.v1.AdmitMemberRequest
+	34, // 47: moneymap.cloud.v1.HouseholdService.DeclineJoinRequest:input_type -> moneymap.cloud.v1.DeclineJoinRequestRequest
+	36, // 48: moneymap.cloud.v1.HouseholdService.RegenerateInviteCode:input_type -> moneymap.cloud.v1.RegenerateInviteCodeRequest
+	38, // 49: moneymap.cloud.v1.HouseholdService.SetMemberRole:input_type -> moneymap.cloud.v1.SetMemberRoleRequest
+	40, // 50: moneymap.cloud.v1.HouseholdService.RemoveMember:input_type -> moneymap.cloud.v1.RemoveMemberRequest
+	42, // 51: moneymap.cloud.v1.HouseholdService.LeaveHousehold:input_type -> moneymap.cloud.v1.LeaveHouseholdRequest
+	44, // 52: moneymap.cloud.v1.HouseholdService.MoveServer:input_type -> moneymap.cloud.v1.MoveServerRequest
+	46, // 53: moneymap.cloud.v1.HouseholdService.CancelServerMove:input_type -> moneymap.cloud.v1.CancelServerMoveRequest
+	48, // 54: moneymap.cloud.v1.HouseholdService.UpdateServer:input_type -> moneymap.cloud.v1.UpdateServerRequest
+	50, // 55: moneymap.cloud.v1.AccessTokenService.CreateAccessToken:input_type -> moneymap.cloud.v1.CreateAccessTokenRequest
+	52, // 56: moneymap.cloud.v1.ReferenceDataService.GetReferenceData:input_type -> moneymap.cloud.v1.GetReferenceDataRequest
+	10, // 57: moneymap.cloud.v1.UserService.GetMe:output_type -> moneymap.cloud.v1.GetMeResponse
+	12, // 58: moneymap.cloud.v1.UserService.UpdateMe:output_type -> moneymap.cloud.v1.UpdateMeResponse
+	14, // 59: moneymap.cloud.v1.HouseholdService.CheckPairingCode:output_type -> moneymap.cloud.v1.CheckPairingCodeResponse
+	16, // 60: moneymap.cloud.v1.HouseholdService.CreateHousehold:output_type -> moneymap.cloud.v1.CreateHouseholdResponse
+	18, // 61: moneymap.cloud.v1.HouseholdService.GetHousehold:output_type -> moneymap.cloud.v1.GetHouseholdResponse
+	20, // 62: moneymap.cloud.v1.HouseholdService.UpdateHousehold:output_type -> moneymap.cloud.v1.UpdateHouseholdResponse
+	22, // 63: moneymap.cloud.v1.HouseholdService.DeleteHousehold:output_type -> moneymap.cloud.v1.DeleteHouseholdResponse
+	24, // 64: moneymap.cloud.v1.HouseholdService.ListActivity:output_type -> moneymap.cloud.v1.ListActivityResponse
+	27, // 65: moneymap.cloud.v1.HouseholdService.CheckInviteCode:output_type -> moneymap.cloud.v1.CheckInviteCodeResponse
+	29, // 66: moneymap.cloud.v1.HouseholdService.AskToJoin:output_type -> moneymap.cloud.v1.AskToJoinResponse
+	31, // 67: moneymap.cloud.v1.HouseholdService.CancelJoinRequest:output_type -> moneymap.cloud.v1.CancelJoinRequestResponse
+	33, // 68: moneymap.cloud.v1.HouseholdService.AdmitMember:output_type -> moneymap.cloud.v1.AdmitMemberResponse
+	35, // 69: moneymap.cloud.v1.HouseholdService.DeclineJoinRequest:output_type -> moneymap.cloud.v1.DeclineJoinRequestResponse
+	37, // 70: moneymap.cloud.v1.HouseholdService.RegenerateInviteCode:output_type -> moneymap.cloud.v1.RegenerateInviteCodeResponse
+	39, // 71: moneymap.cloud.v1.HouseholdService.SetMemberRole:output_type -> moneymap.cloud.v1.SetMemberRoleResponse
+	41, // 72: moneymap.cloud.v1.HouseholdService.RemoveMember:output_type -> moneymap.cloud.v1.RemoveMemberResponse
+	43, // 73: moneymap.cloud.v1.HouseholdService.LeaveHousehold:output_type -> moneymap.cloud.v1.LeaveHouseholdResponse
+	45, // 74: moneymap.cloud.v1.HouseholdService.MoveServer:output_type -> moneymap.cloud.v1.MoveServerResponse
+	47, // 75: moneymap.cloud.v1.HouseholdService.CancelServerMove:output_type -> moneymap.cloud.v1.CancelServerMoveResponse
+	49, // 76: moneymap.cloud.v1.HouseholdService.UpdateServer:output_type -> moneymap.cloud.v1.UpdateServerResponse
+	51, // 77: moneymap.cloud.v1.AccessTokenService.CreateAccessToken:output_type -> moneymap.cloud.v1.CreateAccessTokenResponse
+	53, // 78: moneymap.cloud.v1.ReferenceDataService.GetReferenceData:output_type -> moneymap.cloud.v1.GetReferenceDataResponse
+	57, // [57:79] is the sub-list for method output_type
+	35, // [35:57] is the sub-list for method input_type
+	35, // [35:35] is the sub-list for extension type_name
+	35, // [35:35] is the sub-list for extension extendee
+	0,  // [0:35] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_cloud_v1_cloud_proto_init() }
@@ -3230,15 +3474,15 @@ func file_moneymap_cloud_v1_cloud_proto_init() {
 	if File_moneymap_cloud_v1_cloud_proto != nil {
 		return
 	}
-	file_moneymap_cloud_v1_cloud_proto_msgTypes[15].OneofWrappers = []any{}
-	file_moneymap_cloud_v1_cloud_proto_msgTypes[46].OneofWrappers = []any{}
+	file_moneymap_cloud_v1_cloud_proto_msgTypes[16].OneofWrappers = []any{}
+	file_moneymap_cloud_v1_cloud_proto_msgTypes[49].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_cloud_v1_cloud_proto_rawDesc), len(file_moneymap_cloud_v1_cloud_proto_rawDesc)),
-			NumEnums:      2,
-			NumMessages:   51,
+			NumEnums:      3,
+			NumMessages:   54,
 			NumExtensions: 0,
 			NumServices:   4,
 		},

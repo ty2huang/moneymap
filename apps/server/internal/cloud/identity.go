@@ -30,6 +30,19 @@ func (i Identity) ID() string {
 	return base64.RawURLEncoding.EncodeToString(i.key.Public().(ed25519.PublicKey))
 }
 
+const moveText = "moneymap-move\n"
+
+// SignMove makes DownloadDatabaseRequest.signature. binding is the connection's channel.Conn.Binding.
+func (i Identity) SignMove(binding []byte) []byte {
+	return ed25519.Sign(i.key, append([]byte(moveText), binding...))
+}
+
+func isMoveSigned(serverID string, binding, signature []byte) bool {
+	key, err := base64.RawURLEncoding.DecodeString(serverID)
+	return err == nil && len(key) == ed25519.PublicKeySize && len(binding) > 0 &&
+		ed25519.Verify(key, append([]byte(moveText), binding...), signature)
+}
+
 func (i Identity) prove(origin string, nonce, channelKey []byte) []byte {
 	return ed25519.Sign(i.key, slices.Concat([]byte("moneymap-home-server\n"+origin+"\n"), nonce, channelKey))
 }

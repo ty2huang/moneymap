@@ -41,6 +41,9 @@ func (e *UnencryptedError) Error() string {
 type Conn interface {
 	Read(ctx context.Context) ([]byte, error)
 	Write(ctx context.Context, message []byte) error
+	// Binding is the same at both ends and different for each connection, so that a signature of it can't be used on
+	// another one: https://noiseprotocol.org/noise.html#channel-binding. It's empty without encryption.
+	Binding() []byte
 }
 
 // Opener starts a conversation with an app that has just connected.
@@ -78,7 +81,7 @@ func encryptedWith(key Key, random io.Reader) Opener {
 		if err := (plain{socket}).Write(ctx, second); err != nil {
 			return nil, err
 		}
-		return &encrypted{socket: plain{socket}, send: fromServer, receive: fromApp}, nil
+		return &encrypted{socket: plain{socket}, send: fromServer, receive: fromApp, binding: handshake.ChannelBinding()}, nil
 	}
 }
 
@@ -110,7 +113,7 @@ func dialWith(ctx context.Context, socket *websocket.Conn, serverKey []byte, ran
 	if err != nil {
 		return nil, err
 	}
-	return &encrypted{socket: plain{socket}, send: fromApp, receive: fromServer}, nil
+	return &encrypted{socket: plain{socket}, send: fromApp, receive: fromServer, binding: handshake.ChannelBinding()}, nil
 }
 
 type plain struct{ socket *websocket.Conn }
@@ -127,10 +130,15 @@ func (p plain) Write(ctx context.Context, message []byte) error {
 	return p.socket.Write(ctx, websocket.MessageBinary, message)
 }
 
+func (plain) Binding() []byte { return nil }
+
 type encrypted struct {
 	socket        plain
 	send, receive *noise.CipherState
+	binding       []byte
 }
+
+func (e *encrypted) Binding() []byte { return e.binding }
 
 func (e *encrypted) Write(ctx context.Context, message []byte) error {
 	frames := len(message)/maxPiece + 1

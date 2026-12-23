@@ -12,6 +12,7 @@ type Problem = controlv1.Problem_Kind
 
 const (
 	NotPaired        = controlv1.Problem_KIND_NOT_PAIRED
+	MovingOut        = controlv1.Problem_KIND_MOVING_OUT
 	FolderMissing    = controlv1.Problem_KIND_FOLDER_MISSING
 	FolderNotAllowed = controlv1.Problem_KIND_FOLDER_NOT_ALLOWED
 	FolderUnknown    = controlv1.Problem_KIND_FOLDER_UNRECOGNISED

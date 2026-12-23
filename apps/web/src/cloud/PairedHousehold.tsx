@@ -103,6 +103,7 @@ export function PairedHousehold({ household, households, user, onOpen, onAnother
         renewEveryMs={RENEW_EVERY_MS}
         footer={
           <OutsideActions
+            householdId={householdId}
             others={households.filter(({ id }) => id !== householdId)}
             onOpen={onOpen}
             onManage={() => setIsManaging(true)}

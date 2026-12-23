@@ -22,6 +22,7 @@ async function update() {
   byId("code").textContent = status.code ?? "";
   byId("security-code").textContent = status.securityCode;
   if (status.paired) show("paired");
+  else if (status.movingIn) show("moving-in");
   else show(status.code ? "unpaired" : "connecting");
 }
 
