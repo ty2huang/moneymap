@@ -323,7 +323,7 @@ export type Hello = Message<"moneymap.home.v1.Hello"> & {
   /**
    * The newest version of this contract the app knows. A new one only adds to the earlier ones:
    *   1  Up to MoneyMap Server 0.2.0
-   *   2  Saves every kind of record, and answers every request
+   *   2  Saves every kind of record, and answers every report
    *
    * @generated from field: uint32 protocol = 3;
    */

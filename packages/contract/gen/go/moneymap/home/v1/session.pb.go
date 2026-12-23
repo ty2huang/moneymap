@@ -992,7 +992,7 @@ type Hello struct {
 	AppVersion  string `protobuf:"bytes,2,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
 	// The newest version of this contract the app knows. A new one only adds to the earlier ones:
 	//   1  Up to MoneyMap Server 0.2.0
-	//   2  Saves every kind of record, and answers every request
+	//   2  Saves every kind of record, and answers every report
 	Protocol      uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
