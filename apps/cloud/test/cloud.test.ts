@@ -70,7 +70,10 @@ test("pairs a home server with a new household, and lets its owner in", async ()
   expect(await jordan.households.checkPairingCode({ code: typed })).toMatchObject({
     computerName: "DEN-PC",
   });
-  const { household } = await jordan.households.createHousehold(newHousehold(typed));
+  const { household } = await jordan.households.createHousehold({
+    ...newHousehold(typed),
+    timeZone: "america/toronto",
+  });
   expect(household).toMatchObject({
     name: "The Lee Household",
     myRole: Role.OWNER,

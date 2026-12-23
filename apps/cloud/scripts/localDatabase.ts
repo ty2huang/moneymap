@@ -15,6 +15,7 @@ const SSL_REQUEST = 80877103;
 const READY = "Z".charCodeAt(0);
 const TERMINATE = "X".charCodeAt(0);
 const IDLE = "I".charCodeAt(0);
+const SYNC = new Uint8Array(["S".charCodeAt(0), 0, 0, 0, 4]);
 
 // PostgreSQL inside this process, so that nobody has to install it.
 //
@@ -51,6 +52,8 @@ export async function startLocalDatabase({ dir, port }: Options) {
       }
     } finally {
       if (endTurn) {
+        // After an error, everything else is ignored until this.
+        await postgres.execProtocolRaw(SYNC);
         await postgres.exec("ROLLBACK");
         endTurn();
       }

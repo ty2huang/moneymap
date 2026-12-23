@@ -158,7 +158,7 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	if err := os.MkdirAll(c.dataDir, 0o700); err != nil {
 		return err
 	}
-	identity, err := cloud.LoadIdentity(ctx, filepath.Join(c.dataDir, "server-key.pem"))
+	identity, err := cloud.LoadIdentity(filepath.Join(c.dataDir, "server-key.pem"))
 	if err != nil {
 		return err
 	}

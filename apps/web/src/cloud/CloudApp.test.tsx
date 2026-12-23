@@ -130,6 +130,20 @@ test("access is asked for again when it’s old, or to look for an offline home 
   expect(fetch).toHaveBeenCalledTimes(asked + 1);
 });
 
+test("asks to sign in again if the session ends while the app opens", async () => {
+  let isSignedIn = true;
+  stubCloud({
+    GetMe: () => {
+      if (!isSignedIn) return signedOut();
+      isSignedIn = false;
+      return { user, households: [{ id: "h_1", name: "The Lee Household" }] };
+    },
+    GetHousehold: signedOut,
+  });
+  renderApp();
+  expect(await screen.findByRole("button", { name: /Google/ })).toBeDefined();
+});
+
 test("someone who lost access or was signed out isn’t kept waiting", async () => {
   stubCloud({ CreateAccessToken: () => refusal(404, "not_found") });
   await expect(accessTo("h_1")()).rejects.toMatchObject({ refusal: "no-access" });

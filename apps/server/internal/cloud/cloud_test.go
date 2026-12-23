@@ -22,16 +22,39 @@ import (
 
 func TestIdentityIsKept(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "key.pem")
-	first, err := LoadIdentity(t.Context(), path)
+	first, err := LoadIdentity(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	second, err := LoadIdentity(t.Context(), path)
+	second, err := LoadIdentity(path)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if first.ID() != second.ID() || len(first.ID()) != 43 {
 		t.Errorf("got %q, then %q", first.ID(), second.ID())
+	}
+}
+
+func TestServersStartedTogetherShareAnIdentity(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "key.pem")
+	ids := make(chan string)
+	const servers = 8
+	for range servers {
+		go func() {
+			identity, err := LoadIdentity(path)
+			if err != nil {
+				t.Error(err)
+				ids <- ""
+				return
+			}
+			ids <- identity.ID()
+		}()
+	}
+	first := <-ids
+	for range servers - 1 {
+		if id := <-ids; id != first {
+			t.Errorf("got %q and %q", first, id)
+		}
 	}
 }
 
@@ -212,7 +235,7 @@ func next[T any](t *testing.T, from <-chan T) T {
 
 func startLink(t *testing.T, cloud *fakeCloud, onAssignment func(*cloudv1.Assignment) error) (*Link, <-chan error) {
 	t.Helper()
-	identity, err := LoadIdentity(t.Context(), filepath.Join(t.TempDir(), "key.pem"))
+	identity, err := LoadIdentity(filepath.Join(t.TempDir(), "key.pem"))
 	if err != nil {
 		t.Fatal(err)
 	}

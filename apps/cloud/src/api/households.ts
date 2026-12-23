@@ -76,11 +76,12 @@ function readCurrency(currency: string) {
   throw new ConnectError("the currency has to be CAD or USD", Code.InvalidArgument);
 }
 
-function checkTimeZone(timeZone: string) {
+function readTimeZone(timeZone: string): string {
   // It would also accept offsets such as "+05:00", which the home server can't use.
   const isName = /^[A-Za-z]/.test(timeZone);
   try {
-    if (isName && new Intl.DateTimeFormat("en", { timeZone })) return;
+    // Its answer has the usual capitals, which the home server needs.
+    if (isName) return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
   } catch {}
   throw new ConnectError("unknown time zone", Code.InvalidArgument);
 }
@@ -99,8 +100,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const name = readText(request.name, "the name");
     const serverLabel = readText(request.serverLabel, "the computer's name");
     const currency = readCurrency(request.currency);
-    const { timeZone } = request;
-    checkTimeZone(timeZone);
+    const timeZone = readTimeZone(request.timeZone);
 
     const serverId = await (await pairingCode(context, request.pairingCode)).take();
     if (!serverId) throw wrongCode();

@@ -3,7 +3,6 @@
 package cloud
 
 import (
-	"context"
 	"crypto/ed25519"
 	"crypto/rand"
 	"crypto/x509"
@@ -25,11 +24,16 @@ type Identity struct {
 const pemType = "PRIVATE KEY"
 
 // LoadIdentity reads the identity at path, and makes one if there's none.
-func LoadIdentity(ctx context.Context, path string) (Identity, error) {
-	data, err := os.ReadFile(path)
+func LoadIdentity(path string) (Identity, error) {
+	identity, err := readIdentity(path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return createIdentity(ctx, path)
+		return createIdentity(path)
 	}
+	return identity, err
+}
+
+func readIdentity(path string) (Identity, error) {
+	data, err := os.ReadFile(path)
 	if err != nil {
 		return Identity{}, err
 	}
@@ -48,7 +52,7 @@ func LoadIdentity(ctx context.Context, path string) (Identity, error) {
 	return Identity{key}, nil
 }
 
-func createIdentity(ctx context.Context, path string) (Identity, error) {
+func createIdentity(path string) (Identity, error) {
 	_, key, err := ed25519.GenerateKey(rand.Reader)
 	if err != nil {
 		return Identity{}, err
@@ -57,7 +61,12 @@ func createIdentity(ctx context.Context, path string) (Identity, error) {
 	if err != nil {
 		return Identity{}, err
 	}
-	if err := fileswap.Write(ctx, path, pem.EncodeToMemory(&pem.Block{Type: pemType, Bytes: der})); err != nil {
+	err = fileswap.Create(path, pem.EncodeToMemory(&pem.Block{Type: pemType, Bytes: der}))
+	if errors.Is(err, fs.ErrExist) {
+		// Another copy of the server started at the same time.
+		return readIdentity(path)
+	}
+	if err != nil {
 		return Identity{}, err
 	}
 	return Identity{key}, nil

@@ -92,4 +92,18 @@ test("gives a paired home server its tunnel", async () => {
     hostname: `home-${id}.example.com`,
     token: "t1-token",
   });
+
+  // As after a deploy that turns tunnels off and replaces the key that signs access tokens.
+  const newKey = crypto.getRandomValues(new Uint8Array(32));
+  await runInDurableObject(server, (instance) => {
+    const inside = instance as unknown as { env: Env };
+    const x = newKey.toBase64({ alphabet: "base64url", omitPadding: true });
+    const keys = [{ x }, ...JSON.parse(inside.env.ACCESS_TOKEN_KEYS)];
+    inside.env = { ...inside.env, TUNNELS: "off", ACCESS_TOKEN_KEYS: JSON.stringify(keys) };
+  });
+  await server.confirm(id);
+  const { tokenKeys, tunnel } = await computer.next("assignment");
+  expect(tokenKeys).toHaveLength(2);
+  expect(tokenKeys[0]).toEqual(newKey);
+  expect(tunnel).toBeUndefined();
 });

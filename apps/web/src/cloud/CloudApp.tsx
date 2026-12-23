@@ -1,9 +1,10 @@
+import { Code } from "@connectrpc/connect";
 import type { GetMeResponse } from "@moneymap/contract/cloud";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { OpenHousehold, Outside } from "../app/OpenHousehold";
 import { Toasts, toast } from "../ui/toast";
-import { accessTo, fetchMe, fetchPeople, RENEW_EVERY_MS } from "./api";
+import { accessTo, codeOf, fetchMe, fetchPeople, RENEW_EVERY_MS } from "./api";
 import { leave } from "./leave";
 import { Onboarding } from "./Onboarding";
 import { SignIn } from "./SignIn";
@@ -45,9 +46,20 @@ function SignedIn({ me: { user, households } }: { me: GetMeResponse }) {
 }
 
 function OpenPaired({ householdId, userId }: { householdId: string; userId: string }) {
+  const queries = useQueryClient();
   const people = useQuery({
     queryKey: ["people", householdId],
-    queryFn: ({ signal }) => fetchPeople(householdId, signal),
+    async queryFn({ signal }) {
+      try {
+        return await fetchPeople(householdId, signal);
+      } catch (error) {
+        // Signed out or removed since the app opened, so it has to look again at who's here.
+        if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) {
+          void queries.invalidateQueries({ queryKey: ["me"] });
+        }
+        throw error;
+      }
+    },
     ...untilItWorks,
   });
   const me = people.data?.find((person) => person.userId === userId);

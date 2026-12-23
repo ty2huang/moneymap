@@ -308,6 +308,24 @@ test("the token is renewed without reconnecting, and the role can change with it
   expect(client.store.getState()).toMatchObject({ role: "viewer", status: "live" });
 });
 
+test("a late answer to an earlier attempt doesn’t close the connection", async () => {
+  let refuse = () => {};
+  const getAccess = vi.fn(async () => ({ url: "ws://test/ws", token: "jordan" }));
+  getAccess.mockImplementationOnce(
+    () =>
+      new Promise((_, reject) => {
+        refuse = () => reject(new AccessRefused("signed-out"));
+      }),
+  );
+  const client = await join("jordan", { getAccess });
+  client.retry();
+  await settle();
+  expect(client.store.getState().status).toBe("live");
+  refuse();
+  await settle();
+  expect(client.store.getState().status).toBe("live");
+});
+
 test("it only tries again after losing access if that could help", async () => {
   const removed = vi.fn(() => Promise.reject(new AccessRefused("no-access")));
   const client = await join("jordan", { getAccess: removed });

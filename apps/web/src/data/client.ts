@@ -120,6 +120,8 @@ export class HouseholdClient {
   readonly #options: Options;
   #socket: WebSocket | null = null;
   #stopped = true;
+  // The latest attempt to connect. The results of earlier ones are ignored.
+  #connecting: symbol | undefined;
   #attempt = 0;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
@@ -158,6 +160,7 @@ export class HouseholdClient {
 
   stop() {
     this.#stopped = true;
+    this.#connecting = undefined;
     window.removeEventListener("online", this.#wake);
     document.removeEventListener("visibilitychange", this.#wake);
     window.removeEventListener("beforeunload", this.#warnIfUnsaved);
@@ -200,15 +203,18 @@ export class HouseholdClient {
   };
 
   async #connect() {
+    const attempt = Symbol();
+    this.#connecting = attempt;
     let access: Access;
     try {
       access = await this.#options.getAccess();
     } catch (error) {
+      if (attempt !== this.#connecting) return;
       if (error instanceof AccessRefused) this.#refuse(error.refusal);
       else this.#retryLater();
       return;
     }
-    if (this.#stopped || this.#socket) return;
+    if (attempt !== this.#connecting) return;
     const open = this.#options.openSocket ?? ((url: string) => new WebSocket(url));
     const socket = open(access.url);
     socket.binaryType = "arraybuffer";

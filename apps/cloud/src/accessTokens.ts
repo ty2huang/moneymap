@@ -3,8 +3,9 @@ import type { MemberRole } from "./api/roles";
 
 const LASTS_SECONDS = 10 * 60;
 
-// ACCESS_TOKEN_KEYS is a JSON array of private Ed25519 JWKs. The first signs. To replace it without refusing anyone, add
-// the new key second, then swap them once every server has had time to reconnect, then remove the old one.
+// ACCESS_TOKEN_KEYS is a JSON array of private Ed25519 JWKs. The first signs. To replace it without refusing anyone, put
+// the new key first, and remove the old one once its last tokens have run out. Servers are sent a changed list before
+// anyone gets a token signed with it.
 const readKeys = (env: Env) => JSON.parse(env.ACCESS_TOKEN_KEYS) as [JWK, ...JWK[]];
 
 export const publicKeys = (env: Env): Uint8Array[] =>

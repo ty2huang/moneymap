@@ -32,7 +32,8 @@ interface Saved {
 }
 
 // Kept with each WebSocket, because the object is unloaded from memory while nothing happens.
-type Connection = { nonce: Uint8Array } | { provedAt: number };
+// tokenKeys is the list it was last sent.
+type Connection = { nonce: Uint8Array } | { provedAt: number; tokenKeys?: string };
 
 export interface ServerInfo {
   isOnline: boolean;
@@ -129,14 +130,20 @@ export class HomeServer extends DurableObject<Env> {
   #sendAssignment() {
     const household = this.#get("household");
     const tunnel = this.#get("tunnel");
+    const settings = tunnelSettings(this.env);
     this.#broadcast({
       case: "assignment",
       value: {
         tokenKeys: publicKeys(this.env),
         ...(household && { household }),
-        ...(household && tunnel && { tunnel }),
+        ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
       },
     });
+    const tokenKeys = this.#tokenKeys();
+    for (const socket of this.#provedSockets()) {
+      const connection = socket.deserializeAttachment() as Connection;
+      socket.serializeAttachment({ ...connection, tokenKeys } satisfies Connection);
+    }
   }
 
   async #sendPairingCode(socket: WebSocket) {
@@ -196,10 +203,14 @@ export class HomeServer extends DurableObject<Env> {
     return true;
   }
 
-  // Does nothing if it's confirmed already. False if this server is for another household.
+  // Called before each access token is given out. False if this server is for another household.
   async confirm(householdId: string): Promise<boolean> {
     const household = this.#get("household");
-    if (household) return household.id === householdId;
+    if (household) {
+      if (household.id !== householdId) return false;
+      this.#sendNewTokenKeys();
+      return true;
+    }
     const reserved = this.#get("reservations")?.find(({ id }) => id === householdId);
     if (!reserved) return false;
     this.#put("household", reserved);
@@ -209,6 +220,20 @@ export class HomeServer extends DurableObject<Env> {
     await this.#assignTunnelIfNeeded();
     return true;
   }
+
+  // A connection can outlive a deploy that changes the keys, and the server would refuse tokens signed with a new one.
+  #sendNewTokenKeys() {
+    const current = this.#tokenKeys();
+    const isOutdated = this.#provedSockets().some(
+      (socket) => (socket.deserializeAttachment() as { tokenKeys?: string }).tokenKeys !== current,
+    );
+    if (isOutdated) this.#sendAssignment();
+  }
+
+  #tokenKeys = () =>
+    publicKeys(this.env)
+      .map((key) => key.toBase64())
+      .join();
 
   info(): ServerInfo {
     const socket = this.#socket();
@@ -241,10 +266,10 @@ export class HomeServer extends DurableObject<Env> {
     if (heard > (this.#get("lastSeenAt") ?? 0)) this.#put("lastSeenAt", heard);
   }
 
+  #provedSockets = () => this.ctx.getWebSockets().filter((socket) => this.#lastHeard(socket));
+
   #broadcast(message: ToServer) {
-    for (const socket of this.ctx.getWebSockets()) {
-      if (this.#lastHeard(socket)) this.#send(socket, message);
-    }
+    for (const socket of this.#provedSockets()) this.#send(socket, message);
   }
 
   #send(socket: WebSocket, message: ToServer) {

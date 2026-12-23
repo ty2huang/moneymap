@@ -13,7 +13,7 @@ interface TunnelSettings {
 }
 
 // TUNNELS is "off" while there's no domain, or a JSON TunnelSettings. When it's off, servers make temporary tunnels
-// themselves.
+// themselves, and leave the permanent ones they were given the next time they connect.
 export function tunnelSettings(env: Env): TunnelSettings | null {
   return env.TUNNELS === "off" ? null : (JSON.parse(env.TUNNELS) as TunnelSettings);
 }
