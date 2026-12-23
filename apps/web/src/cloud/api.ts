@@ -43,8 +43,9 @@ export async function fetchPeople(householdId: string, signal: AbortSignal): Pro
 
 // Tokens last 10 minutes.
 export const RENEW_EVERY_MS = 8 * 60_000;
-const FIRST_WAIT_MS = 4000;
-const LONGEST_WAIT_MS = 64_000;
+const OFTEN_MS = 5000;
+const SELDOM_MS = 64_000;
+const LOOK_OFTEN_FOR_MS = 5 * 60_000;
 
 export function accessTo(householdId: string): () => Promise<Access> {
   let last: { access: Access; at: number } | undefined;
@@ -61,15 +62,15 @@ export function accessTo(householdId: string): () => Promise<Access> {
     }
   }
 
-  let wait = FIRST_WAIT_MS;
+  let lookingSince = 0;
   return async () => {
-    // While a home server is offline, apps try it again every few seconds. Asking the cloud each time would keep its
-    // database awake, and that has a limited number of hours a month.
-    const age = last ? Date.now() - last.at : Number.POSITIVE_INFINITY;
-    if (!last || age > wait) {
-      wait = age > 2 * LONGEST_WAIT_MS ? FIRST_WAIT_MS : Math.min(2 * wait, LONGEST_WAIT_MS);
-      last = { access: await ask(), at: Date.now() };
-    }
+    // While a home server is offline, apps try it again every few seconds. The cloud isn't asked each time for long,
+    // because its free plan limits requests. A server that was just paired or started has an address within a minute.
+    const now = Date.now();
+    const age = last ? now - last.at : Number.POSITIVE_INFINITY;
+    if (age > 2 * SELDOM_MS) lookingSince = now;
+    const wait = now - lookingSince < LOOK_OFTEN_FOR_MS ? OFTEN_MS : SELDOM_MS;
+    if (!last || age > wait) last = { access: await ask(), at: Date.now() };
     if (!last.access.url) throw new Error("The home server has no address yet");
     return last.access;
   };

@@ -119,6 +119,7 @@ func (t *Tunnel) watch(ctx context.Context, metrics <-chan string, r Route, onCo
 	defer tick.Stop()
 	lastConnected := time.Now()
 	server, told := "", false
+	hostname, connectedAt := "", time.Time{}
 	for {
 		select {
 		case <-ctx.Done():
@@ -128,12 +129,25 @@ func (t *Tunnel) watch(ctx context.Context, metrics <-chan string, r Route, onCo
 		}
 		if server != "" && get(ctx, &client, "http://"+server+"/ready", nil) == nil {
 			lastConnected = time.Now()
-			if !told {
-				if hostname, err := publicHostname(ctx, &client, server, r); ctx.Err() != nil {
+			if hostname == "" {
+				found, err := publicHostname(ctx, &client, server, r)
+				if ctx.Err() != nil {
 					return
 				} else if err != nil {
 					slog.Warn("couldn't find out the tunnel's address", "error", err)
-				} else {
+				}
+				hostname, connectedAt = found, lastConnected
+			}
+			if hostname != "" && !told {
+				known := t.published(ctx, hostname)
+				if ctx.Err() != nil {
+					return
+				}
+				late := time.Since(connectedAt) > t.timing.unpublished
+				if known || late {
+					if !known {
+						slog.Warn("couldn't check that the tunnel's address works yet")
+					}
 					told = true
 					onConnected("https://" + hostname)
 				}

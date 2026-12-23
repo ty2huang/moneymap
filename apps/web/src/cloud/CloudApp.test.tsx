@@ -114,8 +114,8 @@ test("access is asked for again when it’s old, or to look for an offline home 
   };
   await expect(getAccess()).rejects.toThrow("no address");
   expect(fetch).toHaveBeenCalledOnce();
-  expect(await retryFor(5000)).toBe(1);
-  await retryFor(5 * 60_000);
+  expect(await retryFor(60_000)).toBe(10);
+  await retryFor(4 * 60_000);
   expect(await retryFor(10 * 60_000)).toBeLessThan(11);
 
   url = "wss://home.example/ws";
