@@ -1,0 +1,39 @@
+# MoneyMap Server's desktop app
+
+A window onto the [MoneyMap Server](../README.md) that runs in the background on the same computer. It shows the pairing code, sets where and when backups are made, and restores them. If there's no server yet, it installs the `moneymap-server` next to it.
+
+It never runs a server itself, and the server doesn't need it: the command line does the same.
+
+It's made with [Wails](https://v3.wails.io), which shows a web page in the system's own web view. That lets it share the server's Go code for reaching it, and the web app's components and styles, in a program of about 15 MB.
+
+## Build it
+
+It has to be built on the system it's for:
+
+```
+pnpm --filter @moneymap/server-desktop build:app 1.2.3
+```
+
+The result is in `bin`. Without a version, it's `0.0.0`.
+
+| System  | To build it                                             | To run it                                                                                 |
+| ------- | ------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Windows | Nothing more                                            | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2), which Windows 11 has |
+| Linux   | `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and a C compiler | `libgtk-4-1` and `libwebkitgtk-6.0-4`, which Ubuntu 24.04 and Debian 13 or later have     |
+
+To try it with made-up records, start a server in `apps/server` and give the app the same data folder:
+
+```
+go run ./cmd/moneymap-server -local -sample -data /tmp/try
+desktop/bin/moneymap-server-desktop -data /tmp/try
+```
+
+## Test it
+
+| Command             | What it does                                                               |
+| ------------------- | -------------------------------------------------------------------------- |
+| `pnpm test`         | Tests the page                                                             |
+| `pnpm check:app`    | Checks the Go code. It needs what building needs, so `pnpm check` skips it |
+| `pnpm test:windows` | On Windows, uses the app with a real server and made-up records            |
+
+`packaging` has the icons, the Linux menu entry and what Windows shows about the program.

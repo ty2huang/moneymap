@@ -2,8 +2,6 @@
 
 Keeps one household's records in a SQLite file on the home computer, and serves them to its apps.
 
-It isn't ready for real records yet, because it makes no backups.
-
 It runs in one of two ways:
 
 - **Paired** with a household. It keeps a connection open to MoneyMap's cloud, which tells it who may connect, and people reach it through a Cloudflare Tunnel.
@@ -77,6 +75,41 @@ It starts with the computer, before anyone signs in. Run the same commands with 
 | Records    | `C:\ProgramData\MoneyMap`, which only administrators and the service can open | `~/.local/share/moneymap`, which only you can open              |
 | Logs       | `logs` in the same folder                                                     | `journalctl --user -u moneymap-server`                          |
 
+## Control it
+
+The server has no window of its own. [Its desktop app](desktop/README.md) and its command line both ask the running server to do things, so everything works on a computer without a screen too:
+
+| Command                                                        | What it does                                              |
+| -------------------------------------------------------------- | --------------------------------------------------------- |
+| `moneymap-server status`                                       | Shows the pairing code, or how the server is doing        |
+| `moneymap-server backup`                                       | Lists the commands for backups                            |
+| `moneymap-server backup folder "E:\MoneyMap backups"`          | Backs up to a folder, such as one on a USB drive          |
+| `moneymap-server backup schedule daily 3`                      | Backs up every day at 3 AM. `friday 22` does so weekly    |
+| `moneymap-server backup now`, `list`, `key` and `restore FILE` | Backs up, lists backups, shows the recovery key, restores |
+
+They look for the installed server. For another one, end the command with `-data` and its data folder.
+
+They reach it through a named pipe on Windows and a socket in the data folder on Linux, never the network. The messages are in `control.proto` in the contract. Only administrators of the computer can use it on Windows, elevated or not, and only the person the server runs as (or root) on Linux.
+
+## Backups
+
+The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
+
+- **Where:** any folder that the server can write to. Until someone chooses one it's `backups` in the data folder, which doesn't help if the drive fails, so the apps say so. The server leaves a note in the folder, and doesn't write there if the note is gone: the drive may not be plugged in.
+- **What's kept:** the newest 30, and the newest from each of the last 12 months.
+- **What's in one:** a copy of the household's database, compressed and encrypted with the recovery key. It doesn't have the server's own keys, so a computer that restores one still has to be paired with the household.
+- **On Windows** the service has its own account. When someone chooses a folder it can't use, the app or command gives that account access to it, as that person. The account can't sign in to a network folder that needs a password.
+
+The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else.
+
+Restoring replaces the household's records, after backing up the ones that are there, and open apps load the restored ones. A backup from another household or a newer version is refused.
+
+A backup can be opened without MoneyMap too, with [age](https://github.com/FiloSottile/age) and a file that has the recovery key in it:
+
+```
+age --decrypt -i key.txt moneymap-….db.gz.age | gunzip > household.db
+```
+
 ## Reach it from other networks
 
 `internal/tunnel` runs a [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/), so nobody has to open a port on their router. It starts once the server is paired. If the cloud has a domain, each household gets a permanent address on it. Otherwise it's a quick tunnel, which gets a new address each time it starts and which Cloudflare doesn't promise to keep up.
@@ -96,6 +129,8 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/home`       | Serving the household that the cloud assigned. All that a tunnel reaches      |
 | `internal/setup`      | The page that shows the pairing code                                          |
 | `internal/member`     | Who a request comes from. Everything that touches records needs one           |
+| `internal/backup`     | Making, keeping and restoring backups                                         |
+| `internal/control`    | The channel to the desktop app and the command line                           |
 | `internal/tunnel`     | The Cloudflare Tunnel                                                         |
 | `internal/background` | Installing it as a Windows or systemd service                                 |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                 |
