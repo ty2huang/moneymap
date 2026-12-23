@@ -410,7 +410,7 @@ type HomeServer struct {
 	BackupHour    uint32                 `protobuf:"varint,10,opt,name=backup_hour,json=backupHour,proto3" json:"backup_hour,omitempty"`
 	LastBackupAt  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_backup_at,json=lastBackupAt,proto3" json:"last_backup_at,omitempty"`
 	TimeZone      string                 `protobuf:"bytes,12,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
-	// Apps encrypt to this key. Empty until records are encrypted between apps and the server.
+	// Apps encrypt to this X25519 key. Empty if the server is too old to have one.
 	ChannelKey    []byte `protobuf:"bytes,13,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	BackupFailing bool   `protobuf:"varint,14,opt,name=backup_failing,json=backupFailing,proto3" json:"backup_failing,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -2399,8 +2399,8 @@ type CreateAccessTokenResponse struct {
 	// Where to open the WebSocket. Empty until the server has an address. It can change each time the server restarts, so
 	// ask again if it can't be reached.
 	Url string `protobuf:"bytes,3,opt,name=url,proto3" json:"url,omitempty"`
-	// Always the household's current one, in case the server has moved. Empty until records are encrypted between apps and
-	// the server.
+	// What to encrypt the WebSocket to, as session.proto says. Always the household's current one, in case the server has
+	// moved. Empty if the server is too old to have one: ask for an update, and never connect without encryption.
 	ChannelKey    []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

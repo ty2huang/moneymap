@@ -1,6 +1,6 @@
 # MoneyMap's cloud
 
-A Cloudflare Worker that serves the web app, signs people in with Google, and pairs households with their home computers. It never sees financial records: apps get those from MoneyMap Server directly.
+A Cloudflare Worker that serves the web app, signs people in with Google, and pairs households with their home computers. It never sees financial records: apps get those from MoneyMap Server directly, [encrypted](../../docs/encryption.md).
 
 ## Run it
 

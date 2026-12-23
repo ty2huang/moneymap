@@ -8,11 +8,10 @@ import {
   Role,
   UserService,
 } from "@moneymap/contract/cloud";
-import { type Access, AccessRefused } from "../data/client";
 import type { Member } from "../data/model";
 
 const transport = createConnectTransport({ baseUrl: "/api" });
-const accessTokens = createClient(AccessTokenService, transport);
+export const accessTokens = createClient(AccessTokenService, transport);
 const users = createClient(UserService, transport);
 export const households = createClient(HouseholdService, transport);
 
@@ -39,41 +38,6 @@ const toMember = ({ user, role }: MemberMessage): Member => ({
 export async function fetchPeople(householdId: string, signal: AbortSignal): Promise<Member[]> {
   const { members } = await households.getHousehold({ householdId }, { signal });
   return members.map(toMember);
-}
-
-// Tokens last 10 minutes.
-export const RENEW_EVERY_MS = 8 * 60_000;
-const OFTEN_MS = 5000;
-const SELDOM_MS = 64_000;
-const LOOK_OFTEN_FOR_MS = 5 * 60_000;
-
-export function accessTo(householdId: string): () => Promise<Access> {
-  let last: { access: Access; at: number } | undefined;
-
-  async function ask(): Promise<Access> {
-    try {
-      const { url, accessToken } = await accessTokens.createAccessToken({ householdId });
-      return { url, token: accessToken };
-    } catch (error) {
-      const code = codeOf(error);
-      if (code === Code.Unauthenticated) throw new AccessRefused("signed-out");
-      if (code === Code.NotFound) throw new AccessRefused("no-access");
-      throw error;
-    }
-  }
-
-  let lookingSince = 0;
-  return async () => {
-    // While a home server is offline, apps try it again every few seconds. The cloud isn't asked each time for long,
-    // because its free plan limits requests. A server that was just paired or started has an address within a minute.
-    const now = Date.now();
-    const age = last ? now - last.at : Number.POSITIVE_INFINITY;
-    if (age > 2 * SELDOM_MS) lookingSince = now;
-    const wait = now - lookingSince < LOOK_OFTEN_FOR_MS ? OFTEN_MS : SELDOM_MS;
-    if (!last || age > wait) last = { access: await ask(), at: Date.now() };
-    if (!last.access.url) throw new Error("The home server has no address yet");
-    return last.access;
-  };
 }
 
 async function postAuth(path: string, body: object): Promise<unknown> {

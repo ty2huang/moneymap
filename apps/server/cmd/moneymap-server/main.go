@@ -17,6 +17,7 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
@@ -153,7 +154,7 @@ func runLocal(ctx context.Context, c config, listener net.Listener) (err error) 
 			return err
 		}
 	}
-	hub := live.NewHub(records, live.LocalSignIn{HouseholdID: household.ID, Members: localMembers}, httpapi.Version)
+	hub := live.NewHub(records, live.LocalSignIn{HouseholdID: household.ID, Members: localMembers}, channel.Unencrypted, httpapi.Version)
 	defer hub.Close()
 	return serve(ctx, listener, httpapi.New(httpapi.Options{Live: hub, LocalMembers: localMembers, WebDir: c.webDir}))
 }
@@ -166,8 +167,12 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	if err != nil {
 		return err
 	}
+	key, err := channel.LoadKey(filepath.Join(c.dataDir, "channel-key.pem"))
+	if err != nil {
+		return err
+	}
 	served, err := home.Open(ctx, home.Options{
-		Dir: c.dataDir, ServerID: identity.ID(), Version: httpapi.Version, WebOrigin: c.cloud,
+		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud,
 	})
 	if err != nil {
 		return err
@@ -179,6 +184,7 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	var useRoute func(tunnel.Route)
 	link := cloud.NewLink(cloud.Options{
 		Origin: c.cloud, Identity: identity, ComputerName: computer, Version: httpapi.Version,
+		ChannelKey: key.Public(),
 		OnAssignment: func(ctx context.Context, assignment *cloudv1.Assignment) error {
 			if err := served.Assign(ctx, assignment); err != nil {
 				return err
@@ -213,7 +219,8 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	group.Go(func() error { return link.Run(ctx) })
 	group.Go(func() error {
 		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
-			WebOrigin: c.cloud, ComputerName: computer, IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
+			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: channel.SecurityCode(key.Public()),
+			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
 		})}))
 	})
 	if !served.IsPaired() {

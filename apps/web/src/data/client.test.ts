@@ -140,6 +140,7 @@ beforeEach(() => {
 afterEach(() => {
   for (const client of clients.splice(0)) client.stop();
   vi.useRealTimers();
+  vi.restoreAllMocks();
 });
 
 const settle = () => vi.advanceTimersByTimeAsync(20);
@@ -148,7 +149,7 @@ type Options = ConstructorParameters<typeof HouseholdClient>[0];
 
 async function join(userId: string, options: Partial<Options> = {}) {
   const client = new HouseholdClient({
-    getAccess: () => ({ url: "ws://test/ws", token: userId }),
+    getAccess: () => ({ url: "ws://test/ws", token: userId, serverKey: null }),
     appVersion: "test",
     openSocket: () => new FakeSocket(server) as unknown as WebSocket,
     ...options,
@@ -306,7 +307,7 @@ test("a saved edit settles when everything is loaded again instead of the change
 test("the token is renewed without reconnecting, and the role can change with it", async () => {
   let asked = 0;
   const client = await join("jordan", {
-    getAccess: () => ({ url: "ws://test/ws", token: `token ${++asked}` }),
+    getAccess: () => ({ url: "ws://test/ws", token: `token ${++asked}`, serverKey: null }),
     renewEveryMs: 60_000,
   });
   const sockets = [...server.sockets];
@@ -317,9 +318,26 @@ test("the token is renewed without reconnecting, and the role can change with it
   expect(client.store.getState()).toMatchObject({ role: "viewer", status: "live" });
 });
 
+test("another home server’s key only counts once the app connects to it", async () => {
+  const another = new Uint8Array(32).fill(1);
+  let serverKey: Uint8Array | null = null;
+  const client = await join("jordan", {
+    getAccess: () => ({ url: "ws://test/ws", token: "jordan", serverKey }),
+    renewEveryMs: 60_000,
+  });
+  serverKey = another;
+  await vi.advanceTimersByTimeAsync(61_000);
+  expect(server.renewed).toHaveLength(1);
+  expect(client.serverKey).toBeNull();
+
+  vi.spyOn(FakeSocket.prototype, "send").mockReturnValue(undefined);
+  for (const socket of [...server.sockets]) socket.drop();
+  await vi.waitFor(() => expect(client.serverKey).toBe(another));
+});
+
 test("a late answer to an earlier attempt doesn’t close the connection", async () => {
   let refuse = () => {};
-  const getAccess = vi.fn(async () => ({ url: "ws://test/ws", token: "jordan" }));
+  const getAccess = vi.fn(async () => ({ url: "ws://test/ws", token: "jordan", serverKey: null }));
   getAccess.mockImplementationOnce(
     () =>
       new Promise((_, reject) => {

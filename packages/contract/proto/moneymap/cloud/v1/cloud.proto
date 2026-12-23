@@ -59,7 +59,7 @@ message HomeServer {
   uint32 backup_hour = 10;
   google.protobuf.Timestamp last_backup_at = 11;
   string time_zone = 12;
-  // Apps encrypt to this key. Empty until records are encrypted between apps and the server.
+  // Apps encrypt to this X25519 key. Empty if the server is too old to have one.
   bytes channel_key = 13;
   bool backup_failing = 14;
 }
@@ -252,8 +252,8 @@ message CreateAccessTokenResponse {
   // Where to open the WebSocket. Empty until the server has an address. It can change each time the server restarts, so
   // ask again if it can't be reached.
   string url = 3;
-  // Always the household's current one, in case the server has moved. Empty until records are encrypted between apps and
-  // the server.
+  // What to encrypt the WebSocket to, as session.proto says. Always the household's current one, in case the server has
+  // moved. Empty if the server is too old to have one: ask for an update, and never connect without encryption.
   bytes channel_key = 4;
 }
 

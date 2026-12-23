@@ -209,7 +209,7 @@ export type HomeServer = Message<"moneymap.cloud.v1.HomeServer"> & {
   timeZone: string;
 
   /**
-   * Apps encrypt to this key. Empty until records are encrypted between apps and the server.
+   * Apps encrypt to this X25519 key. Empty if the server is too old to have one.
    *
    * @generated from field: bytes channel_key = 13;
    */
@@ -1022,8 +1022,8 @@ export type CreateAccessTokenResponse = Message<"moneymap.cloud.v1.CreateAccessT
   url: string;
 
   /**
-   * Always the household's current one, in case the server has moved. Empty until records are encrypted between apps and
-   * the server.
+   * What to encrypt the WebSocket to, as session.proto says. Always the household's current one, in case the server has
+   * moved. Empty if the server is too old to have one: ask for an update, and never connect without encryption.
    *
    * @generated from field: bytes channel_key = 4;
    */

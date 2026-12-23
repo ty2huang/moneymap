@@ -42,11 +42,13 @@ message Challenge {
 }
 
 message Proof {
-  // Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n" and then the nonce.
-  // The origin is there so that a look-alike of the cloud can't pass the proof on.
+  // Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n", the nonce and then
+  // channel_key. The origin is there so that a look-alike of the cloud can't pass the proof on.
   bytes signature = 1;
   string computer_name = 2;
   string version = 3;
+  // The X25519 public key that apps encrypt to. Its private key never leaves the server.
+  bytes channel_key = 4;
 }
 
 message Assignment {
