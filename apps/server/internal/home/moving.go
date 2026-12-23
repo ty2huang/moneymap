@@ -92,7 +92,9 @@ func (h *Home) startCopying(ctx context.Context) (copyCtx context.Context, movin
 	return ctx, moving, func() { cancel(); close(finished) }
 }
 
-func (h *Home) copyRecords(ctx context.Context, cloud MoveCloud, moving *cloudv1.AssignedHousehold) (cloudv1.MoveProgress, error) {
+func (h *Home) copyRecords(
+	ctx context.Context, cloud MoveCloud, moving *cloudv1.AssignedHousehold,
+) (progress cloudv1.MoveProgress, err error) {
 	path, err := h.recordsPath(moving.GetId())
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
@@ -107,9 +109,15 @@ func (h *Home) copyRecords(ctx context.Context, cloud MoveCloud, moving *cloudv1
 	if source.GetUrl() == "" {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE, errors.New("the old computer is offline")
 	}
+	// One can be left from a power cut.
 	if err := removeDatabase(ctx, path+partial); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, removeDatabase(context.WithoutCancel(ctx), path+partial))
+		}
+	}()
 	if err := download(ctx, source, path+partial); err != nil {
 		if fileErr := (*fs.PathError)(nil); errors.As(err, &fileErr) {
 			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
