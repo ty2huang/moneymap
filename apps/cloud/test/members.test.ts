@@ -1,6 +1,10 @@
-import { exports } from "cloudflare:workers";
+import { env, exports } from "cloudflare:workers";
 import { Role } from "@moneymap/contract/cloud";
-import { expect, test } from "vitest";
+import { sql } from "drizzle-orm";
+import { expect, test, vi } from "vitest";
+import { openDatabase } from "../src/db";
+import { joinRequests } from "../src/db/schema";
+import { HomeServer } from "../src/homeServer";
 import { type Api, apiFor, codeOf, connectedComputer, newHousehold, signIn } from "./helpers";
 
 const person = async (name: string) => {
@@ -137,6 +141,30 @@ test("the home server hears at once when someone's role changes or they're remov
   );
 });
 
+test("someone isn’t removed until the home server knows", async () => {
+  const { jordan, sam, householdId, computer } = await householdOfTwo();
+  const remove = () => jordan.households.removeMember({ householdId, userId: sam.id });
+  const notice = vi.spyOn(HomeServer.prototype, "memberChanged").mockImplementationOnce(() => {
+    throw new Error("try later");
+  });
+  expect(await codeOf(remove())).toBe("Internal");
+  notice.mockRestore();
+  expect((await sam.users.getMe({})).households).toHaveLength(1);
+
+  await remove();
+  expect((await computer.next("assignment")).memberChanges).toMatchObject([{ userId: sam.id }]);
+  expect((await sam.users.getMe({})).households).toEqual([]);
+});
+
+test("a leftover request can’t change the role of someone who’s in", async () => {
+  const { jordan, sam, householdId } = await householdOfTwo(Role.OWNER);
+  await jordan.households.leaveHousehold({ householdId });
+  await openDatabase(env).insert(joinRequests).values({ householdId, userId: sam.id });
+  const admit = { householdId, userId: sam.id, role: Role.VIEWER };
+  expect(await codeOf(sam.households.admitMember(admit))).toBe("AlreadyExists");
+  expect((await sam.users.getMe({})).households).toMatchObject([{ myRole: Role.OWNER }]);
+});
+
 test("someone who left can come back", async () => {
   const { jordan, sam, householdId, inviteCode } = await householdOfTwo();
   await sam.households.leaveHousehold({ householdId });
@@ -198,4 +226,20 @@ test("a deleted household's computer can be paired again", async () => {
   expect((await jordan.users.getMe({})).households).toEqual([]);
   expect((await exports.HomeServer.getByName(computer.id).info()).isPaired).toBe(false);
   await jordan.households.createHousehold(newHousehold(await computer.pairingCode()));
+});
+
+test("an owner who was just removed can’t let anyone in", async () => {
+  const { jordan, sam, householdId, inviteCode } = await householdOfTwo(Role.OWNER);
+  const alex = await person("Alex Lee");
+  await alex.households.askToJoin({ inviteCode });
+  const [admitted] = await Promise.all([
+    codeOf(jordan.households.admitMember({ householdId, userId: alex.id, role: Role.OWNER })),
+    sam.households.removeMember({ householdId, userId: jordan.id }),
+  ]);
+  if (admitted !== "worked") return expect(admitted).toBe("NotFound");
+  // Transactions get their numbers in the order that they change something.
+  const changes = await openDatabase(env).execute<{ user_id: string }>(
+    sql`select user_id from members where household_id = ${householdId} order by xmin::text::bigint`,
+  );
+  expect(changes.map((row) => row.user_id)).toEqual([sam.id, alex.id, jordan.id]);
 });

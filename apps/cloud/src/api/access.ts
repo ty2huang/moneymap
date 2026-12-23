@@ -13,7 +13,9 @@ export const accessTokenService: Partial<ServiceImpl<typeof AccessTokenService>>
     const userId = values.get(callerKey)().id;
     const db = values.get(databaseKey)();
     const roleAt = Date.now();
-    const { household, role } = await membership(db, userId, householdId);
+    // The home server hears of a change just before the database has it. A token with the old role from in between would be
+    // newer than what the home server heard, so it would be accepted.
+    const { household, role } = await membership(db, userId, householdId, { waitForChange: true });
     const { serverId } = household;
     const server = exports.HomeServer.getByName(serverId);
     // Finishes the pairing if creating the household stopped after the database had it.

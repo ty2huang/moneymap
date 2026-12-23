@@ -7,7 +7,7 @@ import { households, members } from "../db/schema";
 import { readPairingCode } from "../pairingCode";
 import { callerKey, databaseKey, envKey } from "./context";
 import { listJoinRequests, listMembers, memberService } from "./members";
-import { membership, ownedHousehold } from "./membership";
+import { changeAsOwner, membership } from "./membership";
 import { type MemberRole, ROLES, readRole } from "./roles";
 
 const MAX_NAME = 80;
@@ -131,35 +131,44 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
   },
 
   async updateHousehold({ householdId, name, suggestedRole, serverLabel }, { values }) {
-    const db = values.get(databaseKey)();
-    await ownedHousehold(db, values.get(callerKey)().id, householdId);
     if (suggestedRole === Role.OWNER) {
       throw new ConnectError("the suggested role can't be owner", Code.InvalidArgument);
     }
-    const [household] = await db
-      .update(households)
-      .set({
-        ...(name !== undefined && { name: readText(name, "the name") }),
-        ...(suggestedRole !== undefined && { suggestedRole: readRole(suggestedRole) }),
-        ...(serverLabel !== undefined && {
-          serverLabel: readText(serverLabel, "the computer's name"),
-        }),
-      })
-      .where(eq(households.id, householdId))
-      .returning();
-    if (!household) throw new ConnectError("no such household", Code.NotFound);
+    const changes = {
+      ...(name !== undefined && { name: readText(name, "the name") }),
+      ...(suggestedRole !== undefined && { suggestedRole: readRole(suggestedRole) }),
+      ...(serverLabel !== undefined && {
+        serverLabel: readText(serverLabel, "the computer's name"),
+      }),
+    };
+    const db = values.get(databaseKey)();
+    const household = await changeAsOwner(
+      db,
+      values.get(callerKey)().id,
+      householdId,
+      async (tx) => {
+        const [changed] = await tx
+          .update(households)
+          .set(changes)
+          .where(eq(households.id, householdId))
+          .returning();
+        if (!changed) throw new Error("the changed household wasn't returned");
+        return changed;
+      },
+    );
     return { household: await householdMessage(household, "owner") };
   },
 
   async deleteHousehold({ householdId, confirmName }, { values }) {
     const db = values.get(databaseKey)();
-    const { household } = await ownedHousehold(db, values.get(callerKey)().id, householdId);
-    if (confirmName.trim() !== household.name) {
-      throw new ConnectError("that isn't the household's name", Code.InvalidArgument);
-    }
-    // In this order, so that if the second fails, the owner still sees the household and can try again.
-    await exports.HomeServer.getByName(household.serverId).release(householdId);
-    await db.delete(households).where(eq(households.id, householdId));
+    await changeAsOwner(db, values.get(callerKey)().id, householdId, async (tx, household) => {
+      if (confirmName.trim() !== household.name) {
+        throw new ConnectError("that isn't the household's name", Code.InvalidArgument);
+      }
+      await tx.delete(households).where(eq(households.id, householdId));
+      // Last, so that if it fails, the owner still sees the household and can try again.
+      await exports.HomeServer.getByName(household.serverId).release(householdId);
+    });
     return {};
   },
 };

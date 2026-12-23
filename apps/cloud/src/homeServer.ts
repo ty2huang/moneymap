@@ -221,7 +221,10 @@ export class HomeServer extends DurableObject<Env> {
     }
     const household = this.#get("household");
     if (!household) return;
-    this.#put("tunnel", await assignTunnel(settings, household.id));
+    const tunnel = await assignTunnel(settings, household.id);
+    // It may have been released meanwhile, which has the tunnel removed next.
+    if (this.#get("household")?.id !== household.id) return;
+    this.#put("tunnel", tunnel);
     this.#sendAssignment();
   }
 
@@ -251,7 +254,7 @@ export class HomeServer extends DurableObject<Env> {
     return true;
   }
 
-  // Call it once the database has the change.
+  // Call it before the database transaction with the change ends, and after its update.
   memberChanged(householdId: string, userId: string) {
     if (this.#get("household")?.id !== householdId) return;
     const others = this.#memberChanges().filter((change) => change.userId !== userId);
@@ -267,10 +270,9 @@ export class HomeServer extends DurableObject<Env> {
   // The household was deleted. The server keeps its records, and can be paired again.
   async release(householdId: string) {
     if (this.#get("household")?.id !== householdId) return;
-    if (this.#get("tunnel")) {
-      this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
-      await this.ctx.storage.setAlarm(Date.now());
-    }
+    // Also without a saved tunnel, because one may be half made.
+    this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
+    await this.ctx.storage.setAlarm(Date.now());
     for (const key of ["household", "tunnel", "memberChanges"] satisfies (keyof Saved)[]) {
       this.ctx.storage.kv.delete(key);
     }

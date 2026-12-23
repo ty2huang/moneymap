@@ -138,3 +138,31 @@ test("removes the tunnel of a deleted household", async () => {
   await runDurableObjectAlarm(server);
   expect(cloudflare.tunnels.size).toBe(0);
 });
+
+test.each(["", "POST /zones"])(
+  "leaves no tunnel if the household is deleted while it’s made, failing on '%s'",
+  async (failsOn) => {
+    const computer = await connectedComputer();
+    const server = exports.HomeServer.getByName(computer.id);
+    await runInDurableObject(server, (instance) => {
+      const inside = instance as unknown as { env: Env };
+      inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
+    });
+    const id = crypto.randomUUID();
+    await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+    await server.confirm(id);
+    cloudflare.failsOn = failsOn;
+    vi.mocked(fetch).mockImplementation(async (input, init) => {
+      const answer = await cloudflare.answer(input, init);
+      if (new Request(input, init).method === "POST") {
+        await exports.HomeServer.getByName(computer.id).release(id);
+      }
+      return answer;
+    });
+    await runDurableObjectAlarm(server).catch(() => {});
+    cloudflare.failsOn = "";
+    await runDurableObjectAlarm(server);
+    expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
+    expect((await server.info()).address).toBe("");
+  },
+);
