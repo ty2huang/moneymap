@@ -2,12 +2,16 @@
 
 What people download to install MoneyMap Server. The download page is in `apps/web/src/download`, and is online at `/download`.
 
-| File                                            | What it is                                                 |
-| ----------------------------------------------- | ---------------------------------------------------------- |
-| `install.ps1`, `install.sh`                     | Download the program, check it and install it as a service |
-| `moneymap-server-windows-amd64.zip`             | The program for Windows. Also runs on Windows 11 on ARM    |
-| `moneymap-server-linux-<amd64 or arm64>.tar.gz` | The program for Linux                                      |
-| `SHA256SUMS`                                    | The checksums of the others                                |
+| File                                            | What it is                                                           |
+| ----------------------------------------------- | -------------------------------------------------------------------- |
+| `MoneyMap-Server-Setup.exe`                     | The server and its desktop app for Windows. From `windows/setup.iss` |
+| `moneymap-server-linux-<amd64 or arm64>.deb`    | The same for Ubuntu 24.04, Debian 13 and newer. From `linux`         |
+| `install.ps1`, `install.sh`                     | Download only the server, check it and install it as a service       |
+| `moneymap-server-windows-amd64.zip`             | What `install.ps1` downloads. Also runs on Windows 11 on ARM         |
+| `moneymap-server-linux-<amd64 or arm64>.tar.gz` | What `install.sh` downloads                                          |
+| `SHA256SUMS`                                    | The checksums of the others                                          |
+
+All of them leave the service to `moneymap-server install` and `uninstall`, so a computer only ever has one server, and people can switch between them.
 
 The names have no version in them, because the download page links to the newest release by name. Changing one breaks the page until the next release.
 
@@ -17,9 +21,9 @@ None of it is signed with a certificate, so Windows warns about downloads opened
 
 Start the [Release workflow](../.github/workflows/release.yml) on `main` with a version such as `1.2.3`. It builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and only then publishes them.
 
-It looks up the cloud's address the way the Deploy workflow does, and builds it into the program. Anyone can read it from there. Servers keep that address until they're updated, so people have to update before it can change.
+It looks up the cloud's address the way the Deploy workflow does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so people have to update before it can change.
 
-On pull requests the same workflow only builds and tests.
+On pull requests the same workflow only builds and tests, with a made-up address.
 
 ## Try it on your computer
 
