@@ -30,6 +30,11 @@ function Assert-Installed($version) {
     if (-not (Test-Path $file)) { Fail "$file is missing" }
   }
 }
+function Open-DesktopApp {
+  $app = Start-Process "$folder\moneymap-server-desktop.exe" -PassThru
+  Start-Sleep 10
+  if ($app.HasExited) { Fail 'the desktop app closed by itself' }
+}
 
 Step 'Install'
 Invoke-Silently $Old
@@ -37,9 +42,7 @@ Assert-Installed $OldVersion
 $before = (Get-FileHash $key).Hash
 
 Step 'Update while the desktop app is open'
-$app = Start-Process "$folder\moneymap-server-desktop.exe" -PassThru
-Start-Sleep 10
-if ($app.HasExited) { Fail 'the desktop app closed by itself' }
+Open-DesktopApp
 Invoke-Silently $New
 Assert-Installed $NewVersion
 if ((Get-FileHash $key).Hash -ne $before) { Fail "the update lost the server's key" }
@@ -55,7 +58,8 @@ if (-not (Select-String -Quiet 'another program is using' $log)) { Fail "it didn
 Invoke-Silently $New
 Assert-Installed $NewVersion
 
-Step 'Uninstall'
+Step 'Uninstall while the desktop app is open'
+Open-DesktopApp
 Invoke-Silently "$folder\unins000.exe"
 # The uninstaller continues in a copy of itself.
 for ($try = 0; $try -lt 30 -and (Test-Path $folder); $try++) { Start-Sleep 1 }

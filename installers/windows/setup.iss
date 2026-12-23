@@ -95,8 +95,11 @@ end;
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Server, Problem: String;
+  Code: Integer;
 begin
   if Step <> usUninstall then exit;
+  // Windows won't delete the desktop app while it's open. It has nothing to save.
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#DesktopExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
   Server := ExpandConstant('{app}\moneymap-server.exe');
   if not FileExists(Server) then exit;
   Problem := RunServer(Server, 'uninstall');

@@ -3,7 +3,10 @@ set -e
 
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
   loginctl list-users --no-legend | while read -r uid _; do
-    program=$(systemctl --user --machine="$uid@.host" show moneymap-server.service --property=ExecStart </dev/null) || continue
+    program=$(systemctl --user --machine="$uid@.host" show moneymap-server.service --property=ExecStart </dev/null) || {
+      echo "Couldn't check if MoneyMap Server runs for user $uid. If it does, it keeps running until the computer restarts." >&2
+      continue
+    }
     # Someone may also have installed it without the package.
     case $program in
       *"path=/usr/lib/moneymap/"*)

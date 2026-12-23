@@ -130,14 +130,14 @@ func Install(address string) error {
 	installed := before != service.StatusUnknown
 	if !installed {
 		if err := s.Install(); err != nil {
-			return err
+			return errors.Join(err, removeProgram(f.exe()))
 		}
 	}
 	if err := prepareDataForService(f.data); err != nil {
 		err = fmt.Errorf("preparing %s: %w", f.data, err)
 		if !installed {
 			// Otherwise Windows would start it with the computer, and it would use the folder as it is.
-			err = errors.Join(err, s.Uninstall())
+			err = errors.Join(err, s.Uninstall(), removeProgram(f.exe()))
 		}
 		return err
 	}

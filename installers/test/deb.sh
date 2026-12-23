@@ -25,14 +25,18 @@ expect_version() {
   done
   fail "the running server is version $(running_version), not $1"
 }
+expect_program() {
+  local program
+  program=$(readlink "/proc/$(systemctl --user show moneymap-server --property=MainPID --value)/exe")
+  [ "$program" = "$1" ] || fail "the service runs $program, not $1"
+}
 
 step "Install"
 sudo apt-get update -q
 install_package "$old"
 moneymap-server install
 expect_version "$old_version"
-program=$(readlink "/proc/$(systemctl --user show moneymap-server --property=MainPID --value)/exe")
-[ "$program" = /usr/lib/moneymap/moneymap-server ] || fail "the service runs $program"
+expect_program /usr/lib/moneymap/moneymap-server
 key=$(sha256sum "$data/server-key.pem")
 
 step "Open the desktop app"
@@ -59,4 +63,13 @@ install_package "$new"
 moneymap-server install
 expect_version "$new_version"
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "installing again replaced the records"
+
+step "Switch from the copy that the install command makes"
+cp /usr/lib/moneymap/moneymap-server /tmp/moneymap-server
+/tmp/moneymap-server install
+expect_program "$HOME/.local/bin/moneymap-server"
+/usr/lib/moneymap/moneymap-server install
+expect_program /usr/lib/moneymap/moneymap-server
+[ ! -e "$HOME/.local/bin/moneymap-server" ] || fail "terminals would still find the old copy"
+[ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "switching replaced the records"
 echo "Everything passed."

@@ -161,6 +161,11 @@ const Questions = () => (
         connection to your household stay as they are.{" "}
         <a href={RELEASE}>See what’s new in the latest version</a>.
       </p>
+      <p>
+        On Linux, if you used the command before and now installed the desktop app, run this once to
+        switch the server to the new version:
+      </p>
+      <Command text="/usr/lib/moneymap/moneymap-server install" />
     </Question>
     <Question title="How do I uninstall it?">
       <p>
