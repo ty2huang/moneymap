@@ -19,7 +19,7 @@ None of it is signed with a certificate, so Windows warns about downloads opened
 
 ## Release a new version
 
-Start the workflow [Release the server](../.github/workflows/release.yml) on `main` with a version such as `1.2.3`. It releases the newest commit, or the one you name, if that was on staging. It builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and tests the server with the web app that's online. Only then, and once it's approved, it publishes them.
+Start the workflow [Release the server](../.github/workflows/release.yml) on `main` with a version such as `1.2.3`. It releases the newest commit, or the one you name, if that was on staging and the workflows haven't changed since. It builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and tests the server with the web app that's online. Only then, and once it's approved, it publishes them.
 
 Release a server a few days before the web app that needs it, so that people's servers have time to update. How to release the web app is in [apps/cloud](../apps/cloud/README.md#put-it-online).
 

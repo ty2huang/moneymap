@@ -26,7 +26,7 @@ There are two of everything online, a Worker and a database: staging and product
 
 **Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, start one with `-cloud <staging's address>` and a data folder of its own. Installed servers only connect to production.
 
-**Production** only changes when someone starts the workflow [Release the web app](../../.github/workflows/release-web.yml) on `main` and it's approved. It releases the newest commit, or the one you name, if that was on staging. Before it asks for approval, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version). To undo a release, release the `web-` tag before it.
+**Production** only changes when someone starts the workflow [Release the web app](../../.github/workflows/release-web.yml) on `main` and it's approved. It releases the newest commit, or the one you name, if that was on staging. Before it asks for approval, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version). To undo a release, release the commit before it on [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app).
 
 Both workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
 
@@ -34,14 +34,16 @@ Both workflows update the database's tables, deploy, and check that the new web 
 
 These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`.
 
-| Environment   | What it's for                                                                    |
-| ------------- | -------------------------------------------------------------------------------- |
-| `staging`     | Its secret `DATABASE_URL` is the address of staging's database                   |
-| `web-release` | Its secret `DATABASE_URL` is the address of production's. Has required reviewers |
+| Environment      | What it's for                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                      |
+| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                    |
+| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers              |
+| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests |
 
-The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in every environment that uses it instead, `production` included, which server releases use. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
+The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
 
-`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection.
+`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release workflow makes the environment `web-app` itself, to list what was online.
 
 ### The first time
 

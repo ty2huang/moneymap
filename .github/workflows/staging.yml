@@ -7,44 +7,35 @@ on:
 
 permissions:
   contents: read
+  deployments: read
 
-# One at a time and in order, so that staging ends up with the newest commit. Of several that wait, only the last runs.
+# One at a time and in order, so that staging ends up with the newest commit.
 concurrency:
   group: staging
+  queue: max
 
 jobs:
   checks:
     name: Checks
     uses: ./.github/workflows/checks.yml
 
-  newest:
-    name: Check that main hasn't moved on
-    needs: checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    outputs:
-      is-newest: ${{ steps.compare.outputs.is-newest }}
-    steps:
-      # An old run can be started again.
-      - id: compare
-        run: |
-          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) == "$GITHUB_SHA" ]]; then
-            echo "is-newest=true" >>"$GITHUB_OUTPUT"
-          else
-            echo "::notice::Not put on staging, because main has moved on. Its newest commit has a run of its own."
-          fi
-        env:
-          GH_TOKEN: ${{ github.token }}
-
-  # Releases look for this job's deployments, so it has to be skipped, not succeed, when it puts nothing online.
+  # Releases look for this job's deployments, so it must never succeed without putting its commit online.
   deploy:
     name: Put it on staging
-    needs: newest
-    if: needs.newest.outputs.is-newest == 'true'
+    needs: checks
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
     steps:
+      - name: Check that main hasn't moved on since the first attempt
+        if: github.run_attempt > 1
+        run: |
+          if [[ $(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha) != "$GITHUB_SHA" ]]; then
+            echo "::error::This would put an older commit on staging. Start the workflow on main instead."
+            exit 1
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
