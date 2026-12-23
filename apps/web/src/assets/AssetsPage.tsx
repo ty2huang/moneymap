@@ -27,6 +27,15 @@ type Open =
   | { what: "edit"; id: string; opened: Asset }
   | { what: "value" | "history" | "sold" | "delete"; id: string };
 
+function sumOf(amounts: readonly (number | null | undefined)[]): number | null | undefined {
+  let sum = 0;
+  for (const cents of amounts) {
+    if (cents == null) return cents;
+    sum += cents;
+  }
+  return sum;
+}
+
 export function AssetsPage() {
   const { client } = useHousehold();
   const records = useHouseholdState((s) => s.records);
@@ -49,11 +58,12 @@ export function AssetsPage() {
   const value = owned.reduce((sum, a) => sum + worth(a), 0);
   // A loan on two assets counts once.
   const loanIds = new Set(owned.flatMap((a) => a.loanId ?? []));
-  const owedOn = (loanId: string | null) => (loanId ? balances?.get(loanId)?.home : 0) ?? undefined;
-  const owedAmounts = [...loanIds].map(owedOn);
-  const owed = owedAmounts.includes(undefined)
-    ? undefined
-    : owedAmounts.reduce<number>((sum, cents) => sum + (cents ?? 0), 0);
+  // Null without an exchange rate, and undefined until the server has worked it out.
+  const owedOn = (loanId: string | null) => (loanId ? balances?.get(loanId)?.home : 0);
+  const amounts = [...loanIds].map(owedOn);
+  const owed = sumOf(amounts);
+  const owedText = (of: (cents: number) => number) =>
+    owed === undefined ? "…" : owed === null ? "Unknown" : money(of(owed), home);
 
   async function save(edits: Edit[], message: string) {
     close();
@@ -173,13 +183,17 @@ export function AssetsPage() {
             <Stat
               label="Owed on them"
               icon="percent"
-              value={owed === undefined ? "…" : money(owed, home)}
-              note="Linked mortgages and loans"
+              value={owedText((cents) => cents)}
+              note={
+                owed === null
+                  ? "There’s no exchange rate for a loan yet"
+                  : "Linked mortgages and loans"
+              }
             />
             <Stat
               label="Your share"
               icon="wallet"
-              value={owed === undefined ? "…" : money(value - owed, home)}
+              value={owedText((cents) => value - cents)}
               note="What would be left after paying those off"
             />
           </div>

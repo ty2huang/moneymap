@@ -9,8 +9,8 @@ interface Props {
   asset: Asset;
   worth: Worth | null;
   loan: Account | undefined;
-  // Undefined until the server has worked it out.
-  owed: number | undefined;
+  // Null without an exchange rate, and undefined until the server has worked it out.
+  owed: number | null | undefined;
   home: Currency;
   onOpenMenu: (anchor: Element) => void;
 }
@@ -19,7 +19,7 @@ export function AssetCard({ asset, worth, loan, owed, home, onOpenMenu }: Props)
   const { purchasePrice, purchasedOn, soldOn, soldPrice } = asset;
   const now = soldOn ? soldPrice : (worth?.value ?? null);
   const change = now !== null && purchasePrice !== null ? now - purchasePrice : null;
-  const equity = now !== null && owed !== undefined ? now - owed : null;
+  const equity = now !== null && owed != null ? now - owed : null;
   const percent = equity !== null && now ? Math.min(100, Math.max(0, (equity / now) * 100)) : 0;
   return (
     <article className={`card asset-card ${soldOn ? "is-sold" : ""}`} aria-label={asset.name}>
@@ -58,9 +58,9 @@ export function AssetCard({ asset, worth, loan, owed, home, onOpenMenu }: Props)
             <span style={{ width: `${percent}%` }} />
           </div>
           <div className="asset-facts">
-            <span>{equity === null ? "…" : `${money(equity, home)} is yours`}</span>
+            {equity !== null && <span>{money(equity, home)} is yours</span>}
             <span className="muted">
-              {owed === undefined ? "…" : money(owed, home)} owed on {loan.name}
+              {owed == null ? "Owed" : `${money(owed, home)} owed`} on {loan.name}
             </span>
           </div>
         </div>

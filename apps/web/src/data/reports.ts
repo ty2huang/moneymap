@@ -110,6 +110,7 @@ export interface ReportCell {
 }
 
 export interface IncomeExpenses {
+  mode: ReportMode;
   cells: ReportCell[];
   leftOut: Currency[];
 }
@@ -135,6 +136,7 @@ export async function fetchIncomeExpenses(
   const request = { case: "getIncomeExpenses", value } as const;
   const { cells, leftOut } = await answerTo(client, request, "incomeExpenses");
   return {
+    mode,
     cells: cells.flatMap(({ month, section, categoryId, accountId, amountCents }) => {
       const known = SECTIONS[section];
       if (!known) return [];

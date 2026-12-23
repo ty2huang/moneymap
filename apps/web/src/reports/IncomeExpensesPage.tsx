@@ -57,8 +57,10 @@ export function IncomeExpensesPage() {
   const period = chosenPeriod ?? (months.length > MOST_MONTHS ? "years" : "months");
   const hidden = records.memberSettings.get(me.userId)?.reportHiddenIds ?? [];
   const book = makeBook(records.category, sortInUse(records, me.userId));
+  // The last answer still shows while the server works out the other mode.
+  const shownMode = report?.mode ?? mode;
   const statement = makeStatement(report?.cells ?? [], {
-    mode,
+    mode: shownMode,
     months,
     isYearly: period === "years",
     book,
@@ -162,7 +164,13 @@ export function IncomeExpensesPage() {
                 })}
               />
             </section>
-            <StatementTable statement={statement} home={home} nameOf={nameOf} />
+            <StatementTable
+              // Starts at the latest month again when the columns change.
+              key={`${shownMode} ${periods[0]} ${periods.length}`}
+              statement={statement}
+              home={home}
+              nameOf={nameOf}
+            />
           </>
         ) : (
           <div className="card empty">
