@@ -2,83 +2,66 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
-import { useBalances, useReport } from "../app/useReport";
-import { ACCOUNT_TYPES, groupOf } from "../data/accounts";
-import type { Account, Edit } from "../data/model";
-import { type Share, shareKey } from "../data/prices";
-import { fetchHoldings, type Holding } from "../data/reports";
-import { type AmountInHome, money, totalText } from "../lib/money";
-import { menuButtonOrMain } from "../ui/focus";
-import { GroupCard } from "../ui/GroupCard";
+import { useKeptState } from "../app/useKeptState";
+import { useReport } from "../app/useReport";
+import type { Edit } from "../data/model";
+import { shareKey } from "../data/prices";
+import { fetchHoldings } from "../data/reports";
+import { stockKey } from "../investments/rows";
+import { mainButton } from "../ui/focus";
 import { Icon } from "../ui/Icon";
+import { LeftOut } from "../ui/LeftOut";
 import { Menu, type MenuEntry } from "../ui/Menu";
-import { Stat } from "../ui/Stat";
+import { NARROW, useMedia } from "../ui/media";
 import { toast } from "../ui/toast";
-import { HoldingsTable, holdingKey } from "./HoldingsTable";
+import { HoldingsTable } from "./HoldingsTable";
 import { PriceHistory } from "./PriceHistory";
 import { type PricedShare, PricesDialog } from "./PricesDialog";
+import type { HeldStock, Position } from "./positions";
 
 type Open =
-  | { what: "menu"; holding: Holding; anchor: Element }
-  | { what: "prices"; holding: Holding | null }
-  | { what: "history"; holding: Holding };
+  | { what: "menu"; stock: HeldStock; accountIds: string[]; anchor: Element }
+  | { what: "prices"; stock: HeldStock | null; anchor?: Element }
+  | { what: "history"; stock: HeldStock; anchor: Element };
 
 const ALL = "all";
+const NOTHING_CLOSED: ReadonlySet<string> = new Set();
 
 export function HoldingsPage() {
-  const { client, people } = useHousehold();
+  const { client } = useHousehold();
   const navigate = useNavigate();
   const accounts = useHouseholdState((s) => s.records.account);
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
   const home = useHomeCurrency();
+  const isNarrow = useMedia(NARROW);
   const holdings = useReport(["holdings"], fetchHoldings);
-  const balances = useBalances()?.accounts;
-  const [owner, setOwner] = useState(ALL);
+  const [accountId, setAccountId] = useKeptState("holdings.account", ALL);
+  const [closed, setClosed] = useKeptState("holdings.closed", NOTHING_CLOSED);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   // A menu item can open a dialog just before its menu closes, and that dialog has to stay.
   const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
 
-  const currencyOf = (h: Holding) => accounts.get(h.accountId)?.currency ?? home;
-  const investing = [...accounts.values()]
-    .filter((a) => groupOf(a) === "investment" && !a.disabledOn)
-    .filter((a) => owner === ALL || (a.ownerId ?? "") === owner)
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const heldIn = (a: Account) => (holdings ?? []).filter((h) => h.accountId === a.id);
-  const shown = investing.flatMap(heldIn);
-
-  const inHome = (
-    list: Holding[],
-    of: (h: Holding) => { cents: number | null; inHome: number | null },
-  ): AmountInHome[] =>
-    list.flatMap((h) => {
-      const { cents, inHome } = of(h);
-      return cents === null ? [] : [{ cents, inHome, currency: currencyOf(h) }];
-    });
-  const values = (list: Holding[]) =>
-    inHome(list, ({ value, valueHome }) => ({ cents: value, inHome: valueHome }));
-  const gains = inHome(shown, ({ gain, gainHome }) => ({ cents: gain, inHome: gainHome }));
-  const unpriced = shown.filter((h) => h.price === null).length;
-  const accountTotals = investing.map((a) => {
-    const balance = balances?.get(a.id);
-    return balance && { cents: balance.amount, inHome: balance.home, currency: a.currency };
+  const positions = (holdings ?? []).flatMap((h): Position[] => {
+    const account = accounts.get(h.accountId);
+    return account && !account.disabledOn ? [{ ...h, currency: account.currency }] : [];
   });
-  const totals = accountTotals.flatMap((x) => x ?? []);
-  const isKnown = holdings !== undefined && totals.length === accountTotals.length;
+  const holding = [...new Set(positions.map((h) => h.accountId))]
+    .flatMap((id) => accounts.get(id) ?? [])
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const chosen = holding.some(({ id }) => id === accountId) ? accountId : ALL;
+  const shown = positions.filter((h) => chosen === ALL || h.accountId === chosen);
+  const isForeign = shown.some(({ currency }) => currency !== home);
+  const unpriced = new Set(shown.filter((h) => h.price === null).map(stockKey)).size;
+  const notes = [
+    isForeign && `Values and gains in ${home}`,
+    unpriced > 0 && `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`,
+  ].filter(Boolean);
+  const unconverted = shown.filter((h) => h.value !== null && h.valueHome === null);
 
   const priced: PricedShare[] = [
-    ...new Map(
-      shown.map((h): [string, PricedShare] => {
-        const share = { symbol: h.symbol, exchange: h.exchange, currency: currencyOf(h) };
-        return [shareKey(share), { ...share, price: h.price }];
-      }),
-    ).values(),
+    ...new Map(positions.map((h): [string, PricedShare] => [shareKey(h), h])).values(),
   ].sort((a, b) => a.symbol.localeCompare(b.symbol));
-  const shareOf = (h: Holding): Share => ({
-    symbol: h.symbol,
-    exchange: h.exchange,
-    currency: currencyOf(h),
-  });
 
   async function savePrices(edits: Edit[]) {
     close();
@@ -86,170 +69,164 @@ export function HoldingsPage() {
     const count = edits.length === 1 ? "Price saved" : `${edits.length} prices saved`;
     if (await saveEdits(client, edits)) toast(count);
   }
-
-  function menuOf(holding: Holding): MenuEntry[] {
-    const trades: MenuEntry = {
-      label: "View trades",
-      icon: "trending",
-      onAction: () =>
-        void navigate({
-          to: "/investments",
-          search: { account: holding.accountId, symbol: holding.symbol },
-        }),
-    };
-    const history: MenuEntry = {
-      label: "Price history",
-      icon: "clock",
-      onAction: () => setOpen({ what: "history", holding }),
-    };
-    if (!canEdit) return [history, trades];
-    return [
-      {
-        label: "Update price",
-        icon: "pencil",
-        onAction: () => setOpen({ what: "prices", holding }),
-      },
-      history,
-      trades,
-    ];
+  const openTrades = (stock: HeldStock, accountIds: string[]) =>
+    void navigate({
+      to: "/investments",
+      state: { filters: { symbol: { keys: [stockKey(stock)] }, account: { keys: accountIds } } },
+    });
+  function toggle(id: string) {
+    const next = new Set(closed);
+    if (!next.delete(id)) next.add(id);
+    setClosed(next);
   }
 
-  const hasInvesting = [...accounts.values()].some((a) => groupOf(a) === "investment");
-  return (
-    <>
-      <PageHeader
-        title="Holdings"
-        subtitle="The shares you own now, worked out from your trades."
-        canEdit={canEdit}
-      >
-        {priced.length > 0 && (
-          <button
-            type="button"
-            className="btn btn-primary"
-            onClick={() => setOpen({ what: "prices", holding: null })}
-          >
-            <Icon name="refresh" size={16} /> Update prices
-          </button>
-        )}
-      </PageHeader>
-      {!hasInvesting ? (
+  const menuOf = ({ stock, accountIds, anchor }: Extract<Open, { what: "menu" }>): MenuEntry[] => [
+    ...(canEdit
+      ? [
+          {
+            label: "Update price",
+            icon: "pencil",
+            onAction: () => setOpen({ what: "prices", stock, anchor }),
+          } as const,
+        ]
+      : []),
+    {
+      label: "Price history",
+      icon: "clock",
+      onAction: () => setOpen({ what: "history", stock, anchor }),
+    },
+    { label: "View trades", icon: "trending", onAction: () => openTrades(stock, accountIds) },
+  ];
+
+  const returnFocus = () => {
+    const anchor = open?.what === "menu" ? undefined : open?.anchor;
+    return anchor instanceof HTMLElement ? anchor : mainButton();
+  };
+
+  const header = (
+    <PageHeader
+      title="Holdings"
+      subtitle="Stocks and funds your household holds now."
+      canEdit={canEdit}
+    >
+      {priced.length > 0 && (
+        <button
+          type="button"
+          className="btn btn-primary"
+          onClick={() => setOpen({ what: "prices", stock: null })}
+        >
+          <Icon name="refresh" size={16} /> Update prices
+        </button>
+      )}
+    </PageHeader>
+  );
+
+  if (holdings && !positions.length) {
+    return (
+      <>
+        {header}
         <div className="card empty">
           <div className="empty-icon">
             <Icon name="briefcase" size={22} />
           </div>
-          <h2>No investment accounts yet</h2>
-          <p>Add a TFSA, RRSP, FHSA or non-registered account, then the trades you made in it.</p>
-          <Link to="/accounts" className="btn btn-primary">
-            Go to Accounts
+          <h2>No holdings yet</h2>
+          <p>Once there are trades on the Investments page, what you still hold shows here.</p>
+          <Link to="/investments" className="btn btn-primary">
+            Go to Investments
           </Link>
         </div>
-      ) : (
-        <>
-          <div className="stats">
-            <Stat
-              label="Shares"
-              icon="trending"
-              value={holdings ? totalText(values(shown), home) : "…"}
-              note={
-                unpriced
-                  ? `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`
-                  : "At the latest prices"
-              }
-            />
-            <Stat
-              label="Gain on them"
-              icon="bars"
-              value={holdings ? signed(totalText(gains, home)) : "…"}
-              note="Compared with what you paid, before fees"
-            />
-            <Stat
-              label="Investment accounts"
-              icon="briefcase"
-              value={isKnown ? totalText(totals, home) : "…"}
-              note="Shares and cash together"
-            />
-          </div>
-          {people.length > 1 && (
-            <div className="toolbar">
-              <select
-                className="select select-auto"
-                aria-label="Filter by owner"
-                value={owner}
-                onChange={(e) => setOwner(e.target.value)}
-              >
-                <option value={ALL}>All owners</option>
-                <option value="">Joint</option>
-                {people.map((p) => (
-                  <option key={p.userId} value={p.userId}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            </div>
+      </>
+    );
+  }
+  return (
+    <div className="sheet-page">
+      {header}
+      <LeftOut
+        currencies={[...new Set(unconverted.map(({ currency }) => currency))]}
+        what="Stocks and funds"
+      />
+      {(holding.length > 1 || notes.length > 0) && (
+        <div className="toolbar">
+          {holding.length > 1 && (
+            <select
+              className="select select-auto"
+              aria-label="Account"
+              value={chosen}
+              onChange={(e) => setAccountId(e.target.value)}
+            >
+              <option value={ALL}>All accounts</option>
+              <hr />
+              {holding.map((a) => (
+                <option key={a.id} value={a.id}>
+                  {a.name}
+                </option>
+              ))}
+            </select>
           )}
-          <div className="groups">
-            {investing.map((account) => {
-              const list = heldIn(account);
-              const balance = balances?.get(account.id);
-              const known = list.reduce((sum, h) => sum + (h.value ?? 0), 0);
-              const { label } = ACCOUNT_TYPES[account.type];
-              return (
-                <GroupCard
-                  key={account.id}
-                  label={account.name}
-                  icon="briefcase"
-                  badge={label !== account.name && <span className="badge">{label}</span>}
-                  total={balance ? money(balance.amount, account.currency) : "…"}
-                >
-                  <HoldingsTable
-                    account={account}
-                    holdings={list}
-                    cash={balance && holdings ? balance.amount - known : undefined}
-                    total={balance?.amount}
-                    onOpenMenu={(holding, anchor) => setOpen({ what: "menu", holding, anchor })}
-                  />
-                </GroupCard>
-              );
-            })}
-            {investing.length === 0 && (
-              <div className="card empty-inline">No investment accounts to show.</div>
-            )}
-          </div>
-        </>
+          <span className="spacer" />
+          {notes.length > 0 && <span className="hold-note">{notes.join(" · ")}</span>}
+        </div>
       )}
+      <section className="card sheet-card pivot-card" aria-label="Holdings">
+        {holdings ? (
+          <HoldingsTable
+            positions={shown}
+            accounts={accounts}
+            home={home}
+            canEdit={canEdit}
+            closed={closed}
+            onToggle={toggle}
+            onOpenStock={(stock, accountIds, anchor) => {
+              // The price isn't there to press.
+              if (isNarrow) setOpen({ what: "menu", stock, accountIds, anchor });
+              else openTrades(stock, accountIds);
+            }}
+            onOpenPrice={(stock, anchor) =>
+              setOpen({
+                what: "menu",
+                stock,
+                accountIds: stock.parts.map((h) => h.accountId),
+                anchor,
+              })
+            }
+          />
+        ) : (
+          <p className="empty-inline" role="status">
+            Adding it up…
+          </p>
+        )}
+      </section>
       {open?.what === "menu" && (
         <Menu
-          label={`Actions for ${open.holding.symbol}`}
+          label={`Actions for ${open.stock.symbol}`}
           anchor={open.anchor}
-          entries={menuOf(open.holding)}
+          entries={menuOf(open)}
           onClose={closeMenu}
         />
       )}
       {open?.what === "prices" && (
         <PricesDialog
           shares={
-            open.holding
-              ? priced.filter((x) => shareKey(x) === shareKey(shareOf(open.holding as Holding)))
+            open.stock
+              ? priced.filter((x) => open.stock && shareKey(x) === shareKey(open.stock))
               : priced
           }
           onSave={(edits) => void savePrices(edits)}
           onClose={close}
-          returnFocus={() => menuButtonOrMain(open.holding ? holdingKey(open.holding) : "")}
+          returnFocus={returnFocus}
         />
       )}
       {open?.what === "history" && (
         <PriceHistory
-          share={shareOf(open.holding)}
+          share={open.stock}
           canEdit={canEdit}
           onDelete={(price) =>
             void saveEdits(client, [{ op: "delete", kind: "sharePrice", id: price.id }])
           }
           onClose={close}
-          returnFocus={() => menuButtonOrMain(holdingKey(open.holding))}
+          returnFocus={returnFocus}
         />
       )}
-    </>
+    </div>
   );
 }
-
-const signed = (text: string) => (/^(−|\$0\.00$|US\$0\.00$)/.test(text) ? text : `+${text}`);

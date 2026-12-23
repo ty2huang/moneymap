@@ -8,11 +8,15 @@
   padding: 8vh 16px 24px;
   overflow-y: auto;
   background: rgba(16, 24, 40, 0.45);
-  opacity: 0;
-  transition: opacity 0.15s;
 }
-.modal-backdrop.is-open {
-  opacity: 1;
+/* A transition would also run while React Aria hides it to wait for a phone's keyboard. */
+.modal-backdrop[data-entering] {
+  animation: backdrop-in 0.15s;
+}
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
 }
 .modal {
   width: 100%;
@@ -20,11 +24,14 @@
   background: var(--surface);
   border-radius: 16px;
   box-shadow: var(--shadow-lg);
-  transform: translateY(8px) scale(0.985);
-  transition: transform 0.18s;
 }
-.modal-backdrop.is-open .modal {
-  transform: none;
+.modal-backdrop[data-entering] > .modal {
+  animation: modal-in 0.18s;
+}
+@keyframes modal-in {
+  from {
+    transform: translateY(8px) scale(0.985);
+  }
 }
 .modal-sm {
   max-width: 440px;
@@ -67,6 +74,9 @@
 .confirm-text {
   margin: 0;
   color: var(--text-2);
+}
+.modal-body > .confirm-text + .field {
+  margin-top: 16px;
 }
 
 .menu {

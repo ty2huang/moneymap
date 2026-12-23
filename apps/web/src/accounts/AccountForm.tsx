@@ -5,6 +5,7 @@ import type { Account, AccountType } from "../data/model";
 import { todayISO } from "../lib/dates";
 import type { Currency } from "../lib/money";
 import { currencySymbol } from "../lib/money";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { type AccountFields, type AccountProblems, fieldsOf, readAccount } from "./accountFields";
@@ -165,13 +166,11 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
           error={problems.startOn}
         >
           {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
+            <DateInput
+              field={field}
               max={today}
               value={fields.startOn}
-              onChange={(e) => change({ startOn: e.target.value })}
+              onChange={(startOn) => change({ startOn })}
             />
           )}
         </Field>

@@ -1,24 +1,33 @@
 import type { CSSProperties } from "react";
 import type { Member } from "../data/model";
 
-const COLORS = ["#0f766e", "#7c3aed", "#c2410c", "#1d4ed8", "#be185d", "#4d7c0f"];
+const COLORS = [
+  "#0f766e",
+  "#7c3aed",
+  "#c2410c",
+  "#1d4ed8",
+  "#be185d",
+  "#4d7c0f",
+  "#a16207",
+  "#0369a1",
+];
 
-export function colorFor(id: string) {
+// Always the same one for the same text.
+export function pickColor(colors: readonly string[], text: string) {
   let hash = 0;
-  for (const ch of id) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
-  return COLORS[hash % COLORS.length];
+  for (const ch of text) hash = (hash * 31 + ch.charCodeAt(0)) >>> 0;
+  return colors[hash % colors.length];
 }
-const initials = (name: string) =>
-  name
-    .split(/\s+/)
-    .map((word) => word.charAt(0))
-    .slice(0, 2)
-    .join("")
-    .toUpperCase();
+
+function initials(name: string) {
+  const words = name.trim().split(/\s+/);
+  const last = words.length > 1 ? words.at(-1) : "";
+  return `${words[0]?.charAt(0)}${last?.charAt(0)}`.toUpperCase();
+}
 
 export function Avatar({ person, size = 32 }: { person: Member; size?: number }) {
   const style = {
-    "--av": colorFor(person.userId),
+    "--av": pickColor(COLORS, person.userId),
     width: size,
     height: size,
     fontSize: Math.round(size * 0.38),

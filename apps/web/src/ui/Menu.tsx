@@ -1,4 +1,4 @@
-import { type RefObject, useMemo } from "react";
+import { Fragment, type ReactNode, type RefObject, useMemo } from "react";
 import {
   Menu as AriaMenu,
   Header,
@@ -15,17 +15,27 @@ export type MenuEntry =
       id?: string;
       label: string;
       icon?: IconName;
-      meta?: string;
+      meta?: ReactNode;
       isActive?: boolean;
       isDanger?: boolean;
       isDisabled?: boolean;
       onAction: () => void;
     }
-  | { divider: string };
+  // Between groups. The header is for the group after it.
+  | { divider: string; header?: string };
+
+type Action = Exclude<MenuEntry, { divider: string }>;
+interface Group {
+  id: string;
+  header: ReactNode;
+  entries: Action[];
+}
+
+const MIN_WIDTH = 200;
 
 interface Props {
   label: string;
-  header?: string;
+  header?: ReactNode;
   entries: MenuEntry[];
   anchor: Element;
   at?: { x: number; y: number } | undefined;
@@ -51,27 +61,15 @@ export function Menu({
     () => (x === undefined || y === undefined ? undefined : () => new DOMRect(x, y, 0, 0)),
     [x, y],
   );
-  const items = entries.map((entry) =>
-    "divider" in entry ? (
-      <Separator key={entry.divider} className="menu-divider" />
-    ) : (
-      <MenuItem
-        key={entry.id ?? entry.label}
-        className={`menu-item ${entry.isDanger ? "is-danger" : ""}`}
-        textValue={entry.label}
-        isDisabled={entry.isDisabled ?? false}
-        onAction={entry.onAction}
-      >
-        {entry.icon && <Icon name={entry.icon} size={16} />}
-        <span className="menu-label">{entry.label}</span>
-        {entry.meta && <span className="menu-meta">{entry.meta}</span>}
-        {entry.isActive && <Icon name="check" size={16} className="menu-check" />}
-      </MenuItem>
-    ),
-  );
+  const groups: Group[] = [{ id: "first", header, entries: [] }];
+  for (const entry of entries) {
+    if ("divider" in entry) groups.push({ id: entry.divider, header: entry.header, entries: [] });
+    else groups.at(-1)?.entries.push(entry);
+  }
   return (
     <Popover
       className="menu"
+      style={{ minWidth: point ? MIN_WIDTH : Math.max(MIN_WIDTH, anchor.clientWidth) }}
       triggerRef={trigger}
       isOpen
       onOpenChange={(isOpen) => {
@@ -83,15 +81,35 @@ export function Menu({
       {...(returnFocus && { restoreFocus: returnFocus })}
     >
       <AriaMenu aria-label={label} autoFocus="first" onClose={onClose} className="menu-items">
-        {header ? (
-          <MenuSection>
-            <Header className="menu-header">{header}</Header>
-            {items}
-          </MenuSection>
-        ) : (
-          items
-        )}
+        {groups.map((group, i) => (
+          <Fragment key={group.id}>
+            {i > 0 && <Separator className="menu-divider" />}
+            {group.header ? (
+              <MenuSection>
+                <Header className="menu-header">{group.header}</Header>
+                {group.entries.map(itemOf)}
+              </MenuSection>
+            ) : (
+              group.entries.map(itemOf)
+            )}
+          </Fragment>
+        ))}
       </AriaMenu>
     </Popover>
   );
 }
+
+const itemOf = (entry: Action) => (
+  <MenuItem
+    key={entry.id ?? entry.label}
+    className={`menu-item ${entry.isDanger ? "is-danger" : ""}`}
+    textValue={entry.label}
+    isDisabled={entry.isDisabled ?? false}
+    onAction={entry.onAction}
+  >
+    {entry.icon && <Icon name={entry.icon} size={16} />}
+    <span className="menu-label">{entry.label}</span>
+    {entry.meta && <span className="menu-meta">{entry.meta}</span>}
+    {entry.isActive && <Icon name="check" size={16} className="menu-check" />}
+  </MenuItem>
+);

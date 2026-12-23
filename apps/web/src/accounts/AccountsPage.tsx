@@ -1,4 +1,4 @@
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
@@ -8,7 +8,6 @@ import { changesTo } from "../data/changes";
 import type { Account, Edit, Patch } from "../data/model";
 import { todayISO } from "../lib/dates";
 import { type AmountInHome, totalText } from "../lib/money";
-import { uuidv7 } from "../lib/uuid";
 import { inWords } from "../lib/words";
 import { Dialog } from "../ui/Dialog";
 import { menuButtonOrMain } from "../ui/focus";
@@ -19,6 +18,7 @@ import { Stat } from "../ui/Stat";
 import { toast } from "../ui/toast";
 import { AccountForm } from "./AccountForm";
 import { AccountRow } from "./AccountRow";
+import { AddAccount } from "./AddAccount";
 
 type Open =
   | { what: "add" }
@@ -90,11 +90,6 @@ export function AccountsPage() {
   const update = (a: Account, patch: Patch<"account">, message: string) =>
     save({ op: "update", kind: "account", id: a.id, patch }, message);
 
-  function add(values: Omit<Account, "id" | "disabledOn">) {
-    const id = uuidv7();
-    const record = { ...values, id, disabledOn: null };
-    void save({ op: "create", kind: "account", id, record }, `Added ${values.name}`);
-  }
   function change(opened: Account, values: Omit<Account, "id" | "disabledOn">) {
     const changes = changesTo(opened, values);
     if (!changes) return close();
@@ -103,18 +98,24 @@ export function AccountsPage() {
   }
 
   function menuOf(a: Account): MenuEntry[] {
+    const ofAccount = { account: { keys: [a.id] } };
     const views: MenuEntry[] = [
       {
         label: "View transactions",
         icon: "list",
-        onAction: () => void navigate({ to: "/transactions", search: { account: a.id } }),
+        onAction: () => void navigate({ to: "/transactions", state: { filters: ofAccount } }),
+      },
+      {
+        label: "View transfers",
+        icon: "transfer",
+        onAction: () => void navigate({ to: "/transfers", state: { filters: ofAccount } }),
       },
     ];
     if (groupOf(a) === "investment") {
       views.push({
         label: "View trades",
         icon: "trending",
-        onAction: () => void navigate({ to: "/investments", search: { account: a.id } }),
+        onAction: () => void navigate({ to: "/investments", state: { filters: ofAccount } }),
       });
     }
     if (!canEdit) return views;
@@ -162,7 +163,7 @@ export function AccountsPage() {
   return (
     <>
       <PageHeader title="Accounts" subtitle="What your household holds and owes." canEdit={canEdit}>
-        {accounts.length > 0 && addButton("Add account")}
+        {addButton("Add account")}
       </PageHeader>
       {accounts.length === 0 ? (
         <div className="card empty">
@@ -178,7 +179,7 @@ export function AccountsPage() {
         </div>
       ) : (
         <>
-          <div className="stats">
+          <div className="stats stats-sum">
             <Stat
               label="Held in accounts"
               icon="landmark"
@@ -195,7 +196,11 @@ export function AccountsPage() {
               label="Net, accounts only"
               icon="wallet"
               value={total(active, (a) => (isOwed(groupOf(a)) ? -1 : 1))}
-              note="Before assets like your home"
+              note={
+                <>
+                  Before assets like your home · <Link to="/">see net worth</Link>
+                </>
+              }
             />
           </div>
           <div className="toolbar">
@@ -266,7 +271,9 @@ export function AccountsPage() {
             })}
             {visible.length === 0 && (
               <div className="card empty-inline">
-                No accounts to show.{" "}
+                {text || owner !== ALL
+                  ? "No accounts match your filters. "
+                  : "All accounts here are disabled."}
                 {(text || owner !== ALL) && (
                   <button
                     type="button"
@@ -292,7 +299,7 @@ export function AccountsPage() {
           onClose={closeMenu}
         />
       )}
-      {open?.what === "add" && <AccountForm account={null} onSave={add} onClose={close} />}
+      {open?.what === "add" && <AddAccount onClose={close} />}
       {open?.what === "edit" && chosen && (
         <AccountForm
           account={open.opened}
@@ -337,7 +344,7 @@ const AccountsTable = ({ owed, children }: { owed: boolean; children: ReactNode 
           <th>Account</th>
           <th className="col-type">Type</th>
           <th className="col-owner hide-md">Owner</th>
-          <th className="num col-start hide-sm">Starting balance</th>
+          <th className="num col-start hide-sm">{owed ? "Owed at start" : "Starting balance"}</th>
           <th className="num col-balance">{owed ? "Owed now" : "Current balance"}</th>
           <th className="col-actions">
             <span className="sr-only">Actions</span>

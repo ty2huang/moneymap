@@ -135,6 +135,9 @@ func (l *ledger) contributionRoom() *homev1.GetContributionRoomResponse {
 		latest[of] = count
 	}
 	answer := &homev1.GetContributionRoomResponse{LeftOut: currenciesNamed(sortedKeys(leftOut))}
+	if year := dateOf(l.today).Year(); year <= lastKnownTFSAYear {
+		answer.TfsaLimit = &homev1.TFSALimit{Year: int32(year), AmountCents: tfsaLimitCents(year)}
+	}
 	for of, person := range people {
 		answer.People = append(answer.People, person)
 		if count, ok := latest[of]; ok {

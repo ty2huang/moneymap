@@ -1,19 +1,18 @@
-import { HOURS, WEEKDAYS } from "./times";
+import type { Schedule } from "@moneymap/web/backups/times";
+import { WEEKDAYS } from "@moneymap/web/lib/dates";
 
-export interface Schedule {
-  weekly: boolean;
-  weekday: number;
-  hour: number;
-}
+const HOURS = Array.from({ length: 24 }, (_, hour) => ({
+  hour,
+  label: new Date(2000, 0, 1, hour).toLocaleTimeString("en-US", { timeStyle: "short" }),
+}));
 
 interface Props {
   schedule: Schedule;
   error?: string | undefined;
-  isDisabled?: boolean;
   onChange: (schedule: Schedule) => void;
 }
 
-export function ScheduleSetting({ schedule, error, isDisabled = false, onChange }: Props) {
+export function ScheduleSetting({ schedule, error, onChange }: Props) {
   const { weekly, weekday, hour } = schedule;
   return (
     <div className="setting">
@@ -30,7 +29,6 @@ export function ScheduleSetting({ schedule, error, isDisabled = false, onChange 
         <select
           className="select select-sm"
           aria-label="Day"
-          disabled={isDisabled}
           value={weekly ? weekday : "daily"}
           onChange={({ target: { value } }) =>
             onChange({
@@ -50,7 +48,6 @@ export function ScheduleSetting({ schedule, error, isDisabled = false, onChange 
         <select
           className="select select-sm"
           aria-label="Time"
-          disabled={isDisabled}
           value={hour}
           onChange={({ target }) => onChange({ weekly, weekday, hour: Number(target.value) })}
         >

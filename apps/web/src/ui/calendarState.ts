@@ -106,19 +106,29 @@ export interface CalendarState {
   view: ViewName;
   at: string;
   hasMoved: boolean;
+  // The last day that can be picked. Empty if there's none.
+  max: string;
 }
 export type CalendarStep = { state: CalendarState } | { chosen: string } | "closed";
 
-export const openCalendar = (value: string): CalendarState => ({
+const within = (date: string, max: string) => (max && date > max ? max : date);
+
+export const openCalendar = (value: string, max = ""): CalendarState => ({
   view: "days",
-  at: value || todayISO(),
+  at: within(value || todayISO(), max),
   hasMoved: false,
+  max,
 });
 
 export const turnPage = (state: CalendarState, n: number): CalendarState => ({
   ...state,
-  at: VIEWS[state.view].page(state.at, n),
+  at: within(VIEWS[state.view].page(state.at, n), state.max),
 });
+
+export function hasPage({ view, at, max }: CalendarState, n: number): boolean {
+  const { cells, page } = VIEWS[view];
+  return !max || cells(page(at, n)).some((cell) => !cell.isOut && cell.from <= max);
+}
 
 export function zoomOut(state: CalendarState): CalendarState {
   const { up } = VIEWS[state.view];
@@ -127,7 +137,7 @@ export function zoomOut(state: CalendarState): CalendarState {
 
 export function pickDate(state: CalendarState, date: string): CalendarStep {
   const { into } = VIEWS[state.view];
-  return into ? { state: { ...state, view: into, at: date } } : { chosen: date };
+  return into ? { state: { ...state, view: into, at: within(date, state.max) } } : { chosen: date };
 }
 
 export function calendarKey(state: CalendarState, key: string): CalendarStep | null {
@@ -148,5 +158,5 @@ export function calendarKey(state: CalendarState, key: string): CalendarStep | n
     }),
   };
   const move = moves[key];
-  return move ? { state: { ...state, at: move(), hasMoved: true } } : null;
+  return move ? { state: { ...state, at: within(move(), state.max), hasMoved: true } } : null;
 }

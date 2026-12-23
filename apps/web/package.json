@@ -3,8 +3,8 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./backups/ScheduleSetting": "./src/backups/ScheduleSetting.tsx",
     "./backups/times": "./src/backups/times.ts",
+    "./lib/dates": "./src/lib/dates.ts",
     "./styles/*": "./src/styles/*",
     "./ui/*": "./src/ui/*.tsx"
   },

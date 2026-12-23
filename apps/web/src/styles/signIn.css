@@ -206,9 +206,15 @@
 }
 .onboard-main {
   width: 100%;
-  max-width: 568px;
+  max-width: 900px;
   margin: 0 auto;
   padding: 56px 24px 72px;
+}
+.onboard-main.is-card {
+  max-width: 568px;
+}
+.onboard-main.is-page {
+  max-width: 848px;
 }
 .onboard-intro {
   max-width: 580px;
@@ -225,6 +231,11 @@
   margin: 0;
   font-size: 15px;
   color: var(--text-2);
+}
+.onboard-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
 }
 .onboard-card {
   padding: 24px;
@@ -269,20 +280,34 @@
   margin: 12px 0 0;
   color: var(--danger);
 }
-.onboard-note {
-  margin: 16px 0 0;
-  text-align: center;
-  font-size: 12.5px;
-  color: var(--text-3);
+.waiting-list {
+  max-width: 680px;
+  margin: 0 auto 24px;
 }
-.pairing-steps {
-  padding: 14px 16px;
-  border-radius: var(--radius);
-  background: var(--surface-2);
+.waiting-card {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  padding: 20px 24px;
 }
-.pairing-steps p {
-  margin: 4px 0 0;
+.waiting-card .onboard-icon {
+  flex: none;
+}
+.waiting-text {
+  flex: 1;
+  min-width: 0;
+}
+.waiting-text h2 {
+  margin: 2px 0 4px;
+  font-size: 16px;
+  font-weight: 650;
+}
+.waiting-text p {
+  margin: 0;
   color: var(--text-2);
+}
+.waiting-actions {
+  flex: none;
 }
 @media (max-width: 860px) {
   .auth {
@@ -301,5 +326,20 @@
   }
   .onboard-email {
     display: none;
+  }
+}
+@media (max-width: 560px) {
+  .waiting-card {
+    flex-wrap: wrap;
+    padding: 18px;
+  }
+  .waiting-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .waiting-actions {
+    width: 100%;
+  }
+  .waiting-actions .btn {
+    width: 100%;
   }
 }

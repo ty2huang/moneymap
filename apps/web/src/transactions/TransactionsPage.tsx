@@ -1,10 +1,10 @@
 import { useState, useSyncExternalStore } from "react";
 import { saveEdits, useHousehold } from "../app/household";
 import { money, sumText } from "../lib/money";
-import { AddAccountFirst } from "../sheet/AddAccountFirst";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
+import type { Filters } from "../sheet/types";
 import { iconNamed } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { Amount } from "./columns";
@@ -15,13 +15,11 @@ import type { TransactionRow } from "./rows";
 import { transactionSource } from "./source";
 import { TransactionForm } from "./TransactionForm";
 
-export function TransactionsPage({ accountId }: { accountId: string | undefined }) {
+export function TransactionsPage({ filters }: { filters: Filters | undefined }) {
   const household = useHousehold();
   const [linking, setLinking] = useState<string | null>(null);
   const [source] = useState(() => transactionSource(household, setLinking));
-  const [model] = useState(
-    () => new SheetModel(source, accountId ? { account: { keys: [accountId] } } : undefined),
-  );
+  const [model] = useState(() => new SheetModel(source, filters));
   const { rows, context, canEdit, home, reimbursement } = useSyncExternalStore(
     source.subscribe,
     source.read,
@@ -111,11 +109,11 @@ export function TransactionsPage({ accountId }: { accountId: string | undefined 
             }}
           />
         )}
-        notReady={
-          <AddAccountFirst>
-            Every transaction belongs to an account, such as a chequing account or a credit card.
-          </AddAccountFirst>
-        }
+        needs={{
+          accounts: 1,
+          title: "Add an account first",
+          text: "Every transaction belongs to an account, such as a chequing account or a credit card.",
+        }}
       />
       {linkingRow && linkingRow.amount !== null && linkingRow.amount > 0 && (
         <ReimbursementsDialog

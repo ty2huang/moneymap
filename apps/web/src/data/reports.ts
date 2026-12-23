@@ -156,6 +156,8 @@ export interface Holding {
   accountId: string;
   symbol: string;
   exchange: string;
+  // Empty if it's not known.
+  name: string;
   // Hundred-millionths. Negative when sold short.
   shares: number;
   // For one share, in hundred-millionths of the account's currency. Null if a trade has no price.
@@ -179,6 +181,7 @@ export async function fetchHoldings(client: HouseholdClient): Promise<Holding[]>
     accountId: h.accountId,
     symbol: h.symbol,
     exchange: h.exchange,
+    name: h.name,
     shares: Number(h.sharesE8),
     averagePrice: readOptional(h.averagePriceE8),
     price: readOptional(h.priceE8),
@@ -233,6 +236,8 @@ export interface Room {
 
 export interface Rooms {
   people: Room[];
+  // This year's, if it's known. Servers up to 0.2.0 never send it.
+  tfsaLimit: { year: number; amount: number } | null;
   leftOut: Currency[];
 }
 
@@ -245,7 +250,7 @@ const readRoomFlow = ({ transferId, on, amountCents }: pb.RoomFlow): RoomFlow =>
 export async function fetchRooms(client: HouseholdClient): Promise<Rooms> {
   const value = create(pb.GetContributionRoomRequestSchema);
   const request = { case: "getContributionRoom", value } as const;
-  const { people, leftOut } = await answerTo(client, request, "contributionRoom");
+  const { people, leftOut, tfsaLimit } = await answerTo(client, request, "contributionRoom");
   return {
     people: people.map(
       (p): Room => ({
@@ -277,6 +282,7 @@ export async function fetchRooms(client: HouseholdClient): Promise<Rooms> {
               },
       }),
     ),
+    tfsaLimit: tfsaLimit ? { year: tfsaLimit.year, amount: Number(tfsaLimit.amountCents) } : null,
     leftOut: leftOut.map(readCurrency),
   };
 }

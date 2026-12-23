@@ -2,16 +2,14 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { useState } from "react";
-import { ago } from "../lib/dates";
+import { OnlineState } from "../backups/OnlineState";
+import { Fact, ServerCard } from "../backups/ServerCard";
 import { Icon } from "../ui/Icon";
 import { households } from "./api";
-import { Card, type CardProps } from "./Card";
+import type { CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
 import { MoveDialog } from "./MoveDialog";
 import { RenameDialog } from "./RenameDialog";
-
-const RENAME = "rename-computer";
-const MOVE = "move-computer";
 
 export function HomeComputer({ householdId, details, isOwner }: CardProps) {
   const { change } = useHouseholdChange(householdId);
@@ -21,46 +19,48 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
   if (!server) return null;
   const { label, state, lastSeenAt, version } = server;
   const isOnline = state === ServerState.ONLINE;
+  const facts = (
+    <>
+      <Fact label="Status">
+        <OnlineState
+          isOnline={isOnline}
+          {...(lastSeenAt && { lastSeen: timestampDate(lastSeenAt) })}
+        />
+      </Fact>
+      <Fact label="Computer">
+        <span className="server-name">{label}</span>
+        {isOwner && (
+          <button
+            type="button"
+            className="icon-btn"
+            title="Rename"
+            aria-label="Rename the computer"
+            onClick={() => setOpen("rename")}
+          >
+            <Icon name="pencil" size={15} />
+          </button>
+        )}
+      </Fact>
+    </>
+  );
   return (
-    <Card title="Home computer" text="Your household’s records are kept on it.">
-      <div className="person">
-        <span className="computer-icon">
-          <Icon name="server" size={18} />
-        </span>
-        <div className="person-text">
-          <strong>{label}</strong>
-          <span>
-            {isOnline || !lastSeenAt
-              ? `MoneyMap Server ${version}`
-              : `Last seen ${ago(timestampDate(lastSeenAt))}`}
-          </span>
-        </div>
-        <div className="person-actions">
-          <span className={`badge ${isOnline ? "badge-role-owner" : "badge-warning"}`}>
-            {isOnline ? "Online" : "Offline"}
-          </span>
-          {isOwner && (
-            <button
-              type="button"
-              id={RENAME}
-              className="btn btn-secondary btn-sm"
-              onClick={() => setOpen("rename")}
-            >
-              Rename
-            </button>
-          )}
-          {isOwner && !move && (
-            <button
-              type="button"
-              id={MOVE}
-              className="btn btn-secondary btn-sm"
-              onClick={() => setOpen("move")}
-            >
-              Move
-            </button>
-          )}
-        </div>
-      </div>
+    <ServerCard
+      computer={<strong>{label}</strong>}
+      isOwner={isOwner}
+      version={version}
+      facts={facts}
+      actions={
+        !move && (
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            onClick={() => setOpen("move")}
+          >
+            Move to another computer
+          </button>
+        )
+      }
+    >
       {move && (
         <Moving
           move={move}
@@ -70,7 +70,7 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
               ? () =>
                   change({
                     save: () => households.cancelServerMove({ householdId }),
-                    done: "The move was cancelled.",
+                    done: "The move was cancelled",
                     problems: {
                       [Code.FailedPrecondition]:
                         "It’s too late to cancel. The move is almost done.",
@@ -86,22 +86,24 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
           oldComputer={label}
           isOldOnline={isOnline}
           onClose={close}
-          returnFocus={() => document.getElementById(MOVE)}
         />
       )}
       {open === "rename" && (
         <RenameDialog
           title="Rename computer"
-          label="Name for that computer"
+          label="Computer name"
+          hint="Only used in MoneyMap. It doesn’t rename the computer itself."
           name={label}
           onSave={(serverLabel) =>
-            change({ save: () => households.updateHousehold({ householdId, serverLabel }) })
+            change({
+              save: () => households.updateHousehold({ householdId, serverLabel }),
+              done: "Computer renamed",
+            })
           }
           onClose={close}
-          returnFocus={() => document.getElementById(RENAME)}
         />
       )}
-    </Card>
+    </ServerCard>
   );
 }
 

@@ -1,150 +1,243 @@
 import type { Account } from "../data/model";
 import type { Holding } from "../data/reports";
 import { fmtDate } from "../lib/dates";
-import { money } from "../lib/money";
+import { type Currency, money } from "../lib/money";
 import { priceText, roundedPrice, sharesText } from "../lib/shares";
+import { Delta } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
+import { byStock, type HeldStock, knownSums, type Position, type Sums, sumsOf } from "./positions";
 
 interface Props {
-  account: Account;
-  holdings: Holding[];
-  // Undefined until the server has worked them out.
-  cash: number | undefined;
-  total: number | undefined;
-  onOpenMenu: (holding: Holding, anchor: Element) => void;
+  positions: readonly Position[];
+  accounts: ReadonlyMap<string, Account>;
+  home: Currency;
+  canEdit: boolean;
+  closed: ReadonlySet<string>;
+  onToggle: (id: string) => void;
+  // The accounts to show its trades in.
+  onOpenStock: (stock: HeldStock, accountIds: string[], anchor: Element) => void;
+  onOpenPrice: (stock: HeldStock, anchor: Element) => void;
 }
 
-export const holdingKey = (h: Holding) => [h.accountId, h.exchange, h.symbol].join("\n");
-
-const share = (part: number, whole: number | undefined) =>
-  whole && whole > 0 ? `${((part / whole) * 100).toFixed(1)}%` : "";
-
-export function HoldingsTable({ account, holdings, cash, total, onOpenMenu }: Props) {
-  const { currency } = account;
-  const inOrder = [...holdings].sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-  const hasUnpriced = holdings.some((h) => h.price === null);
+export function HoldingsTable({ positions, home, ...rows }: Props) {
+  const long = positions.filter((h) => h.shares > 0);
+  const short = positions.filter((h) => h.shares < 0);
+  const section = (label: string, list: Position[]) =>
+    list.length > 0 && (
+      <>
+        {short.length > 0 && (
+          <SumRow className="is-section" label={label} list={list} home={home} />
+        )}
+        {byStock(list).map((stock) => (
+          <StockRows key={stock.id} stock={stock} home={home} {...rows} />
+        ))}
+      </>
+    );
   return (
-    <div className="table-wrap">
-      <table className="table holdings-table">
+    <div className="pivot-scroll">
+      <table className="pivot holdings">
+        <caption className="sr-only">Stocks and funds held now</caption>
         <thead>
           <tr>
-            <th>Symbol</th>
-            <th className="num hide-sm">Shares</th>
-            <th className="num hide-md">Average cost</th>
-            <th className="num hide-sm">Price</th>
-            <th className="num">Value</th>
-            <th className="num hide-sm">Gain</th>
-            <th className="num hide-md">Of account</th>
-            <th className="col-actions">
-              <span className="sr-only">Actions</span>
+            <th scope="col">Stock or fund</th>
+            <th scope="col" className="hold-account hide-sm">
+              Account
+            </th>
+            <th scope="col" className="hide-sm">
+              Shares
+            </th>
+            <th
+              scope="col"
+              className="hide-sm"
+              title="What each share was bought for, or sold for if short, before fees"
+            >
+              Average price
+            </th>
+            <th scope="col" className="hide-sm">
+              Current price
+            </th>
+            <th scope="col" className="is-total">
+              Value
+            </th>
+            <th scope="col" className="is-total">
+              Gain or loss
             </th>
           </tr>
         </thead>
         <tbody>
-          {inOrder.map((h) => (
-            <tr key={holdingKey(h)}>
-              <td>
-                <div className="acct-name">
-                  <span className="name-text">{h.symbol}</span>
-                  {h.isMissingTrades && (
-                    <span
-                      className="badge badge-warning"
-                      title="More were sold than bought, so a purchase is missing"
-                    >
-                      Missing a buy
-                    </span>
-                  )}
-                  {h.shares < 0 && !h.isMissingTrades && <span className="badge">Short</span>}
-                </div>
-                <div className="acct-sub">{h.exchange}</div>
-                <div className="acct-sub show-sm">
-                  {sharesText(h.shares)}
-                  {h.price !== null && ` at ${priceText(h.price, currency)}`}
-                </div>
-              </td>
-              <td className="num hide-sm">{sharesText(h.shares)}</td>
-              <td className="num hide-md">
-                {h.averagePrice === null ? (
-                  <span className="muted" title="A trade has no price">
-                    Unknown
-                  </span>
-                ) : (
-                  priceText(roundedPrice(h.averagePrice), currency)
-                )}
-              </td>
-              <td className="num hide-sm">
-                {h.price === null ? (
-                  <span className="cell-need">No price</span>
-                ) : (
-                  priceText(h.price, currency)
-                )}
-                {h.priceFrom && (
-                  <div className="acct-sub">
-                    {h.priceFrom.what === "trade" ? "Trade on " : ""}
-                    {fmtDate(h.priceFrom.date)}
-                  </div>
-                )}
-              </td>
-              <td className="num">
-                <div className="balance">{h.value === null ? "—" : money(h.value, currency)}</div>
-                <div className="show-sm">
-                  <Gain holding={h} account={account} />
-                </div>
-              </td>
-              <td className="num hide-sm">
-                <Gain holding={h} account={account} />
-              </td>
-              <td className="num hide-md">{h.value === null ? "" : share(h.value, total)}</td>
-              <td className="col-actions">
-                <button
-                  type="button"
-                  className="icon-btn"
-                  data-menu-for={holdingKey(h)}
-                  aria-label={`Actions for ${h.symbol}`}
-                  aria-haspopup="menu"
-                  onClick={(e) => onOpenMenu(h, e.currentTarget)}
-                >
-                  <Icon name="more" />
-                </button>
-              </td>
-            </tr>
-          ))}
-          <tr>
-            <td>
-              <div className="acct-name">Cash</div>
-              {hasUnpriced && <div className="acct-sub">Includes shares without a price</div>}
-            </td>
-            <td className="hide-sm" />
-            <td className="hide-md" />
-            <td className="hide-sm" />
-            <td className="num">
-              <div className="balance">{cash === undefined ? "…" : money(cash, currency)}</div>
-            </td>
-            <td className="hide-sm" />
-            <td className="num hide-md">{cash === undefined ? "" : share(cash, total)}</td>
-            <td />
-          </tr>
+          {section("Long", long)}
+          {section("Short", short)}
         </tbody>
+        <tfoot>
+          <SumRow
+            label={long.length && short.length ? "Net total" : "Total"}
+            list={positions}
+            home={home}
+          />
+        </tfoot>
       </table>
     </div>
   );
 }
 
-function Gain({ holding, account }: { holding: Holding; account: Account }) {
-  const { gain, value } = holding;
-  if (gain === null || value === null) return <span className="muted">—</span>;
-  const cost = Math.abs(value - gain);
+interface SumRowProps {
+  label: string;
+  list: readonly Position[];
+  home: Currency;
+  className?: string;
+}
+
+const SumRow = ({ label, list, home, className }: SumRowProps) => (
+  <tr className={className}>
+    <th scope="row">{label}</th>
+    <td className="hide-sm" colSpan={4} />
+    <Totals sums={knownSums(list)} home={home} />
+  </tr>
+);
+
+const Totals = ({ sums: { value, gain, cost }, home }: { sums: Sums; home: Currency }) => (
+  <>
+    <td className="is-total" title={value === null ? undefined : money(value, home)}>
+      {value === null ? "—" : money(value, home, { whole: true })}
+    </td>
+    <td className="is-total">
+      <Delta cents={gain} of={cost} currency={home} />
+    </td>
+  </>
+);
+
+type StockRowsProps = Omit<Props, "positions"> & { stock: HeldStock };
+
+function StockRows(props: StockRowsProps) {
+  const { stock, accounts, home, canEdit, closed, onToggle, onOpenStock, onOpenPrice } = props;
+  const { symbol, exchange, name, currency, parts } = stock;
+  const nameOf = ({ accountId }: Holding) => accounts.get(accountId)?.name ?? "";
+  const isSplit = parts.length > 1;
+  const isOpen = isSplit && !closed.has(stock.id);
+  const idsOf = (list: readonly Holding[]) => list.map((h) => h.accountId);
+  const openTitle = `${[symbol, exchange, name].filter(Boolean).join(" · ")}. See its trades`;
+  const average = (price: number | null) =>
+    price === null ? "—" : priceText(roundedPrice(price), currency);
+  const onPhone = (shares: number) => (
+    <span className="hold-line show-sm">
+      {sharesText(shares)}
+      {stock.price !== null && ` × ${priceText(stock.price, currency)}`}
+    </span>
+  );
   return (
     <>
-      <div className={gain > 0 ? "is-in" : gain < 0 ? "is-loss" : ""}>
-        {money(gain, account.currency, { signed: true })}
-      </div>
-      {cost > 0 && (
-        <div className="acct-sub">
-          {gain < 0 ? "−" : "+"}
-          {((Math.abs(gain) / cost) * 100).toFixed(1)}%
-        </div>
-      )}
+      <tr className="hold-row">
+        <th scope="row">
+          <div className="hold-stock">
+            {isSplit && (
+              <button
+                type="button"
+                className="pivot-fold"
+                aria-expanded={isOpen}
+                aria-label={`${symbol} by account`}
+                onClick={() => onToggle(stock.id)}
+              >
+                <Icon name="chevronRight" size={14} />
+              </button>
+            )}
+            <button
+              type="button"
+              className="hold-link"
+              title={openTitle}
+              onClick={(e) => onOpenStock(stock, idsOf(parts), e.currentTarget)}
+            >
+              <strong>{symbol}</strong>{" "}
+              {exchange && <span className="stock-exchange">{exchange}</span>}
+              <StockNote stock={stock} nameOf={nameOf} />
+              {onPhone(stock.shares)}
+            </button>
+          </div>
+        </th>
+        <td className="hold-account hide-sm">
+          {isSplit ? `${parts.length} accounts` : parts.map(nameOf)}
+        </td>
+        <td className="hide-sm">{sharesText(stock.shares)}</td>
+        <td className="hide-sm">{average(stock.averagePrice)}</td>
+        <td className="hide-sm">
+          <button
+            type="button"
+            className="pivot-value"
+            aria-haspopup="menu"
+            aria-label={`Price of ${symbol}`}
+            title={priceTitle(stock)}
+            onClick={(e) => onOpenPrice(stock, e.currentTarget)}
+          >
+            <CurrentPrice stock={stock} canEdit={canEdit} />
+          </button>
+        </td>
+        <Totals sums={stock} home={home} />
+      </tr>
+      {isOpen &&
+        parts.map((h) => (
+          <tr key={h.accountId} className="is-sub">
+            <th scope="row">
+              <div className="hold-stock">
+                <button
+                  type="button"
+                  className="hold-link"
+                  title={openTitle}
+                  onClick={(e) => onOpenStock(stock, [h.accountId], e.currentTarget)}
+                >
+                  {nameOf(h)}
+                  {onPhone(h.shares)}
+                </button>
+              </div>
+            </th>
+            <td className="hide-sm" />
+            <td className="hide-sm">{sharesText(h.shares)}</td>
+            <td className="hide-sm">{average(h.averagePrice)}</td>
+            <td className="hide-sm">{h.price !== null && priceText(h.price, currency)}</td>
+            <Totals sums={sumsOf(h)} home={home} />
+          </tr>
+        ))}
     </>
   );
+}
+
+function StockNote({ stock, nameOf }: { stock: HeldStock; nameOf: (h: Holding) => string }) {
+  const missing = stock.parts.filter((h) => h.isMissingTrades).map(nameOf);
+  if (missing.length) {
+    return (
+      <span
+        className="cell-need"
+        title={`${missing.join(" and ")} can’t sell shares short, so more was sold than its trades show it had.`}
+      >
+        Missing a purchase?
+      </span>
+    );
+  }
+  if (stock.averagePrice === null) {
+    return (
+      <span className="cell-need" title="One of its trades has no share price.">
+        Missing a price
+      </span>
+    );
+  }
+  return stock.name ? <span className="hold-name">{stock.name}</span> : null;
+}
+
+function CurrentPrice({ stock, canEdit }: { stock: HeldStock; canEdit: boolean }) {
+  const { price, priceFrom, currency } = stock;
+  if (price === null) {
+    return canEdit ? (
+      <span className="cell-need">Add price</span>
+    ) : (
+      <span className="muted">—</span>
+    );
+  }
+  const text = priceText(price, currency);
+  return priceFrom?.what === "trade" ? <span className="muted">{text}</span> : text;
+}
+
+function priceTitle({ priceFrom }: HeldStock): string {
+  if (!priceFrom) return "There’s no price yet.";
+  const day = fmtDate(priceFrom.date);
+  return priceFrom.what === "trade"
+    ? `No current price. This is from the last trade, on ${day}.`
+    : `Typed in for ${day}.`;
 }

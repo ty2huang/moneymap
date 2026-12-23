@@ -1,8 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noRecords, type Records, type Transfer } from "../data/model";
 import { account, byId } from "../data/testRecords";
-import { pastedBlock, readBlock } from "../sheet/blocks";
-import { transferColumns } from "./columns";
+import { feePayerFilter, transferColumns } from "./columns";
 import { costOf, makeRowBuilder, receivedOf, type TransferPatch } from "./rows";
 import { planEdit } from "./rules";
 
@@ -91,40 +90,21 @@ test("what didn’t arrive is a fee, or interest on a loan", () => {
   expect(receivedOf(rowOf(transfer()))).toBe(10000);
 });
 
-describe("pasting over a transfer", () => {
+test("a fee is paid from where it was sent, or where it arrived if that’s outside", () => {
+  const payersOf = (patch: TransferPatch) =>
+    feePayerFilter([]).filter?.keysOf?.(rowOf(transfer(patch)));
+  expect(payersOf({ received: 9800 })).toEqual(["chequing"]);
+  expect(payersOf({ fromId: null, received: 9800 })).toEqual(["savings"]);
+  expect(payersOf({ received: null })).toEqual([]);
+  expect(payersOf({ received: 10000 })).toEqual([]);
+  expect(payersOf({ toId: "mortgage", received: 4000 })).toEqual([]);
+});
+
+test("filling down leaves out an amount received that’s only worked out", () => {
   const accounts = [...recordsWith(transfer()).account.values()];
-  const columns = transferColumns({ accounts, home: "CAD", canEdit: true });
-  function paste(cells: string[], first: string, saved: Transfer) {
-    const row = rowOf(saved);
-    const cell = { r: 0, id: saved.id, c: columns.findIndex((x) => x.key === first) };
-    const block = pastedBlock(cells.join("\t"), { cur: cell, end: cell, isWhole: false }, [row]);
-    const { changes, problems } = readBlock(block, columns, row);
-    return { patch: changes[0]?.patch, problems };
-  }
-
-  test("an empty fee keeps the amount received that came with it", () => {
-    expect(paste(["98.00", ""], "received", transfer())).toEqual({
-      patch: { received: 9800 },
-      problems: [],
-    });
-  });
-
-  test("a fee works out the amount received, by the accounts that came with it", () => {
-    const exchange = transfer({ fromId: "dollars", received: 13700 });
-    const cells = ["chequing", "savings", "100.00", "", "2.00"];
-    expect(paste(cells, "from", exchange)).toMatchObject({
-      patch: { fromId: "chequing", received: 9800 },
-      problems: [],
-    });
-    expect(paste(["dollars", "savings", "100.00", "", "2.00"], "from", transfer())).toMatchObject({
-      patch: { fromId: "dollars", received: null },
-      problems: [expect.stringMatching(/^Between two currencies/)],
-    });
-  });
-
-  test("filling down leaves out an amount received that’s only worked out", () => {
-    const received = columns.find((x) => x.key === "received");
-    expect(received?.editText?.(rowOf(transfer()))).toBe("");
-    expect(received?.editText?.(rowOf(transfer({ received: 9800 })))).toBe("98.00");
-  });
+  const received = transferColumns({ accounts, home: "CAD", canEdit: true }).find(
+    (x) => x.key === "received",
+  );
+  expect(received?.editText?.(rowOf(transfer()))).toBe("");
+  expect(received?.editText?.(rowOf(transfer({ received: 9800 })))).toBe("98.00");
 });

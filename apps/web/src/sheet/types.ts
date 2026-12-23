@@ -33,6 +33,8 @@ export interface FilterSpec<R> {
   // Signs are ignored unless one is typed, so 100 to 200 also finds −150.
   cents?: (row: R) => number | null;
   item?: (row: R) => FilterItem | null;
+  // Instead of the item's key, for rows that several keys fit.
+  keysOf?: (row: R) => string[];
   compare?: (a: FilterItem, b: FilterItem) => number;
   // For an item that no row has any more.
   nameOf?: (key: string) => string;
@@ -45,6 +47,14 @@ export interface ColumnFilter {
   max?: string;
   keys?: readonly string[];
   months?: Months;
+}
+
+export type Filters = Readonly<Record<string, ColumnFilter>>;
+
+export interface NamedFilter<R> {
+  key: string;
+  label: string;
+  filter?: FilterSpec<R>;
 }
 
 export interface ParseContext {
@@ -92,6 +102,8 @@ export interface Sort {
 
 export interface SheetData<R, P> {
   columns: Column<R, P>[];
+  // Those that other pages can open the sheet with but that have no column.
+  hiddenFilters?: NamedFilter<R>[];
   rows: readonly R[];
   canEdit: boolean;
   startFrom: string | null;

@@ -6,9 +6,10 @@ import { type Currency, sumText } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
 import { Tip } from "../ui/Tip";
+import { AddAccountFirst, type Needs } from "./AddAccountFirst";
 import { ColumnFilterPopup } from "./ColumnFilterPopup";
 import { type DayItem, DayList } from "./DayList";
-import { describeFilter } from "./filters";
+import { describeFilter, filtersIn } from "./filters";
 import { Grid } from "./Grid";
 import { MOD } from "./messages";
 import { DAY_LIST_STEP, type Popup, type SheetModel } from "./SheetModel";
@@ -31,7 +32,7 @@ interface Props<R extends SheetRow, P extends object> {
   rowMenu: (row: R) => MenuEntry[];
   itemOf: (row: R) => DayItem;
   renderForm: (form: FormProps<R>) => ReactNode;
-  notReady: ReactNode;
+  needs: Needs;
 }
 
 const SHORTCUTS = [
@@ -42,11 +43,11 @@ const SHORTCUTS = [
 ];
 
 export function SheetPage<R extends SheetRow, P extends object>(props: Props<R, P>) {
-  const { model, title, subtitle, home, totals, itemOf, notReady } = props;
+  const { model, title, subtitle, home, totals, itemOf, needs } = props;
   const { noun } = model.source;
   const isPhone = useStore(model.store, (s) => s.isPhone);
   const { accountIds, canEdit, rows } = useStore(model.store, (s) => s.data);
-  const isReady = accountIds.length > 0;
+  const isReady = accountIds.length >= needs.accounts;
 
   const header = (
     <PageHeader title={title} subtitle={subtitle} canEdit={canEdit}>
@@ -62,7 +63,7 @@ export function SheetPage<R extends SheetRow, P extends object>(props: Props<R, 
     return (
       <>
         {header}
-        {notReady}
+        <AddAccountFirst {...needs} canEdit={canEdit} />
       </>
     );
   }
@@ -157,12 +158,12 @@ function Search<R extends SheetRow, P extends object>({ model }: PartProps<R, P>
 
 function FilterChips<R extends SheetRow, P extends object>({ model }: PartProps<R, P>) {
   const { filters } = useStore(model.store, (s) => s.view);
-  const { columns, rows } = useStore(model.store, (s) => s.data);
-  const filtered = columns.filter((col) => filters[col.key]);
+  const data = useStore(model.store, (s) => s.data);
+  const filtered = filtersIn(data).filter(({ key }) => filters[key]);
   return (
     <div className="filter-chips">
       {filtered.map(({ key, label, filter: spec }) => {
-        const text = spec ? describeFilter(spec, filters[key] ?? {}, rows) : "";
+        const text = spec ? describeFilter(spec, filters[key] ?? {}, data.rows) : "";
         return (
           <button
             key={key}
@@ -310,7 +311,7 @@ function OpenPopup<R extends SheetRow, P extends object>(props: Props<R, P>) {
         label={column.label}
         spec={column.filter}
         filter={view.filters[popup.key]}
-        preset={isDate ? model.startFilter() : null}
+        preset={popup.key === "date" ? model.startFilter() : null}
         rows={
           isDate
             ? data.rows

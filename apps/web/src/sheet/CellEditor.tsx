@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { Calendar } from "../ui/Calendar";
+import { CellCalendar } from "../ui/Calendar";
 import { Icon } from "../ui/Icon";
 import { activeOption, type Draft, draftDate, listedOptions, queryOf } from "./draft";
 import type { GridController } from "./GridController";
@@ -80,7 +80,7 @@ export function CellEditor<R extends SheetRow, P extends object>(props: Props<R,
         </>
       )}
       {calendar && (
-        <Calendar
+        <CellCalendar
           value={draftDate(column, row, draft)}
           state={calendar}
           onStep={controller.onCalendarStep}

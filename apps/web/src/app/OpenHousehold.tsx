@@ -4,8 +4,9 @@ import {
   createRouter,
   Navigate,
   RouterProvider,
+  useLocation,
 } from "@tanstack/react-router";
-import { createContext, type ReactNode, use, useMemo, useState } from "react";
+import { type ComponentType, createContext, type ReactNode, use, useMemo, useState } from "react";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
@@ -15,15 +16,18 @@ import { type GetAccess, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
 import { HoldingsPage } from "../holdings/HoldingsPage";
 import { InvestmentsPage } from "../investments/InvestmentsPage";
+import { ago } from "../lib/dates";
 import { OverviewPage } from "../overview/OverviewPage";
 import { PreferencesPage } from "../preferences/PreferencesPage";
 import { IncomeExpensesPage } from "../reports/IncomeExpensesPage";
 import { NetWorthPage } from "../reports/NetWorthPage";
+import type { Filters } from "../sheet/types";
 import { TransactionsPage } from "../transactions/TransactionsPage";
 import { TransfersPage } from "../transfers/TransfersPage";
+import { Icon } from "../ui/Icon";
 import { Brand } from "./Brand";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
-import { Shell, type UserMenu } from "./Shell";
+import { Shell, type Switcher, type UserMenu } from "./Shell";
 
 const APP_VERSION = "0.1.0";
 
@@ -34,16 +38,37 @@ export interface HouseholdPage {
   waiting: number;
 }
 
+// The computer that keeps the household's records.
+export interface ServerPlace {
+  label: string;
+  // Whether the cloud can reach it, even if this browser can't.
+  isOnline: boolean;
+  lastSeen?: Date;
+}
+
 // Not the router's own context, because pages only see changes to that after the next navigation.
 const FrameContext = createContext<{
   userMenu: UserMenu;
+  switcher?: Switcher | undefined;
   householdPage?: HouseholdPage | undefined;
-}>({ userMenu: { label: "", entries: [] } });
+}>({ userMenu: { detail: "", label: "", header: "", entries: [] } });
+
+// A sheet, with the filters that another page opened it with.
+function Filtered({ page: Page }: { page: ComponentType<{ filters: Filters | undefined }> }) {
+  const filters = useLocation({ select: ({ state }) => state.filters });
+  return <Page key={JSON.stringify(filters)} filters={filters} />;
+}
 
 const root = createRootRoute({
   component: function Root() {
-    const { userMenu, householdPage } = use(FrameContext);
-    return <Shell userMenu={userMenu} waitingInHousehold={householdPage?.waiting ?? null} />;
+    const { userMenu, switcher, householdPage } = use(FrameContext);
+    return (
+      <Shell
+        userMenu={userMenu}
+        switcher={switcher}
+        waitingInHousehold={householdPage?.waiting ?? null}
+      />
+    );
   },
   notFoundComponent: () => <Navigate to="/" replace />,
 });
@@ -52,19 +77,11 @@ const overview = createRoute({
   path: "/",
   component: OverviewPage,
 });
-// The account to show first. The filter can be changed on the page.
-const onlyAccount = ({ account }: Record<string, unknown>): { account?: string } =>
-  typeof account === "string" ? { account } : {};
 const transactions = createRoute({
   getParentRoute: () => root,
   path: "/transactions",
-  validateSearch: onlyAccount,
-  component: FilteredTransactions,
+  component: () => <Filtered page={TransactionsPage} />,
 });
-function FilteredTransactions() {
-  const { account } = transactions.useSearch();
-  return <TransactionsPage key={account ?? ""} accountId={account} />;
-}
 const accounts = createRoute({
   getParentRoute: () => root,
   path: "/accounts",
@@ -73,21 +90,13 @@ const accounts = createRoute({
 const transfers = createRoute({
   getParentRoute: () => root,
   path: "/transfers",
-  component: TransfersPage,
+  component: () => <Filtered page={TransfersPage} />,
 });
 const investments = createRoute({
   getParentRoute: () => root,
   path: "/investments",
-  validateSearch: ({ account, symbol }: Record<string, unknown>) => ({
-    ...onlyAccount({ account }),
-    ...(typeof symbol === "string" && { symbol }),
-  }),
-  component: FilteredInvestments,
+  component: () => <Filtered page={InvestmentsPage} />,
 });
-function FilteredInvestments() {
-  const { account, symbol } = investments.useSearch();
-  return <InvestmentsPage key={`${account} ${symbol}`} accountId={account} symbol={symbol} />;
-}
 const holdings = createRoute({
   getParentRoute: () => root,
   path: "/holdings",
@@ -133,7 +142,13 @@ const household = createRoute({
 const homeServer = createRoute({
   getParentRoute: () => root,
   path: "/home-server",
-  component: HomeServerPage,
+  component: function HomeServer() {
+    return use(FrameContext).householdPage ? (
+      <Navigate to="/household" replace />
+    ) : (
+      <HomeServerPage />
+    );
+  },
 });
 const router = createRouter({
   routeTree: root.addChildren([
@@ -158,6 +173,10 @@ declare module "@tanstack/react-router" {
   interface Register {
     router: typeof router;
   }
+  // Not in the address, because the web host logs those and these name accounts and symbols.
+  interface HistoryState {
+    filters?: Filters;
+  }
 }
 
 // Leaves whatever was open, such as another household's account.
@@ -166,6 +185,10 @@ export const showFirstPage = () => router.history.replace("/");
 interface Props {
   me: Member;
   people: Member[];
+  // Missing in local mode, along with the switcher and the server.
+  name?: string;
+  switcher?: (client: HouseholdClient) => Switcher;
+  server?: ServerPlace | undefined;
   getAccess: GetAccess;
   renewEveryMs?: number;
   // Shown while the household can't be, because the user menu isn't there either.
@@ -178,8 +201,8 @@ interface Props {
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
 export function OpenHousehold(props: Props) {
-  const { me, people, getAccess, renewEveryMs, footer, onServerChanged, householdPage, userMenu } =
-    props;
+  const { me, people, name, getAccess, renewEveryMs, footer, onServerChanged } = props;
+  const { switcher, server, householdPage, userMenu } = props;
   const [client] = useState(
     () =>
       new HouseholdClient({
@@ -188,11 +211,16 @@ export function OpenHousehold(props: Props) {
         ...(renewEveryMs && { renewEveryMs }),
       }),
   );
-  const opened = useMemo(() => ({ client, me, people }), [client, me, people]);
+  const opened = useMemo(
+    () => ({ client, me, people, ...(name && { name }) }),
+    [client, me, people, name],
+  );
   return (
     <HouseholdContext value={opened}>
-      <Opened footer={footer} onServerChanged={onServerChanged}>
-        <FrameContext value={{ userMenu: userMenu(client), householdPage }}>
+      <Opened server={server} footer={footer} onServerChanged={onServerChanged}>
+        <FrameContext
+          value={{ userMenu: userMenu(client), switcher: switcher?.(client), householdPage }}
+        >
           <RouterProvider router={router} />
         </FrameContext>
       </Opened>
@@ -201,13 +229,14 @@ export function OpenHousehold(props: Props) {
 }
 
 interface OpenedProps {
+  server: ServerPlace | undefined;
   footer: ReactNode;
   onServerChanged: Props["onServerChanged"];
   children: ReactNode;
 }
 
-function Opened({ footer, onServerChanged, children }: OpenedProps) {
-  const { client } = useHousehold();
+function Opened({ server, footer, onServerChanged, children }: OpenedProps) {
+  const { client, name, people, me } = useHousehold();
   const isLoaded = useHouseholdState((s) => s.loaded);
   const refusal = useHouseholdState((s) => s.refusal);
   const isLate = useHouseholdState((s) => s.outage === "long");
@@ -216,39 +245,99 @@ function Opened({ footer, onServerChanged, children }: OpenedProps) {
   if (refusal) {
     return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
   }
-  return isLoaded ? children : <Finding isLate={isLate} footer={footer} />;
+  if (isLoaded) return children;
+  return (
+    <Finding
+      isLate={isLate}
+      footer={footer}
+      {...(name && server && { household: { name, people, isOwner: me.role === "owner", server } })}
+    />
+  );
 }
 
 export const Outside = ({ footer, children }: { footer?: ReactNode; children: ReactNode }) => (
   <main className="outside">
     <Brand />
-    <section className="card notice">{children}</section>
+    <section className="card outside-card">{children}</section>
     {footer}
   </main>
 );
 
-export function Finding({ isLate, footer }: { isLate: boolean; footer?: ReactNode }) {
+interface FindingProps {
+  isLate: boolean;
+  footer?: ReactNode;
+  household?: { name: string; people: Member[]; isOwner: boolean; server: ServerPlace };
+}
+
+export function Finding({ isLate, footer, household }: FindingProps) {
   if (!isLate) {
     return (
       <Outside footer={footer}>
+        <ServerIcon />
         <h2 role="status">Connecting to your home server…</h2>
         <p>This can take a minute if its computer was just paired or turned on.</p>
       </Outside>
     );
   }
+  const computer = household ? <strong>{household.server.label}</strong> : "its computer";
+  if (household?.server.isOnline) {
+    return (
+      <Outside footer={footer}>
+        <ServerIcon isOff />
+        <h2 role="status">Can’t reach {household.name}’s server</h2>
+        <p>
+          {computer} is online, but this browser can’t connect to it. This page opens as soon as it
+          can.
+        </p>
+        <ol>
+          <li>Check this device’s own internet connection.</li>
+          <li>Try another network. Some, such as at work, block connections like this one.</li>
+          <li>If {computer} was just paired or turned on, give it a few minutes.</li>
+        </ol>
+      </Outside>
+    );
+  }
+  const lastSeen = household?.server.lastSeen;
   return (
     <Outside footer={footer}>
-      <h2 role="status">Your home server is offline</h2>
-      <p>Your household’s records are kept on it. This page opens as soon as it’s back.</p>
-      <ol>
-        <li>Check that its computer is on, awake and connected to your network.</li>
-        <li>
-          Check that MoneyMap Server is running on it. Restarting the computer starts it again.
-        </li>
-      </ol>
+      <ServerIcon isOff />
+      <h2 role="status">
+        {household ? `${household.name}’s server is offline` : "Your home server is offline"}
+      </h2>
+      <p>
+        {household ? "Its" : "Your household’s"} accounts and records are kept on {computer}
+        {lastSeen && `, which MoneyMap last heard from ${ago(lastSeen)}`}. This page opens as soon
+        as it’s back.
+      </p>
+      {household && !household.isOwner ? (
+        <p>
+          Ask {ownersOf(household.people) || "an owner"} to check that it’s on and connected to the
+          internet.
+        </p>
+      ) : (
+        <ol>
+          <li>Check that {computer} is on and connected to the internet.</li>
+          <li>Wake it if it’s asleep, or plug it in if it’s a laptop running on battery.</li>
+          <li>
+            Check that MoneyMap Server is running on it. Restarting the computer starts it again.
+          </li>
+        </ol>
+      )}
     </Outside>
   );
 }
+
+const ServerIcon = ({ isOff = false }) => (
+  <div className={`empty-icon ${isOff ? "is-off" : ""}`}>
+    <Icon name="server" size={22} />
+  </div>
+);
+
+const ownersOf = (people: Member[]) =>
+  people
+    .filter(({ role, hasLeft }) => role === "owner" && !hasLeft)
+    .map(({ name }) => name)
+    .join(" or ");
 
 const REFUSALS: Record<Refusal, [title: string, text: string]> = {
   "no-access": ["You don’t have access", "Ask an owner of the household to add you."],
@@ -269,6 +358,7 @@ function Refused({ refusal, onRetry, footer }: RefusedProps) {
   const [title, text] = REFUSALS[refusal];
   return (
     <Outside footer={footer}>
+      <ServerIcon isOff />
       <h2>{title}</h2>
       <p>{text}</p>
       <button type="button" className="btn btn-primary" onClick={onRetry}>

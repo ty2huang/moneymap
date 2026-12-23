@@ -28,6 +28,10 @@
 
 .timeline {
   flex: none;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
   align-items: center;
@@ -184,9 +188,6 @@
   cursor: ew-resize;
   touch-action: none;
 }
-.time-end.is-from {
-  left: calc(var(--from) * var(--tile) + 4px);
-}
 .time-end.is-to {
   left: calc(var(--to) * var(--tile) - 9px);
 }
@@ -194,9 +195,6 @@
   content: "";
   position: absolute;
   inset: -13px -7px;
-}
-.time-end.is-from::after {
-  left: -4px;
 }
 .time-end.is-to::after {
   right: -4px;
@@ -811,13 +809,13 @@ body:has(.sheet-status) #toast-root {
 /* The corner is for browsers without anchor positioning, which can't place these by the cell:
    https://developer.mozilla.org/en-US/docs/Web/CSS/position-area */
 .sheet-pop,
-.date-pop {
+.cell-date-pop {
   right: 16px;
   bottom: 16px;
 }
 @supports (position-area: block-end) {
   .sheet-pop,
-  .date-pop {
+  .cell-date-pop {
     position-anchor: --cell;
     position-area: block-end span-inline-end;
     position-try-fallbacks:
@@ -1229,9 +1227,4 @@ hr.menu-divider {
 .empty-icon.is-off {
   background: var(--warning-soft);
   color: var(--warning);
-}
-.cell-cost {
-  display: flex;
-  justify-content: space-between;
-  gap: 8px;
 }

@@ -1,29 +1,29 @@
-import { type Timestamp, timestampMs } from "@bufbuild/protobuf/wkt";
+import { WEEKDAYS } from "../lib/dates";
+
+export interface Schedule {
+  weekly: boolean;
+  weekday: number;
+  hour: number;
+}
 
 const DAY_MS = 86_400_000;
 
-const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+// Such as "3:00am".
+const short = (time: string) => time.replace(/\s/g, "").toLowerCase();
 
-// Such as "today at 3:00 AM" or "December 1, 2026 at 3:00 AM", in the household's time zone, which the schedule uses.
-export function moment(at: Timestamp, zone: string | undefined, now = Date.now()): string {
+export const hourText = (hour: number) =>
+  short(new Date(2000, 0, 1, hour).toLocaleTimeString("en-US", { timeStyle: "short" }));
+
+// Such as "3:00am on Dec 1, 2026".
+export function momentText(at: Date, zone: string): string {
   const timeZone = zone || undefined;
-  // This locale writes dates as YYYY-MM-DD, which Date.parse reads as midnight UTC.
-  const dayOf = (ms: number) => Date.parse(new Date(ms).toLocaleDateString("en-CA", { timeZone }));
-  const ms = timestampMs(at);
-  const days = Math.round((dayOf(ms) - dayOf(now)) / DAY_MS);
-  const date =
-    Math.abs(days) <= 1
-      ? relative.format(days, "day")
-      : new Date(ms).toLocaleDateString("en-US", { dateStyle: "long", timeZone });
-  return `${date} at ${new Date(ms).toLocaleTimeString("en-US", { timeStyle: "short", timeZone })}`;
+  const time = at.toLocaleTimeString("en-US", { timeStyle: "short", timeZone });
+  return `${short(time)} on ${at.toLocaleDateString("en-US", { dateStyle: "medium", timeZone })}`;
 }
 
-export const HOURS = Array.from({ length: 24 }, (_, hour) => ({
-  hour,
-  label: new Date(2000, 0, 1, hour).toLocaleTimeString("en-US", { timeStyle: "short" }),
-}));
+export const scheduleText = ({ weekly, weekday, hour }: Schedule) =>
+  `every ${weekly ? WEEKDAYS[weekday] : "day"} at ${hourText(hour)}`;
 
-export const WEEKDAYS = Array.from({ length: 7 }, (_, weekday) =>
-  // January 2, 2000 was a Sunday.
-  new Date(2000, 0, 2 + weekday).toLocaleDateString("en-US", { weekday: "long" }),
-);
+// Two days are allowed for a computer that was off.
+export const isOverdue = (last: Date, { weekly }: Schedule, now = Date.now()) =>
+  now - last.getTime() > ((weekly ? 7 : 1) + 2) * DAY_MS;

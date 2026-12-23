@@ -1,14 +1,12 @@
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
-import {
-  type Schedule as ScheduleChoice,
-  ScheduleSetting,
-} from "@moneymap/web/backups/ScheduleSetting";
-import { moment } from "@moneymap/web/backups/times";
+import type { Schedule as ScheduleChoice } from "@moneymap/web/backups/times";
 import { useState } from "react";
 import { errorText, problemText, server } from "./api";
 import { pickFolder } from "./desktop";
+import { moment } from "./moment";
 import { RecoveryKey } from "./RecoveryKey";
 import { Restore } from "./Restore";
+import { ScheduleSetting } from "./ScheduleSetting";
 import { useBackupChange } from "./useStatus";
 
 export function Backups({ status, isPaired }: { status: BackupStatus; isPaired: boolean }) {

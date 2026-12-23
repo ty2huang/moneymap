@@ -38,5 +38,24 @@ export function cashChange({ side, shares, price, fee }: Amounts): number | null
   return side === "buy" ? -(traded + fee) : traded - fee;
 }
 
-export const symbolText = ({ symbol, exchange }: Pick<Trade, "symbol" | "exchange">) =>
-  exchange ? `${exchange}: ${symbol}` : symbol;
+// Reports leave out a trade until it has all three.
+export const isComplete = ({ symbol, shares, price }: Pick<Trade, "symbol" | "shares" | "price">) =>
+  symbol !== "" && shares !== null && price !== null;
+
+// The same symbol can be another company on another exchange.
+export type Stock = Pick<Trade, "symbol" | "exchange">;
+
+// Such as "TSX:XEQT", which can also be typed.
+export const stockKey = ({ symbol, exchange }: Stock) =>
+  exchange ? `${exchange}:${symbol}` : symbol;
+export const isSameStock = (a: Stock, b: Stock) =>
+  a.symbol === b.symbol && a.exchange === b.exchange;
+
+// Reads "TSX:XEQT" and "XEQT.TO". Without an exchange if the text doesn't say which.
+export function readStock(text: string): { symbol: string; exchange?: string } {
+  const plain = text.trim().toUpperCase();
+  const [, exchange, symbol] = /^([^:]+):\s*(.+)$/.exec(plain) ?? [];
+  if (exchange && symbol) return { symbol: symbol.replace(/\.TO$/, ""), exchange };
+  if (/.\.TO$/.test(plain)) return { symbol: plain.slice(0, -3), exchange: "TSX" };
+  return { symbol: plain };
+}

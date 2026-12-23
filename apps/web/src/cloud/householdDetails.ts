@@ -4,7 +4,7 @@ import {
   type Member as MemberMessage,
   Role as RoleMessage,
 } from "@moneymap/contract/cloud";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Member, Role } from "../data/model";
 import { toast } from "../ui/toast";
@@ -33,16 +33,27 @@ export interface HouseholdDetails extends GetHouseholdResponse {
   people: Member[];
 }
 
+const withPeople = (details: GetHouseholdResponse): HouseholdDetails => ({
+  ...details,
+  people: details.members.map(toMember),
+});
+
+export const ownersIn = ({ people }: HouseholdDetails) =>
+  people.filter(({ role, hasLeft }) => role === "owner" && !hasLeft).length;
+
 export const householdKey = (householdId: string) => ["household", householdId];
 
 export function useHouseholdDetails(householdId: string, { isWatched = false } = {}) {
   const queries = useQueryClient();
-  return useQuery({
+  const expected = useMutationState({
+    filters: { mutationKey: householdKey(householdId), status: "pending" },
+    select: ({ state }) => (state.variables as Change).expect,
+  });
+  const { data: saved, failureCount } = useQuery({
     queryKey: householdKey(householdId),
     async queryFn({ signal }): Promise<HouseholdDetails> {
       try {
-        const details = await households.getHousehold({ householdId }, { signal });
-        return { ...details, people: details.members.map(toMember) };
+        return withPeople(await households.getHousehold({ householdId }, { signal }));
       } catch (error) {
         // Signed out or removed since the app opened, so it has to look again at who's here.
         if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) {
@@ -57,6 +68,10 @@ export function useHouseholdDetails(householdId: string, { isWatched = false } =
       return isWatched && LOOK_EVERY_MS;
     },
   });
+  // Shown on top rather than put in the cache, so that a change that fails leaves nothing behind.
+  const data =
+    saved && expected.reduce((now, expect) => (expect ? withPeople(expect(now)) : now), saved);
+  return { data, failureCount };
 }
 
 const PROBLEMS: Partial<Record<Code, string>> = {
@@ -67,6 +82,8 @@ const PROBLEMS: Partial<Record<Code, string>> = {
 
 interface Change {
   save: () => Promise<unknown>;
+  // What it changes, to show that while it's being saved.
+  expect?: (now: HouseholdDetails) => GetHouseholdResponse;
   // Said once it's saved.
   done?: ReactNode;
   // Said instead of the usual reasons for these errors.
@@ -75,23 +92,30 @@ interface Change {
 
 export function useHouseholdChange(householdId: string) {
   const queries = useQueryClient();
+  const queryKey = householdKey(householdId);
+  const lookAgain = () => {
+    void queries.invalidateQueries({ queryKey: ["me"] });
+    return queries.invalidateQueries({ queryKey });
+  };
   const { mutate, isPending } = useMutation({
+    mutationKey: queryKey,
+    // One at a time, because the last of two changes to a role has to win.
+    scope: { id: queryKey.join(" ") },
     mutationFn: ({ save }: Change) => save(),
-    onSuccess: (_, { done }) => {
+    onSuccess(_, { done }) {
       if (done) toast(done);
+      return lookAgain();
     },
-    onError: (error, { problems }) =>
+    onError(error, { problems }) {
       toast(
         problems?.[codeOf(error)] ??
           PROBLEMS[codeOf(error)] ??
           "That couldn’t be saved. Check your connection and try again.",
         "error",
-      ),
-    onSettled: () =>
-      Promise.all([
-        queries.invalidateQueries({ queryKey: householdKey(householdId) }),
-        queries.invalidateQueries({ queryKey: ["me"] }),
-      ]),
+      );
+      // Not returned, because it would stay busy for as long as the cloud can't be reached.
+      void lookAgain();
+    },
   });
   return { change: mutate, isSaving: isPending };
 }

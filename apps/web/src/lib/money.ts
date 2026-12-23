@@ -20,9 +20,35 @@ export function money(
   currency: Currency,
   { signed = false, whole = false } = {},
 ): string {
-  const text = formatOf(currency, whole).format(Math.abs(cents) / 100);
+  // Rounded first, because $0 has no sign.
+  const size = whole ? Math.round(Math.abs(cents) / 100) : Math.abs(cents) / 100;
+  const text = formatOf(currency, whole).format(size);
+  if (!size) return text;
   if (cents < 0) return `−${text}`;
-  return signed && cents > 0 ? `+${text}` : text;
+  return signed ? `+${text}` : text;
+}
+
+export const wholeChange = (cents: number, currency: Currency) =>
+  money(cents, currency, { whole: true, signed: true });
+
+const compactFormats = new Map<string, Intl.NumberFormat>();
+
+// Such as "$1.25M". The steps of a chart can be close together, so by default this has enough
+// digits to tell them apart.
+export function compactMoney(cents: number, currency: Currency, mostDigits = 5): string {
+  const key = `${currency} ${mostDigits}`;
+  let format = compactFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat("en-CA", {
+      style: "currency",
+      currency,
+      notation: "compact",
+      minimumFractionDigits: 0,
+      maximumFractionDigits: mostDigits,
+    });
+    compactFormats.set(key, format);
+  }
+  return `${cents < 0 ? "−" : ""}${format.format(Math.abs(cents) / 100)}`;
 }
 
 export const currencySymbol = (currency: Currency) => money(0, currency).replace("0.00", "");

@@ -10,9 +10,10 @@ import {
   parseAccount,
   same,
 } from "../sheet/cells";
-import type { Column, Parsed } from "../sheet/types";
+import type { Column, NamedFilter, Parsed } from "../sheet/types";
 import {
   costOf,
+  feePayerOf,
   isExchange,
   receivedIn,
   receivedOf,
@@ -37,6 +38,9 @@ function parseAmount(text: string): { cents: number } | { error: string } {
   return cents === undefined ? { error: `“${text}” isn’t an amount.` } : { cents: Math.abs(cents) };
 }
 
+const nameIn = (accounts: Account[]) => (id: string) =>
+  accounts.find((a) => a.id === id)?.name ?? "";
+
 function sideColumn(
   { accounts }: SheetContext,
   side: "from" | "to",
@@ -48,9 +52,10 @@ function sideColumn(
   return {
     key: side,
     label,
-    width: 158,
+    width: 182,
     render(row) {
-      if (row.isNew) return <Ghost text={row[side]?.name ?? "Choose an account"} />;
+      if (row.isNew)
+        return <Ghost text={row[side]?.name ?? (side === "to" ? "New transfer" : "Account")} />;
       return row[side] ? (
         <Clipped text={nameOf(row)} />
       ) : (
@@ -75,27 +80,42 @@ function sideColumn(
     clear: () => patchOf(null),
     filter: {
       item: (row) => ({ key: row[side]?.id ?? ELSEWHERE, label: nameOf(row) }),
-      nameOf: (id) => accounts.find((a) => a.id === id)?.name ?? "",
+      nameOf: nameIn(accounts),
     },
     sortBy: nameOf,
   };
 }
 
 export function transferColumns(context: SheetContext): TransferColumn[] {
-  const { accounts, home } = context;
-  // A paste can choose other accounts for a row, before its from and to are looked up again.
-  const sidesNow = ({ fromId, toId }: TransferRow) => ({
-    from: accounts.find((a) => a.id === fromId) ?? null,
-    to: accounts.find((a) => a.id === toId) ?? null,
-  });
+  const { home } = context;
   return [
-    { ...dateColumn<TransferRow>(), label: "Sent on" },
+    { ...dateColumn<TransferRow>(), label: "Sent" },
+    {
+      key: "receivedOn",
+      label: "Received",
+      width: 106,
+      isDate: true,
+      render(row) {
+        const text = fmtDate(row.receivedOn);
+        return row.isNew ? <Ghost text={text} /> : text;
+      },
+      text: (row) => row.receivedOn,
+      parse(text) {
+        const receivedOn = parseDate(text);
+        return receivedOn
+          ? { patch: { receivedOn } }
+          : { error: `“${text}” isn’t a date. Try Dec 5 or 2026-12-05.` };
+      },
+      clear: (row) => ({ receivedOn: row.date }),
+      filter: { date: (row) => row.receivedOn },
+      sortBy: (row) => row.receivedOn,
+    },
     sideColumn(context, "from", "From"),
     sideColumn(context, "to", "To"),
     {
       key: "sent",
       label: "Amount sent",
-      width: 128,
+      width: 126,
       isNumeric: true,
       render(row) {
         if (row.isNew) return <Ghost text="0.00" />;
@@ -117,21 +137,29 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
     {
       key: "received",
       label: "Amount received",
-      width: 158,
+      width: 166,
       isNumeric: true,
       help: (
         <>
           <span className="tip-row">
-            Leave this empty if everything that was sent arrived. If less did, the rest is a fee.
+            The same as the amount sent, until you change it. If less arrived, the rest counts as a{" "}
+            <strong>fee</strong>.
           </span>
           <span className="tip-row">
-            On a loan payment, this is the part that lowers what you owe. The rest is interest.
+            For a mortgage or loan payment, enter the principal. The rest counts as{" "}
+            <strong>interest</strong>.
           </span>
         </>
       ),
       render(row) {
         if (row.isNew) return null;
-        if (row.received !== null) return money(row.received, receivedIn(row, home));
+        if (row.received !== null) {
+          const cost = costOf(row);
+          const title = cost?.cents
+            ? `${COSTS[cost.what]}: ${money(cost.cents, sentIn(row, home))}`
+            : undefined;
+          return <span title={title}>{money(row.received, receivedIn(row, home))}</span>;
+        }
         if (row.sent === null) return null;
         return isExchange(row) ? (
           <span className="muted" title="Worked out from the exchange rate until you enter it">
@@ -159,57 +187,6 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
       sortBy: receivedOf,
     },
     {
-      key: "cost",
-      label: "Fee or interest",
-      width: 142,
-      isNumeric: true,
-      isHighFirst: true,
-      help: (
-        <span className="tip-row">
-          What was sent but didn’t arrive. Type it here to work out the amount received.
-        </span>
-      ),
-      render(row) {
-        const cost = costOf(row);
-        if (!cost?.cents) return null;
-        return (
-          <span className="cell-cost">
-            <span className="muted">{COSTS[cost.what]}</span>
-            <span>{money(cost.cents, sentIn(row, home))}</span>
-          </span>
-        );
-      },
-      text(row) {
-        const cost = costOf(row);
-        return cost ? centsText(cost.cents) : "";
-      },
-      parse(text, row, { given }) {
-        if (given.includes("received")) return { patch: {} };
-        const read = parseAmount(text);
-        if ("error" in read) return read;
-        if (isExchange(sidesNow(row))) {
-          return { error: "Between two currencies, enter the amount received instead." };
-        }
-        if (row.sent === null) return { error: "Enter the amount sent first." };
-        if (read.cents > row.sent) return { error: "That’s more than was sent." };
-        return { patch: { received: row.sent - read.cents } };
-      },
-      clear: (row, { given }) =>
-        given.includes("received") || isExchange(sidesNow(row)) ? {} : { received: null },
-      cents(row) {
-        const cost = costOf(row);
-        return cost && { cents: cost.cents, currency: sentIn(row, home) };
-      },
-      filter: {
-        cents: (row) => costOf(row)?.cents ?? null,
-        item(row) {
-          const cost = costOf(row);
-          return cost?.cents ? { key: cost.what, label: COSTS[cost.what] } : null;
-        },
-      },
-      sortBy: (row) => costOf(row)?.cents ?? null,
-    },
-    {
       key: "description",
       label: "Description",
       width: 120,
@@ -221,25 +198,28 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
       filter: { text: (row) => row.description },
       sortBy: (row) => row.description,
     },
-    {
-      key: "receivedOn",
-      label: "Received on",
-      width: 118,
-      isDate: true,
-      render(row) {
-        const text = fmtDate(row.receivedOn);
-        if (row.isNew) return <Ghost text={text} />;
-        return row.receivedOn === row.date ? <span className="muted">{text}</span> : text;
-      },
-      text: (row) => row.receivedOn,
-      parse(text) {
-        const receivedOn = parseDate(text);
-        return receivedOn
-          ? { patch: { receivedOn } }
-          : { error: `“${text}” isn’t a date. Try Dec 5 or 2026-12-05.` };
-      },
-      clear: (row) => ({ receivedOn: row.date }),
-      sortBy: (row) => row.receivedOn,
-    },
   ];
 }
+
+// Either end, for opening this page from somewhere that's about one account.
+export const ownAccountFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
+  key: "account",
+  label: "Account",
+  filter: {
+    keysOf: ({ from, to }) => [from, to].flatMap((account) => account?.id ?? []),
+    nameOf: nameIn(accounts),
+  },
+});
+
+// Only the transfers with a fee, for opening this page from an account's fees.
+export const feePayerFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
+  key: "feePayer",
+  label: "Fee paid from",
+  filter: {
+    keysOf(row) {
+      const payer = feePayerOf(row);
+      return payer ? [payer.id] : [];
+    },
+    nameOf: nameIn(accounts),
+  },
+});

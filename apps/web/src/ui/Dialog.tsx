@@ -4,8 +4,10 @@ import { Icon } from "./Icon";
 
 interface Props {
   title: string;
+  description?: string;
   size?: "sm" | "md" | "lg";
   submitLabel?: string | undefined;
+  cancelLabel?: string;
   isDanger?: boolean;
   // It can't be closed or submitted meanwhile.
   isBusy?: boolean;
@@ -19,8 +21,10 @@ interface Props {
 
 export function Dialog({
   title,
+  description,
   size = "md",
   submitLabel,
+  cancelLabel = "Cancel",
   isDanger = false,
   isBusy = false,
   onSubmit,
@@ -36,7 +40,7 @@ export function Dialog({
   };
   return (
     <ModalOverlay
-      className="modal-backdrop is-open"
+      className="modal-backdrop"
       isOpen
       isDismissable={!isBusy}
       isKeyboardDismissDisabled={isBusy}
@@ -49,9 +53,12 @@ export function Dialog({
         <AriaDialog>
           <form className="modal-form" noValidate onSubmit={submit}>
             <header className="modal-header">
-              <Heading slot="title" level={2}>
-                {title}
-              </Heading>
+              <div>
+                <Heading slot="title" level={2}>
+                  {title}
+                </Heading>
+                {description && <p className="modal-desc">{description}</p>}
+              </div>
               <button
                 type="button"
                 className="icon-btn"
@@ -70,7 +77,7 @@ export function Dialog({
                 disabled={isBusy}
                 onClick={onClose}
               >
-                {submitLabel ? "Cancel" : "Close"}
+                {submitLabel ? cancelLabel : "Close"}
               </button>
               {submitLabel && (
                 <button
@@ -93,19 +100,22 @@ export function Dialog({
 export const focusFirstError = () =>
   setTimeout(() => document.querySelector<HTMLElement>("[aria-invalid=true]")?.focus());
 
+// For the input that a field is around.
+export interface ControlProps {
+  id: string;
+  "aria-invalid"?: true;
+  "aria-describedby"?: string;
+}
+
 interface FieldProps {
   label: string;
   isOptional?: boolean;
   isWide?: boolean;
-  hint?: string;
+  hint?: ReactNode;
   error?: string | undefined;
   prefix?: ReactNode;
   suffix?: string;
-  children: (props: {
-    id: string;
-    "aria-invalid"?: true;
-    "aria-describedby"?: string;
-  }) => ReactNode;
+  children: (props: ControlProps) => ReactNode;
 }
 
 export function Field(props: FieldProps) {

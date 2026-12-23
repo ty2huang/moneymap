@@ -1,40 +1,60 @@
-.prefs {
-  max-width: 720px;
-  margin-bottom: 20px;
-  padding: 4px 20px;
-}
-.prefs > h2 {
-  margin: 14px 0 12px;
-  font-size: 14.5px;
-  font-weight: 650;
-}
-.pref {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) 260px;
-  gap: 8px 24px;
-  align-items: center;
-  padding: 14px 0;
-  border-top: 1px solid var(--border);
-}
-.pref > legend {
-  float: left;
-}
-.pref label:has(> small),
-.pref > div:first-child {
-  font-weight: 550;
-}
-.pref small {
-  display: block;
-  color: var(--text-3);
-  font-size: 12.5px;
-  font-weight: 400;
-}
-.pref .check {
+.start-from {
   display: flex;
-  padding: 4px 0;
+  align-items: center;
+  gap: 10px;
 }
-@media (max-width: 720px) {
-  .pref {
-    grid-template-columns: minmax(0, 1fr);
+.start-from .select {
+  flex: 0 1 220px;
+  min-width: 0;
+}
+.start-from .select + .select {
+  flex-basis: 150px;
+}
+.zone-pick .select + .select {
+  flex-basis: 260px;
+}
+@media (max-width: 560px) {
+  .zone-pick {
+    flex-wrap: wrap;
+  }
+  .zone-pick .select,
+  .zone-pick .select + .select {
+    flex: 1 1 100%;
   }
 }
+.pref-pages {
+  margin: 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+  padding: 14px 0 6px;
+}
+.pref-pages legend {
+  float: left;
+  width: 100%;
+  margin: 0;
+  padding: 0 20px 4px;
+  font-size: 13px;
+  font-weight: 550;
+}
+.pref-page {
+  display: flex;
+  gap: 12px;
+  padding: 9px 20px;
+  color: var(--text);
+  font-size: 14px;
+}
+.pref-page:hover:has(input:enabled) {
+  background: var(--surface-2);
+}
+.pref-name {
+  flex: 1;
+  min-width: 0;
+  font-weight: 550;
+}
+.pref-all {
+  font-size: 13px;
+  color: var(--text-3);
+}
+.pref-page:has(input:checked) .pref-all {
+  display: none;
+} /* what a page left out shows */

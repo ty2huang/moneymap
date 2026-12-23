@@ -41,8 +41,8 @@ export function PriceHistory({ share, canEdit, onDelete, ...dialog }: Props) {
     }),
   }));
   return (
-    <Dialog title={`Prices of ${share.symbol}`} size="sm" {...dialog}>
-      <DatedList items={[...typed, ...trades]} />
+    <Dialog title="Price history" description={share.symbol} {...dialog}>
+      <DatedList title="Prices" amount="Price" items={[...typed, ...trades]} />
     </Dialog>
   );
 }

@@ -1,201 +1,211 @@
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import {
-  saveEdits,
-  startFor,
-  useHomeCurrency,
-  useHousehold,
-  useHouseholdState,
-  useSettings,
-} from "../app/household";
+import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
+import { useKeptState } from "../app/useKeptState";
 import { useReport } from "../app/useReport";
 import { makeBook, sortInUse } from "../categories/book";
 import { fetchIncomeExpenses, type ReportMode } from "../data/reports";
-import { money } from "../lib/money";
-import { monthYearText } from "../sheet/months";
+import { ColumnFilterPopup } from "../sheet/ColumnFilterPopup";
+import { includesMonth, monthsOf } from "../sheet/months";
+import { Timeline } from "../sheet/Timeline";
+import type { ColumnFilter, FilterItem } from "../sheet/types";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Segmented } from "../ui/Segmented";
-import { Stat } from "../ui/Stat";
-import { ColumnChart } from "./ColumnChart";
-import { RangeSelect } from "./RangeSelect";
-import { ReportCategories } from "./ReportCategories";
-import { ALL, isInRange, monthsSince, type Range } from "./range";
-import { StatementTable } from "./StatementTable";
-import { makeStatement } from "./statement";
-
-const INCOME_COLOR = "var(--chart-income)";
-const SPENT_COLOR = "var(--chart-spent)";
+import { Tip } from "../ui/Tip";
+import { choicesOf, hiddenAfter } from "./categoryChoices";
+import { type Folds, NO_FOLDS, PivotTable } from "./PivotTable";
+import { filtersBehind, makePivot, sectionsOf } from "./pivot";
+import { useTimeline } from "./useTimeline";
 
 const MODES = [
-  { value: "net", label: "What it cost" },
-  { value: "cashflow", label: "Money in and out" },
+  { value: "net", label: "Net" },
+  { value: "cashflow", label: "Cashflow" },
 ] as const;
-const PERIODS = [
-  { value: "months", label: "Months" },
-  { value: "years", label: "Years" },
-] as const;
-const MOST_MONTHS = 24;
+const MODE_TEXT: Record<ReportMode, { subtitle: string; total: string }> = {
+  net: { subtitle: "Income and costs each month, after reimbursements.", total: "Net" },
+  cashflow: { subtitle: "Money in and out each month, as it moved.", total: "Net cashflow" },
+};
 
 export function IncomeExpensesPage() {
   const { client, me } = useHousehold();
+  const navigate = useNavigate();
   const records = useHouseholdState((s) => s.records);
-  const settings = useSettings();
   const home = useHomeCurrency();
-  const [mode, setMode] = useState<ReportMode>("net");
-  const [chosenRange, setRange] = useState<Range | null>(null);
-  const [chosenPeriod, setPeriod] = useState<"months" | "years" | null>(null);
-  const [isChoosing, setIsChoosing] = useState(false);
+  const [mode, setMode] = useKeptState<ReportMode>("report.mode", "net");
+  const [folds, setFolds] = useKeptState<Folds>("report.folds", NO_FOLDS);
   const report = useReport(["incomeExpenses", mode], (c) => fetchIncomeExpenses(c, mode));
 
-  const range = chosenRange ?? startFor(settings, "incomeExpenses") ?? ALL;
-  const first = report?.cells.reduce<string | undefined>(
-    (least, { month }) => (least && least < month ? least : month),
-    undefined,
-  );
-  const months = monthsSince(first).filter((month) => isInRange(month, range));
-  const period = chosenPeriod ?? (months.length > MOST_MONTHS ? "years" : "months");
-  const hidden = records.memberSettings.get(me.userId)?.reportHiddenIds ?? [];
-  const book = makeBook(records.category, sortInUse(records, me.userId));
+  const dates = (report?.cells ?? []).map(({ month }) => month);
+  const timeline = useTimeline("incomeExpenses", dates);
+  const { chosen } = timeline;
+  const months = monthsOf(dates).filter((month) => !chosen || includesMonth(chosen, month));
   // The last answer still shows while the server works out the other mode.
   const shownMode = report?.mode ?? mode;
-  const statement = makeStatement(report?.cells ?? [], {
-    mode: shownMode,
-    months,
-    isYearly: period === "years",
-    book,
-    accounts: records.account,
-    hiddenIds: new Set(hidden),
-  });
-  const { periods, income, spent, net } = statement;
-  const text = (cents: number) => (report ? money(cents, home) : "…");
-  const nameOf = (name: string) => (period === "years" ? name : monthYearText(name));
-  const kept = income.total > 0 ? Math.round((net.total / income.total) * 100) : null;
+  const book = makeBook(records.category, sortInUse(records, me.userId));
+  const sections = sectionsOf(shownMode, report?.cells ?? [], { book, accounts: records.account });
+  const hidden = records.memberSettings.get(me.userId)?.reportHiddenIds ?? [];
+  const hiddenIds = new Set(hidden);
+  const choices = choicesOf(sections, records.category, hidden);
+  const pivot = makePivot(sections, { months, hiddenIds }, MODE_TEXT[shownMode].total);
 
-  function saveHidden(reportHiddenIds: string[]) {
-    setIsChoosing(false);
+  const saveHidden = (reportHiddenIds: string[]) =>
     void saveEdits(client, [
       { op: "update", kind: "memberSettings", id: me.userId, patch: { reportHiddenIds } },
     ]);
+  function chooseCategories(filter: ColumnFilter | null, choices: FilterItem[]) {
+    const ticked = filter?.keys ?? choices.map(({ key }) => key);
+    saveHidden(hiddenAfter(ticked, choices, records.category, hidden));
   }
 
+  // One mode can be empty when the other isn't, such as after trades without fees.
+  const hasModes = [records.transaction, records.transfer, records.trade].some((all) => all.size);
+  const header = (
+    // Everyone can choose what they see here.
+    <PageHeader title="Income & expenses" subtitle={MODE_TEXT[mode].subtitle} canEdit stackActions>
+      {dates.length > 0 && (
+        <CategoryChoice choices={choices} hiddenIds={hiddenIds} onChange={chooseCategories} />
+      )}
+      {hasModes && (
+        <>
+          <Segmented
+            label="Show"
+            name="report-mode"
+            options={MODES}
+            value={mode}
+            onChange={setMode}
+          />
+          <Tip label="Net or cashflow?" className="help-btn report-help" iconSize={16}>
+            <span className="tip-row">
+              <strong>Net</strong> After reimbursements. An expense counts in its own month, less
+              what’s been paid back so far, and the payback isn’t counted as income. Of loans and
+              investments, only interest and fees count.
+            </span>
+            <span className="tip-row">
+              <strong>Cashflow</strong> In the month the money moved. Expenses count in full,
+              paybacks count as income when they arrive, and loan payments and stock buys and sales
+              count in full.
+            </span>
+          </Tip>
+        </>
+      )}
+    </PageHeader>
+  );
+
+  if (report && !dates.length) {
+    // The same element as below, so the header isn't replaced, and keeps focus, when the mode changes.
+    return (
+      <div>
+        {header}
+        <LeftOut currencies={report.leftOut} what="Amounts" />
+        <div className="card empty">
+          <div className="empty-icon">
+            <Icon name="bars" size={22} />
+          </div>
+          <h2>Nothing to show yet</h2>
+          <p>Once there are transactions, they’re added up here by category and month.</p>
+          <Link to="/transactions" className="btn btn-primary">
+            Go to Transactions
+          </Link>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <div className="sheet-page">
+      {header}
+      {report && <LeftOut currencies={report.leftOut} what="Some amounts" />}
+      <section className="card sheet-card pivot-card" aria-label="Amounts by category and month">
+        {monthsOf(dates).length > 1 && <Timeline {...timeline} />}
+        {!report && (
+          <p className="empty-inline" role="status">
+            Adding it up…
+          </p>
+        )}
+        {report &&
+          (pivot.sections.length ? (
+            <PivotTable
+              pivot={pivot}
+              months={months}
+              home={home}
+              caption={`${shownMode === "net" ? "Net" : "Cashflow"} by category and month`}
+              folds={folds}
+              onFold={setFolds}
+              onOpen={(row, column) => {
+                if (!row.drill) return;
+                void navigate({
+                  to: row.drill.page,
+                  state: { filters: filtersBehind(row, column) },
+                });
+              }}
+            />
+          ) : (
+            <div className="empty-inline">
+              Nothing in these months and categories.{" "}
+              <button
+                type="button"
+                className="link"
+                onClick={() => {
+                  timeline.onChoose(null);
+                  if (hidden.length) saveHidden([]);
+                }}
+              >
+                Clear filters
+              </button>
+            </div>
+          ))}
+      </section>
+    </div>
+  );
+}
+
+interface CategoryChoiceProps {
+  choices: FilterItem[];
+  hiddenIds: ReadonlySet<string>;
+  onChange: (filter: ColumnFilter | null, choices: FilterItem[]) => void;
+}
+
+function CategoryChoice({ choices, hiddenIds, onChange }: CategoryChoiceProps) {
+  // The popup keeps the choices from when it opened, also a subcategory that's just been put back.
+  const [open, setOpen] = useState<{ anchor: Element; choices: FilterItem[] } | null>(null);
+  const shown = choices.filter(({ key }) => !hiddenIds.has(key));
+  const isAll = shown.length === choices.length;
+  const [only] = shown;
+  const place = new Map(choices.map(({ key }, i) => [key, i]));
   return (
     <>
-      <PageHeader
-        title="Income & expenses"
-        subtitle={
-          mode === "net"
-            ? "What you earned and what things cost you, after reimbursements."
-            : "Money as it came in and went out, with loan payments and share trades."
-        }
-        // Everyone can choose what they see here.
-        canEdit
+      <button
+        type="button"
+        className={`select select-auto report-categories ${isAll ? "" : "is-on"}`}
+        aria-haspopup="dialog"
+        aria-expanded={open !== null}
+        onClick={(e) => setOpen({ anchor: e.currentTarget, choices })}
       >
-        <button type="button" className="btn btn-secondary" onClick={() => setIsChoosing(true)}>
-          <Icon name="filter" size={16} />
-          {hidden.length ? `Categories (${hidden.length} left out)` : "Categories"}
-        </button>
-      </PageHeader>
-      <div className="toolbar report-toolbar">
-        <RangeSelect first={first} range={range} onChange={setRange} />
-        <Segmented
-          label="What to count"
-          name="report-mode"
-          options={MODES}
-          value={mode}
-          onChange={setMode}
-        />
-        <Segmented
-          label="Columns"
-          name="report-period"
-          options={PERIODS}
-          value={period}
-          onChange={setPeriod}
-        />
-      </div>
-      {report && <LeftOut currencies={report.leftOut} what="Some amounts" />}
-      <div className="stats">
-        <Stat
-          label={income.label}
-          icon="arrowDown"
-          value={text(income.total)}
-          note={average(income.total)}
-        />
-        <Stat
-          label={spent.label}
-          icon="arrowUp"
-          value={text(spent.total)}
-          note={average(spent.total)}
-        />
-        <Stat
-          label={net.label}
-          icon="wallet"
-          value={text(net.total)}
-          note={kept === null ? "Income minus spending" : `${kept}% of your income`}
-        />
-      </div>
-      {report &&
-        (statement.sections.length ? (
+        {isAll && "All categories"}
+        {!isAll && only && shown.length === 1 && only.label}
+        {!isAll && shown.length !== 1 && (
           <>
-            <section className="card chart-card">
-              <ColumnChart
-                label={`Income and spending by ${period === "years" ? "year" : "month"}`}
-                home={home}
-                periods={periods}
-                series={[
-                  { label: income.label, color: INCOME_COLOR, values: income.amounts },
-                  { label: spent.label, color: SPENT_COLOR, values: spent.amounts },
-                ]}
-                readoutOf={(i) => ({
-                  title: nameOf(periods[i] ?? ""),
-                  rows: [
-                    {
-                      label: income.label,
-                      value: money(income.amounts[i] ?? 0, home),
-                      color: INCOME_COLOR,
-                    },
-                    {
-                      label: spent.label,
-                      value: money(spent.amounts[i] ?? 0, home),
-                      color: SPENT_COLOR,
-                    },
-                    { label: net.label, value: money(net.amounts[i] ?? 0, home) },
-                  ],
-                })}
-              />
-            </section>
-            <StatementTable
-              // Starts at the latest month again when the columns change.
-              key={`${shownMode} ${periods[0]} ${periods.length}`}
-              statement={statement}
-              home={home}
-              nameOf={nameOf}
-            />
+            {shown.length} of {choices.length}
+            <span className="hide-sm">&nbsp;categories</span>
           </>
-        ) : (
-          <div className="card empty">
-            <div className="empty-icon">
-              <Icon name="bars" size={22} />
-            </div>
-            <h2>Nothing to show for these dates</h2>
-            <p>Add transactions, or choose other dates or categories.</p>
-          </div>
-        ))}
-      {isChoosing && (
-        <ReportCategories
-          book={book}
-          hidden={hidden}
-          onSave={saveHidden}
-          onClose={() => setIsChoosing(false)}
+        )}
+      </button>
+      {open && (
+        <ColumnFilterPopup
+          label="Categories"
+          spec={{
+            item: (choice: FilterItem) => choice,
+            compare: (a, b) => (place.get(a.key) ?? 0) - (place.get(b.key) ?? 0),
+          }}
+          filter={isAll ? undefined : { keys: shown.map(({ key }) => key) }}
+          preset={null}
+          rows={open.choices}
+          anchor={open.anchor}
+          onChange={(filter) => onChange(filter, open.choices)}
+          onClose={() => setOpen(null)}
         />
       )}
     </>
   );
-
-  function average(total: number) {
-    if (!report || !months.length) return "";
-    return months.length > 1
-      ? `${money(Math.round(total / months.length), home)} a month on average`
-      : monthYearText(months[0] ?? "", "long");
-  }
 }

@@ -516,6 +516,22 @@ func TestTFSARoom(t *testing.T) {
 	}
 }
 
+func TestTFSALimit(t *testing.T) {
+	for today, want := range map[string]*homev1.TFSALimit{
+		"2026-12-31":                   {Year: 2026, AmountCents: 7_000_00},
+		"2027-01-01":                   {Year: 2027, AmountCents: 7_500_00},
+		startOf(lastKnownTFSAYear + 1): nil,
+	} {
+		answer, err := setUpOn(t, today).ContributionRoom(t.Context(), viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := answer.GetTfsaLimit(); !proto.Equal(got, want) {
+			t.Errorf("on %s: got %v, want %v", today, got, want)
+		}
+	}
+}
+
 func TestFHSARoom(t *testing.T) {
 	f := setUpOn(t, "2026-12-22")
 	account := f.open(fhsa, cadCurrency, "2024-01-01", 0, "u_1")

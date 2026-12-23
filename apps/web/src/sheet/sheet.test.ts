@@ -72,6 +72,12 @@ describe("filters", () => {
     expect(matchesFilter(spec, { min: "-200", max: "-100" }, 15000)).toBe(false);
   });
 
+  test("a row can be found by any of its choices", () => {
+    const spec = { keysOf: (accounts: string[]) => accounts };
+    expect(matchesFilter(spec, { keys: ["visa"] }, ["chequing", "visa"])).toBe(true);
+    expect(matchesFilter(spec, { keys: ["savings"] }, ["chequing", "visa"])).toBe(false);
+  });
+
   describe("months", () => {
     beforeEach(() => {
       vi.useFakeTimers({ now: new Date("2026-12-22T17:00:00Z") });

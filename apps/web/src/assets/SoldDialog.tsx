@@ -1,21 +1,26 @@
 import { useState } from "react";
-import type { Asset } from "../data/model";
+import type { Account, Asset } from "../data/model";
 import { todayISO } from "../lib/dates";
-import { type Currency, currencySymbol, parseMoney } from "../lib/money";
+import { type Currency, centsText, parseMoney } from "../lib/money";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
+import { Icon } from "../ui/Icon";
 
 interface Props {
   asset: Asset;
+  // What it was worth.
+  worth: number | null;
+  loan: Account | undefined;
   home: Currency;
   onSave: (soldOn: string, soldPrice: number) => void;
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
 }
 
-export function SoldDialog({ asset, home, onSave, ...dialog }: Props) {
+export function SoldDialog({ asset, worth, loan, home, onSave, ...dialog }: Props) {
   const today = todayISO();
-  const [text, setText] = useState("");
+  const [text, setText] = useState(worth === null ? "" : centsText(worth));
   const [date, setDate] = useState(today);
   const [isChecked, setIsChecked] = useState(false);
   const cents = parseMoney(text)?.cents;
@@ -37,21 +42,14 @@ export function SoldDialog({ asset, home, onSave, ...dialog }: Props) {
   return (
     <Dialog
       title={`Mark ${asset.name} as sold`}
+      description="Sold assets drop out of your totals but stay on record."
       size="sm"
       submitLabel="Mark as sold"
       onSubmit={submit}
       {...dialog}
     >
       <div className="form-stack">
-        <p className="confirm-text">
-          It stays in your past net worth, and stops counting from this day on. Add the money you
-          got as income, or as a transfer, in the account it went to.
-        </p>
-        <Field
-          label="Sold for"
-          prefix={currencySymbol(home)}
-          error={isChecked ? textError : undefined}
-        >
+        <Field label="Sale price" prefix={home} error={isChecked ? textError : undefined}>
           {(field) => (
             <input
               {...field}
@@ -65,18 +63,22 @@ export function SoldDialog({ asset, home, onSave, ...dialog }: Props) {
             />
           )}
         </Field>
-        <Field label="Sold on" error={isChecked ? dateError : undefined}>
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
-              max={today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          )}
+        <Field label="Sale date" error={isChecked ? dateError : undefined}>
+          {(field) => <DateInput field={field} max={today} value={date} onChange={setDate} />}
         </Field>
+        <div className="note-row">
+          <Icon name="info" size={16} />
+          <span>
+            Add the money you got as income, in the account it went to.
+            {loan && (
+              <>
+                {" "}
+                If <strong>{loan.name}</strong> was paid off with the sale, add the payment on the
+                Transfers page, then disable the loan on the Accounts page.
+              </>
+            )}
+          </span>
+        </div>
       </div>
     </Dialog>
   );

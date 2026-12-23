@@ -1,66 +1,69 @@
 import { useState, useSyncExternalStore } from "react";
+import { useStore } from "zustand";
 import { useHousehold } from "../app/household";
+import { groupOf } from "../data/accounts";
+import { fmtDate } from "../lib/dates";
 import { money, sumText } from "../lib/money";
-import { AddAccountFirst } from "../sheet/AddAccountFirst";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
+import type { Filters } from "../sheet/types";
 import { ELSEWHERE } from "./columns";
-import { type Cost, costOf, sentIn, type TransferRow } from "./rows";
+import { costOf, receivedIn, receivedOf, sentIn, type TransferRow } from "./rows";
 import { transferSource } from "./source";
 import { TransferForm } from "./TransferForm";
 
-export function TransfersPage() {
+export function TransfersPage({ filters }: { filters: Filters | undefined }) {
   const household = useHousehold();
   const [source] = useState(() => transferSource(household));
-  const [model] = useState(() => new SheetModel(source));
+  const [model] = useState(() => new SheetModel(source, filters));
   const { context } = useSyncExternalStore(source.subscribe, source.read);
   const { home } = context;
+  const accountIds = useStore(model.store, (s) => s.view.filters.account?.keys);
+  const ownId = accountIds?.length === 1 ? accountIds[0] : undefined;
 
   return (
     <SheetPage
       model={model}
       title="Transfers"
-      subtitle="Money moving between your own accounts, including card and loan payments."
+      subtitle="Money moved between your household’s accounts."
       home={home}
       totals={(shown) => {
-        const sum = (cents: (row: TransferRow) => number) =>
-          sumText(
-            shown.map((row) => ({ cents: cents(row), currency: sentIn(row, home) })),
-            home,
-          );
-        const lost = (what: Cost["what"]) => (row: TransferRow) => {
-          const cost = costOf(row);
-          return cost?.what === what ? cost.cents : 0;
-        };
-        return [
-          ["Sent", sum((row) => row.sent ?? 0)],
-          ["Loan interest", sum(lost("interest"))],
-          ["Fees", sum(lost("fee"))],
-        ];
+        const sent = (row: TransferRow) => ({ cents: row.sent ?? 0, currency: sentIn(row, home) });
+        const received = (row: TransferRow) => ({
+          cents: receivedOf(row) ?? 0,
+          currency: receivedIn(row, home),
+        });
+        const loans = shown.filter(({ to }) => to && groupOf(to) === "loan");
+        const costs = shown.flatMap((row) => {
+          const { cents = 0 } = costOf(row) ?? {};
+          return cents ? [{ cents, currency: sentIn(row, home) }] : [];
+        });
+        const moved: [label: string, value: string][] = ownId
+          ? [
+              ["In", sumText(shown.filter(({ toId }) => toId === ownId).map(received), home)],
+              ["Out", sumText(shown.filter(({ fromId }) => fromId === ownId).map(sent), home)],
+            ]
+          : [["Transferred", sumText(shown.map(sent), home)]];
+        if (loans.length) moved.push(["Loan principal", sumText(loans.map(received), home)]);
+        if (costs.length) moved.push(["Interest & fees", sumText(costs, home)]);
+        return moved;
       }}
       rowMenu={() => []}
       itemOf={(row) => {
-        const cost = costOf(row);
+        const arrived = fmtDate(row.receivedOn, { month: "short", day: "numeric" });
         return {
           icon: "transfer",
           title: `To ${row.to?.name ?? ELSEWHERE}`,
-          detail: [`From ${row.from?.name ?? ELSEWHERE}`, row.description]
+          detail: [
+            row.receivedOn === row.date ? "" : `Received ${arrived}`,
+            `From ${row.from?.name ?? ELSEWHERE}`,
+            row.description,
+          ]
             .filter(Boolean)
             .join(" · "),
           amount:
-            row.sent === null ? (
-              <Need text="No amount" />
-            ) : (
-              <>
-                {money(row.sent, sentIn(row, home))}
-                {cost?.cents ? (
-                  <small>
-                    {money(cost.cents, sentIn(row, home))} {cost.what}
-                  </small>
-                ) : null}
-              </>
-            ),
+            row.sent === null ? <Need text="No amount" /> : money(row.sent, sentIn(row, home)),
           extra: null,
         };
       }}
@@ -79,7 +82,11 @@ export function TransfersPage() {
           }}
         />
       )}
-      notReady={<AddAccountFirst>Transfers move money between two accounts.</AddAccountFirst>}
+      needs={{
+        accounts: 1,
+        title: "Add an account first",
+        text: "A transfer moves money into or out of an account, such as paying a credit card from a chequing account.",
+      }}
     />
   );
 }

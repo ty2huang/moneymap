@@ -1,76 +1,77 @@
 import { describe, expect, it } from "vitest";
 import { makeBook } from "../categories/book";
 import type { Category } from "../data/model";
-import type { ReportCell } from "../data/reports";
-import { isInRange, monthsSince, rangeOptions, rangeText } from "./range";
-import { heightIn, scaleFor } from "./scale";
-import { makeStatement, type StatementOptions } from "./statement";
-
-const TODAY = "2026-12-23";
-
-describe("range", () => {
-  it("goes from its start to this month", () => {
-    const starts = (range: string, month: string) => isInRange(month, range, TODAY);
-    expect(starts("last-12", "2026-01")).toBe(true);
-    expect(starts("last-12", "2025-12")).toBe(false);
-    expect(starts("this-year", "2026-01")).toBe(true);
-    expect(starts("2025", "2026-03")).toBe(true);
-    expect(starts("2025", "2024-12")).toBe(false);
-    expect(starts("2025-06", "2025-05")).toBe(false);
-    expect(starts("all", "2027-01")).toBe(false);
-  });
-
-  it("can be one year", () => {
-    expect(isInRange("2025-12", "only-2025", TODAY)).toBe(true);
-    expect(isInRange("2026-01", "only-2025", TODAY)).toBe(false);
-  });
-
-  it("offers each past year, and the one in use", () => {
-    expect(rangeOptions("2024-05", "2025-06", TODAY)).toEqual([
-      "all",
-      "last-12",
-      "this-year",
-      "only-2025",
-      "only-2024",
-      "2025-06",
-    ]);
-    expect(rangeOptions(undefined, "all", TODAY)).toEqual(["all", "last-12", "this-year"]);
-    expect(rangeText("2025-06")).toBe("Since Jun 2025");
-    expect(rangeText("only-2025")).toBe("2025 only");
-  });
-
-  it("has the months without anything in them too", () => {
-    expect(monthsSince("2026-10", TODAY)).toEqual(["2026-10", "2026-11", "2026-12"]);
-    expect(monthsSince(undefined, TODAY)).toEqual(["2026-12"]);
-    expect(monthsSince("2027-02", TODAY)).toEqual(["2026-12"]);
-  });
-});
+import type { ReportCell, ReportMode, Totals } from "../data/reports";
+import { compactMoney } from "../lib/money";
+import { choicesOf, hiddenAfter } from "./categoryChoices";
+import { type Point, pointsIn, stepsBetween } from "./netWorth";
+import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";
+import { scaleOf, ticksFor } from "./scale";
 
 describe("scale", () => {
   it("has even steps around the values", () => {
-    const scale = scaleFor([18_700_000, 26_000_000], { fromZero: false });
-    expect(scale.low).toBeLessThanOrEqual(18_700_000);
-    expect(scale.high).toBeGreaterThanOrEqual(26_000_000);
-    expect(scale.ticks).toHaveLength(5);
+    expect(ticksFor(187_000, 260_000, 4)).toEqual([180_000, 200_000, 220_000, 240_000, 260_000]);
+    expect(ticksFor(-300, 900, 4)).toEqual([-500, 0, 500, 1000]);
   });
 
-  it("includes zero for columns", () => {
-    const scale = scaleFor([-300, 900], { fromZero: true });
-    expect(scale.ticks).toContain(0);
-    expect(heightIn(scale, scale.low)).toBe(0);
-    expect(heightIn(scale, scale.high)).toBe(1);
+  it.each([
+    [0, 0],
+    [500, 500],
+    [-500, -500],
+  ])("has room around %i to %i", (least, most) => {
+    const ticks = ticksFor(least, most, 4);
+    expect(ticks.length).toBeGreaterThan(1);
+    expect(ticks[0]).toBeLessThanOrEqual(least);
+    expect(ticks.at(-1)).toBeGreaterThanOrEqual(most);
   });
 
-  it.each([[[]], [[0]], [[500]], [[-500, -500]]])("has room around %j", (values) => {
-    for (const fromZero of [true, false]) {
-      const scale = scaleFor(values, { fromZero });
-      expect(scale.high).toBeGreaterThan(scale.low);
-      expect(scale.ticks.length).toBeLessThan(8);
-    }
+  it("tells steps close together apart", () => {
+    const textsOf = (least: number, most: number) =>
+      ticksFor(least, most, 4).map((tick) => compactMoney(tick, "CAD"));
+    expect(textsOf(123_450_000, 123_680_000)).toEqual(["$1.234M", "$1.235M", "$1.236M", "$1.237M"]);
+    expect(textsOf(0, 90_000)).toEqual(["$0", "$250", "$500", "$750", "$1K"]);
+  });
+
+  it("places values", () => {
+    const y = scaleOf(0, 200, 100, 0);
+    expect([0, 50, 200].map(y)).toEqual([100, 75, 0]);
   });
 });
 
-describe("statement", () => {
+describe("net worth", () => {
+  const totals = (patch: Partial<Totals> = {}): Totals => ({
+    netWorth: 0,
+    cash: 0,
+    investments: 0,
+    creditCards: 0,
+    loans: 0,
+    assets: [],
+    ...patch,
+  });
+
+  it("measures changes from the end of the month before", () => {
+    const points = ["2026-09-30", "2026-10-31", "2026-11-30", "2026-12-23"].map(
+      (date): Point => ({ date, totals: totals() }),
+    );
+    const datesIn = (months: string[] | null) => pointsIn(points, months).map(({ date }) => date);
+    expect(datesIn(["2026-11", "2026-12"])).toEqual(["2026-10-31", "2026-11-30", "2026-12-23"]);
+    expect(datesIn(["2026-09"])).toEqual(["2026-09-30"]);
+    expect(datesIn(null)).toHaveLength(4);
+  });
+
+  it("says what changed net worth, and that paying down a loan adds to it", () => {
+    const steps = stepsBetween(
+      totals({ cash: 1000_00, loans: 500_00, investments: 200_00 }),
+      totals({ cash: 700_00, loans: 300_00, investments: 200_49 }),
+    );
+    expect(steps.map(({ part, change }) => [part.short, change])).toEqual([
+      ["Cash", -300_00],
+      ["Loans", 200_00],
+    ]);
+  });
+});
+
+describe("income and expenses", () => {
   const category = (id: string, patch: Partial<Category> = {}): Category => ({
     id,
     name: id,
@@ -105,60 +106,123 @@ describe("statement", () => {
     cell("2026-02", "expenses", 50),
     cell("2026-02", "loanInterest", 40, { accountId: "gone" }),
   ];
-  const make = (patch: Partial<StatementOptions> = {}) =>
-    makeStatement(cells, {
-      mode: "net",
-      months: ["2026-01", "2026-02"],
-      isYearly: false,
-      book,
-      accounts: new Map(),
-      hiddenIds: new Set(),
-      ...patch,
-    });
+  const make = ({
+    mode = "net" as ReportMode,
+    months = ["2026-01", "2026-02"],
+    hiddenIds = [] as string[],
+  } = {}) =>
+    makePivot(
+      sectionsOf(mode, cells, { book, accounts: new Map() }),
+      { months, hiddenIds: new Set(hiddenIds) },
+      "Net income",
+    );
+  const expensesIn = (pivot: ReturnType<typeof make>) =>
+    pivot.sections.find(({ id }) => id === "expense");
+  const totalOf = ({ cells }: { cells: ReadonlyMap<string, number> }) =>
+    [...cells.values()].reduce((sum, amount) => sum + amount, 0);
 
   it("adds up only the chosen months", () => {
-    const { income, spent, net } = make();
-    expect(income.amounts).toEqual([5000, 0]);
-    expect(spent.amounts).toEqual([1200, 390]);
-    expect(net.amounts).toEqual([3800, -390]);
-    expect(net.total).toBe(3410);
+    const { sections, net } = make();
+    expect(sections.map((row) => [row.label, [...row.cells]])).toEqual([
+      ["Income", [["2026-01", 5000]]],
+      [
+        "Expenses",
+        [
+          ["2026-02", 350],
+          ["2026-01", 1200],
+        ],
+      ],
+      ["Loan interest & fees", [["2026-02", 40]]],
+    ]);
+    expect(net.cells.get("2026-01")).toBe(3800);
+    expect(net.cells.get("2026-02")).toBe(-390);
   });
 
-  it("puts subcategories in their category, and what has none last", () => {
-    const expenses = make().sections.find((x) => x.section === "expenses");
-    expect(expenses?.parts.map((x) => x.label)).toEqual(["food", "Uncategorized"]);
-    const [food, uncategorized] = expenses?.parts ?? [];
-    expect(food?.parts.map((x) => [x.label, x.total])).toEqual([
+  it("puts subcategories in their category, and what has none first", () => {
+    const [blank, food] = expensesIn(make())?.rows ?? [];
+    expect(blank).toMatchObject({ label: "(Blanks)", rows: [] });
+    expect(food?.rows.map((row) => [row.label, totalOf(row)])).toEqual([
+      ["(Blanks)", 200],
       ["groceries", 1000],
       ["dining", 300],
-      ["No subcategory", 200],
     ]);
-    expect(uncategorized?.parts).toEqual([]);
   });
 
-  it("doesn't repeat a category without subcategories", () => {
-    const income = make().sections.find((x) => x.section === "income");
-    expect(income?.parts.map((x) => [x.label, x.parts.length])).toEqual([["pay", 0]]);
+  it("doesn’t repeat a category without subcategories", () => {
+    expect(make().sections[0]?.rows.map((row) => [row.label, row.rows.length])).toEqual([
+      ["pay", 0],
+    ]);
   });
 
-  it("leaves out hidden categories, with their subcategories", () => {
-    expect(make({ hiddenIds: new Set(["food"]) }).spent.total).toBe(90);
-    expect(make({ hiddenIds: new Set(["dining"]) }).spent.total).toBe(1290);
+  it("leaves out hidden categories and their subcategories, also from what an amount opens", () => {
+    const expenses = expensesIn(make({ hiddenIds: ["food"] }));
+    expect(expenses && totalOf(expenses)).toBe(50);
+    expect(expenses?.drill?.filters.category).toEqual({ keys: [""] });
+    expect(expensesIn(make())?.drill?.filters.category).toBeUndefined();
   });
 
-  it("can have a column for each year", () => {
-    const { periods, spent } = make({
-      isYearly: true,
-      months: ["2025-12", "2026-01", "2026-02"],
+  it("leaves out hidden subcategories, also from their category and what an amount opens", () => {
+    const expenses = expensesIn(make({ hiddenIds: ["dining"] }));
+    const food = expenses?.rows.find(({ id }) => id === "food");
+    expect(expenses && totalOf(expenses)).toBe(1250);
+    expect(food && totalOf(food)).toBe(1200);
+    expect(food?.drill?.filters).toMatchObject({
+      category: { keys: ["food"] },
+      subcategory: { keys: ["", "groceries"] },
     });
-    expect(periods).toEqual(["2025", "2026"]);
-    expect(spent.amounts).toEqual([700, 1590]);
+    expect(expenses?.drill?.filters.category).toBeUndefined();
+    expect(expenses?.drill?.filters.subcategory).toEqual({ keys: ["", "groceries"] });
+
+    const onlyBlanks = expensesIn(make({ hiddenIds: ["dining", "groceries"] }));
+    expect(onlyBlanks?.rows.map(({ id, rows }) => [id, rows.length])).toEqual([
+      ["expense:blank", 0],
+      ["food", 0],
+    ]);
+    expect(onlyBlanks && totalOf(onlyBlanks)).toBe(250);
   });
 
-  it("only has the sections of its mode", () => {
-    expect(make({ mode: "cashflow" }).sections.map((x) => x.section)).toEqual([
-      "income",
-      "expenses",
+  it("puts back what was left out", () => {
+    const records = new Map(categories.map((x) => [x.id, x]));
+    const sections = sectionsOf("net", cells, { book, accounts: new Map() });
+    const choose = (hidden: string[], ticked: string[]) => {
+      const choices = choicesOf(sections, records, hidden);
+      const keys = choices.map(({ key }) => key);
+      return [keys, hiddenAfter(ticked, choices, records, hidden)];
+    };
+    // A whole category, with subcategories that also were.
+    const food = ["pay", "food"];
+    expect(choose(["food", "groceries", "dining"], food)).toEqual([food, []]);
+    expect(choose(["dining"], food)).toEqual([["pay", "food", "dining"], ["dining"]]);
+    expect(choose(["dining"], ["pay", "food", "dining"])[1]).toEqual([]);
+    expect(choose(["gone"], ["pay"])[1]).toEqual(["gone", "food"]);
+  });
+
+  it("has what cash flow is about instead of interest", () => {
+    expect(make({ mode: "cashflow" }).sections.map(({ id }) => id)).toEqual(["income", "expense"]);
+  });
+
+  it("opens the rows behind an amount", () => {
+    const { sections } = make();
+    const { columns } = columnsOf(["2026-01", "2026-02"], () => false);
+    const [total] = columns;
+    const groceries = expensesIn({ sections, net: make().net })?.rows[1]?.rows[1];
+    if (!total || !groceries) throw new Error("There should be groceries");
+    expect(amountIn(groceries, total)).toBe(1000);
+    expect(groceries.drill?.page).toBe("/transactions");
+    expect(filtersBehind(groceries, total)).toMatchObject({
+      type: { keys: ["expense"] },
+      category: { keys: ["food"] },
+      subcategory: { keys: ["groceries"] },
+    });
+  });
+
+  it("has a column for each month of an open year, then its total", () => {
+    const { years, columns } = columnsOf(["2025-12", "2026-01", "2026-02"], (_, last) => last);
+    expect(years.map(({ year, isOpen }) => [year, isOpen])).toEqual([
+      ["2025", false],
+      ["2026", true],
     ]);
+    expect(columns.map(({ id }) => id)).toEqual(["2025", "2026-01", "2026-02", "2026", "all"]);
+    expect(columnsOf(["2026-01"], () => true).columns.map(({ id }) => id)).toEqual(["2026-01"]);
   });
 });

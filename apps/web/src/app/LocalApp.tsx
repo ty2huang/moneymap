@@ -64,6 +64,7 @@ function OpenLocal(props: { me: Member; people: Member[]; onSwitch: (p: Member) 
       people={people}
       getAccess={getAccess}
       userMenu={(client) => ({
+        detail: ROLES[me.role],
         label: "Who’s using MoneyMap",
         header: "Use MoneyMap as",
         entries: people.map((person) => ({

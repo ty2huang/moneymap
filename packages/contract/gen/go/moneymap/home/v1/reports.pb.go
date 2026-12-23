@@ -1082,7 +1082,9 @@ type GetContributionRoomResponse struct {
 	// One for each plan that someone has an active account or a room entry for.
 	People []*ContributionRoom `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
 	// Transfers in these currencies are missing from the figures, because the server has no exchange rates yet.
-	LeftOut       []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
+	LeftOut []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
+	// Missing if this year's isn't known yet.
+	TfsaLimit     *TFSALimit `protobuf:"bytes,3,opt,name=tfsa_limit,json=tfsaLimit,proto3,oneof" json:"tfsa_limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1131,6 +1133,67 @@ func (x *GetContributionRoomResponse) GetLeftOut() []Currency {
 	return nil
 }
 
+func (x *GetContributionRoomResponse) GetTfsaLimit() *TFSALimit {
+	if x != nil {
+		return x.TfsaLimit
+	}
+	return nil
+}
+
+// What January 1 added to everyone's TFSA room.
+type TFSALimit struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Year  int32                  `protobuf:"varint,1,opt,name=year,proto3" json:"year,omitempty"`
+	// In CAD.
+	AmountCents   int64 `protobuf:"varint,2,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *TFSALimit) Reset() {
+	*x = TFSALimit{}
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *TFSALimit) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*TFSALimit) ProtoMessage() {}
+
+func (x *TFSALimit) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use TFSALimit.ProtoReflect.Descriptor instead.
+func (*TFSALimit) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *TFSALimit) GetYear() int32 {
+	if x != nil {
+		return x.Year
+	}
+	return 0
+}
+
+func (x *TFSALimit) GetAmountCents() int64 {
+	if x != nil {
+		return x.AmountCents
+	}
+	return 0
+}
+
 // In CAD. Only transfers count, not income that went straight into an account.
 type ContributionRoom struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
@@ -1160,7 +1223,7 @@ type ContributionRoom struct {
 
 func (x *ContributionRoom) Reset() {
 	*x = ContributionRoom{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[17]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1172,7 +1235,7 @@ func (x *ContributionRoom) String() string {
 func (*ContributionRoom) ProtoMessage() {}
 
 func (x *ContributionRoom) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[17]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1185,7 +1248,7 @@ func (x *ContributionRoom) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ContributionRoom.ProtoReflect.Descriptor instead.
 func (*ContributionRoom) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{17}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *ContributionRoom) GetPlan() Plan {
@@ -1283,7 +1346,7 @@ type RoomFlow struct {
 
 func (x *RoomFlow) Reset() {
 	*x = RoomFlow{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[18]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1295,7 +1358,7 @@ func (x *RoomFlow) String() string {
 func (*RoomFlow) ProtoMessage() {}
 
 func (x *RoomFlow) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[18]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1308,7 +1371,7 @@ func (x *RoomFlow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoomFlow.ProtoReflect.Descriptor instead.
 func (*RoomFlow) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{18}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *RoomFlow) GetTransferId() string {
@@ -1348,7 +1411,7 @@ type NextRoom struct {
 
 func (x *NextRoom) Reset() {
 	*x = NextRoom{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[19]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1360,7 +1423,7 @@ func (x *NextRoom) String() string {
 func (*NextRoom) ProtoMessage() {}
 
 func (x *NextRoom) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[19]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1373,7 +1436,7 @@ func (x *NextRoom) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use NextRoom.ProtoReflect.Descriptor instead.
 func (*NextRoom) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{19}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *NextRoom) GetOn() string {
@@ -1428,7 +1491,7 @@ type ListActivityRequest struct {
 
 func (x *ListActivityRequest) Reset() {
 	*x = ListActivityRequest{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[20]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1440,7 +1503,7 @@ func (x *ListActivityRequest) String() string {
 func (*ListActivityRequest) ProtoMessage() {}
 
 func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[20]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1453,7 +1516,7 @@ func (x *ListActivityRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityRequest.ProtoReflect.Descriptor instead.
 func (*ListActivityRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{20}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListActivityRequest) GetLimit() uint32 {
@@ -1472,7 +1535,7 @@ type ListActivityResponse struct {
 
 func (x *ListActivityResponse) Reset() {
 	*x = ListActivityResponse{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[21]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1484,7 +1547,7 @@ func (x *ListActivityResponse) String() string {
 func (*ListActivityResponse) ProtoMessage() {}
 
 func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[21]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1497,7 +1560,7 @@ func (x *ListActivityResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListActivityResponse.ProtoReflect.Descriptor instead.
 func (*ListActivityResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{21}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListActivityResponse) GetItems() []*ActivityItem {
@@ -1527,7 +1590,7 @@ type ActivityItem struct {
 
 func (x *ActivityItem) Reset() {
 	*x = ActivityItem{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[22]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1539,7 +1602,7 @@ func (x *ActivityItem) String() string {
 func (*ActivityItem) ProtoMessage() {}
 
 func (x *ActivityItem) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[22]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1552,7 +1615,7 @@ func (x *ActivityItem) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ActivityItem.ProtoReflect.Descriptor instead.
 func (*ActivityItem) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{22}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *ActivityItem) GetUserId() string {
@@ -1613,7 +1676,7 @@ type GetRecordHistoryRequest struct {
 
 func (x *GetRecordHistoryRequest) Reset() {
 	*x = GetRecordHistoryRequest{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[23]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1625,7 +1688,7 @@ func (x *GetRecordHistoryRequest) String() string {
 func (*GetRecordHistoryRequest) ProtoMessage() {}
 
 func (x *GetRecordHistoryRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[23]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1638,7 +1701,7 @@ func (x *GetRecordHistoryRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecordHistoryRequest.ProtoReflect.Descriptor instead.
 func (*GetRecordHistoryRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{23}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *GetRecordHistoryRequest) GetRecordId() string {
@@ -1658,7 +1721,7 @@ type GetRecordHistoryResponse struct {
 
 func (x *GetRecordHistoryResponse) Reset() {
 	*x = GetRecordHistoryResponse{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[24]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1670,7 +1733,7 @@ func (x *GetRecordHistoryResponse) String() string {
 func (*GetRecordHistoryResponse) ProtoMessage() {}
 
 func (x *GetRecordHistoryResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[24]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1683,7 +1746,7 @@ func (x *GetRecordHistoryResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecordHistoryResponse.ProtoReflect.Descriptor instead.
 func (*GetRecordHistoryResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{24}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *GetRecordHistoryResponse) GetEntries() []*HistoryEntry {
@@ -1708,7 +1771,7 @@ type HistoryEntry struct {
 
 func (x *HistoryEntry) Reset() {
 	*x = HistoryEntry{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[25]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1720,7 +1783,7 @@ func (x *HistoryEntry) String() string {
 func (*HistoryEntry) ProtoMessage() {}
 
 func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[25]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1733,7 +1796,7 @@ func (x *HistoryEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HistoryEntry.ProtoReflect.Descriptor instead.
 func (*HistoryEntry) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{25}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *HistoryEntry) GetSeq() uint64 {
@@ -1789,7 +1852,7 @@ type SearchSecuritiesRequest struct {
 
 func (x *SearchSecuritiesRequest) Reset() {
 	*x = SearchSecuritiesRequest{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[26]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1801,7 +1864,7 @@ func (x *SearchSecuritiesRequest) String() string {
 func (*SearchSecuritiesRequest) ProtoMessage() {}
 
 func (x *SearchSecuritiesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[26]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1814,7 +1877,7 @@ func (x *SearchSecuritiesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchSecuritiesRequest.ProtoReflect.Descriptor instead.
 func (*SearchSecuritiesRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{26}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SearchSecuritiesRequest) GetQuery() string {
@@ -1840,7 +1903,7 @@ type SearchSecuritiesResponse struct {
 
 func (x *SearchSecuritiesResponse) Reset() {
 	*x = SearchSecuritiesResponse{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[27]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1852,7 +1915,7 @@ func (x *SearchSecuritiesResponse) String() string {
 func (*SearchSecuritiesResponse) ProtoMessage() {}
 
 func (x *SearchSecuritiesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[27]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1865,7 +1928,7 @@ func (x *SearchSecuritiesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SearchSecuritiesResponse.ProtoReflect.Descriptor instead.
 func (*SearchSecuritiesResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{27}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *SearchSecuritiesResponse) GetSecurities() []*Security {
@@ -1887,7 +1950,7 @@ type Security struct {
 
 func (x *Security) Reset() {
 	*x = Security{}
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[28]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1899,7 +1962,7 @@ func (x *Security) String() string {
 func (*Security) ProtoMessage() {}
 
 func (x *Security) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_reports_proto_msgTypes[28]
+	mi := &file_moneymap_home_v1_reports_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1912,7 +1975,7 @@ func (x *Security) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Security.ProtoReflect.Descriptor instead.
 func (*Security) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{28}
+	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *Security) GetSymbol() string {
@@ -2038,10 +2101,16 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x10_gain_home_centsB\f\n" +
 	"\n" +
 	"_priced_on\"\x1c\n" +
-	"\x1aGetContributionRoomRequest\"\x90\x01\n" +
+	"\x1aGetContributionRoomRequest\"\xe0\x01\n" +
 	"\x1bGetContributionRoomResponse\x12:\n" +
 	"\x06people\x18\x01 \x03(\v2\".moneymap.home.v1.ContributionRoomR\x06people\x125\n" +
-	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"\xcf\x04\n" +
+	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\x12?\n" +
+	"\n" +
+	"tfsa_limit\x18\x03 \x01(\v2\x1b.moneymap.home.v1.TFSALimitH\x00R\ttfsaLimit\x88\x01\x01B\r\n" +
+	"\v_tfsa_limit\"B\n" +
+	"\tTFSALimit\x12\x12\n" +
+	"\x04year\x18\x01 \x01(\x05R\x04year\x12!\n" +
+	"\famount_cents\x18\x02 \x01(\x03R\vamountCents\"\xcf\x04\n" +
 	"\x10ContributionRoom\x12*\n" +
 	"\x04plan\x18\x01 \x01(\x0e2\x16.moneymap.home.v1.PlanR\x04plan\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12'\n" +
@@ -2128,7 +2197,7 @@ func file_moneymap_home_v1_reports_proto_rawDescGZIP() []byte {
 }
 
 var file_moneymap_home_v1_reports_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_moneymap_home_v1_reports_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_moneymap_home_v1_reports_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_moneymap_home_v1_reports_proto_goTypes = []any{
 	(IncomeExpensesMode)(0),             // 0: moneymap.home.v1.IncomeExpensesMode
 	(ReportCell_Section)(0),             // 1: moneymap.home.v1.ReportCell.Section
@@ -2149,56 +2218,58 @@ var file_moneymap_home_v1_reports_proto_goTypes = []any{
 	(*Holding)(nil),                     // 16: moneymap.home.v1.Holding
 	(*GetContributionRoomRequest)(nil),  // 17: moneymap.home.v1.GetContributionRoomRequest
 	(*GetContributionRoomResponse)(nil), // 18: moneymap.home.v1.GetContributionRoomResponse
-	(*ContributionRoom)(nil),            // 19: moneymap.home.v1.ContributionRoom
-	(*RoomFlow)(nil),                    // 20: moneymap.home.v1.RoomFlow
-	(*NextRoom)(nil),                    // 21: moneymap.home.v1.NextRoom
-	(*ListActivityRequest)(nil),         // 22: moneymap.home.v1.ListActivityRequest
-	(*ListActivityResponse)(nil),        // 23: moneymap.home.v1.ListActivityResponse
-	(*ActivityItem)(nil),                // 24: moneymap.home.v1.ActivityItem
-	(*GetRecordHistoryRequest)(nil),     // 25: moneymap.home.v1.GetRecordHistoryRequest
-	(*GetRecordHistoryResponse)(nil),    // 26: moneymap.home.v1.GetRecordHistoryResponse
-	(*HistoryEntry)(nil),                // 27: moneymap.home.v1.HistoryEntry
-	(*SearchSecuritiesRequest)(nil),     // 28: moneymap.home.v1.SearchSecuritiesRequest
-	(*SearchSecuritiesResponse)(nil),    // 29: moneymap.home.v1.SearchSecuritiesResponse
-	(*Security)(nil),                    // 30: moneymap.home.v1.Security
-	(AssetType)(0),                      // 31: moneymap.home.v1.AssetType
-	(Currency)(0),                       // 32: moneymap.home.v1.Currency
-	(Plan)(0),                           // 33: moneymap.home.v1.Plan
-	(*timestamppb.Timestamp)(nil),       // 34: google.protobuf.Timestamp
-	(*Record)(nil),                      // 35: moneymap.home.v1.Record
+	(*TFSALimit)(nil),                   // 19: moneymap.home.v1.TFSALimit
+	(*ContributionRoom)(nil),            // 20: moneymap.home.v1.ContributionRoom
+	(*RoomFlow)(nil),                    // 21: moneymap.home.v1.RoomFlow
+	(*NextRoom)(nil),                    // 22: moneymap.home.v1.NextRoom
+	(*ListActivityRequest)(nil),         // 23: moneymap.home.v1.ListActivityRequest
+	(*ListActivityResponse)(nil),        // 24: moneymap.home.v1.ListActivityResponse
+	(*ActivityItem)(nil),                // 25: moneymap.home.v1.ActivityItem
+	(*GetRecordHistoryRequest)(nil),     // 26: moneymap.home.v1.GetRecordHistoryRequest
+	(*GetRecordHistoryResponse)(nil),    // 27: moneymap.home.v1.GetRecordHistoryResponse
+	(*HistoryEntry)(nil),                // 28: moneymap.home.v1.HistoryEntry
+	(*SearchSecuritiesRequest)(nil),     // 29: moneymap.home.v1.SearchSecuritiesRequest
+	(*SearchSecuritiesResponse)(nil),    // 30: moneymap.home.v1.SearchSecuritiesResponse
+	(*Security)(nil),                    // 31: moneymap.home.v1.Security
+	(AssetType)(0),                      // 32: moneymap.home.v1.AssetType
+	(Currency)(0),                       // 33: moneymap.home.v1.Currency
+	(Plan)(0),                           // 34: moneymap.home.v1.Plan
+	(*timestamppb.Timestamp)(nil),       // 35: google.protobuf.Timestamp
+	(*Record)(nil),                      // 36: moneymap.home.v1.Record
 }
 var file_moneymap_home_v1_reports_proto_depIdxs = []int32{
 	5,  // 0: moneymap.home.v1.GetBalancesResponse.accounts:type_name -> moneymap.home.v1.AccountBalance
 	6,  // 1: moneymap.home.v1.GetBalancesResponse.totals:type_name -> moneymap.home.v1.Totals
 	7,  // 2: moneymap.home.v1.Totals.assets:type_name -> moneymap.home.v1.AssetTotal
-	31, // 3: moneymap.home.v1.AssetTotal.type:type_name -> moneymap.home.v1.AssetType
+	32, // 3: moneymap.home.v1.AssetTotal.type:type_name -> moneymap.home.v1.AssetType
 	0,  // 4: moneymap.home.v1.GetIncomeExpensesRequest.mode:type_name -> moneymap.home.v1.IncomeExpensesMode
 	10, // 5: moneymap.home.v1.GetIncomeExpensesResponse.cells:type_name -> moneymap.home.v1.ReportCell
-	32, // 6: moneymap.home.v1.GetIncomeExpensesResponse.left_out:type_name -> moneymap.home.v1.Currency
+	33, // 6: moneymap.home.v1.GetIncomeExpensesResponse.left_out:type_name -> moneymap.home.v1.Currency
 	1,  // 7: moneymap.home.v1.ReportCell.section:type_name -> moneymap.home.v1.ReportCell.Section
 	13, // 8: moneymap.home.v1.GetNetWorthResponse.points:type_name -> moneymap.home.v1.NetWorthPoint
-	32, // 9: moneymap.home.v1.GetNetWorthResponse.left_out:type_name -> moneymap.home.v1.Currency
+	33, // 9: moneymap.home.v1.GetNetWorthResponse.left_out:type_name -> moneymap.home.v1.Currency
 	6,  // 10: moneymap.home.v1.NetWorthPoint.totals:type_name -> moneymap.home.v1.Totals
 	16, // 11: moneymap.home.v1.GetHoldingsResponse.holdings:type_name -> moneymap.home.v1.Holding
-	19, // 12: moneymap.home.v1.GetContributionRoomResponse.people:type_name -> moneymap.home.v1.ContributionRoom
-	32, // 13: moneymap.home.v1.GetContributionRoomResponse.left_out:type_name -> moneymap.home.v1.Currency
-	33, // 14: moneymap.home.v1.ContributionRoom.plan:type_name -> moneymap.home.v1.Plan
-	20, // 15: moneymap.home.v1.ContributionRoom.contributions:type_name -> moneymap.home.v1.RoomFlow
-	20, // 16: moneymap.home.v1.ContributionRoom.withdrawals:type_name -> moneymap.home.v1.RoomFlow
-	21, // 17: moneymap.home.v1.ContributionRoom.next:type_name -> moneymap.home.v1.NextRoom
-	24, // 18: moneymap.home.v1.ListActivityResponse.items:type_name -> moneymap.home.v1.ActivityItem
-	34, // 19: moneymap.home.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
-	27, // 20: moneymap.home.v1.GetRecordHistoryResponse.entries:type_name -> moneymap.home.v1.HistoryEntry
-	34, // 21: moneymap.home.v1.HistoryEntry.at:type_name -> google.protobuf.Timestamp
-	35, // 22: moneymap.home.v1.HistoryEntry.before:type_name -> moneymap.home.v1.Record
-	35, // 23: moneymap.home.v1.HistoryEntry.after:type_name -> moneymap.home.v1.Record
-	30, // 24: moneymap.home.v1.SearchSecuritiesResponse.securities:type_name -> moneymap.home.v1.Security
-	32, // 25: moneymap.home.v1.Security.currency:type_name -> moneymap.home.v1.Currency
-	26, // [26:26] is the sub-list for method output_type
-	26, // [26:26] is the sub-list for method input_type
-	26, // [26:26] is the sub-list for extension type_name
-	26, // [26:26] is the sub-list for extension extendee
-	0,  // [0:26] is the sub-list for field type_name
+	20, // 12: moneymap.home.v1.GetContributionRoomResponse.people:type_name -> moneymap.home.v1.ContributionRoom
+	33, // 13: moneymap.home.v1.GetContributionRoomResponse.left_out:type_name -> moneymap.home.v1.Currency
+	19, // 14: moneymap.home.v1.GetContributionRoomResponse.tfsa_limit:type_name -> moneymap.home.v1.TFSALimit
+	34, // 15: moneymap.home.v1.ContributionRoom.plan:type_name -> moneymap.home.v1.Plan
+	21, // 16: moneymap.home.v1.ContributionRoom.contributions:type_name -> moneymap.home.v1.RoomFlow
+	21, // 17: moneymap.home.v1.ContributionRoom.withdrawals:type_name -> moneymap.home.v1.RoomFlow
+	22, // 18: moneymap.home.v1.ContributionRoom.next:type_name -> moneymap.home.v1.NextRoom
+	25, // 19: moneymap.home.v1.ListActivityResponse.items:type_name -> moneymap.home.v1.ActivityItem
+	35, // 20: moneymap.home.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
+	28, // 21: moneymap.home.v1.GetRecordHistoryResponse.entries:type_name -> moneymap.home.v1.HistoryEntry
+	35, // 22: moneymap.home.v1.HistoryEntry.at:type_name -> google.protobuf.Timestamp
+	36, // 23: moneymap.home.v1.HistoryEntry.before:type_name -> moneymap.home.v1.Record
+	36, // 24: moneymap.home.v1.HistoryEntry.after:type_name -> moneymap.home.v1.Record
+	31, // 25: moneymap.home.v1.SearchSecuritiesResponse.securities:type_name -> moneymap.home.v1.Security
+	33, // 26: moneymap.home.v1.Security.currency:type_name -> moneymap.home.v1.Currency
+	27, // [27:27] is the sub-list for method output_type
+	27, // [27:27] is the sub-list for method input_type
+	27, // [27:27] is the sub-list for extension type_name
+	27, // [27:27] is the sub-list for extension extendee
+	0,  // [0:27] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_reports_proto_init() }
@@ -2210,14 +2281,15 @@ func file_moneymap_home_v1_reports_proto_init() {
 	file_moneymap_home_v1_reports_proto_msgTypes[3].OneofWrappers = []any{}
 	file_moneymap_home_v1_reports_proto_msgTypes[8].OneofWrappers = []any{}
 	file_moneymap_home_v1_reports_proto_msgTypes[14].OneofWrappers = []any{}
-	file_moneymap_home_v1_reports_proto_msgTypes[17].OneofWrappers = []any{}
+	file_moneymap_home_v1_reports_proto_msgTypes[16].OneofWrappers = []any{}
+	file_moneymap_home_v1_reports_proto_msgTypes[18].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_home_v1_reports_proto_rawDesc), len(file_moneymap_home_v1_reports_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   29,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

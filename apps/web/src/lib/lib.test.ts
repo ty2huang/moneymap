@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { msUntilTomorrow, parseDate, setTimeZone } from "./dates";
-import { money, parseMoney, sumText } from "./money";
+import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
+import { money, parseMoney, sumText, wholeChange } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -29,7 +29,36 @@ test("tomorrow comes sooner on the day the clocks go forward", () => {
   expect(hours("2026-11-01T04:00:00Z")).toBe(25);
 });
 
+test("says how long ago", () => {
+  setTimeZone("America/Toronto");
+  const now = new Date("2026-12-23T12:00:00Z");
+  const minutesAgo = (minutes: number) => ago(new Date(now.getTime() - minutes * 60_000), now);
+  const day = 24 * 60;
+  expect([0, 5, 60, 180, day, 3 * day, 40 * day].map(minutesAgo)).toEqual([
+    "just now",
+    "5 min ago",
+    "1 hour ago",
+    "3 hours ago",
+    "yesterday",
+    "3 days ago",
+    "on Nov 13, 2026",
+  ]);
+  // The clocks went back that night.
+  expect(ago(new Date("2026-11-01T04:05:00Z"), new Date("2026-11-02T04:30:00Z"))).toBe(
+    "24 hours ago",
+  );
+});
+
 describe("money", () => {
+  test("less than half a dollar has no sign in whole dollars", () => {
+    expect([-30, 30, -50, 0].map((cents) => wholeChange(cents, "CAD"))).toEqual([
+      "$0",
+      "$0",
+      "−$1",
+      "$0",
+    ]);
+    expect(money(-30, "CAD", { whole: true })).toBe("$0");
+  });
   test.each([
     ["$1,234.50", 123450, false],
     ["-45", -4500, true],
