@@ -49,12 +49,19 @@ export function TransfersPage() {
             .filter(Boolean)
             .join(" · "),
           amount:
-            row.sent === null ? <Need text="No amount" /> : money(row.sent, sentIn(row, home)),
-          extra: cost?.cents ? (
-            <span className="muted">
-              {money(cost.cents, sentIn(row, home))} {cost.what}
-            </span>
-          ) : null,
+            row.sent === null ? (
+              <Need text="No amount" />
+            ) : (
+              <>
+                {money(row.sent, sentIn(row, home))}
+                {cost?.cents ? (
+                  <small>
+                    {money(cost.cents, sentIn(row, home))} {cost.what}
+                  </small>
+                ) : null}
+              </>
+            ),
+          extra: null,
         };
       }}
       renderForm={({ row, onSaved, onRemove, onClose }) => (

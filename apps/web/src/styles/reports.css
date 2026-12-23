@@ -211,10 +211,6 @@
   z-index: 1;
   max-width: 260px;
 }
-.report-table .report-section :is(td, th) {
-  background: var(--surface-2);
-  font-weight: 650;
-}
 .report-table tbody tr:last-child td {
   border-bottom: 1px solid var(--border);
 }
@@ -222,6 +218,21 @@
   border-bottom: 0;
 }
 .report-table .report-total {
+  font-weight: 650;
+}
+@media (min-width: 721px) {
+  .report-table .report-sum {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+  }
+  .report-table thead .report-sum {
+    background: var(--surface-2);
+  }
+}
+.report-table .report-section :is(td, th) {
+  background: var(--surface-2);
   font-weight: 650;
 }
 .report-table tbody tr:hover :is(td, th) {
@@ -268,8 +279,12 @@
 .report-choices .check {
   padding: 5px 0;
 }
+.report-choices .check:first-child {
+  display: flex;
+  font-weight: 550;
+}
 .report-choices .is-sub {
-  padding-left: 26px;
+  margin-left: 26px;
   color: var(--text-2);
 }
 

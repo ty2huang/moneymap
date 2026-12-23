@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import { consequencesOf } from "./consequences";
-import { type Category, noRecords, type Records, type Transaction } from "./model";
+import {
+  type Asset,
+  type AssetValue,
+  type Category,
+  noRecords,
+  type Records,
+  type Transaction,
+} from "./model";
 
 const transaction = (id: string, patch: Partial<Transaction>): Transaction => ({
   id,
@@ -92,4 +99,43 @@ test("linking more than was reimbursable raises it", () => {
     { op: "update", kind: "transaction", id: "lunch", patch: { reimbursable: 7000 } },
   ]);
   expect(consequencesOf([linkGift(1000)], records)).toEqual([]);
+});
+
+test("deleting an account deletes its transfers and trades, and unlinks its assets", () => {
+  const transfer = {
+    id: "transfer",
+    date: "2026-12-01",
+    receivedOn: "2026-12-01",
+    fromId: "chequing",
+    toId: "loan",
+    sent: 100,
+    received: null,
+    description: "",
+  };
+  const asset: Asset = {
+    id: "house",
+    name: "House",
+    type: "realEstate",
+    ownerId: null,
+    purchasedOn: null,
+    purchasePrice: null,
+    loanId: "loan",
+    soldOn: null,
+    soldPrice: null,
+    notes: "",
+  };
+  const value = { id: "value", assetId: "house", date: "2026-12-01", value: 1, method: "estimate" };
+  const owned: Records = {
+    ...noRecords(),
+    transfer: new Map([["transfer", transfer]]),
+    asset: new Map([["house", asset]]),
+    assetValue: new Map([["value", value as AssetValue]]),
+  };
+  expect(consequencesOf([{ op: "delete", kind: "account", id: "loan" }], owned)).toEqual([
+    { op: "delete", kind: "transfer", id: "transfer" },
+    { op: "update", kind: "asset", id: "house", patch: { loanId: null } },
+  ]);
+  expect(consequencesOf([{ op: "delete", kind: "asset", id: "house" }], owned)).toEqual([
+    { op: "delete", kind: "assetValue", id: "value" },
+  ]);
 });

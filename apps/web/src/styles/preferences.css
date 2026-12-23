@@ -30,6 +30,7 @@
   font-weight: 400;
 }
 .pref .check {
+  display: flex;
   padding: 4px 0;
 }
 @media (max-width: 720px) {

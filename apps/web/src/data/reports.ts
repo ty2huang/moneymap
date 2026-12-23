@@ -1,4 +1,5 @@
 import { create } from "@bufbuild/protobuf";
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import * as pb from "@moneymap/contract/home";
 import type { Currency } from "../lib/money";
 import type { HouseholdClient } from "./client";
@@ -298,7 +299,7 @@ export async function fetchActivity(
   const { items } = await answerTo(client, { case: "listActivity", value }, "activity");
   return items.map(({ userId, at, action, recordType, count, name, detail }) => ({
     userId,
-    at: new Date(Number(at?.seconds ?? 0n) * 1000),
+    at: new Date(at ? timestampMs(at) : 0),
     action,
     recordType,
     count,

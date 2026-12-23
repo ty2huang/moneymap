@@ -27,7 +27,7 @@ export function StatementTable({ statement, home, nameOf }: Props) {
           {amounts[i] ? money(amounts[i], home) : <span className="muted">—</span>}
         </td>
       ))}
-      <td className="num report-total">{money(total, home)}</td>
+      <td className="num report-total report-sum">{money(total, home)}</td>
     </>
   );
 
@@ -51,7 +51,7 @@ export function StatementTable({ statement, home, nameOf }: Props) {
                   {nameOf(period)}
                 </th>
               ))}
-              <th scope="col" className="num report-total">
+              <th scope="col" className="num report-total report-sum">
                 Total
               </th>
             </tr>
