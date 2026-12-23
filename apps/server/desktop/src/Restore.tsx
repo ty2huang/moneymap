@@ -1,10 +1,10 @@
 import { type InspectBackupResponse, Problem_Kind } from "@moneymap/contract/control";
-import { moment } from "@moneymap/web/backups/times";
 import { Dialog, Field } from "@moneymap/web/ui/Dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorText, problemOf, server } from "./api";
 import { pickBackup } from "./desktop";
+import { moment } from "./moment";
 import { useBackupChange } from "./useStatus";
 
 interface Props {

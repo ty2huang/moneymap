@@ -8,13 +8,13 @@ import {
   Problem_Kind,
   ProblemSchema,
 } from "@moneymap/contract/control";
-import { moment } from "@moneymap/web/backups/times";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { server } from "./api";
 import { install, pickBackup, pickFolder, saveRecoveryKey } from "./desktop";
+import { moment } from "./moment";
 
 vi.mock("./desktop", () => ({
   install: vi.fn(),
