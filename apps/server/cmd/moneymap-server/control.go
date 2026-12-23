@@ -1,0 +1,327 @@
+package main
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"text/tabwriter"
+	"time"
+
+	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/timestamppb"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/background"
+	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
+)
+
+const controlUsage = `moneymap-server status                          shows the pairing code, or how the server is doing
+
+moneymap-server backup now                      makes a backup
+moneymap-server backup list                     lists the backups
+moneymap-server backup folder FOLDER            backs up to a folder, such as one on a USB drive
+moneymap-server backup folder standard          backs up beside the records
+moneymap-server backup schedule daily HOUR      backs up every day; HOUR is from 0 to 23
+moneymap-server backup schedule DAY HOUR        backs up every week, such as on friday
+moneymap-server backup key                      shows the recovery key, which opens your backups
+moneymap-server backup restore FILE             replaces the household's records with the ones in a backup
+
+These ask the server that's already running. If it isn't the installed one, end the command with -data and its data
+folder.
+`
+
+var errUsage = errors.New("run \"moneymap-server backup\" to see the commands")
+
+// How long to wait for the cloud to send a pairing code.
+const codeLimit = 20 * time.Second
+
+type terminal struct {
+	control.Client
+	in *bufio.Reader
+}
+
+func controlCommand(args []string) error {
+	args, dataDir, err := takeDataDir(args)
+	if err != nil {
+		return err
+	}
+	if len(args) == 1 && args[0] == "backup" {
+		fmt.Print(controlUsage)
+		return nil
+	}
+	client, err := control.NewClient(dataDir)
+	if err != nil {
+		return err
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	err = terminal{client, bufio.NewReader(os.Stdin)}.run(ctx, args)
+	if errors.Is(err, control.ErrNotRunning) {
+		return fmt.Errorf("no MoneyMap Server is running with the data folder %s; \"moneymap-server install\" starts one", dataDir)
+	}
+	if text := problemTexts[control.ProblemOf(err)]; text != "" {
+		return errors.New(text)
+	}
+	if failed := (*connect.Error)(nil); errors.As(err, &failed) {
+		return errors.New(failed.Message())
+	}
+	return err
+}
+
+var problemTexts = map[controlv1.Problem_Kind]string{
+	controlv1.Problem_KIND_NOT_PAIRED:         "This server isn't paired with a household yet. See \"moneymap-server status\".",
+	controlv1.Problem_KIND_FOLDER_MISSING:     "That folder isn't there. If it's on a USB or network drive, is that connected?",
+	controlv1.Problem_KIND_FOLDER_NOT_ALLOWED: "The server isn't allowed to write to that folder.",
+	controlv1.Problem_KIND_FOLDER_UNRECOGNISED: "The backup folder is there, but not the note that the server left in it. Its drive may not be connected.\n" +
+		"If it's the right folder, choose it again with \"moneymap-server backup folder\".",
+	controlv1.Problem_KIND_DISK_FULL:          "There isn't enough space left on the drive.",
+	controlv1.Problem_KIND_BACKUP_MISSING:     "That backup isn't there.",
+	controlv1.Problem_KIND_BACKUP_NOT_ALLOWED: "The server isn't allowed to read that file.",
+	controlv1.Problem_KIND_BACKUP_DAMAGED:     "That file isn't a MoneyMap backup, or it's damaged.",
+	controlv1.Problem_KIND_WRONG_KEY:          "That recovery key doesn't open this backup.",
+	controlv1.Problem_KIND_BAD_KEY:            "That isn't a whole recovery key. It starts with AGE-SECRET-KEY-PQ-1.",
+	controlv1.Problem_KIND_OTHER_HOUSEHOLD:    "That backup has another household's records.",
+	controlv1.Problem_KIND_NEWER_VERSION:      "That backup was made by a newer MoneyMap Server. Update this one first.",
+}
+
+func takeDataDir(args []string) (rest []string, dataDir string, err error) {
+	for i, arg := range args {
+		if arg != "-data" {
+			continue
+		}
+		if i != len(args)-2 {
+			return nil, "", errors.New("-data and its folder go at the end")
+		}
+		return args[:i], args[i+1], nil
+	}
+	dataDir, err = background.DataFolder()
+	return args, dataDir, err
+}
+
+func (t terminal) run(ctx context.Context, args []string) error {
+	if len(args) == 1 && args[0] == "status" {
+		return t.status(ctx)
+	}
+	if args[0] != "backup" {
+		return errUsage
+	}
+	switch command, rest := args[1], args[2:]; {
+	case command == "now" && len(rest) == 0:
+		return t.backUpNow(ctx)
+	case command == "list" && len(rest) == 0:
+		return t.list(ctx)
+	case command == "folder" && len(rest) == 1:
+		return t.setFolder(ctx, rest[0])
+	case command == "schedule" && len(rest) == 2:
+		return t.setSchedule(ctx, rest[0], rest[1])
+	case command == "key" && len(rest) == 0:
+		return t.showKey(ctx)
+	case command == "restore" && len(rest) == 1:
+		return t.restore(ctx, rest[0])
+	}
+	return errUsage
+}
+
+func (t terminal) status(ctx context.Context) error {
+	status, err := t.GetStatus(ctx, &controlv1.GetStatusRequest{})
+	for deadline := time.Now().Add(codeLimit); err == nil && !status.GetPaired() && status.GetPairingCode() == "" && time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+		status, err = t.GetStatus(ctx, &controlv1.GetStatusRequest{})
+	}
+	if err != nil {
+		return err
+	}
+	switch {
+	case status.GetPaired() && (status.GetConnected() || status.GetWebOrigin() == ""):
+		fmt.Println("MoneyMap Server is running and paired.")
+	case status.GetPaired():
+		fmt.Println("MoneyMap Server is paired, but can't reach MoneyMap's cloud right now, so people may not be able to connect.")
+	case status.GetPairingCode() == "":
+		return errors.New("the server is running, but can't reach MoneyMap's cloud to get a pairing code; is this computer online?")
+	default:
+		fmt.Printf("Pairing code: %s\n\nOpen %s, sign in, choose \"Create a household\" and type this code.\n"+
+			"Only use it yourself: whoever types it owns the household on this computer.\n", status.GetPairingCode(), status.GetWebOrigin())
+		return nil
+	}
+	fmt.Println()
+	printBackupStatus(status.GetBackup())
+	return nil
+}
+
+func printBackupStatus(b *controlv1.BackupStatus) {
+	last := "none in this folder yet"
+	if b.GetLastBackupAt() != nil {
+		last = moment(b.GetLastBackupAt())
+	}
+	fmt.Printf("Backup folder: %s\nSchedule:      %s\nLast backup:   %s\n", b.GetFolder(), scheduleText(b.GetSchedule(), b.GetTimeZone()), last)
+	if b.GetProblem() != nil {
+		fmt.Println("\nThe latest backup didn't work.", problemTexts[b.GetProblem().GetKind()])
+	}
+	if b.GetOnSameDrive() {
+		fmt.Println("\nThe backups are on the same drive as the records, so losing it loses both. Choose a folder on another drive, or one\n" +
+			"that's synced to another place, with \"moneymap-server backup folder\".")
+	}
+	if !b.GetRecoveryKeyConfirmed() {
+		fmt.Println("\nYou haven't saved your recovery key yet. Without it, the backups can't be opened on another computer. Run\n" +
+			"\"moneymap-server backup key\".")
+	}
+}
+
+func moment(at *timestamppb.Timestamp) string {
+	return at.AsTime().Local().Format("Monday, January 2, 2006 at 3:04 PM")
+}
+
+func scheduleText(s *controlv1.BackupSchedule, zone string) string {
+	often := "every day"
+	if s.GetWeekly() {
+		often = "every " + time.Weekday(s.GetWeekday()).String()
+	}
+	text := often + " at " + time.Date(2000, 1, 1, int(s.GetHour()), 0, 0, 0, time.UTC).Format("3 PM")
+	if zone != "" {
+		text += " (" + zone + " time)"
+	}
+	return text
+}
+
+func (t terminal) backUpNow(ctx context.Context) error {
+	response, err := t.BackUpNow(ctx, &controlv1.BackUpNowRequest{})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Backed up to %s\n", response.GetBackup().GetFolder())
+	return nil
+}
+
+func (t terminal) list(ctx context.Context) error {
+	response, err := t.ListBackups(ctx, &controlv1.ListBackupsRequest{})
+	if err != nil {
+		return err
+	}
+	if len(response.GetBackups()) == 0 {
+		fmt.Println("There are no backups yet.")
+		return nil
+	}
+	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
+	for _, b := range response.GetBackups() {
+		_, _ = fmt.Fprintf(table, "%s\t%.1f MB\t%s\n", moment(b.GetMadeAt()), float64(b.GetSizeBytes())/1e6, b.GetPath())
+	}
+	return table.Flush()
+}
+
+func (t terminal) setFolder(ctx context.Context, folder string) error {
+	if folder == "standard" {
+		folder = ""
+	} else {
+		var err error
+		if folder, err = filepath.Abs(folder); err != nil {
+			return err
+		}
+	}
+	response, err := t.SetBackupFolder(ctx, &controlv1.SetBackupFolderRequest{Folder: folder})
+	if err != nil {
+		return err
+	}
+	printBackupStatus(response.GetBackup())
+	return nil
+}
+
+func (t terminal) setSchedule(ctx context.Context, day, hour string) error {
+	at, err := strconv.ParseUint(hour, 10, 32)
+	if err != nil {
+		return errors.New("the hour is a number from 0 to 23, such as 3 for 3 AM")
+	}
+	schedule := &controlv1.BackupSchedule{Hour: uint32(at)}
+	if !strings.EqualFold(day, "daily") {
+		weekday, ok := weekdayNamed(day)
+		if !ok {
+			return fmt.Errorf("%q isn't \"daily\" or a day of the week", day)
+		}
+		schedule.Weekly, schedule.Weekday = true, uint32(weekday)
+	}
+	response, err := t.SetBackupSchedule(ctx, &controlv1.SetBackupScheduleRequest{Schedule: schedule})
+	if err != nil {
+		return err
+	}
+	fmt.Println("Backing up", scheduleText(response.GetBackup().GetSchedule(), response.GetBackup().GetTimeZone()))
+	return nil
+}
+
+func weekdayNamed(name string) (time.Weekday, bool) {
+	for day := time.Sunday; day <= time.Saturday; day++ {
+		if strings.EqualFold(day.String(), name) {
+			return day, true
+		}
+	}
+	return 0, false
+}
+
+func (t terminal) showKey(ctx context.Context) error {
+	response, err := t.GetRecoveryKey(ctx, &controlv1.GetRecoveryKeyRequest{})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("%s\n\nKeep a copy somewhere other than this computer, such as in a password manager. If this computer is lost, your\n"+
+		"backups can only be opened with it. Whoever has both the key and a backup can read your records.\n\n", response.GetRecoveryKey())
+	saved, err := t.confirm("Have you saved it?")
+	if err != nil || !saved {
+		return err
+	}
+	_, err = t.ConfirmRecoveryKey(ctx, &controlv1.ConfirmRecoveryKeyRequest{})
+	return err
+}
+
+func (t terminal) restore(ctx context.Context, file string) error {
+	path, err := filepath.Abs(file)
+	if err != nil {
+		return err
+	}
+	key := ""
+	found, err := t.InspectBackup(ctx, &controlv1.InspectBackupRequest{Path: path})
+	if control.ProblemOf(err) == controlv1.Problem_KIND_WRONG_KEY {
+		if key, err = t.ask("This backup was made with another recovery key. Type or paste that key: "); err != nil {
+			return err
+		}
+		found, err = t.InspectBackup(ctx, &controlv1.InspectBackupRequest{Path: path, RecoveryKey: key})
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Printf("This backup has %d accounts and %d transactions.\n", found.GetAccounts(), found.GetTransactions())
+	if found.GetLastChangeAt() != nil {
+		fmt.Printf("The last change in it is from %s.\n", moment(found.GetLastChangeAt()))
+	}
+	sure, err := t.confirm("Replace the household's records with these? The server backs up the current ones first.")
+	if err != nil || !sure {
+		return err
+	}
+	if _, err := t.RestoreBackup(ctx, &controlv1.RestoreBackupRequest{Path: path, RecoveryKey: key}); err != nil {
+		return err
+	}
+	fmt.Println("Restored. Open apps load the restored records by themselves.")
+	return nil
+}
+
+func (t terminal) confirm(question string) (bool, error) {
+	answer, err := t.ask(question + " (y/N) ")
+	return strings.EqualFold(answer, "y") || strings.EqualFold(answer, "yes"), err
+}
+
+func (t terminal) ask(question string) (string, error) {
+	fmt.Print(question)
+	answer, err := t.in.ReadString('\n')
+	if err != nil && answer == "" {
+		return "", errors.New("this needs an answer")
+	}
+	return strings.TrimSpace(answer), nil
+}

@@ -106,7 +106,7 @@ func prune(ctx context.Context, folder, householdID string) error {
 		return err
 	}
 	for _, backup := range extra(backups) {
-		if err := fileswap.RemoveAll(ctx, backup.Path); err != nil {
+		if err := fileswap.Remove(ctx, backup.Path); err != nil {
 			return err
 		}
 	}
@@ -124,7 +124,7 @@ func removePartial(ctx context.Context, folder, householdID string) error {
 		if _, ours := madeAt(name, householdID); !isPartial || !ours {
 			continue
 		}
-		if err := fileswap.RemoveAll(ctx, filepath.Join(folder, entry.Name())); err != nil {
+		if err := fileswap.Remove(ctx, filepath.Join(folder, entry.Name())); err != nil {
 			return err
 		}
 	}

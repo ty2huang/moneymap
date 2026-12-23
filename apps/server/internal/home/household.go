@@ -3,7 +3,6 @@ package home
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"net/http"
 	"os"
 	"sync"
@@ -110,7 +109,7 @@ func (h *Household) Replace(ctx context.Context, path string) error {
 	}
 	// A second name for the old database, so that a power cut never leaves the server without one.
 	old := h.options.Path + ".replaced"
-	if err := os.Remove(old); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := fileswap.Remove(ctx, old); err != nil {
 		return errors.Join(err, h.open(ctx))
 	}
 	if err := os.Link(h.options.Path, old); err != nil {
@@ -125,5 +124,5 @@ func (h *Household) Replace(ctx context.Context, path string) error {
 		}
 		return errors.Join(err, h.open(ctx))
 	}
-	return os.Remove(old)
+	return fileswap.Remove(ctx, old)
 }

@@ -71,21 +71,21 @@ const (
 type ControlServiceClient interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
 	// call it every few seconds while the code is on the screen.
-	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
+	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
 	// Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
 	// stay there.
-	SetBackupFolder(context.Context, *connect.Request[v1.SetBackupFolderRequest]) (*connect.Response[v1.SetBackupFolderResponse], error)
-	SetBackupSchedule(context.Context, *connect.Request[v1.SetBackupScheduleRequest]) (*connect.Response[v1.SetBackupScheduleResponse], error)
+	SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error)
+	SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error)
 	// Answers once the backup is written and checked.
-	BackUpNow(context.Context, *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error)
-	GetRecoveryKey(context.Context, *connect.Request[v1.GetRecoveryKeyRequest]) (*connect.Response[v1.GetRecoveryKeyResponse], error)
+	BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error)
+	GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error)
 	// Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.
-	ConfirmRecoveryKey(context.Context, *connect.Request[v1.ConfirmRecoveryKeyRequest]) (*connect.Response[v1.ConfirmRecoveryKeyResponse], error)
-	ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error)
+	ConfirmRecoveryKey(context.Context, *v1.ConfirmRecoveryKeyRequest) (*v1.ConfirmRecoveryKeyResponse, error)
+	ListBackups(context.Context, *v1.ListBackupsRequest) (*v1.ListBackupsResponse, error)
 	// Opens and checks a backup without changing anything.
-	InspectBackup(context.Context, *connect.Request[v1.InspectBackupRequest]) (*connect.Response[v1.InspectBackupResponse], error)
+	InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error)
 	// Replaces the household's records with the ones in a backup. The server first backs up the records it has.
-	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
+	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
 }
 
 // NewControlServiceClient constructs a client for the moneymap.control.v1.ControlService service.
@@ -170,69 +170,105 @@ type controlServiceClient struct {
 }
 
 // GetStatus calls moneymap.control.v1.ControlService.GetStatus.
-func (c *controlServiceClient) GetStatus(ctx context.Context, req *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error) {
-	return c.getStatus.CallUnary(ctx, req)
+func (c *controlServiceClient) GetStatus(ctx context.Context, req *v1.GetStatusRequest) (*v1.GetStatusResponse, error) {
+	response, err := c.getStatus.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // SetBackupFolder calls moneymap.control.v1.ControlService.SetBackupFolder.
-func (c *controlServiceClient) SetBackupFolder(ctx context.Context, req *connect.Request[v1.SetBackupFolderRequest]) (*connect.Response[v1.SetBackupFolderResponse], error) {
-	return c.setBackupFolder.CallUnary(ctx, req)
+func (c *controlServiceClient) SetBackupFolder(ctx context.Context, req *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error) {
+	response, err := c.setBackupFolder.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // SetBackupSchedule calls moneymap.control.v1.ControlService.SetBackupSchedule.
-func (c *controlServiceClient) SetBackupSchedule(ctx context.Context, req *connect.Request[v1.SetBackupScheduleRequest]) (*connect.Response[v1.SetBackupScheduleResponse], error) {
-	return c.setBackupSchedule.CallUnary(ctx, req)
+func (c *controlServiceClient) SetBackupSchedule(ctx context.Context, req *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error) {
+	response, err := c.setBackupSchedule.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // BackUpNow calls moneymap.control.v1.ControlService.BackUpNow.
-func (c *controlServiceClient) BackUpNow(ctx context.Context, req *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error) {
-	return c.backUpNow.CallUnary(ctx, req)
+func (c *controlServiceClient) BackUpNow(ctx context.Context, req *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error) {
+	response, err := c.backUpNow.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // GetRecoveryKey calls moneymap.control.v1.ControlService.GetRecoveryKey.
-func (c *controlServiceClient) GetRecoveryKey(ctx context.Context, req *connect.Request[v1.GetRecoveryKeyRequest]) (*connect.Response[v1.GetRecoveryKeyResponse], error) {
-	return c.getRecoveryKey.CallUnary(ctx, req)
+func (c *controlServiceClient) GetRecoveryKey(ctx context.Context, req *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error) {
+	response, err := c.getRecoveryKey.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // ConfirmRecoveryKey calls moneymap.control.v1.ControlService.ConfirmRecoveryKey.
-func (c *controlServiceClient) ConfirmRecoveryKey(ctx context.Context, req *connect.Request[v1.ConfirmRecoveryKeyRequest]) (*connect.Response[v1.ConfirmRecoveryKeyResponse], error) {
-	return c.confirmRecoveryKey.CallUnary(ctx, req)
+func (c *controlServiceClient) ConfirmRecoveryKey(ctx context.Context, req *v1.ConfirmRecoveryKeyRequest) (*v1.ConfirmRecoveryKeyResponse, error) {
+	response, err := c.confirmRecoveryKey.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // ListBackups calls moneymap.control.v1.ControlService.ListBackups.
-func (c *controlServiceClient) ListBackups(ctx context.Context, req *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error) {
-	return c.listBackups.CallUnary(ctx, req)
+func (c *controlServiceClient) ListBackups(ctx context.Context, req *v1.ListBackupsRequest) (*v1.ListBackupsResponse, error) {
+	response, err := c.listBackups.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // InspectBackup calls moneymap.control.v1.ControlService.InspectBackup.
-func (c *controlServiceClient) InspectBackup(ctx context.Context, req *connect.Request[v1.InspectBackupRequest]) (*connect.Response[v1.InspectBackupResponse], error) {
-	return c.inspectBackup.CallUnary(ctx, req)
+func (c *controlServiceClient) InspectBackup(ctx context.Context, req *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error) {
+	response, err := c.inspectBackup.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // RestoreBackup calls moneymap.control.v1.ControlService.RestoreBackup.
-func (c *controlServiceClient) RestoreBackup(ctx context.Context, req *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error) {
-	return c.restoreBackup.CallUnary(ctx, req)
+func (c *controlServiceClient) RestoreBackup(ctx context.Context, req *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
+	response, err := c.restoreBackup.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
 }
 
 // ControlServiceHandler is an implementation of the moneymap.control.v1.ControlService service.
 type ControlServiceHandler interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
 	// call it every few seconds while the code is on the screen.
-	GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error)
+	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
 	// Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
 	// stay there.
-	SetBackupFolder(context.Context, *connect.Request[v1.SetBackupFolderRequest]) (*connect.Response[v1.SetBackupFolderResponse], error)
-	SetBackupSchedule(context.Context, *connect.Request[v1.SetBackupScheduleRequest]) (*connect.Response[v1.SetBackupScheduleResponse], error)
+	SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error)
+	SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error)
 	// Answers once the backup is written and checked.
-	BackUpNow(context.Context, *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error)
-	GetRecoveryKey(context.Context, *connect.Request[v1.GetRecoveryKeyRequest]) (*connect.Response[v1.GetRecoveryKeyResponse], error)
+	BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error)
+	GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error)
 	// Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.
-	ConfirmRecoveryKey(context.Context, *connect.Request[v1.ConfirmRecoveryKeyRequest]) (*connect.Response[v1.ConfirmRecoveryKeyResponse], error)
-	ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error)
+	ConfirmRecoveryKey(context.Context, *v1.ConfirmRecoveryKeyRequest) (*v1.ConfirmRecoveryKeyResponse, error)
+	ListBackups(context.Context, *v1.ListBackupsRequest) (*v1.ListBackupsResponse, error)
 	// Opens and checks a backup without changing anything.
-	InspectBackup(context.Context, *connect.Request[v1.InspectBackupRequest]) (*connect.Response[v1.InspectBackupResponse], error)
+	InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error)
 	// Replaces the household's records with the ones in a backup. The server first backs up the records it has.
-	RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error)
+	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -242,55 +278,55 @@ type ControlServiceHandler interface {
 // and JSON codecs. They also support gzip compression.
 func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.HandlerOption) (string, http.Handler) {
 	controlServiceMethods := v1.File_moneymap_control_v1_control_proto.Services().ByName("ControlService").Methods()
-	controlServiceGetStatusHandler := connect.NewUnaryHandler(
+	controlServiceGetStatusHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceGetStatusProcedure,
 		svc.GetStatus,
 		connect.WithSchema(controlServiceMethods.ByName("GetStatus")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceSetBackupFolderHandler := connect.NewUnaryHandler(
+	controlServiceSetBackupFolderHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceSetBackupFolderProcedure,
 		svc.SetBackupFolder,
 		connect.WithSchema(controlServiceMethods.ByName("SetBackupFolder")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceSetBackupScheduleHandler := connect.NewUnaryHandler(
+	controlServiceSetBackupScheduleHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceSetBackupScheduleProcedure,
 		svc.SetBackupSchedule,
 		connect.WithSchema(controlServiceMethods.ByName("SetBackupSchedule")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceBackUpNowHandler := connect.NewUnaryHandler(
+	controlServiceBackUpNowHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceBackUpNowProcedure,
 		svc.BackUpNow,
 		connect.WithSchema(controlServiceMethods.ByName("BackUpNow")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceGetRecoveryKeyHandler := connect.NewUnaryHandler(
+	controlServiceGetRecoveryKeyHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceGetRecoveryKeyProcedure,
 		svc.GetRecoveryKey,
 		connect.WithSchema(controlServiceMethods.ByName("GetRecoveryKey")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceConfirmRecoveryKeyHandler := connect.NewUnaryHandler(
+	controlServiceConfirmRecoveryKeyHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceConfirmRecoveryKeyProcedure,
 		svc.ConfirmRecoveryKey,
 		connect.WithSchema(controlServiceMethods.ByName("ConfirmRecoveryKey")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceListBackupsHandler := connect.NewUnaryHandler(
+	controlServiceListBackupsHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceListBackupsProcedure,
 		svc.ListBackups,
 		connect.WithSchema(controlServiceMethods.ByName("ListBackups")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceInspectBackupHandler := connect.NewUnaryHandler(
+	controlServiceInspectBackupHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceInspectBackupProcedure,
 		svc.InspectBackup,
 		connect.WithSchema(controlServiceMethods.ByName("InspectBackup")),
 		connect.WithHandlerOptions(opts...),
 	)
-	controlServiceRestoreBackupHandler := connect.NewUnaryHandler(
+	controlServiceRestoreBackupHandler := connect.NewUnaryHandlerSimple(
 		ControlServiceRestoreBackupProcedure,
 		svc.RestoreBackup,
 		connect.WithSchema(controlServiceMethods.ByName("RestoreBackup")),
@@ -325,38 +361,38 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 // UnimplementedControlServiceHandler returns CodeUnimplemented from all methods.
 type UnimplementedControlServiceHandler struct{}
 
-func (UnimplementedControlServiceHandler) GetStatus(context.Context, *connect.Request[v1.GetStatusRequest]) (*connect.Response[v1.GetStatusResponse], error) {
+func (UnimplementedControlServiceHandler) GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.GetStatus is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) SetBackupFolder(context.Context, *connect.Request[v1.SetBackupFolderRequest]) (*connect.Response[v1.SetBackupFolderResponse], error) {
+func (UnimplementedControlServiceHandler) SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.SetBackupFolder is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) SetBackupSchedule(context.Context, *connect.Request[v1.SetBackupScheduleRequest]) (*connect.Response[v1.SetBackupScheduleResponse], error) {
+func (UnimplementedControlServiceHandler) SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.SetBackupSchedule is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) BackUpNow(context.Context, *connect.Request[v1.BackUpNowRequest]) (*connect.Response[v1.BackUpNowResponse], error) {
+func (UnimplementedControlServiceHandler) BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.BackUpNow is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) GetRecoveryKey(context.Context, *connect.Request[v1.GetRecoveryKeyRequest]) (*connect.Response[v1.GetRecoveryKeyResponse], error) {
+func (UnimplementedControlServiceHandler) GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.GetRecoveryKey is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) ConfirmRecoveryKey(context.Context, *connect.Request[v1.ConfirmRecoveryKeyRequest]) (*connect.Response[v1.ConfirmRecoveryKeyResponse], error) {
+func (UnimplementedControlServiceHandler) ConfirmRecoveryKey(context.Context, *v1.ConfirmRecoveryKeyRequest) (*v1.ConfirmRecoveryKeyResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.ConfirmRecoveryKey is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) ListBackups(context.Context, *connect.Request[v1.ListBackupsRequest]) (*connect.Response[v1.ListBackupsResponse], error) {
+func (UnimplementedControlServiceHandler) ListBackups(context.Context, *v1.ListBackupsRequest) (*v1.ListBackupsResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.ListBackups is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) InspectBackup(context.Context, *connect.Request[v1.InspectBackupRequest]) (*connect.Response[v1.InspectBackupResponse], error) {
+func (UnimplementedControlServiceHandler) InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.InspectBackup is not implemented"))
 }
 
-func (UnimplementedControlServiceHandler) RestoreBackup(context.Context, *connect.Request[v1.RestoreBackupRequest]) (*connect.Response[v1.RestoreBackupResponse], error) {
+func (UnimplementedControlServiceHandler) RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.RestoreBackup is not implemented"))
 }
