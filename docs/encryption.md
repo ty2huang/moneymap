@@ -18,7 +18,7 @@ There is no way around it. Apps never connect to a home computer without encrypt
 - **Whoever controls MoneyMap's cloud account, or Cloudflare itself, if they attack on purpose.** Reading along isn't enough for them any more, but two other ways are open:
   - The web app itself comes from there. A changed one could send the records elsewhere.
   - The cloud says who is in a household. A changed one could say that the attacker is an owner.
-- **The first visit in each browser.** The browser learns the home computer's key from the cloud. After that it remembers the key and asks before it accepts another. Comparing the security code in the app with the one that MoneyMap Server shows is how to be sure.
+- **The first visit in each browser.** The browser learns the home computer's key from the cloud. After that it remembers the key and asks before it accepts another. To be sure from the start, choose "Check your connection" in the menu under your name, and compare the security code with the one that MoneyMap Server shows on the home computer.
 - **What can be seen from outside.** The times, the sizes of messages and the internet addresses of both ends aren't hidden.
 - **Anyone who can use the home computer or a signed-in device.** The records aren't encrypted on the home computer's own disk. Use its disk encryption, such as BitLocker, for that.
 

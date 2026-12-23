@@ -8,6 +8,7 @@ import { HouseholdAccess, RENEW_EVERY_MS, trustServer } from "./access";
 import { codeOf, fetchMe, fetchPeople } from "./api";
 import { leave } from "./leave";
 import { Onboarding } from "./Onboarding";
+import { SecurityCodeDialog } from "./SecurityCodeDialog";
 import { ServerChanged } from "./ServerChanged";
 import { SignIn } from "./SignIn";
 import { SignOut } from "./SignOut";
@@ -50,6 +51,7 @@ function SignedIn({ me: { user, households } }: { me: GetMeResponse }) {
 function OpenPaired({ householdId, userId }: { householdId: string; userId: string }) {
   const queries = useQueryClient();
   const [access] = useState(() => new HouseholdAccess(householdId));
+  const [isCheckingCode, setIsCheckingCode] = useState(false);
   const people = useQuery({
     queryKey: ["people", householdId],
     async queryFn({ signal }) {
@@ -68,36 +70,50 @@ function OpenPaired({ householdId, userId }: { householdId: string; userId: stri
   const me = people.data?.find((person) => person.userId === userId);
   if (!people.data || !me) return <Opening isLate={people.failureCount >= PATIENT_RETRIES} />;
   return (
-    <OpenHousehold
-      me={me}
-      people={people.data}
-      getAccess={access.get}
-      renewEveryMs={RENEW_EVERY_MS}
-      footer={<SignOut />}
-      onServerChanged={(retry) => {
-        const { serverKey } = access;
-        if (!serverKey) throw new Error("The cloud didn't say which computer it is");
-        const trust = () => {
-          trustServer(householdId, serverKey);
-          retry();
-        };
-        return <ServerChanged serverKey={serverKey} onTrust={trust} footer={<SignOut />} />;
-      }}
-      userMenu={(client) => ({
-        label: "Your account",
-        entries: [
-          {
-            label: "Sign out",
-            icon: "logout",
-            onAction() {
-              if (client.store.getState().unsaved) {
-                toast("You can sign out once your changes are saved.", "info");
-              } else void leave();
+    <>
+      <OpenHousehold
+        me={me}
+        people={people.data}
+        getAccess={access.get}
+        renewEveryMs={RENEW_EVERY_MS}
+        footer={<SignOut />}
+        onServerChanged={(retry) => {
+          const { serverKey } = access;
+          if (!serverKey) throw new Error("The cloud didn't say which computer it is");
+          const trust = () => {
+            trustServer(householdId, serverKey);
+            retry();
+          };
+          return <ServerChanged serverKey={serverKey} onTrust={trust} footer={<SignOut />} />;
+        }}
+        userMenu={(client) => ({
+          label: "Your account",
+          entries: [
+            {
+              label: "Check your connection",
+              icon: "shield",
+              onAction: () => setIsCheckingCode(true),
             },
-          },
-        ],
-      })}
-    />
+            {
+              label: "Sign out",
+              icon: "logout",
+              onAction() {
+                if (client.store.getState().unsaved) {
+                  toast("You can sign out once your changes are saved.", "info");
+                } else void leave();
+              },
+            },
+          ],
+        })}
+      />
+      {isCheckingCode && access.serverKey && (
+        <SecurityCodeDialog
+          serverKey={access.serverKey}
+          onClose={() => setIsCheckingCode(false)}
+          returnFocus={() => document.querySelector<HTMLElement>(".user-btn")}
+        />
+      )}
+    </>
   );
 }
 
