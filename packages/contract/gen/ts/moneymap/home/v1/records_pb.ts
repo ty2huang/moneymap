@@ -116,7 +116,7 @@ export const RecordSchema: GenMessage<Record> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 0);
 
 /**
- * Shared by everyone. Its id is always "household".
+ * Shared by everyone. Its id is always "household", and it can only be updated.
  *
  * @generated from message moneymap.home.v1.HouseholdSettings
  */
@@ -158,7 +158,8 @@ export const HouseholdSettingsSchema: GenMessage<HouseholdSettings> = /*@__PURE_
   messageDesc(file_moneymap_home_v1_records, 1);
 
 /**
- * One member's own choices. Its id is their user id, and only they receive it.
+ * One member's own choices. Its id is their user id, and only they receive it. Viewers can change theirs too.
+ * There's none until they first choose something. Send an update even then, never a create.
  *
  * @generated from message moneymap.home.v1.MemberSettings
  */
@@ -171,6 +172,8 @@ export type MemberSettings = Message<"moneymap.home.v1.MemberSettings"> & {
   categorySort: CategorySort;
 
   /**
+   * Ids of categories that don't exist are dropped.
+   *
    * @generated from field: repeated string report_hidden_category_ids = 2;
    */
   reportHiddenCategoryIds: string[];
@@ -184,10 +187,14 @@ export const MemberSettingsSchema: GenMessage<MemberSettings> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 2);
 
 /**
+ * Deleting one deletes its transactions and their reimbursements too, in the same ChangeSet. It has to be disabled first.
+ *
  * @generated from message moneymap.home.v1.Account
  */
 export type Account = Message<"moneymap.home.v1.Account"> & {
   /**
+   * Spaces around it are removed.
+   *
    * @generated from field: string name = 1;
    */
   name: string;
@@ -224,33 +231,35 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   ownerUserId?: string | undefined;
 
   /**
+   * Today or earlier. Records from before it don't change the balance.
+   *
    * @generated from field: string start_on = 7;
    */
   startOn: string;
 
   /**
-   * At the start of start_on. On cards and loans, what was owed, as a positive number.
+   * At the start of start_on. On cards and loans, what was owed, which can't be negative.
    *
    * @generated from field: int64 start_balance_cents = 8;
    */
   startBalanceCents: bigint;
 
   /**
-   * Credit cards only.
+   * Credit cards only. Cleared if type changes to anything else.
    *
    * @generated from field: optional int64 credit_limit_cents = 9;
    */
   creditLimitCents?: bigint | undefined;
 
   /**
-   * Cards and loans only. Thousandths of a percent: 4.89% is 4890.
+   * Cards and loans only, and cleared if type changes to anything else. Thousandths of a percent: 4.89% is 4890.
    *
    * @generated from field: optional int32 interest_rate_e3 = 10;
    */
   interestRateE3?: number | undefined;
 
   /**
-   * Missing means active.
+   * Today or earlier. Missing means active. The transactions already in a disabled account can still change.
    *
    * @generated from field: optional string disabled_on = 11;
    */
@@ -265,20 +274,30 @@ export const AccountSchema: GenMessage<Account> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 3);
 
 /**
+ * Deleting one deletes its subcategories too, in the same ChangeSet. Transactions in a deleted category become
+ * uncategorized, and those in a deleted subcategory move to its category.
+ *
  * @generated from message moneymap.home.v1.Category
  */
 export type Category = Message<"moneymap.home.v1.Category"> & {
   /**
+   * Can't change once created. A subcategory has its category's type.
+   *
    * @generated from field: moneymap.home.v1.Flow type = 1;
    */
   type: Flow;
 
   /**
+   * Set on subcategories, which can't have their own. Can't change once created.
+   *
    * @generated from field: optional string parent_id = 2;
    */
   parentId?: string | undefined;
 
   /**
+   * Unique, ignoring case, among categories of the same type or among subcategories of the same category.
+   * Spaces around it are removed.
+   *
    * @generated from field: string name = 3;
    */
   name: string;
@@ -291,13 +310,15 @@ export type Category = Message<"moneymap.home.v1.Category"> & {
   icon: string;
 
   /**
-   * Can be hidden and moved, but not renamed or removed.
+   * Can be hidden and moved, but not renamed or removed. Set by the server.
    *
    * @generated from field: bool builtin = 5;
    */
   builtin: boolean;
 
   /**
+   * Set by the server. New ones go last.
+   *
    * @generated from field: int32 default_position = 6;
    */
   defaultPosition: number;
@@ -337,6 +358,8 @@ export type Transaction = Message<"moneymap.home.v1.Transaction"> & {
   type: Flow;
 
   /**
+   * Can't be set to a disabled account, unless the transaction was in it before, so that undo still works.
+   *
    * @generated from field: string account_id = 3;
    */
   accountId: string;

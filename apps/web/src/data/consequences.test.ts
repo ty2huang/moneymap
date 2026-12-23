@@ -1,6 +1,6 @@
-import { expect, test } from "vitest";
+import { describe, expect, test } from "vitest";
 import { consequencesOf } from "./consequences";
-import { noRecords, type Records, type Transaction } from "./model";
+import { type Category, noRecords, type Records, type Transaction } from "./model";
 
 const transaction = (id: string, patch: Partial<Transaction>): Transaction => ({
   id,
@@ -38,6 +38,53 @@ test("deleting a transaction deletes its links", () => {
   expect(consequencesOf([{ op: "delete", kind: "transaction", id: "pay" }], records)).toEqual([
     { op: "delete", kind: "reimbursement", id: "link" },
   ]);
+});
+
+test("deleting an account deletes its transactions and their links", () => {
+  const edits = consequencesOf([{ op: "delete", kind: "account", id: "chequing" }], records);
+  expect(edits.map(({ op, kind, id }) => [op, kind, id])).toEqual([
+    ["delete", "transaction", "lunch"],
+    ["delete", "transaction", "pay"],
+    ["delete", "transaction", "gift"],
+    ["delete", "reimbursement", "link"],
+  ]);
+});
+
+describe("deleting a category", () => {
+  const category = (id: string, parentId: string | null): Category => ({
+    id,
+    parentId,
+    type: "expense",
+    name: id,
+    icon: "",
+    builtin: false,
+    defaultPosition: 0,
+    customPosition: null,
+    hidden: false,
+  });
+  const pets = {
+    ...noRecords(),
+    category: new Map([category("pets", null), category("food", "pets")].map((c) => [c.id, c])),
+    transaction: new Map(
+      [
+        transaction("collar", { categoryId: "pets" }),
+        transaction("kibble", { categoryId: "food" }),
+      ].map((t) => [t.id, t]),
+    ),
+  };
+
+  test("deletes its subcategories and leaves their transactions uncategorized", () => {
+    expect(consequencesOf([{ op: "delete", kind: "category", id: "pets" }], pets)).toEqual([
+      { op: "delete", kind: "category", id: "food" },
+      { op: "update", kind: "transaction", id: "collar", patch: { categoryId: null } },
+      { op: "update", kind: "transaction", id: "kibble", patch: { categoryId: null } },
+    ]);
+  });
+  test("moves a subcategory’s transactions to its category", () => {
+    expect(consequencesOf([{ op: "delete", kind: "category", id: "food" }], pets)).toEqual([
+      { op: "update", kind: "transaction", id: "kibble", patch: { categoryId: "pets" } },
+    ]);
+  });
 });
 
 test("linking more than was reimbursable raises it", () => {

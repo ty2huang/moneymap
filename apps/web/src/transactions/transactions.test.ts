@@ -1,7 +1,13 @@
 import { describe, expect, test } from "vitest";
-import { type Category, noRecords, type Records, type Transaction } from "../data/model";
+import { makeBook } from "../categories/book";
+import {
+  type Account,
+  type Category,
+  noRecords,
+  type Records,
+  type Transaction,
+} from "../data/model";
 import type { Column, Option } from "../sheet/types";
-import { makeBook } from "./categories";
 import { transactionColumns } from "./columns";
 import { linkOptions, planLinks } from "./links";
 import { makeRowBuilder, type TransactionPatch, type TransactionRow } from "./rows";
@@ -31,14 +37,19 @@ const transaction = (id: string, patch: TransactionPatch = {}): Transaction => (
   reimbursable: 0,
   ...patch,
 });
-const account = (id: string, currency: "CAD" | "USD") => ({
+const account = (id: string, currency: "CAD" | "USD"): Account => ({
   id,
   name: id,
-  group: "cash" as const,
+  type: "chequing",
   currency,
   institution: "",
   last4: "1234",
-  disabled: false,
+  ownerId: null,
+  startOn: "2026-01-01",
+  startBalance: 0,
+  creditLimit: null,
+  interestRate: null,
+  disabledOn: null,
 });
 const byId = <T extends { id: string }>(list: T[]) => new Map(list.map((x) => [x.id, x]));
 
@@ -158,6 +169,22 @@ describe("saving an edit", () => {
     expect(planEdit("taxi", owed, { type: "income" }, records)).toMatchObject({
       edit: { patch: { type: "income", reimbursable: 0 } },
     });
+  });
+  test("puts nothing new in an account that was disabled meanwhile", () => {
+    const old = { ...account("old", "CAD"), disabledOn: "2026-12-22" };
+    const now: Records = {
+      ...records,
+      account: new Map(records.account).set("old", old),
+      transaction: new Map(records.transaction).set(
+        "kept",
+        transaction("kept", { accountId: "old" }),
+      ),
+    };
+    const refused = { error: "old is disabled." };
+    expect(planEdit(null, transaction("new", { accountId: "old" }), {}, now)).toEqual(refused);
+    expect(planEdit("taxi", row("taxi"), { accountId: "old" }, now)).toEqual(refused);
+    const kept = transaction("kept", { accountId: "old" });
+    expect(planEdit("kept", kept, { payee: "Diner" }, now)).toHaveProperty("edit.op", "update");
   });
 });
 

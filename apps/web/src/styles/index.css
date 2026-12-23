@@ -1,5 +1,7 @@
 @import "./base.css";
 @import "./shell.css";
 @import "./sheet.css";
+@import "./accounts.css";
+@import "./categories.css";
 @import "./overlays.css";
 @import "./responsive.css";

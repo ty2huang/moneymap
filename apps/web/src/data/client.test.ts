@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { HouseholdClient } from "./client";
-import type { Transaction } from "./model";
+import type { Account, Transaction } from "./model";
 
 class FakeServer {
   rows = new Map<string, pb.Record>();
@@ -12,6 +12,7 @@ class FakeServer {
   isUp = true;
   isLosingAnswers = false;
   isForgetful = false;
+  balances = new Map<string, bigint>();
 
   broadcast(set: pb.ChangeSet, except?: FakeSocket) {
     for (const socket of this.sockets) {
@@ -56,6 +57,8 @@ class FakeServer {
       this.log.push(set);
       response.changeSet = set;
       this.broadcast(set, from);
+      const value = create(pb.ReportsChangedSchema);
+      for (const socket of this.sockets) socket.receive(0, { case: "reportsChanged", value });
     }
     this.answers.set(commitId, response);
     return response;
@@ -104,6 +107,12 @@ class FakeSocket {
       } else if (message.case === "commit") {
         const value = this.server.commit(this.#userId, message.value, this);
         if (!this.server.isLosingAnswers) this.receive(requestId, { case: "commit", value });
+      } else if (message.case === "getBalances" && !this.server.isLosingAnswers) {
+        const accounts = [...this.server.balances].map(([accountId, balanceCents]) =>
+          create(pb.AccountBalanceSchema, { accountId, balanceCents }),
+        );
+        const value = create(pb.GetBalancesResponseSchema, { accounts });
+        this.receive(requestId, { case: "balances", value });
       }
     });
   }
@@ -285,4 +294,49 @@ test("a saved edit settles when everything is loaded again instead of the change
   expect(sam.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
   expect(await saving).toEqual({ saved: true, refused: [] });
   expect(rowOf(sam)).toMatchObject({ payee: "Tea", amount: 900 });
+});
+
+test("balances can be asked for again whenever they may have changed", async () => {
+  const [jordan, sam] = [await join("jordan"), await join("sam")];
+  server.balances.set("a", 1250n);
+  const asking = sam.getBalances();
+  await settle();
+  expect(await asking).toEqual(new Map([["a", 1250]]));
+
+  const { reportsVersion } = sam.store.getState();
+  void add(jordan);
+  await settle();
+  expect(sam.store.getState().reportsVersion).toBeGreaterThan(reportsVersion);
+});
+
+test("asking for balances fails when the connection is lost", async () => {
+  const jordan = await join("jordan");
+  server.isLosingAnswers = true;
+  const asking = expect(jordan.getBalances()).rejects.toThrow();
+  await settle();
+  for (const socket of [...server.sockets]) socket.drop();
+  await asking;
+});
+
+test("setting up accounts isn’t something to undo", async () => {
+  const jordan = await join("jordan");
+  await Promise.all([add(jordan), settle()]);
+  const record: Account = {
+    id: "a",
+    name: "A",
+    type: "cash",
+    currency: "CAD",
+    institution: "",
+    last4: "",
+    ownerId: null,
+    startOn: "2026-12-01",
+    startBalance: 0,
+    creditLimit: null,
+    interestRate: null,
+    disabledOn: null,
+  };
+  await Promise.all([jordan.save([{ op: "create", kind: "account", id: "a", record }]), settle()]);
+  await Promise.all([jordan.undo(), settle()]);
+  expect(jordan.store.getState().records.account.has("a")).toBe(true);
+  expect(rowOf(jordan)).toBeUndefined();
 });

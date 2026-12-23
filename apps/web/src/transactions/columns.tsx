@@ -1,3 +1,4 @@
+import { type CategoryBook, listedCategories, listedSubs } from "../categories/book";
 import type { Account, Flow } from "../data/model";
 import { centsText, money, parseMoney } from "../lib/money";
 import {
@@ -11,15 +12,7 @@ import {
 } from "../sheet/cells";
 import type { Column, FilterItem } from "../sheet/types";
 import { Icon, iconNamed } from "../ui/Icon";
-import {
-  type CategoryBook,
-  findCategory,
-  findSub,
-  listedCategories,
-  listedSubs,
-  setCategory,
-  setType,
-} from "./categories";
+import { findCategory, findSub, setCategory, setType } from "./categories";
 import { LinkPill } from "./LinkPill";
 import { signedCents, type TransactionPatch, type TransactionRow, toReimburse } from "./rows";
 

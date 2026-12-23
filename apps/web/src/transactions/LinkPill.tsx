@@ -1,6 +1,6 @@
+import type { CategoryBook } from "../categories/book";
 import { money } from "../lib/money";
 import { Icon, type IconName } from "../ui/Icon";
-import type { CategoryBook } from "./categories";
 import type { TransactionRow } from "./rows";
 
 // The id of a built-in category.

@@ -18,15 +18,17 @@ message GetBalancesRequest {}
 
 message GetBalancesResponse {
   repeated AccountBalance accounts = 1;
-  // Active accounts and assets still owned.
+  // Active accounts and assets still owned. Missing until the server has exchange rates.
   Totals totals = 2;
 }
 
+// At the end of today.
 message AccountBalance {
   string account_id = 1;
   // In the account's currency. On cards and loans, what's owed.
   int64 balance_cents = 2;
-  int64 balance_home_cents = 3;
+  // Missing until the server has exchange rates.
+  optional int64 balance_home_cents = 3;
   // What share prices have added or taken away since the account was added.
   int64 growth_cents = 4;
 }
@@ -181,12 +183,15 @@ message ListActivityResponse {
 message ActivityItem {
   string user_id = 1;
   google.protobuf.Timestamp at = 2;
-  // "added", "deleted", "renamed", "value_updated", ... Apps show ones they don't know as "changed".
+  // "added", "deleted", "edited", "disabled", "enabled", "renamed", "hidden", "unhidden", "time_zone_set",
+  // "start_date_set", ... Apps show ones they don't know as "changed".
   string action = 3;
-  // "transaction", "account", ...
+  // "transaction", "account", "category", "household_settings", ...
   string record_type = 4;
   uint32 count = 5;
+  // What it was called at the time. Empty for transactions and settings.
   string name = 6;
+  // The old name if it was renamed, or the new setting. Empty for "start_date_set" means all dates.
   string detail = 7;
 }
 

@@ -5,8 +5,6 @@ import (
 	"database/sql"
 	"errors"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -47,13 +45,8 @@ func (e *edit) applyReimbursement(ctx context.Context, change *homev1.Change) ([
 		if !exists {
 			return problem(homev1.Error_CODE_NOT_FOUND, "id"), nil
 		}
-		names := change.GetFields().GetPaths()
-		current := reimbursementRecord(row).GetReimbursement()
-		merged := proto.Clone(current).(*homev1.Reimbursement)
-		if problems := merge(merged, wanted, names); len(problems) > 0 {
-			return problems, nil
-		}
-		if problems := checkExpected(change, current, names); len(problems) > 0 {
+		merged, problems := updated(change, reimbursementRecord(row).GetReimbursement(), wanted)
+		if len(problems) > 0 {
 			return problems, nil
 		}
 		if merged.GetExpenseId() != row.ExpenseID {

@@ -73,12 +73,13 @@ export class SheetModel<R extends SheetRow, P extends object> {
   #screen: SheetScreen;
   #isEditing = false;
 
-  constructor(source: SheetSource<R, P>) {
+  // With filters, it opens on them instead of on the household's start date.
+  constructor(source: SheetSource<R, P>, filters?: View["filters"]) {
     this.source = source;
     this.#screen = this.#days;
     const data = source.read();
     const date = this.#startFilter(data);
-    const view: View = { q: "", filters: date ? { date } : {}, sort: BY_DATE };
+    const view: View = { q: "", filters: filters ?? (date ? { date } : {}), sort: BY_DATE };
     const inputs = { data, isPhone: this.#phone.matches, view, added: [] };
     const extras: Extras<R, P> = {
       selected: nothing,

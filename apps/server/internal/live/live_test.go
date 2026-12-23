@@ -113,6 +113,9 @@ func (a *app) load() (everything bool) {
 	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{SinceSeq: a.seq, Epoch: a.epoch}}})
 	for {
 		msg := a.next()
+		if msg.GetReportsChanged() != nil {
+			continue
+		}
 		page := msg.GetLoadPage()
 		if page == nil || msg.GetRequestId() != id {
 			a.t.Fatalf("got %v, want a page", msg)
@@ -318,9 +321,73 @@ func TestViewersSeeButDontChange(t *testing.T) {
 
 func TestRequestsThatArentBuiltYetAreAnswered(t *testing.T) {
 	a := connect(t, startServer(t)).signInAndLoad("dev")
-	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetBalances{GetBalances: &homev1.GetBalancesRequest{}}})
+	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetNetWorth{GetNetWorth: &homev1.GetNetWorthRequest{}}})
 	if msg := a.next(); msg.GetRequestId() != id || msg.GetError() == nil {
 		t.Errorf("got %v", msg)
+	}
+}
+
+func TestViewersCanSeeBalances(t *testing.T) {
+	a := connect(t, startServer(t)).signInAndLoad("dev")
+	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetBalances{GetBalances: &homev1.GetBalancesRequest{}}})
+	if msg := a.next(); msg.GetRequestId() != id || len(msg.GetBalances().GetAccounts()) != 4 {
+		t.Errorf("got %v, want 4 accounts", msg)
+	}
+}
+
+func TestOnlyTheMemberGetsTheirOwnSettings(t *testing.T) {
+	url := startServer(t)
+	dev, sam := connect(t, url).signInAndLoad("dev"), connect(t, url).signInAndLoad("sam")
+	other := connect(t, url).signInAndLoad("dev")
+	missed := connect(t, url).signInAndLoad("sam")
+	_ = missed.conn.CloseNow()
+
+	dev.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{
+		CommitId: uuid.NewString(),
+		Changes: []*homev1.Change{{
+			Operation: homev1.Operation_OPERATION_UPDATE,
+			Record: &homev1.Record{Id: "dev", Kind: &homev1.Record_MemberSettings{MemberSettings: &homev1.MemberSettings{
+				CategorySort: homev1.CategorySort_CATEGORY_SORT_NAME,
+			}}},
+			Fields: &fieldmaskpb.FieldMask{Paths: []string{"category_sort"}},
+		}},
+	}}})
+	for _, a := range []*app{dev, other, sam} {
+		a.until(a.seq + 1)
+	}
+	same(t, dev, other)
+	if dev.records["dev"].GetMemberSettings().GetCategorySort() != homev1.CategorySort_CATEGORY_SORT_NAME {
+		t.Errorf("Dev got %v", dev.records["dev"])
+	}
+	back := connect(t, url)
+	back.epoch, back.seq, back.records = missed.epoch, missed.seq, missed.records
+	back.hello("local:sam")
+	if back.load() || back.seq != dev.seq {
+		t.Errorf("caught up to %d, want %d without loading everything", back.seq, dev.seq)
+	}
+	for name, a := range map[string]*app{"live": sam, "catching up": back, "loading": connect(t, url).signInAndLoad("sam")} {
+		if a.records["dev"] != nil {
+			t.Errorf("%s: Sam got Dev's settings", name)
+		}
+	}
+}
+
+func TestReportsChangedIsLimitedButNeverMissesTheLastEdit(t *testing.T) {
+	const edits = 20
+	url := startServer(t, func(h *Hub) { h.reportsEvery = 300 * time.Millisecond })
+	jordan, sam := connect(t, url).signInAndLoad("jordan"), connect(t, url).signInAndLoad("sam")
+	id, last := jordan.anyTransaction().GetId(), jordan.seq+edits
+	for n := range edits {
+		jordan.send(setPayee(id, fmt.Sprint(n)))
+	}
+	reports := 0
+	for seq := uint64(0); seq < last; {
+		if changed := sam.next().GetReportsChanged(); changed != nil {
+			reports, seq = reports+1, changed.GetSeq()
+		}
+	}
+	if reports >= edits/2 {
+		t.Errorf("%d reports for %d quick edits", reports, edits)
 	}
 }
 

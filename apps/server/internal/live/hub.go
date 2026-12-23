@@ -2,8 +2,10 @@ package live
 
 import (
 	"context"
+	"log/slog"
 	"net/http"
 	"sync"
+	"time"
 
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
@@ -17,6 +19,8 @@ const (
 	defaultMaxPage = 1 << 20
 	// An app gets its own edit twice, as the answer and as a live update, so this has to be well over two change sets.
 	defaultMaxQueued = 4 * store.MaxChangeSetBytes
+
+	defaultReportsEvery = time.Second
 )
 
 type Hub struct {
@@ -30,8 +34,14 @@ type Hub struct {
 
 	// Held across saving and passing on an edit, and across loading, so that apps get edits in order and miss none
 	// between loading and the first live update.
-	mu   sync.Mutex
-	live map[*session]struct{}
+	mu sync.Mutex
+	// Apps that get live updates, with the user id of each.
+	live map[*session]string
+
+	seq          uint64 // the last change set passed on
+	reportsEvery time.Duration
+	reportedAt   time.Time
+	isReporting  bool // a ReportsChanged is on its way
 
 	closing context.Context
 	close   context.CancelFunc
@@ -42,7 +52,7 @@ func NewHub(s *store.Store, signIn SignIn, version string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
 		store: s, signIn: signIn, version: version, maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
-		live: map[*session]struct{}{}, closing: closing, close: cancel,
+		live: map[*session]string{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}
 }
 
@@ -79,7 +89,7 @@ func (h *Hub) load(ctx context.Context, s *session, m member.Member, requestID u
 		return err
 	}
 	s.queueLoad(requestID, pagesOf(loaded, h.maxPage))
-	h.live[s] = struct{}{}
+	h.live[s] = m.UserID
 	return nil
 }
 
@@ -127,14 +137,53 @@ func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID
 	if set.GetSeq() <= before.Seq {
 		return nil
 	}
-	data, err := encode(0, &homev1.ServerMessage{Message: &homev1.ServerMessage_ChangeSet{ChangeSet: set}})
+	own, err := encodeChangeSet(set)
 	if err != nil {
 		return err
 	}
-	for other := range h.live {
-		other.queue(data)
+	others := own
+	if visible := store.VisibleTo("", set); visible != set {
+		if others, err = encodeChangeSet(visible); err != nil {
+			return err
+		}
 	}
+	for other, userID := range h.live {
+		if userID == m.UserID {
+			other.queue(own)
+		} else {
+			other.queue(others)
+		}
+	}
+	h.seq = set.GetSeq()
+	h.reportSoon()
 	return nil
+}
+
+func encodeChangeSet(set *homev1.ChangeSet) ([]byte, error) {
+	return encode(0, &homev1.ServerMessage{Message: &homev1.ServerMessage_ChangeSet{ChangeSet: set}})
+}
+
+// reportSoon tells apps that reports have changed: right away, or once reportsEvery has passed since the last time.
+func (h *Hub) reportSoon() {
+	if h.isReporting {
+		return
+	}
+	h.isReporting = true
+	time.AfterFunc(time.Until(h.reportedAt.Add(h.reportsEvery)), func() {
+		h.mu.Lock()
+		defer h.mu.Unlock()
+		h.isReporting, h.reportedAt = false, time.Now()
+		data, err := encode(0, &homev1.ServerMessage{Message: &homev1.ServerMessage_ReportsChanged{
+			ReportsChanged: &homev1.ReportsChanged{Seq: h.seq},
+		}})
+		if err != nil {
+			slog.Error("telling apps that reports have changed", "error", err)
+			return
+		}
+		for app := range h.live {
+			app.queue(data)
+		}
+	})
 }
 
 func (h *Hub) leave(s *session) {

@@ -21,6 +21,16 @@ go run ./cmd/moneymap-server -local -sample
 | `-data`      | The folder for the records: `data` unless you change it. Delete it to start over                       |
 | `-time-zone` | The time zone for a new household                                                                      |
 
+Without `-sample`, a new household starts with the built-in categories and nothing else, so that you can set up your own accounts. Give it its own folder if `data` already has the made-up records. Git ignores everything in `data`:
+
+```
+pnpm build
+cd apps/server
+go run ./cmd/moneymap-server -local -data data/own -addr 127.0.0.1:47822 -web ../web/dist
+```
+
+Then open http://localhost:47822.
+
 To try it with two devices on your network:
 
 ```
@@ -63,7 +73,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/background` | The Windows service                                                           |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                 |
 
-So far it saves transactions and reimbursements. Accounts, categories and settings can be loaded but not changed, and reports aren't answered yet.
+So far it saves transactions, reimbursements, accounts, categories and settings, and works out what each account has now. Other reports aren't answered yet. Transfers and trades aren't saved yet either. Once they are, deleting an account has to delete them too, and they have to count towards balances.
 
 ## Changing the database
 
