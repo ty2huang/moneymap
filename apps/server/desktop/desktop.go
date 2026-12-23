@@ -9,6 +9,7 @@ import (
 	"runtime"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
 
@@ -28,7 +29,7 @@ func (d *Desktop) SaveRecoveryKey(ctx context.Context, path string) error {
 # read them, so keep it somewhere safe, and not next to the backups.
 %s
 `, response.GetRecoveryKey())
-	return os.WriteFile(path, []byte(text), 0o600)
+	return fileswap.Write(ctx, path, []byte(text))
 }
 
 // Install sets up the background service with the server program that came with this app.

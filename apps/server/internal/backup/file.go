@@ -22,6 +22,9 @@ import (
 // seal writes the database at from as a backup, and reads it back before giving it its name.
 func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (err error) {
 	partial := to + partialExtension
+	if err := fileswap.Remove(ctx, partial); err != nil {
+		return err
+	}
 	sum, err := write(ctx, from, partial, key.Recipient())
 	if err == nil {
 		err = verify(ctx, partial, key, sum)
@@ -37,13 +40,15 @@ func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (err er
 	return err
 }
 
+// write only makes new files. Other people may be able to change a backup folder, and through a link that they put at to,
+// this would overwrite another file.
 func write(ctx context.Context, from, to string, recipient age.Recipient) (sum []byte, err error) {
 	source, err := os.Open(from)
 	if err != nil {
 		return nil, err
 	}
 	defer func() { _ = source.Close() }()
-	file, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	file, err := os.OpenFile(to, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
 	if err != nil {
 		return nil, err
 	}

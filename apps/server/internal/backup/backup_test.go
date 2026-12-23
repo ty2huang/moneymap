@@ -3,6 +3,8 @@ package backup
 import (
 	"bytes"
 	"context"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"runtime"
@@ -398,5 +400,24 @@ func TestOnlyTheHouseholdsOwnOldBackupsAreDeleted(t *testing.T) {
 		if _, err := os.Stat(filepath.Join(folder, name)); err == nil {
 			t.Errorf("%s is still there", name)
 		}
+	}
+}
+
+func TestALinkInTheFolderIsntFollowed(t *testing.T) {
+	f := setUp(t)
+	other := filepath.Join(t.TempDir(), "other")
+	if err := os.WriteFile(other, []byte("mine"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	planted := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock)+partialExtension)
+	if err := os.Symlink(other, planted); err != nil {
+		t.Skip("this account can't make links:", err)
+	}
+	if _, err := write(t.Context(), other, planted, f.keys.current().Recipient()); !errors.Is(err, fs.ErrExist) {
+		t.Errorf("got %v", err)
+	}
+	f.backUpAndList()
+	if data, err := os.ReadFile(other); err != nil || string(data) != "mine" {
+		t.Errorf("got %q, %v", data, err)
 	}
 }
