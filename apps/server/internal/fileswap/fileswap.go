@@ -57,6 +57,14 @@ func writeBeside(path string, data []byte) (name string, err error) {
 	return file.Name(), nil
 }
 
+// Remove deletes a file, if there is one. It keeps trying for the same reasons as Rename.
+func Remove(ctx context.Context, path string) error {
+	if err := retry(ctx, func() error { return os.Remove(path) }); !os.IsNotExist(err) {
+		return err
+	}
+	return nil
+}
+
 // RemoveAll deletes a folder and everything in it. It keeps trying for the same reasons as Rename.
 func RemoveAll(ctx context.Context, path string) error {
 	return retry(ctx, func() error { return os.RemoveAll(path) })

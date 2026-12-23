@@ -2,8 +2,22 @@
 // @generated from file moneymap/home/v1/session.proto (package moneymap.home.v1, syntax proto3)
 /* eslint-disable */
 
-// The conversation between an app and a household's server, over one encrypted WebSocket.
-// Each WebSocket message holds one ClientMessage or ServerMessage.
+// The conversation between an app and a household's server, over one WebSocket.
+//
+// It's encrypted end to end, because what carries the WebSocket can read it: Cloudflare ends the TLS connection in its
+// own network. The encryption is the Noise Protocol Framework, revision 34 (https://noiseprotocol.org/noise.html):
+//
+//   Name      Noise_NK_25519_ChaChaPoly_SHA256
+//   Prologue  "MoneyMap channel 1"
+//   Keys      The app starts, and knows the server's channel_key from the cloud.
+//
+// The two handshake messages have no payload, and each is one binary WebSocket message. After that, each WebSocket
+// message is one ClientMessage or ServerMessage, in one or more Noise transport messages back to back. Every one but
+// the last is 65,535 bytes long. Each one's plaintext is a piece of the message and then one byte: 1 if it's the last
+// piece, and 0 if not. Whoever gets anything else closes the connection.
+//
+// A server in local mode, which only has made-up records, leaves out the encryption. Then each WebSocket message is one
+// ClientMessage or ServerMessage.
 //
 //   app    -> Hello
 //   server -> Welcome, or Refused
@@ -954,6 +968,8 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
   version: string;
 
   /**
+   * The household's, which the backup schedule uses.
+   *
    * @generated from field: string time_zone = 2;
    */
   timeZone: string;
@@ -1001,7 +1017,7 @@ export const ServerStatusSchema: GenMessage<ServerStatus> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_session, 18);
 
 /**
- * In the server's own time zone.
+ * In the household's time zone.
  *
  * @generated from message moneymap.home.v1.BackupSchedule
  */

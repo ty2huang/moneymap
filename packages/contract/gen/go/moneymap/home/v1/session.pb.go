@@ -4,8 +4,22 @@
 // 	protoc        (unknown)
 // source: moneymap/home/v1/session.proto
 
-// The conversation between an app and a household's server, over one encrypted WebSocket.
-// Each WebSocket message holds one ClientMessage or ServerMessage.
+// The conversation between an app and a household's server, over one WebSocket.
+//
+// It's encrypted end to end, because what carries the WebSocket can read it: Cloudflare ends the TLS connection in its
+// own network. The encryption is the Noise Protocol Framework, revision 34 (https://noiseprotocol.org/noise.html):
+//
+//   Name      Noise_NK_25519_ChaChaPoly_SHA256
+//   Prologue  "MoneyMap channel 1"
+//   Keys      The app starts, and knows the server's channel_key from the cloud.
+//
+// The two handshake messages have no payload, and each is one binary WebSocket message. After that, each WebSocket
+// message is one ClientMessage or ServerMessage, in one or more Noise transport messages back to back. Every one but
+// the last is 65,535 bytes long. Each one's plaintext is a piece of the message and then one byte: 1 if it's the last
+// piece, and 0 if not. Whoever gets anything else closes the connection.
+//
+// A server in local mode, which only has made-up records, leaves out the encryption. Then each WebSocket message is one
+// ClientMessage or ServerMessage.
 //
 //   app    -> Hello
 //   server -> Welcome, or Refused
@@ -1956,10 +1970,11 @@ func (*GetServerStatusRequest) Descriptor() ([]byte, []int) {
 }
 
 type ServerStatus struct {
-	state          protoimpl.MessageState `protogen:"open.v1"`
-	Version        string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
-	TimeZone       string                 `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
-	BackupSchedule *BackupSchedule        `protobuf:"bytes,3,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
+	state   protoimpl.MessageState `protogen:"open.v1"`
+	Version string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
+	// The household's, which the backup schedule uses.
+	TimeZone       string          `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	BackupSchedule *BackupSchedule `protobuf:"bytes,3,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
 	// The last one that worked.
 	LastBackupAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_backup_at,json=lastBackupAt,proto3" json:"last_backup_at,omitempty"`
 	// Owners only, and never sent to the cloud. It's chosen on the computer itself, which is the only place that can
@@ -2052,7 +2067,7 @@ func (x *ServerStatus) GetBackupFailing() bool {
 	return false
 }
 
-// In the server's own time zone.
+// In the household's time zone.
 type BackupSchedule struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Weekly bool                   `protobuf:"varint,1,opt,name=weekly,proto3" json:"weekly,omitempty"`

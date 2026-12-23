@@ -3,9 +3,11 @@
 @import "./sheet.css";
 @import "./accounts.css";
 @import "./categories.css";
+@import "./settings.css";
 @import "./overlays.css";
 @import "./signIn.css";
 @import "./cards.css";
 @import "./reports.css";
 @import "./preferences.css";
+@import "./household.css";
 @import "./responsive.css";

@@ -1,5 +1,4 @@
 import { env, exports } from "cloudflare:workers";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { Role, ServerState } from "@moneymap/contract/cloud";
 import { importJWK, jwtVerify } from "jose";
 import postgres from "postgres";
@@ -7,20 +6,12 @@ import { expect, test, vi } from "vitest";
 import {
   apiFor,
   callWorker,
+  codeOf,
   connectedComputer,
   HomeComputer,
   newHousehold,
   signIn,
 } from "./helpers";
-
-const codeOf = async (call: Promise<unknown>) => {
-  try {
-    await call;
-  } catch (error) {
-    return error instanceof ConnectError ? Code[error.code] : error;
-  }
-  return "worked";
-};
 
 async function query(text: string, values: string[]) {
   const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
@@ -93,7 +84,8 @@ test("pairs a home server with a new household, and lets its owner in", async ()
     .poll(async () => (await jordan.accessTokens.createAccessToken({ householdId })).url)
     .toBe("wss://home.example/ws");
 
-  const { accessToken } = await jordan.accessTokens.createAccessToken({ householdId });
+  const { accessToken, channelKey } = await jordan.accessTokens.createAccessToken({ householdId });
+  expect(channelKey).toEqual(computer.channelKey);
   const x = tokenKeys[0]?.toBase64({ alphabet: "base64url", omitPadding: true }) ?? "";
   const { payload } = await jwtVerify(
     accessToken,
@@ -182,6 +174,13 @@ test("finishes a pairing that stopped once the database had the household", asyn
   expect((await computer.next("assignment")).household?.id).toBe(id);
 });
 
+test("still lets in a home server from before there was encryption", async () => {
+  const old = await HomeComputer.create();
+  await old.connect({ channelKey: new Uint8Array() });
+  await old.next("assignment");
+  expect((await exports.HomeServer.getByName(old.id).info()).channelKey).toHaveLength(0);
+});
+
 test("limits guesses at pairing codes", async () => {
   const jordan = apiFor((await signIn("Jordan Lee")).cookie);
   const answers = [];
@@ -214,6 +213,10 @@ test("a home server has to prove that it has its key, to this cloud", async () =
   const fooled = await HomeComputer.create();
   await fooled.connect({ origin: "https://look-alike.example" });
   await expect(fooled.next("assignment")).rejects.toThrow("prove who you are first");
+
+  const withoutKey = await HomeComputer.create();
+  await withoutKey.connect({ channelKey: new Uint8Array(5) });
+  await expect(withoutKey.next("assignment")).rejects.toThrow("prove who you are first");
 
   const silent = await HomeComputer.create();
   await silent.connect();

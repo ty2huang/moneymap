@@ -81,7 +81,7 @@ func TestCheckAccess(t *testing.T) {
 	sign := func(key ed25519.PrivateKey, change func(jwt.MapClaims)) string {
 		claims := jwt.MapClaims{
 			"sub": "jordan", "hid": "household", "aud": "server", "role": "editor",
-			"iat": time.Now().Unix(), "exp": time.Now().Add(10 * time.Minute).Unix(),
+			"role_at": time.Now().UnixMilli(), "iat": time.Now().Unix(), "exp": time.Now().Add(10 * time.Minute).Unix(),
 		}
 		change(claims)
 		token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims).SignedString(key)
@@ -127,6 +127,7 @@ func TestCheckAccess(t *testing.T) {
 		"nobody":             sign(private, set("sub", "")),
 		"old":                sign(private, set("exp", time.Now().Add(-2*time.Minute).Unix())),
 		"from the future":    sign(private, set("iat", time.Now().Add(5*time.Minute).Unix())),
+		"no role time":       sign(private, func(claims jwt.MapClaims) { delete(claims, "role_at") }),
 		"never ends":         sign(private, func(claims jwt.MapClaims) { delete(claims, "exp") }),
 	} {
 		if _, err := CheckAccess(token, keys, "server", "household"); err == nil {
@@ -184,6 +185,7 @@ func startCloud(t *testing.T) *fakeCloud {
 		}
 		c.proof = first.GetProof()
 		signed := append([]byte("moneymap-home-server\n"+cloud.origin+"\n"), nonce...)
+		signed = append(signed, c.proof.GetChannelKey()...)
 		if !ed25519.Verify(key, signed, c.proof.GetSignature()) {
 			t.Error("the proof is wrong")
 		}
@@ -240,7 +242,7 @@ func startLink(t *testing.T, cloud *fakeCloud, onAssignment func(*cloudv1.Assign
 		t.Fatal(err)
 	}
 	link := NewLink(Options{
-		Origin: cloud.origin, Identity: identity, ComputerName: "Den PC", Version: "test",
+		Origin: cloud.origin, Identity: identity, ComputerName: "Den PC", Version: "test", ChannelKey: []byte("the public key that apps encrypt")[:32],
 		OnAssignment: func(_ context.Context, a *cloudv1.Assignment) error { return onAssignment(a) },
 	})
 	link.timing = timing{

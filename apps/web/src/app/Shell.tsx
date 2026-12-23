@@ -1,8 +1,8 @@
 import { Link, type LinkProps, Outlet } from "@tanstack/react-router";
-import { type KeyboardEvent, useState } from "react";
+import { type ComponentType, type KeyboardEvent, useState } from "react";
+import { BackupAlert } from "../backups/BackupAlert";
 import { Icon, type IconName } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
-import { toast } from "../ui/toast";
 import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";
 import { useHousehold, useHouseholdState } from "./household";
@@ -10,7 +10,8 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  to?: LinkProps["to"];
+  to: NonNullable<LinkProps["to"]>;
+  Alert?: ComponentType;
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -43,8 +44,9 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Setup",
     items: [
       { label: "Categories", icon: "tag", to: "/categories" },
-      { label: "Household", icon: "users" },
+      { label: "Household", icon: "users", to: "/household" },
       { label: "Preferences", icon: "sliders", to: "/preferences" },
+      { label: "Home server", icon: "server", to: "/home-server", Alert: BackupAlert },
     ],
   },
 ];
@@ -57,8 +59,15 @@ export interface UserMenu {
   entries: MenuEntry[];
 }
 
-export function Shell({ userMenu }: { userMenu: UserMenu }) {
+interface Props {
+  userMenu: UserMenu;
+  // Null without a household page, as in local mode.
+  waitingInHousehold: number | null;
+}
+
+export function Shell({ userMenu, waitingInHousehold }: Props) {
   const { me } = useHousehold();
+  const role = useHouseholdState((s) => s.role);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [userMenuAnchor, setUserMenuAnchor] = useState<Element | null>(null);
 
@@ -67,31 +76,25 @@ export function Shell({ userMenu }: { userMenu: UserMenu }) {
     if (e.key === "Escape") closeNav();
   };
 
-  const itemOf = ({ label, icon, to }: NavItem) => (
+  const itemOf = ({ label, icon, to, Alert }: NavItem) => (
     <li key={label}>
-      {to ? (
-        <Link
-          to={to}
-          className="nav-item"
-          activeProps={{ className: "is-active" }}
-          onClick={closeNav}
-          onKeyDown={closeOnEscape}
-        >
-          <Icon name={icon} />
-          <span>{label}</span>
-        </Link>
-      ) : (
-        <button
-          type="button"
-          className="nav-item is-soon"
-          onClick={() => toast(`${label} isn’t built yet.`, "info")}
-          onKeyDown={closeOnEscape}
-        >
-          <Icon name={icon} />
-          <span>{label}</span>
-          <span className="soon-tag">Soon</span>
-        </button>
-      )}
+      <Link
+        to={to}
+        className="nav-item"
+        activeProps={{ className: "is-active" }}
+        onClick={closeNav}
+        onKeyDown={closeOnEscape}
+      >
+        <Icon name={icon} />
+        <span>{label}</span>
+        {to === "/household" && !!waitingInHousehold && (
+          <span className="count-pill">
+            {waitingInHousehold}
+            <span className="sr-only"> asking to join</span>
+          </span>
+        )}
+        {Alert && <Alert />}
+      </Link>
     </li>
   );
 
@@ -109,7 +112,11 @@ export function Shell({ userMenu }: { userMenu: UserMenu }) {
                   {label}
                 </div>
               )}
-              <ul aria-label={label}>{items.map(itemOf)}</ul>
+              <ul aria-label={label}>
+                {items
+                  .filter(({ to }) => to !== "/household" || waitingInHousehold !== null)
+                  .map(itemOf)}
+              </ul>
             </div>
           ))}
         </nav>
@@ -125,7 +132,7 @@ export function Shell({ userMenu }: { userMenu: UserMenu }) {
             <Avatar person={me} />
             <span className="user-meta">
               <span className="user-name">{me.name}</span>
-              <span className="user-email">{ROLES[me.role]}</span>
+              <span className="user-email">{ROLES[role]}</span>
             </span>
             <Icon name="selector" size={16} />
           </button>

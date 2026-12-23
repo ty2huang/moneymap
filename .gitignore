@@ -22,3 +22,4 @@ go.work.sum
 /apps/server/data/
 .cloudflare/
 /apps/cloud/data/
+*.syso

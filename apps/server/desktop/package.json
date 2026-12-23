@@ -1,0 +1,37 @@
+{
+  "name": "@moneymap/server-desktop",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "vite build",
+    "typecheck": "tsc",
+    "test": "vitest run",
+    "build:app": "node packaging/build.ts",
+    "check:app": "vite build && go vet ./... && go run github.com/mgechev/revive@v1.18.0 -config ../revive.toml ./... && go test ./...",
+    "test:windows": "node test/windows.ts"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.17.0",
+    "@connectrpc/connect": "^2.4.2",
+    "@connectrpc/connect-web": "^2.4.2",
+    "@moneymap/contract": "workspace:*",
+    "@moneymap/web": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@wailsio/runtime": "3.1.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@testing-library/dom": "^10.4.2",
+    "@testing-library/react": "^16.3.3",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "jsdom": "^31.3.0",
+    "playwright-core": "^1.66.1",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.5",
+    "vitest": "^5.1.2"
+  }
+}

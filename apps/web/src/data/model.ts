@@ -255,4 +255,6 @@ export interface Member {
   userId: string;
   name: string;
   role: Role;
+  // Old records can still be theirs.
+  hasLeft?: boolean;
 }

@@ -11,6 +11,8 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -31,8 +33,9 @@ const (
 )
 
 type session struct {
-	hub  *Hub
-	conn *websocket.Conn
+	hub     *Hub
+	socket  *websocket.Conn
+	channel channel.Conn // over socket, and nil until it's open
 
 	mu      sync.Mutex
 	out     []outgoing
@@ -51,17 +54,17 @@ type outgoing struct {
 	page      *homev1.LoadPage
 }
 
-func newSession(h *Hub, conn *websocket.Conn) *session {
-	return &session{hub: h, conn: conn, wake: make(chan struct{}, 1), stop: func() {}}
+func newSession(h *Hub, socket *websocket.Conn) *session {
+	return &session{hub: h, socket: socket, wake: make(chan struct{}, 1), stop: func() {}}
 }
 
 func (s *session) run(ctx context.Context) {
-	defer func() { _ = s.conn.CloseNow() }()
+	defer func() { _ = s.socket.CloseNow() }()
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	s.stop = stop
 	defer context.AfterFunc(s.hub.closing, func() {
-		_ = s.conn.Close(websocket.StatusGoingAway, "closing")
+		_ = s.socket.Close(websocket.StatusGoingAway, "closing")
 		stop()
 	})()
 
@@ -71,7 +74,7 @@ func (s *session) run(ctx context.Context) {
 	}
 	defer s.hub.leave(s)
 	s.end = time.AfterFunc(forever, func() {
-		_ = s.conn.Close(websocket.StatusPolicyViolation, "the access token ran out")
+		_ = s.socket.Close(websocket.StatusPolicyViolation, "the access token ran out")
 		stop()
 	})
 	defer s.end.Stop()
@@ -85,13 +88,16 @@ func (s *session) run(ctx context.Context) {
 	}()
 	defer func() { stop(); <-written }()
 
-	s.conn.SetReadLimit(maxMessage)
+	s.socket.SetReadLimit(maxMessage)
 	for {
 		msg, err := s.read(ctx)
 		if err != nil {
 			return
 		}
-		access.Member = s.handle(ctx, access.Member, msg)
+		if !s.hub.signIn.StillAllows(access) {
+			return
+		}
+		access = s.handle(ctx, access, msg)
 	}
 }
 
@@ -106,25 +112,25 @@ func (s *session) endAt(ends time.Time) {
 func (s *session) hello(ctx context.Context) (Access, bool) {
 	ctx, cancel := context.WithTimeout(ctx, helloTimeout)
 	defer cancel()
-	s.conn.SetReadLimit(maxHello)
+	s.socket.SetReadLimit(maxHello)
+	opened, err := s.hub.open(ctx, s.socket)
+	if err != nil {
+		s.refuseUnencrypted(ctx, err)
+		return Access{}, false
+	}
+	s.channel = opened
 	msg, err := s.read(ctx)
 	if err != nil {
 		return Access{}, false
 	}
-
 	refuse := func(reason homev1.Refused_Reason) (Access, bool) {
-		data, err := encode(msg.GetRequestId(), &homev1.ServerMessage{Message: &homev1.ServerMessage_Refused{
-			Refused: &homev1.Refused{Reason: reason, ServerVersion: s.hub.version},
-		}})
-		if err == nil && s.conn.Write(ctx, websocket.MessageBinary, data) == nil {
-			_ = s.conn.Close(websocket.StatusPolicyViolation, "refused")
-		}
+		s.refuse(ctx, msg.GetRequestId(), reason)
 		return Access{}, false
 	}
 
 	hello := msg.GetHello()
 	if hello == nil {
-		_ = s.conn.Close(websocket.StatusPolicyViolation, "say hello first")
+		_ = s.socket.Close(websocket.StatusPolicyViolation, "say hello first")
 		return Access{}, false
 	}
 	if hello.GetProtocol() < oldestProtocol {
@@ -146,6 +152,27 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	return access, true
 }
 
+func (s *session) refuse(ctx context.Context, requestID uint32, reason homev1.Refused_Reason) {
+	data, err := encode(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Refused{
+		Refused: &homev1.Refused{Reason: reason, ServerVersion: s.hub.version},
+	}})
+	if err == nil && s.channel.Write(ctx, data) == nil {
+		_ = s.socket.Close(websocket.StatusPolicyViolation, "refused")
+	}
+}
+
+// refuseUnencrypted tells apps from before there was encryption to update, in the only way that they can read.
+func (s *session) refuseUnencrypted(ctx context.Context, err error) {
+	msg := &homev1.ClientMessage{}
+	if app := (*channel.UnencryptedError)(nil); errors.As(err, &app) && proto.Unmarshal(app.Said, msg) == nil && msg.GetHello() != nil {
+		if s.channel, err = channel.Unencrypted(ctx, s.socket); err == nil {
+			s.refuse(ctx, msg.GetRequestId(), homev1.Refused_REASON_APP_TOO_OLD)
+			return
+		}
+	}
+	_ = s.socket.Close(websocket.StatusPolicyViolation, "not encrypted to this server")
+}
+
 func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32) (*homev1.ServerMessage, error) {
 	state, err := s.hub.store.State(ctx, m)
 	if err != nil {
@@ -156,31 +183,38 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	}}}, nil
 }
 
-func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.ClientMessage) member.Member {
+func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientMessage) Access {
+	m := access.Member
 	id := msg.GetRequestId()
 	var err error
 	switch request := msg.GetMessage().(type) {
 	case *homev1.ClientMessage_Load:
-		err = s.hub.load(ctx, s, m, id, request.Load)
+		err = s.hub.load(ctx, s, access, id, request.Load)
 	case *homev1.ClientMessage_Commit:
-		err = s.hub.commit(ctx, s, m, id, request.Commit)
+		err = s.hub.commit(ctx, s, access, id, request.Commit)
 	case *homev1.ClientMessage_GetBalances, *homev1.ClientMessage_GetIncomeExpenses, *homev1.ClientMessage_GetNetWorth,
 		*homev1.ClientMessage_GetHoldings, *homev1.ClientMessage_GetContributionRoom, *homev1.ClientMessage_ListActivity:
 		var answer *homev1.ServerMessage
 		if answer, err = s.hub.report(ctx, m, msg); err == nil {
 			s.send(id, answer)
 		}
-	case *homev1.ClientMessage_RenewToken:
-		access, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
-		renewed := access.Member
-		if signInErr != nil || renewed.UserID != m.UserID || renewed.HouseholdID != m.HouseholdID {
-			s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "access_token")
-			return m
+	case *homev1.ClientMessage_GetServerStatus:
+		err = s.sendServerStatus(ctx, m, id)
+	case *homev1.ClientMessage_SetBackupSchedule:
+		if err = s.hub.setBackupSchedule(ctx, m, request.SetBackupSchedule.GetSchedule()); err == nil {
+			err = s.sendServerStatus(ctx, m, id)
 		}
-		m = renewed
+	case *homev1.ClientMessage_RenewToken:
+		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
+		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID {
+			s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "access_token")
+			return access
+		}
+		access = renewed
+		s.hub.renewed(s, access)
 		s.endAt(access.Ends)
 		var welcome *homev1.ServerMessage
-		if welcome, err = s.welcome(ctx, m, Protocol); err == nil {
+		if welcome, err = s.welcome(ctx, access.Member, Protocol); err == nil {
 			s.send(id, welcome)
 		}
 	case *homev1.ClientMessage_Presence:
@@ -190,25 +224,27 @@ func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.Clien
 
 	switch {
 	case err == nil || ctx.Err() != nil:
-	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold):
+	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold), errors.Is(err, errOwnersOnly):
 		s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "")
 	case errors.Is(err, store.ErrBadCommit):
 		s.sendError(id, homev1.Error_CODE_INVALID, "commit")
+	case errors.Is(err, backup.ErrBadSchedule):
+		s.sendError(id, homev1.Error_CODE_INVALID, "schedule")
 	default:
 		slog.Error("answering an app", "error", err)
 		s.sendError(id, homev1.Error_CODE_INTERNAL, "")
 	}
-	return m
+	return access
 }
 
 func (s *session) read(ctx context.Context) (*homev1.ClientMessage, error) {
-	kind, data, err := s.conn.Read(ctx)
+	data, err := s.channel.Read(ctx)
 	if err != nil {
 		return nil, err
 	}
 	msg := &homev1.ClientMessage{}
-	if kind != websocket.MessageBinary || proto.Unmarshal(data, msg) != nil {
-		_ = s.conn.Close(websocket.StatusUnsupportedData, "not a ClientMessage")
+	if proto.Unmarshal(data, msg) != nil {
+		_ = s.socket.Close(websocket.StatusUnsupportedData, "not a ClientMessage")
 		return nil, errors.New("not a ClientMessage")
 	}
 	return msg, nil
@@ -308,7 +344,7 @@ func (s *session) write(ctx context.Context) {
 		case <-ctx.Done():
 			return
 		case <-ping.C:
-			if within(s.conn.Ping) != nil {
+			if within(s.socket.Ping) != nil {
 				return
 			}
 		case <-s.wake:
@@ -322,7 +358,7 @@ func (s *session) write(ctx context.Context) {
 					// Before the page is written, because the app can ask for another load as soon as it arrives.
 					s.finishLoading()
 				}
-				if within(func(ctx context.Context) error { return s.conn.Write(ctx, websocket.MessageBinary, data) }) != nil {
+				if within(func(ctx context.Context) error { return s.channel.Write(ctx, data) }) != nil {
 					return
 				}
 				s.sent(message)

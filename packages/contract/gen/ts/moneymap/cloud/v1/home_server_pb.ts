@@ -28,7 +28,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEivgEKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIAEIJCgdtZXNzYWdlIrUBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiQgoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCSKEAQoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbCJEChFBc3NpZ25lZEhvdXNlaG9sZBIKCgJpZBgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkiKQoGVHVubmVsEg0KBXRva2VuGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIhwKDUFkZHJlc3NSZXBvcnQSCwoDdXJsGAEgASgJIhQKElBhaXJpbmdDb2RlUmVxdWVzdCJLCgtQYWlyaW5nQ29kZRIMCgRjb2RlGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEivgEKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIAEIJCgdtZXNzYWdlIrUBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiVwoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDCK9AQoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZSJPCgxNZW1iZXJDaGFuZ2USDwoHdXNlcl9pZBgBIAEoCRIuCgpjaGFuZ2VkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJEChFBc3NpZ25lZEhvdXNlaG9sZBIKCgJpZBgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkiKQoGVHVubmVsEg0KBXRva2VuGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIhwKDUFkZHJlc3NSZXBvcnQSCwoDdXJsGAEgASgJIhQKElBhaXJpbmdDb2RlUmVxdWVzdCJLCgtQYWlyaW5nQ29kZRIMCgRjb2RlGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -122,8 +122,8 @@ export const ChallengeSchema: GenMessage<Challenge> = /*@__PURE__*/
  */
 export type Proof = Message<"moneymap.cloud.v1.Proof"> & {
   /**
-   * Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n" and then the nonce.
-   * The origin is there so that a look-alike of the cloud can't pass the proof on.
+   * Ed25519, over "moneymap-home-server\n", the cloud's origin such as "https://example.com", "\n", the nonce and then
+   * channel_key. The origin is there so that a look-alike of the cloud can't pass the proof on.
    *
    * @generated from field: bytes signature = 1;
    */
@@ -138,6 +138,13 @@ export type Proof = Message<"moneymap.cloud.v1.Proof"> & {
    * @generated from field: string version = 3;
    */
   version: string;
+
+  /**
+   * The X25519 public key that apps encrypt to. Its private key never leaves the server.
+   *
+   * @generated from field: bytes channel_key = 4;
+   */
+  channelKey: Uint8Array;
 };
 
 /**
@@ -171,6 +178,14 @@ export type Assignment = Message<"moneymap.cloud.v1.Assignment"> & {
    * @generated from field: moneymap.cloud.v1.Tunnel tunnel = 3;
    */
   tunnel?: Tunnel | undefined;
+
+  /**
+   * People whose role changed or who were removed in the last few minutes. Refuse their older tokens, and disconnect
+   * apps that used one.
+   *
+   * @generated from field: repeated moneymap.cloud.v1.MemberChange member_changes = 4;
+   */
+  memberChanges: MemberChange[];
 };
 
 /**
@@ -179,6 +194,30 @@ export type Assignment = Message<"moneymap.cloud.v1.Assignment"> & {
  */
 export const AssignmentSchema: GenMessage<Assignment> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 4);
+
+/**
+ * @generated from message moneymap.cloud.v1.MemberChange
+ */
+export type MemberChange = Message<"moneymap.cloud.v1.MemberChange"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * By the cloud's clock, like the times in access tokens. Refuse tokens whose role_at isn't after this.
+   *
+   * @generated from field: google.protobuf.Timestamp changed_at = 2;
+   */
+  changedAt?: Timestamp | undefined;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.MemberChange.
+ * Use `create(MemberChangeSchema)` to create a new message.
+ */
+export const MemberChangeSchema: GenMessage<MemberChange> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 5);
 
 /**
  * @generated from message moneymap.cloud.v1.AssignedHousehold
@@ -209,7 +248,7 @@ export type AssignedHousehold = Message<"moneymap.cloud.v1.AssignedHousehold"> &
  * Use `create(AssignedHouseholdSchema)` to create a new message.
  */
 export const AssignedHouseholdSchema: GenMessage<AssignedHousehold> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 5);
+  messageDesc(file_moneymap_cloud_v1_home_server, 6);
 
 /**
  * @generated from message moneymap.cloud.v1.Tunnel
@@ -233,7 +272,7 @@ export type Tunnel = Message<"moneymap.cloud.v1.Tunnel"> & {
  * Use `create(TunnelSchema)` to create a new message.
  */
 export const TunnelSchema: GenMessage<Tunnel> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 6);
+  messageDesc(file_moneymap_cloud_v1_home_server, 7);
 
 /**
  * Where apps reach the server, such as "https://example.trycloudflare.com". Empty when they can't.
@@ -252,7 +291,7 @@ export type AddressReport = Message<"moneymap.cloud.v1.AddressReport"> & {
  * Use `create(AddressReportSchema)` to create a new message.
  */
 export const AddressReportSchema: GenMessage<AddressReport> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 7);
+  messageDesc(file_moneymap_cloud_v1_home_server, 8);
 
 /**
  * A code to show, which can be used for at least 5 more minutes. While a code is on the screen, ask again every few
@@ -269,7 +308,7 @@ export type PairingCodeRequest = Message<"moneymap.cloud.v1.PairingCodeRequest">
  * Use `create(PairingCodeRequestSchema)` to create a new message.
  */
 export const PairingCodeRequestSchema: GenMessage<PairingCodeRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 8);
+  messageDesc(file_moneymap_cloud_v1_home_server, 9);
 
 /**
  * @generated from message moneymap.cloud.v1.PairingCode
@@ -293,5 +332,5 @@ export type PairingCode = Message<"moneymap.cloud.v1.PairingCode"> & {
  * Use `create(PairingCodeSchema)` to create a new message.
  */
 export const PairingCodeSchema: GenMessage<PairingCode> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 9);
+  messageDesc(file_moneymap_cloud_v1_home_server, 10);
 

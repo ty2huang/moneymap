@@ -6,12 +6,16 @@ MoneyMap is at an early stage and isn't ready to use yet.
 
 ## What's here
 
-| Path                | What it is                                                                                                         |
-| ------------------- | ------------------------------------------------------------------------------------------------------------------ |
-| `apps/web`          | The web app: React, TypeScript and Vite                                                                            |
-| `apps/cloud`        | Signing in, households, and pairing them with a home computer: Cloudflare Workers. It never sees financial records |
-| `apps/server`       | MoneyMap Server, which runs on the home computer: Go                                                               |
-| `packages/contract` | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
+| Path                  | What it is                                                                                                         |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `apps/web`            | The web app: React, TypeScript and Vite                                                                            |
+| `apps/cloud`          | Signing in, households, and pairing them with a home computer: Cloudflare Workers. It never sees financial records |
+| `apps/server`         | MoneyMap Server, which runs on the home computer: Go                                                               |
+| `apps/server/desktop` | Its desktop app for Windows and Linux: Wails (Go) and React                                                        |
+| `packages/contract`   | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
+| `installers`          | What people download to install MoneyMap Server, and how it's released                                             |
+
+How the records are encrypted on the way, and what that does and doesn't protect against, is in [docs/encryption.md](docs/encryption.md).
 
 ## Run it
 

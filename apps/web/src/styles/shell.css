@@ -126,15 +126,13 @@
   font-weight: 600;
   color: var(--text-3);
 }
-.nav-item.is-soon {
-  color: var(--text-3);
-}
-.nav-item.is-soon .icon {
-  color: #a3aab4;
-}
-.soon-tag {
+
+.nav-alert {
+  display: flex;
   margin-left: auto;
-  font-size: 11.5px;
+}
+.nav-item .nav-alert .icon {
+  color: var(--danger);
 }
 
 .sidebar-bottom {
@@ -245,6 +243,15 @@
 .outside .notice {
   width: 100%;
   max-width: 440px;
+}
+.security-code {
+  display: block;
+  margin: 10px 0 14px;
+  padding: 10px;
+  font-size: 15px;
+  text-align: center;
+  background: var(--accent-soft);
+  border-radius: var(--radius-sm);
 }
 .outside ol {
   margin: 0;

@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { type Client, createClient } from "@connectrpc/connect";
+import { type Client, Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import {
   AccessTokenService,
@@ -82,6 +82,7 @@ type ValueOf<C extends Case> = Extract<ToServer["message"], { case: C }>["value"
 // Stands in for MoneyMap Server.
 export class HomeComputer {
   readonly id: string;
+  readonly channelKey = crypto.getRandomValues(new Uint8Array(32));
   readonly #keys: CryptoKeyPair;
   #socket: WebSocket | undefined;
   #waiting: ToServer["message"][] = [];
@@ -103,7 +104,7 @@ export class HomeComputer {
     return new HomeComputer(keys, id);
   }
 
-  async connect({ origin = ORIGIN, computerName = "Den PC" } = {}) {
+  async connect({ origin = ORIGIN, computerName = "Den PC", channelKey = this.channelKey } = {}) {
     const response = await callWorker(`/api/home-servers/${this.id}`, {
       headers: { Upgrade: "websocket" },
     });
@@ -124,11 +125,11 @@ export class HomeComputer {
     socket.accept();
     const { nonce } = await this.next("challenge");
     const text = new TextEncoder().encode(`moneymap-home-server\n${origin}\n`);
-    const signed = await new Blob([text, new Uint8Array(nonce)]).arrayBuffer();
+    const signed = await new Blob([text, new Uint8Array(nonce), channelKey]).arrayBuffer();
     const signature = await crypto.subtle.sign("Ed25519", this.#keys.privateKey, signed);
     this.send({
       case: "proof",
-      value: { signature: new Uint8Array(signature), computerName, version: "1.0.0" },
+      value: { signature: new Uint8Array(signature), computerName, version: "1.0.0", channelKey },
     });
   }
 
@@ -173,3 +174,12 @@ export const newHousehold = (pairingCode: string) => ({
   serverLabel: "Den PC",
   pairingCode,
 });
+
+export const codeOf = async (call: Promise<unknown>) => {
+  try {
+    await call;
+  } catch (error) {
+    return error instanceof ConnectError ? Code[error.code] : error;
+  }
+  return "worked";
+};

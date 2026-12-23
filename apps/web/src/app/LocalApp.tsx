@@ -49,7 +49,7 @@ function OpenLocal(props: { me: Member; people: Member[]; onSwitch: (p: Member) 
   function getAccess() {
     const url = new URL("/ws", window.location.href);
     url.protocol = url.protocol === "https:" ? "wss:" : "ws:";
-    return { url: url.href, token: localToken(me) };
+    return { url: url.href, token: localToken(me), serverKey: null };
   }
   function switchTo(person: Member, client: HouseholdClient) {
     if (person === me) return;

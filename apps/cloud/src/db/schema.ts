@@ -99,11 +99,15 @@ export const households = pgTable(
     // The name of its HomeServer object, which has everything else about the server.
     serverId: text("server_id").notNull().unique(),
     serverLabel: text("server_label").notNull(),
+    // Null until an owner wants to invite someone.
+    inviteCode: text("invite_code").unique(),
+    suggestedRole: role("suggested_role").notNull().default("viewer"),
     createdAt,
   },
   (t) => [
     check("households_name", sql`btrim(${t.name}) <> ''`),
     check("households_currency", sql`${t.currency} IN ('CAD', 'USD')`),
+    check("households_suggested_role", sql`${t.suggestedRole} <> 'owner'`),
   ],
 );
 
@@ -124,5 +128,22 @@ export const members = pgTable(
   (t) => [
     primaryKey({ columns: [t.householdId, t.userId] }),
     index("members_user").on(t.userId).where(sql`${t.leftAt} IS NULL`),
+  ],
+);
+
+export const joinRequests = pgTable(
+  "join_requests",
+  {
+    householdId: uuid("household_id")
+      .notNull()
+      .references(() => households.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    askedAt: at("asked_at").notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.householdId, t.userId] }),
+    index("join_requests_user").on(t.userId),
   ],
 );

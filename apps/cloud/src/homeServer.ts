@@ -2,13 +2,23 @@ import { DurableObject, exports } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { FromServerSchema, type Proof, ToServerSchema } from "@moneymap/contract/cloud";
-import { publicKeys } from "./accessTokens";
+import { LASTS_SECONDS, publicKeys } from "./accessTokens";
 import { newPairingCode } from "./pairingCode";
-import { type AssignedTunnel, assignTunnel, isUnder, tunnelSettings } from "./tunnels";
+import {
+  type AssignedTunnel,
+  assignTunnel,
+  isUnder,
+  removeTunnel,
+  type TunnelSettings,
+  tunnelSettings,
+} from "./tunnels";
 
 const ONLINE_MS = 75_000;
 const CODE_LASTS_MS = 10 * 60_000;
 const CODE_REUSED_MS = 5 * 60_000;
+const TUNNEL_RETRY_MS = 60_000;
+// Home servers accept tokens a minute longer than they last.
+const MEMBER_CHANGE_LASTS_MS = (LASTS_SECONDS + 2 * 60) * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
 const MAX_TEXT = 200;
 
@@ -18,10 +28,16 @@ export interface PairedHousehold {
   timeZone: string;
 }
 
+interface MemberChange {
+  userId: string;
+  changedAt: number;
+}
+
 interface Saved {
   serverId: string;
   computerName: string;
   version: string;
+  channelKey: Uint8Array;
   address: string;
   lastSeenAt: number;
   // One of these becomes household once the database has it too.
@@ -29,6 +45,9 @@ interface Saved {
   household: PairedHousehold;
   tunnel: AssignedTunnel;
   code: { code: string; expiresAt: number };
+  memberChanges: MemberChange[];
+  // The households whose tunnels are still to be removed.
+  unusedTunnels: string[];
 }
 
 // Kept with each WebSocket, because the object is unloaded from memory while nothing happens.
@@ -40,6 +59,8 @@ export interface ServerInfo {
   isPaired: boolean;
   computerName: string;
   version: string;
+  // What apps encrypt to. Empty if the server is too old to have one.
+  channelKey: Uint8Array;
   lastSeenAt: number;
   // An https or loopback http URL, or "" if the server has none.
   address: string;
@@ -111,15 +132,16 @@ export class HomeServer extends DurableObject<Env> {
     this.#rememberLastSeen(socket);
   }
 
-  async #proved(socket: WebSocket, serverId: string, { computerName, version }: Proof) {
+  async #proved(socket: WebSocket, serverId: string, proof: Proof) {
     for (const other of this.ctx.getWebSockets()) {
       if (other !== socket) other.close(1008, "replaced by a newer connection");
     }
     const now = Date.now();
     socket.serializeAttachment({ provedAt: now } satisfies Connection);
     this.#put("serverId", serverId);
-    this.#put("computerName", computerName.slice(0, MAX_TEXT));
-    this.#put("version", version.slice(0, MAX_TEXT));
+    this.#put("computerName", proof.computerName.slice(0, MAX_TEXT));
+    this.#put("version", proof.version.slice(0, MAX_TEXT));
+    this.#put("channelKey", proof.channelKey);
     this.#put("lastSeenAt", now);
     // It hasn't said yet where it can be reached since it started.
     this.#put("address", "");
@@ -136,6 +158,10 @@ export class HomeServer extends DurableObject<Env> {
       value: {
         tokenKeys: publicKeys(this.env),
         ...(household && { household }),
+        memberChanges: this.#memberChanges().map(({ userId, changedAt }) => ({
+          userId,
+          changedAt: timestampFromMs(changedAt),
+        })),
         ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
       },
     });
@@ -177,22 +203,49 @@ export class HomeServer extends DurableObject<Env> {
     }
   }
 
-  // Creating a tunnel takes a few calls that can fail. Alarms are retried until they work.
-  async #assignTunnelIfNeeded() {
-    const settings = tunnelSettings(this.env);
+  #needsTunnel(settings: TunnelSettings) {
     const tunnel = this.#get("tunnel");
-    if (!settings || !this.#get("household") || (tunnel && isUnder(tunnel.hostname, settings))) {
-      return;
-    }
-    await this.ctx.storage.setAlarm(Date.now());
+    return !!this.#get("household") && !(tunnel && isUnder(tunnel.hostname, settings));
   }
 
+  async #assignTunnelIfNeeded() {
+    const settings = tunnelSettings(this.env);
+    if (settings && this.#needsTunnel(settings)) await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  // Creating or removing a tunnel takes a few calls that can fail.
   override async alarm() {
     const settings = tunnelSettings(this.env);
+    if (!settings) return;
+    // Apart, so that an old tunnel that can't be removed doesn't keep the next household from getting one.
+    const results = await Promise.allSettled([
+      this.#assignTunnel(settings),
+      this.#removeUnusedTunnels(settings),
+    ]);
+    const errors = results.flatMap((result) => (result.status === "rejected" ? result.reason : []));
+    if (!errors.length) return;
+    console.error("setting up tunnels", ...errors);
+    // Throwing would have it tried again only a few times:
+    // https://developers.cloudflare.com/durable-objects/api/alarms/
+    await this.ctx.storage.setAlarm(Date.now() + TUNNEL_RETRY_MS);
+  }
+
+  async #assignTunnel(settings: TunnelSettings) {
     const household = this.#get("household");
-    if (!settings || !household) return;
-    this.#put("tunnel", await assignTunnel(settings, household.id));
+    if (!household || !this.#needsTunnel(settings)) return;
+    const tunnel = await assignTunnel(settings, household.id);
+    // It may have been released meanwhile, which has the tunnel removed next.
+    if (this.#get("household")?.id !== household.id) return;
+    this.#put("tunnel", tunnel);
     this.#sendAssignment();
+  }
+
+  async #removeUnusedTunnels(settings: TunnelSettings) {
+    for (const householdId of this.#get("unusedTunnels") ?? []) {
+      await removeTunnel(settings, householdId);
+      const others = this.#get("unusedTunnels")?.filter((id) => id !== householdId) ?? [];
+      this.#put("unusedTunnels", others);
+    }
   }
 
   // The first of two steps, so that a household is never told to a server unless the database has it. Earlier
@@ -221,6 +274,35 @@ export class HomeServer extends DurableObject<Env> {
     return true;
   }
 
+  // Call it before the database transaction with the change ends, and after its update.
+  memberChanged(householdId: string, userId: string) {
+    // Also if it's only reserved, because it can be confirmed at any moment.
+    const isReserved = this.#get("reservations")?.some(({ id }) => id === householdId);
+    if (this.#get("household")?.id !== householdId && !isReserved) return;
+    const others = this.#memberChanges().filter((change) => change.userId !== userId);
+    this.#put("memberChanges", [...others, { userId, changedAt: Date.now() }]);
+    this.#sendAssignment();
+  }
+
+  #memberChanges = () =>
+    (this.#get("memberChanges") ?? []).filter(
+      ({ changedAt }) => Date.now() - changedAt < MEMBER_CHANGE_LASTS_MS,
+    );
+
+  // The household was deleted. The server keeps its records, and can be paired again.
+  async release(householdId: string) {
+    const reservations = this.#get("reservations")?.filter(({ id }) => id !== householdId);
+    if (reservations) this.#put("reservations", reservations);
+    if (this.#get("household")?.id !== householdId) return;
+    // Also without a saved tunnel, because one may be half made.
+    this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
+    await this.ctx.storage.setAlarm(Date.now());
+    for (const key of ["household", "tunnel", "memberChanges"] satisfies (keyof Saved)[]) {
+      this.ctx.storage.kv.delete(key);
+    }
+    this.#sendAssignment();
+  }
+
   // A connection can outlive a deploy that changes the keys, and the server would refuse tokens signed with a new one.
   #sendNewTokenKeys() {
     const current = this.#tokenKeys();
@@ -242,6 +324,7 @@ export class HomeServer extends DurableObject<Env> {
       isPaired: !!this.#get("household"),
       computerName: this.#get("computerName") ?? "",
       version: this.#get("version") ?? "",
+      channelKey: this.#get("channelKey") ?? new Uint8Array(),
       lastSeenAt: socket ? this.#lastHeard(socket) : (this.#get("lastSeenAt") ?? 0),
       address: this.#get("address") ?? "",
     };
@@ -295,11 +378,13 @@ export function readServerId(id: string): Uint8Array<ArrayBuffer> | null {
 
 async function isProof(origin: string, serverId: string, nonce: Uint8Array, proof: Proof) {
   const publicKey = readServerId(serverId);
-  if (!publicKey) return false;
+  if (!publicKey || ![0, 32].includes(proof.channelKey.length)) return false;
   const text = new TextEncoder().encode(`moneymap-home-server\n${origin}\n`);
-  const signed = new Uint8Array(text.length + nonce.length);
-  signed.set(text);
-  signed.set(nonce, text.length);
+  const signed = await new Blob([
+    text,
+    new Uint8Array(nonce),
+    new Uint8Array(proof.channelKey),
+  ]).arrayBuffer();
   const key = await crypto.subtle.importKey("raw", publicKey, "Ed25519", false, ["verify"]);
   return crypto.subtle.verify("Ed25519", key, new Uint8Array(proof.signature), signed);
 }

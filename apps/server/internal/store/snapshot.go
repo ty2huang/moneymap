@@ -1,0 +1,130 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"time"
+
+	"github.com/pressly/goose/v3"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+)
+
+var (
+	ErrDamaged        = errors.New("the database is damaged or isn't MoneyMap's")
+	ErrNewerVersion   = errors.New("the database was made by a newer MoneyMap Server")
+	ErrOtherHousehold = errors.New("the records belong to another household")
+)
+
+// Snapshot writes a copy of the records as they are now to a new file. Saves wait until it's done.
+func (s *Store) Snapshot(ctx context.Context, path string) error {
+	_, err := s.sql.ExecContext(ctx, "VACUUM INTO ?", path)
+	return err
+}
+
+type Description struct {
+	TimeZone *time.Location
+	// IsUntouched is whether nobody has ever saved anything.
+	IsUntouched bool
+}
+
+func (s *Store) Describe(ctx context.Context) (Description, error) {
+	row, err := db.New(s.sql).GetHousehold(ctx)
+	if err != nil {
+		return Description{}, err
+	}
+	zone, err := time.LoadLocation(row.TimeZone)
+	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0}, err
+}
+
+type Contents struct {
+	LastChange             time.Time // zero if nothing was ever changed
+	Accounts, Transactions int64
+}
+
+// PrepareRestored checks a snapshot, updates it to this version, and makes apps load everything again once it's used.
+func PrepareRestored(ctx context.Context, path string, household Household) (contents Contents, err error) {
+	if err := checkSnapshot(ctx, path, household.ID); err != nil {
+		return Contents{}, err
+	}
+	s, err := Open(ctx, path, household)
+	if err != nil {
+		return Contents{}, err
+	}
+	defer func() { err = errors.Join(err, s.Close()) }()
+	q := db.New(s.sql)
+	if err := q.SetEpoch(ctx, newID()); err != nil {
+		return Contents{}, err
+	}
+	row, err := q.DescribeRecords(ctx)
+	if err != nil {
+		return Contents{}, err
+	}
+	contents = Contents{Accounts: row.Accounts, Transactions: row.Transactions}
+	if row.LastChangeAt != "" {
+		contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt)
+	}
+	return contents, err
+}
+
+// checkSnapshot can't use Open, which would make tables in a file that has none of MoneyMap's.
+func checkSnapshot(ctx context.Context, path, householdID string) (err error) {
+	if _, err := os.Stat(path); err != nil {
+		return err
+	}
+	conn, err := connect(path)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+
+	ask := func(query string, into any) error {
+		if err := conn.QueryRowContext(ctx, query).Scan(into); err != nil {
+			return fmt.Errorf("%w: %w", ErrDamaged, err)
+		}
+		return nil
+	}
+	var result, id string
+	if err := ask("PRAGMA integrity_check(1)", &result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return fmt.Errorf("%w: %s", ErrDamaged, result)
+	}
+	var version int64
+	if err := ask("SELECT max(version_id) FROM goose_db_version", &version); err != nil {
+		return err
+	}
+	// Before reading any other table, because a newer version may have changed them.
+	if newest, err := newestMigration(); err != nil {
+		return err
+	} else if version > newest {
+		return ErrNewerVersion
+	}
+	if err := ask("SELECT household_id FROM household WHERE only_row = 1", &id); err != nil {
+		return err
+	}
+	if id != householdID {
+		return ErrOtherHousehold
+	}
+	return nil
+}
+
+func newestMigration() (int64, error) {
+	names, err := fs.Glob(migrations, "migrations/*.sql")
+	if err != nil {
+		return 0, err
+	}
+	var newest int64
+	for _, name := range names {
+		version, err := goose.NumericComponent(name)
+		if err != nil {
+			return 0, err
+		}
+		newest = max(newest, version)
+	}
+	return newest, nil
+}

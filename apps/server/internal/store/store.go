@@ -48,6 +48,18 @@ func Open(ctx context.Context, path string, household Household) (*Store, error)
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, err
 	}
+	conn, err := connect(path)
+	if err != nil {
+		return nil, err
+	}
+	s := &Store{sql: conn, household: household.ID, now: time.Now}
+	if err := s.prepare(ctx, household); err != nil {
+		return nil, errors.Join(err, conn.Close())
+	}
+	return s, nil
+}
+
+func connect(path string) (*sql.DB, error) {
 	pragmas := url.Values{
 		"_pragma": {"busy_timeout(5000)", "journal_mode(WAL)", "synchronous(FULL)", "foreign_keys(ON)"},
 		"_txlock": {"immediate"},
@@ -58,12 +70,7 @@ func Open(ctx context.Context, path string, household Household) (*Store, error)
 	}
 	// With one connection, reads and saves take turns instead of failing when the database is busy.
 	conn.SetMaxOpenConns(1)
-
-	s := &Store{sql: conn, household: household.ID, now: time.Now}
-	if err := s.prepare(ctx, household); err != nil {
-		return nil, errors.Join(err, conn.Close())
-	}
-	return s, nil
+	return conn, nil
 }
 
 func (s *Store) Close() error { return s.sql.Close() }

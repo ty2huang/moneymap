@@ -2,6 +2,12 @@
   "name": "@moneymap/web",
   "private": true,
   "type": "module",
+  "exports": {
+    "./backups/ScheduleSetting": "./src/backups/ScheduleSetting.tsx",
+    "./backups/times": "./src/backups/times.ts",
+    "./styles/*": "./src/styles/*",
+    "./ui/*": "./src/ui/*.tsx"
+  },
   "scripts": {
     "dev": "vite --mode home",
     "dev:cloud": "vite --mode cloud",
@@ -16,6 +22,9 @@
     "@connectrpc/connect": "^2.4.2",
     "@connectrpc/connect-web": "^2.4.2",
     "@moneymap/contract": "workspace:*",
+    "@noble/ciphers": "^2.5.0",
+    "@noble/curves": "^2.5.1",
+    "@noble/hashes": "^2.5.1",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-virtual": "^3.15.4",

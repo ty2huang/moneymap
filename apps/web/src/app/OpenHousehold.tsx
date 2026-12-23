@@ -1,16 +1,17 @@
 import {
-  createRootRouteWithContext,
+  createRootRoute,
   createRoute,
   createRouter,
   Navigate,
   RouterProvider,
 } from "@tanstack/react-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { AssetsPage } from "../assets/AssetsPage";
+import { HomeServerPage } from "../backups/HomeServerPage";
 import { CategoriesPage } from "../categories/CategoriesPage";
 import { ContributionLimitsPage } from "../contributions/ContributionLimitsPage";
-import { type Access, HouseholdClient, type Refusal } from "../data/client";
+import { type GetAccess, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
 import { HoldingsPage } from "../holdings/HoldingsPage";
 import { InvestmentsPage } from "../investments/InvestmentsPage";
@@ -26,12 +27,23 @@ import { Shell, type UserMenu } from "./Shell";
 
 const APP_VERSION = "0.1.0";
 
-interface RouterContext {
-  userMenu: UserMenu;
+// About the household itself, which only exists with a cloud.
+export interface HouseholdPage {
+  content: ReactNode;
+  // Things on it that wait for this person.
+  waiting: number;
 }
-const root = createRootRouteWithContext<RouterContext>()({
+
+// Not the router's own context, because pages only see changes to that after the next navigation.
+const FrameContext = createContext<{
+  userMenu: UserMenu;
+  householdPage?: HouseholdPage | undefined;
+}>({ userMenu: { label: "", entries: [] } });
+
+const root = createRootRoute({
   component: function Root() {
-    return <Shell userMenu={root.useRouteContext().userMenu} />;
+    const { userMenu, householdPage } = use(FrameContext);
+    return <Shell userMenu={userMenu} waitingInHousehold={householdPage?.waiting ?? null} />;
   },
   notFoundComponent: () => <Navigate to="/" replace />,
 });
@@ -111,6 +123,18 @@ const categories = createRoute({
   path: "/categories",
   component: CategoriesPage,
 });
+const household = createRoute({
+  getParentRoute: () => root,
+  path: "/household",
+  component: function Household() {
+    return use(FrameContext).householdPage?.content ?? <Navigate to="/" />;
+  },
+});
+const homeServer = createRoute({
+  getParentRoute: () => root,
+  path: "/home-server",
+  component: HomeServerPage,
+});
 const router = createRouter({
   routeTree: root.addChildren([
     overview,
@@ -124,9 +148,10 @@ const router = createRouter({
     incomeExpenses,
     netWorth,
     categories,
+    household,
     preferences,
+    homeServer,
   ]),
-  context: { userMenu: { label: "", entries: [] } },
 });
 
 declare module "@tanstack/react-router" {
@@ -135,18 +160,26 @@ declare module "@tanstack/react-router" {
   }
 }
 
+// Leaves whatever was open, such as another household's account.
+export const showFirstPage = () => router.history.replace("/");
+
 interface Props {
   me: Member;
   people: Member[];
-  getAccess: () => Access | Promise<Access>;
+  getAccess: GetAccess;
   renewEveryMs?: number;
   // Shown while the household can't be, because the user menu isn't there either.
   footer?: ReactNode;
+  // The page for when the records are on another computer than this browser knows. Not needed in local mode.
+  onServerChanged?: (retry: () => void) => ReactNode;
+  householdPage?: HouseholdPage;
   userMenu: (client: HouseholdClient) => UserMenu;
 }
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
-export function OpenHousehold({ me, people, getAccess, renewEveryMs, footer, userMenu }: Props) {
+export function OpenHousehold(props: Props) {
+  const { me, people, getAccess, renewEveryMs, footer, onServerChanged, householdPage, userMenu } =
+    props;
   const [client] = useState(
     () =>
       new HouseholdClient({
@@ -155,23 +188,33 @@ export function OpenHousehold({ me, people, getAccess, renewEveryMs, footer, use
         ...(renewEveryMs && { renewEveryMs }),
       }),
   );
-  const household = useMemo(() => ({ client, me, people }), [client, me, people]);
+  const opened = useMemo(() => ({ client, me, people }), [client, me, people]);
   return (
-    <HouseholdContext value={household}>
-      <Opened footer={footer}>
-        <RouterProvider router={router} context={{ userMenu: userMenu(client) }} />
+    <HouseholdContext value={opened}>
+      <Opened footer={footer} onServerChanged={onServerChanged}>
+        <FrameContext value={{ userMenu: userMenu(client), householdPage }}>
+          <RouterProvider router={router} />
+        </FrameContext>
       </Opened>
     </HouseholdContext>
   );
 }
 
-function Opened({ footer, children }: { footer: ReactNode; children: ReactNode }) {
+interface OpenedProps {
+  footer: ReactNode;
+  onServerChanged: Props["onServerChanged"];
+  children: ReactNode;
+}
+
+function Opened({ footer, onServerChanged, children }: OpenedProps) {
   const { client } = useHousehold();
   const isLoaded = useHouseholdState((s) => s.loaded);
   const refusal = useHouseholdState((s) => s.refusal);
   const isLate = useHouseholdState((s) => s.outage === "long");
+  const retry = () => client.retry();
+  if (refusal === "server-changed" && onServerChanged) return onServerChanged(retry);
   if (refusal) {
-    return <Refused refusal={refusal} onRetry={() => client.retry()} footer={footer} />;
+    return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
   }
   return isLoaded ? children : <Finding isLate={isLate} footer={footer} />;
 }
@@ -212,6 +255,7 @@ const REFUSALS: Record<Refusal, [title: string, text: string]> = {
   "bad-token": ["Your home server didn’t recognize you", "Reload the page to sign in again."],
   "signed-out": ["You’re signed out", "Reload the page to sign in again."],
   "server-too-old": ["Your home server needs an update", "Update MoneyMap Server, then try again."],
+  "server-changed": ["Your records are on another computer", "Reload the page to connect to it."],
   "app-too-old": ["There’s a newer MoneyMap", "Reload the page to get it."],
 };
 

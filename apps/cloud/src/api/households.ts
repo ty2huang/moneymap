@@ -1,13 +1,14 @@
 import { exports } from "cloudflare:workers";
-import { timestampFromDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type HandlerContext, type ServiceImpl } from "@connectrpc/connect";
-import { type HouseholdService, ServerState } from "@moneymap/contract/cloud";
-import { and, asc, eq, isNull } from "drizzle-orm";
-import type { Database } from "../db";
-import { households, members, users } from "../db/schema";
+import { type HouseholdService, Role, ServerState } from "@moneymap/contract/cloud";
+import { eq } from "drizzle-orm";
+import { households, members } from "../db/schema";
 import { readPairingCode } from "../pairingCode";
 import { callerKey, databaseKey, envKey } from "./context";
-import { type MemberRole, ROLES } from "./roles";
+import { listJoinRequests, listMembers, memberService } from "./members";
+import { atOneMoment, changeAsOwner, membership } from "./membership";
+import { type MemberRole, ROLES, readRole } from "./roles";
 
 const MAX_NAME = 80;
 
@@ -15,7 +16,8 @@ type HouseholdRow = typeof households.$inferSelect;
 
 export async function householdMessage(household: HouseholdRow, role: MemberRole) {
   const { id, name, currency, serverId, serverLabel } = household;
-  const { isOnline, lastSeenAt, version } = await exports.HomeServer.getByName(serverId).info();
+  const { isOnline, lastSeenAt, version, channelKey } =
+    await exports.HomeServer.getByName(serverId).info();
   return {
     id,
     name,
@@ -27,28 +29,9 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
       state: isOnline ? ServerState.ONLINE : ServerState.OFFLINE,
       lastSeenAt: timestampFromMs(lastSeenAt),
       version,
+      channelKey,
     },
   };
-}
-
-export async function membership(db: Database, userId: string, householdId: string) {
-  // Anything else would make the database fail instead of finding nothing.
-  const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(householdId);
-  const [found] = isId
-    ? await db
-        .select({ household: households, role: members.role })
-        .from(members)
-        .innerJoin(households, eq(households.id, members.householdId))
-        .where(
-          and(
-            eq(members.householdId, householdId),
-            eq(members.userId, userId),
-            isNull(members.leftAt),
-          ),
-        )
-    : [];
-  if (!found) throw new ConnectError("no such household", Code.NotFound);
-  return found;
 }
 
 const wrongCode = () => new ConnectError("no computer shows this pairing code", Code.NotFound);
@@ -87,6 +70,8 @@ function readTimeZone(timeZone: string): string {
 }
 
 export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
+  ...memberService,
+
   async checkPairingCode({ code }, context) {
     const serverId = await (await pairingCode(context, code)).serverId();
     if (!serverId) throw wrongCode();
@@ -128,21 +113,66 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
 
   async getHousehold({ householdId }, { values }) {
     const db = values.get(databaseKey)();
-    const { household, role } = await membership(db, values.get(callerKey)().id, householdId);
-    const everyone = await db
-      .select({ user: users, member: members })
-      .from(members)
-      .innerJoin(users, eq(users.id, members.userId))
-      .where(eq(members.householdId, householdId))
-      .orderBy(asc(members.joinedAt));
+    const callerId = values.get(callerKey)().id;
+    const { household, role, people, requests } = await atOneMoment(db, async (tx) => {
+      const { household, role } = await membership(tx, callerId, householdId);
+      const people = await listMembers(tx, householdId);
+      const requests = role === "owner" ? await listJoinRequests(tx, householdId) : [];
+      return { household, role, people, requests };
+    });
     return {
       household: await householdMessage(household, role),
-      members: everyone.map(({ user: { id, name, email }, member }) => ({
-        user: { id, name, email },
-        role: ROLES[member.role],
-        joinedAt: timestampFromDate(member.joinedAt),
-        ...(member.leftAt && { leftAt: timestampFromDate(member.leftAt) }),
-      })),
+      members: people,
+      ...(role === "owner" && {
+        joinRequests: requests,
+        inviteCode: household.inviteCode ?? "",
+        suggestedRole: ROLES[household.suggestedRole],
+      }),
     };
+  },
+
+  async updateHousehold({ householdId, name, suggestedRole, serverLabel }, { values }) {
+    if (suggestedRole === Role.OWNER) {
+      throw new ConnectError("the suggested role can't be owner", Code.InvalidArgument);
+    }
+    const changes = {
+      ...(name !== undefined && { name: readText(name, "the name") }),
+      ...(suggestedRole !== undefined && { suggestedRole: readRole(suggestedRole) }),
+      ...(serverLabel !== undefined && {
+        serverLabel: readText(serverLabel, "the computer's name"),
+      }),
+    };
+    if (!Object.keys(changes).length) {
+      throw new ConnectError("nothing to change", Code.InvalidArgument);
+    }
+    const db = values.get(databaseKey)();
+    const household = await changeAsOwner(
+      db,
+      values.get(callerKey)().id,
+      householdId,
+      async (tx) => {
+        const [changed] = await tx
+          .update(households)
+          .set(changes)
+          .where(eq(households.id, householdId))
+          .returning();
+        if (!changed) throw new Error("the changed household wasn't returned");
+        return changed;
+      },
+    );
+    return { household: await householdMessage(household, "owner") };
+  },
+
+  async deleteHousehold({ householdId, confirmName }, { values }) {
+    const db = values.get(databaseKey)();
+    await changeAsOwner(db, values.get(callerKey)().id, householdId, async (tx, household) => {
+      if (confirmName.trim() !== household.name) {
+        throw new ConnectError("that isn't the household's name", Code.InvalidArgument);
+      }
+      await tx.delete(households).where(eq(households.id, householdId));
+      // Last, so that if it fails, the owner still sees the household and can try again.
+      await exports.HomeServer.getByName(household.serverId).release(householdId);
+    });
+    return {};
   },
 };

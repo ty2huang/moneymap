@@ -14,10 +14,14 @@ type Access struct {
 	Member member.Member
 	// Ends is when the app is disconnected, unless it renews its token first. The zero time means never.
 	Ends time.Time
+	// RoleAt is when the member had this role, by the clock of whoever issued the token.
+	RoleAt time.Time
 }
 
 type SignIn interface {
 	Check(token string) (Access, error)
+	// StillAllows is false once an access that Check gave no longer counts, although it hasn't ended yet.
+	StillAllows(Access) bool
 }
 
 type LocalMember struct {
@@ -31,6 +35,8 @@ type LocalSignIn struct {
 	HouseholdID string
 	Members     []LocalMember
 }
+
+func (l LocalSignIn) StillAllows(Access) bool { return true }
 
 func (l LocalSignIn) Check(token string) (Access, error) {
 	id, ok := strings.CutPrefix(token, "local:")

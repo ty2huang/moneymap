@@ -1,6 +1,6 @@
 # MoneyMap's cloud
 
-A Cloudflare Worker that serves the web app, signs people in with Google, and pairs households with their home computers. It never sees financial records: apps get those from MoneyMap Server directly.
+A Cloudflare Worker that serves the web app, signs people in with Google, and pairs households with their home computers. It never sees financial records: apps get those from MoneyMap Server directly, [encrypted](../../docs/encryption.md).
 
 ## Run it
 
@@ -60,4 +60,4 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |
 | `src/db`             | The tables. After changing them, run `pnpm generate` and commit `migrations` |
 
-Not built yet: invites, changing roles, moving to another computer, and renaming or deleting a household.
+Not built yet: moving to another computer, and a list of what happened in a household.

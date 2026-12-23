@@ -13,11 +13,11 @@ import (
 var errFolderNotOurs = errors.New("another account on this computer made this folder, so what's in it can't be trusted; " +
 	"move it somewhere else and install again")
 
-// prepareDataForService needs the service to be installed, because Windows only knows its account then.
+// prepareDataForService needs the service to be installed.
 func prepareDataForService(dir string) error {
-	sid, _, _, err := windows.LookupSID("", account)
+	sid, err := ServiceAccount()
 	if err != nil {
-		return fmt.Errorf("finding the account %s: %w", account, err)
+		return err
 	}
 	return prepareData(dir, sid)
 }

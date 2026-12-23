@@ -1,0 +1,15 @@
+{
+  "serverPrivateKey": "4a3acbfdb163dec651dfa3194dece676d437029c62a408b4c5ea9114246e4893",
+  "serverPublicKey": "31e0303fd6418d2f8c0e78b91f22e8caed0fbe48656dcf4767e4834f701b8f62",
+  "securityCode": "MKD6-9WHX-5AGC-U3V9-RH44",
+  "appEphemeralKey": "893e28b9dc6ca8d611ab664754b8ceb7bac5117349a4439a6b0569da977c464a",
+  "serverEphemeralKey": "bbdb4cdbd309f1a1f2e1456967fe288cadd6f712d65dc7b7793d5e63da6b375b",
+  "appHandshake": "ca35def5ae56cec33dc2036731ab14896bc4c75dbb07a61f879f8e3afa4c79446997158d09eefe720c96d74d84ad82cd",
+  "serverHandshake": "95ebc60d2b1fa672c1f46a8aa265ef51bfe38e7ccb39ec5be34069f144808843bf23c6b97b669eb7cd513e471a58be1f",
+  "sent": "a message from the app",
+  "sentSealed": "8123afb8bf2f910459914ded472afecd8bb1b002f002eb5e101568cdffaa10a5e7b74032a5c670",
+  "answer": "an answer from the server",
+  "answerSealed": "354567fc52568d4e259234b518852e593a1904e796c84a5780e9393cc8c509826d3b381e2e2b48f9b49c",
+  "bigSentZeros": 200000,
+  "bigSentSealedSha256": "ed42d547e869d3c63df91a9068f440ada4056da7a866d0af43a369acd6aa49a1"
+}
