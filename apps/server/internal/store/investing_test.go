@@ -3,6 +3,7 @@ package store
 import (
 	"slices"
 	"testing"
+	"time"
 
 	"google.golang.org/protobuf/proto"
 
@@ -506,13 +507,67 @@ func TestTFSARoom(t *testing.T) {
 	f.move("2026-02-01", f.cad, account, 14_500_00, -1)
 	f.move("2026-03-01", account, f.cad, 200_00, -1)
 	got := f.room(plan)
-	if got.GetFrom() != "2026-01-01" || got.GetStartCents() != 14_000_00 || got.GetLeftCents() != -500_00 ||
+	if got.GetFrom() != "2026-01-01" || got.GetStartCents() != 14_000_00 || got.GetLeftCents() != -300_00 ||
 		len(got.GetContributions()) != 1 || len(got.GetWithdrawals()) != 1 {
 		t.Errorf("got %v", got)
 	}
 	want := &homev1.NextRoom{On: "2027-01-01", AmountCents: 7_200_00, NewLimitCents: 7_500_00}
 	if !proto.Equal(got.GetNext(), want) {
 		t.Errorf("got %v, want %v", got.GetNext(), want)
+	}
+}
+
+// The CRA's own examples: https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/tax-payable-on-tfsas/examples-qualifying-portion-a-withdrawal.html
+func TestAWithdrawalTakesOffATFSAExcess(t *testing.T) {
+	const newLimit = 7_500_00
+	for name, c := range map[string]struct {
+		// Dollars. Withdrawals are below zero.
+		moves           []int64
+		left, comesBack int64
+	}{
+		"before and after an excess": {[]int64{3_000, 4_000, -2_000, 2_000, -1_500}, -500, 2_000},
+		"more than the excess":       {[]int64{9_000, -3_700}, 0, 1_700},
+		"and then more is added":     {[]int64{9_000, -3_700, 1_000}, -1_000, 1_700},
+		"less than the excess":       {[]int64{9_000, -1_400}, -600, 0},
+		"and then even more":         {[]int64{9_000, -1_400, 1_000}, -1_600, 0},
+	} {
+		for when, daysApart := range map[string]int{"on different days": 1, "on one day": 0} {
+			t.Run(name+" "+when, func(t *testing.T) {
+				f := setUpOn(t, "2026-12-22")
+				account := f.open(tfsa, cadCurrency, "2026-01-01", 0, "u_1")
+				const plan = homev1.Plan_PLAN_TFSA
+				f.save(roomChange(create, newID(), &homev1.RoomEntry{Plan: plan, UserId: "u_1", AsOf: "2026-01-01", AmountCents: 7_000_00}))
+				for i, dollars := range c.moves {
+					on := dateOf("2026-03-01").AddDate(0, 0, i*daysApart).Format(time.DateOnly)
+					if dollars > 0 {
+						f.move(on, f.cad, account, dollars*100, -1)
+					} else {
+						f.move(on, account, f.cad, -dollars*100, -1)
+					}
+				}
+				got := f.room(plan)
+				if got.GetLeftCents() != c.left*100 {
+					t.Errorf("left: got %d", got.GetLeftCents())
+				}
+				if next := got.GetNext().GetAmountCents(); next != (c.left+c.comesBack)*100+newLimit {
+					t.Errorf("next year: got %d", next)
+				}
+			})
+		}
+	}
+}
+
+func TestATFSAExcessCarriesIntoTheNextYear(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(tfsa, cadCurrency, "2025-01-01", 0, "u_1")
+	const plan = homev1.Plan_PLAN_TFSA
+	f.save(roomChange(create, newID(), &homev1.RoomEntry{Plan: plan, UserId: "u_1", AsOf: "2025-01-01", AmountCents: 1_000_00}))
+	f.move("2025-06-01", f.cad, account, 10_000_00, -1)
+	f.move("2025-07-01", account, f.cad, 500_00, -1)
+	f.move("2026-02-01", account, f.cad, 2_000_00, -1)
+	got := f.room(plan)
+	if got.GetStartCents() != -1_500_00 || got.GetLeftCents() != 0 || got.GetNext().GetAmountCents() != 8_000_00 {
+		t.Errorf("got %v", got)
 	}
 }
 

@@ -55,7 +55,13 @@ func (l *ledger) planOf(accountID *string) planOf {
 	return planOf{account.Type, *account.OwnerUserID}
 }
 
-type roomFlows struct{ in, out []*homev1.RoomFlow }
+type roomFlow struct {
+	*homev1.RoomFlow
+	isWithdrawal bool
+}
+
+// Oldest first, and in the order they were added within a day.
+type roomFlows []roomFlow
 
 // Transfers between two accounts of one person's plan don't count, and neither do those from someone's FHSA to their RRSP.
 func (l *ledger) roomFlows(leftOut map[string]bool) map[planOf]roomFlows {
@@ -81,23 +87,19 @@ func (l *ledger) roomFlows(leftOut map[string]bool) map[planOf]roomFlows {
 				continue
 			}
 			if cents, ok := cad(received, l.accountByID[*t.ToAccountID].Currency, t.ReceivedOn); ok {
-				list := flows[to]
-				list.in = append(list.in, &homev1.RoomFlow{TransferId: t.ID, On: t.ReceivedOn, AmountCents: cents})
-				flows[to] = list
+				flow := &homev1.RoomFlow{TransferId: t.ID, On: t.ReceivedOn, AmountCents: cents}
+				flows[to] = append(flows[to], roomFlow{flow, false})
 			}
 		}
 		if from.plan != "" && t.SentCents != nil && t.SentOn <= l.today {
 			if cents, ok := cad(*t.SentCents, l.accountByID[*t.FromAccountID].Currency, t.SentOn); ok {
-				list := flows[from]
-				list.out = append(list.out, &homev1.RoomFlow{TransferId: t.ID, On: t.SentOn, AmountCents: cents})
-				flows[from] = list
+				flow := &homev1.RoomFlow{TransferId: t.ID, On: t.SentOn, AmountCents: cents}
+				flows[from] = append(flows[from], roomFlow{flow, true})
 			}
 		}
 	}
 	for _, list := range flows {
-		for _, some := range [][]*homev1.RoomFlow{list.in, list.out} {
-			slices.SortStableFunc(some, func(a, b *homev1.RoomFlow) int { return strings.Compare(a.On, b.On) })
-		}
+		slices.SortStableFunc(list, func(a, b roomFlow) int { return strings.Compare(a.On, b.On) })
 	}
 	return flows
 }
@@ -165,23 +167,29 @@ func (c roomCount) fill(person *homev1.ContributionRoom, plan string, flows room
 	var next *homev1.NextRoom
 	enteredIn := dateOf(c.from).Year()
 	for year := enteredIn; ; year++ {
-		contributed := during(flows.in, c.from, endOf(year))
+		until := endOf(year)
 		if plan == "rrsp" {
-			contributed = during(flows.in, c.from, today)
+			until = today
 		}
+		counted := flows.during(c.from, until)
+		contributed := counted.contributions()
 		left := c.startCents - sum(contributed)
 		lifetime := c.lifetimeCents - sum(contributed)
-		withdrawn := during(flows.out, startOf(year), endOf(year))
 		switch plan {
 		case "tfsa":
-			next = nextTFSA(year+1, left, sum(withdrawn))
+			var comesBack int64
+			left, comesBack = afterTFSA(c.startCents, counted)
+			// The room that was entered can't say if a withdrawal before it took off an excess, so all of it comes back.
+			allYear := flows.during(startOf(year), endOf(year))
+			earlier := sum(allYear.withdrawals()) - sum(counted.withdrawals())
+			next = nextTFSA(year+1, left, comesBack+earlier)
 		case "fhsa":
 			next = nextFHSA(year+1, left, lifetime)
 		}
 		if year == thisYear || plan == "rrsp" {
 			person.From, person.StartCents, person.LeftCents, person.Next = c.from, c.startCents, left, next
 			person.Contributions = contributed
-			person.Withdrawals = during(flows.out, startOf(thisYear), today)
+			person.Withdrawals = flows.during(startOf(thisYear), today).withdrawals()
 			if plan == "fhsa" {
 				person.LifetimeLeftCents = &lifetime
 			}
@@ -202,10 +210,27 @@ func (c roomCount) fill(person *homev1.ContributionRoom, plan string, flows room
 	}
 }
 
-func nextTFSA(year int, leftCents, withdrawnCents int64) *homev1.NextRoom {
+// afterTFSA is the room left, and how much of what was withdrawn comes back on January 1. A withdrawal first takes off
+// the excess there is that day, and only the rest comes back:
+// https://www.canada.ca/en/revenue-agency/services/tax/individuals/topics/tax-free-savings-account/tax-payable-on-tfsas/examples-qualifying-portion-a-withdrawal.html
+func afterTFSA(startCents int64, flows roomFlows) (leftCents, comesBackCents int64) {
+	leftCents = startCents
+	for _, flow := range flows {
+		if !flow.isWithdrawal {
+			leftCents -= flow.AmountCents
+			continue
+		}
+		excess := min(max(0, -leftCents), flow.AmountCents)
+		leftCents += excess
+		comesBackCents += flow.AmountCents - excess
+	}
+	return leftCents, comesBackCents
+}
+
+func nextTFSA(year int, leftCents, comesBackCents int64) *homev1.NextRoom {
 	limit := tfsaLimitCents(year)
 	return &homev1.NextRoom{
-		On: startOf(year), AmountCents: leftCents + withdrawnCents + limit, NewLimitCents: limit,
+		On: startOf(year), AmountCents: leftCents + comesBackCents + limit, NewLimitCents: limit,
 		IsLimitEstimated: year > lastKnownTFSAYear,
 	}
 }
@@ -218,11 +243,24 @@ func nextFHSA(year int, leftCents, lifetimeCents int64) *homev1.NextRoom {
 	}
 }
 
-func during(flows []*homev1.RoomFlow, from, to string) []*homev1.RoomFlow {
-	var some []*homev1.RoomFlow
-	for _, flow := range flows {
+func (f roomFlows) during(from, to string) roomFlows {
+	var some roomFlows
+	for _, flow := range f {
 		if from <= flow.On && flow.On <= to {
 			some = append(some, flow)
+		}
+	}
+	return some
+}
+
+func (f roomFlows) contributions() []*homev1.RoomFlow { return f.only(false) }
+func (f roomFlows) withdrawals() []*homev1.RoomFlow   { return f.only(true) }
+
+func (f roomFlows) only(withdrawals bool) []*homev1.RoomFlow {
+	var some []*homev1.RoomFlow
+	for _, flow := range f {
+		if flow.isWithdrawal == withdrawals {
+			some = append(some, flow.RoomFlow)
 		}
 	}
 	return some
