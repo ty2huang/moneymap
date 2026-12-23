@@ -66,6 +66,9 @@ func command(args []string) error {
 		return background.Install(defaultAddr)
 	case "uninstall":
 		return background.Uninstall()
+	case "version":
+		fmt.Println(httpapi.Version)
+		return nil
 	}
 	c, err := parse(args)
 	if err != nil {
@@ -79,8 +82,9 @@ func parse(args []string) (config, error) {
 	flags := flag.NewFlagSet("moneymap-server", flag.ExitOnError)
 	flags.Usage = func() {
 		fmt.Fprint(flags.Output(), `moneymap-server [options]   runs the server until you close it
-moneymap-server install     runs it in the background, starting with the computer (Windows only)
+moneymap-server install     runs it in the background, starting with the computer
 moneymap-server uninstall   stops that, and keeps the records
+moneymap-server version     prints which version this is
 
 Options:
 `)

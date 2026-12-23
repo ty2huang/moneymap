@@ -1,0 +1,132 @@
+name: Release
+
+# Pull requests build and test everything that a release has, but only a run on main publishes it.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: New version, such as 1.2.3
+        required: true
+  pull_request:
+    paths:
+      - .github/workflows/release.yml
+      - installers/**
+      - apps/server/**
+      - packages/contract/gen/go/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  VERSION: ${{ inputs.version || '0.0.2' }}
+  # What the tests update from.
+  OLD_VERSION: 0.0.1
+
+jobs:
+  build:
+    name: Build
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check the version and branch
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          [[ $VERSION =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION isn't a version like 1.2.3"; exit 1; }
+          [[ $GITHUB_REF == refs/heads/main ]] || { echo "::error::Releases are only made from main"; exit 1; }
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - run: shellcheck installers/*.sh installers/test/*.sh
+      - run: installers/build.sh "$OLD_VERSION" https://moneymap.example old
+      - run: installers/build.sh "$VERSION" https://moneymap.example new
+      - uses: actions/upload-artifact@v7
+        with:
+          name: old
+          path: old
+          retention-days: 3
+      - uses: actions/upload-artifact@v7
+        with:
+          name: new
+          path: new
+          retention-days: 3
+
+  linux:
+    name: Test on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-22.04, ubuntu-latest, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+      - run: installers/test/linux.sh old "$OLD_VERSION" new "$VERSION"
+
+  windows:
+    name: Test on ${{ matrix.os }}
+    needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        # The second is Windows 11, and also checks that ARM computers can run it.
+        os: [windows-latest, windows-11-arm]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v8
+      - run: installers/test/windows.ps1 -Old old -OldVersion $env:OLD_VERSION -New new -NewVersion $env:VERSION
+        shell: pwsh
+
+  # Builds again, with the real address, so that the tests' servers don't connect to the real cloud.
+  publish:
+    name: Publish
+    needs: [linux, windows]
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: production
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+      # No cache, because runs of pull requests can write to it.
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache: false
+      - name: Find the cloud's address
+        id: live
+        run: node apps/cloud/scripts/findAddress.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: installers/build.sh "$VERSION" "$CLOUD" release
+        env:
+          CLOUD: ${{ steps.live.outputs.address }}
+      - uses: actions/attest@v4
+        with:
+          subject-checksums: release/SHA256SUMS
+      - run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap Server $VERSION" --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}
