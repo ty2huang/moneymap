@@ -85,6 +85,8 @@ asking=$!
 wait_for_phase installing
 "${updater[@]}" kill --signal=KILL moneymap-server-updater
 kill "$asking" 2>/dev/null || true
+# systemd ignores a start until it has noticed that the updater is gone.
+while "${updater[@]}" is-active --quiet moneymap-server-updater; do sleep 0.1; done
 # The way it starts with the computer.
 "${updater[@]}" start moneymap-server-updater
 wait_for_phase updated
