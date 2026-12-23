@@ -24,8 +24,12 @@ go run ./cmd/moneymap-server -local -sample
 Without `-sample`, a new household starts with the built-in categories and nothing else, so that you can set up your own accounts. Give it its own folder if `data` already has the made-up records. Git ignores everything in `data`:
 
 ```
-go run ./cmd/moneymap-server -local -data data/own
+pnpm build
+cd apps/server
+go run ./cmd/moneymap-server -local -data data/own -addr 127.0.0.1:47822 -web ../web/dist
 ```
+
+Then open http://localhost:47822.
 
 To try it with two devices on your network:
 
