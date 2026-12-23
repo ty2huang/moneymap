@@ -85,7 +85,7 @@ export function AssetCard(props: Props) {
           <dt>{soldOn ? "Gain or loss" : "Change since purchase"}</dt>
           <dd>
             <Delta
-              cents={now !== null && purchasePrice ? now - purchasePrice : null}
+              cents={now !== null && purchasePrice !== null ? now - purchasePrice : null}
               of={purchasePrice}
               currency={home}
             />

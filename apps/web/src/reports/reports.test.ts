@@ -160,6 +160,26 @@ describe("income and expenses", () => {
     expect(expensesIn(make())?.drill?.filters.category).toBeUndefined();
   });
 
+  it("leaves out hidden subcategories, also from their category and what an amount opens", () => {
+    const expenses = expensesIn(make({ hiddenIds: ["dining"] }));
+    const food = expenses?.rows.find(({ id }) => id === "food");
+    expect(expenses && totalOf(expenses)).toBe(1250);
+    expect(food && totalOf(food)).toBe(1200);
+    expect(food?.drill?.filters).toMatchObject({
+      category: { keys: ["food"] },
+      subcategory: { keys: ["", "groceries"] },
+    });
+    expect(expenses?.drill?.filters.category).toBeUndefined();
+    expect(expenses?.drill?.filters.subcategory).toEqual({ keys: ["", "groceries"] });
+
+    const onlyBlanks = expensesIn(make({ hiddenIds: ["dining", "groceries"] }));
+    expect(onlyBlanks?.rows.map(({ id, rows }) => [id, rows.length])).toEqual([
+      ["expense:blank", 0],
+      ["food", 0],
+    ]);
+    expect(onlyBlanks && totalOf(onlyBlanks)).toBe(250);
+  });
+
   it("has what cash flow is about instead of interest", () => {
     expect(make({ mode: "cashflow" }).sections.map(({ id }) => id)).toEqual(["income", "expense"]);
   });

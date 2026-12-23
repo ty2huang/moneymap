@@ -42,9 +42,10 @@ export function HoldingsPage() {
   // A menu item can open a dialog just before its menu closes, and that dialog has to stay.
   const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
 
-  const positions = (holdings ?? []).map(
-    (h): Position => ({ ...h, currency: accounts.get(h.accountId)?.currency ?? home }),
-  );
+  const positions = (holdings ?? []).flatMap((h): Position[] => {
+    const account = accounts.get(h.accountId);
+    return account && !account.disabledOn ? [{ ...h, currency: account.currency }] : [];
+  });
   const holding = [...new Set(positions.map((h) => h.accountId))]
     .flatMap((id) => accounts.get(id) ?? [])
     .sort((a, b) => a.name.localeCompare(b.name));

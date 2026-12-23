@@ -175,9 +175,36 @@ export const sectionsOf = (
 
 const isBlank = (row: PivotRow) => row.id.endsWith(":blank");
 
+const keysIn = (rows: readonly PivotRow[], column: string) => ({
+  [column]: { keys: [...new Set(rows.flatMap((x) => x.drill?.filters[column]?.keys ?? []))] },
+});
+
+// What its amounts open leaves the hidden rows out too.
+function withoutHidden(row: PivotRow, hiddenIds: ReadonlySet<string>): PivotRow {
+  const { id, label, level, drill } = row;
+  const rows = row.rows
+    .filter((x) => !hiddenIds.has(x.id))
+    .map((x) => withoutHidden(x, hiddenIds))
+    .filter(({ cells }) => cells.size);
+  const isCut = rows.some((x) => !row.rows.includes(x));
+  if (rows.length === row.rows.length && !isCut) return row;
+  const filters: Filters = {
+    ...drill?.filters,
+    ...(level === "category" && keysIn(rows, "subcategory")),
+    ...(level === "section" && rows.length < row.rows.length && keysIn(rows, "category")),
+    ...(level === "section" &&
+      isCut &&
+      keysIn(
+        rows.flatMap((x) => x.rows),
+        "subcategory",
+      )),
+  };
+  return makeRow(id, label, level, rows, drill && { ...drill, filters });
+}
+
 interface Shown {
   months: Months;
-  // Categories left out.
+  // Categories and subcategories left out.
   hiddenIds: ReadonlySet<string>;
 }
 
@@ -191,21 +218,17 @@ export function makePivot(
     const rows = row.rows.map(within).filter(({ cells }) => cells.size);
     const [only] = rows;
     // A single row for what has no subcategory would only repeat the category.
-    const isLone = rows.length === 1 && only !== undefined && isBlank(only);
+    const isLone =
+      row.level === "category" && rows.length === 1 && only !== undefined && isBlank(only);
     return {
       ...row,
       rows: isLone ? [] : rows,
       cells: new Map([...row.cells].filter(([month]) => isIn.has(month))),
     };
   }
-  const shown = sections.flatMap((section): PivotRow[] => {
-    const rows = section.rows
-      .filter(({ id }) => !hiddenIds.has(id))
-      .map(within)
-      .filter(({ cells }) => cells.size);
-    if (!rows.length) return [];
-    return [makeRow(section.id, section.label, "section", rows, sectionDrill(section, rows))];
-  });
+  const shown = sections
+    .map((section) => within(withoutHidden(section, hiddenIds)))
+    .filter(({ cells }) => cells.size);
   const signed = shown.map(({ id, cells }) =>
     id === "income" ? cells : new Map([...cells].map(([month, amount]) => [month, -amount])),
   );
@@ -213,13 +236,6 @@ export function makePivot(
     sections: shown,
     net: { ...makeRow("net", netLabel, "section", []), cells: sumOf(signed) },
   };
-}
-
-// Only the categories shown, unless that's all of them.
-function sectionDrill({ rows: all, drill }: PivotRow, rows: readonly PivotRow[]): Drill | null {
-  if (!drill || rows.length === all.length) return drill;
-  const keys = rows.flatMap((row) => row.drill?.filters.category?.keys ?? []);
-  return { ...drill, filters: { ...drill.filters, category: { keys } } };
 }
 
 export interface PivotColumn {
