@@ -78,6 +78,7 @@ type BackupProps = Pick<Props, "computer" | "isOwner"> & { children: ReactNode }
 function FactsWithBackups({ computer, isOwner, children }: BackupProps) {
   const { data: status, isError } = useServerStatus();
   const isLive = useHouseholdState((s) => s.status === "live");
+  const isTooOld = useHouseholdState((s) => s.refusal === "server-too-old");
   if (!status) {
     return (
       <dl className="server-facts">
@@ -87,7 +88,9 @@ function FactsWithBackups({ computer, isOwner, children }: BackupProps) {
             ? "The server can’t say. It may need an update."
             : isLive
               ? "Asking the server…"
-              : "Shown when the server is online"}
+              : isTooOld
+                ? "Shown once the server is updated"
+                : "Shown when the server is online"}
         </NoBackupFacts>
       </dl>
     );
