@@ -5,7 +5,7 @@ import { PageHeader } from "../app/PageHeader";
 import { useReport } from "../app/useReport";
 import type { Edit, Plan, RoomEntry } from "../data/model";
 import { cad, PLAN_KEYS, PLANS } from "../data/plans";
-import { fetchRooms, type Room } from "../data/reports";
+import { fetchRooms, type Room, type Rooms } from "../data/reports";
 import { fmtDate, todayISO } from "../lib/dates";
 import { uuidv7 } from "../lib/uuid";
 import { DatedList } from "../ui/DatedList";
@@ -92,6 +92,7 @@ export function ContributionLimitsPage() {
             key={plan}
             plan={plan}
             list={list}
+            limit={plan === "tfsa" ? (rooms?.tfsaLimit ?? null) : null}
             canEdit={canEdit}
             onUpdate={(whose) => setForm({ whose })}
           />
@@ -131,18 +132,22 @@ export function ContributionLimitsPage() {
 interface PlanCardProps {
   plan: Plan;
   list: Room[];
+  limit: Rooms["tfsaLimit"];
   canEdit: boolean;
   onUpdate: (whose: Whose) => void;
 }
 
-function PlanCard({ plan, list, canEdit, onUpdate }: PlanCardProps) {
+function PlanCard({ plan, list, limit, canEdit, onUpdate }: PlanCardProps) {
   const { label, about, help } = PLANS[plan];
   return (
     <section className="card" aria-labelledby={`room-${plan}`}>
       <header className="card-header">
         <div>
           <h2 id={`room-${plan}`}>{label}</h2>
-          <p>{about}</p>
+          <p>
+            {limit && `The ${limit.year} limit is ${cad(limit.amount)}. `}
+            {about}
+          </p>
         </div>
         <Tip label={`How ${label} room works`} className="help-btn" iconSize={16}>
           {help.map(({ title, text }) => (

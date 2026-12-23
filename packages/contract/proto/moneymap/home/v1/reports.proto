@@ -141,6 +141,15 @@ message GetContributionRoomResponse {
   repeated ContributionRoom people = 1;
   // Transfers in these currencies are missing from the figures, because the server has no exchange rates yet.
   repeated Currency left_out = 2;
+  // Missing if this year's isn't known yet.
+  optional TFSALimit tfsa_limit = 3;
+}
+
+// What January 1 added to everyone's TFSA room.
+message TFSALimit {
+  int32 year = 1;
+  // In CAD.
+  int64 amount_cents = 2;
 }
 
 // In CAD. Only transfers count, not income that went straight into an account.
