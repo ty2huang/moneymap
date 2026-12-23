@@ -84,6 +84,18 @@ const renderApp = () =>
 const click = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 
+test("says when a household is moving to this computer", async () => {
+  stub.getStatus?.mockResolvedValue(
+    create(GetStatusResponseSchema, {
+      connected: true,
+      movingIn: true,
+      webOrigin: "https://a.example",
+    }),
+  );
+  renderApp();
+  expect(await screen.findByText("Your household is moving here")).toBeDefined();
+});
+
 test("shows the pairing code until the computer is paired", async () => {
   stub.getStatus?.mockResolvedValue(
     create(GetStatusResponseSchema, {

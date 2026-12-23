@@ -351,6 +351,50 @@ test("people who aren’t owners only see who’s in the household", async () =>
   ]);
 });
 
+test.each([
+  ["copying the records from a computer that’s on", "SERVER_STATE_ONLINE", false],
+  ["leaving the records on a lost computer", "SERVER_STATE_OFFLINE", true],
+])("an owner moves to another computer, %s, and can cancel", async (_, state, isLost) => {
+  let move: object | undefined;
+  const moved = vi.fn((_: Record<string, unknown>) => {
+    move = { serverLabel: "New PC", state: "MOVE_STATE_NEW_SERVER_OFFLINE" };
+    return {};
+  });
+  const cancelled = vi.fn((_: Record<string, unknown>) => {
+    move = undefined;
+    return {};
+  });
+  stubCloud({
+    GetHousehold: () => ({
+      household: { id: "h_1", name: "Lee", server: { label: "Office PC", state }, move },
+      members: [{ user, role: "ROLE_OWNER" }],
+    }),
+    CheckPairingCode: () => ({ computerName: "New PC" }),
+    MoveServer: moved,
+    CancelServerMove: cancelled,
+  });
+  renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+  if (isLost) {
+    expect(screen.queryByLabelText("Pairing code")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox"));
+  }
+  fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABC234" } });
+  await screen.findByDisplayValue("New PC");
+  fireEvent.click(screen.getAllByRole("button", { name: "Move" }).at(-1) as HTMLElement);
+
+  expect(await screen.findByText("New PC is offline. Turn it on to continue.")).toBeDefined();
+  expect(moved.mock.calls[0]?.[0]).toEqual({
+    householdId: "h_1",
+    pairingCode: "ABC234",
+    serverLabel: "New PC",
+    ...(isLost && { withoutRecords: true }),
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel move" }));
+  await waitFor(() => expect(screen.queryByText("Moving to New PC")).toBeNull());
+  expect(cancelled).toHaveBeenCalledWith({ householdId: "h_1" });
+});
+
 test("asks before closing a household with changes that aren’t saved", async () => {
   stubCloud({
     GetHousehold: () => ({

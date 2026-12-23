@@ -23,23 +23,45 @@ type accessClaims struct {
 	RoleAt      int64  `json:"role_at"`
 }
 
-// CheckAccess reads an access token that the cloud signed with one of keys, for this server and household.
-func CheckAccess(token string, keys [][]byte, serverID, householdID string) (live.Access, error) {
+func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) error {
 	var set jwt.VerificationKeySet
 	for _, key := range keys {
 		if len(key) == ed25519.PublicKeySize {
 			set.Keys = append(set.Keys, ed25519.PublicKey(key))
 		}
 	}
-	var claims accessClaims
-	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return set, nil },
+	_, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) { return set, nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg()}),
 		jwt.WithAudience(serverID),
 		jwt.WithExpirationRequired(),
 		jwt.WithIssuedAt(),
 		jwt.WithLeeway(leeway),
 	)
-	if err != nil {
+	return err
+}
+
+type moveClaims struct {
+	jwt.RegisteredClaims
+	HouseholdID string `json:"hid"`
+	Use         string `json:"use"`
+}
+
+// CheckMove reads a token that lets another server copy the household's records.
+func CheckMove(token string, keys [][]byte, serverID, householdID string) error {
+	var claims moveClaims
+	if err := parse(token, &claims, keys, serverID); err != nil {
+		return err
+	}
+	if claims.Use != "move" || claims.HouseholdID != householdID {
+		return errors.New("token that isn't for moving this household")
+	}
+	return nil
+}
+
+// CheckAccess reads an access token that the cloud signed with one of keys, for this server and household.
+func CheckAccess(token string, keys [][]byte, serverID, householdID string) (live.Access, error) {
+	var claims accessClaims
+	if err := parse(token, &claims, keys, serverID); err != nil {
 		return live.Access{}, err
 	}
 	if claims.RoleAt == 0 {

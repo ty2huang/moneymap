@@ -45,11 +45,15 @@ type Home struct {
 
 	mu        sync.RWMutex
 	household *Household // nil while the server isn't paired
+	copying   copying
+
+	// Has a value once there may be a household to move here.
+	mayMove chan struct{}
 }
 
 // Open serves the last assignment again, so that the household can use the server while the cloud is down.
 func Open(ctx context.Context, options Options) (*Home, error) {
-	h := &Home{options: options}
+	h := &Home{options: options, mayMove: make(chan struct{}, 1)}
 	h.assignment.Store(&cloudv1.Assignment{})
 	data, err := os.ReadFile(h.path())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -89,6 +93,9 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	wanted := assignment.GetHousehold()
+	if assignment.GetMovingIn().GetId() != h.assignment.Load().GetMovingIn().GetId() {
+		h.copying.stop()
+	}
 	if h.household != nil && h.household.options.Household.ID != wanted.GetId() {
 		if err := h.household.Close(); err != nil {
 			return err
@@ -97,6 +104,9 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 		h.household = nil
 	}
 	if h.household == nil && wanted != nil {
+		if err := h.useArrival(ctx, wanted.GetId()); err != nil {
+			return fmt.Errorf("using the records from the old computer: %w", err)
+		}
 		opened, err := h.open(ctx, wanted)
 		if err != nil {
 			return fmt.Errorf("opening the household's records: %w", err)
@@ -104,27 +114,43 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 		h.household = opened
 		slog.Info("serving the household")
 	}
+	if err := h.removeArrivals(ctx, assignment.GetMovingIn().GetId()); err != nil {
+		return err
+	}
 	h.assignment.Store(assignment)
 	if h.household != nil {
+		h.household.SetMovingOut(assignment.GetMovingOut())
 		h.household.DropOutdated()
+	}
+	select {
+	case h.mayMove <- struct{}{}:
+	default:
 	}
 	return nil
 }
 
 func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*Household, error) {
-	id, err := uuid.Parse(assigned.GetId())
-	if err != nil || id.String() != assigned.GetId() {
-		// It becomes part of a file name.
-		return nil, fmt.Errorf("the household's id %q isn't a UUID", assigned.GetId())
+	path, err := h.recordsPath(assigned.GetId())
+	if err != nil {
+		return nil, err
 	}
 	return OpenHousehold(ctx, HouseholdOptions{
-		Path: filepath.Join(h.options.Dir, "household-"+id.String()+".db"),
-		Household: store.Household{
-			ID: id.String(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone(),
-		},
-		SignIn: signIn{h, id.String()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups,
+		Path: path, Household: describe(assigned),
+		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups,
 		Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
+}
+
+func (h *Home) recordsPath(householdID string) (string, error) {
+	id, err := uuid.Parse(householdID)
+	if err != nil || id.String() != householdID {
+		return "", fmt.Errorf("the household's id %q isn't a UUID", householdID)
+	}
+	return filepath.Join(h.options.Dir, "household-"+householdID+".db"), nil
+}
+
+func describe(assigned *cloudv1.AssignedHousehold) store.Household {
+	return store.Household{ID: assigned.GetId(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone()}
 }
 
 type signIn struct {
@@ -150,6 +176,10 @@ func (s signIn) StillAllows(access live.Access) bool {
 		}
 	}
 	return true
+}
+
+func (s signIn) CheckMove(token string) error {
+	return cloud.CheckMove(token, s.home.assignment.Load().GetTokenKeys(), s.home.options.ServerID, s.household)
 }
 
 func (h *Home) current() *Household {

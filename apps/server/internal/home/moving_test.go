@@ -1,0 +1,252 @@
+package home
+
+import (
+	"context"
+	"crypto/ed25519"
+	"database/sql"
+	"errors"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+// moveCloud answers for the cloud while a household moves.
+type moveCloud struct {
+	source  *cloudv1.MoveSource
+	reports chan cloudv1.MoveProgress
+}
+
+func (c moveCloud) MoveSource(context.Context) (*cloudv1.MoveSource, error) { return c.source, nil }
+func (c moveCloud) ReportMove(_ context.Context, _ string, progress cloudv1.MoveProgress) error {
+	c.reports <- progress
+	return nil
+}
+
+type move struct {
+	from, to       *Home
+	fromURL, toURL string
+	key            ed25519.PrivateKey
+	public         ed25519.PublicKey
+	cloud          moveCloud
+}
+
+func moveToken(t *testing.T, key ed25519.PrivateKey, use string) string {
+	t.Helper()
+	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
+		"sub": "new server", "hid": oneHousehold, "aud": "server", "use": use,
+		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
+	}).SignedString(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return token
+}
+
+// startMove has a household with one account on the old server, and tells both servers that it moves.
+func startMove(t *testing.T, newDir string) *move {
+	t.Helper()
+	public, private, _ := ed25519.GenerateKey(nil)
+	m := &move{from: open(t, t.TempDir()), to: open(t, newDir), key: private, public: public}
+	for home, url := range map[*Home]*string{m.from: &m.fromURL, m.to: &m.toURL} {
+		server := httptest.NewServer(home)
+		t.Cleanup(server.Close)
+		*url = server.URL
+	}
+	assign(t, m.from, assignment(public, oneHousehold))
+	conn, _ := signInTo(t, m.from, m.fromURL, private, oneHousehold)
+	addAccount(t, conn, "Moved")
+
+	leaving := assignment(public, oneHousehold)
+	leaving.MovingOut = true
+	disconnected := make(chan error)
+	go func() {
+		_, err := conn.Read(t.Context())
+		disconnected <- err
+	}()
+	assign(t, m.from, leaving)
+	if <-disconnected == nil {
+		t.Error("the app got an answer instead of being disconnected")
+	}
+	m.cloud = moveCloud{
+		source: &cloudv1.MoveSource{
+			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, private, "move"),
+		},
+		reports: make(chan cloudv1.MoveProgress, 1),
+	}
+	assign(t, m.to, &cloudv1.Assignment{TokenKeys: [][]byte{public}, MovingIn: leaving.GetHousehold()})
+	return m
+}
+
+func (m *move) run(t *testing.T) cloudv1.MoveProgress {
+	t.Helper()
+	ctx, stop := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- m.to.RunMoves(ctx, m.cloud) }()
+	defer func() {
+		stop()
+		if err := <-stopped; err != nil {
+			t.Error(err)
+		}
+	}()
+	select {
+	case progress := <-m.cloud.reports:
+		return progress
+	case <-time.After(20 * time.Second):
+		t.Fatal("nothing reported")
+		return 0
+	}
+}
+
+func namesOn(t *testing.T, h *Home, url string, key ed25519.PrivateKey) []string {
+	t.Helper()
+	conn, _ := signInTo(t, h, url, key, oneHousehold)
+	return accountNames(t, conn)
+}
+
+func arrivals(t *testing.T, h *Home) []string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(h.options.Dir, "*.arriving*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return files
+}
+
+func TestMovingAHousehold(t *testing.T) {
+	t.Parallel()
+	newDir := t.TempDir()
+	// The household was here before, so there are old records.
+	before := open(t, newDir)
+	old := httptest.NewServer(before)
+	defer old.Close()
+	oldPublic, oldPrivate, _ := ed25519.GenerateKey(nil)
+	assign(t, before, assignment(oldPublic, oneHousehold))
+	conn, _ := signInTo(t, before, old.URL, oldPrivate, oneHousehold)
+	addAccount(t, conn, "From last time")
+	assign(t, before, &cloudv1.Assignment{})
+	if err := before.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	m := startMove(t, newDir)
+	if m.to.IsPaired() || !m.to.IsMovingIn() {
+		t.Error("the new server doesn't know about the move, or serves the household already")
+	}
+	if _, answer := signInTo(t, m.from, m.fromURL, m.key, oneHousehold); answer.GetRefused().GetReason() != homev1.Refused_REASON_BUSY {
+		t.Errorf("the old server answered %v", answer)
+	}
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	if left, _ := filepath.Glob(filepath.Join(m.from.options.Dir, "*.leaving*")); len(left) > 0 {
+		t.Errorf("the old server still has %v", left)
+	}
+
+	assign(t, m.to, assignment(m.public, oneHousehold))
+	if names := namesOn(t, m.to, m.toURL, m.key); !slices.Equal(names, []string{"Moved"}) {
+		t.Errorf("got accounts %v", names)
+	}
+	if left := arrivals(t, m.to); len(left) > 0 {
+		t.Errorf("still has %v", left)
+	}
+	if _, err := os.Stat(filepath.Join(newDir, "household-"+oneHousehold+".db.before-move")); err != nil {
+		t.Errorf("the records from last time are gone: %v", err)
+	}
+}
+
+func TestACancelledMove(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	if len(arrivals(t, m.to)) != 1 {
+		t.Errorf("got %v", arrivals(t, m.to))
+	}
+	assign(t, m.to, &cloudv1.Assignment{TokenKeys: [][]byte{m.public}})
+	if left := arrivals(t, m.to); len(left) > 0 {
+		t.Errorf("the new server still has %v", left)
+	}
+	assign(t, m.from, assignment(m.public, oneHousehold))
+	if names := namesOn(t, m.from, m.fromURL, m.key); !slices.Equal(names, []string{"Moved"}) {
+		t.Errorf("got accounts %v", names)
+	}
+}
+
+func TestOnlyTheNewServerCanCopyTheRecords(t *testing.T) {
+	t.Parallel()
+	for name, change := range map[string]func(*testing.T, *move){
+		"another token": func(t *testing.T, m *move) {
+			m.cloud.source.Token = moveToken(t, m.key, "something else")
+		},
+		"a member's token": func(t *testing.T, m *move) {
+			m.cloud.source.Token = issue(t, m.key, oneHousehold, time.Now())
+		},
+		"the move is off": func(t *testing.T, m *move) {
+			assign(t, m.from, assignment(m.public, oneHousehold))
+		},
+		"another computer answers": func(t *testing.T, m *move) {
+			m.cloud.source.ChannelKey = m.to.options.ChannelKey.Public()
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := startMove(t, t.TempDir())
+			change(t, m)
+			if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE {
+				t.Errorf("got %v", progress)
+			}
+			if left := arrivals(t, m.to); len(left) > 0 {
+				t.Errorf("got %v", left)
+			}
+		})
+	}
+}
+
+func TestRecordsFromANewerServerArentUsed(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	db, err := sql.Open("sqlite", filepath.Join(m.from.options.Dir, "household-"+oneHousehold+".db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := db.Exec("INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)"); err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW {
+		t.Errorf("got %v", progress)
+	}
+}
+
+func TestABackupCantBeRestoredDuringAMove(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	if err := m.from.Replace(t.Context(), "unused", func() error { return nil }); !errors.Is(err, errMovingOut) {
+		t.Errorf("got %v", err)
+	}
+
+	assign(t, m.from, assignment(m.public, oneHousehold))
+	err := m.from.Replace(t.Context(), "unused", func() error {
+		leaving := assignment(m.public, oneHousehold)
+		leaving.MovingOut = true
+		assign(t, m.from, leaving)
+		return nil
+	})
+	if !errors.Is(err, errMovingOut) {
+		t.Errorf("got %v for a move that began meanwhile", err)
+	}
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Errorf("got %v", progress)
+	}
+}

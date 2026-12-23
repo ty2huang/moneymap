@@ -183,3 +183,17 @@ export const codeOf = async (call: Promise<unknown>) => {
   }
   return "worked";
 };
+
+export const person = async (name: string) => {
+  const api = apiFor((await signIn(name)).cookie);
+  const id = (await api.users.getMe({})).user?.id ?? "";
+  return { ...api, id };
+};
+
+export async function pairedHousehold(owner: Api) {
+  const computer = await connectedComputer();
+  const code = await computer.pairingCode();
+  const { household } = await owner.households.createHousehold(newHousehold(code));
+  await computer.next("assignment");
+  return { householdId: household?.id ?? "", computer };
+}

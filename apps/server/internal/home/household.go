@@ -32,9 +32,14 @@ type Household struct {
 	mu      sync.RWMutex
 	records *store.Store // nil once closed, or if opening it again failed
 	hub     *live.Hub    // also nil while the records are being replaced, so that apps can't change them
+	// While the records move to another computer, no app may change them.
+	isMovingOut bool
 }
 
-var errClosed = errors.New("the household's records aren't open")
+var (
+	errClosed    = errors.New("the household's records aren't open")
+	errMovingOut = &backup.Error{Problem: backup.MovingOut, Err: errors.New("the household is moving to another computer")}
+)
 
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
 	h := &Household{options: options}
@@ -53,12 +58,30 @@ func (h *Household) open(ctx context.Context) error {
 
 func (h *Household) letAppsIn() {
 	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
+	if h.isMovingOut {
+		h.hub.MoveOut(h.options.Path + ".leaving")
+	}
 }
 
 func (h *Household) disconnectApps() {
 	if h.hub != nil {
 		h.hub.Close()
 		h.hub = nil
+	}
+}
+
+// SetMovingOut disconnects the apps. Until it's called again, only another server can connect, to copy the records.
+func (h *Household) SetMovingOut(isMovingOut bool) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.isMovingOut == isMovingOut {
+		return
+	}
+	h.isMovingOut = isMovingOut
+	// While a backup is being restored there's no hub, and Replace opens one.
+	if h.hub != nil {
+		h.disconnectApps()
+		h.letAppsIn()
 	}
 }
 
@@ -123,6 +146,10 @@ func (h *Household) Snapshot(ctx context.Context, path string) error {
 // put back. keep can use the household. Only one Replace can run at a time.
 func (h *Household) Replace(ctx context.Context, path string, keep func() error) error {
 	h.mu.Lock()
+	if h.isMovingOut {
+		h.mu.Unlock()
+		return errMovingOut
+	}
 	h.disconnectApps()
 	h.mu.Unlock()
 	err := keep()
@@ -131,6 +158,9 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 	defer h.mu.Unlock()
 	if h.records == nil {
 		return errors.Join(errClosed, err)
+	}
+	if err == nil && h.isMovingOut {
+		err = errMovingOut
 	}
 	if err != nil {
 		h.letAppsIn()

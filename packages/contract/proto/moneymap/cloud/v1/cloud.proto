@@ -29,6 +29,29 @@ message Household {
   string currency = 3;
   Role my_role = 4;
   HomeServer server = 5;
+  // Set while the household moves to another computer. Until that's done, server is the old one, which answers apps with
+  // Refused.REASON_BUSY.
+  ServerMove move = 6;
+}
+
+message ServerMove {
+  // The name for the new computer.
+  string server_label = 1;
+  MoveState state = 2;
+}
+
+enum MoveState {
+  MOVE_STATE_UNSPECIFIED = 0;
+  MOVE_STATE_COPYING = 1;
+  // The new computer has the records, and is about to take over. It's too late to cancel.
+  MOVE_STATE_FINISHING = 2;
+  // The new computer keeps trying in the states below.
+  MOVE_STATE_NEW_SERVER_OFFLINE = 3;
+  MOVE_STATE_OLD_SERVER_UNREACHABLE = 4;
+  // The old computer has a newer version of MoneyMap Server.
+  MOVE_STATE_NEW_SERVER_TOO_OLD = 5;
+  // Something else went wrong on the new computer, such as a full disk. Its log says what.
+  MOVE_STATE_FAILED = 6;
 }
 
 message Member {
@@ -121,8 +144,13 @@ service HouseholdService {
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
   rpc LeaveHousehold(LeaveHouseholdRequest) returns (LeaveHouseholdResponse);
 
-  // Pairs another computer. It copies the records from the old one, or restores a backup if that's offline.
+  // Moves the household to another computer, which copies the records from the old one first. The old one keeps its
+  // copy. Nobody can use the records meanwhile, and Household.move says how it goes. Fails like CheckPairingCode does, and
+  // with FAILED_PRECONDITION if the household is moving already, or if the old computer is offline or too old to copy
+  // from.
   rpc MoveServer(MoveServerRequest) returns (MoveServerResponse);
+  // Does nothing if the household isn't moving. FAILED_PRECONDITION if it's too late.
+  rpc CancelServerMove(CancelServerMoveRequest) returns (CancelServerMoveResponse);
   rpc UpdateServer(UpdateServerRequest) returns (UpdateServerResponse);
 }
 
@@ -244,10 +272,17 @@ message MoveServerRequest {
   string household_id = 1;
   string pairing_code = 2;
   string server_label = 3;
+  // For when the old computer is lost. The new one takes over right away, without any records unless it had this
+  // household before. An owner can restore a backup on it.
+  bool without_records = 4;
 }
 message MoveServerResponse {
-  HomeServer server = 1;
+  Household household = 1;
 }
+message CancelServerMoveRequest {
+  string household_id = 1;
+}
+message CancelServerMoveResponse {}
 message UpdateServerRequest {
   string household_id = 1;
 }

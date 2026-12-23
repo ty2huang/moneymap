@@ -308,8 +308,12 @@ message SetBackupScheduleRequest {
   BackupSchedule schedule = 1;
 }
 
-// For the new computer when a household moves. Needs a one-time token from the cloud, not a member's.
-message DownloadDatabaseRequest {}
+// For the new computer when a household moves. It takes the place of Hello, and is answered with DatabaseChunks. Refused
+// with REASON_BUSY unless the household is moving.
+message DownloadDatabaseRequest {
+  // The cloud's MoveSource.token, not a member's.
+  string token = 1;
+}
 
 message DatabaseChunk {
   bytes data = 1;

@@ -5,21 +5,7 @@ import { expect, test, vi } from "vitest";
 import { openDatabase } from "../src/db";
 import { joinRequests } from "../src/db/schema";
 import { HomeServer } from "../src/homeServer";
-import { type Api, apiFor, codeOf, connectedComputer, newHousehold, signIn } from "./helpers";
-
-const person = async (name: string) => {
-  const api = apiFor((await signIn(name)).cookie);
-  const id = (await api.users.getMe({})).user?.id ?? "";
-  return { ...api, id };
-};
-
-async function pairedHousehold(owner: Api) {
-  const computer = await connectedComputer();
-  const code = await computer.pairingCode();
-  const { household } = await owner.households.createHousehold(newHousehold(code));
-  await computer.next("assignment");
-  return { householdId: household?.id ?? "", computer };
-}
+import { type Api, codeOf, newHousehold, pairedHousehold, person } from "./helpers";
 
 async function householdOfTwo(role = Role.EDITOR) {
   const jordan = await person("Jordan Lee");

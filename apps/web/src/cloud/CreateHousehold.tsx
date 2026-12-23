@@ -1,20 +1,10 @@
-import { Code } from "@connectrpc/connect";
 import type { GetMeResponse } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 import { Field } from "../ui/Dialog";
 import { toast } from "../ui/toast";
-import { codeOf, households, MAX_NAME } from "./api";
-
-const SETUP_PAGE = "http://localhost:47821";
-const CODE_LENGTH = 6;
-
-type Errors = { [field in "name" | "code" | "label"]?: string };
-
-const CODE_ERRORS: Partial<Record<Code, string>> = {
-  [Code.NotFound]: "No computer shows this code. Check it, or use the new one if it changed.",
-  [Code.ResourceExhausted]: "That’s too many tries. Wait a minute, then try again.",
-};
+import { households, MAX_NAME } from "./api";
+import { PairingFields, PairingSteps, usePairing } from "./pairing";
 
 interface Props {
   placeholder: string;
@@ -25,18 +15,8 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
   const queries = useQueryClient();
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("CAD");
-  const [code, setCode] = useState("");
-  const [label, setLabel] = useState("");
-  const [errors, setErrors] = useState<Errors>({});
-
-  const check = useMutation({
-    mutationFn: (typed: string) => households.checkPairingCode({ code: typed }),
-    onSuccess: ({ computerName }) => setLabel((now) => now || computerName),
-    onError(error) {
-      const text = CODE_ERRORS[codeOf(error)];
-      if (text) setErrors((now) => ({ ...now, code: text }));
-    },
-  });
+  const [isNameMissing, setIsNameMissing] = useState(false);
+  const pairing = usePairing();
   const me = () => queries.getQueryData<GetMeResponse>(["me"]);
   const make = useMutation({
     onMutate: () => new Set(me()?.households.map(({ id }) => id)),
@@ -45,8 +25,7 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
         name: name.trim(),
         currency,
         timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
-        pairingCode: code,
-        serverLabel: label.trim(),
+        ...pairing.request,
       }),
     onSuccess({ household }) {
       if (!household) return;
@@ -59,9 +38,7 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
       void queries.invalidateQueries({ queryKey: ["me"] });
     },
     async onError(error, _, before) {
-      const text = CODE_ERRORS[codeOf(error)];
-      if (text) setErrors({ code: text });
-      else
+      if (!pairing.explain(error))
         toast("The household couldn’t be created. Check your connection and try again.", "error");
       // It may have been created before the error.
       await queries.invalidateQueries({ queryKey: ["me"] });
@@ -72,31 +49,18 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
     },
   });
 
-  function typeCode(typed: string) {
-    const next = typed
-      .toUpperCase()
-      .replace(/[^A-Z0-9]/g, "")
-      .slice(0, CODE_LENGTH);
-    if (next === code) return;
-    setCode(next);
-    setErrors(({ code: _, ...others }) => others);
-    if (next.length === CODE_LENGTH) check.mutate(next);
-  }
-
   function submit(e: SubmitEvent) {
     e.preventDefault();
-    const found: Errors = {
-      ...(!name.trim() && { name: "Give your household a name." }),
-      ...(code.length !== CODE_LENGTH && { code: "Type the 6 letters and numbers it shows." }),
-      ...(!label.trim() && { label: "Give the computer a name." }),
-    };
-    setErrors(found);
-    if (!Object.keys(found).length) make.mutate();
+    setIsNameMissing(!name.trim());
+    if (pairing.isComplete() && name.trim()) make.mutate();
   }
 
   return (
     <form className="form-stack" noValidate onSubmit={submit}>
-      <Field label="Household name" error={errors.name}>
+      <Field
+        label="Household name"
+        error={isNameMissing ? "Give your household a name." : undefined}
+      >
         {(field) => (
           <input
             {...field}
@@ -124,42 +88,10 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
       <div className="pairing-steps">
         <strong>Where should the records be kept?</strong>
         <p>
-          On a computer at home that stays on.{" "}
-          <a href="/download" target="_blank" rel="noopener">
-            Install MoneyMap Server
-          </a>{" "}
-          on it, then open{" "}
-          <a href={SETUP_PAGE} target="_blank" rel="noopener">
-            localhost:47821
-          </a>{" "}
-          there to see its pairing code.
+          On a computer at home that stays on. <PairingSteps />
         </p>
       </div>
-      <Field label="Pairing code" error={errors.code}>
-        {(field) => (
-          <input
-            {...field}
-            className="input input-code"
-            autoComplete="off"
-            spellCheck={false}
-            placeholder="ABC234"
-            value={code}
-            onChange={(e) => typeCode(e.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Name for that computer" error={errors.label}>
-        {(field) => (
-          <input
-            {...field}
-            className="input"
-            maxLength={MAX_NAME}
-            placeholder="Office PC"
-            value={label}
-            onChange={(e) => setLabel(e.target.value)}
-          />
-        )}
-      </Field>
+      <PairingFields pairing={pairing} />
       <button
         type="submit"
         className="btn btn-primary btn-block"

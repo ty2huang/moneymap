@@ -14,12 +14,14 @@
 //   then, in any order:
 //   server -> AddressReport
 //   server -> PairingCodeRequest   cloud -> PairingCode
+//   server -> MoveSourceRequest    cloud -> MoveSource
+//   server -> MoveReport
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
 
-import type { GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
-import { fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
+import type { GenEnum, GenFile, GenMessage } from "@bufbuild/protobuf/codegenv2";
+import { enumDesc, fileDesc, messageDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
 import type { Message } from "@bufbuild/protobuf";
@@ -28,7 +30,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEivgEKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIAEIJCgdtZXNzYWdlIrUBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiVwoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDCK9AQoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZSJPCgxNZW1iZXJDaGFuZ2USDwoHdXNlcl9pZBgBIAEoCRIuCgpjaGFuZ2VkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJEChFBc3NpZ25lZEhvdXNlaG9sZBIKCgJpZBgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkiKQoGVHVubmVsEg0KBXRva2VuGAEgASgJEhAKCGhvc3RuYW1lGAIgASgJIhwKDUFkZHJlc3NSZXBvcnQSCwoDdXJsGAEgASgJIhQKElBhaXJpbmdDb2RlUmVxdWVzdCJLCgtQYWlyaW5nQ29kZRIMCgRjb2RlGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiuQIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIAEIJCgdtZXNzYWdlIusBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSAASNAoLbW92ZV9zb3VyY2UYBCABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU291cmNlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiVwoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDCKKAgoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZRISCgptb3Zpbmdfb3V0GAUgASgIEjcKCW1vdmluZ19pbhgGIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkIk8KDE1lbWJlckNoYW5nZRIPCgd1c2VyX2lkGAEgASgJEi4KCmNoYW5nZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkQKEUFzc2lnbmVkSG91c2Vob2xkEgoKAmlkGAEgASgJEhAKCGN1cnJlbmN5GAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCSIpCgZUdW5uZWwSDQoFdG9rZW4YASABKAkSEAoIaG9zdG5hbWUYAiABKAkiHAoNQWRkcmVzc1JlcG9ydBILCgN1cmwYASABKAkiFAoSUGFpcmluZ0NvZGVSZXF1ZXN0IksKC1BhaXJpbmdDb2RlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRTW92ZVNvdXJjZVJlcXVlc3QiPQoKTW92ZVNvdXJjZRILCgN1cmwYASABKAkSEwoLY2hhbm5lbF9rZXkYAiABKAwSDQoFdG9rZW4YAyABKAkiVQoKTW92ZVJlcG9ydBIUCgxob3VzZWhvbGRfaWQYASABKAkSMQoIcHJvZ3Jlc3MYAiABKA4yHy5tb25leW1hcC5jbG91ZC52MS5Nb3ZlUHJvZ3Jlc3MqxAEKDE1vdmVQcm9ncmVzcxIdChlNT1ZFX1BST0dSRVNTX1VOU1BFQ0lGSUVEEAASGQoVTU9WRV9QUk9HUkVTU19DT1BZSU5HEAESFwoTTU9WRV9QUk9HUkVTU19SRUFEWRACEiQKIE1PVkVfUFJPR1JFU1NfU09VUkNFX1VOUkVBQ0hBQkxFEAMSIQodTU9WRV9QUk9HUkVTU19SRUNPUkRTX1RPT19ORVcQBBIYChRNT1ZFX1BST0dSRVNTX0ZBSUxFRBAFQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -55,6 +57,18 @@ export type FromServer = Message<"moneymap.cloud.v1.FromServer"> & {
      */
     value: PairingCodeRequest;
     case: "pairingCodeRequest";
+  } | {
+    /**
+     * @generated from field: moneymap.cloud.v1.MoveSourceRequest move_source_request = 4;
+     */
+    value: MoveSourceRequest;
+    case: "moveSourceRequest";
+  } | {
+    /**
+     * @generated from field: moneymap.cloud.v1.MoveReport move_report = 5;
+     */
+    value: MoveReport;
+    case: "moveReport";
   } | { case: undefined; value?: undefined };
 };
 
@@ -90,6 +104,12 @@ export type ToServer = Message<"moneymap.cloud.v1.ToServer"> & {
      */
     value: PairingCode;
     case: "pairingCode";
+  } | {
+    /**
+     * @generated from field: moneymap.cloud.v1.MoveSource move_source = 4;
+     */
+    value: MoveSource;
+    case: "moveSource";
   } | { case: undefined; value?: undefined };
 };
 
@@ -186,6 +206,22 @@ export type Assignment = Message<"moneymap.cloud.v1.Assignment"> & {
    * @generated from field: repeated moneymap.cloud.v1.MemberChange member_changes = 4;
    */
   memberChanges: MemberChange[];
+
+  /**
+   * The household is moving to another computer. Before anything else, stop apps from changing its records, and answer
+   * them with Refused.REASON_BUSY. Then let the new computer download the records. Serve apps again if this goes away.
+   *
+   * @generated from field: bool moving_out = 5;
+   */
+  movingOut: boolean;
+
+  /**
+   * A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
+   * send a MoveReport, and only use them once household is this one. Delete the copy if this goes away without that.
+   *
+   * @generated from field: moneymap.cloud.v1.AssignedHousehold moving_in = 6;
+   */
+  movingIn?: AssignedHousehold | undefined;
 };
 
 /**
@@ -333,4 +369,121 @@ export type PairingCode = Message<"moneymap.cloud.v1.PairingCode"> & {
  */
 export const PairingCodeSchema: GenMessage<PairingCode> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 10);
+
+/**
+ * Where to copy the records of Assignment.moving_in from. Ask again for each try, because the answer changes.
+ *
+ * @generated from message moneymap.cloud.v1.MoveSourceRequest
+ */
+export type MoveSourceRequest = Message<"moneymap.cloud.v1.MoveSourceRequest"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.MoveSourceRequest.
+ * Use `create(MoveSourceRequestSchema)` to create a new message.
+ */
+export const MoveSourceRequestSchema: GenMessage<MoveSourceRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 11);
+
+/**
+ * @generated from message moneymap.cloud.v1.MoveSource
+ */
+export type MoveSource = Message<"moneymap.cloud.v1.MoveSource"> & {
+  /**
+   * The old server's address, as in AddressReport. Empty if it can't be reached now.
+   *
+   * @generated from field: string url = 1;
+   */
+  url: string;
+
+  /**
+   * The old server's key, to encrypt to.
+   *
+   * @generated from field: bytes channel_key = 2;
+   */
+  channelKey: Uint8Array;
+
+  /**
+   * For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), aud (the
+   * old server's id), use ("move"), iat, exp.
+   *
+   * @generated from field: string token = 3;
+   */
+  token: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.MoveSource.
+ * Use `create(MoveSourceSchema)` to create a new message.
+ */
+export const MoveSourceSchema: GenMessage<MoveSource> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 12);
+
+/**
+ * How copying Assignment.moving_in goes. Once the records are ready, send it again every few seconds until the
+ * assignment changes.
+ *
+ * @generated from message moneymap.cloud.v1.MoveReport
+ */
+export type MoveReport = Message<"moneymap.cloud.v1.MoveReport"> & {
+  /**
+   * @generated from field: string household_id = 1;
+   */
+  householdId: string;
+
+  /**
+   * @generated from field: moneymap.cloud.v1.MoveProgress progress = 2;
+   */
+  progress: MoveProgress;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.MoveReport.
+ * Use `create(MoveReportSchema)` to create a new message.
+ */
+export const MoveReportSchema: GenMessage<MoveReport> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 13);
+
+/**
+ * @generated from enum moneymap.cloud.v1.MoveProgress
+ */
+export enum MoveProgress {
+  /**
+   * @generated from enum value: MOVE_PROGRESS_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: MOVE_PROGRESS_COPYING = 1;
+   */
+  COPYING = 1,
+
+  /**
+   * @generated from enum value: MOVE_PROGRESS_READY = 2;
+   */
+  READY = 2,
+
+  /**
+   * @generated from enum value: MOVE_PROGRESS_SOURCE_UNREACHABLE = 3;
+   */
+  SOURCE_UNREACHABLE = 3,
+
+  /**
+   * The records are from a newer version of MoneyMap Server than this one.
+   *
+   * @generated from enum value: MOVE_PROGRESS_RECORDS_TOO_NEW = 4;
+   */
+  RECORDS_TOO_NEW = 4,
+
+  /**
+   * @generated from enum value: MOVE_PROGRESS_FAILED = 5;
+   */
+  FAILED = 5,
+}
+
+/**
+ * Describes the enum moneymap.cloud.v1.MoveProgress.
+ */
+export const MoveProgressSchema: GenEnum<MoveProgress> = /*@__PURE__*/
+  enumDesc(file_moneymap_cloud_v1_home_server, 0);
 

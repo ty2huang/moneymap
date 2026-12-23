@@ -22,6 +22,8 @@ type SignIn interface {
 	Check(token string) (Access, error)
 	// StillAllows is false once an access that Check gave no longer counts, although it hasn't ended yet.
 	StillAllows(Access) bool
+	// CheckMove checks a token that another server copies the records with.
+	CheckMove(token string) error
 }
 
 type LocalMember struct {
@@ -37,6 +39,7 @@ type LocalSignIn struct {
 }
 
 func (l LocalSignIn) StillAllows(Access) bool { return true }
+func (l LocalSignIn) CheckMove(string) error  { return ErrBadToken }
 
 func (l LocalSignIn) Check(token string) (Access, error) {
 	id, ok := strings.CutPrefix(token, "local:")

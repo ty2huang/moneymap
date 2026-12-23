@@ -34,6 +34,8 @@ const (
 	Problem_KIND_UNSPECIFIED Problem_Kind = 0
 	// The household's records are what gets backed up, so there have to be some.
 	Problem_KIND_NOT_PAIRED Problem_Kind = 1
+	// The household is moving to another computer, which is copying the records.
+	Problem_KIND_MOVING_OUT Problem_Kind = 2
 	// The folder isn't there, such as when a USB drive is unplugged.
 	Problem_KIND_FOLDER_MISSING Problem_Kind = 10
 	// The server's account isn't allowed to write to the folder.
@@ -61,6 +63,7 @@ var (
 	Problem_Kind_name = map[int32]string{
 		0:  "KIND_UNSPECIFIED",
 		1:  "KIND_NOT_PAIRED",
+		2:  "KIND_MOVING_OUT",
 		10: "KIND_FOLDER_MISSING",
 		11: "KIND_FOLDER_NOT_ALLOWED",
 		12: "KIND_FOLDER_UNRECOGNISED",
@@ -76,6 +79,7 @@ var (
 	Problem_Kind_value = map[string]int32{
 		"KIND_UNSPECIFIED":         0,
 		"KIND_NOT_PAIRED":          1,
+		"KIND_MOVING_OUT":          2,
 		"KIND_FOLDER_MISSING":      10,
 		"KIND_FOLDER_NOT_ALLOWED":  11,
 		"KIND_FOLDER_UNRECOGNISED": 12,
@@ -206,12 +210,14 @@ type GetStatusResponse struct {
 	// Whether the server has a connection to MoneyMap's cloud.
 	Connected bool `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
 	Paired    bool `protobuf:"varint,5,opt,name=paired,proto3" json:"paired,omitempty"`
-	// Six letters and numbers. Empty if the server is paired, or has no code yet.
+	// Six letters and numbers. Empty if the server is paired, a household is moving to it, or it has no code yet.
 	PairingCode string        `protobuf:"bytes,6,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
 	Backup      *BackupStatus `protobuf:"bytes,7,opt,name=backup,proto3" json:"backup,omitempty"`
 	// Such as "7KQF-29XN-…". Apps show it too, so that people can check that they're connected to this computer. Empty in
 	// local mode.
-	SecurityCode  string `protobuf:"bytes,8,opt,name=security_code,json=securityCode,proto3" json:"security_code,omitempty"`
+	SecurityCode string `protobuf:"bytes,8,opt,name=security_code,json=securityCode,proto3" json:"security_code,omitempty"`
+	// A household is moving here from another computer. The server is paired once its records are copied.
+	MovingIn      bool `protobuf:"varint,9,opt,name=moving_in,json=movingIn,proto3" json:"moving_in,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -300,6 +306,13 @@ func (x *GetStatusResponse) GetSecurityCode() string {
 		return x.SecurityCode
 	}
 	return ""
+}
+
+func (x *GetStatusResponse) GetMovingIn() bool {
+	if x != nil {
+		return x.MovingIn
+	}
+	return false
 }
 
 type BackupStatus struct {
@@ -1265,12 +1278,13 @@ var File_moneymap_control_v1_control_proto protoreflect.FileDescriptor
 
 const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x83\x03\n" +
+	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x98\x03\n" +
 	"\aProblem\x125\n" +
-	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xc0\x02\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xd5\x02\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
-	"\x0fKIND_NOT_PAIRED\x10\x01\x12\x17\n" +
+	"\x0fKIND_NOT_PAIRED\x10\x01\x12\x13\n" +
+	"\x0fKIND_MOVING_OUT\x10\x02\x12\x17\n" +
 	"\x13KIND_FOLDER_MISSING\x10\n" +
 	"\x12\x1b\n" +
 	"\x17KIND_FOLDER_NOT_ALLOWED\x10\v\x12\x1c\n" +
@@ -1283,7 +1297,7 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\fKIND_BAD_KEY\x10\x18\x12\x18\n" +
 	"\x14KIND_OTHER_HOUSEHOLD\x10\x19\x12\x16\n" +
 	"\x12KIND_NEWER_VERSION\x10\x1a\"\x12\n" +
-	"\x10GetStatusRequest\"\xaa\x02\n" +
+	"\x10GetStatusRequest\"\xc7\x02\n" +
 	"\x11GetStatusResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x1d\n" +
@@ -1293,7 +1307,8 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x06paired\x18\x05 \x01(\bR\x06paired\x12!\n" +
 	"\fpairing_code\x18\x06 \x01(\tR\vpairingCode\x129\n" +
 	"\x06backup\x18\a \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\x12#\n" +
-	"\rsecurity_code\x18\b \x01(\tR\fsecurityCode\"\xdc\x03\n" +
+	"\rsecurity_code\x18\b \x01(\tR\fsecurityCode\x12\x1b\n" +
+	"\tmoving_in\x18\t \x01(\bR\bmovingIn\"\xdc\x03\n" +
 	"\fBackupStatus\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12,\n" +
 	"\x12is_standard_folder\x18\x02 \x01(\bR\x10isStandardFolder\x12\"\n" +

@@ -31,6 +31,7 @@ type Hub struct {
 	open    channel.Opener
 	version string
 	origins []string
+	move    moveOut
 
 	maxPage int // bytes
 	// An app with more bytes than this waiting is disconnected. It catches up when it reconnects.

@@ -77,6 +77,7 @@ func controlCommand(args []string) error {
 
 var problemTexts = map[controlv1.Problem_Kind]string{
 	controlv1.Problem_KIND_NOT_PAIRED:         "This server isn't paired with a household yet. See \"moneymap-server status\".",
+	controlv1.Problem_KIND_MOVING_OUT:         "The household is moving to another computer. Restore the backup there once that's done.",
 	controlv1.Problem_KIND_FOLDER_MISSING:     "That folder isn't there. If it's on a USB or network drive, is that connected?",
 	controlv1.Problem_KIND_FOLDER_NOT_ALLOWED: "The server isn't allowed to write to that folder.",
 	controlv1.Problem_KIND_FOLDER_UNRECOGNISED: "The backup folder is there, but not the note that the server left in it. Its drive may not be connected.\n" +
@@ -131,7 +132,7 @@ func (t terminal) run(ctx context.Context, args []string) error {
 
 func (t terminal) status(ctx context.Context) error {
 	status, err := t.GetStatus(ctx, &controlv1.GetStatusRequest{})
-	for deadline := time.Now().Add(codeLimit); err == nil && !status.GetPaired() && status.GetPairingCode() == "" && time.Now().Before(deadline); {
+	for deadline := time.Now().Add(codeLimit); err == nil && !status.GetPaired() && !status.GetMovingIn() && status.GetPairingCode() == "" && time.Now().Before(deadline); {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -147,10 +148,14 @@ func (t terminal) status(ctx context.Context) error {
 		fmt.Println("MoneyMap Server is running and paired.")
 	case status.GetPaired():
 		fmt.Println("MoneyMap Server is paired, but can't reach MoneyMap's cloud right now, so people may not be able to connect.")
+	case status.GetMovingIn():
+		fmt.Println("A household is moving to this computer. Leave this one and the old one on until that's done.")
+		return nil
 	case status.GetPairingCode() == "":
 		return errors.New("the server is running, but can't reach MoneyMap's cloud to get a pairing code; is this computer online?")
 	default:
 		fmt.Printf("Pairing code: %s\n\nOpen %s, sign in, choose \"Create a household\" and type this code.\n"+
+			"To move a household here from another computer, type it on the Household page there instead.\n"+
 			"Only use it yourself: whoever types it owns the household on this computer.\n", status.GetPairingCode(), status.GetWebOrigin())
 		return nil
 	}
