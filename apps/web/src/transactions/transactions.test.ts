@@ -129,7 +129,9 @@ describe("columns", () => {
   });
   test("choosing the category it’s in keeps the subcategory", () => {
     expect(read("category", "Food", "lunch")).toEqual({ patch: {} });
-    expect(column("subcategory").clear(row("lunch"))).toEqual({ categoryId: "food" });
+    expect(column("subcategory").clear(row("lunch"), { signed: false, given: [] })).toEqual({
+      categoryId: "food",
+    });
   });
   test("a payee brings their usual category", () => {
     expect(read("payee", "diner")).toMatchObject({ patch: { categoryId: "food.out" } });

@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useHomeCurrency, useHousehold } from "../app/household";
+import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
 import type { Account, AccountType } from "../data/model";
 import { todayISO } from "../lib/dates";
@@ -39,6 +39,8 @@ interface Props {
 export function AccountForm({ account, onSave, ...dialog }: Props) {
   const { people } = useHousehold();
   const home = useHomeCurrency();
+  const trades = useHouseholdState((s) => s.records.trade);
+  const assets = useHouseholdState((s) => s.records.asset);
   const today = todayISO();
   const [fields, setFields] = useState(() => fieldsOf(account, home, today));
   const [problems, setProblems] = useState<AccountProblems>({});
@@ -51,7 +53,10 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
   const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
-    const read = readAccount(fields, today, account);
+    const read = readAccount(fields, today, account, {
+      hasTrades: account !== null && [...trades.values()].some((t) => t.accountId === account.id),
+      hasAsset: account !== null && [...assets.values()].some((a) => a.loanId === account.id),
+    });
     if ("problems" in read) {
       setProblems(read.problems);
       focusFirstError();
@@ -81,7 +86,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
             />
           )}
         </Field>
-        <Field label="Type">
+        <Field label="Type" error={problems.type}>
           {(field) => (
             <select
               {...field}

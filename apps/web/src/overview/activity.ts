@@ -28,7 +28,7 @@ const VERBS: Record<string, string> = {
 export function activityText({ action, recordType, count, name, detail }: ActivityItem): string {
   if (action === "time_zone_set") return `set the time zone to ${detail.replace(/_/g, " ")}`;
   if (action === "start_date_set") {
-    return `set pages to start with ${rangeText(detail || "all").toLowerCase()}`;
+    return `set pages to start with “${rangeText(detail || "all")}”`;
   }
   if (action === "renamed") return `renamed ${detail} to ${name}`;
   const verb = VERBS[action] ?? "changed";

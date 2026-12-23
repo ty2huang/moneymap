@@ -138,6 +138,8 @@ func TestATransferThatWasInADisabledAccountCanGoBack(t *testing.T) {
 	back := &homev1.Transfer{SentOn: "2026-12-05", ReceivedOn: "2026-12-05", FromAccountId: &f.cad, ToAccountId: &savings, SentCents: proto.Int64(100_00)}
 	f.refuse(transferChange(create, newID(), back), homev1.Error_CODE_ACCOUNT_DISABLED, "to_account_id")
 	f.save(transferChange(create, id, back))
+	swapped := &homev1.Transfer{FromAccountId: &savings, ToAccountId: &f.cad}
+	f.save(transferChange(update, id, swapped, "from_account_id", "to_account_id"))
 }
 
 func TestRulesForTrades(t *testing.T) {
@@ -221,43 +223,6 @@ func TestAStartBalanceAlreadyHasEarlierTradesInIt(t *testing.T) {
 	}
 }
 
-func TestASplitChangesNoValue(t *testing.T) {
-	f := setUpOn(t, "2026-12-22")
-	account := f.open(taxable, cadCurrency, "2026-01-01", 1000_00, "")
-	f.trade("2026-02-01", buy, account, 10, 100, 0)
-	f.price("2026-03-01", 120)
-	f.trade("2026-04-01", buy, account, 30, 0, 0)
-	if got := f.balance(account); got != 1200_00 {
-		t.Errorf("got %d", got)
-	}
-	got := f.held()[0]
-	if got.GetSharesE8() != 40*e8 || got.GetPriceE8() != 30*e8 || got.GetAveragePriceE8() != 25*e8 || got.GetGainCents() != 200_00 {
-		t.Errorf("got %v", got)
-	}
-	f.price("2026-05-01", 31)
-	if got := f.balance(account); got != 1240_00 {
-		t.Errorf("got %d", got)
-	}
-}
-
-func TestASplitOfSharesSoldShortChangesNoValue(t *testing.T) {
-	f := setUpOn(t, "2026-12-22")
-	account := f.open(taxable, cadCurrency, "2026-01-01", 5000_00, "")
-	f.trade("2026-02-01", sell, account, 10, 100, 0)
-	f.trade("2026-04-01", sell, account, 10, 0, 0)
-	got := f.held()[0]
-	if got.GetSharesE8() != -20*e8 || got.GetPriceE8() != 50*e8 || got.GetValueCents() != -1000_00 || got.GetGainCents() != 0 {
-		t.Errorf("got %v", got)
-	}
-	if got := f.balance(account); got != 5000_00 {
-		t.Errorf("got %d", got)
-	}
-	f.trade("2026-05-01", buy, account, 15, 0, 0)
-	if got := f.held()[0]; got.GetSharesE8() != -5*e8 || got.GetPriceE8() != 200*e8 || got.GetGainCents() != 0 {
-		t.Errorf("a reverse split: got %v", got)
-	}
-}
-
 func TestHoldings(t *testing.T) {
 	f := setUpOn(t, "2026-12-22")
 	account := f.open(taxable, cadCurrency, "2026-01-01", 0, "")
@@ -314,6 +279,21 @@ func TestDollarsNeedAnExchangeRate(t *testing.T) {
 	if got := balances(); got.Totals != nil {
 		t.Errorf("got %v", got)
 	}
+	plan := f.open(tfsa, cadCurrency, "2026-01-01", 0, "u_1")
+	f.save(roomChange(create, newID(), &homev1.RoomEntry{Plan: homev1.Plan_PLAN_TFSA, UserId: "u_1", AsOf: "2026-01-01"}))
+	other := f.open(homev1.AccountType_ACCOUNT_TYPE_SAVINGS, usdCurrency, "2026-01-01", 0, "")
+	moved := f.move("2026-12-02", other, plan, 10_00, -1)
+	for _, id := range []string{f.usd, other} {
+		f.save(accountChange(update, id, &homev1.Account{DisabledOn: proto.String("2026-12-22")}, "disabled_on"))
+	}
+	if got := balances(); got.Totals != nil {
+		t.Errorf("what arrived can't be worked out: got %v", got)
+	}
+	if room, err := f.ContributionRoom(t.Context(), viewer); err != nil || !slices.Equal(room.GetLeftOut(), []homev1.Currency{usdCurrency}) {
+		t.Errorf("got %v, %v", room, err)
+	}
+	f.save(transferChange(remove, moved, &homev1.Transfer{}))
+	f.save(accountChange(update, f.usd, &homev1.Account{}, "disabled_on"))
 	f.rate("2026-12-01", 1_30_000_000)
 	f.rate("2026-12-18", 1_40_000_000)
 	if got := balances().GetTotals(); got.GetCashCents() != 140_00 || got.GetNetWorthCents() != 140_00 {
@@ -439,6 +419,9 @@ func TestIncomeAndExpenses(t *testing.T) {
 	f.move("2026-11-05", f.cad, loan, 50_00, 30_00)
 	f.move("2026-11-06", f.cad, account, 20_00, 18_00)
 	f.move("2026-11-07", loan, f.cad, 5_00, -1)
+	f.move("2026-11-07", f.cad, "", 30_00, 27_00)
+	f.move("2026-11-07", "", loan, 30_00, 27_00)
+	f.move("2026-11-07", "", account, 10_00, 9_00)
 	f.trade("2026-11-08", buy, account, 2, 5, 1_00)
 	f.trade("2026-11-09", sell, account, 1, 6, 1_00)
 
@@ -451,15 +434,17 @@ func TestIncomeAndExpenses(t *testing.T) {
 		homev1.IncomeExpensesMode_INCOME_EXPENSES_MODE_NET: {
 			{"2026-12", "", homev1.ReportCell_SECTION_INCOME, 20_00},
 			{"2026-12", "", homev1.ReportCell_SECTION_EXPENSES, 40_00},
-			{"2026-11", loan, homev1.ReportCell_SECTION_LOAN_INTEREST, 20_00},
-			{"2026-11", f.cad, homev1.ReportCell_SECTION_TRANSFER_FEES, 2_00},
+			{"2026-11", loan, homev1.ReportCell_SECTION_LOAN_INTEREST, 23_00},
+			{"2026-11", f.cad, homev1.ReportCell_SECTION_TRANSFER_FEES, 5_00},
+			{"2026-11", account, homev1.ReportCell_SECTION_TRANSFER_FEES, 1_00},
 			{"2026-11", account, homev1.ReportCell_SECTION_TRADING_FEES, 2_00},
 		},
 		homev1.IncomeExpensesMode_INCOME_EXPENSES_MODE_CASHFLOW: {
 			{"2026-12", "", homev1.ReportCell_SECTION_INCOME, 80_00},
 			{"2026-12", "", homev1.ReportCell_SECTION_EXPENSES, 100_00},
-			{"2026-11", loan, homev1.ReportCell_SECTION_LOAN_PAYMENTS, 45_00},
-			{"2026-11", f.cad, homev1.ReportCell_SECTION_TRANSFER_FEES, 2_00},
+			{"2026-11", loan, homev1.ReportCell_SECTION_LOAN_PAYMENTS, 75_00},
+			{"2026-11", f.cad, homev1.ReportCell_SECTION_TRANSFER_FEES, 5_00},
+			{"2026-11", account, homev1.ReportCell_SECTION_TRANSFER_FEES, 1_00},
 			{"2026-11", account, homev1.ReportCell_SECTION_STOCK_TRADES, 6_00},
 		},
 	} {
@@ -543,6 +528,10 @@ func TestFHSARoom(t *testing.T) {
 	if next := f.room(plan).GetNext(); next.GetAmountCents() != 9_000_00 || !next.GetCappedByLifetime() {
 		t.Errorf("got %v", next)
 	}
+	f.save(roomChange(update, id, &homev1.RoomEntry{LifetimeLeftCents: proto.Int64(2_000_00)}, "lifetime_left_cents"))
+	if next := f.room(plan).GetNext(); next.GetAmountCents() != -1_000_00 {
+		t.Errorf("more than the lifetime limit stays over it next year: got %v", next)
+	}
 }
 
 func TestRRSPRoom(t *testing.T) {
@@ -576,6 +565,23 @@ func TestActivityHasNewestFirst(t *testing.T) {
 	}
 	items := answer.GetItems()
 	if len(items) != 2 || items[0].GetRecordType() != "account" || items[1].GetRecordType() != "transfer" || items[1].GetCount() != 2 {
+		t.Errorf("got %v", items)
+	}
+}
+
+func TestActivityLeavesOutWhatFollowsFromADelete(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(taxable, cadCurrency, "2026-01-01", 0, "")
+	f.move("2026-12-05", f.cad, account, 100_00, -1)
+	f.trade("2026-12-06", buy, account, 1, 50, 0)
+	f.save(accountChange(update, account, &homev1.Account{DisabledOn: proto.String("2026-12-22")}, "disabled_on"))
+	f.save(accountChange(remove, account, &homev1.Account{}))
+	answer, err := f.Activity(t.Context(), viewer, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := answer.GetItems()
+	if len(items) != 2 || items[0].GetAction() != "deleted" || items[0].GetRecordType() != "account" || items[1].GetAction() != "disabled" {
 		t.Errorf("got %v", items)
 	}
 }

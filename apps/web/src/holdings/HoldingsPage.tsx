@@ -58,7 +58,7 @@ export function HoldingsPage() {
   const values = (list: Holding[]) =>
     inHome(list, ({ value, valueHome }) => ({ cents: value, inHome: valueHome }));
   const gains = inHome(shown, ({ gain, gainHome }) => ({ cents: gain, inHome: gainHome }));
-  const unpriced = shown.filter((h) => h.value === null).length;
+  const unpriced = shown.filter((h) => h.price === null).length;
   const accountTotals = investing.map((a) => {
     const balance = balances?.get(a.id);
     return balance && { cents: balance.amount, inHome: balance.home, currency: a.currency };

@@ -193,7 +193,7 @@ export function IncomeExpensesPage() {
   );
 
   function average(total: number) {
-    if (!report) return "";
+    if (!report || !months.length) return "";
     return months.length > 1
       ? `${money(Math.round(total / months.length), home)} a month on average`
       : monthYearText(months[0] ?? "", "long");

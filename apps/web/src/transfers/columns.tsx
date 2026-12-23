@@ -82,7 +82,12 @@ function sideColumn(
 }
 
 export function transferColumns(context: SheetContext): TransferColumn[] {
-  const { home } = context;
+  const { accounts, home } = context;
+  // A paste can choose other accounts for a row, before its from and to are looked up again.
+  const sidesNow = ({ fromId, toId }: TransferRow) => ({
+    from: accounts.find((a) => a.id === fromId) ?? null,
+    to: accounts.find((a) => a.id === toId) ?? null,
+  });
   return [
     { ...dateColumn<TransferRow>(), label: "Sent on" },
     sideColumn(context, "from", "From"),
@@ -140,6 +145,7 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
         const cents = receivedOf(row);
         return cents === null ? "" : centsText(cents);
       },
+      editText: (row) => (row.received === null ? "" : centsText(row.received)),
       parse(text) {
         const read = parseAmount(text);
         return "error" in read ? read : { patch: { received: read.cents } };
@@ -177,17 +183,19 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
         const cost = costOf(row);
         return cost ? centsText(cost.cents) : "";
       },
-      parse(text, row) {
+      parse(text, row, { given }) {
+        if (given.includes("received")) return { patch: {} };
         const read = parseAmount(text);
         if ("error" in read) return read;
-        if (isExchange(row)) {
+        if (isExchange(sidesNow(row))) {
           return { error: "Between two currencies, enter the amount received instead." };
         }
         if (row.sent === null) return { error: "Enter the amount sent first." };
         if (read.cents > row.sent) return { error: "That’s more than was sent." };
         return { patch: { received: row.sent - read.cents } };
       },
-      clear: (row) => (isExchange(row) ? {} : { received: null }),
+      clear: (row, { given }) =>
+        given.includes("received") || isExchange(sidesNow(row)) ? {} : { received: null },
       cents(row) {
         const cost = costOf(row);
         return cost && { cents: cost.cents, currency: sentIn(row, home) };

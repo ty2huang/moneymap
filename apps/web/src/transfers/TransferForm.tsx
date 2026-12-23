@@ -105,7 +105,7 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
   );
   const receivedHint = isExchange(sides)
     ? "Leave this empty to estimate it from the exchange rate."
-    : cost?.cents
+    : cost && cost.cents > 0
       ? `The other ${currencySymbol(sentIn(sides, home))}${centsText(cost.cents)} is ${cost.what === "fee" ? "a fee" : "interest"}.`
       : toLoan
         ? "The part that lowers what you owe. The rest is interest."

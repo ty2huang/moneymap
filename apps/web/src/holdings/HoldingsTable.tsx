@@ -22,7 +22,7 @@ const share = (part: number, whole: number | undefined) =>
 export function HoldingsTable({ account, holdings, cash, total, onOpenMenu }: Props) {
   const { currency } = account;
   const inOrder = [...holdings].sort((a, b) => (b.value ?? 0) - (a.value ?? 0));
-  const hasUnpriced = holdings.some((h) => h.value === null);
+  const hasUnpriced = holdings.some((h) => h.price === null);
   return (
     <div className="table-wrap">
       <table className="table holdings-table">

@@ -1,6 +1,7 @@
 package store
 
 import (
+	"cmp"
 	"slices"
 	"sort"
 	"strings"
@@ -15,23 +16,29 @@ const nonRegistered = "non_registered"
 
 type share struct{ symbol, exchange, currency string }
 
-// moment puts what happened to a share in order. Trades on the same day are in the order they were added, and a typed-in
-// price comes after them, because it's for the end of the day.
+// moment puts what happened to a share in order. Things in the same part of the same day are in the order they were added.
 type moment struct {
 	on   string
+	part partOfDay
 	id   string
-	last bool
 }
+
+type partOfDay int
+
+const (
+	// A split counts before the stock market opens, so every price of that day is for the shares after it.
+	beforeOpening partOfDay = iota
+	whileOpen
+	// Typed-in prices are for the end of the day.
+	afterClosing
+)
 
 func (m moment) compare(other moment) int {
 	if by := strings.Compare(m.on, other.on); by != 0 {
 		return by
 	}
-	if m.last != other.last {
-		if m.last {
-			return 1
-		}
-		return -1
+	if by := cmp.Compare(m.part, other.part); by != 0 {
+		return by
 	}
 	return strings.Compare(m.id, other.id)
 }
@@ -42,28 +49,70 @@ type quote struct {
 	isTyped bool
 }
 
-// step is a trade, or several, and what a holding had after it.
+// step is a trade, and what a holding had after it.
 type step struct {
-	at       moment
-	sharesE8 int64
+	at moment
+	// heldE8 also counts trades that don't have a price yet. sharesE8 is the part of them whose cost is known, and the
+	// only part that adds to balances.
+	heldE8, sharesE8 int64
 	// For a split: prices from before it are multiplied by splitBy and divided by splitOver.
 	splitBy, splitOver int64
 	// What all trades up to here cost, less what they brought in.
 	costCents int64
 }
 
-// holding is one share in one account, from its trades that have both shares and a price.
+// holding is one share in one account.
 type holding struct {
 	share
-	accountID string
-	steps     []step
-	splits    []step
-	quotes    []quote // from every account that has traded it, oldest first
+	accountID    string
+	canSellShort bool
+	steps        []step
+	splits       []step
+	quotes       []quote // from every account that has traded it, oldest first
 }
 
 // isComplete is false while a trade is still being filled in. Until then it changes no balance, income or expense, but
 // position does count its shares.
 func isComplete(t db.Trade) bool { return t.Symbol != "" && t.SharesE8 != nil && t.PriceE8 != nil }
+
+func changesShares(t db.Trade) bool { return t.Symbol != "" && t.SharesE8 != nil }
+
+func isSplit(t db.Trade) bool { return changesShares(t) && t.PriceE8 != nil && *t.PriceE8 == 0 }
+
+func canSellShort(account db.Account) bool { return account.Type == nonRegistered }
+
+// splitsFirst sorts trades by day, and puts the splits of shares that were held when a day began ahead of its other trades.
+// Trades have to be by day already, and those of a day in the order they were added.
+func splitsFirst(accounts map[string]db.Account, trades []db.Trade) []db.Trade {
+	type key struct {
+		accountID string
+		share     share
+	}
+	heldE8 := map[key]int64{}
+	sorted := make([]db.Trade, 0, len(trades))
+	for len(trades) > 0 {
+		day := trades
+		if next := slices.IndexFunc(trades, func(t db.Trade) bool { return t.TradedOn != trades[0].TradedOn }); next > 0 {
+			day = trades[:next]
+		}
+		trades = trades[len(day):]
+		isFirst := func(t db.Trade) bool { return isSplit(t) && heldE8[key{t.AccountID, shareOf(accounts, t)}] != 0 }
+		start := len(sorted)
+		for _, wanted := range []bool{true, false} {
+			for _, t := range day {
+				if isFirst(t) == wanted {
+					sorted = append(sorted, t)
+				}
+			}
+		}
+		for _, t := range sorted[start:] {
+			if changesShares(t) {
+				heldE8[key{t.AccountID, shareOf(accounts, t)}] += signed(t.Side, *t.SharesE8)
+			}
+		}
+	}
+	return sorted
+}
 
 func shareOf(accounts map[string]db.Account, t db.Trade) share {
 	return share{t.Symbol, t.Exchange, accounts[t.AccountID].Currency}
@@ -81,12 +130,12 @@ func quotesOf(accounts map[string]db.Account, trades []db.Trade, prices []db.Sha
 	for _, t := range trades {
 		if t.TradedOn <= today && t.Symbol != "" && t.PriceE8 != nil && *t.PriceE8 > 0 {
 			of := shareOf(accounts, t)
-			quotes[of] = append(quotes[of], quote{at: moment{on: t.TradedOn, id: t.ID}, priceE8: *t.PriceE8})
+			quotes[of] = append(quotes[of], quote{at: moment{on: t.TradedOn, part: whileOpen, id: t.ID}, priceE8: *t.PriceE8})
 		}
 	}
 	for _, p := range prices {
 		of := share{p.Symbol, p.Exchange, p.Currency}
-		at := moment{on: p.PricedOn, id: p.ID, last: true}
+		at := moment{on: p.PricedOn, part: afterClosing, id: p.ID}
 		quotes[of] = append(quotes[of], quote{at: at, priceE8: p.PriceE8, isTyped: true})
 	}
 	for _, list := range quotes {
@@ -103,13 +152,15 @@ func holdingsOf(accounts map[string]db.Account, trades []db.Trade, quotes map[sh
 	found := map[key]*holding{}
 	byAccount := map[string][]*holding{}
 	for _, t := range trades {
-		if !isComplete(t) {
+		if !changesShares(t) {
 			continue
 		}
 		of := shareOf(accounts, t)
 		h := found[key{t.AccountID, of}]
 		if h == nil {
-			h = &holding{share: of, accountID: t.AccountID, quotes: quotes[of]}
+			h = &holding{
+				share: of, accountID: t.AccountID, canSellShort: canSellShort(accounts[t.AccountID]), quotes: quotes[of],
+			}
 			found[key{t.AccountID, of}] = h
 			byAccount[t.AccountID] = append(byAccount[t.AccountID], h)
 		}
@@ -118,20 +169,33 @@ func holdingsOf(accounts map[string]db.Account, trades []db.Trade, quotes map[sh
 	return byAccount
 }
 
+// add takes trades in the order of splitsFirst.
 func (h *holding) add(t db.Trade) {
 	var last step
 	if len(h.steps) > 0 {
 		last = h.steps[len(h.steps)-1]
 	}
+	change := signed(t.Side, *t.SharesE8)
 	next := step{
-		at:       moment{on: t.TradedOn, id: t.ID},
-		sharesE8: last.sharesE8 + signed(t.Side, *t.SharesE8), costCents: last.costCents,
+		at:     moment{on: t.TradedOn, part: whileOpen, id: t.ID},
+		heldE8: last.heldE8 + change, sharesE8: last.sharesE8, costCents: last.costCents,
 	}
-	if *t.PriceE8 > 0 {
-		next.costCents += signed(t.Side, worth(*t.SharesE8, *t.PriceE8))
-	} else if isShort := last.sharesE8 < 0; last.sharesE8 != 0 && next.sharesE8 != 0 && isShort == (next.sharesE8 < 0) {
-		next.splitBy, next.splitOver = abs(last.sharesE8), abs(next.sharesE8)
+	switch {
+	case t.PriceE8 == nil:
+	case *t.PriceE8 == 0 && last.heldE8 != 0 && next.heldE8 != 0 && (last.heldE8 < 0) == (next.heldE8 < 0):
+		if last.at.on < t.TradedOn || last.at.part == beforeOpening {
+			next.at.part = beforeOpening
+		}
+		next.splitBy, next.splitOver = abs(last.heldE8), abs(next.heldE8)
+		next.sharesE8 = scaled(last.sharesE8, next.splitOver, next.splitBy)
 		h.splits = append(h.splits, next)
+	default:
+		if !h.canSellShort {
+			// Selling more means that a purchase is missing. What those shares cost isn't known, so selling them changes nothing.
+			change = max(change, -last.sharesE8)
+		}
+		next.sharesE8 += change
+		next.costCents += worth(change, *t.PriceE8)
 	}
 	h.steps = append(h.steps, next)
 }
@@ -203,7 +267,7 @@ func (l *ledger) held() *homev1.GetHoldingsResponse {
 	positions := map[key]*position{}
 	var order []key
 	for _, t := range l.trades {
-		if t.Symbol == "" || t.SharesE8 == nil || t.TradedOn > l.today {
+		if !changesShares(t) || t.TradedOn > l.today {
 			continue
 		}
 		k := key{t.AccountID, shareOf(l.accountByID, t)}
@@ -223,31 +287,32 @@ func (l *ledger) held() *homev1.GetHoldingsResponse {
 		account := l.accountByID[k.accountID]
 		row := &homev1.Holding{
 			AccountId: k.accountID, Symbol: k.share.symbol, Exchange: k.share.exchange, SharesE8: p.sharesE8,
-			MissingTrades: p.sharesE8 < 0 && account.Type != nonRegistered,
+			MissingTrades: p.sharesE8 < 0 && !canSellShort(account),
 		}
 		answer.Holdings = append(answer.Holdings, row)
 		if !p.isCostUnknown {
 			row.AveragePriceE8 = proto.Int64(p.averageE8())
 		}
 		held := l.holdingOf(k.accountID, k.share)
-		if held == nil {
-			held = &holding{share: k.share, quotes: l.quotes[k.share]}
-		}
 		price, ok := held.priceOn(l.today)
 		if !ok {
 			continue
 		}
-		row.PriceE8, row.ValueCents = &price, proto.Int64(worth(p.sharesE8, price))
+		row.PriceE8 = &price
 		from := held.quoteOn(l.today)
 		if from.isTyped {
 			row.PricedOn = &from.at.on
 		} else {
 			row.PriceFromTradeOn = &from.at.on
 		}
+		if row.MissingTrades {
+			continue
+		}
+		row.ValueCents = proto.Int64(worth(p.sharesE8, price))
 		if home, ok := l.rates.convert(row.GetValueCents(), account.Currency, l.home, l.today); ok {
 			row.ValueHomeCents = &home
 		}
-		if p.isCostUnknown || row.MissingTrades {
+		if p.isCostUnknown {
 			continue
 		}
 		row.GainCents = proto.Int64(row.GetValueCents() - p.costCents)
@@ -259,12 +324,8 @@ func (l *ledger) held() *homev1.GetHoldingsResponse {
 }
 
 func (l *ledger) holdingOf(accountID string, of share) *holding {
-	for _, h := range l.holdings[accountID] {
-		if h.share == of {
-			return h
-		}
-	}
-	return nil
+	list := l.holdings[accountID]
+	return list[slices.IndexFunc(list, func(h *holding) bool { return h.share == of })]
 }
 
 // quoteOn is the last one by the end of a day or, if there's none, the first.
@@ -273,8 +334,7 @@ func (h *holding) quoteOn(on string) quote {
 	return h.quotes[max(next-1, 0)]
 }
 
-// position is what's held of a share, and what those shares cost on average. Unlike holding, it counts trades without a
-// price.
+// position is what's held of a share, and what those shares cost on average.
 type position struct {
 	sharesE8      int64
 	costCents     int64 // of the shares held now; below zero for shares sold short

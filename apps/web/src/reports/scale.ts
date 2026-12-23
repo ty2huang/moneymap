@@ -11,7 +11,7 @@ export function scaleFor(values: readonly number[], { fromZero }: { fromZero: bo
   const most = Math.max(...known);
   // An even line gets some room around it too.
   const spread = most - least || Math.abs(most) || 100_00;
-  const rough = spread / 4;
+  const rough = Math.max(spread / 4, 1);
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 2.5, 5].find((n) => n * power >= rough) ?? 10) * power;
   const first = Math.floor(least / step);

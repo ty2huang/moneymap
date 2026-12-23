@@ -21,7 +21,7 @@ test("says what someone did", () => {
     "renamed Meals to Food",
   );
   expect(activityText(item({ action: "start_date_set" }))).toBe(
-    "set pages to start with all dates",
+    "set pages to start with “All dates”",
   );
   // From a newer server.
   expect(activityText(item({ action: "frozen", recordType: "thing" }))).toBe("changed something");

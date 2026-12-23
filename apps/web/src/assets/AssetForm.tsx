@@ -3,7 +3,7 @@ import { useHousehold, useHouseholdState } from "../app/household";
 import { groupOf } from "../data/accounts";
 import { ASSET_TYPES } from "../data/assets";
 import type { Asset, AssetType } from "../data/model";
-import { todayISO } from "../lib/dates";
+import { fmtDate, todayISO } from "../lib/dates";
 import { type Currency, centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
@@ -44,7 +44,8 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   const [problems, setProblems] = useState<Problems>({});
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
   const loans = [...accounts.values()].filter((a) => groupOf(a) === "loan");
-  const isFormerOwner = fields.ownerId && !people.some((p) => p.userId === fields.ownerId);
+  const owners = people.filter((p) => !p.hasLeft || p.userId === asset?.ownerId);
+  const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
     const found: Problems = {};
@@ -54,6 +55,8 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
     if (!name) found.name = "Give this asset a name.";
     if (fields.purchasedOn > today && fields.purchasedOn !== asset?.purchasedOn) {
       found.purchasedOn = "The date can’t be in the future.";
+    } else if (asset?.soldOn && fields.purchasedOn > asset.soldOn) {
+      found.purchasedOn = `It was sold on ${fmtDate(asset.soldOn)}, so it was bought by then.`;
     }
     if (isWrong(purchasePrice)) found.purchasePrice = "Enter an amount, or leave it empty.";
     if (isWrong(value)) found.value = "Enter an amount, or leave it empty.";
@@ -146,7 +149,7 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
               onChange={(e) => change({ ownerId: e.target.value })}
             >
               <option value="">Joint (shared)</option>
-              {people.map((p) => (
+              {owners.map((p) => (
                 <option key={p.userId} value={p.userId}>
                   {p.name}
                 </option>

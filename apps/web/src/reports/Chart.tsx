@@ -27,13 +27,19 @@ interface Props {
 const MOST_LABELS = 12;
 const MOST_ON_PHONE = 4;
 
-function axisText(cents: number, home: Currency, isShort: boolean) {
-  const sign = cents < 0 ? "−" : "";
-  const text = new Intl.NumberFormat("en-US", {
-    notation: isShort ? "compact" : "standard",
-    maximumFractionDigits: isShort ? 2 : 0,
-  }).format(Math.abs(cents) / 100);
-  return `${sign}${money(0, home).replace("0.00", "")}${text}`;
+function axisTexts(ticks: readonly number[], home: Currency): string[] {
+  const isShort = Math.max(...ticks.map(Math.abs)) >= 10_000_00;
+  const format = new Intl.NumberFormat(
+    "en-US",
+    isShort
+      ? { notation: "compact", maximumFractionDigits: 5 }
+      : { minimumFractionDigits: ticks.every((cents) => cents % 100 === 0) ? 0 : 2 },
+  );
+  const symbol = money(0, home).replace("0.00", "");
+  return ticks.map((cents) => {
+    const text = `${symbol}${format.format(Math.abs(cents) / 100)}`;
+    return cents < 0 ? `−${text}` : text;
+  });
 }
 
 export function Chart(props: Props) {
@@ -42,7 +48,7 @@ export function Chart(props: Props) {
   const [chosen, setChosen] = useState<number | null>(null);
   // There can be fewer now than when it was chosen.
   const active = chosen !== null && chosen < count ? chosen : null;
-  const isShort = Math.max(...scale.ticks.map(Math.abs)) >= 10_000_00;
+  const tickTexts = axisTexts(scale.ticks, home);
   const all = Array.from({ length: count }, (_, i) => i);
   const every = Math.ceil(count / (isPhone ? MOST_ON_PHONE : MOST_LABELS));
   // Counted from the latest, so that one always has a label.
@@ -72,9 +78,9 @@ export function Chart(props: Props) {
       )}
       <div className="chart-body">
         <div className="chart-ticks" aria-hidden="true">
-          {scale.ticks.map((tick) => (
+          {scale.ticks.map((tick, i) => (
             <span key={tick} style={{ bottom: `${heightIn(scale, tick) * 100}%` }}>
-              {axisText(tick, home, isShort)}
+              {tickTexts[i]}
             </span>
           ))}
         </div>
