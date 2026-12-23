@@ -3,6 +3,8 @@ package background
 import (
 	"errors"
 	"fmt"
+	"io/fs"
+	"path/filepath"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -42,7 +44,10 @@ func prepareData(dir string, serviceAccount *windows.SID) error {
 	if !errors.Is(err, windows.ERROR_ALREADY_EXISTS) {
 		return err
 	}
-	return limitExisting(path, rights)
+	if err := limitExisting(path, rights); err != nil {
+		return err
+	}
+	return limitContents(dir)
 }
 
 func limitExisting(path *uint16, rights *windows.SECURITY_DESCRIPTOR) error {
@@ -79,4 +84,36 @@ func limitExisting(path *uint16, rights *windows.SECURITY_DESCRIPTOR) error {
 	}
 	return windows.SetSecurityInfo(folder, windows.SE_FILE_OBJECT,
 		windows.DACL_SECURITY_INFORMATION|windows.PROTECTED_DACL_SECURITY_INFORMATION, nil, nil, list, nil)
+}
+
+// limitContents leaves everything in the folder with only the rights it gets from the folder. Files keep any others they
+// were given, such as the ones Explorer adds for someone who opens the folder as an administrator.
+func limitContents(dir string) error {
+	inherited, err := windows.SecurityDescriptorFromString("O:BAD:")
+	if err != nil {
+		return err
+	}
+	owner, _, err := inherited.Owner()
+	if err != nil {
+		return err
+	}
+	list, _, err := inherited.DACL()
+	if err != nil {
+		return err
+	}
+	if list == nil {
+		// Windows takes a missing list, unlike an empty one, to mean that everyone is let in.
+		return errors.New("no access list to set")
+	}
+	return filepath.WalkDir(dir, func(path string, entry fs.DirEntry, err error) error {
+		if err != nil || path == dir {
+			return err
+		}
+		if !entry.IsDir() && !entry.Type().IsRegular() {
+			return fmt.Errorf("%s is a link: %w", path, errFolderNotOurs)
+		}
+		return windows.SetNamedSecurityInfo(path, windows.SE_FILE_OBJECT,
+			windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION|windows.UNPROTECTED_DACL_SECURITY_INFORMATION,
+			owner, nil, list, nil)
+	})
 }
