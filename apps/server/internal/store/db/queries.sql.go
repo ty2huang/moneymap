@@ -101,6 +101,24 @@ func (q *Queries) DeleteTransaction(ctx context.Context, id string) error {
 	return err
 }
 
+const describeRecords = `-- name: DescribeRecords :one
+SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last_change_at,
+  (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions
+`
+
+type DescribeRecordsRow struct {
+	LastChangeAt string `json:"last_change_at"`
+	Accounts     int64  `json:"accounts"`
+	Transactions int64  `json:"transactions"`
+}
+
+func (q *Queries) DescribeRecords(ctx context.Context) (DescribeRecordsRow, error) {
+	row := q.db.QueryRowContext(ctx, describeRecords)
+	var i DescribeRecordsRow
+	err := row.Scan(&i.LastChangeAt, &i.Accounts, &i.Transactions)
+	return i, err
+}
+
 const getAccount = `-- name: GetAccount :one
 SELECT id, name, type, currency, institution, last4, owner_user_id, start_on, start_balance_cents, credit_limit_cents, interest_rate_e3, disabled_on, version FROM accounts WHERE id = ?
 `
@@ -207,7 +225,7 @@ func (q *Queries) GetCommit(ctx context.Context, commitID string) (Commit, error
 }
 
 const getHousehold = `-- name: GetHousehold :one
-SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, backup_every, backup_weekday, backup_hour, backup_folder, version FROM household WHERE only_row = 1
+SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, version FROM household WHERE only_row = 1
 `
 
 func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
@@ -222,10 +240,6 @@ func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 		&i.LastSeq,
 		&i.StartFrom,
 		&i.StartSkips,
-		&i.BackupEvery,
-		&i.BackupWeekday,
-		&i.BackupHour,
-		&i.BackupFolder,
 		&i.Version,
 	)
 	return i, err

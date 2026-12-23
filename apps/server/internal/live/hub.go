@@ -10,6 +10,7 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -26,6 +27,7 @@ const (
 type Hub struct {
 	store   *store.Store
 	signIn  SignIn
+	backups *backup.Backups
 	version string
 	origins []string
 
@@ -50,10 +52,10 @@ type Hub struct {
 }
 
 // NewHub lets browsers in from the server's own web app, and from the web apps at origins, such as "https://example.com".
-func NewHub(s *store.Store, signIn SignIn, version string, origins ...string) *Hub {
+func NewHub(s *store.Store, signIn SignIn, backups *backup.Backups, version string, origins ...string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
-		store: s, signIn: signIn, version: version, origins: origins,
+		store: s, signIn: signIn, backups: backups, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
 		live: map[*session]string{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}

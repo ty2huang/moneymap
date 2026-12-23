@@ -954,6 +954,8 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
   version: string;
 
   /**
+   * The household's, which the backup schedule uses.
+   *
    * @generated from field: string time_zone = 2;
    */
   timeZone: string;
@@ -1001,7 +1003,7 @@ export const ServerStatusSchema: GenMessage<ServerStatus> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_session, 18);
 
 /**
- * In the server's own time zone.
+ * In the household's time zone.
  *
  * @generated from message moneymap.home.v1.BackupSchedule
  */

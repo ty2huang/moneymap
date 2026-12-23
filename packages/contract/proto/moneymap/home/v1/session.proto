@@ -266,6 +266,7 @@ message GetServerStatusRequest {}
 
 message ServerStatus {
   string version = 1;
+  // The household's, which the backup schedule uses.
   string time_zone = 2;
   BackupSchedule backup_schedule = 3;
   // The last one that worked.
@@ -279,7 +280,7 @@ message ServerStatus {
   bool backup_failing = 7;
 }
 
-// In the server's own time zone.
+// In the household's time zone.
 message BackupSchedule {
   bool weekly = 1;
   // Weekly only. Sunday is 0.

@@ -4,6 +4,10 @@ plugins:
   - local: [go, tool, protoc-gen-go]
     out: gen/go
     opt: module=github.com/ty2huang/moneymap/packages/contract/gen/go
+  - local: [go, tool, protoc-gen-connect-go]
+    out: gen/go
+    opt: module=github.com/ty2huang/moneymap/packages/contract/gen/go
+    types: [moneymap.control.v1.ControlService]
   - local: protoc-gen-es
     out: gen/ts
     opt: target=ts

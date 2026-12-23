@@ -7,13 +7,16 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/coder/websocket"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -26,12 +29,25 @@ const (
 
 func open(t *testing.T, dir string) *Home {
 	t.Helper()
-	h, err := Open(t.Context(), Options{Dir: dir, ServerID: "server", Version: "test", WebOrigin: "https://app.example"})
+	h, _ := openWithBackups(t, dir)
+	return h
+}
+
+func openWithBackups(t *testing.T, dir string) (*Home, *backup.Backups) {
+	t.Helper()
+	backups, err := backup.New(t.Context(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
+	h, err := Open(t.Context(), Options{
+		Dir: dir, ServerID: "server", Version: "test", WebOrigin: "https://app.example", Backups: backups,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	backups.Use(h)
 	t.Cleanup(func() { _ = h.Close() })
-	return h
+	return h, backups
 }
 
 func assignment(key ed25519.PublicKey, household string) *cloudv1.Assignment {
@@ -155,5 +171,140 @@ func TestAHouseholdIDThatIsAPathIsRefused(t *testing.T) {
 	public, _, _ := ed25519.GenerateKey(nil)
 	if err := open(t, t.TempDir()).Assign(t.Context(), assignment(public, "../../elsewhere")); err == nil {
 		t.Error("accepted it")
+	}
+}
+
+func addAccount(t *testing.T, conn *websocket.Conn, name string) {
+	t.Helper()
+	answer := ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{
+		CommitId: uuid.NewString(),
+		Changes: []*homev1.Change{{Operation: homev1.Operation_OPERATION_CREATE, Record: &homev1.Record{
+			Id: uuid.NewString(), Kind: &homev1.Record_Account{Account: &homev1.Account{
+				Name: name, Type: homev1.AccountType_ACCOUNT_TYPE_CHEQUING, Currency: homev1.Currency_CURRENCY_CAD, StartOn: "2026-01-01",
+			}},
+		}}},
+	}}})
+	if results := answer.GetCommit().GetResults(); len(results) != 1 || !results[0].GetSaved() {
+		t.Fatalf("got %v", answer)
+	}
+}
+
+func accountNames(t *testing.T, conn *websocket.Conn) []string {
+	t.Helper()
+	var names []string
+	answer := ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+	for _, record := range answer.GetLoadPage().GetRecords() {
+		if account := record.GetAccount(); account != nil {
+			names = append(names, account.GetName())
+		}
+	}
+	return names
+}
+
+func ask(t *testing.T, conn *websocket.Conn, msg *homev1.ClientMessage) *homev1.ServerMessage {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	conn.SetReadLimit(1 << 24)
+	data, err := proto.Marshal(msg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := conn.Write(ctx, websocket.MessageBinary, data); err != nil {
+		t.Fatal(err)
+	}
+	if _, data, err = conn.Read(ctx); err != nil {
+		t.Fatal(err)
+	}
+	answer := &homev1.ServerMessage{}
+	if err := proto.Unmarshal(data, answer); err != nil {
+		t.Fatal(err)
+	}
+	return answer
+}
+
+func TestRestoringPutsBackTheRecordsAndMakesAppsLoadThemAgain(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h, backups := openWithBackups(t, t.TempDir())
+	server := httptest.NewServer(h)
+	defer server.Close()
+	assign(t, h, assignment(public, oneHousehold))
+	conn, before := signInTo(t, server.URL, private, oneHousehold)
+	addAccount(t, conn, "Backed up")
+	if err := backups.BackUp(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	made, err := backups.List()
+	if err != nil || len(made) != 1 {
+		t.Fatalf("got %v, %v", made, err)
+	}
+	conn, _ = signInTo(t, server.URL, private, oneHousehold)
+	addAccount(t, conn, "Added later")
+
+	if err := backups.Restore(t.Context(), made[0].Path, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := conn.Read(t.Context()); err == nil {
+		t.Error("the app is still connected")
+	}
+	conn, after := signInTo(t, server.URL, private, oneHousehold)
+	if after.GetWelcome().GetEpoch() == before.GetWelcome().GetEpoch() {
+		t.Error("the epoch is the same, so apps would keep what they had")
+	}
+	if names := accountNames(t, conn); !slices.Equal(names, []string{"Backed up"}) {
+		t.Errorf("got accounts %v", names)
+	}
+}
+
+func TestAFailedReplacementKeepsTheRecords(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	server := httptest.NewServer(h)
+	defer server.Close()
+	assign(t, h, assignment(public, oneHousehold))
+	conn, _ := signInTo(t, server.URL, private, oneHousehold)
+	addAccount(t, conn, "Mine")
+
+	junk := filepath.Join(t.TempDir(), "junk.db")
+	if err := os.WriteFile(junk, []byte("not a database, but long enough to look at"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, path := range []string{junk, filepath.Join(t.TempDir(), "missing.db")} {
+		if err := h.Replace(t.Context(), path); err == nil {
+			t.Error("no error")
+		}
+		conn, _ = signInTo(t, server.URL, private, oneHousehold)
+		if names := accountNames(t, conn); !slices.Equal(names, []string{"Mine"}) {
+			t.Errorf("got accounts %v", names)
+		}
+	}
+}
+
+// An app that asks about backups must not wait for the household to close, because closing waits for the app.
+func TestAskingAboutBackupsWhileClosing(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	server := httptest.NewServer(h)
+	defer server.Close()
+	assign(t, h, assignment(public, oneHousehold))
+	conn, _ := signInTo(t, server.URL, private, oneHousehold)
+	status, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetServerStatus{}})
+	go func() {
+		for conn.Write(context.Background(), websocket.MessageBinary, status) == nil {
+			if _, _, err := conn.Read(context.Background()); err != nil {
+				return
+			}
+		}
+	}()
+	time.Sleep(50 * time.Millisecond)
+	closed := make(chan error, 1)
+	go func() { closed <- h.Close() }()
+	select {
+	case err := <-closed:
+		if err != nil {
+			t.Error(err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("still closing")
 	}
 }
