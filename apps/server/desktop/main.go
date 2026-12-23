@@ -1,0 +1,108 @@
+// The desktop app is a window onto the MoneyMap Server that runs in the background on this computer. The server doesn't
+// need it: its commands do the same.
+package main
+
+import (
+	"context"
+	"embed"
+	"errors"
+	"flag"
+	"io/fs"
+	"log/slog"
+	"net/http"
+	"os"
+
+	"connectrpc.com/connect"
+	"github.com/wailsapp/wails/v3/pkg/application"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/background"
+	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1/controlv1connect"
+)
+
+const name = "MoneyMap Server"
+
+//go:embed all:dist
+var dist embed.FS
+
+//go:embed packaging/icon.png
+var icon []byte
+
+func main() {
+	if err := run(); err != nil {
+		slog.Error("the desktop app failed", "error", err)
+		os.Exit(1)
+	}
+}
+
+func run() error {
+	installed, err := background.DataFolder()
+	if err != nil {
+		return err
+	}
+	dataDir := flag.String("data", installed, "data folder of the server to control")
+	flag.Parse()
+	client, err := control.NewClient(*dataDir)
+	if err != nil {
+		return err
+	}
+	page, err := fs.Sub(dist, "dist")
+	if err != nil {
+		return err
+	}
+
+	var window *application.WebviewWindow
+	app := application.New(application.Options{
+		Name:     name,
+		Icon:     icon,
+		LogLevel: slog.LevelWarn,
+		Assets:   application.AssetOptions{Handler: handler(client, page), DisableLogging: true},
+		Services: []application.Service{application.NewService(&Desktop{server: client})},
+		Linux:    application.LinuxOptions{ApplicationID: "io.github.ty2huang.moneymap.server"},
+		SingleInstance: &application.SingleInstanceOptions{
+			UniqueID: "io.github.ty2huang.moneymap.server",
+			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
+				window.Restore()
+				window.Focus()
+			},
+		},
+	})
+	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
+		Title: name, Width: 620, Height: 780, MinWidth: 440, MinHeight: 480,
+		BackgroundColour: application.NewRGB(245, 246, 248),
+		Linux:            application.LinuxWindow{Icon: icon},
+	})
+	return app.Run()
+}
+
+// handler answers the window. No other program can reach it, because it isn't on the network.
+func handler(server controlv1connect.ControlServiceHandler, page fs.FS) http.Handler {
+	mux := http.NewServeMux()
+	mux.Handle(controlv1connect.NewControlServiceHandler(server, connect.WithInterceptors(connect.UnaryInterceptorFunc(passOnErrors))))
+	mux.Handle("/", application.AssetFileServerFS(page))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// React Aria sets styles on elements.
+		w.Header().Set("Content-Security-Policy", "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:")
+		mux.ServeHTTP(w, r)
+	})
+}
+
+// passOnErrors gives the window the server's own errors. Connect hides errors that came from another server unless
+// they're made again.
+func passOnErrors(next connect.UnaryFunc) connect.UnaryFunc {
+	return func(ctx context.Context, request connect.AnyRequest) (connect.AnyResponse, error) {
+		response, err := next(ctx, request)
+		if errors.Is(err, control.ErrNotRunning) {
+			return nil, connect.NewError(connect.CodeUnavailable, control.ErrNotRunning)
+		}
+		received := (*connect.Error)(nil)
+		if !errors.As(err, &received) {
+			return response, err
+		}
+		passed := connect.NewError(received.Code(), errors.New(received.Message()))
+		for _, detail := range received.Details() {
+			passed.AddDetail(detail)
+		}
+		return nil, passed
+	}
+}

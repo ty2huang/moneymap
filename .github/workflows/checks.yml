@@ -37,6 +37,41 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
+  desktop:
+    name: Server desktop app on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes libgtk-4-dev libwebkitgtk-6.0-dev
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moneymap/server-desktop check:app
+      - run: pnpm --filter @moneymap/server-desktop build:app
+      - if: runner.os == 'Windows'
+        run: pnpm --filter @moneymap/server-desktop test:windows
+      - if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@v7
+        with:
+          name: desktop-app-on-windows
+          path: apps/server/desktop/bin/screenshot.png
+          retention-days: 7
+
   tidy:
     name: Formatting and generated code
     runs-on: ubuntu-latest
@@ -61,6 +96,8 @@ jobs:
         working-directory: packages/contract
       - run: go mod tidy
         working-directory: apps/server
+      - run: go mod tidy
+        working-directory: apps/server/desktop
       - name: Fail if anything changed
         run: |
           git add --all

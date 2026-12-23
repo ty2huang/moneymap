@@ -2,6 +2,10 @@
   "name": "@moneymap/web",
   "private": true,
   "type": "module",
+  "exports": {
+    "./styles/*": "./src/styles/*",
+    "./ui/*": "./src/ui/*.tsx"
+  },
   "scripts": {
     "dev": "vite --mode local",
     "dev:cloud": "vite --mode cloud",

@@ -1,0 +1,176 @@
+@import "@moneymap/web/styles/base.css";
+@import "@moneymap/web/styles/overlays.css";
+
+main {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  max-width: 640px;
+  margin: 0 auto;
+  padding: 20px;
+}
+p {
+  margin: 0 0 12px;
+  color: var(--text-2);
+}
+.computer,
+.version {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.version {
+  text-align: center;
+}
+.card {
+  padding: 24px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow);
+}
+.card > :last-child {
+  margin-bottom: 0;
+}
+.card h1,
+.card h2 {
+  margin: 0 0 8px;
+  font-size: 19px;
+  font-weight: 650;
+}
+.card .muted {
+  font-size: 13px;
+}
+.code {
+  display: block;
+  margin: 4px 0 16px;
+  padding: 16px;
+  font: 600 34px / 1.2 var(--mono);
+  letter-spacing: 0.16em;
+  text-align: center;
+  user-select: all;
+  background: var(--accent-soft);
+  border-radius: var(--radius);
+}
+
+.setting {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.setting h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.setting-text {
+  min-width: 0;
+}
+.setting-text p {
+  margin: 0;
+  font-size: 13px;
+}
+.setting-buttons {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.schedule {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.path {
+  overflow-wrap: anywhere;
+}
+.setting-text .warning {
+  margin-top: 4px;
+  color: var(--warning);
+}
+.problem {
+  margin: 12px 0;
+  padding: 10px 12px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-radius: 8px;
+}
+.setting-text .problem {
+  margin-top: 8px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.card > .actions {
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.modal-body > :last-child {
+  margin-bottom: 0;
+}
+.recovery-key {
+  display: block;
+  margin-bottom: 12px;
+  padding: 12px;
+  min-height: 64px;
+  font: 14px / 1.5 var(--mono);
+  word-break: break-all;
+  user-select: all;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.recovery-key-input {
+  font-family: var(--mono);
+}
+.backup-list {
+  max-height: 260px;
+  margin: 0 0 12px;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+}
+.backup-list li + li {
+  border-top: 1px solid var(--border);
+}
+.backup-list button {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 12px;
+  font: inherit;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+  background: none;
+  border: 0;
+}
+.backup-list button > :first-child::first-letter {
+  text-transform: uppercase;
+}
+.backup-list button:hover:enabled {
+  background: var(--surface-2);
+}
+.backup-list button:focus-visible {
+  outline-offset: -2px;
+}
+
+@media (max-width: 480px) {
+  .setting {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .setting-buttons {
+    align-items: flex-start;
+  }
+}

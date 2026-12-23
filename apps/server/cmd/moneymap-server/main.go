@@ -20,6 +20,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/control/service"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
@@ -177,7 +178,7 @@ func runLocal(ctx context.Context, c config, listener net.Listener) (err error) 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
-		return serveControl(ctx, c.dataDir, control.Options{
+		return serveControl(ctx, c.dataDir, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computerName(), IsPaired: func() bool { return true },
 		})
 	})
@@ -192,12 +193,14 @@ func computerName() string {
 	return name
 }
 
-func serveControl(ctx context.Context, dataDir string, options control.Options) error {
+func serveControl(ctx context.Context, dataDir string, options service.Options) error {
 	listener, err := control.Listen(dataDir)
 	if err != nil {
 		return err
 	}
-	return serveWith(ctx, listener, &http.Server{Handler: control.Handler(options), ConnContext: control.ConnContext})
+	return serveWith(ctx, listener, &http.Server{
+		Handler: control.CheckCallers(service.NewHandler(options)), ConnContext: control.ConnContext,
+	})
 }
 
 func runPaired(ctx context.Context, c config, listener net.Listener) (err error) {
@@ -260,7 +263,7 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	group.Go(func() error { return link.Run(ctx) })
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
-		return serveControl(ctx, c.dataDir, control.Options{
+		return serveControl(ctx, c.dataDir, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud,
 			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
 		})

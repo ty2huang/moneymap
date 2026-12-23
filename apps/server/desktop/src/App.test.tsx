@@ -1,0 +1,203 @@
+import { create } from "@bufbuild/protobuf";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { Code, ConnectError } from "@connectrpc/connect";
+import {
+  type BackupStatus,
+  BackupStatusSchema,
+  GetStatusResponseSchema,
+  Problem_Kind,
+  ProblemSchema,
+} from "@moneymap/contract/control";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { App } from "./App";
+import { server } from "./api";
+import { install, pickBackup, pickFolder, saveRecoveryKey } from "./desktop";
+import { moment } from "./times";
+
+vi.mock("./desktop", () => ({
+  install: vi.fn(),
+  openInBrowser: vi.fn(),
+  copy: vi.fn(),
+  pickFolder: vi.fn(),
+  pickBackup: vi.fn(),
+  saveRecoveryKey: vi.fn(),
+}));
+vi.mock("./api", async (original) => ({
+  ...(await original<typeof import("./api")>()),
+  server: {
+    getStatus: vi.fn(),
+    setBackupFolder: vi.fn(),
+    setBackupSchedule: vi.fn(),
+    backUpNow: vi.fn(),
+    getRecoveryKey: vi.fn(),
+    confirmRecoveryKey: vi.fn(),
+    listBackups: vi.fn(),
+    inspectBackup: vi.fn(),
+    restoreBackup: vi.fn(),
+  },
+}));
+
+const stub = vi.mocked(server) as unknown as Record<string, ReturnType<typeof vi.fn>>;
+
+const problem = (kind: Problem_Kind) =>
+  new ConnectError("from the server", Code.FailedPrecondition, undefined, [
+    { desc: ProblemSchema, value: { kind } },
+  ]);
+
+let backup: BackupStatus;
+const change = (changes: Partial<BackupStatus>) => {
+  backup = { ...backup, ...changes };
+  return { backup };
+};
+const paired = () =>
+  create(GetStatusResponseSchema, {
+    paired: true,
+    connected: true,
+    webOrigin: "https://app.example",
+    computerName: "PC",
+    backup,
+  });
+
+beforeEach(() => {
+  backup = create(BackupStatusSchema, {
+    folder: "/data/backups",
+    isStandardFolder: true,
+    onSameDrive: true,
+    timeZone: "America/Toronto",
+    schedule: { hour: 3 },
+  });
+  stub.getStatus?.mockImplementation(async () => paired());
+});
+afterEach(() => {
+  cleanup();
+  vi.resetAllMocks();
+});
+
+const renderApp = () =>
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <App />
+    </QueryClientProvider>,
+  );
+const click = async (name: string | RegExp) =>
+  fireEvent.click(await screen.findByRole("button", { name }));
+
+test("shows the pairing code until the computer is paired", async () => {
+  stub.getStatus?.mockResolvedValue(
+    create(GetStatusResponseSchema, {
+      connected: true,
+      webOrigin: "https://app.example",
+      pairingCode: "ABC234",
+      backup,
+    }),
+  );
+  renderApp();
+  expect(await screen.findByText("ABC234")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Back up now" })).toHaveProperty("disabled", true);
+});
+
+test("offers to set the server up when it isn’t running", async () => {
+  stub.getStatus?.mockRejectedValue(new ConnectError("not running", Code.Unavailable));
+  vi.mocked(install).mockRejectedValue(new Error("lingering is off"));
+  renderApp();
+  await click("Set up MoneyMap Server");
+  expect((await screen.findByRole("alert")).textContent).toContain("lingering is off");
+});
+
+test("tells people who aren’t administrators that they can’t change it", async () => {
+  stub.getStatus?.mockRejectedValue(new ConnectError("no", Code.PermissionDenied));
+  renderApp();
+  expect((await screen.findByRole("alert")).textContent).toContain("Only an administrator");
+});
+
+test("changes the folder, and says why one doesn’t work", async () => {
+  vi.mocked(pickFolder).mockResolvedValue("/usb");
+  stub.setBackupFolder?.mockRejectedValueOnce(problem(Problem_Kind.FOLDER_NOT_ALLOWED));
+  stub.setBackupFolder?.mockImplementation(async ({ folder }) =>
+    change({ folder, isStandardFolder: false, onSameDrive: false }),
+  );
+  renderApp();
+  await click("Choose…");
+  expect((await screen.findByRole("alert")).textContent).toContain("isn’t allowed to write");
+  await click("Choose…");
+  expect(await screen.findByText("/usb")).toBeDefined();
+  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByText(/same drive/)).toBeNull();
+});
+
+test("doesn’t change the folder when the person cancels", async () => {
+  vi.mocked(pickFolder).mockResolvedValue("");
+  renderApp();
+  await click("Choose…");
+  await waitFor(() => expect(pickFolder).toHaveBeenCalled());
+  expect(stub.setBackupFolder).not.toHaveBeenCalled();
+});
+
+test("changes the schedule", async () => {
+  stub.setBackupSchedule?.mockImplementation(async ({ schedule }) => change({ schedule }));
+  renderApp();
+  fireEvent.change(await screen.findByLabelText("Day"), { target: { value: "5" } });
+  await waitFor(() => expect(backup.schedule?.weekday).toBe(5));
+  fireEvent.change(screen.getByLabelText("Time"), { target: { value: "22" } });
+  await waitFor(() =>
+    expect(stub.setBackupSchedule).toHaveBeenLastCalledWith({
+      schedule: { weekly: true, weekday: 5, hour: 22 },
+    }),
+  );
+});
+
+test("asks to save the recovery key until the person says they have", async () => {
+  stub.getRecoveryKey?.mockResolvedValue({ recoveryKey: "AGE-SECRET-KEY-PQ-1TEST" });
+  stub.confirmRecoveryKey?.mockImplementation(async () => change({ recoveryKeyConfirmed: true }));
+  vi.mocked(saveRecoveryKey).mockResolvedValue(true);
+  renderApp();
+  await click("Save it…");
+  expect(await screen.findByText("AGE-SECRET-KEY-PQ-1TEST")).toBeDefined();
+  await click("Save to a file…");
+  expect(await screen.findByRole("button", { name: "Saved" })).toBeDefined();
+  await click("I’ve saved it");
+  expect(await screen.findByRole("button", { name: "Show…" })).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("restores a backup from another computer with its recovery key", async () => {
+  vi.mocked(pickBackup).mockResolvedValue("/usb/old.age");
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  stub.inspectBackup?.mockImplementation(async ({ recoveryKey }) => {
+    if (recoveryKey === "right") return { accounts: 1n, transactions: 1234n };
+    throw problem(Problem_Kind.WRONG_KEY);
+  });
+  stub.restoreBackup?.mockImplementation(async () => change({}));
+  renderApp();
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  const key = await screen.findByLabelText("Recovery key");
+  expect(screen.queryByText(/doesn’t open this backup/)).toBeNull();
+  fireEvent.change(key, { target: { value: "wrong" } });
+  await click("Open backup");
+  expect(await screen.findByText(/doesn’t open this backup/)).toBeDefined();
+  fireEvent.change(screen.getByLabelText("Recovery key"), { target: { value: "right" } });
+  await click("Open backup");
+  expect(await screen.findByText("1,234 transactions")).toBeDefined();
+  expect(screen.getByText("1 account")).toBeDefined();
+  expect(stub.restoreBackup).not.toHaveBeenCalled();
+  await click("Replace and restore");
+  expect(await screen.findByText("Restored")).toBeDefined();
+  expect(stub.restoreBackup).toHaveBeenCalledWith({ path: "/usb/old.age", recoveryKey: "right" });
+});
+
+test("says when backups are failing", async () => {
+  change({ problem: create(ProblemSchema, { kind: Problem_Kind.FOLDER_MISSING }) });
+  renderApp();
+  expect((await screen.findByRole("alert")).textContent).toContain("USB or network drive");
+});
+
+test("times are in the household’s time zone", () => {
+  const now = Date.parse("2026-12-23T04:30:00Z"); // still December 22 in Toronto
+  const at = (text: string) => moment(timestampFromMs(Date.parse(text)), "America/Toronto", now);
+  expect(at("2026-12-23T08:00:00Z")).toBe("tomorrow at 3:00 AM");
+  expect(at("2026-12-22T08:00:00Z")).toBe("today at 3:00 AM");
+  expect(at("2026-12-01T08:00:00Z")).toBe("December 1, 2026 at 3:00 AM");
+});

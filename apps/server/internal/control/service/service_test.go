@@ -1,4 +1,4 @@
-package control
+package service
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
+	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
@@ -19,7 +20,7 @@ type noRecords struct{ backup.Records }
 
 func (noRecords) Household() (store.Household, bool) { return store.Household{}, false }
 
-func startUnpaired(t *testing.T) (dataDir string, c Client) {
+func startUnpaired(t *testing.T) (dataDir string, c control.Client) {
 	t.Helper()
 	dataDir = t.TempDir()
 	backups, err := backup.New(t.Context(), dataDir)
@@ -27,23 +28,23 @@ func startUnpaired(t *testing.T) (dataDir string, c Client) {
 		t.Fatal(err)
 	}
 	backups.Use(noRecords{})
-	listener, err := Listen(dataDir)
+	listener, err := control.Listen(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	server := &http.Server{ConnContext: ConnContext, Handler: Handler(Options{
+	server := &http.Server{ConnContext: control.ConnContext, Handler: control.CheckCallers(NewHandler(Options{
 		Backups: backups, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
 		IsPaired:     func() bool { return false },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
-	})}
+	}))}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
 	return dataDir, newClient(t, dataDir)
 }
 
-func newClient(t *testing.T, dataDir string) Client {
+func newClient(t *testing.T, dataDir string) control.Client {
 	t.Helper()
-	c, err := NewClient(dataDir)
+	c, err := control.NewClient(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -82,10 +83,10 @@ func TestSettingsAreKept(t *testing.T) {
 func TestErrorsSayWhatAPersonCanDo(t *testing.T) {
 	_, c := startUnpaired(t)
 	_, err := c.SetBackupFolder(t.Context(), &controlv1.SetBackupFolderRequest{Folder: filepath.Join(t.TempDir(), "gone")})
-	if ProblemOf(err) != controlv1.Problem_KIND_FOLDER_MISSING {
+	if control.ProblemOf(err) != controlv1.Problem_KIND_FOLDER_MISSING {
 		t.Errorf("got %v", err)
 	}
-	if _, err := c.BackUpNow(t.Context(), &controlv1.BackUpNowRequest{}); ProblemOf(err) != controlv1.Problem_KIND_NOT_PAIRED {
+	if _, err := c.BackUpNow(t.Context(), &controlv1.BackUpNowRequest{}); control.ProblemOf(err) != controlv1.Problem_KIND_NOT_PAIRED {
 		t.Errorf("got %v", err)
 	}
 	_, err = c.SetBackupSchedule(t.Context(), &controlv1.SetBackupScheduleRequest{Schedule: &controlv1.BackupSchedule{Hour: 24}})
@@ -96,7 +97,7 @@ func TestErrorsSayWhatAPersonCanDo(t *testing.T) {
 
 func TestOneServerForEachDataFolder(t *testing.T) {
 	dataDir, c := startUnpaired(t)
-	if _, err := Listen(dataDir); err == nil {
+	if _, err := control.Listen(dataDir); err == nil {
 		t.Error("a second server started")
 	}
 	if _, err := c.GetStatus(t.Context(), &controlv1.GetStatusRequest{}); err != nil {
@@ -106,16 +107,16 @@ func TestOneServerForEachDataFolder(t *testing.T) {
 
 func TestNoServer(t *testing.T) {
 	dataDir := t.TempDir()
-	if _, err := newClient(t, dataDir).GetStatus(t.Context(), &controlv1.GetStatusRequest{}); !errors.Is(err, ErrNotRunning) {
+	if _, err := newClient(t, dataDir).GetStatus(t.Context(), &controlv1.GetStatusRequest{}); !errors.Is(err, control.ErrNotRunning) {
 		t.Errorf("got %v", err)
 	}
-	listener, err := Listen(dataDir)
+	listener, err := control.Listen(dataDir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(t.Context())
 	cancel()
-	if _, err := newClient(t, dataDir).GetStatus(ctx, &controlv1.GetStatusRequest{}); errors.Is(err, ErrNotRunning) {
+	if _, err := newClient(t, dataDir).GetStatus(ctx, &controlv1.GetStatusRequest{}); errors.Is(err, control.ErrNotRunning) {
 		t.Errorf("got %v", err)
 	}
 	if err := listener.Close(); err != nil {
