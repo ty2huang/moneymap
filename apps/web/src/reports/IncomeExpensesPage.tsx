@@ -14,6 +14,7 @@ import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Segmented } from "../ui/Segmented";
 import { Tip } from "../ui/Tip";
+import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Folds, NO_FOLDS, PivotTable } from "./PivotTable";
 import { filtersBehind, makePivot, sectionsOf } from "./pivot";
 import { useTimeline } from "./useTimeline";
@@ -46,17 +47,7 @@ export function IncomeExpensesPage() {
   const sections = sectionsOf(shownMode, report?.cells ?? [], { book, accounts: records.account });
   const hidden = records.memberSettings.get(me.userId)?.reportHiddenIds ?? [];
   const hiddenIds = new Set(hidden);
-  // A subcategory can't be left out here, but it can be left out already, and is then a choice too.
-  const choices = sections.flatMap(({ rows, label: group }) =>
-    rows
-      .filter(({ id }) => records.category.has(id))
-      .flatMap(({ id, label, rows: subs }): FilterItem[] => [
-        { key: id, label, group },
-        ...subs
-          .filter((sub) => hiddenIds.has(sub.id))
-          .map((sub) => ({ key: sub.id, label: `${label}: ${sub.label}`, group })),
-      ]),
-  );
+  const choices = choicesOf(sections, records.category, hidden);
   const pivot = makePivot(sections, { months, hiddenIds }, MODE_TEXT[shownMode].total);
 
   const saveHidden = (reportHiddenIds: string[]) =>
@@ -64,11 +55,8 @@ export function IncomeExpensesPage() {
       { op: "update", kind: "memberSettings", id: me.userId, patch: { reportHiddenIds } },
     ]);
   function chooseCategories(filter: ColumnFilter | null, choices: FilterItem[]) {
-    // Those that aren't in use now stay as they were.
-    const others = hidden.filter((id) => !choices.some(({ key }) => key === id));
-    const { keys } = filter ?? {};
-    const off = keys ? choices.filter(({ key }) => !keys.includes(key)) : [];
-    saveHidden([...others, ...off.map(({ key }) => key)]);
+    const ticked = filter?.keys ?? choices.map(({ key }) => key);
+    saveHidden(hiddenAfter(ticked, choices, records.category, hidden));
   }
 
   // One mode can be empty when the other isn't, such as after trades without fees.
@@ -106,8 +94,9 @@ export function IncomeExpensesPage() {
   );
 
   if (report && !dates.length) {
+    // The same element as below, so the header isn't replaced, and keeps focus, when the mode changes.
     return (
-      <>
+      <div>
         {header}
         <LeftOut currencies={report.leftOut} what="Amounts" />
         <div className="card empty">
@@ -120,7 +109,7 @@ export function IncomeExpensesPage() {
             Go to Transactions
           </Link>
         </div>
-      </>
+      </div>
     );
   }
   return (

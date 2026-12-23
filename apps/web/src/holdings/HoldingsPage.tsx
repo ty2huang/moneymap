@@ -145,7 +145,7 @@ export function HoldingsPage() {
         currencies={[...new Set(unconverted.map(({ currency }) => currency))]}
         what="Stocks and funds"
       />
-      {(holding.length > 1 || isForeign) && (
+      {(holding.length > 1 || notes.length > 0) && (
         <div className="toolbar">
           {holding.length > 1 && (
             <select
