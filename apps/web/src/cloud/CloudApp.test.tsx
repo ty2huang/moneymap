@@ -53,11 +53,14 @@ test("says so when Google sends someone back without signing them in", async () 
   expect((await screen.findByRole("alert")).textContent).toContain("You weren’t signed in");
 });
 
-test("creates a household on the computer that shows the code", async () => {
+test.each([
+  ["creates a household on the computer that shows the code", false],
+  ["opens a household whose creation failed at the last step", true],
+])("%s", async (_, fails) => {
   const households: object[] = [];
   const created = vi.fn((request: Record<string, unknown>) => {
     households.push({ id: "h_1", name: request.name, currency: "CAD", myRole: "ROLE_OWNER" });
-    return { household: households[0] };
+    return fails ? refusal(500, "internal") : { household: households[0] };
   });
   stubCloud({
     GetMe: () => ({ user, households }),
@@ -81,6 +84,7 @@ test("creates a household on the computer that shows the code", async () => {
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
 
   expect(await screen.findByText("Connecting to your home server…")).toBeDefined();
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
   expect(created.mock.calls[0]?.[0]).toMatchObject({
     name: "The Lee Household",
     currency: "CAD",

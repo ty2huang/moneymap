@@ -167,6 +167,14 @@ test("finishes a pairing that stopped once the database had the household", asyn
     id,
     user?.id ?? "",
   ]);
+  const retry = jordan.households.createHousehold({
+    name: "Another",
+    currency: "CAD",
+    timeZone: "America/Toronto",
+    serverLabel: "PC",
+    pairingCode: await computer.pairingCode(),
+  });
+  await expect(retry).rejects.toThrow();
   await jordan.accessTokens.createAccessToken({ householdId: id });
   expect((await computer.next("assignment")).household?.id).toBe(id);
 });

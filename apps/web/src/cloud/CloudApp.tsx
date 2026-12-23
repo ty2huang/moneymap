@@ -7,6 +7,7 @@ import { accessTo, fetchMe, fetchPeople, RENEW_EVERY_MS } from "./api";
 import { leave } from "./leave";
 import { Onboarding } from "./Onboarding";
 import { SignIn } from "./SignIn";
+import { SignOut } from "./SignOut";
 
 const RETRY_MS = 3000;
 const PATIENT_RETRIES = 3;
@@ -57,6 +58,7 @@ function OpenPaired({ householdId, userId }: { householdId: string; userId: stri
       people={people.data}
       getAccess={accessTo(householdId)}
       renewEveryMs={RENEW_EVERY_MS}
+      footer={<SignOut />}
       userMenu={(client) => ({
         label: "Your account",
         entries: [

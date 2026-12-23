@@ -45,11 +45,13 @@ interface Props {
   people: Member[];
   getAccess: () => Access | Promise<Access>;
   renewEveryMs?: number;
+  // Shown while the household can't be, because the user menu isn't there either.
+  footer?: ReactNode;
   userMenu: (client: HouseholdClient) => UserMenu;
 }
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
-export function OpenHousehold({ me, people, getAccess, renewEveryMs, userMenu }: Props) {
+export function OpenHousehold({ me, people, getAccess, renewEveryMs, footer, userMenu }: Props) {
   const [client] = useState(
     () =>
       new HouseholdClient({
@@ -61,40 +63,43 @@ export function OpenHousehold({ me, people, getAccess, renewEveryMs, userMenu }:
   const household = useMemo(() => ({ client, me, people }), [client, me, people]);
   return (
     <HouseholdContext value={household}>
-      <Opened>
+      <Opened footer={footer}>
         <RouterProvider router={router} context={{ userMenu: userMenu(client) }} />
       </Opened>
     </HouseholdContext>
   );
 }
 
-function Opened({ children }: { children: ReactNode }) {
+function Opened({ footer, children }: { footer: ReactNode; children: ReactNode }) {
   const { client } = useHousehold();
   const isLoaded = useHouseholdState((s) => s.loaded);
   const refusal = useHouseholdState((s) => s.refusal);
   const isLate = useHouseholdState((s) => s.outage === "long");
-  if (refusal) return <Refused refusal={refusal} onRetry={() => client.retry()} />;
-  return isLoaded ? children : <Finding isLate={isLate} />;
+  if (refusal) {
+    return <Refused refusal={refusal} onRetry={() => client.retry()} footer={footer} />;
+  }
+  return isLoaded ? children : <Finding isLate={isLate} footer={footer} />;
 }
 
-export const Outside = ({ children }: { children: ReactNode }) => (
+export const Outside = ({ footer, children }: { footer?: ReactNode; children: ReactNode }) => (
   <main className="outside">
     <Brand />
     <section className="card notice">{children}</section>
+    {footer}
   </main>
 );
 
-export function Finding({ isLate }: { isLate: boolean }) {
+export function Finding({ isLate, footer }: { isLate: boolean; footer?: ReactNode }) {
   if (!isLate) {
     return (
-      <Outside>
+      <Outside footer={footer}>
         <h2 role="status">Connecting to your home server…</h2>
         <p>This can take a minute if its computer was just paired or turned on.</p>
       </Outside>
     );
   }
   return (
-    <Outside>
+    <Outside footer={footer}>
       <h2 role="status">Your home server is offline</h2>
       <p>Your household’s records are kept on it. This page opens as soon as it’s back.</p>
       <ol>
@@ -115,10 +120,16 @@ const REFUSALS: Record<Refusal, [title: string, text: string]> = {
   "app-too-old": ["There’s a newer MoneyMap", "Reload the page to get it."],
 };
 
-function Refused({ refusal, onRetry }: { refusal: Refusal; onRetry: () => void }) {
+interface RefusedProps {
+  refusal: Refusal;
+  onRetry: () => void;
+  footer: ReactNode;
+}
+
+function Refused({ refusal, onRetry, footer }: RefusedProps) {
   const [title, text] = REFUSALS[refusal];
   return (
-    <Outside>
+    <Outside footer={footer}>
       <h2>{title}</h2>
       <p>{text}</p>
       <button type="button" className="btn btn-primary" onClick={onRetry}>

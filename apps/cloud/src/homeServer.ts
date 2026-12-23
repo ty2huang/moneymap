@@ -24,8 +24,8 @@ interface Saved {
   version: string;
   address: string;
   lastSeenAt: number;
-  // reserved becomes household once the database has the household too.
-  reserved: PairedHousehold;
+  // One of these becomes household once the database has it too.
+  reservations: PairedHousehold[];
   household: PairedHousehold;
   tunnel: AssignedTunnel;
   code: { code: string; expiresAt: number };
@@ -188,11 +188,11 @@ export class HomeServer extends DurableObject<Env> {
     this.#sendAssignment();
   }
 
-  // The first of two steps, so that a household is never told to a server unless the database has it. A reservation that
-  // isn't confirmed is replaced by the next one.
+  // The first of two steps, so that a household is never told to a server unless the database has it. Earlier
+  // reservations are kept, because the database may have one of those: it allows only one household per server.
   reserve(household: PairedHousehold): boolean {
     if (this.#get("household") || !this.#socket()) return false;
-    this.#put("reserved", household);
+    this.#put("reservations", [...(this.#get("reservations") ?? []), household]);
     return true;
   }
 
@@ -200,10 +200,10 @@ export class HomeServer extends DurableObject<Env> {
   async confirm(householdId: string): Promise<boolean> {
     const household = this.#get("household");
     if (household) return household.id === householdId;
-    const reserved = this.#get("reserved");
-    if (reserved?.id !== householdId) return false;
+    const reserved = this.#get("reservations")?.find(({ id }) => id === householdId);
+    if (!reserved) return false;
     this.#put("household", reserved);
-    this.ctx.storage.kv.delete("reserved");
+    this.ctx.storage.kv.delete("reservations");
     this.ctx.storage.kv.delete("code");
     this.#sendAssignment();
     await this.#assignTunnelIfNeeded();

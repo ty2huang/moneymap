@@ -8,7 +8,7 @@ import { Field } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { codeOf, households } from "./api";
-import { leave } from "./leave";
+import { SignOut } from "./SignOut";
 
 const SETUP_PAGE = "http://localhost:47821";
 const CODE_LENGTH = 6;
@@ -25,9 +25,7 @@ export function Onboarding({ user }: { user: User }) {
         <div className="onboard-user">
           <Avatar person={{ userId: user.id, name: user.name, role: "viewer" }} size={28} />
           <span className="onboard-email">{user.email}</span>
-          <button type="button" className="btn btn-ghost btn-sm" onClick={() => void leave()}>
-            <Icon name="logout" size={16} /> Sign out
-          </button>
+          <SignOut />
         </div>
       </header>
       <main className="onboard-main">
@@ -86,7 +84,8 @@ function CreateHousehold({ placeholder }: { placeholder: string }) {
         pairingCode: code,
         serverLabel: label.trim(),
       }),
-    onSuccess: () => queries.invalidateQueries({ queryKey: ["me"] }),
+    // Also after an error, because the household may have been created before it.
+    onSettled: () => queries.invalidateQueries({ queryKey: ["me"] }),
     onError(error) {
       const text = CODE_ERRORS[codeOf(error)];
       if (text) setErrors({ code: text });
