@@ -53,6 +53,7 @@ fi
 "$publish" "$old" "$old_version" "$served"
 python3 -m http.server 47950 --bind 127.0.0.1 --directory "$served" >/dev/null 2>&1 &
 trap 'kill %1' EXIT
+curl -fsS --retry 20 --retry-connrefused --retry-delay 1 -o /dev/null http://127.0.0.1:47950/
 expect_version "$old_version"
 
 step "Stay on the newest version"

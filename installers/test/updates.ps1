@@ -69,6 +69,10 @@ if ($service.StartMode -ne 'Auto') { Fail "an update that's cut off wouldn't go 
 Publish $Old $OldVersion
 $web = Start-Process python -ArgumentList '-m', 'http.server', 47950, '--bind', '127.0.0.1', '--directory', "`"$served`"" -PassThru -NoNewWindow -RedirectStandardError "$env:TEMP\served.log"
 try {
+  for ($try = 0; $try -lt 40; $try++) {
+    try { Invoke-WebRequest -UseBasicParsing http://127.0.0.1:47950/ | Out-Null; break } catch { Start-Sleep -Milliseconds 250 }
+  }
+
   Step 'Stay on the newest version'
   $said = & $program update | Out-String
   Write-Host $said

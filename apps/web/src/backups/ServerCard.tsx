@@ -14,7 +14,8 @@ interface Props {
   // What to call the computer in a sentence.
   computer: ReactNode;
   isOwner: boolean;
-  version: string | undefined;
+  // Of MoneyMap Server.
+  version: ReactNode;
   // Facts to show before the ones about backups.
   facts: ReactNode;
   actions?: ReactNode;
@@ -51,8 +52,8 @@ export function ServerCard(props: Props) {
       {children}
       {isOwner && (version || actions) && (
         <div className="card-foot">
-          <span className="server-version">{version && `MoneyMap Server ${version}`}</span>
-          {actions}
+          <span className="server-version">{version && <>MoneyMap Server {version}</>}</span>
+          <div className="server-actions">{actions}</div>
         </div>
       )}
     </section>

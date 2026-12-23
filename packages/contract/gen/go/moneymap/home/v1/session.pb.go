@@ -990,7 +990,9 @@ type Hello struct {
 	// From AccessTokenService. Says who this is, their role, and which server it's for.
 	AccessToken string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
 	AppVersion  string `protobuf:"bytes,2,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
-	// The newest version of this contract the app knows.
+	// The newest version of this contract the app knows. A new one only adds to the earlier ones:
+	//   1  Up to MoneyMap Server 0.2.0
+	//   2  Saves every kind of record, and answers every request
 	Protocol      uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

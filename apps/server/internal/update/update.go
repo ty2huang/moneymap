@@ -223,7 +223,7 @@ func (u *Updates) Run(ctx context.Context) error {
 func (u *Updates) look(ctx context.Context) error {
 	latest, err := u.options.Source.Latest(ctx)
 	if err != nil {
-		return err
+		return fmt.Errorf("the newest version couldn't be looked up: %w", err)
 	}
 	u.latest = latest
 	if latest.Version != u.plan.Version {

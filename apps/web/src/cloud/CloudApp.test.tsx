@@ -15,31 +15,13 @@ import { HouseholdPage } from "./HouseholdPage";
 import { inviteCodeIn } from "./invite";
 import { OutsideActions } from "./OutsideActions";
 import { RequestDialog } from "./RequestDialog";
+import { refusal, renderWithQueries, stubCloud } from "./testCloud";
 import { useMe } from "./useMe";
 
-type Answer = (request: Record<string, unknown>) => unknown;
-
-const refusal = (status: number, code: string) => Response.json({ code }, { status });
 const keyOf = (n: number) => new Uint8Array(32).fill(n);
 const channelKey = btoa(String.fromCharCode(...keyOf(1)));
 const signedOut = () => refusal(401, "unauthenticated");
-
-function stubCloud(answers: Record<string, Answer>) {
-  const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const path = new URL(String(input), "http://test").pathname;
-    const answer = answers[path.split("/").slice(-1)[0] ?? ""];
-    if (!answer) throw new Error(`No answer for ${path}`);
-    const { body } = init ?? {};
-    const text = ArrayBuffer.isView(body) ? new TextDecoder().decode(body) : String(body ?? "{}");
-    const answered = await answer(JSON.parse(text));
-    return answered instanceof Response ? answered : Response.json(answered);
-  });
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
-
-const renderApp = (page = <CloudApp />) =>
-  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
+const renderApp = (page = <CloudApp />) => renderWithQueries(page);
 
 function WithMe({ children }: { children: ReactNode }) {
   useMe();
