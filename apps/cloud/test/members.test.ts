@@ -81,10 +81,11 @@ test("a new invite code replaces the old one, and guesses are limited", async ()
   const { inviteCode } = await jordan.households.regenerateInviteCode({ householdId });
   await jordan.households.regenerateInviteCode({ householdId });
   const answers = [];
-  for (let i = 0; i < 11; i++)
+  // Counting starts again at each full minute, so the tries can be split over two of them. This is one more than both allow.
+  for (let i = 0; i < 2 * 10 + 1; i++)
     answers.push(await codeOf(sam.households.checkInviteCode({ inviteCode })));
   expect(answers.at(0)).toBe("NotFound");
-  expect(answers.at(-1)).toBe("ResourceExhausted");
+  expect(answers).toContain("ResourceExhausted");
 });
 
 test("only owners can manage a household", async () => {
