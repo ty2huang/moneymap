@@ -18,15 +18,21 @@ import (
 var Version = "dev"
 
 type Options struct {
+	// For local mode.
 	Live         http.Handler
 	LocalMembers []live.LocalMember
 	WebDir       string
+
+	// The setup page, for pairing with the cloud.
+	Setup http.Handler
 }
 
 func New(options Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", health)
-	mux.Handle("GET /ws", options.Live)
+	if options.Live != nil {
+		mux.Handle("GET /ws", options.Live)
+	}
 	if options.LocalMembers != nil {
 		mux.HandleFunc("GET /api/local/members", func(w http.ResponseWriter, _ *http.Request) {
 			w.Header().Set("Content-Type", "application/json")
@@ -35,6 +41,9 @@ func New(options Options) http.Handler {
 	}
 	if options.WebDir != "" {
 		mux.Handle("GET /", webApp(options.WebDir))
+	}
+	if options.Setup != nil {
+		mux.Handle("GET /", options.Setup)
 	}
 	return checkHost(mux)
 }

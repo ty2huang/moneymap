@@ -27,6 +27,7 @@ const (
 var quickly = timing{
 	poll:          10 * time.Millisecond,
 	unreachable:   300 * time.Millisecond,
+	unpublished:   300 * time.Millisecond,
 	firstRetry:    10 * time.Millisecond,
 	maxRetry:      50 * time.Millisecond,
 	checksumRetry: time.Hour,
@@ -125,10 +126,15 @@ func serveDownload(t *testing.T) download {
 
 func startTunnel(t *testing.T, mode string, o origin) (tunnel *Tunnel, addresses chan string) {
 	t.Helper()
+	return startTunnelInDNS(t, mode, o, func(context.Context, string) bool { return true })
+}
+
+func startTunnelInDNS(t *testing.T, mode string, o origin, published func(context.Context, string) bool) (tunnel *Tunnel, addresses chan string) {
+	t.Helper()
 	t.Setenv(fakeEnv, mode)
 	addresses = make(chan string, 100)
 	tunnel, err := newTunnel(Options{Dir: t.TempDir(), Handler: o, OnAddress: func(url string) { addresses <- url }},
-		serveDownload(t).release, quickly)
+		serveDownload(t).release, quickly, published)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -172,6 +178,24 @@ func TestPermanentTunnelUsesItsTokenAndHostname(t *testing.T) {
 	if got, want := receive(t, addresses, "an address"), "https://home.example.com"; got != want {
 		t.Errorf("address = %q, want %q", got, want)
 	}
+}
+
+func TestWaitsUntilTheAddressIsInDNS(t *testing.T) {
+	var tries atomic.Int32
+	tunnel, addresses := startTunnelInDNS(t, "works", newOrigin(), func(context.Context, string) bool {
+		return tries.Add(1) == 3
+	})
+	tunnel.Use(Route{Quick: true})
+	receive(t, addresses, "an address")
+	if got := tries.Load(); got != 3 {
+		t.Errorf("gave the address after checking %d times, want 3", got)
+	}
+}
+
+func TestGivesTheAddressWhenDNSCannotBeChecked(t *testing.T) {
+	tunnel, addresses := startTunnelInDNS(t, "works", newOrigin(), func(context.Context, string) bool { return false })
+	tunnel.Use(Route{Token: testToken, Hostname: "home.example.com"})
+	receive(t, addresses, "an address")
 }
 
 func TestStartsAgainAfterACrash(t *testing.T) {
@@ -279,18 +303,12 @@ func TestRealQuickTunnel(t *testing.T) {
 		t.Fatal("no address after 3 minutes")
 	}
 	client := http.Client{Timeout: 10 * time.Second}
-	for deadline := time.Now().Add(2 * time.Minute); ; time.Sleep(2 * time.Second) {
-		res, err := client.Get(address)
-		if err == nil {
-			body, _ := io.ReadAll(res.Body)
-			_ = res.Body.Close()
-			if string(body) == "from home" {
-				return
-			}
-			err = fmt.Errorf("%s: %s", res.Status, body)
-		}
-		if time.Now().After(deadline) {
-			t.Fatal(err)
-		}
+	res, err := client.Get(address)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	if body, _ := io.ReadAll(res.Body); string(body) != "from home" {
+		t.Errorf("%s: %s", res.Status, body)
 	}
 }

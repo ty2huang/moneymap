@@ -1,0 +1,175 @@
+import { env, exports } from "cloudflare:workers";
+import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
+import { type Client, createClient } from "@connectrpc/connect";
+import { createConnectTransport } from "@connectrpc/connect-web";
+import {
+  AccessTokenService,
+  FromServerSchema,
+  HouseholdService,
+  type ToServer,
+  ToServerSchema,
+  UserService,
+} from "@moneymap/contract/cloud";
+import { UnsecuredJWT } from "jose";
+import { vi } from "vitest";
+
+const ORIGIN = env.APP_ORIGIN;
+
+export const callWorker = (path: string, init?: RequestInit) =>
+  exports.default.fetch(new Request(`${ORIGIN}${path}`, { redirect: "manual", ...init }));
+
+// Goes through the real sign-in, except that Google's answer is made up.
+export async function signIn(name: string) {
+  const email = `${name.toLowerCase().replace(" ", ".")}.${crypto.randomUUID()}@example.com`;
+  const idToken = new UnsecuredJWT({ name, email, email_verified: true })
+    .setSubject(crypto.randomUUID())
+    .encode();
+  const google = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+    const { url } = new Request(input);
+    if (url !== "https://oauth2.googleapis.com/token") throw new Error(`unexpected call: ${url}`);
+    return Response.json({ access_token: "google-access", id_token: idToken, expires_in: 3600 });
+  });
+  try {
+    const start = await callWorker("/api/auth/sign-in/social", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Origin: ORIGIN },
+      body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+    });
+    const { url } = (await start.json()) as { url: string };
+    const state = new URL(url).searchParams.get("state");
+    const back = await callWorker(`/api/auth/callback/google?code=a-code&state=${state}`, {
+      headers: { Cookie: cookiesOf(start) },
+    });
+    return { email, cookie: cookiesOf(back), google: new URL(url), landedOn: back };
+  } finally {
+    google.mockRestore();
+  }
+}
+
+const cookiesOf = (response: Response) =>
+  response.headers
+    .getSetCookie()
+    .map((cookie) => cookie.split(";")[0])
+    .join("; ");
+
+export interface Api {
+  users: Client<typeof UserService>;
+  households: Client<typeof HouseholdService>;
+  accessTokens: Client<typeof AccessTokenService>;
+}
+
+export function apiFor(cookie = ""): Api {
+  const transport = createConnectTransport({
+    baseUrl: `${ORIGIN}/api`,
+    fetch: (input, init) => {
+      // Workers don't support the redirect setting that browsers get.
+      const request = new Request(input, { ...init, redirect: "manual" } as RequestInit);
+      request.headers.set("Cookie", cookie);
+      return exports.default.fetch(request);
+    },
+  });
+  return {
+    users: createClient(UserService, transport),
+    households: createClient(HouseholdService, transport),
+    accessTokens: createClient(AccessTokenService, transport),
+  };
+}
+
+type FromServer = NonNullable<MessageInitShape<typeof FromServerSchema>["message"]>;
+type Case = NonNullable<ToServer["message"]["case"]>;
+type ValueOf<C extends Case> = Extract<ToServer["message"], { case: C }>["value"];
+
+// Stands in for MoneyMap Server.
+export class HomeComputer {
+  readonly id: string;
+  readonly #keys: CryptoKeyPair;
+  #socket: WebSocket | undefined;
+  #waiting: ToServer["message"][] = [];
+  #wake = () => {};
+  closed: CloseEvent | undefined;
+
+  private constructor(keys: CryptoKeyPair, id: string) {
+    this.#keys = keys;
+    this.id = id;
+  }
+
+  static async create() {
+    const keys = (await crypto.subtle.generateKey("Ed25519", true, [
+      "sign",
+      "verify",
+    ])) as CryptoKeyPair;
+    const raw = (await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer;
+    const id = new Uint8Array(raw).toBase64({ alphabet: "base64url", omitPadding: true });
+    return new HomeComputer(keys, id);
+  }
+
+  async connect({ origin = ORIGIN, computerName = "Den PC" } = {}) {
+    const response = await callWorker(`/api/home-servers/${this.id}`, {
+      headers: { Upgrade: "websocket" },
+    });
+    const socket = response.webSocket;
+    if (!socket) throw new Error(`no WebSocket: ${response.status}`);
+    this.closed = undefined;
+    this.#waiting = [];
+    this.#socket = socket;
+    socket.binaryType = "arraybuffer";
+    socket.addEventListener("message", ({ data }) => {
+      this.#waiting.push(fromBinary(ToServerSchema, new Uint8Array(data as ArrayBuffer)).message);
+      this.#wake();
+    });
+    socket.addEventListener("close", (event) => {
+      this.closed = event;
+      this.#wake();
+    });
+    socket.accept();
+    const { nonce } = await this.next("challenge");
+    const text = new TextEncoder().encode(`moneymap-home-server\n${origin}\n`);
+    const signed = await new Blob([text, new Uint8Array(nonce)]).arrayBuffer();
+    const signature = await crypto.subtle.sign("Ed25519", this.#keys.privateKey, signed);
+    this.send({
+      case: "proof",
+      value: { signature: new Uint8Array(signature), computerName, version: "1.0.0" },
+    });
+  }
+
+  send(message: FromServer) {
+    this.#socket?.send(toBinary(FromServerSchema, create(FromServerSchema, { message })));
+  }
+
+  async next<C extends Case>(wanted: C): Promise<ValueOf<C>> {
+    while (!this.#waiting.length && !this.closed) {
+      await new Promise<void>((resolve) => {
+        this.#wake = resolve;
+      });
+    }
+    const message = this.#waiting.shift();
+    if (message?.case !== wanted) {
+      throw new Error(`wanted ${wanted}, got ${message?.case ?? `closed: ${this.closed?.reason}`}`);
+    }
+    return message.value as ValueOf<C>;
+  }
+
+  async pairingCode() {
+    this.send({ case: "pairingCodeRequest", value: {} });
+    return (await this.next("pairingCode")).code;
+  }
+
+  disconnect() {
+    this.#socket?.close(1000, "done");
+  }
+}
+
+export async function connectedComputer(computerName = "Den PC") {
+  const computer = await HomeComputer.create();
+  await computer.connect({ computerName });
+  await computer.next("assignment");
+  return computer;
+}
+
+export const newHousehold = (pairingCode: string) => ({
+  name: "The Lee Household",
+  currency: "CAD",
+  timeZone: "America/Toronto",
+  serverLabel: "Den PC",
+  pairingCode,
+});

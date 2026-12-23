@@ -30,9 +30,9 @@ type Options struct {
 	// Handler answers everything that comes through the tunnel. It's open to the whole internet, and nothing else the
 	// server listens for is.
 	Handler http.Handler
-	// OnAddress is called with the tunnel's address, such as "https://home.example.com", when it's first connected and
-	// each time the address changes. A new quick tunnel's name can take some seconds more to work. It's called from
-	// another goroutine, and the tunnel isn't watched until it returns. It can be nil.
+	// OnAddress is called with the tunnel's address, such as "https://home.example.com", when it first works and each
+	// time the address changes. It's called from another goroutine, and the tunnel isn't watched until it returns. It
+	// can be nil.
 	OnAddress func(url string)
 }
 
@@ -41,6 +41,8 @@ type Tunnel struct {
 	onAddress func(string)
 	release   release
 	timing    timing
+	// published reports whether a hostname can be looked up yet.
+	published func(ctx context.Context, hostname string) bool
 	server    *http.Server
 	origin    string
 
@@ -54,6 +56,7 @@ type Tunnel struct {
 type timing struct {
 	poll                 time.Duration
 	unreachable          time.Duration
+	unpublished          time.Duration
 	firstRetry, maxRetry time.Duration
 	checksumRetry        time.Duration
 }
@@ -62,6 +65,8 @@ var defaultTiming = timing{
 	poll: time.Second,
 	// Long enough for a router to restart, because a new quick tunnel means a new address.
 	unreachable: 5 * time.Minute,
+	// A quick tunnel's name took 11 seconds. Some networks block the check, so the address is given anyway after this.
+	unpublished: 30 * time.Second,
 	firstRetry:  time.Second,
 	maxRetry:    time.Minute,
 	// Trying again means downloading over 50 MB.
@@ -73,10 +78,10 @@ func New(o Options) (*Tunnel, error) {
 	if err != nil {
 		return nil, err
 	}
-	return newTunnel(o, r, defaultTiming)
+	return newTunnel(o, r, defaultTiming, inDNS)
 }
 
-func newTunnel(o Options, r release, t timing) (*Tunnel, error) {
+func newTunnel(o Options, r release, t timing, published func(context.Context, string) bool) (*Tunnel, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
@@ -91,6 +96,7 @@ func newTunnel(o Options, r release, t timing) (*Tunnel, error) {
 		onAddress: o.OnAddress,
 		release:   r,
 		timing:    t,
+		published: published,
 		server:    &http.Server{Handler: o.Handler, ReadHeaderTimeout: 10 * time.Second},
 		origin:    "http://" + listener.Addr().String(),
 		stop:      func() {},

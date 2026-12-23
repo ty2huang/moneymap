@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"math"
 	"sync"
 	"time"
 
@@ -25,6 +26,8 @@ const (
 
 	maxHello   = 64 << 10
 	maxMessage = 32 << 20
+
+	forever = time.Duration(math.MaxInt64)
 )
 
 type session struct {
@@ -37,6 +40,7 @@ type session struct {
 	loading bool // a load has pages in out
 	wake    chan struct{}
 	stop    context.CancelFunc
+	end     *time.Timer
 }
 
 // outgoing has either data or a page. Pages are encoded only when they're sent, so that a load takes little more memory
@@ -61,11 +65,17 @@ func (s *session) run(ctx context.Context) {
 		stop()
 	})()
 
-	m, ok := s.hello(ctx)
+	access, ok := s.hello(ctx)
 	if !ok {
 		return
 	}
 	defer s.hub.leave(s)
+	s.end = time.AfterFunc(forever, func() {
+		_ = s.conn.Close(websocket.StatusPolicyViolation, "the access token ran out")
+		stop()
+	})
+	defer s.end.Stop()
+	s.endAt(access.Ends)
 
 	written := make(chan struct{})
 	go func() {
@@ -81,42 +91,50 @@ func (s *session) run(ctx context.Context) {
 		if err != nil {
 			return
 		}
-		m = s.handle(ctx, m, msg)
+		access.Member = s.handle(ctx, access.Member, msg)
 	}
 }
 
-func (s *session) hello(ctx context.Context) (member.Member, bool) {
+func (s *session) endAt(ends time.Time) {
+	if ends.IsZero() {
+		s.end.Reset(forever)
+		return
+	}
+	s.end.Reset(time.Until(ends))
+}
+
+func (s *session) hello(ctx context.Context) (Access, bool) {
 	ctx, cancel := context.WithTimeout(ctx, helloTimeout)
 	defer cancel()
 	s.conn.SetReadLimit(maxHello)
 	msg, err := s.read(ctx)
 	if err != nil {
-		return member.Member{}, false
+		return Access{}, false
 	}
 
-	refuse := func(reason homev1.Refused_Reason) (member.Member, bool) {
+	refuse := func(reason homev1.Refused_Reason) (Access, bool) {
 		data, err := encode(msg.GetRequestId(), &homev1.ServerMessage{Message: &homev1.ServerMessage_Refused{
 			Refused: &homev1.Refused{Reason: reason, ServerVersion: s.hub.version},
 		}})
 		if err == nil && s.conn.Write(ctx, websocket.MessageBinary, data) == nil {
 			_ = s.conn.Close(websocket.StatusPolicyViolation, "refused")
 		}
-		return member.Member{}, false
+		return Access{}, false
 	}
 
 	hello := msg.GetHello()
 	if hello == nil {
 		_ = s.conn.Close(websocket.StatusPolicyViolation, "say hello first")
-		return member.Member{}, false
+		return Access{}, false
 	}
 	if hello.GetProtocol() < oldestProtocol {
 		return refuse(homev1.Refused_REASON_APP_TOO_OLD)
 	}
-	m, err := s.hub.signIn.Member(hello.GetAccessToken())
+	access, err := s.hub.signIn.Check(hello.GetAccessToken())
 	if err != nil {
 		return refuse(homev1.Refused_REASON_BAD_TOKEN)
 	}
-	welcome, err := s.welcome(ctx, m, min(hello.GetProtocol(), Protocol))
+	welcome, err := s.welcome(ctx, access.Member, min(hello.GetProtocol(), Protocol))
 	if errors.Is(err, store.ErrWrongHousehold) {
 		return refuse(homev1.Refused_REASON_NO_ACCESS)
 	}
@@ -125,7 +143,7 @@ func (s *session) hello(ctx context.Context) (member.Member, bool) {
 		return refuse(homev1.Refused_REASON_BUSY)
 	}
 	s.send(msg.GetRequestId(), welcome)
-	return m, true
+	return access, true
 }
 
 func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32) (*homev1.ServerMessage, error) {
@@ -152,12 +170,14 @@ func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.Clien
 			s.send(id, &homev1.ServerMessage{Message: &homev1.ServerMessage_Balances{Balances: balances}})
 		}
 	case *homev1.ClientMessage_RenewToken:
-		renewed, signInErr := s.hub.signIn.Member(request.RenewToken.GetAccessToken())
+		access, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
+		renewed := access.Member
 		if signInErr != nil || renewed.UserID != m.UserID || renewed.HouseholdID != m.HouseholdID {
 			s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "access_token")
 			return m
 		}
 		m = renewed
+		s.endAt(access.Ends)
 		var welcome *homev1.ServerMessage
 		if welcome, err = s.welcome(ctx, m, Protocol); err == nil {
 			s.send(id, welcome)

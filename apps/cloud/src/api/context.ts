@@ -1,0 +1,37 @@
+import { Code, ConnectError, createContextKey, type Interceptor } from "@connectrpc/connect";
+import type { Auth } from "../auth";
+import type { Database } from "../db";
+
+export interface Caller {
+  id: string;
+  name: string;
+  email: string;
+}
+
+const unset = (name: string) => () => {
+  throw new Error(`${name} is missing from the request's context`);
+};
+export const envKey = createContextKey<() => Env>(unset("env"));
+export const databaseKey = createContextKey<() => Database>(unset("database"));
+export const authKey = createContextKey<() => Auth>(unset("auth"));
+export const callerKey = createContextKey<() => Caller>(unset("caller"));
+
+export const signedInOnly: Interceptor = (next) => async (request) => {
+  const auth = request.contextValues.get(authKey)();
+  const session = await auth.api.getSession({ headers: request.header });
+  if (!session) throw new ConnectError("sign in first", Code.Unauthenticated);
+  request.contextValues.set(callerKey, () => session.user);
+  return next(request);
+};
+
+export const logFailures: Interceptor = (next) => async (request) => {
+  try {
+    return await next(request);
+  } catch (error) {
+    if (!(error instanceof ConnectError)) {
+      const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
+      console.error({ message: "request failed", method: request.method.name, error: detail });
+    }
+    throw error;
+  }
+};

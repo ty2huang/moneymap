@@ -8,15 +8,24 @@ import (
 	"log/slog"
 	"net"
 	"net/http"
+	"net/netip"
 	"os"
 	"path/filepath"
 	"strings"
 	"time"
 
+	"golang.org/x/sync/errgroup"
+
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
+	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
+	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/setup"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 )
 
 var (
@@ -28,9 +37,14 @@ var (
 	}
 )
 
+// Set when building, with -ldflags "-X main.defaultCloud=https://example.com". The background service has no options, so
+// a server without it can't be installed.
+var defaultCloud string
+
 type config struct {
-	addr, dataDir, webDir, timeZone string
-	local, sample                   bool
+	addr, dataDir, cloud    string
+	noTunnel, local, sample bool
+	webDir, timeZone        string
 }
 
 // defaultAddr is only reachable from this computer.
@@ -46,6 +60,9 @@ func main() {
 func command(args []string) error {
 	switch strings.Join(args, " ") {
 	case "install":
+		if defaultCloud == "" {
+			return errors.New("this build can't be installed, because it wasn't given a cloud to connect to; see apps/server/README.md")
+		}
 		return background.Install(defaultAddr)
 	case "uninstall":
 		return background.Uninstall()
@@ -69,31 +86,56 @@ Options:
 `)
 		flags.PrintDefaults()
 	}
-	flags.StringVar(&c.addr, "addr", defaultAddr, "address to listen on; :47821 lets other devices on the network connect")
+	flags.StringVar(&c.addr, "addr", defaultAddr, "address to listen on; with -local, :47821 lets other devices on the network connect")
 	flags.StringVar(&c.dataDir, "data", "data", "folder for the household's records")
-	flags.StringVar(&c.webDir, "web", "", "folder with the built web app, to serve it too")
-	flags.StringVar(&c.timeZone, "time-zone", "America/Toronto", "time zone for a new household")
-	flags.BoolVar(&c.local, "local", false, "let anyone who can reach the server in, as a made-up member; never use it with real records")
+	flags.StringVar(&c.cloud, "cloud", defaultCloud, "address of the MoneyMap web app that people sign in to, such as https://example.com")
+	flags.BoolVar(&c.noTunnel, "no-tunnel", false, "only let this computer's own browsers reach the records; for development")
+	flags.BoolVar(&c.local, "local", false, "don't use a cloud, and let anyone who can reach the server in as a made-up member; never use it with real records")
 	flags.BoolVar(&c.sample, "sample", false, "fill an empty household with made-up records; needs -local")
+	flags.StringVar(&c.webDir, "web", "", "folder with the built web app, to serve it too; needs -local")
+	flags.StringVar(&c.timeZone, "time-zone", "America/Toronto", "time zone for a new household; needs -local")
 	if err := flags.Parse(args); err != nil {
 		return config{}, err
 	}
 	if flags.NArg() > 0 {
 		return config{}, fmt.Errorf("unknown command %q", flags.Arg(0))
 	}
-	return c, nil
+	return c, c.check()
 }
 
-func run(ctx context.Context, c config) (err error) {
-	if c.sample && !c.local {
-		return errors.New("-sample needs -local")
+func (c config) check() error {
+	if c.local {
+		return nil
 	}
+	if c.sample || c.webDir != "" {
+		return errors.New("-sample and -web need -local")
+	}
+	if c.cloud == "" {
+		return errors.New("say where people sign in with -cloud https://example.com, or use -local")
+	}
+	host, _, err := net.SplitHostPort(c.addr)
+	if err != nil {
+		return err
+	}
+	if ip, _ := netip.ParseAddr(host); host != "localhost" && !ip.IsLoopback() {
+		return errors.New("-addr has to be an address that only this computer can reach, because the setup page shows the pairing code")
+	}
+	return cloud.CheckOrigin(c.cloud)
+}
+
+func run(ctx context.Context, c config) error {
 	listener, err := net.Listen("tcp", c.addr)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = listener.Close() }()
+	if c.local {
+		return runLocal(ctx, c, listener)
+	}
+	return runPaired(ctx, c, listener)
+}
 
+func runLocal(ctx context.Context, c config, listener net.Listener) (err error) {
 	household.TimeZone = c.timeZone
 	records, err := store.Open(ctx, filepath.Join(c.dataDir, "household.db"), household)
 	if err != nil {
@@ -101,23 +143,83 @@ func run(ctx context.Context, c config) (err error) {
 	}
 	defer func() { err = errors.Join(err, records.Close()) }()
 
-	options := httpapi.Options{WebDir: c.webDir}
-	var signIn live.SignIn = live.NoSignIn{}
-	if c.local {
-		local := live.LocalSignIn{HouseholdID: household.ID, Members: localMembers}
-		signIn, options.LocalMembers = local, localMembers
-		slog.Warn("local mode: anyone who can reach this server can see and change its records")
-		if c.sample {
-			if err := addSample(ctx, records, local); err != nil {
-				return err
-			}
+	slog.Warn("local mode: anyone who can reach this server can see and change its records")
+	if c.sample {
+		if err := addSample(ctx, records); err != nil {
+			return err
 		}
 	}
-	hub := live.NewHub(records, signIn, httpapi.Version)
+	hub := live.NewHub(records, live.LocalSignIn{HouseholdID: household.ID, Members: localMembers}, httpapi.Version)
 	defer hub.Close()
-	options.Live = hub
-	server := &http.Server{Handler: httpapi.New(options), ReadHeaderTimeout: 10 * time.Second}
+	return serve(ctx, listener, httpapi.New(httpapi.Options{Live: hub, LocalMembers: localMembers, WebDir: c.webDir}))
+}
 
+func runPaired(ctx context.Context, c config, listener net.Listener) (err error) {
+	if err := os.MkdirAll(c.dataDir, 0o700); err != nil {
+		return err
+	}
+	identity, err := cloud.LoadIdentity(filepath.Join(c.dataDir, "server-key.pem"))
+	if err != nil {
+		return err
+	}
+	served, err := home.Open(ctx, home.Options{
+		Dir: c.dataDir, ServerID: identity.ID(), Version: httpapi.Version, WebOrigin: c.cloud,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, served.Close()) }()
+
+	group, ctx := errgroup.WithContext(ctx)
+	computer, _ := os.Hostname()
+	var useRoute func(tunnel.Route)
+	link := cloud.NewLink(cloud.Options{
+		Origin: c.cloud, Identity: identity, ComputerName: computer, Version: httpapi.Version,
+		OnAssignment: func(ctx context.Context, assignment *cloudv1.Assignment) error {
+			if err := served.Assign(ctx, assignment); err != nil {
+				return err
+			}
+			useRoute(served.Route())
+			return nil
+		},
+	})
+	if c.noTunnel {
+		direct, err := net.Listen("tcp", "127.0.0.1:0")
+		if err != nil {
+			return err
+		}
+		group.Go(func() error { return serve(ctx, direct, served) })
+		link.SetAddress("http://" + direct.Addr().String())
+		useRoute = func(tunnel.Route) {}
+	} else {
+		t, tunnelErr := tunnel.New(tunnel.Options{Dir: c.dataDir, Handler: served, OnAddress: link.SetAddress})
+		if tunnelErr != nil {
+			return tunnelErr
+		}
+		defer func() { err = errors.Join(err, t.Close()) }()
+		useRoute = func(route tunnel.Route) {
+			if route == (tunnel.Route{}) {
+				link.SetAddress("")
+			}
+			t.Use(route)
+		}
+	}
+	useRoute(served.Route())
+
+	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error {
+		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
+			WebOrigin: c.cloud, ComputerName: computer, IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
+		})}))
+	})
+	if !served.IsPaired() {
+		slog.Info("open the setup page to pair this server", "address", "http://"+listener.Addr().String())
+	}
+	return group.Wait()
+}
+
+func serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
+	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	slog.Info("listening", "addr", listener.Addr().String())
@@ -136,12 +238,10 @@ func run(ctx context.Context, c config) (err error) {
 	return nil
 }
 
-func addSample(ctx context.Context, records *store.Store, local live.LocalSignIn) error {
-	jordan, err := local.Member("local:" + localMembers[0].UserID)
-	if err != nil {
-		return err
-	}
-	added, err := records.AddSample(ctx, jordan)
+func addSample(ctx context.Context, records *store.Store) error {
+	added, err := records.AddSample(ctx, member.Member{
+		UserID: localMembers[0].UserID, HouseholdID: household.ID, Role: member.RoleNamed(localMembers[0].Role),
+	})
 	if added {
 		slog.Info("added made-up records")
 	}

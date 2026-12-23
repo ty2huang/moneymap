@@ -32,11 +32,11 @@ func startServer(t *testing.T, configure ...func(*Hub)) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	jordan, err := signIn.Member("local:jordan")
+	jordan, err := signIn.Check("local:jordan")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := records.AddSample(t.Context(), jordan); err != nil {
+	if _, err := records.AddSample(t.Context(), jordan.Member); err != nil {
 		t.Fatal(err)
 	}
 	hub := NewHub(records, signIn, "test")
@@ -304,11 +304,38 @@ func TestWhoIsLetIn(t *testing.T) {
 			t.Errorf("got %v", err)
 		}
 	})
-	t.Run("nobody without sign-in", func(t *testing.T) {
-		if _, err := (NoSignIn{}).Member("local:jordan"); err == nil {
-			t.Error("let someone in")
+	t.Run("web app on an allowed website", func(t *testing.T) {
+		url := startServer(t, func(h *Hub) { h.origins = []string{"https://app.example"} })
+		conn, _, err := websocket.Dial(t.Context(), url, &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
+		if err != nil {
+			t.Fatal(err)
 		}
+		_ = conn.CloseNow()
 	})
+}
+
+type briefSignIn struct{ lasts time.Duration }
+
+func (b briefSignIn) Check(token string) (Access, error) {
+	access, err := signIn.Check(token)
+	access.Ends = time.Now().Add(b.lasts)
+	return access, err
+}
+
+func TestAccessEndsUnlessItsRenewed(t *testing.T) {
+	const lasts = time.Second
+	url := startServer(t, func(h *Hub) { h.signIn = briefSignIn{lasts} })
+	renews, forgets := connect(t, url).signInAndLoad("jordan"), connect(t, url).signInAndLoad("sam")
+	for range 3 {
+		time.Sleep(lasts / 2)
+		renews.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_RenewToken{RenewToken: &homev1.RenewToken{AccessToken: "local:jordan"}}})
+		if msg := renews.next(); msg.GetWelcome() == nil {
+			t.Fatalf("got %v", msg)
+		}
+	}
+	if _, _, err := forgets.conn.Read(forgets.ctx); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Errorf("got %v", err)
+	}
 }
 
 func TestViewersSeeButDontChange(t *testing.T) {

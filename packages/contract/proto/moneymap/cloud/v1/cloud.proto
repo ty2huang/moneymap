@@ -1,8 +1,8 @@
 syntax = "proto3";
 
 // MoneyMap's own services: people, households, invites, and where each household's server is.
-// Nothing financial passes through here. Served over HTTPS with Connect.
-// Apps sign in with the sign-in provider and send its token in the Authorization header.
+// Nothing financial passes through here. Served over HTTPS with Connect, under /api.
+// Apps are signed in by the session cookie that /api/auth sets.
 package moneymap.cloud.v1;
 
 import "google/protobuf/timestamp.proto";
@@ -59,7 +59,7 @@ message HomeServer {
   uint32 backup_hour = 10;
   google.protobuf.Timestamp last_backup_at = 11;
   string time_zone = 12;
-  // Apps encrypt to this key.
+  // Apps encrypt to this key. Empty until records are encrypted between apps and the server.
   bytes channel_key = 13;
   bool backup_failing = 14;
 }
@@ -93,8 +93,10 @@ message UpdateMeResponse {
 }
 
 service HouseholdService {
-  // Says which computer showed a code, so its name can be filled in. Few tries are allowed.
+  // Says which computer showed a code, so its name can be filled in. NOT_FOUND if the code is wrong or has expired, or if
+  // its computer is offline. RESOURCE_EXHAUSTED after a few tries in a minute.
   rpc CheckPairingCode(CheckPairingCodeRequest) returns (CheckPairingCodeResponse);
+  // Uses up the pairing code, even if it fails after that. Fails like CheckPairingCode does.
   rpc CreateHousehold(CreateHouseholdRequest) returns (CreateHouseholdResponse);
   rpc GetHousehold(GetHouseholdRequest) returns (GetHouseholdResponse);
   rpc UpdateHousehold(UpdateHouseholdRequest) returns (UpdateHouseholdResponse);
@@ -235,96 +237,24 @@ message UpdateServerRequest {
 message UpdateServerResponse {}
 
 service AccessTokenService {
-  // What an app shows the household's server. Lasts 10 minutes.
+  // What an app shows the household's server. Lasts 10 minutes. NOT_FOUND if the person isn't in the household.
   rpc CreateAccessToken(CreateAccessTokenRequest) returns (CreateAccessTokenResponse);
 }
 
 message CreateAccessTokenRequest {
   string household_id = 1;
 }
-// The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role, exp.
+// The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role ("viewer", "editor" or
+// "owner"), exp.
 message CreateAccessTokenResponse {
   string access_token = 1;
   google.protobuf.Timestamp expires_at = 2;
-  // Where to open the WebSocket.
+  // Where to open the WebSocket. Empty until the server has an address. It can change each time the server restarts, so
+  // ask again if it can't be reached.
   string url = 3;
-  // Always the household's current one, in case the server has moved.
+  // Always the household's current one, in case the server has moved. Empty until records are encrypted between apps and
+  // the server.
   bytes channel_key = 4;
-}
-
-// For MoneyMap Server. Each request is signed with its own key.
-service HomeServerService {
-  rpc Register(RegisterRequest) returns (RegisterResponse);
-  // A new code to show, good for 10 minutes. Replaces the last one.
-  rpc CreatePairingCode(CreatePairingCodeRequest) returns (CreatePairingCodeResponse);
-  // At least once a minute. The cloud calls a server offline after two missed.
-  rpc ReportStatus(ReportStatusRequest) returns (ReportStatusResponse);
-  // Stays open. How the cloud reaches a server without the server accepting connections.
-  rpc Watch(WatchRequest) returns (stream WatchResponse);
-}
-
-message RegisterRequest {
-  bytes public_key = 1;
-  bytes channel_key = 2;
-  string computer_name = 3;
-  string version = 4;
-  string time_zone = 5;
-}
-message RegisterResponse {
-  string server_id = 1;
-}
-message CreatePairingCodeRequest {}
-message CreatePairingCodeResponse {
-  // Six letters and numbers.
-  string code = 1;
-  google.protobuf.Timestamp expires_at = 2;
-}
-message ReportStatusRequest {
-  string version = 1;
-  string time_zone = 2;
-  bool backup_weekly = 3;
-  uint32 backup_weekday = 4;
-  uint32 backup_hour = 5;
-  google.protobuf.Timestamp last_backup_at = 6;
-  bool updating = 7;
-  uint32 update_step = 8;
-  bool update_failed = 9;
-  bool backup_failing = 10;
-}
-message ReportStatusResponse {}
-message WatchRequest {}
-message WatchResponse {
-  oneof event {
-    Paired paired = 1;
-    // Close this person's connections now, instead of when their token runs out.
-    MemberChanged member_changed = 2;
-    UpdateRequested update_requested = 3;
-    // The household has moved, or was deleted. Stop serving it.
-    Retired retired = 4;
-    // Keys that sign access tokens. Sent first, and when they change.
-    TokenKeys token_keys = 5;
-  }
-}
-message Paired {
-  string household_id = 1;
-  string currency = 2;
-  string time_zone = 3;
-  // Set when moving from another computer that's online: where to copy the records from, and a one-time token.
-  string copy_from_url = 4;
-  string copy_token = 5;
-  bytes copy_from_channel_key = 6;
-}
-message MemberChanged {
-  string user_id = 1;
-}
-message UpdateRequested {
-  string version = 1;
-}
-message Retired {
-  bool household_deleted = 1;
-}
-message TokenKeys {
-  repeated bytes ed25519_public_keys = 1;
 }
 
 service ReferenceDataService {

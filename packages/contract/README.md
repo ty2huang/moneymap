@@ -2,17 +2,18 @@
 
 The API that the apps, MoneyMap Server and the cloud share. Change it here first; the code follows.
 
-| Path                                   | What it is                                                                         |
-| -------------------------------------- | ---------------------------------------------------------------------------------- |
-| `proto/moneymap/home/v1/records.proto` | The records apps edit                                                              |
-| `proto/moneymap/home/v1/session.proto` | Connecting, loading, saving and live updates                                       |
-| `proto/moneymap/home/v1/reports.proto` | Figures the server works out                                                       |
-| `proto/moneymap/cloud/v1/cloud.proto`  | People, households, invites, pairing, reference data. A draft: nothing uses it yet |
-| `gen/`                                 | Generated Go and TypeScript. Committed, never edited by hand                       |
+| Path                                        | What it is                                                                                 |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| `proto/moneymap/home/v1/records.proto`      | The records apps edit                                                                      |
+| `proto/moneymap/home/v1/session.proto`      | Connecting, loading, saving and live updates                                               |
+| `proto/moneymap/home/v1/reports.proto`      | Figures the server works out                                                               |
+| `proto/moneymap/cloud/v1/cloud.proto`       | People, households, access tokens. Also invites and more that the cloud doesn't answer yet |
+| `proto/moneymap/cloud/v1/home_server.proto` | What MoneyMap Server and the cloud tell each other                                         |
+| `gen/`                                      | Generated Go and TypeScript. Committed, never edited by hand                               |
 
 After changing a `.proto` file, run `pnpm generate` and commit `gen/` with it. The checks on GitHub fail if they don't match.
 
-In TypeScript, import from `@moneymap/contract/home`. In Go, import
+In TypeScript, import from `@moneymap/contract/home` or `@moneymap/contract/cloud`. In Go, import
 `github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1`.
 
 ## Rules for changing it

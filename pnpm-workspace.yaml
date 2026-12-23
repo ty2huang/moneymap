@@ -2,6 +2,12 @@ packages:
   - apps/*
   - packages/*
 
+# None of these are needed: their install scripts only check the download or swap in a faster launcher.
 allowBuilds:
-  # Not needed: its install script only swaps in a faster launcher.
   "@bufbuild/buf": false
+  esbuild: false
+  workerd: false
+
+overrides:
+  # drizzle-kit brings in 0.18, which has https://github.com/advisories/GHSA-67mh-4wv8-2f99
+  "@esbuild-kit/core-utils>esbuild": ^0.25.0
