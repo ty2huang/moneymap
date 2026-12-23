@@ -293,6 +293,12 @@ func TestDollarsNeedAnExchangeRate(t *testing.T) {
 		t.Errorf("got %v, %v", room, err)
 	}
 	f.save(transferChange(remove, moved, &homev1.Transfer{}))
+	dollarPlan := f.open(tfsa, usdCurrency, "2026-01-01", 0, "u_1")
+	moved = f.move("2026-12-02", f.cad, dollarPlan, 10_00, -1)
+	if room, err := f.ContributionRoom(t.Context(), viewer); err != nil || !slices.Equal(room.GetLeftOut(), []homev1.Currency{usdCurrency}) {
+		t.Errorf("into dollars: got %v, %v", room, err)
+	}
+	f.save(transferChange(remove, moved, &homev1.Transfer{}))
 	f.save(accountChange(update, f.usd, &homev1.Account{}, "disabled_on"))
 	f.rate("2026-12-01", 1_30_000_000)
 	f.rate("2026-12-18", 1_40_000_000)
@@ -422,6 +428,9 @@ func TestIncomeAndExpenses(t *testing.T) {
 	f.move("2026-11-07", f.cad, "", 30_00, 27_00)
 	f.move("2026-11-07", "", loan, 30_00, 27_00)
 	f.move("2026-11-07", "", account, 10_00, 9_00)
+	f.save(transferChange(create, newID(), &homev1.Transfer{
+		SentOn: "2026-11-07", ReceivedOn: "2026-11-07", FromAccountId: &f.cad, ToAccountId: &loan, ReceivedCents: proto.Int64(4_00),
+	}))
 	f.trade("2026-11-08", buy, account, 2, 5, 1_00)
 	f.trade("2026-11-09", sell, account, 1, 6, 1_00)
 
@@ -442,7 +451,7 @@ func TestIncomeAndExpenses(t *testing.T) {
 		homev1.IncomeExpensesMode_INCOME_EXPENSES_MODE_CASHFLOW: {
 			{"2026-12", "", homev1.ReportCell_SECTION_INCOME, 80_00},
 			{"2026-12", "", homev1.ReportCell_SECTION_EXPENSES, 100_00},
-			{"2026-11", loan, homev1.ReportCell_SECTION_LOAN_PAYMENTS, 75_00},
+			{"2026-11", loan, homev1.ReportCell_SECTION_LOAN_PAYMENTS, 79_00},
 			{"2026-11", f.cad, homev1.ReportCell_SECTION_TRANSFER_FEES, 5_00},
 			{"2026-11", account, homev1.ReportCell_SECTION_TRANSFER_FEES, 1_00},
 			{"2026-11", account, homev1.ReportCell_SECTION_STOCK_TRADES, 6_00},

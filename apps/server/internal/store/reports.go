@@ -266,6 +266,8 @@ func (l *ledger) cashflow() *homev1.GetIncomeExpensesResponse {
 			}
 			if t.SentCents != nil {
 				c.add(t.SentOn, cellKey{section: loanPayment, accountID: to.ID}, *t.SentCents, sentIn)
+			} else if t.ReceivedCents != nil {
+				c.add(t.SentOn, cellKey{section: loanPayment, accountID: to.ID}, *t.ReceivedCents, to.Currency)
 			}
 		}
 		if isLoan(from.Type) {

@@ -127,7 +127,7 @@ func loadLedger(ctx context.Context, q *db.Queries, home, today string) (*ledger
 	for _, value := range values {
 		l.assetValues[value.AssetID] = append(l.assetValues[value.AssetID], value)
 	}
-	l.trades = splitsFirst(l.accountByID, l.trades)
+	l.trades = inOrder(l.accountByID, l.trades)
 	l.rates = newRates(rateRows)
 	l.quotes = quotesOf(l.accountByID, l.trades, prices, today)
 	l.holdings = holdingsOf(l.accountByID, l.trades, l.quotes)
@@ -198,6 +198,15 @@ func (l *ledger) received(t db.Transfer) (int64, bool) {
 	return l.rates.convert(*t.SentCents, l.accountByID[*t.FromAccountID].Currency, l.accountByID[*t.ToAccountID].Currency, t.ReceivedOn)
 }
 
+// unrated is the currency that a transfer needs an exchange rate for: the side that isn't in Canadian dollars.
+func (l *ledger) unrated(t db.Transfer) string {
+	from, to := l.sides(t)
+	if from.Currency == "CAD" {
+		return to.Currency
+	}
+	return from.Currency
+}
+
 // balanceOn is what an account has at the end of a day, from its start date on. On cards and loans, it's what's owed.
 func (l *ledger) balanceOn(account db.Account, on string) (balance, growth int64) {
 	for _, h := range l.holdings[account.ID] {
@@ -225,7 +234,7 @@ func (l *ledger) totalsOn(on string) (totals *homev1.Totals, leftOut []string) {
 		}
 		for _, t := range l.unconverted {
 			if *t.ToAccountID == account.ID && account.StartOn <= t.ReceivedOn && t.ReceivedOn <= on {
-				leftOut = append(leftOut, l.accountByID[*t.FromAccountID].Currency)
+				leftOut = append(leftOut, l.unrated(t))
 			}
 		}
 		balance, _ := l.balanceOn(account, on)

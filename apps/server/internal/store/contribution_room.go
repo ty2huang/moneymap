@@ -75,7 +75,7 @@ func (l *ledger) roomFlows(leftOut map[string]bool) map[planOf]roomFlows {
 		if to.plan != "" && t.ReceivedOn <= l.today && !isFHSAToRRSP(from, to) {
 			received, ok := l.received(t)
 			if !ok && t.SentCents != nil {
-				leftOut[l.accountByID[*t.FromAccountID].Currency] = true
+				leftOut[l.unrated(t)] = true
 			}
 			if !ok {
 				continue

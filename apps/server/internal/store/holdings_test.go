@@ -121,3 +121,46 @@ func TestSharesThatWereNeverBoughtHaveNoValue(t *testing.T) {
 		t.Errorf("a new price: got %d", got)
 	}
 }
+
+func TestASaleCanBeAddedBeforeItsPurchase(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(tfsa, cadCurrency, "2026-01-01", 1000_00, "u_1")
+	f.trade("2026-02-01", sell, account, 10, 110, 0)
+	f.trade("2026-02-01", buy, account, 10, 100, 0)
+	f.price("2026-12-01", 200)
+	if got := f.balance(account); got != 1100_00 || len(f.held()) != 0 {
+		t.Errorf("got %d and %v", got, f.held())
+	}
+}
+
+func TestBuyingAfterAMissingPurchaseFillsItFirst(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(tfsa, cadCurrency, "2026-01-01", 1000_00, "u_1")
+	f.trade("2026-02-01", sell, account, 10, 100, 0)
+	f.trade("2026-03-01", buy, account, 15, 100, 0)
+	f.price("2026-04-01", 150)
+	if got := f.held()[0]; got.GetSharesE8() != 5*e8 || f.balance(account) != 1250_00 {
+		t.Errorf("got %v and %d", got, f.balance(account))
+	}
+	f.trade("2026-05-01", buy, account, 5, 0, 0)
+	f.price("2026-06-01", 75)
+	if got := f.balance(account); got != 1250_00 {
+		t.Errorf("after a split: got %d", got)
+	}
+}
+
+func TestSellingSharesBoughtWithoutAPriceIsNotAShortSale(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(taxable, cadCurrency, "2026-01-01", 1000_00, "")
+	f.unpricedTrade("2026-02-01", buy, account, 10)
+	f.trade("2026-03-01", sell, account, 10, 100, 0)
+	f.price("2026-04-01", 150)
+	if got := f.balance(account); got != 1000_00 {
+		t.Errorf("got %d", got)
+	}
+	f.trade("2026-05-01", sell, account, 2, 150, 0)
+	f.price("2026-06-01", 100)
+	if got := f.balance(account); got != 1100_00 || f.held()[0].GetSharesE8() != -2*e8 {
+		t.Errorf("a short sale after it: got %d and %v", got, f.held())
+	}
+}

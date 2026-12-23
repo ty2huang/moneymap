@@ -52,8 +52,8 @@ type quote struct {
 // step is a trade, and what a holding had after it.
 type step struct {
 	at moment
-	// heldE8 also counts trades that don't have a price yet. sharesE8 is the part of them whose cost is known, and the
-	// only part that adds to balances.
+	// heldE8 also counts trades that don't have a price yet, and sales of shares that were never bought. sharesE8 is the
+	// part whose cost is known, and the only part that adds to balances.
 	heldE8, sharesE8 int64
 	// For a split: prices from before it are multiplied by splitBy and divided by splitOver.
 	splitBy, splitOver int64
@@ -81,34 +81,51 @@ func isSplit(t db.Trade) bool { return changesShares(t) && t.PriceE8 != nil && *
 
 func canSellShort(account db.Account) bool { return account.Type == nonRegistered }
 
-// splitsFirst sorts trades by day, and puts the splits of shares that were held when a day began ahead of its other trades.
+// inOrder sorts the trades of each day. Splits of shares that were held when the day began come first. Sales of more than was
+// held, in accounts that can't sell short, come last, because a sale can be added before the purchase it needs.
 // Trades have to be by day already, and those of a day in the order they were added.
-func splitsFirst(accounts map[string]db.Account, trades []db.Trade) []db.Trade {
+func inOrder(accounts map[string]db.Account, trades []db.Trade) []db.Trade {
 	type key struct {
 		accountID string
 		share     share
 	}
+	keyOf := func(t db.Trade) key { return key{t.AccountID, shareOf(accounts, t)} }
 	heldE8 := map[key]int64{}
 	sorted := make([]db.Trade, 0, len(trades))
+	take := func(t db.Trade) {
+		if changesShares(t) {
+			heldE8[keyOf(t)] += signed(t.Side, *t.SharesE8)
+		}
+		sorted = append(sorted, t)
+	}
 	for len(trades) > 0 {
 		day := trades
 		if next := slices.IndexFunc(trades, func(t db.Trade) bool { return t.TradedOn != trades[0].TradedOn }); next > 0 {
 			day = trades[:next]
 		}
 		trades = trades[len(day):]
-		isFirst := func(t db.Trade) bool { return isSplit(t) && heldE8[key{t.AccountID, shareOf(accounts, t)}] != 0 }
-		start := len(sorted)
-		for _, wanted := range []bool{true, false} {
-			for _, t := range day {
-				if isFirst(t) == wanted {
-					sorted = append(sorted, t)
-				}
+
+		var splits, others, last []db.Trade
+		for _, t := range day {
+			if isSplit(t) && heldE8[keyOf(t)] != 0 {
+				splits = append(splits, t)
+			} else {
+				others = append(others, t)
 			}
 		}
-		for _, t := range sorted[start:] {
-			if changesShares(t) {
-				heldE8[key{t.AccountID, shareOf(accounts, t)}] += signed(t.Side, *t.SharesE8)
+		for _, t := range splits {
+			take(t)
+		}
+		for _, t := range others {
+			isSale := changesShares(t) && t.Side == "sell" && !canSellShort(accounts[t.AccountID])
+			if isSale && heldE8[keyOf(t)] < *t.SharesE8 {
+				last = append(last, t)
+			} else {
+				take(t)
 			}
+		}
+		for _, t := range last {
+			take(t)
 		}
 	}
 	return sorted
@@ -169,7 +186,7 @@ func holdingsOf(accounts map[string]db.Account, trades []db.Trade, quotes map[sh
 	return byAccount
 }
 
-// add takes trades in the order of splitsFirst.
+// add takes trades in the order of inOrder.
 func (h *holding) add(t db.Trade) {
 	var last step
 	if len(h.steps) > 0 {
@@ -190,14 +207,27 @@ func (h *holding) add(t db.Trade) {
 		next.sharesE8 = scaled(last.sharesE8, next.splitOver, next.splitBy)
 		h.splits = append(h.splits, next)
 	default:
-		if !h.canSellShort {
-			// Selling more means that a purchase is missing. What those shares cost isn't known, so selling them changes nothing.
-			change = max(change, -last.sharesE8)
-		}
-		next.sharesE8 += change
-		next.costCents += worth(change, *t.PriceE8)
+		counted := h.counted(last, change)
+		next.sharesE8 += counted
+		next.costCents += worth(counted, *t.PriceE8)
 	}
 	h.steps = append(h.steps, next)
+}
+
+// counted is how much of a trade with a price changes the shares whose cost is known. It closes those first, then the others.
+// Without their cost, closing the others changes nothing.
+func (h *holding) counted(before step, change int64) int64 {
+	if change < 0 && !h.canSellShort {
+		// Selling more than there is means that a purchase is missing.
+		return max(change, -max(before.sharesE8, 0))
+	}
+	size, sign := abs(change), int64(1)
+	if change < 0 {
+		sign = -1
+	}
+	closed := min(size, max(-sign*before.sharesE8, 0))
+	others := min(size-closed, max(-sign*(before.heldE8-before.sharesE8), 0))
+	return sign * (size - others)
 }
 
 // stepOn is how things stood at the end of a day.
