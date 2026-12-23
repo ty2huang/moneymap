@@ -234,6 +234,9 @@ func (l *ledger) net() *homev1.GetIncomeExpensesResponse {
 		c.add(t.SentOn, key, l.lost(t), from.Currency)
 	}
 	for _, t := range l.trades {
+		if !isComplete(t) {
+			continue
+		}
 		key := cellKey{section: homev1.ReportCell_SECTION_TRADING_FEES, accountID: t.AccountID}
 		c.add(t.TradedOn, key, t.FeeCents, l.accountByID[t.AccountID].Currency)
 	}
@@ -265,10 +268,10 @@ func (l *ledger) cashflow() *homev1.GetIncomeExpensesResponse {
 		}
 	}
 	for _, t := range l.trades {
-		spent := t.FeeCents
-		if t.SharesE8 != nil && t.PriceE8 != nil {
-			spent += signed(t.Side, worth(*t.SharesE8, *t.PriceE8))
+		if !isComplete(t) {
+			continue
 		}
+		spent := t.FeeCents + signed(t.Side, worth(*t.SharesE8, *t.PriceE8))
 		key := cellKey{section: homev1.ReportCell_SECTION_STOCK_TRADES, accountID: t.AccountID}
 		c.add(t.TradedOn, key, spent, l.accountByID[t.AccountID].Currency)
 	}

@@ -250,6 +250,7 @@ func (l *ledger) totalsOn(on string) (totals *homev1.Totals, leftOut []string) {
 }
 
 // assetOn is what an asset was worth at the end of a day. It isn't owned before the first day that anything is known of it.
+// One with a price but no day at all counts on every day, so that totals include all that the Assets page shows.
 func (l *ledger) assetOn(asset db.Asset, on string) (cents int64, isOwned bool) {
 	if (asset.PurchasedOn != nil && on < *asset.PurchasedOn) || (asset.SoldOn != nil && on >= *asset.SoldOn) {
 		return 0, false
@@ -259,7 +260,7 @@ func (l *ledger) assetOn(asset db.Asset, on string) (cents int64, isOwned bool) 
 	switch {
 	case later > 0:
 		return values[later-1].ValueCents, true
-	case asset.PurchasedOn != nil && asset.PurchasePriceCents != nil:
+	case asset.PurchasePriceCents != nil && (asset.PurchasedOn != nil || len(values) == 0):
 		return *asset.PurchasePriceCents, true
 	case asset.PurchasedOn != nil && len(values) > 0:
 		return values[0].ValueCents, true

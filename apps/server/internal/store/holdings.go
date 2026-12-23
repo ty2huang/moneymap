@@ -61,6 +61,8 @@ type holding struct {
 	quotes    []quote // from every account that has traded it, oldest first
 }
 
+// isComplete is false while a trade is still being filled in. Until then it changes no balance, income or expense, but
+// position does count its shares.
 func isComplete(t db.Trade) bool { return t.Symbol != "" && t.SharesE8 != nil && t.PriceE8 != nil }
 
 func shareOf(accounts map[string]db.Account, t db.Trade) share {
@@ -127,8 +129,8 @@ func (h *holding) add(t db.Trade) {
 	}
 	if *t.PriceE8 > 0 {
 		next.costCents += signed(t.Side, worth(*t.SharesE8, *t.PriceE8))
-	} else if last.sharesE8 > 0 && next.sharesE8 > 0 {
-		next.splitBy, next.splitOver = last.sharesE8, next.sharesE8
+	} else if isShort := last.sharesE8 < 0; last.sharesE8 != 0 && next.sharesE8 != 0 && isShort == (next.sharesE8 < 0) {
+		next.splitBy, next.splitOver = abs(last.sharesE8), abs(next.sharesE8)
 		h.splits = append(h.splits, next)
 	}
 	h.steps = append(h.steps, next)
