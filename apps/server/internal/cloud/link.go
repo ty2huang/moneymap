@@ -308,6 +308,8 @@ func (l *Link) MoveSource(ctx context.Context) (*cloudv1.MoveSource, error) {
 	}
 }
 
+func (l *Link) SignMove(binding []byte) []byte { return l.options.Identity.SignMove(binding) }
+
 func (l *Link) ReportMove(ctx context.Context, householdID string, progress cloudv1.MoveProgress) error {
 	return l.say(ctx, &cloudv1.FromServer{Message: &cloudv1.FromServer_MoveReport{MoveReport: &cloudv1.MoveReport{
 		HouseholdId: householdID, Progress: progress,

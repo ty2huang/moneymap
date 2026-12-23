@@ -313,6 +313,9 @@ message SetBackupScheduleRequest {
 message DownloadDatabaseRequest {
   // The cloud's MoveSource.token, not a member's.
   string token = 1;
+  // Made with the Ed25519 key whose public half is the new server's id, so that a stolen token isn't enough. It signs
+  // "moneymap-move\n" followed by this connection's Noise handshake hash.
+  bytes signature = 2;
 }
 
 message DatabaseChunk {

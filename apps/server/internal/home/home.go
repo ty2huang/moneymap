@@ -25,6 +25,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
 type Options struct {
@@ -178,8 +179,8 @@ func (s signIn) StillAllows(access live.Access) bool {
 	return true
 }
 
-func (s signIn) CheckMove(token string) error {
-	return cloud.CheckMove(token, s.home.assignment.Load().GetTokenKeys(), s.home.options.ServerID, s.household)
+func (s signIn) CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte) error {
+	return cloud.CheckMove(request, binding, s.home.assignment.Load().GetTokenKeys(), s.home.options.ServerID, s.household)
 }
 
 func (h *Home) current() *Household {

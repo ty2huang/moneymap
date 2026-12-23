@@ -228,3 +228,19 @@ func TestTheExampleInTheContract(t *testing.T) {
 		t.Errorf("got %s", fresh)
 	}
 }
+
+func TestTheBindingIsForOneConnection(t *testing.T) {
+	key := newKey(t)
+	var bindings [][]byte
+	for range 2 {
+		appSocket, serverSocket := sockets(t)
+		app, server := pair(t, appSocket, serverSocket, key)
+		if !bytes.Equal(app.Binding(), server.Binding()) || len(app.Binding()) != sha256.Size {
+			t.Errorf("got %x and %x", app.Binding(), server.Binding())
+		}
+		bindings = append(bindings, app.Binding())
+	}
+	if bytes.Equal(bindings[0], bindings[1]) {
+		t.Error("two connections have the same binding")
+	}
+}

@@ -125,7 +125,7 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 		return Access{}, false
 	}
 	if request := msg.GetDownloadDatabase(); request != nil {
-		s.download(downloadCtx, msg.GetRequestId(), request.GetToken())
+		s.download(downloadCtx, msg.GetRequestId(), request)
 		return Access{}, false
 	}
 	refuse := func(reason homev1.Refused_Reason) (Access, bool) {

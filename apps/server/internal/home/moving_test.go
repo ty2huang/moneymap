@@ -14,12 +14,14 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
 // moveCloud answers for the cloud while a household moves.
 type moveCloud struct {
+	cloud.Identity
 	source  *cloudv1.MoveSource
 	reports chan cloudv1.MoveProgress
 }
@@ -38,10 +40,19 @@ type move struct {
 	cloud          moveCloud
 }
 
-func moveToken(t *testing.T, key ed25519.PrivateKey, use string) string {
+func newIdentity(t *testing.T) cloud.Identity {
+	t.Helper()
+	identity, err := cloud.LoadIdentity(filepath.Join(t.TempDir(), "key.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return identity
+}
+
+func moveToken(t *testing.T, key ed25519.PrivateKey, newServerID, use string) string {
 	t.Helper()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-		"sub": "new server", "hid": oneHousehold, "aud": "server", "use": use,
+		"sub": newServerID, "hid": oneHousehold, "aud": "server", "use": use,
 		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
 	}).SignedString(key)
 	if err != nil {
@@ -75,9 +86,11 @@ func startMove(t *testing.T, newDir string) *move {
 	if <-disconnected == nil {
 		t.Error("the app got an answer instead of being disconnected")
 	}
+	identity := newIdentity(t)
 	m.cloud = moveCloud{
+		Identity: identity,
 		source: &cloudv1.MoveSource{
-			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, private, "move"),
+			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, private, identity.ID(), "move"),
 		},
 		reports: make(chan cloudv1.MoveProgress, 1),
 	}
@@ -185,7 +198,11 @@ func TestOnlyTheNewServerCanCopyTheRecords(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func(*testing.T, *move){
 		"another token": func(t *testing.T, m *move) {
-			m.cloud.source.Token = moveToken(t, m.key, "something else")
+			m.cloud.source.Token = moveToken(t, m.key, m.cloud.ID(), "something else")
+		},
+		"another computer has the token": func(t *testing.T, m *move) { m.cloud.Identity = newIdentity(t) },
+		"the token is for nobody's key": func(t *testing.T, m *move) {
+			m.cloud.source.Token = moveToken(t, m.key, "new server", "move")
 		},
 		"a member's token": func(t *testing.T, m *move) {
 			m.cloud.source.Token = issue(t, m.key, oneHousehold, time.Now())

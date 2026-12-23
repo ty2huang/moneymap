@@ -324,8 +324,8 @@ func TestWhoIsLetIn(t *testing.T) {
 
 type briefSignIn struct{ lasts time.Duration }
 
-func (briefSignIn) StillAllows(Access) bool { return true }
-func (briefSignIn) CheckMove(string) error  { return nil }
+func (briefSignIn) StillAllows(Access) bool                                 { return true }
+func (briefSignIn) CheckMove(*homev1.DownloadDatabaseRequest, []byte) error { return nil }
 
 func (b briefSignIn) Check(token string) (Access, error) {
 	access, err := signIn.Check(token)

@@ -29,14 +29,14 @@ func (m *moveOut) isOn() bool { return m.path != "" }
 // hub is used. path is for the copy while it's being sent.
 func (h *Hub) MoveOut(path string) { h.move.path = path }
 
-func (s *session) download(ctx context.Context, requestID uint32, token string) {
+func (s *session) download(ctx context.Context, requestID uint32, request *homev1.DownloadDatabaseRequest) {
 	move := &s.hub.move
 	if !move.isOn() || !move.sending.TryLock() {
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
 		return
 	}
 	defer move.sending.Unlock()
-	if err := s.hub.signIn.CheckMove(token); err != nil {
+	if err := s.hub.signIn.CheckMove(request, s.channel.Binding()); err != nil {
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BAD_TOKEN)
 		return
 	}

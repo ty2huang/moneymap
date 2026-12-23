@@ -40,6 +40,7 @@ const (
 // MoveCloud is the part of cloud.Link that moving needs.
 type MoveCloud interface {
 	MoveSource(ctx context.Context) (*cloudv1.MoveSource, error)
+	SignMove(binding []byte) []byte
 	ReportMove(ctx context.Context, householdID string, progress cloudv1.MoveProgress) error
 }
 
@@ -118,7 +119,7 @@ func (h *Home) copyRecords(
 			err = errors.Join(err, removeDatabase(context.WithoutCancel(ctx), path+partial))
 		}
 	}()
-	if err := download(ctx, source, path+partial); err != nil {
+	if err := download(ctx, cloud, source, path+partial); err != nil {
 		if fileErr := (*fs.PathError)(nil); errors.As(err, &fileErr) {
 			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 		}
@@ -138,14 +139,16 @@ func (h *Home) copyRecords(
 	return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
 }
 
-func download(ctx context.Context, source *cloudv1.MoveSource, path string) (err error) {
+func download(ctx context.Context, cloud MoveCloud, source *cloudv1.MoveSource, path string) (err error) {
 	conn, socket, err := dial(ctx, source)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = socket.CloseNow() }()
 	request, err := proto.Marshal(&homev1.ClientMessage{RequestId: 1, Message: &homev1.ClientMessage_DownloadDatabase{
-		DownloadDatabase: &homev1.DownloadDatabaseRequest{Token: source.GetToken()},
+		DownloadDatabase: &homev1.DownloadDatabaseRequest{
+			Token: source.GetToken(), Signature: cloud.SignMove(conn.Binding()),
+		},
 	}})
 	if err != nil {
 		return err

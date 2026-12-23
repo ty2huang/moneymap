@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
 var ErrBadToken = errors.New("bad access token")
@@ -22,8 +23,8 @@ type SignIn interface {
 	Check(token string) (Access, error)
 	// StillAllows is false once an access that Check gave no longer counts, although it hasn't ended yet.
 	StillAllows(Access) bool
-	// CheckMove checks a token that another server copies the records with.
-	CheckMove(token string) error
+	// CheckMove checks that the server that asks may copy the records. binding is its channel.Conn.Binding.
+	CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte) error
 }
 
 type LocalMember struct {
@@ -39,7 +40,9 @@ type LocalSignIn struct {
 }
 
 func (l LocalSignIn) StillAllows(Access) bool { return true }
-func (l LocalSignIn) CheckMove(string) error  { return ErrBadToken }
+func (l LocalSignIn) CheckMove(*homev1.DownloadDatabaseRequest, []byte) error {
+	return ErrBadToken
+}
 
 func (l LocalSignIn) Check(token string) (Access, error) {
 	id, ok := strings.CutPrefix(token, "local:")

@@ -46,14 +46,18 @@ type moveClaims struct {
 	Use         string `json:"use"`
 }
 
-// CheckMove reads a token that lets another server copy the household's records.
-func CheckMove(token string, keys [][]byte, serverID, householdID string) error {
+// CheckMove checks that the cloud lets another server copy the household's records, and that it's the one asking.
+// binding is the connection's channel.Conn.Binding.
+func CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte, keys [][]byte, serverID, householdID string) error {
 	var claims moveClaims
-	if err := parse(token, &claims, keys, serverID); err != nil {
+	if err := parse(request.GetToken(), &claims, keys, serverID); err != nil {
 		return err
 	}
 	if claims.Use != "move" || claims.HouseholdID != householdID {
 		return errors.New("token that isn't for moving this household")
+	}
+	if !isMoveSigned(claims.Subject, binding, request.GetSignature()) {
+		return errors.New("a token for moving that was given to another server")
 	}
 	return nil
 }
