@@ -68,6 +68,10 @@ if "$program" update; then fail "it installed a changed release"; fi
 expect_version "$old_version"
 
 step "Go back when the new version doesn't start"
+if [ -e "$package" ]; then
+  # Another package manager is busy at first, such as the computer's own updates.
+  sudo python3 -c 'import fcntl, time; file = open("/var/lib/dpkg/lock-frontend", "w"); fcntl.lockf(file, fcntl.LOCK_EX); time.sleep(45)' &
+fi
 "$publish" "$broken" "$broken_version" "$served"
 if "$program" update; then fail "it reported that a broken version works"; fi
 wait_for_phase failed
@@ -83,23 +87,11 @@ wait_for_phase installing
 kill "$asking" 2>/dev/null || true
 # The way it starts with the computer.
 "${updater[@]}" start moneymap-server-updater
-for _ in $(seq 800); do
-  phase=$(jq -r .phase "$state")
-  [ "$phase" = updated ] || [ "$phase" = failed ] && break
-  sleep 0.5
-done
-case $phase in
-  updated) expect_version "$new_version" ;;
-  failed) expect_version "$old_version" ;;
-  *) fail "it didn't finish" ;;
-esac
-echo "It ended as $phase."
-
-if [ "$phase" = failed ]; then
-  step "Update"
-  "$program" update
-  wait_for_phase updated
-  expect_version "$new_version"
+wait_for_phase updated
+expect_version "$new_version"
+if [ -e "$package" ]; then
+  broken_packages=$(sudo dpkg --audit)
+  [ -z "$broken_packages" ] || fail "$broken_packages"
 fi
 
 step "Uninstall"

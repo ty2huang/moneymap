@@ -34,6 +34,7 @@ function Open-DesktopApp {
   $app = Start-Process "$folder\moneymap-server-desktop.exe" -PassThru
   Start-Sleep 10
   if ($app.HasExited) { Fail 'the desktop app closed by itself' }
+  return $app
 }
 
 Step 'Install'
@@ -42,9 +43,12 @@ Assert-Installed $OldVersion
 $before = (Get-FileHash $key).Hash
 
 Step 'Update while the desktop app is open'
-Open-DesktopApp
+$app = Open-DesktopApp
 Invoke-Silently $New
 Assert-Installed $NewVersion
+if ($app.HasExited) { Fail 'the update closed the desktop app' }
+# Only one can be open.
+Stop-Process $app
 if ((Get-FileHash $key).Hash -ne $before) { Fail "the update lost the server's key" }
 
 Step 'Say why it could not install'
@@ -59,7 +63,7 @@ Invoke-Silently $New
 Assert-Installed $NewVersion
 
 Step 'Uninstall while the desktop app is open'
-Open-DesktopApp
+Open-DesktopApp | Out-Null
 Invoke-Silently "$folder\unins000.exe"
 # The uninstaller continues in a copy of itself.
 for ($try = 0; $try -lt 30 -and (Test-Path $folder); $try++) { Start-Sleep 1 }

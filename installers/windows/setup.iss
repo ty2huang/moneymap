@@ -88,7 +88,15 @@ begin
     'You can get it from https://developer.microsoft.com/microsoft-edge/webview2.', mbInformation, MB_OK, IDOK);
 end;
 
-// Windows won't replace a program that's open, but lets it be moved. Updates run this when the app may be open, and it keeps
+// It has nothing to save.
+procedure CloseDesktop;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#DesktopExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+// Windows won't replace a program that's open, but lets it be moved. An app that's open during an automatic update keeps
 // working until it's closed.
 procedure MoveDesktopAway;
 var
@@ -96,6 +104,8 @@ var
   Found: TFindRec;
   Number: Integer;
 begin
+  // Otherwise the old one would come up when Setup opens the new one.
+  if not WizardSilent then CloseDesktop;
   Desktop := ExpandConstant('{app}\{#DesktopExe}');
   if FindFirst(Desktop + '.old*', Found) then begin
     try
@@ -125,11 +135,10 @@ end;
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Server, Problem: String;
-  Code: Integer;
 begin
   if Step <> usUninstall then exit;
-  // Windows won't delete the desktop app while it's open. It has nothing to save.
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#DesktopExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // Windows won't delete the desktop app while it's open.
+  CloseDesktop;
   Server := ExpandConstant('{app}\moneymap-server.exe');
   if not FileExists(Server) then exit;
   Problem := RunServer(Server, 'uninstall');

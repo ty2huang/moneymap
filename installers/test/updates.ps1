@@ -101,15 +101,9 @@ try {
   Stop-Process $asking -ErrorAction SilentlyContinue
   # The way it starts with the computer.
   Start-Service MoneyMapUpdater
-  $phase = Wait-Phase 'updated', 'failed' 600
-  Write-Host "It ended as $phase."
-  if ($phase -eq 'failed') {
-    Assert-Version $OldVersion
-    Step 'Update'
-    Update-Server | Out-Null
-    Wait-Phase 'updated' 300 | Out-Null
-  }
+  Wait-Phase 'updated' 600 | Out-Null
   Assert-Version $NewVersion
+  if ($hasSetup -and -not (Test-Path "$folder\moneymap-server-desktop.exe")) { Fail 'the desktop app is gone' }
 }
 finally { Stop-Process $web }
 

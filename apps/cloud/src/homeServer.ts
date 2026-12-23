@@ -132,6 +132,10 @@ export class HomeServer extends DurableObject<Env> {
     super(ctx, env);
     // Answers without loading the object, which keeps servers that stay connected free.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    // A server that has stayed connected since before the cloud kept these has to say them again.
+    if (this.#get("protocol") === undefined) {
+      for (const socket of this.#provedSockets()) socket.close(1012, "prove who you are again");
+    }
   }
 
   #get<K extends keyof Saved>(key: K): Saved[K] | undefined {

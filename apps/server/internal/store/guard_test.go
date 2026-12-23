@@ -135,3 +135,18 @@ func TestADatabaseThatStaysTheSameIsNotCopied(t *testing.T) {
 	}
 	guard(t, path, false)
 }
+
+func TestADatabaseFromANewerVersionIsNotOpened(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "household.db")
+	s, err := Open(t.Context(), path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	ask(t, path, "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1) RETURNING version_id")
+	if _, err := Open(t.Context(), path, home); !errors.Is(err, ErrNewerVersion) {
+		t.Fatalf("got %v", err)
+	}
+}

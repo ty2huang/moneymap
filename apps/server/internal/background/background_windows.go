@@ -166,6 +166,10 @@ func Uninstall() error {
 	if err != nil {
 		return err
 	}
+	// Windows won't delete it while it's running.
+	if err := fileswap.Remove(context.Background(), f.updaterCopy()); err != nil {
+		return fmt.Errorf("the server is being updated, so try again in a few minutes: %w", err)
+	}
 	before, err := stop(s)
 	if err != nil {
 		return err
@@ -205,6 +209,19 @@ func removeProgram(exe string) error {
 	}
 	// The folder stays if the desktop app is still in it, or if a terminal is open there.
 	_ = os.Remove(filepath.Dir(exe))
+	return nil
+}
+
+// replaceRunning is for when the old program may be running, such as for "moneymap-server update", which waits until this
+// is done.
+func replaceRunning(ctx context.Context, from, to string) error {
+	if os.Rename(from, to) == nil {
+		return nil
+	}
+	awayErr := moveAway(to)
+	if err := fileswap.Rename(ctx, from, to); err != nil {
+		return errors.Join(awayErr, err)
+	}
 	return nil
 }
 

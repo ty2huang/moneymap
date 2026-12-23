@@ -1,4 +1,4 @@
-import { type HomeServer, ServerState } from "@moneymap/contract/cloud";
+import { type HomeServer, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Member } from "../data/model";
@@ -9,15 +9,27 @@ interface Props {
   householdId: string;
   name: string;
   server: HomeServer;
+  // Set while the records move to another computer. It can't be updated then.
+  move: ServerMove | undefined;
   // Who can update it, or null if this person can.
   owners: Member[] | null;
 }
 
 // In place of a page while the household can't be opened for this. The Household page still works.
-export function ServerUpdate({ householdId, name, server, owners }: Props) {
+export function ServerUpdate({ householdId, name, server, move, owners }: Props) {
   const { update, lookAgain, isLooking } = useServerUpdate(householdId);
   const computer = <strong>{server.label}</strong>;
   if (server.state === ServerState.UPDATING) return <Updating name={name} server={server} />;
+  if (move) {
+    return (
+      <Notice title={`${name} is moving to ${move.serverLabel}`}>
+        <p>The records open again once they’re copied from {computer}.</p>
+        <p className="unreach-foot">
+          The <Link to="/household">Household</Link> page shows how it goes.
+        </p>
+      </Notice>
+    );
+  }
   if (server.state === ServerState.UPDATE_FAILED && !owners) {
     return (
       <Notice title="The update didn’t work">

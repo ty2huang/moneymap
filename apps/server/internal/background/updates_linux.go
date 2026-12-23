@@ -60,6 +60,15 @@ func UpdatePackage() (name string, ok bool) {
 	return "moneymap-server-linux-" + runtime.GOARCH + ".tar.gz", installed && err == nil
 }
 
+func installedProgram() (string, error) {
+	self, err := os.Executable()
+	if err != nil || isPackaged(self) {
+		return self, err
+	}
+	f, err := findFiles()
+	return f.program, err
+}
+
 // UpdaterFolder has the updater's state.
 func UpdaterFolder() (string, error) {
 	self, err := os.Executable()
@@ -82,6 +91,7 @@ func StartUpdater(ctx context.Context, inbox string) error {
 	if !isPackaged(self) {
 		return systemctl("start", "--no-block", updaterUnit)
 	}
+	file, _ := UpdatePackage()
 	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", updaterSocket)
 	if err != nil {
 		return err
@@ -90,7 +100,7 @@ func StartUpdater(ctx context.Context, inbox string) error {
 	if err := conn.SetDeadline(time.Now().Add(receiveLimit)); err != nil {
 		return err
 	}
-	if err := updater.Send(conn, inbox); err != nil {
+	if err := updater.Send(conn, inbox, file); err != nil {
 		return err
 	}
 	// The updater says something once it has everything.
@@ -106,23 +116,31 @@ func RunUpdater(version, address string) error {
 	if err != nil {
 		return err
 	}
-	inbox := updater.Inbox{Root: filepath.Dir(dir), Path: inboxName}
-	if dir == updaterState {
-		inbox = updater.Inbox{Root: dir, Path: inboxName}
-		// Whatever was sent, an update that was cut off still has to be finished.
-		if err := receive(ctx, filepath.Join(dir, inboxName)); err != nil {
-			slog.Error("receiving an update from the server", "error", err)
+	if dir != updaterState {
+		u, err := newUpdater(dir, updater.Inbox{Root: filepath.Dir(dir), Path: inboxName}, version, address)
+		if err != nil {
+			return err
 		}
+		return u.Run(ctx)
 	}
-	u, err := newUpdater(dir, inbox, version, address)
+
+	// systemd stops listening for good if this ends 20 times in 2 seconds, which any account could cause:
+	// https://www.freedesktop.org/software/systemd/man/latest/systemd.socket.html#TriggerLimitIntervalSec=
+	earliestEnd := time.After(time.Second)
+	defer func() { <-earliestEnd }()
+	u, err := newUpdater(dir, updater.Inbox{Root: dir, Path: inboxName}, version, address)
 	if err != nil {
 		return err
 	}
-	return u.Run(ctx)
+	// Whatever was sent, an update that was cut off still has to be finished.
+	if err := receive(ctx, u); err != nil {
+		slog.Error("receiving an update from the server", "error", err)
+	}
+	return errors.Join(u.Run(ctx), os.RemoveAll(filepath.Join(dir, inboxName)))
 }
 
 // receive waits only a moment, because the service also starts with the computer, when nobody has asked for anything.
-func receive(ctx context.Context, inbox string) error {
+func receive(ctx context.Context, u *updater.Updater) error {
 	// How systemd passes on a socket: https://www.freedesktop.org/software/systemd/man/latest/sd_listen_fds.html
 	const firstPassed = 3
 	if os.Getenv("LISTEN_PID") != strconv.Itoa(os.Getpid()) || os.Getenv("LISTEN_FDS") == "0" {
@@ -154,8 +172,8 @@ func receive(ctx context.Context, inbox string) error {
 	if err := conn.SetDeadline(time.Now().Add(receiveLimit)); err != nil {
 		return err
 	}
-	if err := updater.Receive(ctx, conn, inbox); err != nil {
-		return errors.Join(err, os.RemoveAll(inbox))
+	if err := u.Receive(ctx, conn); err != nil {
+		return errors.Join(err, os.RemoveAll(filepath.Join(u.Inbox.Root, u.Inbox.Path)))
 	}
 	_, err = conn.Write([]byte{1})
 	return err
@@ -189,20 +207,32 @@ func installPackage(ctx context.Context, path string) error {
 }
 
 func installDeb(ctx context.Context, path string) error {
-	// apt refuses to do anything after an install that was cut off, until this finishes it.
-	finish := aptCommand(ctx, "dpkg", "--configure", "-a")
-	if err := runInstaller(finish); err != nil {
-		return err
+	// Stopping apt halfway leaves packages broken, so it may finish while the computer shuts down.
+	deadline, _ := ctx.Deadline()
+	ctx, cancel := context.WithDeadline(context.WithoutCancel(ctx), deadline)
+	defer cancel()
+	install := func() error {
+		return runInstaller(aptCommand(ctx, "apt-get", "install", "--yes", "--allow-downgrades", "--no-remove",
+			"--option=DPkg::Lock::Timeout=600", "--option=Dpkg::Options::=--force-confold", path))
 	}
-	return runInstaller(aptCommand(ctx, "apt-get", "install", "--yes", "--allow-downgrades", "--no-remove",
-		"--option=DPkg::Lock::Timeout=600", "--option=Dpkg::Options::=--force-confold", path))
+	err := install()
+	if err == nil {
+		return nil
+	}
+	// apt refuses to do anything after an install that was cut off, until this finishes it. It isn't done first, because it
+	// fails while another package manager is busy, which apt waits for.
+	if repairErr := runInstaller(aptCommand(ctx, "dpkg", "--configure", "-a")); repairErr != nil {
+		return errors.Join(err, repairErr)
+	}
+	return install()
 }
 
 func aptCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 	command := exec.CommandContext(ctx, name, args...)
 	// needrestart would restart other services too, which isn't this updater's business.
 	command.Env = append(os.Environ(), "DEBIAN_FRONTEND=noninteractive", "NEEDRESTART_SUSPEND=1")
-	terminate(command)
+	command.Cancel = func() error { return command.Process.Signal(syscall.SIGTERM) }
+	command.WaitDelay = time.Minute
 	return command
 }
 
@@ -225,7 +255,7 @@ func removeUpdater(f files) error {
 	if _, err := os.Stat(f.updaterUnit()); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
-	if err := systemctl("disable", updaterUnit); err != nil {
+	if err := systemctl("disable", "--now", updaterUnit); err != nil {
 		return err
 	}
 	return errors.Join(os.Remove(f.updaterUnit()), os.RemoveAll(filepath.Join(f.data, "updater")), systemctl("daemon-reload"))

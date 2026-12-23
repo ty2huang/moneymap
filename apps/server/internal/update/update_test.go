@@ -37,7 +37,7 @@ func newFake(t *testing.T) *fake {
 		Version: "1.0.0", Package: testPackage, Source: f.releases.Source, Dir: dir, Inbox: filepath.Join(dir, "update"),
 		BackUp:   func(context.Context) error { return f.noBackup },
 		IsInUse:  func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.inUse },
-		IsMoving: func() bool { return f.moving },
+		IsMoving: func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.moving },
 		Start: func(context.Context, string) error {
 			f.started <- struct{}{}
 			return nil
@@ -221,6 +221,36 @@ func TestNotInterruptingAMove(t *testing.T) {
 	}
 	f.expectState(t, Failed)
 	f.expectStart(t, false)
+}
+
+func TestNotInterruptingAMoveThatStartedDuringTheDownload(t *testing.T) {
+	f := newFake(t)
+	f.options.BackUp = func(context.Context) error {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		f.moving = true
+		return nil
+	}
+	f.restart()
+	f.run(t)
+	f.expectStart(t, false)
+	f.expectState(t, Idle)
+	if _, err := os.Stat(f.options.Inbox); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("the download is still there: %v", err)
+	}
+}
+
+func TestWaitingLongerAfterEachTryThatMadeABackupForNothing(t *testing.T) {
+	f := newFake(t)
+	f.timing = defaultTiming
+	for _, want := range []time.Duration{1, 2, 4, 8, 16, 24, 24} {
+		f.stumble(t.Context())
+		if wait := time.Until(f.plan.NextTry).Round(time.Minute); wait != want*time.Hour {
+			t.Fatalf("got %v, want %d hours", wait, want)
+		}
+		f.restart()
+		f.timing = defaultTiming
+	}
 }
 
 func TestAnUpdateThatFailed(t *testing.T) {

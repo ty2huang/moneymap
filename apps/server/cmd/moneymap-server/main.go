@@ -272,9 +272,6 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 		link.SetUpdate(updateReport(updates.Status()))
 		group.Go(func() error { return updates.Run(ctx) })
 	}
-	if !served.IsSettled() {
-		group.Go(func() error { return settle(ctx, served) })
-	}
 	if c.noTunnel {
 		direct, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
@@ -298,7 +295,15 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	}
 	useRoute(served.Route())
 
-	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error {
+		if err := settle(ctx, served, updates); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		return link.Run(ctx)
+	})
 	group.Go(func() error { return served.RunMoves(ctx, link) })
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
@@ -308,7 +313,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 		})
 	})
 	group.Go(func() error {
-		return serve(ctx, listener, httpapi.New(httpapi.Options{IsReady: served.IsSettled, Setup: setup.New(setup.Options{
+		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
 			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing,
 		})}))

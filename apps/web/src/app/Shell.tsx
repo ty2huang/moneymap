@@ -52,6 +52,9 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   },
 ];
 
+// Pages that open without the household's records.
+const NO_RECORDS = ["/household", "/home-server"];
+
 export const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 export interface UserMenu {
@@ -86,6 +89,7 @@ const titleOf = (path: string) =>
 
 export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords }: Props) {
   const path = useLocation({ select: ({ pathname }) => pathname });
+  const title = titleOf(path);
   const { me } = useHousehold();
   const isOffline = useHouseholdState((s) => s.outage === "long");
   const issue = switcher?.issue ?? (isOffline ? "its server is offline" : null);
@@ -208,9 +212,9 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
           <Brand />
         </header>
         <main className="main" id="main">
-          {insteadOfRecords && path !== "/household" ? (
+          {insteadOfRecords && title && !NO_RECORDS.includes(path) ? (
             <>
-              <PageHeader title={titleOf(path)} canEdit />
+              <PageHeader title={title} canEdit />
               {insteadOfRecords}
             </>
           ) : (

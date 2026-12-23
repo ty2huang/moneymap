@@ -7,6 +7,7 @@ import {
   useLocation,
 } from "@tanstack/react-router";
 import { type ComponentType, createContext, type ReactNode, use, useMemo, useState } from "react";
+import { useStore } from "zustand";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
@@ -43,6 +44,8 @@ export interface ServerPlace {
   label: string;
   // Whether the cloud can reach it, even if this browser can't.
   isOnline: boolean;
+  // Whether it has to be updated before this app can open the household.
+  isTooOld: boolean;
   lastSeen?: Date;
 }
 
@@ -198,7 +201,7 @@ interface Props {
   // The page for when the records are on another computer than this browser knows. Not needed in local mode.
   onServerChanged?: (retry: () => void) => ReactNode;
   householdPage?: HouseholdPage;
-  // What to show in place of the records while the server is too old or updating, if the cloud says so.
+  // What to show in place of the records if they can't be opened, if the cloud says that it's for an update.
   serverUpdate?: ReactNode;
   userMenu: (client: HouseholdClient) => UserMenu;
 }
@@ -207,14 +210,24 @@ interface Props {
 export function OpenHousehold(props: Props) {
   const { me, people, name, getAccess, renewEveryMs, footer, onServerChanged } = props;
   const { switcher, server, householdPage, serverUpdate, userMenu } = props;
-  const [client] = useState(
-    () =>
-      new HouseholdClient({
-        getAccess,
-        appVersion: APP_VERSION,
-        ...(renewEveryMs && { renewEveryMs }),
-      }),
-  );
+  const connect = () =>
+    new HouseholdClient({
+      getAccess,
+      appVersion: APP_VERSION,
+      ...(renewEveryMs && { renewEveryMs }),
+    });
+  const [client, setClient] = useState(connect);
+  const isLoaded = useStore(client.store, (s) => s.loaded);
+  const isRefused = useStore(client.store, (s) => s.refusal === "server-too-old");
+  const isTooOld = server?.isTooOld ?? false;
+  const [wasTooOld, setWasTooOld] = useState(isTooOld);
+  if (isTooOld !== wasTooOld) {
+    setWasTooOld(isTooOld);
+    // A client that was refused doesn't try again by itself.
+    if (!isTooOld && isRefused && !isLoaded) setClient(connect);
+  }
+  // Records that are open stay open, so that nothing half typed is lost.
+  const update = !isLoaded || isRefused ? serverUpdate : null;
   const opened = useMemo(
     () => ({ client, me, people, ...(name && { name }) }),
     [client, me, people, name],
@@ -225,14 +238,14 @@ export function OpenHousehold(props: Props) {
         server={server}
         footer={footer}
         onServerChanged={onServerChanged}
-        serverUpdate={serverUpdate}
+        serverUpdate={update}
       >
         <FrameContext
           value={{
             userMenu: userMenu(client),
             switcher: switcher?.(client),
             householdPage,
-            serverUpdate,
+            serverUpdate: update,
           }}
         >
           <RouterProvider router={router} />

@@ -101,7 +101,9 @@ type plan struct {
 	Version string    `json:"version"`
 	SeenAt  time.Time `json:"seenAt"`
 	Tries   int       `json:"tries"`
-	NextTry time.Time `json:"nextTry"`
+	// Stumbles counts the tries that never got as far as the updater, such as because the download failed.
+	Stumbles int       `json:"stumbles"`
+	NextTry  time.Time `json:"nextTry"`
 }
 
 var errMoving = errors.New("the household is moving to another computer")
@@ -153,6 +155,13 @@ func (u *Updates) change(do func(*Status)) {
 	}
 }
 
+// MayGoBack is whether the updater is still deciding if this version stays.
+func (u *Updates) MayGoBack() bool {
+	last, err := u.options.LastUpdate()
+	// The updater may be writing it.
+	return err != nil || last.Phase == updater.Installing || last.Phase == updater.GoingBack
+}
+
 // Now looks for a newer release and installs it. It returns once it has looked, and Status says how the rest goes.
 func (u *Updates) Now(ctx context.Context) error {
 	if state := u.Status().State; state != Idle && state != Failed {
@@ -174,6 +183,9 @@ func (u *Updates) Now(ctx context.Context) error {
 
 // Run never fails, because the server is useful without updates too.
 func (u *Updates) Run(ctx context.Context) error {
+	if err := u.cleanInbox(ctx); err != nil {
+		slog.Error("deleting the last update's files", "error", err)
+	}
 	ticker := time.NewTicker(u.timing.tick)
 	defer ticker.Stop()
 	nextLook := time.Now().Add(u.timing.firstLook)
@@ -267,7 +279,7 @@ func (u *Updates) install(ctx context.Context, isAsked bool) {
 	}
 	if err != nil {
 		slog.Error("preparing an update", "error", err)
-		u.plan.NextTry = time.Now().Add(u.timing.retryDownload)
+		u.stumble(ctx)
 		if isAsked {
 			u.failed(err)
 		} else {
@@ -279,7 +291,31 @@ func (u *Updates) install(ctx context.Context, isAsked bool) {
 	if err := u.handOver(ctx, id); err != nil && ctx.Err() == nil {
 		slog.Error("updating", "error", err)
 		u.failed(err)
+		if err := u.cleanInbox(ctx); err != nil {
+			slog.Error("deleting an update that didn't work", "error", err)
+		}
 	}
+}
+
+// stumble waits longer each time, because every try makes a backup, and new backups replace old ones.
+func (u *Updates) stumble(ctx context.Context) {
+	wait := u.timing.retryDownload
+	for range u.plan.Stumbles {
+		wait = min(2*wait, u.timing.retry)
+	}
+	u.plan.Stumbles++
+	u.plan.NextTry = time.Now().Add(wait)
+	if err := errors.Join(u.savePlan(ctx), u.cleanInbox(ctx)); err != nil {
+		slog.Error("preparing an update", "error", err)
+	}
+}
+
+func (u *Updates) cleanInbox(ctx context.Context) error {
+	last, err := u.options.LastUpdate()
+	if err != nil {
+		return err
+	}
+	return updater.Clean(ctx, u.options.Inbox, last)
 }
 
 // prepare fills the inbox.
@@ -300,6 +336,10 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 		if err := r.Download(ctx, u.options.Package, filepath.Join(u.options.Inbox, folder)); err != nil {
 			return "", err
 		}
+	}
+	// One may have started during the download.
+	if u.options.IsMoving() {
+		return "", errMoving
 	}
 	id = uuid.NewString()
 	return id, updater.Ask(ctx, u.options.Inbox, id)

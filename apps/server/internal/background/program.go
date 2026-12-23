@@ -10,19 +10,17 @@ import (
 	"os"
 	"path/filepath"
 	"time"
-
-	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
 // A new version can take a while to change a large database before it answers.
-const startLimit = 3 * time.Minute
+const startLimit = 5 * time.Minute
 
 // replaceProgram puts a copy of this program at path. If it fails, it leaves the one that was there.
 func replaceProgram(path, address string) error {
 	if err := checkFree(address); err != nil {
 		return err
 	}
-	if err := copySelf(path); err != nil {
+	if err := copySelf(path, replaceRunning); err != nil {
 		return fmt.Errorf("copying the server to %s: %w", path, err)
 	}
 	return nil
@@ -52,7 +50,7 @@ func isThisProgram(path string) (bool, error) {
 	return err == nil && os.SameFile(a, b), err
 }
 
-func copySelf(to string) (err error) {
+func copySelf(to string, rename func(ctx context.Context, from, to string) error) (err error) {
 	if same, err := isThisProgram(to); same || err != nil {
 		return err
 	}
@@ -76,10 +74,14 @@ func copySelf(to string) (err error) {
 	if err == nil {
 		err = partial.Chmod(0o755)
 	}
+	if err == nil {
+		// Otherwise a power cut could leave an empty program, and then nothing could finish the update.
+		err = partial.Sync()
+	}
 	if err := errors.Join(err, partial.Close()); err != nil {
 		return errors.Join(err, os.Remove(partial.Name()))
 	}
-	return fileswap.Rename(context.Background(), partial.Name(), to)
+	return rename(context.Background(), partial.Name(), to)
 }
 
 func waitUntilUp(address string) error {

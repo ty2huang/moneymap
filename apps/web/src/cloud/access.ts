@@ -38,7 +38,7 @@ export class HouseholdAccess {
     const age = this.#last ? now - this.#last.at : Number.POSITIVE_INFINITY;
     if (age > 2 * SELDOM_MS) this.#lookingSince = now;
     const wait = now - this.#lookingSince < LOOK_OFTEN_FOR_MS ? OFTEN_MS : SELDOM_MS;
-    if (!this.#last || age > wait || isRefused)
+    if (!this.#last?.access.serverKey.length || age > wait || isRefused)
       this.#last = { access: await this.#ask(), at: Date.now() };
     const { access } = this.#last;
     if (!access.url) throw new Error("The home server has no address yet");

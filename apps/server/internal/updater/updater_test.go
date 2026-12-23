@@ -1,6 +1,7 @@
 package updater
 
 import (
+	"archive/tar"
 	"bytes"
 	"context"
 	"errors"
@@ -30,6 +31,7 @@ type computer struct {
 
 	mu        sync.Mutex
 	running   string
+	program   string
 	installed []string
 	// broken versions are installed without working, and refused ones can't be installed at all.
 	broken, refused map[string]bool
@@ -39,7 +41,7 @@ func newComputer(t *testing.T) *computer {
 	t.Helper()
 	data := t.TempDir()
 	c := &computer{
-		releases: releasetest.New(t), inbox: filepath.Join(data, "update"), running: oldVersion,
+		releases: releasetest.New(t), inbox: filepath.Join(data, "update"), running: oldVersion, program: oldVersion,
 		broken: map[string]bool{}, refused: map[string]bool{},
 	}
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -55,6 +57,11 @@ func newComputer(t *testing.T) *computer {
 	c.Updater = New(Updater{
 		Dir: filepath.Join(t.TempDir(), "updater"), Inbox: Inbox{Root: data, Path: "update"}, Keys: c.releases.Keys,
 		Version: oldVersion, Package: testPackage, Install: c.install, Health: server.URL,
+		Installed: func(context.Context) (string, error) {
+			c.mu.Lock()
+			defer c.mu.Unlock()
+			return c.program, nil
+		},
 	})
 	c.timing = timing{start: 300 * time.Millisecond, steady: 50 * time.Millisecond, poll: 5 * time.Millisecond, retry: time.Millisecond}
 	c.releases.Publish(t, oldVersion, testPackage, oldVersion)
@@ -74,7 +81,7 @@ func (c *computer) install(_ context.Context, path string) error {
 	if c.refused[version] {
 		return errors.New("the installer failed")
 	}
-	c.running = version
+	c.running, c.program = version, version
 	if c.broken[version] {
 		c.running = ""
 	}
@@ -156,6 +163,22 @@ func TestGoingBackWhenTheNewVersionDoesNotWork(t *testing.T) {
 		if err := c.Run(t.Context()); err != nil {
 			t.Fatal(err)
 		}
+		c.expect(t, oldVersion, Failed, newVersion)
+	})
+	t.Run("it can't be installed completely", func(t *testing.T) {
+		c := newComputer(t)
+		c.Install = func(ctx context.Context, path string) error {
+			err := c.install(ctx, path)
+			if c.program == newVersion {
+				c.running = oldVersion
+				return errors.New("the installer failed")
+			}
+			return err
+		}
+		c.fill(t, "one", newVersion, oldVersion)
+		if err := c.Run(t.Context()); err != nil {
+			t.Fatal(err)
+		}
 		c.expect(t, oldVersion, Failed, newVersion, oldVersion)
 	})
 	t.Run("the old one doesn't either, until the computer restarts", func(t *testing.T) {
@@ -175,9 +198,8 @@ func TestGoingBackWhenTheNewVersionDoesNotWork(t *testing.T) {
 }
 
 func TestFinishingAnUpdateThatWasCutOff(t *testing.T) {
-	cutOff := func(t *testing.T) *computer {
-		c := newComputer(t)
-		c.fill(t, "one", newVersion, oldVersion)
+	cutOff := func(t *testing.T, c *computer) {
+		t.Helper()
 		ctx, cancel := context.WithCancel(t.Context())
 		c.Install = func(ctx context.Context, _ string) error {
 			cancel()
@@ -187,32 +209,68 @@ func TestFinishingAnUpdateThatWasCutOff(t *testing.T) {
 			t.Fatal("it wasn't cut off")
 		}
 		c.Install = c.install
-		return c
 	}
-	t.Run("before anything changed", func(t *testing.T) {
-		c := cutOff(t)
-		c.expect(t, oldVersion, Installing)
-		if err := c.Run(t.Context()); err != nil {
-			t.Fatal(err)
+	for name, running := range map[string]string{
+		"before anything changed": oldVersion, "once the new version was there": newVersion, "with nothing that works": "",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c := newComputer(t)
+			c.fill(t, "one", newVersion, oldVersion)
+			cutOff(t, c)
+			c.expect(t, oldVersion, Installing)
+			c.running = running
+			if err := c.Run(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			c.expect(t, newVersion, Updated, newVersion)
+		})
+	}
+	t.Run("again and again", func(t *testing.T) {
+		c := newComputer(t)
+		c.fill(t, "one", newVersion, oldVersion)
+		for range mostStarts {
+			cutOff(t, c)
 		}
-		c.expect(t, oldVersion, Failed)
-	})
-	t.Run("once the new version was there", func(t *testing.T) {
-		c := cutOff(t)
-		c.running = newVersion
-		if err := c.Run(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		c.expect(t, newVersion, Updated)
-	})
-	t.Run("with nothing that works", func(t *testing.T) {
-		c := cutOff(t)
-		c.running = ""
 		if err := c.Run(t.Context()); err != nil {
 			t.Fatal(err)
 		}
 		c.expect(t, oldVersion, Failed, oldVersion)
 	})
+}
+
+func TestARequestDuringAnUpdate(t *testing.T) {
+	const newest = "1.2.0"
+	c := newComputer(t)
+	c.releases.Publish(t, newest, testPackage, newest)
+	c.fill(t, "one", newVersion, oldVersion)
+	c.Install = func(ctx context.Context, path string) error {
+		if c.program == oldVersion {
+			c.fill(t, "two", newest, newVersion)
+		}
+		return c.install(ctx, path)
+	}
+	if err := c.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if state := c.expect(t, newest, Updated, newVersion, newest); state.RequestID != "two" || state.From != newVersion {
+		t.Fatalf("got %+v", state)
+	}
+}
+
+func TestCleaningTheInbox(t *testing.T) {
+	c := newComputer(t)
+	c.fill(t, "one", newVersion, oldVersion)
+	for _, last := range []struct {
+		requestID string
+		isKept    bool
+	}{{"none", true}, {"one", false}} {
+		if err := Clean(t.Context(), c.inbox, State{RequestID: last.requestID}); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Stat(c.inbox); (err == nil) != last.isKept {
+			t.Fatalf("after request %q: %v", last.requestID, err)
+		}
+	}
 }
 
 func TestTheUpdaterDoesNotTrustTheInbox(t *testing.T) {
@@ -271,10 +329,10 @@ func TestSendingAnInbox(t *testing.T) {
 	c := newComputer(t)
 	c.fill(t, "one", newVersion, oldVersion)
 	var sent bytes.Buffer
-	if err := Send(&sent, c.inbox); err != nil {
+	if err := Send(&sent, c.inbox, testPackage); err != nil {
 		t.Fatal(err)
 	}
-	if err := Receive(t.Context(), &sent, c.inbox); err != nil {
+	if err := c.Receive(t.Context(), &sent); err != nil {
 		t.Fatal(err)
 	}
 	if err := c.Run(t.Context()); err != nil {
@@ -283,21 +341,45 @@ func TestSendingAnInbox(t *testing.T) {
 	c.expect(t, newVersion, Updated, newVersion)
 }
 
-func TestReceivingOnlyTakesAnInbox(t *testing.T) {
-	for _, name := range []string{"other.txt", "new/deeper/file", "new-one/file", "state.json"} {
+func TestReceivingOnlyTakesWhatMoneyMapSigned(t *testing.T) {
+	refuse := func(t *testing.T, c *computer, sent *bytes.Buffer) {
+		t.Helper()
+		if err := c.Receive(t.Context(), sent); err == nil {
+			t.Fatal("it was accepted")
+		}
+		if _, err := os.Stat(filepath.Join(c.inbox, NewFolder, testPackage)); err == nil {
+			t.Fatal("it kept the package")
+		}
+	}
+	t.Run("nothing", func(t *testing.T) { refuse(t, newComputer(t), &bytes.Buffer{}) })
+	t.Run("another file", func(t *testing.T) {
+		var sent bytes.Buffer
+		w := tar.NewWriter(&sent)
+		if err := w.WriteHeader(&tar.Header{Name: "../state.json", Mode: 0o600}); err != nil {
+			t.Fatal(err)
+		}
+		if err := w.Close(); err != nil {
+			t.Fatal(err)
+		}
+		refuse(t, newComputer(t), &sent)
+	})
+	for name, change := range map[string]func(t *testing.T, c *computer){
+		"a bigger package": func(t *testing.T, c *computer) {
+			releasetest.Write(t, filepath.Join(c.inbox, NewFolder, testPackage), newVersion+" and more")
+		},
+		"a release that others signed": func(t *testing.T, c *computer) {
+			c.releases.Sign(t, newVersion, filepath.Join(c.inbox, NewFolder), releasetest.New(t).Key)
+		},
+	} {
 		t.Run(name, func(t *testing.T) {
-			from := t.TempDir()
-			if err := os.MkdirAll(filepath.Join(from, filepath.Dir(name)), 0o700); err != nil {
-				t.Fatal(err)
-			}
-			releasetest.Write(t, filepath.Join(from, name), "x")
+			c := newComputer(t)
+			c.fill(t, "one", newVersion, oldVersion)
+			change(t, c)
 			var sent bytes.Buffer
-			if err := Send(&sent, from); err != nil {
+			if err := Send(&sent, c.inbox, testPackage); err != nil {
 				t.Fatal(err)
 			}
-			if err := Receive(t.Context(), &sent, filepath.Join(t.TempDir(), "update")); err == nil {
-				t.Fatal("it was accepted")
-			}
+			refuse(t, c, &sent)
 		})
 	}
 }

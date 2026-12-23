@@ -98,13 +98,14 @@ func Uninstall() error {
 	if err != nil {
 		return err
 	}
+	// First, because an update that's going on would start the server again.
+	if err := removeUpdater(f); err != nil {
+		return err
+	}
 	if _, err := os.Stat(f.unit); err == nil {
 		if err := systemctl("disable", "--now", unit); err != nil {
 			return err
 		}
-	}
-	if err := removeUpdater(f); err != nil {
-		return err
 	}
 	for _, path := range []string{f.unit, f.program} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -149,6 +150,9 @@ func stayOnAfterSignOut() error {
 	}
 	return nil
 }
+
+// Linux lets a running program be replaced.
+var replaceRunning = fileswap.Rename
 
 func putProgram(f files, address string) (programInUnit string, err error) {
 	self, err := os.Executable()

@@ -21,7 +21,7 @@ const OLD = {
 };
 const NEW = { ...OLD, version: "0.4.0", protocol: 1000 };
 
-function open(server: object, { user = jordan, isRefused = false } = {}) {
+function open(server: object, { user = jordan, isRefused = false, move = {} } = {}) {
   let now = server;
   const connected = vi.fn();
   vi.stubGlobal(
@@ -39,6 +39,7 @@ function open(server: object, { user = jordan, isRefused = false } = {}) {
     currency: "CAD",
     myRole: user === jordan ? "ROLE_OWNER" : "ROLE_EDITOR",
     server: now,
+    ...move,
   });
   const update = vi.fn((_: object) => {
     if (isRefused) return refusal(400, "failed_precondition");
@@ -54,7 +55,12 @@ function open(server: object, { user = jordan, isRefused = false } = {}) {
         { user: sam, role: "ROLE_EDITOR" },
       ],
     }),
-    CreateAccessToken: () => ({ accessToken: "t", url: "wss://home.example/ws", channelKey }),
+    // Without a key, it's one of the oldest.
+    CreateAccessToken: () => ({
+      accessToken: "t",
+      url: "wss://home.example/ws",
+      ...("protocol" in now && now.protocol === 1000 && { channelKey }),
+    }),
     UpdateServer: update,
   });
   renderWithQueries(<CloudApp />);
@@ -125,20 +131,6 @@ test("a server that can’t update itself has to be installed again", async () =
   expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
 });
 
-test("the Household page works meanwhile", async () => {
-  const { update } = open(OLD);
-  const nav = await screen.findByRole("complementary");
-  fireEvent.click(within(nav).getByRole("link", { name: "Household" }));
-  expect(await screen.findByText("Needs an update")).toBeDefined();
-  expect(screen.getByText("update required")).toBeDefined();
-  expect(screen.getByText("Sam Park")).toBeDefined();
-  fireEvent.click(await button("Update now"));
-  await waitFor(() => expect(update).toHaveBeenCalledOnce());
-  expect(await screen.findByText("Updating")).toBeDefined();
-  expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
-  expect(await button("Move to another computer")).toHaveProperty("disabled", true);
-});
-
 test.each([
   ["0.5.0", "MoneyMap Server 0.4.0 · 0.5.0 is available", 1],
   ["0.4.0", "MoneyMap Server 0.4.0 · up to date", 0],
@@ -160,7 +152,30 @@ test.each([
 );
 
 test("a server that’s too old and offline is offline first", async () => {
-  open({ ...OLD, state: "SERVER_STATE_OFFLINE" });
-  expect(await screen.findByText("Connecting to your home server…")).toBeDefined();
+  const { become } = open(OLD);
+  await screen.findByText("The Lee Household’s server needs an update");
+  await become({ ...OLD, state: "SERVER_STATE_OFFLINE" }, 15_000);
+  expect(await screen.findByText("The Lee Household’s server is offline")).toBeDefined();
   expect(screen.queryByText(/needs an update/)).toBeNull();
+});
+
+test("a move comes before an update", async () => {
+  open(OLD, { move: { move: { serverLabel: "Attic PC", state: "MOVE_STATE_COPYING" } } });
+  expect(await screen.findByText("The Lee Household is moving to Attic PC")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+});
+
+// Last, because the router stays on that page for the next test.
+test("the Household page works meanwhile", async () => {
+  const { update } = open(OLD);
+  const nav = await screen.findByRole("complementary");
+  fireEvent.click(within(nav).getByRole("link", { name: "Household" }));
+  expect(await screen.findByText("Needs an update")).toBeDefined();
+  expect(screen.getByText("update required")).toBeDefined();
+  expect(screen.getByText("Sam Park")).toBeDefined();
+  fireEvent.click(await button("Update now"));
+  await waitFor(() => expect(update).toHaveBeenCalledOnce());
+  expect(await screen.findByText("Updating")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
+  expect(await button("Move to another computer")).toHaveProperty("disabled", true);
 });

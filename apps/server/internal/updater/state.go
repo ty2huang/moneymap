@@ -32,6 +32,10 @@ type State struct {
 	From      string `json:"from"`
 	To        string `json:"to"`
 	Phase     Phase  `json:"phase"`
+	// Package is the name of the file that installs both versions.
+	Package string `json:"package"`
+	// Starts counts how often the new version's installer was started, which is more than once if that was cut off.
+	Starts int `json:"starts"`
 	// Problem is why it didn't work.
 	Problem string `json:"problem,omitempty"`
 }

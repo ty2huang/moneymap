@@ -203,7 +203,7 @@ func (t terminal) update(ctx context.Context) error {
 		return err
 	}
 	now := response.GetUpdate()
-	if now.GetLatestVersion() == before.GetVersion() {
+	if now.GetState() != controlv1.UpdateState_UPDATE_STATE_FAILED && now.GetLatestVersion() == before.GetVersion() {
 		fmt.Printf("Version %s is the newest.\n", before.GetVersion())
 		return nil
 	}

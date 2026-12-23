@@ -20,7 +20,9 @@ const problemOf = (code: Code | undefined, oldComputer: string) =>
     ? `The records can’t be copied from ${oldComputer} now. Check that it’s on and has the newest MoneyMap Server.`
     : code === Code.Unimplemented
       ? "The new computer has an older MoneyMap Server. Install the newest one on it, then try again."
-      : "The move couldn’t be started. Check your connection and try again.";
+      : code === Code.Unavailable
+        ? "MoneyMap Server is being updated on one of the computers. Try again in a few minutes."
+        : "The move couldn’t be started. Check your connection and try again.";
 
 export function MoveDialog(props: Props) {
   const { householdId, oldComputer, isOldOnline, onClose } = props;

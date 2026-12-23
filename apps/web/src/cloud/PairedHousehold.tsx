@@ -50,7 +50,7 @@ export function PairedHousehold(props: Props) {
   const me = details?.people.find((person) => person.userId === user.id);
   if (!details || !me) return <Opening isLate={failureCount >= PATIENT_RETRIES} />;
 
-  const { server } = details.household ?? {};
+  const { server, move } = details.household ?? {};
   const isUpdating = server?.state === ServerState.UPDATING;
   const isOwner = me.role === "owner";
   const owners = details.people.filter(({ role, hasLeft }) => role === "owner" && !hasLeft);
@@ -61,6 +61,7 @@ export function PairedHousehold(props: Props) {
         householdId={householdId}
         name={household.name}
         server={server}
+        move={move}
         owners={isOwner ? null : owners}
       />
     ) : null;
@@ -78,7 +79,7 @@ export function PairedHousehold(props: Props) {
     return {
       current: household.name,
       issue: serverUpdate
-        ? `its server ${isUpdating ? "is updating" : "needs an update"}`
+        ? `its server ${isUpdating ? "is updating" : move ? "is moving" : "needs an update"}`
         : undefined,
       onOpen: () => void queries.invalidateQueries({ queryKey: ["me"] }),
       entries: [
@@ -120,12 +121,17 @@ export function PairedHousehold(props: Props) {
   }
 
   function menuOf(client: HouseholdClient): MenuEntry[] {
+    const { serverKey } = client;
     return [
-      {
-        label: "Check your connection",
-        icon: "shield",
-        onAction: () => setKeyToCheck(client.serverKey),
-      },
+      ...(serverKey
+        ? [
+            {
+              label: "Check your connection",
+              icon: "shield" as const,
+              onAction: () => setKeyToCheck(serverKey),
+            },
+          ]
+        : []),
       {
         label: "Sign out",
         icon: "logout",
@@ -137,8 +143,6 @@ export function PairedHousehold(props: Props) {
   return (
     <>
       <Connected
-        // An updated server gets a new connection right away, and nothing was open on the old one.
-        key={server && needsUpdate(server) ? "old" : "new"}
         householdId={householdId}
         me={me}
         people={details.people}
@@ -148,6 +152,7 @@ export function PairedHousehold(props: Props) {
           server && {
             label: server.label,
             isOnline: isServerOnline(server),
+            isTooOld: needsUpdate(server),
             ...(server.lastSeenAt && { lastSeen: timestampDate(server.lastSeenAt) }),
           }
         }

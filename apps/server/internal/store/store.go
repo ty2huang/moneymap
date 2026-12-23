@@ -88,6 +88,15 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 	if err != nil {
 		return err
 	}
+	version, err := provider.GetDBVersion(ctx)
+	if err != nil {
+		return err
+	}
+	if newest, err := newestMigration(); err != nil {
+		return err
+	} else if version > newest {
+		return ErrNewerVersion
+	}
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("updating the database: %w", err)
 	}

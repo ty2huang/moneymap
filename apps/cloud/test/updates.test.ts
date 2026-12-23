@@ -1,7 +1,17 @@
+import { runInDurableObject } from "cloudflare:test";
+import { env, exports } from "cloudflare:workers";
 import { Code } from "@connectrpc/connect";
 import { ServerState, UpdateState } from "@moneymap/contract/cloud";
 import { expect, test, vi } from "vitest";
-import { admitted, codeOf, type HomeComputer, pairedHousehold, person } from "./helpers";
+import { HomeServer } from "../src/homeServer";
+import {
+  admitted,
+  codeOf,
+  connectedComputer,
+  type HomeComputer,
+  pairedHousehold,
+  person,
+} from "./helpers";
 
 const MINUTE = 60_000;
 
@@ -33,7 +43,7 @@ async function reconnect(computer: HomeComputer, options: object) {
 }
 
 test("an owner has the server update itself", async () => {
-  const { computer, update, server, report } = await household();
+  const { householdId, computer, update, server, report } = await household();
   await report(UpdateState.UNSPECIFIED, { state: ServerState.ONLINE, latestVersion: "1.1.0" });
   expect(await server()).toMatchObject({ version: "1.0.0", protocol: 1, canUpdate: true });
 
@@ -41,6 +51,9 @@ test("an owner has the server update itself", async () => {
   await computer.next("updateRequest");
   expect(await server()).toMatchObject({ state: ServerState.UPDATING, updateStep: 0 });
   await update();
+  // The server isn't asked twice, so something else is the next thing it hears.
+  await exports.HomeServer.getByName(computer.id).memberChanged(householdId, "u_sam");
+  await computer.next("assignment");
   await report(UpdateState.INSTALLING, { state: ServerState.UPDATING, updateStep: 1 });
   await report(UpdateState.RESTARTING, { state: ServerState.UPDATING, updateStep: 2 });
   computer.disconnect();
@@ -83,4 +96,36 @@ test("only owners can update, and only a server that's able to", async () => {
   await reconnect(computer, { canUpdate: false });
   expect(await server()).toMatchObject({ state: ServerState.ONLINE, canUpdate: false });
   expect(await codeOf(update())).toBe(Code[Code.FailedPrecondition]);
+});
+
+test("a household can't move while either computer updates", async () => {
+  const { owner, householdId, report } = await household();
+  const newPc = await connectedComputer();
+  const pairingCode = await newPc.pairingCode();
+  const move = () =>
+    owner.households.moveServer({ householdId, pairingCode, serverLabel: "Attic PC" });
+  await report(UpdateState.INSTALLING, { state: ServerState.UPDATING });
+  expect(await codeOf(move())).toBe(Code[Code.Unavailable]);
+  await report(UpdateState.UNSPECIFIED, { state: ServerState.ONLINE });
+
+  const reported = async (state: UpdateState) => {
+    newPc.send({ case: "updateReport", value: { state, latestVersion: "1.1.0" } });
+    const { updateState } = await exports.HomeServer.getByName(newPc.id).info();
+    expect(updateState).toBe(state);
+  };
+  await reported(UpdateState.INSTALLING);
+  expect(await codeOf(move())).toBe(Code[Code.Unavailable]);
+  await reported(UpdateState.UNSPECIFIED);
+  await move();
+});
+
+test("a server that connected to an older cloud connects again to say what it can do", async () => {
+  const { computer, server } = await household();
+  await runInDurableObject(exports.HomeServer.getByName(computer.id), (_, state) => {
+    state.storage.kv.delete("protocol");
+    new HomeServer(state, env);
+  });
+  await expect.poll(() => computer.closed?.code).toBe(1012);
+  await reconnect(computer, { protocol: 2 });
+  expect(await server()).toMatchObject({ state: ServerState.ONLINE, protocol: 2 });
 });

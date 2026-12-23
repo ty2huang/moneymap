@@ -4,13 +4,17 @@ Documentation=https://github.com/ty2huang/moneymap
 Requires=moneymap-server-updater.socket
 After=moneymap-server-updater.socket network-online.target
 Wants=network-online.target
+# Any account can start this through the socket, and mustn't be able to use up the starts.
+StartLimitIntervalSec=0
 
 [Service]
 # Not oneshot, because it also starts with the computer, and the rest of that shouldn't wait for an update.
 Type=exec
 ExecStart=/usr/lib/moneymap/moneymap-server updater
 StateDirectory=moneymap-server-updater
-# Removing the package while it installs another version would leave neither.
+# When the computer shuts down, only the updater is told to stop, and it waits for an install to finish. Stopping apt
+# halfway would leave broken packages.
+KillMode=mixed
 TimeoutStopSec=5min
 
 [Install]

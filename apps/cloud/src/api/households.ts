@@ -255,8 +255,12 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       const newServerId = await code.serverId();
       if (!newServerId) throw wrongCode();
       const newServer = exports.HomeServer.getByName(newServerId);
-      if (!withoutRecords && !(await newServer.info()).canMove) {
+      const next = await newServer.info();
+      if (!withoutRecords && !next.canMove) {
         throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
+      }
+      if (isUpdating(next.updateState) || (!withoutRecords && isUpdating(old.updateState))) {
+        throw new ConnectError("a server is updating", Code.Unavailable);
       }
       await claimServer(tx, newServerId);
       if ((await code.take()) !== newServerId) throw wrongCode();

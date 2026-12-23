@@ -44,6 +44,11 @@ func UpdatePackage() (name string, ok bool) {
 	return "moneymap-server-windows-amd64.zip", true
 }
 
+func installedProgram() (string, error) {
+	f, err := findFolders()
+	return f.exe(), err
+}
+
 // UpdaterFolder has the updater's state.
 func UpdaterFolder() (string, error) {
 	f, err := findFolders()
@@ -124,7 +129,7 @@ func (s *updaterService) start() error {
 		return err
 	}
 	// Fails while an earlier copy is still running, so there's never more than one.
-	if err := copySelf(s.copy); err != nil {
+	if err := copySelf(s.copy, fileswap.Rename); err != nil {
 		return err
 	}
 	command := exec.Command(s.copy, "updater")

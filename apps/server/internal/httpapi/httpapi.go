@@ -25,20 +25,11 @@ type Options struct {
 
 	// The setup page, for pairing with the cloud.
 	Setup http.Handler
-
-	// IsReady is false while the server isn't sure yet that it works. Nil is always.
-	IsReady func() bool
 }
 
 func New(options Options) http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
-		if options.IsReady != nil && !options.IsReady() {
-			http.Error(w, "still starting", http.StatusServiceUnavailable)
-			return
-		}
-		health(w, r)
-	})
+	mux.HandleFunc("GET /healthz", health)
 	if options.Live != nil {
 		mux.Handle("GET /ws", options.Live)
 	}

@@ -55,14 +55,28 @@ func updateReport(s update.Status) *cloudv1.UpdateReport {
 	}[s.State]}
 }
 
-// A version that can't run usually crashes well within this.
-const settleAfter = 15 * time.Second
+const (
+	// A version that can't run usually crashes well within this.
+	settleAfter = 15 * time.Second
+	// An updater that takes longer than this for the rest of an update was stopped.
+	settleLimit = 10 * time.Minute
+)
 
-func settle(ctx context.Context, served *home.Home) error {
-	select {
-	case <-ctx.Done():
+// settle waits until this version stays. updates is nil if nothing updates this server.
+func settle(ctx context.Context, served *home.Home, updates *update.Updates) error {
+	if served.IsSettled() {
 		return nil
-	case <-time.After(settleAfter):
+	}
+	start := time.Now()
+	for wait := settleAfter; ; wait = time.Second {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(wait):
+		}
+		if updates == nil || !updates.MayGoBack() || time.Since(start) > settleLimit {
+			break
+		}
 	}
 	if err := served.Settle(ctx); err != nil {
 		return err

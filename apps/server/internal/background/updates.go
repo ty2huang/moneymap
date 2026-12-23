@@ -9,7 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"syscall"
+	"strings"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/release"
 	"github.com/ty2huang/moneymap/apps/server/internal/updater"
@@ -33,8 +33,16 @@ func newUpdater(dir string, inbox updater.Inbox, version, address string) (*upda
 	if err != nil {
 		return nil, err
 	}
+	program, err := installedProgram()
+	if err != nil {
+		return nil, err
+	}
 	return updater.New(updater.Updater{
 		Dir: dir, Inbox: inbox, Keys: source.Keys, Version: version, Package: file, Install: installPackage,
+		Installed: func(ctx context.Context) (string, error) {
+			out, err := exec.CommandContext(ctx, program, "version").Output()
+			return strings.TrimSpace(string(out)), err
+		},
 		Health: "http://" + address + "/healthz",
 	}), nil
 }
@@ -67,8 +75,4 @@ func runInstaller(command *exec.Cmd) error {
 func lastPart(text string) string {
 	const most = 2000
 	return text[max(0, len(text)-most):]
-}
-
-func terminate(command *exec.Cmd) {
-	command.Cancel = func() error { return command.Process.Signal(syscall.SIGTERM) }
 }
