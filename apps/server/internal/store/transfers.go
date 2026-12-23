@@ -74,7 +74,8 @@ func (e *edit) checkTransfer(ctx context.Context, before, next *db.Transfer, _ [
 	if from.ID != "" && from.ID == to.ID {
 		return problem(homev1.Error_CODE_SAME_ACCOUNT, "to_account_id"), nil
 	}
-	if sent != nil && received != nil && from.Currency == to.Currency && *received > *sent {
+	isExchange := from.ID != "" && to.ID != "" && from.Currency != to.Currency
+	if sent != nil && received != nil && !isExchange && *received > *sent {
 		return limited(homev1.Error_CODE_RECEIVED_TOO_HIGH, "received_cents", *sent, ""), nil
 	}
 	return nil, nil

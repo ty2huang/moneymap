@@ -126,6 +126,7 @@ func TestRulesForTransfers(t *testing.T) {
 
 	f.save(set(&homev1.Transfer{ToAccountId: &f.usd, ReceivedCents: proto.Int64(200_00)}, "to_account_id", "received_cents"))
 	f.refuse(set(&homev1.Transfer{ToAccountId: &card}, "to_account_id"), homev1.Error_CODE_RECEIVED_TOO_HIGH, "received_cents")
+	f.refuse(set(&homev1.Transfer{}, "to_account_id"), homev1.Error_CODE_RECEIVED_TOO_HIGH, "received_cents")
 }
 
 func TestATransferThatWasInADisabledAccountCanGoBack(t *testing.T) {

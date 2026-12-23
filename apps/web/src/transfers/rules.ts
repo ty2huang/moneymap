@@ -5,8 +5,8 @@ import { uuidv7 } from "../lib/uuid";
 import { type Plan, planOf } from "../sheet/recordSheet";
 import { accountOf, isExchange, sentIn, type TransferPatch } from "./rows";
 
-// The same rules as the server's, which has the last word. Checking here gives a reason right
-// away, so change both together.
+// The same rules as the server's, which has the last word, except that it also takes a transfer
+// without accounts. Checking here gives a reason right away, so change both together.
 export function transferError(t: Transfer, { account, transfer }: Records): string | null {
   const saved = transfer.get(t.id);
   const from = accountOf(account, t.fromId);
