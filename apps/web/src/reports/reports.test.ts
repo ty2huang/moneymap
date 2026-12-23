@@ -3,6 +3,7 @@ import { makeBook } from "../categories/book";
 import type { Category } from "../data/model";
 import type { ReportCell, ReportMode, Totals } from "../data/reports";
 import { compactMoney } from "../lib/money";
+import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Point, pointsIn, stepsBetween } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";
 import { scaleOf, ticksFor } from "./scale";
@@ -158,6 +159,42 @@ describe("income and expenses", () => {
     expect(expenses && totalOf(expenses)).toBe(50);
     expect(expenses?.drill?.filters.category).toEqual({ keys: [""] });
     expect(expensesIn(make())?.drill?.filters.category).toBeUndefined();
+  });
+
+  it("leaves out hidden subcategories, also from their category and what an amount opens", () => {
+    const expenses = expensesIn(make({ hiddenIds: ["dining"] }));
+    const food = expenses?.rows.find(({ id }) => id === "food");
+    expect(expenses && totalOf(expenses)).toBe(1250);
+    expect(food && totalOf(food)).toBe(1200);
+    expect(food?.drill?.filters).toMatchObject({
+      category: { keys: ["food"] },
+      subcategory: { keys: ["", "groceries"] },
+    });
+    expect(expenses?.drill?.filters.category).toBeUndefined();
+    expect(expenses?.drill?.filters.subcategory).toEqual({ keys: ["", "groceries"] });
+
+    const onlyBlanks = expensesIn(make({ hiddenIds: ["dining", "groceries"] }));
+    expect(onlyBlanks?.rows.map(({ id, rows }) => [id, rows.length])).toEqual([
+      ["expense:blank", 0],
+      ["food", 0],
+    ]);
+    expect(onlyBlanks && totalOf(onlyBlanks)).toBe(250);
+  });
+
+  it("puts back what was left out", () => {
+    const records = new Map(categories.map((x) => [x.id, x]));
+    const sections = sectionsOf("net", cells, { book, accounts: new Map() });
+    const choose = (hidden: string[], ticked: string[]) => {
+      const choices = choicesOf(sections, records, hidden);
+      const keys = choices.map(({ key }) => key);
+      return [keys, hiddenAfter(ticked, choices, records, hidden)];
+    };
+    // A whole category, with subcategories that also were.
+    const food = ["pay", "food"];
+    expect(choose(["food", "groceries", "dining"], food)).toEqual([food, []]);
+    expect(choose(["dining"], food)).toEqual([["pay", "food", "dining"], ["dining"]]);
+    expect(choose(["dining"], ["pay", "food", "dining"])[1]).toEqual([]);
+    expect(choose(["gone"], ["pay"])[1]).toEqual(["gone", "food"]);
   });
 
   it("has what cash flow is about instead of interest", () => {

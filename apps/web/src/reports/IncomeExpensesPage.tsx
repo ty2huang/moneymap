@@ -14,6 +14,7 @@ import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Segmented } from "../ui/Segmented";
 import { Tip } from "../ui/Tip";
+import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Folds, NO_FOLDS, PivotTable } from "./PivotTable";
 import { filtersBehind, makePivot, sectionsOf } from "./pivot";
 import { useTimeline } from "./useTimeline";
@@ -44,33 +45,30 @@ export function IncomeExpensesPage() {
   const shownMode = report?.mode ?? mode;
   const book = makeBook(records.category, sortInUse(records, me.userId));
   const sections = sectionsOf(shownMode, report?.cells ?? [], { book, accounts: records.account });
-  const choices = sections.flatMap(({ rows, label: group }) =>
-    rows
-      .filter(({ id }) => records.category.has(id))
-      .map(({ id, label }): FilterItem => ({ key: id, label, group })),
-  );
   const hidden = records.memberSettings.get(me.userId)?.reportHiddenIds ?? [];
   const hiddenIds = new Set(hidden);
+  const choices = choicesOf(sections, records.category, hidden);
   const pivot = makePivot(sections, { months, hiddenIds }, MODE_TEXT[shownMode].total);
 
   const saveHidden = (reportHiddenIds: string[]) =>
     void saveEdits(client, [
       { op: "update", kind: "memberSettings", id: me.userId, patch: { reportHiddenIds } },
     ]);
-  function chooseCategories(filter: ColumnFilter | null) {
-    // Those that aren't in use now stay as they were.
-    const others = hidden.filter((id) => !choices.some(({ key }) => key === id));
-    const { keys } = filter ?? {};
-    const off = keys ? choices.filter(({ key }) => !keys.includes(key)) : [];
-    saveHidden([...others, ...off.map(({ key }) => key)]);
+  function chooseCategories(filter: ColumnFilter | null, choices: FilterItem[]) {
+    const ticked = filter?.keys ?? choices.map(({ key }) => key);
+    saveHidden(hiddenAfter(ticked, choices, records.category, hidden));
   }
 
-  const header = (hasData: boolean) => (
+  // One mode can be empty when the other isn't, such as after trades without fees.
+  const hasModes = [records.transaction, records.transfer, records.trade].some((all) => all.size);
+  const header = (
     // Everyone can choose what they see here.
     <PageHeader title="Income & expenses" subtitle={MODE_TEXT[mode].subtitle} canEdit stackActions>
-      {hasData && (
+      {dates.length > 0 && (
+        <CategoryChoice choices={choices} hiddenIds={hiddenIds} onChange={chooseCategories} />
+      )}
+      {hasModes && (
         <>
-          <CategoryChoice choices={choices} hiddenIds={hiddenIds} onChange={chooseCategories} />
           <Segmented
             label="Show"
             name="report-mode"
@@ -96,9 +94,10 @@ export function IncomeExpensesPage() {
   );
 
   if (report && !dates.length) {
+    // The same element as below, so the header isn't replaced, and keeps focus, when the mode changes.
     return (
-      <>
-        {header(false)}
+      <div>
+        {header}
         <LeftOut currencies={report.leftOut} what="Amounts" />
         <div className="card empty">
           <div className="empty-icon">
@@ -110,12 +109,12 @@ export function IncomeExpensesPage() {
             Go to Transactions
           </Link>
         </div>
-      </>
+      </div>
     );
   }
   return (
     <div className="sheet-page">
-      {header(true)}
+      {header}
       {report && <LeftOut currencies={report.leftOut} what="Some amounts" />}
       <section className="card sheet-card pivot-card" aria-label="Amounts by category and month">
         {monthsOf(dates).length > 1 && <Timeline {...timeline} />}
@@ -164,11 +163,12 @@ export function IncomeExpensesPage() {
 interface CategoryChoiceProps {
   choices: FilterItem[];
   hiddenIds: ReadonlySet<string>;
-  onChange: (filter: ColumnFilter | null) => void;
+  onChange: (filter: ColumnFilter | null, choices: FilterItem[]) => void;
 }
 
 function CategoryChoice({ choices, hiddenIds, onChange }: CategoryChoiceProps) {
-  const [anchor, setAnchor] = useState<Element | null>(null);
+  // The popup keeps the choices from when it opened, also a subcategory that's just been put back.
+  const [open, setOpen] = useState<{ anchor: Element; choices: FilterItem[] } | null>(null);
   const shown = choices.filter(({ key }) => !hiddenIds.has(key));
   const isAll = shown.length === choices.length;
   const [only] = shown;
@@ -179,8 +179,8 @@ function CategoryChoice({ choices, hiddenIds, onChange }: CategoryChoiceProps) {
         type="button"
         className={`select select-auto report-categories ${isAll ? "" : "is-on"}`}
         aria-haspopup="dialog"
-        aria-expanded={anchor !== null}
-        onClick={(e) => setAnchor(e.currentTarget)}
+        aria-expanded={open !== null}
+        onClick={(e) => setOpen({ anchor: e.currentTarget, choices })}
       >
         {isAll && "All categories"}
         {!isAll && only && shown.length === 1 && only.label}
@@ -191,7 +191,7 @@ function CategoryChoice({ choices, hiddenIds, onChange }: CategoryChoiceProps) {
           </>
         )}
       </button>
-      {anchor && (
+      {open && (
         <ColumnFilterPopup
           label="Categories"
           spec={{
@@ -200,10 +200,10 @@ function CategoryChoice({ choices, hiddenIds, onChange }: CategoryChoiceProps) {
           }}
           filter={isAll ? undefined : { keys: shown.map(({ key }) => key) }}
           preset={null}
-          rows={choices}
-          anchor={anchor}
-          onChange={onChange}
-          onClose={() => setAnchor(null)}
+          rows={open.choices}
+          anchor={open.anchor}
+          onChange={(filter) => onChange(filter, open.choices)}
+          onClose={() => setOpen(null)}
         />
       )}
     </>

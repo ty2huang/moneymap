@@ -3,7 +3,7 @@ import { noRecords, type Records, type Trade } from "../data/model";
 import { account, byId } from "../data/testRecords";
 import { E8 } from "../lib/shares";
 import { pastedBlock, readBlock } from "../sheet/blocks";
-import { tradeColumns } from "./columns";
+import { reportFilters, tradeColumns } from "./columns";
 import { cashChange, makeRowBuilder, readStock, type TradePatch } from "./rows";
 import { planEdit } from "./rules";
 
@@ -51,6 +51,20 @@ test("the fee adds to what a purchase costs, and comes off a sale", () => {
   expect(cashChange({ ...trade, price: null })).toBeNull();
   // Shares from a split.
   expect(cashChange({ ...trade, price: 0, fee: 0 })).toBe(-0);
+});
+
+test("a report’s amounts open only the trades that count in them", () => {
+  const [feePayer, tradedIn] = reportFilters((id) => id);
+  const [row] = makeRowBuilder()(records.trade, records.account);
+  if (!row) throw new Error("There's no row");
+  const foundBy = (patch: TradePatch) =>
+    [feePayer, tradedIn].map((x) => x?.filter?.keysOf?.({ ...row, ...patch }));
+  expect(foundBy({})).toEqual([["tfsa"], ["tfsa"]]);
+  expect(foundBy({ fee: 0 })).toEqual([[], ["tfsa"]]);
+  for (const patch of [{ symbol: "" }, { shares: null }, { price: null }]) {
+    expect(foundBy(patch)).toEqual([[], []]);
+  }
+  expect(foundBy({ price: 0, fee: 0 })).toEqual([[], []]);
 });
 
 test.each([
