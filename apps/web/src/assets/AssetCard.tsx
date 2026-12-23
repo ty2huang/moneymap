@@ -85,16 +85,14 @@ export function AssetCard(props: Props) {
           <dt>{soldOn ? "Gain or loss" : "Change since purchase"}</dt>
           <dd>
             <Delta
-              cents={now !== null && purchasePrice ? now - purchasePrice : null}
+              cents={now !== null && purchasePrice !== null ? now - purchasePrice : null}
               of={purchasePrice}
               currency={home}
             />
           </dd>
         </div>
       </dl>
-      {!soldOn && loan && now !== null && (
-        <Equity value={now} loan={loan} owed={owed} home={home} />
-      )}
+      {!soldOn && loan && <Equity value={now} loan={loan} owed={owed} home={home} />}
       {!soldOn && !loan && canHaveLoan && onLinkLoan && (
         <button type="button" className="link-subtle" onClick={onLinkLoan}>
           <Icon name="link" size={14} /> Link a mortgage or loan to see equity
@@ -105,18 +103,21 @@ export function AssetCard(props: Props) {
 }
 
 interface EquityProps {
-  value: number;
+  value: number | null;
   loan: Account;
   owed: Props["owed"];
   home: Currency;
 }
 
 function Equity({ value, loan, owed, home }: EquityProps) {
-  if (owed == null) {
+  if (value === null || owed == null) {
+    let text = "Adding it up…";
+    if (owed === null) text = "No exchange rate for the loan yet";
+    else if (owed !== undefined) text = `${money(owed, home, { whole: true })} owed`;
     return (
       <div className="equity">
         <div className="equity-foot">
-          <span>{owed === null ? "No exchange rate for the loan yet" : "Adding it up…"}</span>
+          <span>{text}</span>
           <span title={loan.name}>{loan.name}</span>
         </div>
       </div>

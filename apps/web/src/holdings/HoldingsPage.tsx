@@ -44,13 +44,11 @@ export function HoldingsPage() {
   const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
 
   const unclear = useMemo(() => unclearSymbols(trades.values()), [trades]);
-  const positions = (holdings ?? []).map(
-    (h): Position => ({
-      ...h,
-      currency: accounts.get(h.accountId)?.currency ?? home,
-      isUnclear: unclear.has(h.symbol),
-    }),
-  );
+  const positions = (holdings ?? []).flatMap((h): Position[] => {
+    const account = accounts.get(h.accountId);
+    if (!account || account.disabledOn) return [];
+    return [{ ...h, currency: account.currency, isUnclear: unclear.has(h.symbol) }];
+  });
   const holding = [...new Set(positions.map((h) => h.accountId))]
     .flatMap((id) => accounts.get(id) ?? [])
     .sort((a, b) => a.name.localeCompare(b.name));
