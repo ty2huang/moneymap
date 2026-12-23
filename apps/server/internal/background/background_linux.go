@@ -81,6 +81,9 @@ func Install(address string) error {
 	if err := startService(f, programInUnit); err != nil {
 		return err
 	}
+	if err := putUpdater(f, programInUnit); err != nil {
+		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+	}
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see journalctl --user -u %s: %w", unit, err)
 	}
@@ -99,6 +102,9 @@ func Uninstall() error {
 		if err := systemctl("disable", "--now", unit); err != nil {
 			return err
 		}
+	}
+	if err := removeUpdater(f); err != nil {
+		return err
 	}
 	for _, path := range []string{f.unit, f.program} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -149,7 +155,7 @@ func putProgram(f files, address string) (programInUnit string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if !strings.HasPrefix(self, "/usr/") {
+	if !isPackaged(self) {
 		return copyInUnit, replaceProgram(f.program, address)
 	}
 	if err := checkFree(address); err != nil {
@@ -163,20 +169,24 @@ func putProgram(f files, address string) (programInUnit string, err error) {
 }
 
 func startService(f files, programInUnit string) error {
-	var text bytes.Buffer
-	if err := unitTemplate.Execute(&text, programInUnit); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(f.unit), 0o755); err != nil {
-		return err
-	}
-	if err := fileswap.Write(context.Background(), f.unit, text.Bytes()); err != nil {
+	if err := writeUnit(unitTemplate, f.unit, programInUnit); err != nil {
 		return err
 	}
 	if err := systemctl("daemon-reload"); err != nil {
 		return err
 	}
 	return systemctl("enable", "--now", unit)
+}
+
+func writeUnit(unit *template.Template, path, programInUnit string) error {
+	var text bytes.Buffer
+	if err := unit.Execute(&text, programInUnit); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return fileswap.Write(context.Background(), path, text.Bytes())
 }
 
 func systemctl(args ...string) error {

@@ -448,3 +448,44 @@ func TestAChangedMemberHasToSignInAgain(t *testing.T) {
 		t.Errorf("got %v for a new token", answer)
 	}
 }
+
+func TestNoAppGetsInUntilAnUpdateHasSettled(t *testing.T) {
+	public, _, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	assign(t, h, assignment(public, oneHousehold))
+	path, err := h.recordsPath(oneHousehold)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := path + ".before-update"
+	if err := os.WriteFile(kept, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	h.unsettled.Store(&path)
+	server := httptest.NewServer(h)
+	t.Cleanup(server.Close)
+	connect := func() int {
+		t.Helper()
+		socket, response, err := websocket.Dial(t.Context(), server.URL+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
+		if err == nil {
+			_ = socket.CloseNow()
+		}
+		if response == nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode
+	}
+
+	if got := connect(); got != http.StatusServiceUnavailable {
+		t.Fatalf("got %d", got)
+	}
+	if err := h.Settle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := connect(); got != http.StatusSwitchingProtocols {
+		t.Fatalf("got %d", got)
+	}
+	if _, err := os.Stat(kept); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the copy is still there")
+	}
+}

@@ -36,6 +36,11 @@ type Options struct {
 	// OnAssignment is called each time the server connects, and whenever the assignment changes. The next one waits
 	// until it returns. An error ends Run.
 	OnAssignment func(context.Context, *cloudv1.Assignment) error
+	// OnUpdateRequest is called when an owner asks for an update. It has to return right away. Nil if this server can't
+	// update itself.
+	OnUpdateRequest func()
+	// Protocol is the newest version of the contract with apps that this server knows.
+	Protocol uint32
 }
 
 // Link is the connection to the cloud.
@@ -46,13 +51,14 @@ type Link struct {
 	mu      sync.Mutex
 	conn    *websocket.Conn // nil unless the cloud has sent an assignment on it
 	address string
+	update  *cloudv1.UpdateReport
 	code    string
 	askedAt time.Time
 
 	// Holds the latest answer, which can come before MoveSource starts waiting for it.
 	sources chan *cloudv1.MoveSource
 
-	// Held while sending the address, so that an old one is never sent after a new one.
+	// Held while sending the address or how an update goes, so that an old one is never sent after a new one.
 	reporting sync.Mutex
 }
 
@@ -90,7 +96,7 @@ func CheckOrigin(origin string) error {
 }
 
 func NewLink(options Options) *Link {
-	return &Link{options: options, timing: defaultTiming, sources: make(chan *cloudv1.MoveSource, 1)}
+	return &Link{options: options, timing: defaultTiming, sources: make(chan *cloudv1.MoveSource, 1), update: &cloudv1.UpdateReport{}}
 }
 
 // Run connects, and reconnects when the connection is lost. It only ends when ctx does or OnAssignment fails.
@@ -148,6 +154,8 @@ func (l *Link) connect(ctx context.Context) error {
 		Version:      l.options.Version,
 		ChannelKey:   l.options.ChannelKey,
 		CanMove:      true,
+		Protocol:     l.options.Protocol,
+		CanUpdate:    l.options.OnUpdateRequest != nil,
 	}}}); err != nil {
 		return err
 	}
@@ -180,6 +188,10 @@ func (l *Link) connect(ctx context.Context) error {
 			default:
 			}
 			l.sources <- message.MoveSource
+		case *cloudv1.ToServer_UpdateRequest:
+			if l.options.OnUpdateRequest != nil {
+				l.options.OnUpdateRequest()
+			}
 		}
 	}
 }
@@ -207,6 +219,11 @@ func (l *Link) assigned(ctx context.Context, conn *websocket.Conn, assignment *c
 		return nil
 	}
 	slog.Info("connected to MoneyMap's cloud", "paired", assignment.GetHousehold() != nil)
+	if l.options.OnUpdateRequest != nil {
+		if err := l.reportUpdate(ctx, conn); err != nil {
+			return err
+		}
+	}
 	return l.reportAddress(ctx, conn)
 }
 
@@ -252,6 +269,27 @@ func (l *Link) reportAddress(ctx context.Context, conn *websocket.Conn) error {
 	address := l.address
 	l.mu.Unlock()
 	return l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_Address{Address: &cloudv1.AddressReport{Url: address}}})
+}
+
+// SetUpdate tells the cloud how an update goes, now and each time it reconnects.
+func (l *Link) SetUpdate(report *cloudv1.UpdateReport) {
+	l.mu.Lock()
+	l.update = report
+	conn := l.conn
+	l.mu.Unlock()
+	if conn != nil {
+		// If this fails, the connection is gone, and the next one starts with the report.
+		_ = l.reportUpdate(context.Background(), conn)
+	}
+}
+
+func (l *Link) reportUpdate(ctx context.Context, conn *websocket.Conn) error {
+	l.reporting.Lock()
+	defer l.reporting.Unlock()
+	l.mu.Lock()
+	report := l.update
+	l.mu.Unlock()
+	return l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_UpdateReport{UpdateReport: report}})
 }
 
 type Status struct {

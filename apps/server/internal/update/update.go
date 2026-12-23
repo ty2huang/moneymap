@@ -1,0 +1,335 @@
+// Package update looks for newer releases of the server that's running, and hands them to the updater.
+package update
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"log/slog"
+	"math/rand/v2"
+	"os"
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/google/uuid"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
+	"github.com/ty2huang/moneymap/apps/server/internal/release"
+	"github.com/ty2huang/moneymap/apps/server/internal/updater"
+)
+
+type State int
+
+const (
+	Idle State = iota
+	BackingUp
+	Installing
+	// Restarting is once the updater has the new version. If that works, this server is stopped before anything else.
+	Restarting
+	Failed
+)
+
+type Status struct {
+	// Latest is the newest release, or empty until the server has looked.
+	Latest string
+	State  State
+	// Problem is why the latest update failed.
+	Problem string
+}
+
+type Options struct {
+	Version string
+	// Package is the file of a release to install.
+	Package string
+	Source  release.Source
+	// Dir is the server's data folder, and Inbox a folder in it that's only used for updates.
+	Dir, Inbox string
+
+	// BackUp backs up the household's records, if there are any.
+	BackUp func(context.Context) error
+	// IsInUse is whether apps are connected. An update that nobody asked for waits until they aren't, but not forever.
+	IsInUse func() bool
+	// IsMoving is whether the household is moving to or from this computer, which no update may interrupt.
+	IsMoving func() bool
+
+	// Start has the updater install what's in the inbox.
+	Start func(ctx context.Context, inbox string) error
+	// LastUpdate is what the updater did last.
+	LastUpdate func() (updater.State, error)
+
+	OnChange func(Status)
+}
+
+// Updates installs new releases by itself while Run runs.
+type Updates struct {
+	options Options
+	timing  timing
+	asked   chan chan<- error
+
+	mu     sync.Mutex
+	status Status
+
+	// Only Run uses these.
+	plan     plan
+	latest   release.Release
+	lastUsed time.Time
+}
+
+type timing struct {
+	tick, firstLook, look time.Duration
+	quiet                 time.Duration // how long nobody has to have used the server
+	mostDelay             time.Duration // before an update no longer waits for that
+	retryDownload, retry  time.Duration
+	poll, answer          time.Duration // of the updater
+}
+
+var defaultTiming = timing{
+	tick: time.Minute, firstLook: 2 * time.Minute, look: 6 * time.Hour,
+	quiet: 10 * time.Minute, mostDelay: 24 * time.Hour,
+	retryDownload: time.Hour, retry: 24 * time.Hour,
+	poll: 2 * time.Second, answer: 45 * time.Minute,
+}
+
+// After this many tries, a version is only installed if someone asks.
+const mostTries = 3
+
+// plan is kept in a file, because trying a version restarts the server.
+type plan struct {
+	Version string    `json:"version"`
+	SeenAt  time.Time `json:"seenAt"`
+	Tries   int       `json:"tries"`
+	NextTry time.Time `json:"nextTry"`
+}
+
+var errMoving = errors.New("the household is moving to another computer")
+
+func New(options Options) *Updates {
+	u := &Updates{options: options, timing: defaultTiming, asked: make(chan chan<- error), lastUsed: time.Now()}
+	data, err := os.ReadFile(u.planPath())
+	if err == nil {
+		err = json.Unmarshal(data, &u.plan)
+	}
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		slog.Warn("forgetting which updates were tried", "error", err)
+		u.plan = plan{}
+	}
+	last, err := options.LastUpdate()
+	if err != nil {
+		slog.Warn("reading what the updater did last", "error", err)
+	}
+	if last.Phase != updater.Updated && last.From == options.Version {
+		u.status = Status{Latest: last.To, State: Failed, Problem: last.Problem}
+	}
+	return u
+}
+
+func (u *Updates) planPath() string { return filepath.Join(u.options.Dir, "update-plan.json") }
+
+func (u *Updates) savePlan(ctx context.Context) error {
+	data, err := json.Marshal(u.plan)
+	if err != nil {
+		return err
+	}
+	return fileswap.Write(ctx, u.planPath(), data)
+}
+
+func (u *Updates) Status() Status {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	return u.status
+}
+
+func (u *Updates) change(do func(*Status)) {
+	u.mu.Lock()
+	before := u.status
+	do(&u.status)
+	after := u.status
+	u.mu.Unlock()
+	if after != before {
+		u.options.OnChange(after)
+	}
+}
+
+// Now looks for a newer release and installs it. It returns once it has looked, and Status says how the rest goes.
+func (u *Updates) Now(ctx context.Context) error {
+	if state := u.Status().State; state != Idle && state != Failed {
+		return nil
+	}
+	looked := make(chan error, 1)
+	select {
+	case u.asked <- looked:
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+	select {
+	case err := <-looked:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Run never fails, because the server is useful without updates too.
+func (u *Updates) Run(ctx context.Context) error {
+	ticker := time.NewTicker(u.timing.tick)
+	defer ticker.Stop()
+	nextLook := time.Now().Add(u.timing.firstLook)
+	for {
+		var looked chan<- error
+		select {
+		case <-ctx.Done():
+			return nil
+		case looked = <-u.asked:
+		case <-ticker.C:
+		}
+		now := time.Now()
+		if u.options.IsInUse() {
+			u.lastUsed = now
+		}
+		if looked != nil {
+			err := u.look(ctx)
+			if err == nil && u.options.IsMoving() {
+				err = errMoving
+			}
+			willInstall := err == nil && u.hasNewer()
+			if err != nil {
+				u.failed(err)
+			} else if willInstall {
+				// Before answering, so that whoever asked doesn't see how the last one ended.
+				u.enter(BackingUp)
+			}
+			looked <- err
+			if willInstall {
+				u.install(ctx, true)
+			}
+			continue
+		}
+		if !now.Before(nextLook) {
+			// The randomness keeps every server from downloading a release at the same moment.
+			nextLook = now.Add(u.timing.look/2 + rand.N(u.timing.look))
+			if err := u.look(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("looking for a newer version", "error", err)
+			}
+		}
+		if u.isDue(now) {
+			u.install(ctx, false)
+		}
+	}
+}
+
+func (u *Updates) look(ctx context.Context) error {
+	latest, err := u.options.Source.Latest(ctx)
+	if err != nil {
+		return err
+	}
+	u.latest = latest
+	if latest.Version != u.plan.Version {
+		u.plan = plan{Version: latest.Version, SeenAt: time.Now()}
+		if err := u.savePlan(ctx); err != nil {
+			return err
+		}
+	}
+	u.change(func(s *Status) {
+		if s.Latest = latest.Version; !u.hasNewer() {
+			s.State, s.Problem = Idle, ""
+		}
+	})
+	return nil
+}
+
+func (u *Updates) hasNewer() bool {
+	return u.latest.Version != "" && release.IsNewer(u.latest.Version, u.options.Version)
+}
+
+func (u *Updates) isDue(now time.Time) bool {
+	if !u.hasNewer() || u.plan.Tries >= mostTries || now.Before(u.plan.NextTry) || u.options.IsMoving() {
+		return false
+	}
+	return now.Sub(u.lastUsed) >= u.timing.quiet || now.Sub(u.plan.SeenAt) >= u.timing.mostDelay
+}
+
+func (u *Updates) failed(err error) {
+	u.change(func(s *Status) { s.State, s.Problem = Failed, err.Error() })
+}
+
+func (u *Updates) enter(state State) {
+	u.change(func(s *Status) { s.State, s.Problem = state, "" })
+}
+
+func (u *Updates) install(ctx context.Context, isAsked bool) {
+	slog.Info("updating", "to", u.latest.Version)
+	id, err := u.prepare(ctx)
+	if ctx.Err() != nil {
+		return
+	}
+	if err != nil {
+		slog.Error("preparing an update", "error", err)
+		u.plan.NextTry = time.Now().Add(u.timing.retryDownload)
+		if isAsked {
+			u.failed(err)
+		} else {
+			// It's tried again soon, and nobody is waiting for it.
+			u.enter(Idle)
+		}
+		return
+	}
+	if err := u.handOver(ctx, id); err != nil && ctx.Err() == nil {
+		slog.Error("updating", "error", err)
+		u.failed(err)
+	}
+}
+
+// prepare fills the inbox.
+func (u *Updates) prepare(ctx context.Context) (id string, err error) {
+	u.enter(BackingUp)
+	if err := u.options.BackUp(ctx); err != nil {
+		return "", fmt.Errorf("backing up the records: %w", err)
+	}
+	u.enter(Installing)
+	if err := fileswap.RemoveAll(ctx, u.options.Inbox); err != nil {
+		return "", err
+	}
+	current, err := u.options.Source.Version(ctx, u.options.Version)
+	if err != nil {
+		return "", fmt.Errorf("finding this version, to go back to if the new one doesn't work: %w", err)
+	}
+	for folder, r := range map[string]release.Release{updater.NewFolder: u.latest, updater.OldFolder: current} {
+		if err := r.Download(ctx, u.options.Package, filepath.Join(u.options.Inbox, folder)); err != nil {
+			return "", err
+		}
+	}
+	id = uuid.NewString()
+	return id, updater.Ask(ctx, u.options.Inbox, id)
+}
+
+// handOver only returns if the update fails or ctx is done, because an update that works ends this server.
+func (u *Updates) handOver(ctx context.Context, id string) error {
+	u.plan.Tries++
+	u.plan.NextTry = time.Now().Add(u.timing.retry)
+	if err := u.savePlan(ctx); err != nil {
+		return err
+	}
+	u.enter(Restarting)
+	if err := u.options.Start(ctx, u.options.Inbox); err != nil {
+		return fmt.Errorf("starting the updater: %w", err)
+	}
+	for deadline := time.Now().Add(u.timing.answer); time.Now().Before(deadline); {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(u.timing.poll):
+		}
+		last, err := u.options.LastUpdate()
+		if err != nil {
+			// The updater may be writing it.
+			continue
+		}
+		if last.RequestID == id && last.Phase == updater.Failed {
+			return errors.New(last.Problem)
+		}
+	}
+	return errors.New("the updater didn't do anything")
+}

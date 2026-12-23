@@ -1,0 +1,260 @@
+package update
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/release/releasetest"
+	"github.com/ty2huang/moneymap/apps/server/internal/updater"
+)
+
+const testPackage = "server.pkg"
+
+type fake struct {
+	*Updates
+	releases *releasetest.Releases
+	options  Options
+	started  chan struct{}
+
+	mu       sync.Mutex
+	inUse    bool
+	moving   bool
+	noBackup error
+	last     updater.State
+	states   []State
+}
+
+func newFake(t *testing.T) *fake {
+	t.Helper()
+	dir := t.TempDir()
+	f := &fake{releases: releasetest.New(t), started: make(chan struct{}, 10)}
+	f.options = Options{
+		Version: "1.0.0", Package: testPackage, Source: f.releases.Source, Dir: dir, Inbox: filepath.Join(dir, "update"),
+		BackUp:   func(context.Context) error { return f.noBackup },
+		IsInUse:  func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.inUse },
+		IsMoving: func() bool { return f.moving },
+		Start: func(context.Context, string) error {
+			f.started <- struct{}{}
+			return nil
+		},
+		LastUpdate: func() (updater.State, error) { f.mu.Lock(); defer f.mu.Unlock(); return f.last, nil },
+		OnChange: func(s Status) {
+			f.mu.Lock()
+			defer f.mu.Unlock()
+			f.states = append(f.states, s.State)
+		},
+	}
+	f.restart()
+	f.releases.Publish(t, "1.0.0", testPackage, "old")
+	f.releases.Publish(t, "1.1.0", testPackage, "new")
+	return f
+}
+
+func (f *fake) restart() {
+	f.Updates = New(f.options)
+	f.timing = timing{
+		tick: 5 * time.Millisecond, look: 10 * time.Millisecond, mostDelay: time.Hour,
+		retryDownload: time.Millisecond, retry: time.Hour, poll: 5 * time.Millisecond, answer: time.Minute,
+	}
+}
+
+func (f *fake) run(t *testing.T) (stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = f.Run(ctx)
+	}()
+	stop = func() { cancel(); <-done }
+	t.Cleanup(stop)
+	return stop
+}
+
+func (f *fake) expectStart(t *testing.T, want bool) {
+	t.Helper()
+	wait := 200 * time.Millisecond
+	if want {
+		wait = 10 * time.Second
+	}
+	select {
+	case <-f.started:
+		if !want {
+			t.Fatal("it updated")
+		}
+	case <-time.After(wait):
+		if want {
+			t.Fatal("it didn't update")
+		}
+	}
+}
+
+func (f *fake) expectState(t *testing.T, want State) Status {
+	t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if f.Status().State == want {
+			return f.Status()
+		}
+	}
+	t.Fatalf("the status is %+v", f.Status())
+	return Status{}
+}
+
+func (f *fake) requestID(t *testing.T) string {
+	t.Helper()
+	data, err := os.ReadFile(filepath.Join(f.options.Inbox, "request.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data[len(`{"id":"`) : len(data)-len(`"}`)])
+}
+
+func TestUpdatingByItself(t *testing.T) {
+	f := newFake(t)
+	f.run(t)
+	f.expectStart(t, true)
+	if status := f.expectState(t, Restarting); status.Latest != "1.1.0" {
+		t.Fatalf("got %+v", status)
+	}
+	for file, want := range map[string]string{"new": "new", "old": "old"} {
+		if got, err := os.ReadFile(filepath.Join(f.options.Inbox, file, testPackage)); string(got) != want {
+			t.Errorf("the package in %s is %q, %v", file, got, err)
+		}
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	want := []State{Idle, BackingUp, Installing, Restarting}
+	if len(f.states) != len(want) {
+		t.Fatalf("it went through %v", f.states)
+	}
+	for i := range want {
+		if f.states[i] != want[i] {
+			t.Fatalf("it went through %v", f.states)
+		}
+	}
+}
+
+func TestWaitingUntilNobodyUsesTheServer(t *testing.T) {
+	f := newFake(t)
+	f.timing.quiet = 50 * time.Millisecond
+	f.inUse = true
+	stop := f.run(t)
+	f.expectStart(t, false)
+	stop()
+
+	f.timing.mostDelay = 0
+	f.run(t)
+	f.expectStart(t, true)
+}
+
+func TestAnOwnerDoesNotHaveToWait(t *testing.T) {
+	f := newFake(t)
+	f.timing.quiet = time.Hour
+	f.run(t)
+	f.expectStart(t, false)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.expectStart(t, true)
+	// While it's updating, asking again changes nothing.
+	f.expectState(t, Restarting)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.expectStart(t, false)
+}
+
+func TestTheNewestVersionStays(t *testing.T) {
+	f := newFake(t)
+	f.options.Version = "1.1.0"
+	f.restart()
+	f.run(t)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.expectStart(t, false)
+	if status := f.Status(); status != (Status{Latest: "1.1.0"}) {
+		t.Fatalf("got %+v", status)
+	}
+}
+
+func TestNotUpdatingWithoutABackup(t *testing.T) {
+	f := newFake(t)
+	f.timing.quiet = time.Hour
+	f.noBackup = errors.New("the disk is full")
+	f.run(t)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if status := f.expectState(t, Failed); status.Problem != "backing up the records: the disk is full" {
+		t.Fatalf("got %+v", status)
+	}
+	f.expectStart(t, false)
+}
+
+func TestNotUpdatingWithoutAWayBack(t *testing.T) {
+	f := newFake(t)
+	f.timing.quiet = time.Hour
+	f.options.Version = "0.9.0"
+	f.restart()
+	f.timing.quiet = time.Hour
+	f.run(t)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.expectState(t, Failed)
+	f.expectStart(t, false)
+}
+
+func TestNotInterruptingAMove(t *testing.T) {
+	f := newFake(t)
+	f.moving = true
+	f.run(t)
+	f.expectStart(t, false)
+	if err := f.Now(t.Context()); !errors.Is(err, errMoving) {
+		t.Fatalf("got %v", err)
+	}
+	f.expectState(t, Failed)
+	f.expectStart(t, false)
+}
+
+func TestAnUpdateThatFailed(t *testing.T) {
+	f := newFake(t)
+	stop := f.run(t)
+	f.expectStart(t, true)
+	f.expectState(t, Restarting)
+	f.mu.Lock()
+	f.last = updater.State{RequestID: f.requestID(t), From: "1.0.0", To: "1.1.0", Phase: updater.Failed, Problem: "it broke"}
+	f.mu.Unlock()
+	if status := f.expectState(t, Failed); status.Problem != "it broke" {
+		t.Fatalf("got %+v", status)
+	}
+	stop()
+
+	// The old server says so too once it's installed again, and doesn't try right away.
+	f.restart()
+	if status := f.Status(); status != (Status{Latest: "1.1.0", State: Failed, Problem: "it broke"}) {
+		t.Fatalf("got %+v", status)
+	}
+	stop = f.run(t)
+	f.expectStart(t, false)
+	stop()
+
+	for try := 2; try <= mostTries+1; try++ {
+		f.restart()
+		f.plan.NextTry = time.Time{}
+		stop := f.run(t)
+		f.expectStart(t, try <= mostTries)
+		stop()
+	}
+
+	f.releases.Publish(t, "1.2.0", testPackage, "newer")
+	f.restart()
+	f.run(t)
+	f.expectStart(t, true)
+}

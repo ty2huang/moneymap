@@ -29,6 +29,9 @@ type folders struct {
 func (f folders) exe() string { return filepath.Join(f.program, "moneymap-server.exe") }
 func (f folders) log() string { return filepath.Join(f.data, "logs", "server.log") }
 
+// updater is in Program Files, so that only administrators can change what's in it.
+func (f folders) updater() string { return filepath.Join(f.program, "updater") }
+
 func findFolders() (folders, error) {
 	programs, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
@@ -147,6 +150,9 @@ func Install(address string) error {
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see %s: %w", f.log(), err)
 	}
+	if err := putUpdater(f); err != nil {
+		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+	}
 	if err := addToSearchPath(f.program); err != nil {
 		return fmt.Errorf("the server is running, but terminals won't find the moneymap-server command: %w", err)
 	}
@@ -168,6 +174,9 @@ func Uninstall() error {
 		if err := s.Uninstall(); err != nil {
 			return err
 		}
+	}
+	if err := removeUpdater(f); err != nil {
+		return err
 	}
 	if err := removeProgram(f.exe()); err != nil {
 		return err

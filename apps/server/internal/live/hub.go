@@ -256,6 +256,13 @@ func (h *Hub) DropOutdated() {
 	}
 }
 
+// IsInUse is whether any app has the records open.
+func (h *Hub) IsInUse() bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	return len(h.live) > 0
+}
+
 func (h *Hub) leave(s *session) {
 	h.mu.Lock()
 	defer h.mu.Unlock()

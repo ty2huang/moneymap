@@ -75,12 +75,16 @@ func connect(path string) (*sql.DB, error) {
 
 func (s *Store) Close() error { return s.sql.Close() }
 
-func (s *Store) prepare(ctx context.Context, household Household) error {
+func (s *Store) migrations() (*goose.Provider, error) {
 	files, err := fs.Sub(migrations, "migrations")
 	if err != nil {
-		return err
+		return nil, err
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, s.sql, files)
+	return goose.NewProvider(goose.DialectSQLite3, s.sql, files)
+}
+
+func (s *Store) prepare(ctx context.Context, household Household) error {
+	provider, err := s.migrations()
 	if err != nil {
 		return err
 	}

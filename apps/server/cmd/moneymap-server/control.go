@@ -24,6 +24,8 @@ import (
 
 const controlUsage = `moneymap-server status                          shows the pairing code, or how the server is doing
 
+moneymap-server update                          installs the newest version now
+
 moneymap-server backup now                      makes a backup
 moneymap-server backup list                     lists the backups
 moneymap-server backup folder FOLDER            backs up to a folder, such as one on a USB drive
@@ -110,6 +112,9 @@ func (t terminal) run(ctx context.Context, args []string) error {
 	if len(args) == 1 && args[0] == "status" {
 		return t.status(ctx)
 	}
+	if len(args) == 1 && args[0] == "update" {
+		return t.update(ctx)
+	}
 	if args[0] != "backup" {
 		return errUsage
 	}
@@ -164,7 +169,68 @@ func (t terminal) status(ctx context.Context) error {
 		fmt.Printf("Security code: %s\n", code)
 	}
 	printBackupStatus(status.GetBackup())
+	printVersion(status)
 	return nil
+}
+
+func printVersion(status *controlv1.GetStatusResponse) {
+	update := status.GetUpdate()
+	fmt.Printf("\nVersion %s", status.GetVersion())
+	switch latest := update.GetLatestVersion(); {
+	case update.GetState() == controlv1.UpdateState_UPDATE_STATE_FAILED:
+		fmt.Printf(". Updating to %s didn't work: %s\nTo try again, run \"moneymap-server update\".\n", latest, update.GetProblem())
+	case update.GetState() != controlv1.UpdateState_UPDATE_STATE_UNSPECIFIED:
+		fmt.Printf(", updating to %s now\n", latest)
+	case latest == "":
+		fmt.Println()
+	case latest == status.GetVersion():
+		fmt.Println(", which is the newest")
+	default:
+		fmt.Printf(". It updates to %s by itself once nobody is using it. To do that now, run \"moneymap-server update\".\n", latest)
+	}
+}
+
+// An update has to finish downloading and starting, and going back takes as long again.
+const updateLimit = time.Hour
+
+func (t terminal) update(ctx context.Context) error {
+	before, err := t.GetStatus(ctx, &controlv1.GetStatusRequest{})
+	if err != nil {
+		return err
+	}
+	response, err := t.UpdateNow(ctx, &controlv1.UpdateNowRequest{})
+	if err != nil {
+		return err
+	}
+	now := response.GetUpdate()
+	if now.GetLatestVersion() == before.GetVersion() {
+		fmt.Printf("Version %s is the newest.\n", before.GetVersion())
+		return nil
+	}
+	if now.GetState() != controlv1.UpdateState_UPDATE_STATE_FAILED {
+		fmt.Printf("Updating from %s to %s. This takes about a minute, and goes on if you close this.\n", before.GetVersion(), now.GetLatestVersion())
+	}
+	for deadline := time.Now().Add(updateLimit); time.Now().Before(deadline); {
+		if now.GetState() == controlv1.UpdateState_UPDATE_STATE_FAILED {
+			return fmt.Errorf("the update didn't work, so this is still version %s: %s", before.GetVersion(), now.GetProblem())
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+		// The server is gone for a while.
+		status, err := t.GetStatus(ctx, &controlv1.GetStatusRequest{})
+		if err != nil {
+			continue
+		}
+		if status.GetVersion() != before.GetVersion() {
+			fmt.Printf("Updated to %s.\n", status.GetVersion())
+			return nil
+		}
+		now = status.GetUpdate()
+	}
+	return errors.New("the update hasn't finished; see \"moneymap-server status\"")
 }
 
 func printBackupStatus(b *controlv1.BackupStatus) {

@@ -1,0 +1,17 @@
+[Unit]
+Description=MoneyMap Server updater
+Documentation=https://github.com/ty2huang/moneymap
+Requires=moneymap-server-updater.socket
+After=moneymap-server-updater.socket network-online.target
+Wants=network-online.target
+
+[Service]
+# Not oneshot, because it also starts with the computer, and the rest of that shouldn't wait for an update.
+Type=exec
+ExecStart=/usr/lib/moneymap/moneymap-server updater
+StateDirectory=moneymap-server-updater
+# Removing the package while it installs another version would leave neither.
+TimeoutStopSec=5min
+
+[Install]
+WantedBy=multi-user.target

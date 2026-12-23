@@ -14,7 +14,8 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-const startLimit = time.Minute
+// A new version can take a while to change a large database before it answers.
+const startLimit = 3 * time.Minute
 
 // replaceProgram puts a copy of this program at path. If it fails, it leaves the one that was there.
 func replaceProgram(path, address string) error {

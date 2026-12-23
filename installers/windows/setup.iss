@@ -34,6 +34,10 @@ Name: "{app}"; Flags: uninsalwaysuninstall
 Source: "{#Server}"; DestName: "moneymap-server.exe"; Flags: dontcopy
 Source: "{#Desktop}"; DestName: "{#DesktopExe}"; DestDir: "{app}"; Flags: ignoreversion
 
+[UninstallDelete]
+; See MoveDesktopAway.
+Type: files; Name: "{app}\{#DesktopExe}.old*"
+
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#DesktopExe}"
 
@@ -84,12 +88,38 @@ begin
     'You can get it from https://developer.microsoft.com/microsoft-edge/webview2.', mbInformation, MB_OK, IDOK);
 end;
 
+// Windows won't replace a program that's open, but lets it be moved. Updates run this when the app may be open, and it keeps
+// working until it's closed.
+procedure MoveDesktopAway;
+var
+  Desktop: String;
+  Found: TFindRec;
+  Number: Integer;
+begin
+  Desktop := ExpandConstant('{app}\{#DesktopExe}');
+  if FindFirst(Desktop + '.old*', Found) then begin
+    try
+      repeat
+        // Fails if that one is still open.
+        DeleteFile(ExpandConstant('{app}\') + Found.Name);
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+  end;
+  Number := 1;
+  while FileExists(Desktop + '.old' + IntToStr(Number)) do Number := Number + 1;
+  if FileExists(Desktop) then RenameFile(Desktop, Desktop + '.old' + IntToStr(Number));
+end;
+
 // Setup stops before it changes anything else if this returns an error.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   ExtractTemporaryFile('moneymap-server.exe');
   Result := RunServer(ExpandConstant('{tmp}\moneymap-server.exe'), 'install');
-  if (Result = '') and not HasWebView then InstallWebView;
+  if Result <> '' then exit;
+  if not HasWebView then InstallWebView;
+  MoveDesktopAway;
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

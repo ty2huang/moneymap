@@ -462,3 +462,39 @@ func TestALinkInTheFolderIsntFollowed(t *testing.T) {
 		t.Errorf("got %q, %v", data, err)
 	}
 }
+
+func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
+	f := setUp(t)
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.list(); len(got) != 0 {
+		t.Fatalf("backed up records that nobody has changed: %v", got)
+	}
+
+	f.addSample()
+	chosen := filepath.Join(t.TempDir(), "usb")
+	if err := os.Mkdir(chosen, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetFolder(t.Context(), chosen); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(chosen); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.list(); len(got) != 1 || filepath.Dir(got[0].Path) != f.standardFolder() {
+		t.Fatalf("got %v", got)
+	}
+	if got := f.status(); !got.LatestAt.IsZero() {
+		t.Fatal("it counted as a backup to the chosen folder")
+	}
+
+	f.records.household = nil
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+}
