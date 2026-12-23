@@ -45,8 +45,9 @@ xvfb-run --auto-servernum moneymap-server-desktop &
 app=$!
 sleep 10
 kill -0 "$app" || fail "the desktop app closed by itself"
-# xvfb-run doesn't pass signals on, but ends by itself when the app does.
-pkill -f '^moneymap-server-desktop$' || fail "the desktop app wasn't running"
+# xvfb-run doesn't pass signals on, but ends by itself when the app does. The app misses SIGTERM while it's starting, which
+# can take half a minute here, because GTK waits for a desktop that GitHub's computers don't have.
+pkill -KILL -f '^moneymap-server-desktop$' || fail "the desktop app wasn't running"
 timeout 30 tail --pid="$app" -f /dev/null || fail "the desktop app didn't close"
 
 step "Update"
