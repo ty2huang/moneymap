@@ -17,11 +17,11 @@
   gap: 16px;
   padding: 24px 48px;
 }
-.download-top a {
+.download-top a:not(.brand) {
   font-weight: 550;
   text-decoration: none;
 }
-.download-top a:hover {
+.download-top a:not(.brand):hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -132,7 +132,7 @@
   background: none;
   white-space: nowrap;
   overflow-x: auto;
-  scrollbar-width: none;
+  scrollbar-width: thin;
 }
 
 @media (max-width: 720px) {

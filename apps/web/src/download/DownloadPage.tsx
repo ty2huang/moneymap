@@ -90,7 +90,9 @@ function MainDownload({ system }: { system: System | undefined }) {
         <a className="btn btn-light btn-lg" href={LINUX_APP}>
           <SystemLogo system="linux" size={18} /> Download for Linux
         </a>
-        <p className="download-note">Ubuntu 24.04+ or Debian 13+, x64</p>
+        <p className="download-note">
+          Ubuntu 24.04+ or Debian 13+, x64. <a href={LINUX_ARM_APP}>Get ARM64</a>
+        </p>
       </>
     );
   return <p className="download-note">Open this page on a Windows or Linux computer.</p>;

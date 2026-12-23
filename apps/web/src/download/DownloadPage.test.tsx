@@ -22,20 +22,32 @@ function renderIn(userAgent: string, writeText = async (_text: string) => {}) {
   );
 }
 
+const LATEST = "https://github.com/ty2huang/moneymap/releases/latest/download";
+
 const mainDownload = () =>
   within(screen.getByRole("banner"))
     .queryByRole("link", { name: /^Download/ })
     ?.getAttribute("href");
 
-const copyLinuxCommand = () =>
-  fireEvent.click(screen.getByRole("button", { name: "Copy the command for Linux" }));
+const copyCommand = (label: string) =>
+  fireEvent.click(screen.getByRole("button", { name: `Copy the command for ${label}` }));
 
 test.each([
-  ["the setup program on Windows", WINDOWS, /\/latest\/download\/MoneyMap-Server-Setup\.exe$/],
-  ["the package on Linux", LINUX, /\/latest\/download\/moneymap-server-linux-amd64\.deb$/],
+  ["the setup program on Windows", WINDOWS, `${LATEST}/MoneyMap-Server-Setup.exe`],
+  ["the package on Linux", LINUX, `${LATEST}/moneymap-server-linux-amd64.deb`],
 ])("offers %s first", (_, userAgent, file) => {
   renderIn(userAgent);
-  expect(mainDownload()).toMatch(file);
+  expect(mainDownload()).toBe(file);
+});
+
+// A pull request that changes only this page isn't checked against the files of a release.
+test.each([
+  ["Download for Windows", "MoneyMap-Server-Setup.exe"],
+  ["Download for Linux on x64", "moneymap-server-linux-amd64.deb"],
+  ["Download for Linux on ARM64", "moneymap-server-linux-arm64.deb"],
+])("links “%s” to %s", (name, file) => {
+  renderIn(PHONE);
+  expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`${LATEST}/${file}`);
 });
 
 test("sends people on a phone to a computer", () => {
@@ -44,18 +56,19 @@ test("sends people on a phone to a computer", () => {
   screen.getByText("Open this page on a Windows or Linux computer.");
 });
 
-test("copies the whole install command", async () => {
+test.each([
+  ["Windows PowerShell, as administrator", `irm ${LATEST}/install.ps1 | iex`],
+  ["Linux", `curl -fsSL ${LATEST}/install.sh | sh`],
+])("copies the whole command for %s", async (label, command) => {
   const writeText = vi.fn(async () => {});
-  renderIn(LINUX, writeText);
-  copyLinuxCommand();
+  renderIn(PHONE, writeText);
+  copyCommand(label);
   await screen.findByText("Copied");
-  expect(writeText).toHaveBeenCalledWith(
-    "curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install.sh | sh",
-  );
+  expect(writeText).toHaveBeenCalledWith(command);
 });
 
 test("says so when the browser refuses to copy", async () => {
-  renderIn(LINUX, () => Promise.reject(new Error("refused")));
-  copyLinuxCommand();
+  renderIn(PHONE, () => Promise.reject(new Error("refused")));
+  copyCommand("Linux");
   await screen.findByText(/couldn’t be copied/);
 });
