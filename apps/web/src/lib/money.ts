@@ -33,8 +33,9 @@ export const wholeChange = (cents: number, currency: Currency) =>
 
 const compactFormats = new Map<string, Intl.NumberFormat>();
 
-// Such as "$1.25M".
-export function compactMoney(cents: number, currency: Currency, mostDigits = 2): string {
+// Such as "$1.25M". The steps of a chart can be close together, so by default this has enough
+// digits to tell them apart.
+export function compactMoney(cents: number, currency: Currency, mostDigits = 5): string {
   const key = `${currency} ${mostDigits}`;
   let format = compactFormats.get(key);
   if (!format) {
@@ -42,6 +43,7 @@ export function compactMoney(cents: number, currency: Currency, mostDigits = 2):
       style: "currency",
       currency,
       notation: "compact",
+      minimumFractionDigits: 0,
       maximumFractionDigits: mostDigits,
     });
     compactFormats.set(key, format);

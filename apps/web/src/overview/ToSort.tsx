@@ -9,7 +9,10 @@ import { Icon } from "../ui/Icon";
 export function ToSort() {
   const { people } = useHousehold();
   const transactions = useHouseholdState((s) => s.records.transaction);
-  const holdings = useReport(["holdings"], fetchHoldings);
+  const accounts = useHouseholdState((s) => s.records.account);
+  const holdings = useReport(["holdings"], fetchHoldings)?.filter(
+    (h) => !accounts.get(h.accountId)?.disabledOn,
+  );
   const rooms = useReport(["rooms"], fetchRooms);
   const uncategorized = [...transactions.values()].filter((t) => !t.categoryId).length;
   const missing = new Set(holdings?.filter((h) => h.isMissingTrades).map((h) => h.symbol));

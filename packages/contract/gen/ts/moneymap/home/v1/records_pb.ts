@@ -500,7 +500,8 @@ export const TransferSchema: GenMessage<Transfer> = /*@__PURE__*/
 
 /**
  * One at a price of 0 is a share split, or a stock dividend: a buy adds shares, and a sell removes them. Prices from before
- * it are then scaled to match, and the 0 never counts as the price of a share.
+ * it are then scaled to match, and the 0 never counts as the price of a share. Of shares held
+ * when the day began, it counts before the other trades and prices of that day.
  *
  * @generated from message moneymap.home.v1.Trade
  */

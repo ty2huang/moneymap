@@ -72,7 +72,14 @@ func (l *ledger) roomFlows(leftOut map[string]bool) map[planOf]roomFlows {
 		if from == to {
 			continue
 		}
-		if received, ok := l.received(t); ok && to.plan != "" && t.ReceivedOn <= l.today && !isFHSAToRRSP(from, to) {
+		if to.plan != "" && t.ReceivedOn <= l.today && !isFHSAToRRSP(from, to) {
+			received, ok := l.received(t)
+			if !ok && t.SentCents != nil {
+				leftOut[l.unrated(t)] = true
+			}
+			if !ok {
+				continue
+			}
 			if cents, ok := cad(received, l.accountByID[*t.ToAccountID].Currency, t.ReceivedOn); ok {
 				list := flows[to]
 				list.in = append(list.in, &homev1.RoomFlow{TransferId: t.ID, On: t.ReceivedOn, AmountCents: cents})
@@ -205,10 +212,9 @@ func nextTFSA(year int, leftCents, withdrawnCents int64) *homev1.NextRoom {
 
 func nextFHSA(year int, leftCents, lifetimeCents int64) *homev1.NextRoom {
 	carried := min(leftCents, fhsaMostCarriedCents)
-	most := max(lifetimeCents, 0)
 	return &homev1.NextRoom{
-		On: startOf(year), AmountCents: min(fhsaYearlyCents+carried, most), NewLimitCents: fhsaYearlyCents,
-		CarriedOverCents: carried, CappedByLifetime: fhsaYearlyCents+carried > most,
+		On: startOf(year), AmountCents: min(fhsaYearlyCents+carried, lifetimeCents), NewLimitCents: fhsaYearlyCents,
+		CarriedOverCents: carried, CappedByLifetime: fhsaYearlyCents+carried > lifetimeCents,
 	}
 }
 

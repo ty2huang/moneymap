@@ -32,6 +32,8 @@ type ledger struct {
 	quotes   map[share][]quote
 	holdings map[string][]*holding // by account id, those sold off included
 	flows    map[string][]flow     // by account id, oldest first
+	// Transfers that aren't in flows on the side they arrived, because there's no exchange rate.
+	unconverted []db.Transfer
 
 	// Each is worked out when it's first asked for, and then shared, so callers must not change the answers.
 	balancesReport func() *homev1.GetBalancesResponse
@@ -125,6 +127,7 @@ func loadLedger(ctx context.Context, q *db.Queries, home, today string) (*ledger
 	for _, value := range values {
 		l.assetValues[value.AssetID] = append(l.assetValues[value.AssetID], value)
 	}
+	l.trades = inOrder(l.accountByID, l.trades)
 	l.rates = newRates(rateRows)
 	l.quotes = quotesOf(l.accountByID, l.trades, prices, today)
 	l.holdings = holdingsOf(l.accountByID, l.trades, l.quotes)
@@ -161,6 +164,8 @@ func (l *ledger) flowsOf() map[string][]flow {
 		}
 		if received, ok := l.received(t); ok {
 			add(t.ToAccountID, t.ReceivedOn, received)
+		} else if t.SentCents != nil {
+			l.unconverted = append(l.unconverted, t)
 		}
 	}
 	for _, t := range l.trades {
@@ -193,6 +198,15 @@ func (l *ledger) received(t db.Transfer) (int64, bool) {
 	return l.rates.convert(*t.SentCents, l.accountByID[*t.FromAccountID].Currency, l.accountByID[*t.ToAccountID].Currency, t.ReceivedOn)
 }
 
+// unrated is the currency that a transfer needs an exchange rate for: the side that isn't in Canadian dollars.
+func (l *ledger) unrated(t db.Transfer) string {
+	from, to := l.sides(t)
+	if from.Currency == "CAD" {
+		return to.Currency
+	}
+	return from.Currency
+}
+
 // balanceOn is what an account has at the end of a day, from its start date on. On cards and loans, it's what's owed.
 func (l *ledger) balanceOn(account db.Account, on string) (balance, growth int64) {
 	for _, h := range l.holdings[account.ID] {
@@ -211,12 +225,17 @@ func (l *ledger) balanceOn(account db.Account, on string) (balance, growth int64
 }
 
 // totalsOn adds up the accounts that are active and the assets that are owned at the end of a day, in the household's
-// currency. leftOut has the currencies of the accounts it can't convert.
+// currency. leftOut has the currencies that it can't convert.
 func (l *ledger) totalsOn(on string) (totals *homev1.Totals, leftOut []string) {
 	totals = &homev1.Totals{}
 	for _, account := range l.accounts {
 		if account.StartOn > on || (account.DisabledOn != nil && *account.DisabledOn <= on) {
 			continue
+		}
+		for _, t := range l.unconverted {
+			if *t.ToAccountID == account.ID && account.StartOn <= t.ReceivedOn && t.ReceivedOn <= on {
+				leftOut = append(leftOut, l.unrated(t))
+			}
 		}
 		balance, _ := l.balanceOn(account, on)
 		cents, ok := l.rates.convert(balance, account.Currency, l.home, on)

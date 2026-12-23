@@ -22,6 +22,7 @@ interface Props {
 
 export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
   const { people, me } = useHousehold();
+  const members = people.filter((p) => !p.hasLeft);
   const today = todayISO();
   const [fields, setFields] = useState({
     plan: whose?.plan ?? ("tfsa" as Plan),
@@ -128,7 +129,7 @@ export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
                   value={userId}
                   onChange={(e) => change({ userId: e.target.value })}
                 >
-                  {people.map((p) => (
+                  {members.map((p) => (
                     <option key={p.userId} value={p.userId}>
                       {p.name}
                     </option>

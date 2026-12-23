@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { makeBook } from "../categories/book";
 import type { Category } from "../data/model";
 import type { ReportCell, ReportMode, Totals } from "../data/reports";
+import { compactMoney } from "../lib/money";
 import { type Point, pointsIn, stepsBetween } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";
 import { scaleOf, ticksFor } from "./scale";
@@ -21,6 +22,13 @@ describe("scale", () => {
     expect(ticks.length).toBeGreaterThan(1);
     expect(ticks[0]).toBeLessThanOrEqual(least);
     expect(ticks.at(-1)).toBeGreaterThanOrEqual(most);
+  });
+
+  it("tells steps close together apart", () => {
+    const textsOf = (least: number, most: number) =>
+      ticksFor(least, most, 4).map((tick) => compactMoney(tick, "CAD"));
+    expect(textsOf(123_450_000, 123_680_000)).toEqual(["$1.234M", "$1.235M", "$1.236M", "$1.237M"]);
+    expect(textsOf(0, 90_000)).toEqual(["$0", "$250", "$500", "$750", "$1K"]);
   });
 
   it("places values", () => {

@@ -241,7 +241,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
         if (traded < 0) return { error: "That’s less than the fee." };
         return { patch: { price: priceFor(traded, row.shares) } };
       },
-      clear: () => ({ price: null }),
+      clear: (_, { given }) => (given.includes("price") ? {} : { price: null }),
       cents(row) {
         const cents = cashChange(row);
         return cents === null ? null : { cents, currency: row.currency };

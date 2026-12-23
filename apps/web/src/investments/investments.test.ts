@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import { noRecords, type Records, type Trade } from "../data/model";
 import { account, byId } from "../data/testRecords";
 import { E8 } from "../lib/shares";
-import { cashChange, readStock, type TradePatch } from "./rows";
+import { pastedBlock, readBlock } from "../sheet/blocks";
+import { tradeColumns } from "./columns";
+import { cashChange, makeRowBuilder, readStock, type TradePatch } from "./rows";
 import { planEdit } from "./rules";
 
 const trade: Trade = {
@@ -59,4 +61,25 @@ test.each([
   ["CBOE.CA:ABC", { symbol: "ABC", exchange: "CBOE.CA" }],
 ])("reads the stock in %j", (text, stock) => {
   expect(readStock(text)).toEqual(stock);
+});
+
+test("pasting an empty amount keeps the price that came with it", () => {
+  const rows = makeRowBuilder()(records.trade, records.account);
+  const [row] = rows;
+  if (!row) throw new Error("There's no row");
+  const accounts = [...records.account.values()];
+  const columns = tradeColumns({
+    accounts,
+    accountName: (id) => id,
+    getRows: () => rows,
+    home: "CAD",
+    canEdit: true,
+  });
+  const cell = { r: 0, id: row.id, c: columns.findIndex((x) => x.key === "shares") };
+  const block = pastedBlock("20\t7.50\t\t", { cur: cell, end: cell, isWhole: false }, rows);
+  expect(readBlock(block, columns, row).changes[0]?.patch).toEqual({
+    shares: 20 * E8,
+    price: 7.5 * E8,
+    fee: 0,
+  });
 });

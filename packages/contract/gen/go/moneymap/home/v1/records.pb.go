@@ -1433,7 +1433,8 @@ func (x *Transfer) GetDescription() string {
 }
 
 // One at a price of 0 is a share split, or a stock dividend: a buy adds shares, and a sell removes them. Prices from before
-// it are then scaled to match, and the 0 never counts as the price of a share.
+// it are then scaled to match, and the 0 never counts as the price of a share. Of shares held
+// when the day began, it counts before the other trades and prices of that day.
 type Trade struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TradedOn string                 `protobuf:"bytes,1,opt,name=traded_on,json=tradedOn,proto3" json:"traded_on,omitempty"`
