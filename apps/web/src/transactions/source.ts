@@ -1,10 +1,10 @@
 import { type Household, saveEdits, takeStep } from "../app/household";
+import { makeBook, sortInUse } from "../categories/book";
 import type { Edit, Records, Transaction } from "../data/model";
 import { type Currency, centsText, money } from "../lib/money";
 import { remember } from "../lib/remember";
 import type { SheetData, SheetSource } from "../sheet/types";
 import { toast } from "../ui/toast";
-import { makeBook } from "./categories";
 import { type SheetContext, transactionColumns } from "./columns";
 import {
   makeRowBuilder,
@@ -63,7 +63,7 @@ export function transactionSource(
     return {
       accounts,
       accountName: (id: string) => account.get(id)?.name ?? "",
-      accountIds: accounts.filter((a) => !a.disabled).map((a) => a.id),
+      accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
       makeBlank: blankIn(account),
     };
   });
@@ -106,12 +106,11 @@ export function transactionSource(
     const { records, role } = client.store.getState();
     const { transaction, reimbursement, account, category, householdSettings } = records;
     const canEdit = role !== "viewer";
-    const categorySort = records.memberSettings.get(me.userId)?.categorySort ?? "default";
     const accounts = accountsOf(account);
     return dataOf(
       rowsOf(transaction, reimbursement, account),
       accounts,
-      sheetOf(bookOf(category, categorySort), accounts, canEdit),
+      sheetOf(bookOf(category, sortInUse(records, me.userId)), accounts, canEdit),
       householdSettings,
       reimbursement,
       canEdit,

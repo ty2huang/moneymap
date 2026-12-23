@@ -16,6 +16,7 @@ export type MenuEntry =
       meta?: string;
       isActive?: boolean;
       isDanger?: boolean;
+      isDisabled?: boolean;
       onAction: () => void;
     }
   | { divider: string };
@@ -56,6 +57,7 @@ export function Menu({
         key={entry.label}
         className={`menu-item ${entry.isDanger ? "is-danger" : ""}`}
         textValue={entry.label}
+        isDisabled={entry.isDisabled ?? false}
         onAction={entry.onAction}
       >
         {entry.icon && <Icon name={entry.icon} size={16} />}

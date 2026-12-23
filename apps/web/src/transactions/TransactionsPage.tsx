@@ -1,3 +1,4 @@
+import { Link } from "@tanstack/react-router";
 import { useState, useSyncExternalStore } from "react";
 import { saveEdits, useHousehold } from "../app/household";
 import { money, sumText } from "../lib/money";
@@ -14,11 +15,13 @@ import type { TransactionRow } from "./rows";
 import { transactionSource } from "./source";
 import { TransactionForm } from "./TransactionForm";
 
-export function TransactionsPage() {
+export function TransactionsPage({ accountId }: { accountId: string | undefined }) {
   const household = useHousehold();
   const [linking, setLinking] = useState<string | null>(null);
   const [source] = useState(() => transactionSource(household, setLinking));
-  const [model] = useState(() => new SheetModel(source));
+  const [model] = useState(
+    () => new SheetModel(source, accountId ? { account: { keys: [accountId] } } : undefined),
+  );
   const { rows, context, canEdit, home, reimbursement } = useSyncExternalStore(
     source.subscribe,
     source.read,
@@ -117,6 +120,9 @@ export function TransactionsPage() {
             <p>
               Every transaction belongs to an account, such as a chequing account or a credit card.
             </p>
+            <Link to="/accounts" className="btn btn-primary">
+              Go to Accounts
+            </Link>
           </div>
         }
       />

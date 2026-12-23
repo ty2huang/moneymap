@@ -6,7 +6,7 @@ import { uuidv7 } from "../lib/uuid";
 import { whileUsed } from "../lib/whileUsed";
 import { readChangeSet, readRecord, writeEdit } from "./codec";
 import { consequencesOf } from "./consequences";
-import { type Left, type Step, stepOf, Touched, takeBack } from "./history";
+import { isUndoable, type Left, type Step, stepOf, Touched, takeBack } from "./history";
 import {
   type ChangeSet,
   type Edit,
@@ -54,6 +54,8 @@ export interface HouseholdState {
   unsaved: number;
   canUndo: boolean;
   canRedo: boolean;
+  // Goes up whenever what the server works out, such as balances, may have changed.
+  reportsVersion: number;
 }
 
 export interface RefusedEdit {
@@ -84,6 +86,11 @@ interface Pending {
   resolve: (outcome: Outcome) => void;
 }
 
+interface Asked {
+  resolve: (answer: pb.ServerMessage["message"]) => void;
+  reject: (error: Error) => void;
+}
+
 interface Options {
   // Called for each connection, and each time the token needs renewing.
   getAccess: () => Access | Promise<Access>;
@@ -111,12 +118,15 @@ export class HouseholdClient {
     unsaved: 0,
     canUndo: false,
     canRedo: false,
+    reportsVersion: 0,
   }));
   readonly store = whileUsed(this.#store, () => {
     this.start();
     return () => this.stop();
   });
 
+  // For caching answers: reportsVersion starts over with each client.
+  readonly id = uuidv7();
   readonly #options: Options;
   #socket: WebSocket | null = null;
   #stopped = true;
@@ -139,6 +149,7 @@ export class HouseholdClient {
 
   #pending: Pending[] = [];
   #sent = new Map<number, Pending>();
+  #asked = new Map<number, Asked>();
   #undo: Step[] = [];
   #redo: Step[] = [];
   #stepping: Promise<unknown> = Promise.resolve();
@@ -251,6 +262,8 @@ export class HouseholdClient {
     this.#sent.clear();
     clearInterval(this.#renewing);
     this.#renewals.clear();
+    for (const { reject } of this.#asked.values()) reject(new Error("The connection was lost"));
+    this.#asked.clear();
     for (const timeout of this.#timeouts.values()) clearTimeout(timeout);
     this.#timeouts.clear();
     socket?.close();
@@ -294,6 +307,12 @@ export class HouseholdClient {
   #receive({ requestId, message }: pb.ServerMessage) {
     clearTimeout(this.#timeouts.get(requestId));
     this.#timeouts.delete(requestId);
+    const asked = this.#asked.get(requestId);
+    if (asked) {
+      this.#asked.delete(requestId);
+      asked.resolve(message);
+      return;
+    }
     switch (message.case) {
       case "welcome":
         this.#welcome(message.value);
@@ -313,6 +332,9 @@ export class HouseholdClient {
         break;
       case "commit":
         this.#committed(requestId, message.value);
+        break;
+      case "reportsChanged":
+        this.#reportsChanged();
         break;
       case "error":
         this.#failed(requestId, message.value);
@@ -417,8 +439,30 @@ export class HouseholdClient {
 
     this.#attempt = 0;
     this.#store.setState({ status: "live", refusal: null, loaded: true });
+    this.#reportsChanged();
     this.#endOutage();
     this.#sendPending();
+  }
+
+  #reportsChanged() {
+    this.#store.setState((s) => ({ reportsVersion: s.reportsVersion + 1 }));
+  }
+
+  // Cents by account id, in each account's currency. On cards and loans, what's owed.
+  async getBalances(): Promise<ReadonlyMap<string, number>> {
+    const value = create(pb.GetBalancesRequestSchema);
+    const answer = await this.#ask({ case: "getBalances", value });
+    if (answer.case !== "balances") throw new Error("The server couldn't work out the balances");
+    return new Map(answer.value.accounts.map((a) => [a.accountId, Number(a.balanceCents)]));
+  }
+
+  #ask(message: pb.ClientMessage["message"]): Promise<pb.ServerMessage["message"]> {
+    if (this.#store.getState().status !== "live") {
+      return Promise.reject(new Error("There's no connection"));
+    }
+    return new Promise((resolve, reject) => {
+      this.#asked.set(this.#request(message), { resolve, reject });
+    });
   }
 
   #changeSet(set: ChangeSet) {
@@ -470,6 +514,8 @@ export class HouseholdClient {
         if (edit.op === "create") record = edit.record;
         else if (edit.op === "delete") record = undefined;
         else if (record) record = { ...record, ...edit.patch };
+        // Members have no settings until they first change one.
+        else if (kind === "memberSettings") record = { id, ...edit.patch };
       }
     }
     return record;
@@ -508,7 +554,7 @@ export class HouseholdClient {
     this.#store.setState({
       ...(records && { records }),
       unsaved: this.#pending.length,
-      canUndo: this.#undo.length > 0 || this.#pending.some((p) => p.origin === "edit"),
+      canUndo: this.#undo.length > 0 || this.#pending.some(canUndoLater),
       canRedo: this.#redo.length > 0,
     });
   }
@@ -644,6 +690,9 @@ export class HouseholdClient {
   }
   #has = ({ kind, id }: Edit) => this.#confirmed[kind].has(id);
 }
+
+const canUndoLater = ({ origin, edits }: Pending) =>
+  origin === "edit" && edits.some(({ kind }) => isUndoable(kind));
 
 // Changes a map in place, so it is only safe for maps that nothing else has seen yet.
 const writable = (records: Records, kind: Kind) =>

@@ -777,7 +777,7 @@ func (*Record_AssetValue) isRecord_Kind() {}
 
 func (*Record_RoomEntry) isRecord_Kind() {}
 
-// Shared by everyone. Its id is always "household".
+// Shared by everyone. Its id is always "household", and it can only be updated.
 type HouseholdSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fixed when the household is created.
@@ -850,12 +850,14 @@ func (x *HouseholdSettings) GetStartSkips() []Page {
 	return nil
 }
 
-// One member's own choices. Its id is their user id, and only they receive it.
+// One member's own choices. Its id is their user id, and only they receive it. Viewers can change theirs too.
+// There's none until they first choose something. Send an update even then, never a create.
 type MemberSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Missing until they choose: the custom order if there is one, otherwise the default.
-	CategorySort            CategorySort `protobuf:"varint,1,opt,name=category_sort,json=categorySort,proto3,enum=moneymap.home.v1.CategorySort" json:"category_sort,omitempty"`
-	ReportHiddenCategoryIds []string     `protobuf:"bytes,2,rep,name=report_hidden_category_ids,json=reportHiddenCategoryIds,proto3" json:"report_hidden_category_ids,omitempty"`
+	CategorySort CategorySort `protobuf:"varint,1,opt,name=category_sort,json=categorySort,proto3,enum=moneymap.home.v1.CategorySort" json:"category_sort,omitempty"`
+	// Ids of categories that don't exist are dropped.
+	ReportHiddenCategoryIds []string `protobuf:"bytes,2,rep,name=report_hidden_category_ids,json=reportHiddenCategoryIds,proto3" json:"report_hidden_category_ids,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -904,10 +906,12 @@ func (x *MemberSettings) GetReportHiddenCategoryIds() []string {
 	return nil
 }
 
+// Deleting one deletes its transactions and their reimbursements too, in the same ChangeSet. It has to be disabled first.
 type Account struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Type  AccountType            `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.AccountType" json:"type,omitempty"`
+	// Spaces around it are removed.
+	Name string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Type AccountType `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.AccountType" json:"type,omitempty"`
 	// Can't change once created.
 	Currency    Currency `protobuf:"varint,3,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
 	Institution string   `protobuf:"bytes,4,opt,name=institution,proto3" json:"institution,omitempty"`
@@ -915,14 +919,15 @@ type Account struct {
 	Last4 string `protobuf:"bytes,5,opt,name=last4,proto3" json:"last4,omitempty"`
 	// Missing means joint.
 	OwnerUserId *string `protobuf:"bytes,6,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
-	StartOn     string  `protobuf:"bytes,7,opt,name=start_on,json=startOn,proto3" json:"start_on,omitempty"`
-	// At the start of start_on. On cards and loans, what was owed, as a positive number.
+	// Today or earlier. Records from before it don't change the balance.
+	StartOn string `protobuf:"bytes,7,opt,name=start_on,json=startOn,proto3" json:"start_on,omitempty"`
+	// At the start of start_on. On cards and loans, what was owed, which can't be negative.
 	StartBalanceCents int64 `protobuf:"varint,8,opt,name=start_balance_cents,json=startBalanceCents,proto3" json:"start_balance_cents,omitempty"`
-	// Credit cards only.
+	// Credit cards only. Cleared if type changes to anything else.
 	CreditLimitCents *int64 `protobuf:"varint,9,opt,name=credit_limit_cents,json=creditLimitCents,proto3,oneof" json:"credit_limit_cents,omitempty"`
-	// Cards and loans only. Thousandths of a percent: 4.89% is 4890.
+	// Cards and loans only, and cleared if type changes to anything else. Thousandths of a percent: 4.89% is 4890.
 	InterestRateE3 *int32 `protobuf:"varint,10,opt,name=interest_rate_e3,json=interestRateE3,proto3,oneof" json:"interest_rate_e3,omitempty"`
-	// Missing means active.
+	// Today or earlier. Missing means active. The transactions already in a disabled account can still change.
 	DisabledOn    *string `protobuf:"bytes,11,opt,name=disabled_on,json=disabledOn,proto3,oneof" json:"disabled_on,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1035,15 +1040,22 @@ func (x *Account) GetDisabledOn() string {
 	return ""
 }
 
+// Deleting one deletes its subcategories too, in the same ChangeSet. Transactions in a deleted category become
+// uncategorized, and those in a deleted subcategory move to its category.
 type Category struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	Type     Flow                   `protobuf:"varint,1,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
-	ParentId *string                `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
-	Name     string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Can't change once created. A subcategory has its category's type.
+	Type Flow `protobuf:"varint,1,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
+	// Set on subcategories, which can't have their own. Can't change once created.
+	ParentId *string `protobuf:"bytes,2,opt,name=parent_id,json=parentId,proto3,oneof" json:"parent_id,omitempty"`
+	// Unique, ignoring case, among categories of the same type or among subcategories of the same category.
+	// Spaces around it are removed.
+	Name string `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
 	// Categories only. A subcategory shows its category's.
 	Icon string `protobuf:"bytes,4,opt,name=icon,proto3" json:"icon,omitempty"`
-	// Can be hidden and moved, but not renamed or removed.
-	Builtin         bool  `protobuf:"varint,5,opt,name=builtin,proto3" json:"builtin,omitempty"`
+	// Can be hidden and moved, but not renamed or removed. Set by the server.
+	Builtin bool `protobuf:"varint,5,opt,name=builtin,proto3" json:"builtin,omitempty"`
+	// Set by the server. New ones go last.
 	DefaultPosition int32 `protobuf:"varint,6,opt,name=default_position,json=defaultPosition,proto3" json:"default_position,omitempty"`
 	// The household's own order. Missing goes last.
 	CustomPosition *int32 `protobuf:"varint,7,opt,name=custom_position,json=customPosition,proto3,oneof" json:"custom_position,omitempty"`
@@ -1142,7 +1154,8 @@ type Transaction struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	HappenedOn string                 `protobuf:"bytes,1,opt,name=happened_on,json=happenedOn,proto3" json:"happened_on,omitempty"`
 	Type       Flow                   `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
-	AccountId  string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Can't be set to a disabled account, unless the transaction was in it before, so that undo still works.
+	AccountId string `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// In the account's currency, and never negative: type says which way it went.
 	AmountCents *int64 `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3,oneof" json:"amount_cents,omitempty"`
 	Payee       string `protobuf:"bytes,5,opt,name=payee,proto3" json:"payee,omitempty"`

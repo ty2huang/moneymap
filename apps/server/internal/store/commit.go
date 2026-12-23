@@ -34,7 +34,7 @@ func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitR
 	if err := s.check(m); err != nil {
 		return nil, err
 	}
-	if !m.CanEdit() {
+	if !m.CanEdit() && !changesOnlySettingsOfMembers(req) {
 		return nil, ErrReadOnly
 	}
 	if !isID(req.GetCommitId()) {
@@ -55,6 +55,15 @@ func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitR
 	return response, nil
 }
 
+func changesOnlySettingsOfMembers(req *homev1.CommitRequest) bool {
+	for _, change := range req.GetChanges() {
+		if change.GetRecord().GetMemberSettings() == nil {
+			return false
+		}
+	}
+	return len(req.GetChanges()) > 0
+}
+
 func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
 	q := db.New(tx)
 	if answered, err := earlierAnswer(ctx, q, m, req.GetCommitId()); answered != nil || err != nil {
@@ -64,10 +73,14 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 	if err != nil {
 		return nil, err
 	}
+	today, err := s.today(household)
+	if err != nil {
+		return nil, err
+	}
 	if _, err := tx.ExecContext(ctx, "SAVEPOINT changes"); err != nil {
 		return nil, err
 	}
-	e := &edit{q: q, seq: household.LastSeq + 1}
+	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, today: today, todayIn: s.today}
 	response := &homev1.CommitResponse{}
 	failed := false
 	for _, change := range req.GetChanges() {
@@ -145,7 +158,13 @@ func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, com
 		action string
 		count  int64
 	}{{"added", e.added}, {"deleted", e.deleted}} {
-		if err := logActivity(ctx, e.q, now, m.UserID, did.action, did.count); err != nil {
+		if err := logTransactions(ctx, e.q, now, m.UserID, did.action, did.count); err != nil {
+			return nil, err
+		}
+	}
+	for _, row := range e.activity {
+		row.UserID, row.LastAt, row.RecordCount = m.UserID, now.Format(timeLayout), 1
+		if err := e.q.InsertActivity(ctx, row); err != nil {
 			return nil, err
 		}
 	}
@@ -154,7 +173,7 @@ func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, com
 	}, nil
 }
 
-func logActivity(ctx context.Context, q *db.Queries, now time.Time, userID, action string, count int64) error {
+func logTransactions(ctx context.Context, q *db.Queries, now time.Time, userID, action string, count int64) error {
 	if count == 0 {
 		return nil
 	}
@@ -175,15 +194,23 @@ func logActivity(ctx context.Context, q *db.Queries, now time.Time, userID, acti
 type edit struct {
 	q       *db.Queries
 	seq     int64
+	userID  string
+	today   string
+	todayIn func(db.Household) (string, error)
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
 	size    int // bytes of changes
 
-	added, deleted int64
+	added, deleted int64 // transactions
+	activity       []db.InsertActivityParams
+}
+
+func (e *edit) log(action, recordType, name, detail string) {
+	e.activity = append(e.activity, db.InsertActivityParams{Action: action, RecordType: recordType, Name: name, Detail: detail})
 }
 
 func (e *edit) apply(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {
-	if !isID(change.GetRecord().GetId()) {
+	if change.GetOperation() == homev1.Operation_OPERATION_CREATE && !isID(change.GetRecord().GetId()) {
 		return problem(homev1.Error_CODE_INVALID, "id"), nil
 	}
 	switch change.GetRecord().GetKind().(type) {
@@ -191,6 +218,14 @@ func (e *edit) apply(ctx context.Context, change *homev1.Change) ([]*homev1.Erro
 		return e.applyTransaction(ctx, change)
 	case *homev1.Record_Reimbursement:
 		return e.applyReimbursement(ctx, change)
+	case *homev1.Record_Account:
+		return e.applyAccount(ctx, change)
+	case *homev1.Record_Category:
+		return e.applyCategory(ctx, change)
+	case *homev1.Record_HouseholdSettings:
+		return e.applyHouseholdSettings(ctx, change)
+	case *homev1.Record_MemberSettings:
+		return e.applyMemberSettings(ctx, change)
 	}
 	return problem(homev1.Error_CODE_INVALID, "record"), nil
 }
@@ -247,6 +282,27 @@ func limited(code homev1.Error_Code, field string, limit int64, relatedID string
 func isID(id string) bool {
 	parsed, err := uuid.Parse(id)
 	return err == nil && parsed.String() == id
+}
+
+func updated[M proto.Message](change *homev1.Change, current, wanted M) (M, []*homev1.Error) {
+	names := change.GetFields().GetPaths()
+	next := proto.Clone(current).(M)
+	if problems := merge(next, wanted, names); len(problems) > 0 {
+		return next, problems
+	}
+	return next, checkExpected(change, current, names)
+}
+
+func checkExpected(change *homev1.Change, current proto.Message, names []string) []*homev1.Error {
+	if change.GetExpected() == nil {
+		return nil
+	}
+	expected := change.GetExpected().ProtoReflect()
+	kind := expected.WhichOneof(expected.Descriptor().Oneofs().ByName("kind"))
+	if kind == nil || kind.Message() != current.ProtoReflect().Descriptor() {
+		return problem(homev1.Error_CODE_INVALID, "expected")
+	}
+	return changedSince(current, expected.Get(kind).Message().Interface(), names)
 }
 
 func merge(into, from proto.Message, names []string) []*homev1.Error {

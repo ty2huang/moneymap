@@ -1,0 +1,413 @@
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.stat {
+  padding: 16px 18px;
+}
+.stat-label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 550;
+}
+.stat-label .icon {
+  color: var(--text-3);
+}
+.stat-value {
+  margin-top: 6px;
+  font-size: 24px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.stat-sub {
+  margin-top: 2px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.table-wrap {
+  overflow-x: auto;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+}
+.table th {
+  padding: 9px 16px;
+  text-align: left;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-3);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--border);
+}
+.table td {
+  padding: 12px 16px;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.table tbody tr:last-child td {
+  border-bottom: 0;
+}
+.table tbody tr:hover td {
+  background: var(--surface-2);
+}
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.accounts-table {
+  table-layout: fixed;
+  min-width: 640px;
+}
+.accounts-table .col-type {
+  width: 128px;
+}
+.accounts-table .col-owner {
+  width: 128px;
+}
+.accounts-table .col-start {
+  width: 176px;
+}
+.accounts-table .col-balance {
+  width: 188px;
+}
+.accounts-table .col-actions {
+  width: 52px;
+  padding-left: 0;
+  padding-right: 10px;
+  text-align: right;
+}
+
+.count-pill {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 7px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  color: var(--text-3);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.callout {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  font-size: 13px;
+  line-height: 1.5;
+}
+.callout .icon {
+  margin-top: 1px;
+}
+.callout-info {
+  background: #f0f6ff;
+  color: #1e3a5f;
+}
+.callout-info .icon {
+  color: #2563eb;
+}
+.callout-info code {
+  background: rgba(37, 99, 235, 0.1);
+}
+.callout-neutral {
+  background: var(--surface-3);
+  color: var(--text-2);
+  margin-bottom: 20px;
+}
+.callout-neutral .icon {
+  color: var(--text-3);
+}
+
+.empty {
+  padding: 48px 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.empty-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: var(--accent-soft);
+  color: var(--accent);
+  margin-bottom: 14px;
+}
+.empty h2 {
+  margin: 0 0 6px;
+  font-size: 17px;
+}
+.empty p {
+  margin: 0 0 20px;
+  color: var(--text-2);
+  max-width: 420px;
+}
+.empty-inline {
+  padding: 20px;
+  text-align: center;
+  color: var(--text-2);
+}
+
+/* ---------- Avatars ---------- */
+
+.avatar {
+  --av: #64748b;
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--av) 15%, white);
+  color: var(--av);
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+}
+.avatar-joint {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-2);
+  white-space: nowrap;
+}
+.groups {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.group-card {
+  overflow: hidden;
+}
+.group-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+}
+.group-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.group-title h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.group-total {
+  font-weight: 650;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.group-total small {
+  margin-right: 8px;
+  color: var(--text-3);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+.acct-cell {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+.acct-text {
+  min-width: 0;
+}
+.acct-name {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  min-width: 0;
+}
+.acct-name .name-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.acct-sub {
+  font-size: 12.5px;
+  color: var(--text-3);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inst-badge {
+  --av: #64748b;
+  width: 34px;
+  height: 34px;
+  flex: none;
+  border-radius: 9px;
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--av);
+  background: color-mix(in srgb, var(--av) 12%, white);
+}
+.balance {
+  font-weight: 600;
+}
+.util {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--text-3);
+  white-space: nowrap;
+}
+.util-bar {
+  flex: 0 1 56px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--surface-3);
+  overflow: hidden;
+}
+.util-bar span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: #8a939f;
+}
+.show-sm {
+  display: none;
+}
+tr.is-disabled td {
+  color: var(--text-3);
+}
+tr.is-disabled .acct-name,
+tr.is-disabled .balance {
+  color: var(--text-3);
+}
+tr.is-disabled .inst-badge {
+  filter: grayscale(1);
+  opacity: 0.6;
+}
+tr.is-disabled .owner .avatar {
+  filter: grayscale(1);
+}
+
+@media (max-width: 1180px) {
+  /* Leaves room for the account names. The type moves below the name. */
+  .accounts-table :is(.hide-md, .col-type) {
+    display: none;
+  }
+  .accounts-table .acct-sub > .show-sm {
+    display: inline;
+  }
+}
+@media (max-width: 720px) {
+  .hide-sm {
+    display: none;
+  }
+  .show-sm {
+    display: inline;
+  }
+  .acct-sub.show-sm {
+    display: block;
+  }
+  .group-total {
+    text-align: right;
+    white-space: normal;
+  }
+  .group-total small {
+    display: none;
+  }
+  .acct-text .acct-sub {
+    white-space: normal;
+  }
+  .accounts-table {
+    min-width: 0;
+  }
+  .accounts-table .col-balance {
+    width: 124px;
+  }
+  .accounts-table .col-actions {
+    width: 40px;
+    padding-right: 4px;
+  }
+  .accounts-table td,
+  .accounts-table th {
+    padding-left: 12px;
+    padding-right: 8px;
+  }
+  .accounts-table .inst-badge,
+  .util-bar {
+    display: none;
+  }
+  /* Three totals become one card that reads like a sum: label left, amount right. */
+  .stats {
+    display: block;
+    margin-bottom: 20px;
+    background: var(--surface);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+  .stats .stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .stats .stat-value {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: right;
+  }
+  .stats .stat-label {
+    flex: none;
+  }
+  .stats .stat-sub {
+    display: none;
+  }
+  .stats .stat:last-child {
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .stats .stat:last-child .stat-label {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .stats .stat:last-child .stat-value {
+    font-size: 17px;
+    font-weight: 650;
+  }
+
+  .acct-loan {
+    white-space: normal;
+  }
+}

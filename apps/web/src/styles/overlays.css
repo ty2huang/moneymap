@@ -119,7 +119,7 @@
 .menu-item.is-danger:hover {
   background: var(--danger-soft);
 }
-.menu-item:disabled {
+.menu-item[data-disabled] {
   opacity: 0.45;
   cursor: not-allowed;
 }

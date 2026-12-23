@@ -1,0 +1,92 @@
+import { useId, useState } from "react";
+import type { Category } from "../data/model";
+import { focusOnMount } from "../ui/focus";
+import { Icon } from "../ui/Icon";
+import type { CategoryBook } from "./book";
+import { MAX_NAME, nameProblem } from "./names";
+
+interface Props {
+  category: Category;
+  book: CategoryBook;
+  label: string;
+  isOpen: boolean;
+  onOpenChange: (isOpen: boolean) => void;
+  onAdd: (name: string) => void;
+}
+
+export function AddSubcategory({ category, book, label, isOpen, onOpenChange, onAdd }: Props) {
+  const [name, setName] = useState("");
+  const [error, setError] = useState<string>();
+  const [wasClosed, setWasClosed] = useState(false);
+  const errorId = useId();
+
+  if (!isOpen) {
+    return (
+      <li>
+        <button
+          type="button"
+          className="chip chip-add"
+          aria-label={`Add a subcategory to ${category.name}`}
+          // Closing the field with the keyboard comes back here.
+          ref={wasClosed ? focusOnMount : undefined}
+          onBlur={() => setWasClosed(false)}
+          onClick={() => onOpenChange(true)}
+        >
+          <Icon name="plus" size={13} /> {label}
+        </button>
+      </li>
+    );
+  }
+
+  const close = () => {
+    setName("");
+    setError(undefined);
+    setWasClosed(true);
+    onOpenChange(false);
+  };
+  return (
+    <li className="add-sub">
+      <form
+        className={`field ${error ? "has-error" : ""}`}
+        noValidate
+        onSubmit={(e) => {
+          e.preventDefault();
+          const problem = nameProblem(book, { name, type: category.type, parentId: category.id });
+          setError(problem);
+          if (problem) return;
+          onAdd(name.trim());
+          setName("");
+        }}
+      >
+        <div className="add-sub-row">
+          <input
+            ref={focusOnMount}
+            className="input"
+            placeholder="New subcategory"
+            aria-label={`New subcategory in ${category.name}`}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? errorId : undefined}
+            autoComplete="off"
+            maxLength={MAX_NAME}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape") close();
+            }}
+          />
+          <button type="submit" className="btn btn-primary btn-sm">
+            Add
+          </button>
+          <button type="button" className="btn btn-ghost btn-sm" onClick={close}>
+            Done
+          </button>
+        </div>
+        {error && (
+          <div className="field-error" id={errorId}>
+            {error}
+          </div>
+        )}
+      </form>
+    </li>
+  );
+}

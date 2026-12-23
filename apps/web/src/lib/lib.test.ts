@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
-import { parseDate } from "./dates";
-import { money, parseMoney } from "./money";
+import { msUntilTomorrow, parseDate, setTimeZone } from "./dates";
+import { money, parseMoney, sumText } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -21,6 +21,14 @@ describe("parseDate", () => {
   });
 });
 
+test("tomorrow comes sooner on the day the clocks go forward", () => {
+  setTimeZone("America/Toronto");
+  const hours = (at: string) => msUntilTomorrow(new Date(at)) / 3_600_000;
+  expect(hours("2026-12-22T17:00:00Z")).toBe(12);
+  expect(hours("2026-03-08T05:00:00Z")).toBe(23);
+  expect(hours("2026-11-01T04:00:00Z")).toBe(25);
+});
+
 describe("money", () => {
   test.each([
     ["$1,234.50", 123450, false],
@@ -37,6 +45,14 @@ describe("money", () => {
   test("shows cents with a sign", () => {
     expect(money(-123450, "CAD")).toBe("−$1,234.50");
     expect(money(500, "CAD", { signed: true })).toBe("+$5.00");
+  });
+
+  test("adds up each currency on its own", () => {
+    const cad = { cents: 1000, currency: "CAD" } as const;
+    const usd = { cents: -250, currency: "USD" } as const;
+    expect(sumText([cad, usd, cad], "CAD")).toBe("$20.00 − US$2.50");
+    expect(sumText([usd], "CAD")).toBe("−US$2.50");
+    expect(sumText([], "CAD")).toBe("$0.00");
   });
 });
 

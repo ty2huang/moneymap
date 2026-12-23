@@ -1,0 +1,163 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"encoding/json"
+	"errors"
+	"reflect"
+	"regexp"
+	"slices"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+var startFrom = regexp.MustCompile(`^(this-year|last-12|[12][0-9]{3}(-(0[1-9]|1[0-2]))?)$`)
+
+func (e *edit) applyHouseholdSettings(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {
+	if change.GetRecord().GetId() != householdID {
+		return problem(homev1.Error_CODE_NOT_FOUND, "id"), nil
+	}
+	if change.GetOperation() != homev1.Operation_OPERATION_UPDATE {
+		return problem(homev1.Error_CODE_READ_ONLY, "operation"), nil
+	}
+	wanted := change.GetRecord().GetHouseholdSettings()
+	if wanted == nil {
+		return problem(homev1.Error_CODE_INVALID, "record"), nil
+	}
+	before, err := e.q.GetHousehold(ctx)
+	if err != nil {
+		return nil, err
+	}
+	record, err := householdRecord(before)
+	if err != nil {
+		return nil, err
+	}
+	merged, problems := updated(change, record.GetHouseholdSettings(), wanted)
+	if len(problems) > 0 {
+		return problems, nil
+	}
+
+	if nameIn(currencies, merged.GetCurrency()) != before.Currency {
+		return problem(homev1.Error_CODE_READ_ONLY, "currency"), nil
+	}
+	if !isTimeZone(merged.GetTimeZone()) {
+		return problem(homev1.Error_CODE_INVALID, "time_zone"), nil
+	}
+	if merged.StartFrom != nil && !startFrom.MatchString(merged.GetStartFrom()) {
+		return problem(homev1.Error_CODE_INVALID, "start_from"), nil
+	}
+	skips := []string{}
+	for _, page := range merged.GetStartSkips() {
+		name := nameIn(pages, page)
+		if name == "" {
+			return problem(homev1.Error_CODE_INVALID, "start_skips"), nil
+		}
+		skips = append(skips, name)
+	}
+	slices.Sort(skips)
+	skipped, err := json.Marshal(slices.Compact(skips))
+	if err != nil {
+		return nil, err
+	}
+
+	next := before
+	next.TimeZone, next.StartFrom, next.StartSkips = merged.GetTimeZone(), merged.StartFrom, string(skipped)
+	if reflect.DeepEqual(before, next) {
+		return nil, nil
+	}
+	next.Version = e.seq
+	if err := e.q.UpdateHouseholdSettings(ctx, db.UpdateHouseholdSettingsParams{
+		TimeZone: next.TimeZone, StartFrom: next.StartFrom, StartSkips: next.StartSkips, Version: next.Version,
+	}); err != nil {
+		return nil, err
+	}
+	if next.TimeZone != before.TimeZone {
+		// Later changes in the same commit are checked against the new zone's date.
+		if e.today, err = e.todayIn(next); err != nil {
+			return nil, err
+		}
+		e.log("time_zone_set", typeHouseholdSettings, "", next.TimeZone)
+	}
+	if !reflect.DeepEqual(next.StartFrom, before.StartFrom) || next.StartSkips != before.StartSkips {
+		e.log("start_date_set", typeHouseholdSettings, "", merged.GetStartFrom())
+	}
+	if record, err = householdRecord(next); err != nil {
+		return nil, err
+	}
+	return nil, e.remember(typeHouseholdSettings, "update", record, before, next)
+}
+
+func (e *edit) applyMemberSettings(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {
+	id := change.GetRecord().GetId()
+	if id != e.userID {
+		return problem(homev1.Error_CODE_NOT_ALLOWED, "id"), nil
+	}
+	if change.GetOperation() != homev1.Operation_OPERATION_UPDATE {
+		return problem(homev1.Error_CODE_READ_ONLY, "operation"), nil
+	}
+	wanted := change.GetRecord().GetMemberSettings()
+	if wanted == nil {
+		return problem(homev1.Error_CODE_INVALID, "record"), nil
+	}
+	before, err := e.q.GetMemberSettings(ctx, id)
+	isNew := errors.Is(err, sql.ErrNoRows)
+	if isNew {
+		before = db.MemberSetting{UserID: id, ReportHidden: "[]"}
+	} else if err != nil {
+		return nil, err
+	}
+	record, err := memberSettingsRecord(before)
+	if err != nil {
+		return nil, err
+	}
+	merged, problems := updated(change, record.GetMemberSettings(), wanted)
+	if len(problems) > 0 {
+		return problems, nil
+	}
+
+	next := before
+	next.CategorySort = nil
+	if sort := merged.GetCategorySort(); sort != homev1.CategorySort_CATEGORY_SORT_UNSPECIFIED {
+		name := nameIn(categorySorts, sort)
+		if name == "" {
+			return problem(homev1.Error_CODE_INVALID, "category_sort"), nil
+		}
+		next.CategorySort = &name
+	}
+	if next.ReportHidden, err = e.existingCategories(ctx, merged.GetReportHiddenCategoryIds()); err != nil {
+		return nil, err
+	}
+	if reflect.DeepEqual(before, next) {
+		return nil, nil
+	}
+	next.Version = e.seq
+	if err := e.q.PutMemberSettings(ctx, db.PutMemberSettingsParams(next)); err != nil {
+		return nil, err
+	}
+	if record, err = memberSettingsRecord(next); err != nil {
+		return nil, err
+	}
+	if isNew {
+		return nil, e.remember(typeMemberSettings, "create", record, nil, next)
+	}
+	return nil, e.remember(typeMemberSettings, "update", record, before, next)
+}
+
+func (e *edit) existingCategories(ctx context.Context, ids []string) (string, error) {
+	kept := []string{}
+	if len(ids) > 0 {
+		categories, err := e.q.ListCategories(ctx)
+		if err != nil {
+			return "", err
+		}
+		for _, category := range categories {
+			if slices.Contains(ids, category.ID) {
+				kept = append(kept, category.ID)
+			}
+		}
+	}
+	text, err := json.Marshal(kept)
+	return string(text), err
+}

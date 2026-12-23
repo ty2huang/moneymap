@@ -1,0 +1,446 @@
+import { type ReactNode, useId, useState } from "react";
+import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
+import { PageHeader } from "../app/PageHeader";
+import { changesTo } from "../data/changes";
+import type { Category, CategorySort, Edit, Flow } from "../data/model";
+import { uuidv7 } from "../lib/uuid";
+import { Dialog } from "../ui/Dialog";
+import { mainButton, menuButton, menuButtonOrMain } from "../ui/focus";
+import { Icon } from "../ui/Icon";
+import { Menu, type MenuEntry } from "../ui/Menu";
+import { announce, toast } from "../ui/toast";
+import { hasCustomOrder, makeBook, sortInUse } from "./book";
+import { CategoryForm, type CategoryValues } from "./CategoryForm";
+import { type CategoryActions, CategoryList } from "./CategoryList";
+import { setCollapsed, setView, useLook } from "./look";
+import { type Move, orderEdits, siblingsOf } from "./order";
+
+type Open =
+  | { what: "add" }
+  | { what: "menu"; id: string; anchor: Element; at?: { x: number; y: number } | undefined }
+  // As it was when the form opened, because someone else can change it meanwhile.
+  | { what: "edit"; id: string; opened: Category }
+  | { what: "remove"; id: string }
+  // Without a move, the sort in use becomes the custom order as it is.
+  | { what: "replaceOrder"; move: Move | null };
+
+const TYPES: { type: Flow; label: string }[] = [
+  { type: "expense", label: "Expenses" },
+  { type: "income", label: "Income" },
+];
+const SORTS: [CategorySort, string][] = [
+  ["default", "Default order"],
+  ["name", "A to Z"],
+  ["custom", "Custom order"],
+];
+const VIEWS = [
+  { value: "pills", label: "Pills", icon: "pills" },
+  { value: "list", label: "List", icon: "list" },
+] as const;
+const SHOW_HIDDEN = "categories-show-hidden";
+
+export function CategoriesPage() {
+  const { client, me } = useHousehold();
+  const records = useHouseholdState((s) => s.records);
+  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const { view, collapsed } = useLook();
+  const [open, setOpen] = useState<Open | null>(null);
+  const [addingTo, setAddingTo] = useState<string | null>(null);
+  const [wantsHidden, setWantsHidden] = useState(false);
+  const close = () => setOpen(null);
+  // A menu item can open a dialog just before its menu closes, and that dialog has to stay.
+  const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
+
+  const sort = sortInUse(records, me.userId);
+  const book = makeBook(records.category, sort);
+  const hiddenCount = [...records.category.values()].filter((x) => x.hidden).length;
+  const isShowingHidden = wantsHidden && hiddenCount > 0;
+  const shown = (list: Category[]) => list.filter((x) => isShowingHidden || !x.hidden);
+  const hasCustom = hasCustomOrder(records.category);
+  const differs = orderEdits(book, records.category).length > 0;
+  const chosen = open && "id" in open ? book.get(open.id) : undefined;
+  const chosenId = open?.what === "replaceOrder" ? open.move?.id : chosen?.id;
+  const fromMenu = { onClose: close, returnFocus: () => menuButtonOrMain(chosenId ?? "") };
+
+  const chooseSort = (categorySort: CategorySort): Edit => ({
+    op: "update",
+    kind: "memberSettings",
+    id: me.userId,
+    patch: { categorySort },
+  });
+
+  async function save(edits: Edit[], message?: ReactNode, tone?: "success" | "info") {
+    if ((await saveEdits(client, edits, { allOrNothing: true })) && message) toast(message, tone);
+  }
+
+  function saveOrder(move: Move | null) {
+    close();
+    // Everyone sees the custom order, except those who chose another sort.
+    const own = records.memberSettings.get(me.userId)?.categorySort;
+    const isSwitching = own === "default" || own === "name";
+    const edits = [
+      ...orderEdits(book, records.category, move),
+      ...(isSwitching ? [chooseSort("custom")] : []),
+    ];
+    if (!edits.length) return;
+    const item = move && book.get(move.id);
+    if (item) announce(`Moved ${item.name}`);
+    void save(edits, sort !== "custom" && "Saved as your household’s custom order");
+  }
+  // Asks before the order on screen replaces a different custom order.
+  function wantOrder(move: Move | null) {
+    if (hasCustom && differs) setOpen({ what: "replaceOrder", move });
+    else saveOrder(move);
+  }
+
+  function setHidden(item: Category, hidden: boolean) {
+    if (hidden && addingTo === item.id) setAddingTo(null);
+    const name = <strong>{item.name}</strong>;
+    const message = !hidden ? (
+      <>{name} is visible again</>
+    ) : wantsHidden ? (
+      <>Hid {name}</>
+    ) : (
+      <>
+        Hid {name}. Turn on <strong>Show hidden</strong> to bring it back.
+      </>
+    );
+    const edit: Edit = { op: "update", kind: "category", id: item.id, patch: { hidden } };
+    void save([edit], message, hidden ? "info" : "success");
+  }
+
+  function create(values: CategoryValues, parent: Category | null, message?: ReactNode): string {
+    const id = uuidv7();
+    const parentId = parent?.id ?? null;
+    const siblings = siblingsOf(book, { type: values.type, parentId });
+    const record: Category = {
+      ...values,
+      id,
+      parentId,
+      builtin: false,
+      // The server puts it last, whatever is sent here.
+      defaultPosition: Math.max(-1, ...siblings.map((x) => x.defaultPosition)) + 1,
+      customPosition: null,
+      hidden: false,
+    };
+    void save([{ op: "create", kind: "category", id, record }], message);
+    return id;
+  }
+  function add(values: CategoryValues) {
+    close();
+    const id = create(
+      values,
+      null,
+      <>
+        Added <strong>{values.name}</strong>. Now add its subcategories, if it needs any.
+      </>,
+    );
+    setAddingTo(id);
+  }
+  function change(opened: Category, { name, icon }: CategoryValues) {
+    close();
+    const changes = changesTo(opened, { name, icon });
+    if (!changes) return;
+    const message = (
+      <>
+        Saved <strong>{name}</strong>
+      </>
+    );
+    void save([{ op: "update", kind: "category", id: opened.id, ...changes }], message);
+  }
+  function remove(item: Category) {
+    close();
+    const message = (
+      <>
+        Removed <strong>{item.name}</strong>
+      </>
+    );
+    void save([{ op: "delete", kind: "category", id: item.id }], message, "info");
+  }
+
+  function menuOf(item: Category): MenuEntry[] {
+    // Moves step over what isn't on screen.
+    const siblings = shown(siblingsOf(book, item));
+    const index = siblings.findIndex((x) => x.id === item.id);
+    const previous = siblings[index - 1];
+    const next = siblings[index + 1];
+    const isSideways = item.parentId !== null && view === "pills";
+    const edit: MenuEntry = {
+      label: item.parentId ? "Rename" : "Edit",
+      icon: "pencil",
+      onAction: () => setOpen({ what: "edit", id: item.id, opened: item }),
+    };
+    const removal: MenuEntry = {
+      label: "Remove",
+      icon: "trash",
+      isDanger: true,
+      onAction: () => setOpen({ what: "remove", id: item.id }),
+    };
+    return [
+      ...(item.builtin ? [] : [edit]),
+      {
+        label: isSideways ? "Move left" : "Move up",
+        icon: isSideways ? "arrowLeft" : "arrowUp",
+        isDisabled: !previous,
+        onAction: () => previous && wantOrder({ id: item.id, to: { before: previous.id } }),
+      },
+      {
+        label: isSideways ? "Move right" : "Move down",
+        icon: isSideways ? "arrowRight" : "arrowDown",
+        isDisabled: !next,
+        onAction: () => next && wantOrder({ id: item.id, to: { after: next.id } }),
+      },
+      { divider: "moves" },
+      {
+        label: item.hidden ? "Unhide" : "Hide",
+        icon: item.hidden ? "eye" : "eyeOff",
+        onAction: () => setHidden(item, !item.hidden),
+      },
+      ...(item.builtin ? [] : [removal]),
+    ];
+  }
+
+  const actions: CategoryActions = {
+    onOpenMenu: (id, anchor, at) => setOpen({ what: "menu", id, anchor, at }),
+    onMove: (id, to) => wantOrder({ id, to }),
+    onUnhide: (category) => setHidden(category, false),
+    onAddSub: (category, name) => create({ name, type: category.type, icon: "" }, category),
+    onAddingChange: setAddingTo,
+  };
+
+  return (
+    <>
+      <PageHeader
+        title="Categories"
+        subtitle="How your household sorts its spending and income."
+        canEdit={canEdit}
+      >
+        <button type="button" className="btn btn-primary" onClick={() => setOpen({ what: "add" })}>
+          <Icon name="plus" size={16} /> Add category
+        </button>
+      </PageHeader>
+      <div className="toolbar cat-toolbar">
+        <select
+          className="select select-auto"
+          aria-label="Sort categories"
+          value={sort}
+          onChange={(e) => void save([chooseSort(e.target.value as CategorySort)])}
+        >
+          {SORTS.map(([value, label]) => (
+            <option key={value} value={value} disabled={value === "custom" && !hasCustom}>
+              {label}
+            </option>
+          ))}
+        </select>
+        {canEdit && differs && (
+          <button type="button" className="btn btn-ghost" onClick={() => wantOrder(null)}>
+            Save as custom order
+          </button>
+        )}
+        <span className="spacer" />
+        {hiddenCount > 0 && (
+          <label className="switch">
+            <input
+              id={SHOW_HIDDEN}
+              type="checkbox"
+              checked={isShowingHidden}
+              onChange={(e) => setWantsHidden(e.target.checked)}
+            />
+            <span className="switch-track" aria-hidden="true" />
+            <span>Show hidden ({hiddenCount})</span>
+          </label>
+        )}
+        <div className="segmented segmented-icons" role="radiogroup" aria-label="View">
+          {VIEWS.map(({ value, label, icon }) => (
+            <label key={value} title={label}>
+              <input
+                type="radio"
+                name="categories-view"
+                aria-label={label}
+                checked={view === value}
+                onChange={() => setView(value)}
+              />
+              <span>
+                <Icon name={icon} size={17} />
+              </span>
+            </label>
+          ))}
+        </div>
+      </div>
+      <div className="groups">
+        {TYPES.map(({ type, label }) => {
+          const all = siblingsOf(book, { type, parentId: null });
+          const rows = shown(all);
+          const ids = rows.map((x) => x.id);
+          const isAnyOpen = ids.some((id) => !collapsed.includes(id));
+          return (
+            <Section
+              key={type}
+              label={label}
+              count={all.filter((x) => !x.hidden).length}
+              action={
+                view === "list" &&
+                rows.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost btn-sm"
+                    aria-label={`${isAnyOpen ? "Collapse" : "Expand"} all ${label.toLowerCase()} categories`}
+                    onClick={() => setCollapsed(ids, isAnyOpen)}
+                  >
+                    {isAnyOpen ? "Collapse all" : "Expand all"}
+                  </button>
+                )
+              }
+            >
+              {rows.length > 0 ? (
+                <CategoryList
+                  categories={rows}
+                  book={book}
+                  canEdit={canEdit}
+                  isShowingHidden={isShowingHidden}
+                  addingTo={addingTo}
+                  actions={actions}
+                />
+              ) : (
+                <p className="pad-empty">All of these are hidden.</p>
+              )}
+            </Section>
+          );
+        })}
+      </div>
+      {open?.what === "menu" && chosen && (
+        <Menu
+          label={`Actions for ${chosen.name}`}
+          anchor={open.anchor}
+          at={open.at}
+          placement={chosen.parentId && view === "pills" ? "bottom start" : "bottom end"}
+          entries={menuOf(chosen)}
+          onClose={closeMenu}
+          // Its button is gone once it's hidden.
+          returnFocus={() => menuButton(chosen.id) ?? document.getElementById(SHOW_HIDDEN)}
+        />
+      )}
+      {open?.what === "add" && (
+        <CategoryForm
+          item={null}
+          book={book}
+          onSave={add}
+          onClose={close}
+          returnFocus={() => document.querySelector<HTMLElement>(".add-sub input") ?? mainButton()}
+        />
+      )}
+      {open?.what === "edit" && chosen && (
+        <CategoryForm
+          item={open.opened}
+          book={book}
+          onSave={(values) => change(open.opened, values)}
+          {...fromMenu}
+        />
+      )}
+      {open?.what === "remove" && chosen && (
+        <RemoveDialog
+          item={chosen}
+          subs={book.subsOf(chosen)}
+          parent={book.get(chosen.parentId)}
+          onRemove={() => remove(chosen)}
+          {...fromMenu}
+        />
+      )}
+      {open?.what === "replaceOrder" && (
+        <Dialog
+          title="Replace the custom order?"
+          size="sm"
+          submitLabel="Replace"
+          onSubmit={() => saveOrder(open.move)}
+          {...fromMenu}
+        >
+          <p className="confirm-text">
+            {open.move ? (
+              <>
+                Moving <strong>{book.get(open.move.id)?.name}</strong> here makes the order you see
+                now
+              </>
+            ) : (
+              <>
+                <strong>{sort === "name" ? "A to Z" : "The default order"}</strong> becomes
+              </>
+            )}{" "}
+            the custom order for everyone in your household. The current one will be lost.
+          </p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+interface SectionProps {
+  label: string;
+  count: number;
+  action: ReactNode;
+  children: ReactNode;
+}
+
+function Section({ label, count, action, children }: SectionProps) {
+  const id = useId();
+  return (
+    <section className="card" aria-labelledby={id}>
+      <div className="group-header">
+        <div className="group-title">
+          <h2 id={id}>{label}</h2>
+          <span className="count-pill">{count}</span>
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+interface RemoveDialogProps {
+  item: Category;
+  subs: Category[];
+  parent: Category | undefined;
+  onRemove: () => void;
+  onClose: () => void;
+  returnFocus: () => HTMLElement | null;
+}
+
+function RemoveDialog({ item, subs, parent, onRemove, ...dialog }: RemoveDialogProps) {
+  const ids = new Set([item, ...subs].map((x) => x.id));
+  const count = useHouseholdState(
+    (s) =>
+      [...s.records.transaction.values()].filter((t) => t.categoryId && ids.has(t.categoryId))
+        .length,
+  );
+  return (
+    <Dialog
+      title={`Remove “${item.name}”?`}
+      size="sm"
+      submitLabel="Remove"
+      isDanger
+      onSubmit={onRemove}
+      {...dialog}
+    >
+      <p className="confirm-text">
+        {subs.length > 0 &&
+          `Its ${subs.length === 1 ? "subcategory" : `${subs.length} subcategories`} (${subs
+            .map((x) => x.name)
+            .join(", ")}) will be removed too. `}
+        {count === 0 ? (
+          "No transactions use it."
+        ) : (
+          <>
+            {count === 1 ? "The transaction" : `The ${count} transactions`} in it will{" "}
+            {parent ? (
+              <>
+                stay in <strong>{parent.name}</strong>, without a subcategory.
+              </>
+            ) : (
+              "become uncategorized."
+            )}
+          </>
+        )}
+      </p>
+    </Dialog>
+  );
+}

@@ -164,6 +164,11 @@ func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.Clien
 		err = s.hub.load(ctx, s, m, id, request.Load)
 	case *homev1.ClientMessage_Commit:
 		err = s.hub.commit(ctx, s, m, id, request.Commit)
+	case *homev1.ClientMessage_GetBalances:
+		var balances *homev1.GetBalancesResponse
+		if balances, err = s.hub.store.Balances(ctx, m); err == nil {
+			s.send(id, &homev1.ServerMessage{Message: &homev1.ServerMessage_Balances{Balances: balances}})
+		}
 	case *homev1.ClientMessage_RenewToken:
 		access, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
 		renewed := access.Member

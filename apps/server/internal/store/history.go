@@ -17,8 +17,12 @@ import (
 )
 
 const (
-	typeTransaction   = "transaction"
-	typeReimbursement = "reimbursement"
+	typeTransaction       = "transaction"
+	typeReimbursement     = "reimbursement"
+	typeAccount           = "account"
+	typeCategory          = "category"
+	typeHouseholdSettings = "household_settings"
+	typeMemberSettings    = "member_settings"
 )
 
 type fields map[string]any
@@ -64,6 +68,30 @@ func (f fields) record(recordType string) (*homev1.Record, error) {
 			return nil, err
 		}
 		return reimbursementRecord(row), nil
+	case typeAccount:
+		var row db.Account
+		if err := json.Unmarshal(data, &row); err != nil {
+			return nil, err
+		}
+		return accountRecord(row), nil
+	case typeCategory:
+		var row db.Category
+		if err := json.Unmarshal(data, &row); err != nil {
+			return nil, err
+		}
+		return categoryRecord(row), nil
+	case typeHouseholdSettings:
+		var row db.Household
+		if err := json.Unmarshal(data, &row); err != nil {
+			return nil, err
+		}
+		return householdRecord(row)
+	case typeMemberSettings:
+		var row db.MemberSetting
+		if err := json.Unmarshal(data, &row); err != nil {
+			return nil, err
+		}
+		return memberSettingsRecord(row)
 	}
 	return nil, fmt.Errorf("unknown record type %q in the history", recordType)
 }
@@ -165,19 +193,26 @@ func rebuild(ctx context.Context, q *db.Queries, rows []db.ListChangeSetsSinceRo
 }
 
 func currentFields(ctx context.Context, q *db.Queries, recordType, id string) (fields, error) {
+	var row any
+	var err error
 	switch recordType {
 	case typeTransaction:
-		row, err := q.GetTransaction(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		return fieldsOf(row)
+		row, err = q.GetTransaction(ctx, id)
 	case typeReimbursement:
-		row, err := q.GetReimbursement(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		return fieldsOf(row)
+		row, err = q.GetReimbursement(ctx, id)
+	case typeAccount:
+		row, err = q.GetAccount(ctx, id)
+	case typeCategory:
+		row, err = q.GetCategory(ctx, id)
+	case typeHouseholdSettings:
+		row, err = q.GetHousehold(ctx)
+	case typeMemberSettings:
+		row, err = q.GetMemberSettings(ctx, id)
+	default:
+		return nil, errors.New("unknown record type " + recordType)
 	}
-	return nil, errors.New("unknown record type " + recordType)
+	if err != nil {
+		return nil, err
+	}
+	return fieldsOf(row)
 }

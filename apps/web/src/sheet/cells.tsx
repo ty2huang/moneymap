@@ -1,4 +1,5 @@
-import type { Account, AccountGroup } from "../data/model";
+import { ACCOUNT_GROUPS, groupOf } from "../data/accounts";
+import type { Account } from "../data/model";
 import { fmtDate, parseDate } from "../lib/dates";
 import type { Column, Option, Parsed, SheetRow } from "./types";
 
@@ -29,20 +30,13 @@ export function dateColumn<R extends SheetRow>(): Column<R, { date?: string }> {
   };
 }
 
-export const ACCOUNT_GROUPS: [AccountGroup, string][] = [
-  ["cash", "Cash & deposits"],
-  ["investment", "Investments"],
-  ["credit", "Credit cards"],
-  ["loan", "Loans & lines of credit"],
-];
-
 export const accountOptions = (
   accounts: Account[],
   currentId: string,
 ): Option<{ accountId: string }>[] =>
-  ACCOUNT_GROUPS.flatMap(([group, label]) =>
+  ACCOUNT_GROUPS.flatMap(({ group, label }) =>
     accounts
-      .filter((a) => a.group === group && (!a.disabled || a.id === currentId))
+      .filter((a) => groupOf(a) === group && (!a.disabledOn || a.id === currentId))
       .map((a) => ({
         label: a.name,
         group: label,
@@ -55,6 +49,6 @@ export const accountOptions = (
 export function parseAccount(accounts: Account[], text: string): Parsed<{ accountId: string }> {
   const account = accounts.find((a) => same(a.name, text) || (a.last4 && a.last4 === text));
   if (!account) return { error: `There’s no account called “${text}”.` };
-  if (account.disabled) return { error: `${account.name} is disabled.` };
+  if (account.disabledOn) return { error: `${account.name} is disabled.` };
   return { patch: { accountId: account.id } };
 }

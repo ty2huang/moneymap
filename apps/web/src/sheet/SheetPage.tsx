@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { useHouseholdState } from "../app/household";
+import { PageHeader } from "../app/PageHeader";
 import { type Currency, sumText } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -48,30 +49,13 @@ export function SheetPage<R extends SheetRow, P extends object>(props: Props<R, 
   const isReady = accountIds.length > 0;
 
   const header = (
-    <>
-      <header className="page-header">
-        <div className="page-heading">
-          <h1>{title}</h1>
-          <p>{subtitle}</p>
-        </div>
-        {canEdit && isReady && (
-          <div className="page-actions">
-            <button type="button" className="btn btn-primary" onClick={() => model.addRow()}>
-              <Icon name="plus" size={16} /> Add {noun}
-            </button>
-          </div>
-        )}
-      </header>
-      {!canEdit && (
-        <div className="callout callout-neutral">
-          <Icon name="eye" size={16} />
-          <span>
-            You have <strong>view-only</strong> access. Ask an owner or editor if something needs
-            changing.
-          </span>
-        </div>
+    <PageHeader title={title} subtitle={subtitle} canEdit={canEdit}>
+      {isReady && (
+        <button type="button" className="btn btn-primary" onClick={() => model.addRow()}>
+          <Icon name="plus" size={16} /> Add {noun}
+        </button>
       )}
-    </>
+    </PageHeader>
   );
 
   if (!isReady && !rows.length) {

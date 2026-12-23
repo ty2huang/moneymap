@@ -9,8 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"google.golang.org/protobuf/proto"
-
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -54,17 +52,12 @@ func (e *edit) applyTransaction(ctx context.Context, change *homev1.Change) ([]*
 		if !exists {
 			return problem(homev1.Error_CODE_NOT_FOUND, "id"), nil
 		}
-		names := change.GetFields().GetPaths()
-		current := transactionRecord(row).GetTransaction()
-		merged := proto.Clone(current).(*homev1.Transaction)
-		if problems := merge(merged, wanted, names); len(problems) > 0 {
-			return problems, nil
-		}
-		if problems := checkExpected(change, current, names); len(problems) > 0 {
+		merged, problems := updated(change, transactionRecord(row).GetTransaction(), wanted)
+		if len(problems) > 0 {
 			return problems, nil
 		}
 		next := transactionRow(id, merged)
-		if problems, err := e.checkTransaction(ctx, &row, &next, names); len(problems) > 0 || err != nil {
+		if problems, err := e.checkTransaction(ctx, &row, &next, change.GetFields().GetPaths()); len(problems) > 0 || err != nil {
 			return problems, err
 		}
 		return nil, e.updateTransaction(ctx, row, next)
@@ -76,39 +69,26 @@ func (e *edit) applyTransaction(ctx context.Context, change *homev1.Change) ([]*
 		if problems := checkExpected(change, transactionRecord(row).GetTransaction(), nil); len(problems) > 0 {
 			return problems, nil
 		}
-		links, err := e.q.ListLinksOf(ctx, id)
-		if err != nil {
-			return nil, err
-		}
-		for _, link := range links {
-			if err := e.deleteReimbursement(ctx, link); err != nil {
-				return nil, err
-			}
-		}
-		if err := e.q.DeleteTransaction(ctx, id); err != nil {
-			return nil, err
-		}
 		e.deleted++
-		return nil, e.remember(typeTransaction, "delete", transactionRecord(row), row, nil)
+		return nil, e.deleteTransaction(ctx, row)
 	}
 	return problem(homev1.Error_CODE_INVALID, "operation"), nil
 }
 
-func checkExpected(change *homev1.Change, current proto.Message, names []string) []*homev1.Error {
-	if change.GetExpected() == nil {
-		return nil
+func (e *edit) deleteTransaction(ctx context.Context, row db.Transaction) error {
+	links, err := e.q.ListLinksOf(ctx, row.ID)
+	if err != nil {
+		return err
 	}
-	var expected proto.Message
-	switch kind := change.GetExpected().GetKind().(type) {
-	case *homev1.Record_Transaction:
-		expected = kind.Transaction
-	case *homev1.Record_Reimbursement:
-		expected = kind.Reimbursement
+	for _, link := range links {
+		if err := e.deleteReimbursement(ctx, link); err != nil {
+			return err
+		}
 	}
-	if expected == nil || expected.ProtoReflect().Descriptor() != current.ProtoReflect().Descriptor() {
-		return problem(homev1.Error_CODE_INVALID, "expected")
+	if err := e.q.DeleteTransaction(ctx, row.ID); err != nil {
+		return err
 	}
-	return changedSince(current, expected, names)
+	return e.remember(typeTransaction, "delete", transactionRecord(row), row, nil)
 }
 
 func (e *edit) updateTransaction(ctx context.Context, before, next db.Transaction) error {
@@ -131,12 +111,22 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 	if problems := checkValues(next); len(problems) > 0 {
 		return problems, nil
 	}
-	currency, err := e.q.GetAccountCurrency(ctx, next.AccountID)
+	account, err := e.q.GetAccount(ctx, next.AccountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return problem(homev1.Error_CODE_NOT_FOUND, "account_id"), nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if account.DisabledOn != nil && (before == nil || before.AccountID != account.ID) {
+		// Undoing a delete or a move puts a transaction back in the account it came from.
+		wasInIt, err := e.q.WasTransactionInAccount(ctx, db.WasTransactionInAccountParams{ID: next.ID, AccountID: account.ID})
+		if err != nil {
+			return nil, err
+		}
+		if wasInIt == 0 {
+			return problem(homev1.Error_CODE_ACCOUNT_DISABLED, "account_id"), nil
+		}
 	}
 	if next.CategoryID != nil {
 		flow, err := e.q.GetCategoryType(ctx, *next.CategoryID)
@@ -169,7 +159,7 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 			if err != nil {
 				return nil, err
 			}
-			if problems := checkLinked(next, links, was != currency, amount, spent); len(problems) > 0 {
+			if problems := checkLinked(next, links, was != account.Currency, amount, spent); len(problems) > 0 {
 				return problems, nil
 			}
 		} else if spent == 0 && !slices.Contains(names, "reimbursable_cents") {
@@ -200,6 +190,11 @@ func checkLinked(next *db.Transaction, links []db.Reimbursement, newCurrency boo
 	return nil
 }
 
+func isDate(text string) bool {
+	date, err := time.Parse(time.DateOnly, text)
+	return err == nil && date.Year() >= 1900
+}
+
 func checkValues(t *db.Transaction) []*homev1.Error {
 	var problems []*homev1.Error
 	add := func(bad bool, code homev1.Error_Code, field string) {
@@ -210,8 +205,7 @@ func checkValues(t *db.Transaction) []*homev1.Error {
 	if t.HappenedOn == "" {
 		add(true, homev1.Error_CODE_REQUIRED, "happened_on")
 	} else {
-		date, err := time.Parse(time.DateOnly, t.HappenedOn)
-		add(err != nil || date.Year() < 1900, homev1.Error_CODE_INVALID, "happened_on")
+		add(!isDate(t.HappenedOn), homev1.Error_CODE_INVALID, "happened_on")
 	}
 	add(t.Type == "", homev1.Error_CODE_REQUIRED, "type")
 	add(t.AccountID == "", homev1.Error_CODE_REQUIRED, "account_id")
