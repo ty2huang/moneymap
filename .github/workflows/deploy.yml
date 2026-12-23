@@ -30,14 +30,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      # First attempts run in the order of the merges, but a re-run could replace a newer version.
-      - if: github.run_attempt > 1
-        run: |
-          newest=$(git ls-remote origin refs/heads/main | cut -f1)
-          if [ "$newest" != "$GITHUB_SHA" ]; then
-            echo "::error::main has moved on since this run. Re-run the newest one instead."
-            exit 1
-          fi
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -50,13 +42,25 @@ jobs:
         working-directory: apps/cloud
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Runs can finish in another order than the merges, and an old one can be started again.
+      - name: Check that main hasn't moved on
+        id: newest
+        run: |
+          git fetch --depth=1 origin main
+          if [ "$(git rev-parse FETCH_HEAD)" = "$GITHUB_SHA" ]; then
+            echo "is-newest=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::notice::Not deployed, because main has moved on. Its newest commit has a run of its own."
+          fi
       # Keeps the Worker's secrets, and fails if one is missing.
-      - run: pnpm exec cf deploy --prebuilt --no-provision
+      - if: steps.newest.outputs.is-newest == 'true'
+        run: pnpm exec cf deploy --prebuilt --no-provision
         working-directory: apps/cloud
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ steps.live.outputs.account }}
-      - run: node scripts/checkLive.ts "$ADDRESS"
+      - if: steps.newest.outputs.is-newest == 'true'
+        run: node scripts/checkLive.ts "$ADDRESS"
         working-directory: apps/cloud
         env:
           ADDRESS: ${{ steps.live.outputs.address }}
