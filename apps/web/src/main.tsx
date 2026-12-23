@@ -10,7 +10,7 @@ if (!root) throw new Error("index.html has no #root");
 
 const queryClient = new QueryClient();
 // Builds only include the one they use.
-const App = import.meta.env.MODE === "local" ? LocalApp : CloudApp;
+const App = import.meta.env.MODE === "home" ? LocalApp : CloudApp;
 
 createRoot(root).render(
   <StrictMode>

@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=MoneyMap Server
+Comment=Pair this computer with your household, and set up backups
+Exec=moneymap-server-desktop
+Icon=io.github.ty2huang.moneymap.server
+Categories=Office;Finance;
+Terminal=false

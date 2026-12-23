@@ -1,5 +1,6 @@
 import { Link, Outlet } from "@tanstack/react-router";
-import { type KeyboardEvent, useState } from "react";
+import { type ComponentType, type KeyboardEvent, useState } from "react";
+import { BackupAlert } from "../backups/BackupAlert";
 import { Icon, type IconName } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
 import { toast } from "../ui/toast";
@@ -10,7 +11,8 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  to?: "/transactions" | "/accounts" | "/categories" | "/household";
+  to?: "/transactions" | "/accounts" | "/categories" | "/household" | "/home-server";
+  Alert?: ComponentType;
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -45,6 +47,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
       { label: "Categories", icon: "tag", to: "/categories" },
       { label: "Household", icon: "users", to: "/household" },
       { label: "Preferences", icon: "sliders" },
+      { label: "Home server", icon: "server", to: "/home-server", Alert: BackupAlert },
     ],
   },
 ];
@@ -74,7 +77,7 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
     if (e.key === "Escape") closeNav();
   };
 
-  const itemOf = ({ label, icon, to }: NavItem) => (
+  const itemOf = ({ label, icon, to, Alert }: NavItem) => (
     <li key={label}>
       {to ? (
         <Link
@@ -92,6 +95,7 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
               <span className="sr-only"> asking to join</span>
             </span>
           )}
+          {Alert && <Alert />}
         </Link>
       ) : (
         <button

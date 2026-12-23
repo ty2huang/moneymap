@@ -3,12 +3,9 @@ package background
 
 import (
 	"context"
-	"errors"
 	"os/signal"
 	"syscall"
 )
-
-var errUnsupported = errors.New("running in the background only works on Windows so far")
 
 // Runner does the server's work until ctx is done.
 type Runner func(ctx context.Context) error

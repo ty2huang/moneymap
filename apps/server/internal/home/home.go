@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
@@ -33,6 +34,7 @@ type Options struct {
 	Version    string
 	// WebOrigin is the address of the web app that may connect, such as "https://example.com".
 	WebOrigin string
+	Backups   *backup.Backups
 }
 
 type Home struct {
@@ -42,13 +44,7 @@ type Home struct {
 	assignment atomic.Pointer[cloudv1.Assignment]
 
 	mu        sync.RWMutex
-	household *household // nil while the server isn't paired
-}
-
-type household struct {
-	id      string
-	records *store.Store
-	hub     *live.Hub
+	household *Household // nil while the server isn't paired
 }
 
 // Open serves the last assignment again, so that the household can use the server while the cloud is down.
@@ -93,8 +89,8 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	wanted := assignment.GetHousehold()
-	if h.household != nil && h.household.id != wanted.GetId() {
-		if err := h.household.close(); err != nil {
+	if h.household != nil && h.household.options.Household.ID != wanted.GetId() {
+		if err := h.household.Close(); err != nil {
 			return err
 		}
 		slog.Info("stopped serving the household")
@@ -110,30 +106,25 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 	}
 	h.assignment.Store(assignment)
 	if h.household != nil {
-		h.household.hub.DropOutdated()
+		h.household.DropOutdated()
 	}
 	return nil
 }
 
-func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*household, error) {
+func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*Household, error) {
 	id, err := uuid.Parse(assigned.GetId())
 	if err != nil || id.String() != assigned.GetId() {
 		// It becomes part of a file name.
 		return nil, fmt.Errorf("the household's id %q isn't a UUID", assigned.GetId())
 	}
-	records, err := store.Open(ctx, filepath.Join(h.options.Dir, "household-"+id.String()+".db"), store.Household{
-		ID: id.String(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone(),
+	return OpenHousehold(ctx, HouseholdOptions{
+		Path: filepath.Join(h.options.Dir, "household-"+id.String()+".db"),
+		Household: store.Household{
+			ID: id.String(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone(),
+		},
+		SignIn: signIn{h, id.String()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups,
+		Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
-	if err != nil {
-		return nil, err
-	}
-	hub := live.NewHub(records, signIn{h, id.String()}, channel.Encrypted(h.options.ChannelKey), h.options.Version, h.options.WebOrigin)
-	return &household{id: id.String(), records: records, hub: hub}, nil
-}
-
-func (h *household) close() error {
-	h.hub.Close()
-	return h.records.Close()
 }
 
 type signIn struct {
@@ -161,22 +152,54 @@ func (s signIn) StillAllows(access live.Access) bool {
 	return true
 }
 
+func (h *Home) current() *Household {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.household
+}
+
 // ServeHTTP is what the internet reaches, so it answers nothing but the apps' live connection.
 func (h *Home) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	h.mu.RLock()
-	household := h.household
-	h.mu.RUnlock()
+	household := h.current()
 	if household == nil || r.Method != http.MethodGet || r.URL.Path != "/ws" {
 		http.NotFound(w, r)
 		return
 	}
-	household.hub.ServeHTTP(w, r)
+	household.ServeHTTP(w, r)
 }
 
-func (h *Home) IsPaired() bool {
-	h.mu.RLock()
-	defer h.mu.RUnlock()
-	return h.household != nil
+func (h *Home) IsPaired() bool { return h.current() != nil }
+
+func (h *Home) Household() (store.Household, bool) {
+	household := h.current()
+	if household == nil {
+		return store.Household{}, false
+	}
+	return household.Household()
+}
+
+func (h *Home) Describe(ctx context.Context) (store.Description, error) {
+	household := h.current()
+	if household == nil {
+		return store.Description{}, errClosed
+	}
+	return household.Describe(ctx)
+}
+
+func (h *Home) Snapshot(ctx context.Context, path string) error {
+	household := h.current()
+	if household == nil {
+		return errClosed
+	}
+	return household.Snapshot(ctx, path)
+}
+
+func (h *Home) Replace(ctx context.Context, path string, keep func() error) error {
+	household := h.current()
+	if household == nil {
+		return errClosed
+	}
+	return household.Replace(ctx, path, keep)
 }
 
 // Route is the tunnel to run now.
@@ -198,7 +221,7 @@ func (h *Home) Close() error {
 	if h.household == nil {
 		return nil
 	}
-	err := h.household.close()
+	err := h.household.Close()
 	h.household = nil
 	return err
 }

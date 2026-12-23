@@ -355,7 +355,8 @@ test("another home server’s key only counts once the app connects to it", asyn
 
   vi.spyOn(FakeSocket.prototype, "send").mockReturnValue(undefined);
   for (const socket of [...server.sockets]) socket.drop();
-  await vi.waitFor(() => expect(client.serverKey).toBe(another));
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(client.serverKey).toBe(another);
 });
 
 test("a late answer to an earlier attempt doesn’t close the connection", async () => {

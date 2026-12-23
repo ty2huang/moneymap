@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
@@ -196,6 +197,12 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 		if balances, err = s.hub.store.Balances(ctx, m); err == nil {
 			s.send(id, &homev1.ServerMessage{Message: &homev1.ServerMessage_Balances{Balances: balances}})
 		}
+	case *homev1.ClientMessage_GetServerStatus:
+		err = s.sendServerStatus(ctx, m, id)
+	case *homev1.ClientMessage_SetBackupSchedule:
+		if err = s.hub.setBackupSchedule(ctx, m, request.SetBackupSchedule.GetSchedule()); err == nil {
+			err = s.sendServerStatus(ctx, m, id)
+		}
 	case *homev1.ClientMessage_RenewToken:
 		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
 		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID {
@@ -216,10 +223,12 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 
 	switch {
 	case err == nil || ctx.Err() != nil:
-	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold):
+	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold), errors.Is(err, errOwnersOnly):
 		s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "")
 	case errors.Is(err, store.ErrBadCommit):
 		s.sendError(id, homev1.Error_CODE_INVALID, "commit")
+	case errors.Is(err, backup.ErrBadSchedule):
+		s.sendError(id, homev1.Error_CODE_INVALID, "schedule")
 	default:
 		slog.Error("answering an app", "error", err)
 		s.sendError(id, homev1.Error_CODE_INTERNAL, "")

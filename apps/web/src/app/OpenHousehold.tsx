@@ -7,6 +7,7 @@ import {
 } from "@tanstack/react-router";
 import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { AccountsPage } from "../accounts/AccountsPage";
+import { HomeServerPage } from "../backups/HomeServerPage";
 import { CategoriesPage } from "../categories/CategoriesPage";
 import { type GetAccess, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
@@ -66,8 +67,13 @@ const household = createRoute({
     return use(FrameContext).householdPage?.content ?? <Navigate to="/transactions" />;
   },
 });
+const homeServer = createRoute({
+  getParentRoute: () => root,
+  path: "/home-server",
+  component: HomeServerPage,
+});
 const router = createRouter({
-  routeTree: root.addChildren([transactions, accounts, categories, household]),
+  routeTree: root.addChildren([transactions, accounts, categories, household, homeServer]),
 });
 
 declare module "@tanstack/react-router" {

@@ -1,0 +1,179 @@
+syntax = "proto3";
+
+// How the command line and the desktop app control the MoneyMap Server on the same computer. Served with Connect over a
+// named pipe on Windows and a Unix socket on Linux, so that websites and other computers can't reach it. The operating
+// system says who is calling: an administrator of the computer on Windows, and the person the server runs as on Linux.
+//
+// Errors that a person can do something about carry a Problem as a detail.
+package moneymap.control.v1;
+
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1;controlv1";
+
+service ControlService {
+  // While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
+  // call it every few seconds while the code is on the screen.
+  rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
+
+  // Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
+  // stay there.
+  rpc SetBackupFolder(SetBackupFolderRequest) returns (SetBackupFolderResponse);
+  rpc SetBackupSchedule(SetBackupScheduleRequest) returns (SetBackupScheduleResponse);
+  // Answers once the backup is written and checked.
+  rpc BackUpNow(BackUpNowRequest) returns (BackUpNowResponse);
+
+  rpc GetRecoveryKey(GetRecoveryKeyRequest) returns (GetRecoveryKeyResponse);
+  // Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.
+  rpc ConfirmRecoveryKey(ConfirmRecoveryKeyRequest) returns (ConfirmRecoveryKeyResponse);
+
+  rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse);
+  // Opens and checks a backup without changing anything.
+  rpc InspectBackup(InspectBackupRequest) returns (InspectBackupResponse);
+  // Replaces the household's records with the ones in a backup. The server first backs up the records it has.
+  rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
+}
+
+message Problem {
+  Kind kind = 1;
+
+  enum Kind {
+    KIND_UNSPECIFIED = 0;
+    // The household's records are what gets backed up, so there have to be some.
+    KIND_NOT_PAIRED = 1;
+
+    // The folder isn't there, such as when a USB drive is unplugged.
+    KIND_FOLDER_MISSING = 10;
+    // The server's account isn't allowed to write to the folder.
+    KIND_FOLDER_NOT_ALLOWED = 11;
+    // The folder is there without the note that the server leaves in it. That happens when a drive isn't connected and its
+    // empty folder is. Choosing the folder again puts the note back.
+    KIND_FOLDER_UNRECOGNISED = 12;
+    KIND_DISK_FULL = 13;
+
+    KIND_BACKUP_MISSING = 20;
+    KIND_BACKUP_NOT_ALLOWED = 21;
+    // The file isn't a MoneyMap backup, or part of it is missing or changed.
+    KIND_BACKUP_DAMAGED = 22;
+    // The backup was made with another recovery key. Ask for that one.
+    KIND_WRONG_KEY = 23;
+    // What was typed isn't a recovery key at all.
+    KIND_BAD_KEY = 24;
+    // The backup has the records of a household other than the one this server is paired with.
+    KIND_OTHER_HOUSEHOLD = 25;
+    // The backup was made by a newer MoneyMap Server. Update this one first.
+    KIND_NEWER_VERSION = 26;
+  }
+}
+
+message GetStatusRequest {}
+message GetStatusResponse {
+  string version = 1;
+  string computer_name = 2;
+  // The address where people open MoneyMap, such as "https://example.com". Empty in local mode.
+  string web_origin = 3;
+  // Whether the server has a connection to MoneyMap's cloud.
+  bool connected = 4;
+  bool paired = 5;
+  // Six letters and numbers. Empty if the server is paired, or has no code yet.
+  string pairing_code = 6;
+  BackupStatus backup = 7;
+  // Such as "7KQF-29XN-…". Apps show it too, so that people can check that they're connected to this computer. Empty in
+  // local mode.
+  string security_code = 8;
+}
+
+message BackupStatus {
+  // Always an absolute path.
+  string folder = 1;
+  // Whether that's the folder the server uses until someone chooses one, which is beside the records.
+  bool is_standard_folder = 2;
+  // The backups are on the same drive as the records, so they would be lost together.
+  bool on_same_drive = 3;
+  BackupSchedule schedule = 4;
+  // The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
+  string time_zone = 5;
+  // The last backup to this folder that worked. Missing if there's none.
+  google.protobuf.Timestamp last_backup_at = 6;
+  // Missing until the server is paired.
+  google.protobuf.Timestamp next_backup_at = 7;
+  // A backup or restore is running.
+  bool busy = 8;
+  // Why the latest try failed. Missing if it worked.
+  Problem problem = 9;
+  bool recovery_key_confirmed = 10;
+}
+
+// In the household's time zone.
+message BackupSchedule {
+  bool weekly = 1;
+  // Weekly only. Sunday is 0.
+  uint32 weekday = 2;
+  // 0 to 23.
+  uint32 hour = 3;
+}
+
+message SetBackupFolderRequest {
+  // An absolute path to an existing folder, or empty for the standard folder.
+  string folder = 1;
+}
+message SetBackupFolderResponse {
+  BackupStatus backup = 1;
+}
+
+message SetBackupScheduleRequest {
+  BackupSchedule schedule = 1;
+}
+message SetBackupScheduleResponse {
+  BackupStatus backup = 1;
+}
+
+message BackUpNowRequest {}
+message BackUpNowResponse {
+  BackupStatus backup = 1;
+}
+
+message GetRecoveryKeyRequest {}
+message GetRecoveryKeyResponse {
+  // Opens every backup. Starts with "AGE-SECRET-KEY-", and also works with the age command line tool.
+  string recovery_key = 1;
+}
+
+message ConfirmRecoveryKeyRequest {}
+message ConfirmRecoveryKeyResponse {
+  BackupStatus backup = 1;
+}
+
+message ListBackupsRequest {}
+message ListBackupsResponse {
+  // This household's, newest first, from both the chosen folder and the standard one.
+  repeated Backup backups = 1;
+}
+message Backup {
+  string path = 1;
+  google.protobuf.Timestamp made_at = 2;
+  uint64 size_bytes = 3;
+}
+
+message InspectBackupRequest {
+  // An absolute path.
+  string path = 1;
+  // Only needed for a backup from another computer. The server tries its own keys first.
+  string recovery_key = 2;
+}
+message InspectBackupResponse {
+  // Missing if nothing was ever changed.
+  google.protobuf.Timestamp last_change_at = 1;
+  uint64 accounts = 2;
+  uint64 transactions = 3;
+}
+
+message RestoreBackupRequest {
+  // These are the same as in InspectBackupRequest. If the recovery key was needed, the server makes its own backups with
+  // it from then on, so that there's one key to keep.
+  string path = 1;
+  string recovery_key = 2;
+}
+message RestoreBackupResponse {
+  BackupStatus backup = 1;
+}
