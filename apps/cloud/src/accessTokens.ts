@@ -24,16 +24,37 @@ interface Access {
   roleAt: number;
 }
 
+const sign = async (env: Env, token: SignJWT) =>
+  token.setProtectedHeader({ alg: "EdDSA" }).sign(await importJWK(readKeys(env)[0], "EdDSA"));
+
+interface Move {
+  id: string;
+  householdId: string;
+  // The servers' ids.
+  from: string;
+  to: string;
+}
+
+// Lets a new server copy a household's records from the old one.
+export async function signMoveToken(env: Env, move: Move) {
+  const { id, householdId, from, to } = move;
+  const now = Math.floor(Date.now() / 1000);
+  const claims = new SignJWT({ hid: householdId, mid: id, use: "move" })
+    .setSubject(to)
+    .setAudience(from)
+    .setIssuedAt(now)
+    .setExpirationTime(now + LASTS_SECONDS);
+  return sign(env, claims);
+}
+
 export async function signAccessToken(env: Env, access: Access) {
   const { userId, householdId, serverId, role, roleAt } = access;
   const issuedAt = Math.floor(roleAt / 1000);
   const expiresAt = issuedAt + LASTS_SECONDS;
-  const token = await new SignJWT({ hid: householdId, role, role_at: roleAt })
-    .setProtectedHeader({ alg: "EdDSA" })
+  const claims = new SignJWT({ hid: householdId, role, role_at: roleAt })
     .setSubject(userId)
     .setAudience(serverId)
     .setIssuedAt(issuedAt)
-    .setExpirationTime(expiresAt)
-    .sign(await importJWK(readKeys(env)[0], "EdDSA"));
-  return { token, expiresAt: new Date(expiresAt * 1000) };
+    .setExpirationTime(expiresAt);
+  return { token: await sign(env, claims), expiresAt: new Date(expiresAt * 1000) };
 }

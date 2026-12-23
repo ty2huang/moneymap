@@ -10,6 +10,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
@@ -23,23 +24,52 @@ type accessClaims struct {
 	RoleAt      int64  `json:"role_at"`
 }
 
-// CheckAccess reads an access token that the cloud signed with one of keys, for this server and household.
-func CheckAccess(token string, keys [][]byte, serverID, householdID string) (live.Access, error) {
+func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) error {
 	var set jwt.VerificationKeySet
 	for _, key := range keys {
 		if len(key) == ed25519.PublicKeySize {
 			set.Keys = append(set.Keys, ed25519.PublicKey(key))
 		}
 	}
-	var claims accessClaims
-	_, err := jwt.ParseWithClaims(token, &claims, func(*jwt.Token) (any, error) { return set, nil },
+	_, err := jwt.ParseWithClaims(token, claims, func(*jwt.Token) (any, error) { return set, nil },
 		jwt.WithValidMethods([]string{jwt.SigningMethodEdDSA.Alg()}),
 		jwt.WithAudience(serverID),
 		jwt.WithExpirationRequired(),
 		jwt.WithIssuedAt(),
 		jwt.WithLeeway(leeway),
 	)
-	if err != nil {
+	return err
+}
+
+type moveClaims struct {
+	jwt.RegisteredClaims
+	HouseholdID string `json:"hid"`
+	MoveID      string `json:"mid"`
+	Use         string `json:"use"`
+}
+
+// CheckMove checks that the cloud lets another server copy the household's records for the move that's on now, and that
+// it's the one asking.
+// binding is the connection's channel.Conn.Binding.
+func CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte, assignment *cloudv1.Assignment, serverID string) error {
+	var claims moveClaims
+	if err := parse(request.GetToken(), &claims, assignment.GetTokenKeys(), serverID); err != nil {
+		return err
+	}
+	moveID := assignment.GetMovingOut().GetMoveId()
+	if claims.Use != "move" || claims.HouseholdID != assignment.GetHousehold().GetId() || moveID == "" || claims.MoveID != moveID {
+		return errors.New("token that isn't for this move")
+	}
+	if !isMoveSigned(claims.Subject, binding, request.GetSignature()) {
+		return errors.New("a token for moving that was given to another server")
+	}
+	return nil
+}
+
+// CheckAccess reads an access token that the cloud signed with one of keys, for this server and household.
+func CheckAccess(token string, keys [][]byte, serverID, householdID string) (live.Access, error) {
+	var claims accessClaims
+	if err := parse(token, &claims, keys, serverID); err != nil {
 		return live.Access{}, err
 	}
 	if claims.RoleAt == 0 {

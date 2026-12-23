@@ -1,0 +1,262 @@
+import { exports } from "cloudflare:workers";
+import { Code } from "@connectrpc/connect";
+import { MoveProgress, MoveState, ServerState } from "@moneymap/contract/cloud";
+import { importJWK, jwtVerify } from "jose";
+import { expect, test, vi } from "vitest";
+import { HomeServer } from "../src/homeServer";
+import {
+  admitted,
+  codeOf,
+  connectedComputer,
+  type HomeComputer,
+  newHousehold,
+  pairedHousehold,
+  person,
+} from "./helpers";
+
+async function moving() {
+  const jordan = await person("Jordan Lee");
+  const { householdId, computer: oldPc } = await pairedHousehold(jordan);
+  const newPc = await connectedComputer();
+  const move = async (options = {}) => {
+    const pairingCode = await newPc.pairingCode();
+    const request = { householdId, pairingCode, serverLabel: "Attic PC", ...options };
+    return (await jordan.households.moveServer(request)).household;
+  };
+  const household = async () =>
+    (await jordan.households.getHousehold({ householdId })).household ?? null;
+  return { jordan, householdId, oldPc, newPc, move, household };
+}
+
+test("a household moves once the new computer has its records", async () => {
+  const { jordan, householdId, oldPc, newPc, move, household } = await moving();
+  oldPc.send({ case: "address", value: { url: "https://old.example" } });
+  expect(await move()).toMatchObject({
+    server: { id: oldPc.id },
+    move: { serverLabel: "Attic PC", state: MoveState.COPYING },
+  });
+  const leaving = await oldPc.next("assignment");
+  expect(leaving.household?.id).toBe(householdId);
+  const { movingIn, household: served, tokenKeys, moveId } = await newPc.next("assignment");
+  expect(leaving.movingOut?.moveId).toBe(moveId);
+  expect(movingIn).toMatchObject({ id: householdId, currency: "CAD" });
+  expect(served).toBeUndefined();
+  expect((await exports.HomeServer.getByName(newPc.id).info()).isPaired).toBe(true);
+
+  newPc.send({ case: "moveSourceRequest", value: {} });
+  const { url, channelKey, token, moveId: sourceOf } = await newPc.next("moveSource");
+  expect(sourceOf).toBe(moveId);
+  expect({ url, channelKey }).toEqual({ url: "https://old.example", channelKey: oldPc.channelKey });
+  const x = tokenKeys[0]?.toBase64({ alphabet: "base64url", omitPadding: true }) ?? "";
+  const key = await importJWK({ kty: "OKP", crv: "Ed25519", x }, "EdDSA");
+  const { payload } = await jwtVerify(token, key, { audience: oldPc.id });
+  expect(payload).toMatchObject({ sub: newPc.id, hid: householdId, mid: moveId, use: "move" });
+  expect(payload.role).toBeUndefined();
+
+  const report = (progress: MoveProgress) =>
+    newPc.send({ case: "moveReport", value: { moveId, progress } });
+  report(MoveProgress.RECORDS_TOO_NEW);
+  await expect
+    .poll(async () => (await household())?.move?.state)
+    .toBe(MoveState.NEW_SERVER_TOO_OLD);
+  report(MoveProgress.READY);
+  report(MoveProgress.READY);
+  const finished = await newPc.next("assignment");
+  expect(finished).toMatchObject({ household: { id: householdId }, moveId });
+  expect(finished.movingIn).toBeUndefined();
+  const released = await oldPc.next("assignment");
+  expect(released.movingOut).toBeUndefined();
+  expect(released.moveId).toBe("");
+  expect(released.household).toBeUndefined();
+  expect(await household()).toMatchObject({ server: { id: newPc.id, label: "Attic PC" } });
+  expect((await household())?.move).toBeUndefined();
+  const access = await jordan.accessTokens.createAccessToken({ householdId });
+  expect(access.channelKey).toEqual(newPc.channelKey);
+  await jordan.households.createHousehold(newHousehold(await oldPc.pairingCode()));
+});
+
+test("a cancelled move leaves everything as it was", async () => {
+  const { jordan, householdId, oldPc, newPc, move, household } = await moving();
+  await jordan.households.cancelServerMove({ householdId });
+  await move();
+  const pairingCode = await (await connectedComputer()).pairingCode();
+  const another = { householdId, pairingCode, serverLabel: "Den PC" };
+  expect(await codeOf(jordan.households.moveServer(another))).toBe("FailedPrecondition");
+  await jordan.households.cancelServerMove({ householdId });
+  await oldPc.next("assignment");
+  const { household: kept, movingOut } = await oldPc.next("assignment");
+  expect(kept?.id).toBe(householdId);
+  expect(movingOut).toBeUndefined();
+  const { moveId } = await newPc.next("assignment");
+  expect((await newPc.next("assignment")).movingIn).toBeUndefined();
+  const late = { case: "moveReport", value: { moveId, progress: MoveProgress.READY } } as const;
+  newPc.send(late);
+  await move();
+  expect((await newPc.next("assignment")).moveId).not.toBe(moveId);
+  newPc.send(late);
+  newPc.send({ case: "moveSourceRequest", value: {} });
+  await newPc.next("moveSource");
+  expect((await household())?.move?.state).toBe(MoveState.COPYING);
+  await jordan.households.cancelServerMove({ householdId });
+  expect(await household()).toMatchObject({ server: { id: oldPc.id } });
+  expect((await household())?.move).toBeUndefined();
+});
+
+test("a lost computer can be replaced without its records", async () => {
+  const { householdId, oldPc, newPc, move, household } = await moving();
+  oldPc.disconnect();
+  await expect.poll(async () => (await household())?.server?.state).toBe(ServerState.OFFLINE);
+  expect(await codeOf(move())).toBe("FailedPrecondition");
+  await move({ withoutRecords: true });
+  expect((await newPc.next("assignment")).movingIn).toMatchObject({ id: householdId });
+  expect((await newPc.next("assignment")).household).toMatchObject({ id: householdId });
+  await oldPc.connect();
+  expect((await oldPc.next("assignment")).household).toBeUndefined();
+});
+
+test("only owners can move a household, and deleting it ends the move", async () => {
+  const { jordan, householdId, oldPc, newPc, move } = await moving();
+  const sam = await person("Sam Lee");
+  expect(await codeOf(sam.households.cancelServerMove({ householdId }))).toBe("NotFound");
+  await move();
+  await jordan.households.deleteHousehold({ householdId, confirmName: "The Lee Household" });
+  await newPc.next("assignment");
+  expect((await newPc.next("assignment")).movingIn).toBeUndefined();
+  for (const isPaired of [oldPc, newPc].map(async ({ id }) => {
+    return (await exports.HomeServer.getByName(id).info()).isPaired;
+  })) {
+    expect(await isPaired).toBe(false);
+  }
+});
+
+test("a household deleted just as its move finishes stays deleted", async () => {
+  const { jordan, householdId, oldPc, newPc, move } = await moving();
+  const deleted = Promise.withResolvers<void>();
+  const { release } = HomeServer.prototype;
+  const releasing = vi
+    .spyOn(HomeServer.prototype, "release")
+    .mockImplementationOnce(async function (this: HomeServer, ...args) {
+      await jordan.households.deleteHousehold({ householdId, confirmName: "The Lee Household" });
+      deleted.resolve();
+      await release.apply(this, args);
+    });
+  await move({ withoutRecords: true });
+  await newPc.next("assignment");
+  const { household, movingIn } = await newPc.next("assignment");
+  expect(household).toBeUndefined();
+  expect(movingIn).toBeUndefined();
+  await deleted.promise;
+  await expect
+    .poll(async () => (await exports.HomeServer.getByName(oldPc.id).info()).isPaired)
+    .toBe(false);
+  expect((await exports.HomeServer.getByName(newPc.id).info()).isPaired).toBe(false);
+  releasing.mockRestore();
+});
+
+test("deleting a household whose move got stuck at the end frees both computers", async () => {
+  const { jordan, householdId, oldPc, newPc, move, household } = await moving();
+  const releasing = vi
+    .spyOn(HomeServer.prototype, "release")
+    .mockRejectedValueOnce(new Error("the old server's object is gone for a moment"));
+  await move({ withoutRecords: true });
+  await expect.poll(() => releasing.mock.calls.length).toBe(1);
+  expect(await household()).toMatchObject({
+    server: { id: newPc.id },
+    move: { serverLabel: "Attic PC", state: MoveState.FINISHING },
+  });
+  await expect(jordan.households.cancelServerMove({ householdId })).rejects.toMatchObject({
+    code: Code.FailedPrecondition,
+  });
+  await jordan.households.deleteHousehold({ householdId, confirmName: "The Lee Household" });
+  for (const computer of [oldPc, newPc]) {
+    await computer.next("assignment");
+    expect((await computer.next("assignment")).household).toBeUndefined();
+    await jordan.households.createHousehold(newHousehold(await computer.pairingCode()));
+  }
+  releasing.mockRestore();
+});
+
+test("a household can't move to a computer that another one was just created on", async () => {
+  const { jordan, newPc, move, household } = await moving();
+  const confirming = vi
+    .spyOn(HomeServer.prototype, "confirm")
+    .mockRejectedValueOnce(new Error("the connection was lost"));
+  const create = async () =>
+    codeOf(jordan.households.createHousehold(newHousehold(await newPc.pairingCode())));
+  expect(await create()).toBe("Internal");
+  confirming.mockRestore();
+  expect(await create()).toBe("NotFound");
+  expect(await codeOf(move())).toBe("NotFound");
+  expect((await household())?.move).toBeUndefined();
+});
+
+test("computers that are too old to copy records are refused, and keep their code", async () => {
+  const { jordan, householdId, oldPc, newPc, household } = await moving();
+  const reconnect = async (computer: HomeComputer, canMove: boolean) => {
+    await computer.connect({ canMove });
+    await computer.next("assignment");
+  };
+  await reconnect(newPc, false);
+  const pairingCode = await newPc.pairingCode();
+  const request = { householdId, pairingCode, serverLabel: "Attic PC" };
+  expect(await codeOf(jordan.households.moveServer(request))).toBe("Unimplemented");
+  await reconnect(newPc, true);
+  await reconnect(oldPc, false);
+  expect(await codeOf(jordan.households.moveServer(request))).toBe("FailedPrecondition");
+  expect((await household())?.move).toBeUndefined();
+  await reconnect(oldPc, true);
+  await jordan.households.moveServer(request);
+});
+
+test("a move that can't start on the new computer leaves the old one as it was", async () => {
+  const { move, household, oldPc } = await moving();
+  const starting = vi
+    .spyOn(HomeServer.prototype, "startMovingIn")
+    .mockRejectedValueOnce(new Error("the connection was lost"));
+  expect(await codeOf(move())).toBe("Internal");
+  starting.mockRestore();
+  expect((await household())?.move).toBeUndefined();
+  await oldPc.next("assignment");
+  expect((await oldPc.next("assignment")).movingOut).toBeUndefined();
+});
+
+test("a replacement isn't undone by the new computer still asking for the records", async () => {
+  const { householdId, newPc, move, household } = await moving();
+  let isReleased = false;
+  const { release } = HomeServer.prototype;
+  const releasing = vi
+    .spyOn(HomeServer.prototype, "release")
+    .mockImplementationOnce(async function (this: HomeServer, ...args) {
+      await release.apply(this, args);
+      isReleased = true;
+      // Leaves time for the question below.
+      await new Promise((resolve) => setTimeout(resolve, 300));
+    });
+  await move({ withoutRecords: true });
+  await newPc.next("assignment");
+  await expect.poll(() => isReleased).toBe(true);
+  newPc.send({ case: "moveSourceRequest", value: {} });
+  expect((await newPc.next("assignment")).household).toMatchObject({ id: householdId });
+  expect(await household()).toMatchObject({ server: { id: newPc.id } });
+  releasing.mockRestore();
+});
+
+test("moving back doesn't let in people who were removed meanwhile", async () => {
+  const { jordan, householdId, oldPc, newPc, move } = await moving();
+  const { member: sam } = await admitted(jordan, householdId, "Sam Lee");
+  const served = async (computer: HomeComputer, isServed = true) => {
+    let assignment = await computer.next("assignment");
+    while (!!assignment.household !== isServed) assignment = await computer.next("assignment");
+    return assignment;
+  };
+  await move({ withoutRecords: true });
+  await served(newPc);
+  await served(oldPc, false);
+  await jordan.households.removeMember({ householdId, userId: sam.id });
+
+  const pairingCode = await oldPc.pairingCode();
+  const back = { householdId, pairingCode, serverLabel: "Den PC", withoutRecords: true };
+  await jordan.households.moveServer(back);
+  const { memberChanges } = await served(oldPc);
+  expect(memberChanges.map(({ userId }) => userId)).toContain(sam.id);
+});

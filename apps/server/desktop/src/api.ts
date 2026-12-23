@@ -14,6 +14,8 @@ export const problemOf = (error: unknown): Problem_Kind =>
 const PROBLEMS: Record<Problem_Kind, string> = {
   [Problem_Kind.UNSPECIFIED]: "",
   [Problem_Kind.NOT_PAIRED]: "Pair this computer first.",
+  [Problem_Kind.MOVING_OUT]:
+    "Your household is moving to another computer. Restore the backup there once that’s done.",
   [Problem_Kind.FOLDER_MISSING]:
     "The backup folder isn’t there. If it’s on a USB or network drive, connect that.",
   [Problem_Kind.FOLDER_NOT_ALLOWED]: "MoneyMap Server isn’t allowed to write to that folder.",

@@ -290,6 +290,39 @@ func TestTheAddressIsReportedOnEachConnection(t *testing.T) {
 	}
 }
 
+func TestMoveSource(t *testing.T) {
+	cloud := startCloud(t)
+	assigned := make(chan struct{}, 10)
+	link, _ := startLink(t, cloud, func(*cloudv1.Assignment) error { assigned <- struct{}{}; return nil })
+	conn := next(t, cloud.conns)
+	if !conn.proof.GetCanMove() {
+		t.Error("the cloud wasn't told that this server can move households")
+	}
+	answer := func(moveID string) {
+		conn.send(&cloudv1.ToServer{Message: &cloudv1.ToServer_MoveSource{MoveSource: &cloudv1.MoveSource{MoveId: moveID}}})
+	}
+	// The assignment after them is there to know when they have been read.
+	answer("earlier")
+	answer("early")
+	conn.assign(&cloudv1.Assignment{})
+	next(t, assigned)
+	next(t, conn.inbox) // the address
+	if source, err := link.MoveSource(t.Context(), "early"); err != nil || source.GetMoveId() != "early" {
+		t.Errorf("got %v, %v", source, err)
+	}
+	next(t, conn.inbox)
+
+	go func() {
+		<-conn.inbox
+		answer("earlier")
+		answer("current")
+	}()
+	if source, err := link.MoveSource(t.Context(), "current"); err != nil || source.GetMoveId() != "current" {
+		t.Errorf("got %v, %v", source, err)
+	}
+	_ = conn.conn.CloseNow()
+}
+
 func TestPairingCode(t *testing.T) {
 	cloud := startCloud(t)
 	assigned := make(chan struct{}, 10)

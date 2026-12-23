@@ -16,6 +16,8 @@
 //   then, in any order:
 //   server -> AddressReport
 //   server -> PairingCodeRequest   cloud -> PairingCode
+//   server -> MoveSourceRequest    cloud -> MoveSource
+//   server -> MoveReport
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -38,6 +40,65 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type MoveProgress int32
+
+const (
+	MoveProgress_MOVE_PROGRESS_UNSPECIFIED        MoveProgress = 0
+	MoveProgress_MOVE_PROGRESS_COPYING            MoveProgress = 1
+	MoveProgress_MOVE_PROGRESS_READY              MoveProgress = 2
+	MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE MoveProgress = 3
+	// The records are from a newer version of MoneyMap Server than this one.
+	MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW MoveProgress = 4
+	MoveProgress_MOVE_PROGRESS_FAILED          MoveProgress = 5
+)
+
+// Enum value maps for MoveProgress.
+var (
+	MoveProgress_name = map[int32]string{
+		0: "MOVE_PROGRESS_UNSPECIFIED",
+		1: "MOVE_PROGRESS_COPYING",
+		2: "MOVE_PROGRESS_READY",
+		3: "MOVE_PROGRESS_SOURCE_UNREACHABLE",
+		4: "MOVE_PROGRESS_RECORDS_TOO_NEW",
+		5: "MOVE_PROGRESS_FAILED",
+	}
+	MoveProgress_value = map[string]int32{
+		"MOVE_PROGRESS_UNSPECIFIED":        0,
+		"MOVE_PROGRESS_COPYING":            1,
+		"MOVE_PROGRESS_READY":              2,
+		"MOVE_PROGRESS_SOURCE_UNREACHABLE": 3,
+		"MOVE_PROGRESS_RECORDS_TOO_NEW":    4,
+		"MOVE_PROGRESS_FAILED":             5,
+	}
+)
+
+func (x MoveProgress) Enum() *MoveProgress {
+	p := new(MoveProgress)
+	*p = x
+	return p
+}
+
+func (x MoveProgress) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MoveProgress) Descriptor() protoreflect.EnumDescriptor {
+	return file_moneymap_cloud_v1_home_server_proto_enumTypes[0].Descriptor()
+}
+
+func (MoveProgress) Type() protoreflect.EnumType {
+	return &file_moneymap_cloud_v1_home_server_proto_enumTypes[0]
+}
+
+func (x MoveProgress) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MoveProgress.Descriptor instead.
+func (MoveProgress) EnumDescriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{0}
+}
+
 type FromServer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Message:
@@ -45,6 +106,8 @@ type FromServer struct {
 	//	*FromServer_Proof
 	//	*FromServer_Address
 	//	*FromServer_PairingCodeRequest
+	//	*FromServer_MoveSourceRequest
+	//	*FromServer_MoveReport
 	Message       isFromServer_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -114,6 +177,24 @@ func (x *FromServer) GetPairingCodeRequest() *PairingCodeRequest {
 	return nil
 }
 
+func (x *FromServer) GetMoveSourceRequest() *MoveSourceRequest {
+	if x != nil {
+		if x, ok := x.Message.(*FromServer_MoveSourceRequest); ok {
+			return x.MoveSourceRequest
+		}
+	}
+	return nil
+}
+
+func (x *FromServer) GetMoveReport() *MoveReport {
+	if x != nil {
+		if x, ok := x.Message.(*FromServer_MoveReport); ok {
+			return x.MoveReport
+		}
+	}
+	return nil
+}
+
 type isFromServer_Message interface {
 	isFromServer_Message()
 }
@@ -130,11 +211,23 @@ type FromServer_PairingCodeRequest struct {
 	PairingCodeRequest *PairingCodeRequest `protobuf:"bytes,3,opt,name=pairing_code_request,json=pairingCodeRequest,proto3,oneof"`
 }
 
+type FromServer_MoveSourceRequest struct {
+	MoveSourceRequest *MoveSourceRequest `protobuf:"bytes,4,opt,name=move_source_request,json=moveSourceRequest,proto3,oneof"`
+}
+
+type FromServer_MoveReport struct {
+	MoveReport *MoveReport `protobuf:"bytes,5,opt,name=move_report,json=moveReport,proto3,oneof"`
+}
+
 func (*FromServer_Proof) isFromServer_Message() {}
 
 func (*FromServer_Address) isFromServer_Message() {}
 
 func (*FromServer_PairingCodeRequest) isFromServer_Message() {}
+
+func (*FromServer_MoveSourceRequest) isFromServer_Message() {}
+
+func (*FromServer_MoveReport) isFromServer_Message() {}
 
 type ToServer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -143,6 +236,7 @@ type ToServer struct {
 	//	*ToServer_Challenge
 	//	*ToServer_Assignment
 	//	*ToServer_PairingCode
+	//	*ToServer_MoveSource
 	Message       isToServer_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -212,6 +306,15 @@ func (x *ToServer) GetPairingCode() *PairingCode {
 	return nil
 }
 
+func (x *ToServer) GetMoveSource() *MoveSource {
+	if x != nil {
+		if x, ok := x.Message.(*ToServer_MoveSource); ok {
+			return x.MoveSource
+		}
+	}
+	return nil
+}
+
 type isToServer_Message interface {
 	isToServer_Message()
 }
@@ -228,11 +331,17 @@ type ToServer_PairingCode struct {
 	PairingCode *PairingCode `protobuf:"bytes,3,opt,name=pairing_code,json=pairingCode,proto3,oneof"`
 }
 
+type ToServer_MoveSource struct {
+	MoveSource *MoveSource `protobuf:"bytes,4,opt,name=move_source,json=moveSource,proto3,oneof"`
+}
+
 func (*ToServer_Challenge) isToServer_Message() {}
 
 func (*ToServer_Assignment) isToServer_Message() {}
 
 func (*ToServer_PairingCode) isToServer_Message() {}
+
+func (*ToServer_MoveSource) isToServer_Message() {}
 
 type Challenge struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -286,7 +395,9 @@ type Proof struct {
 	ComputerName string `protobuf:"bytes,2,opt,name=computer_name,json=computerName,proto3" json:"computer_name,omitempty"`
 	Version      string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
 	// The X25519 public key that apps encrypt to. Its private key never leaves the server.
-	ChannelKey    []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
+	ChannelKey []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
+	// Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
+	CanMove       bool `protobuf:"varint,5,opt,name=can_move,json=canMove,proto3" json:"can_move,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -349,6 +460,13 @@ func (x *Proof) GetChannelKey() []byte {
 	return nil
 }
 
+func (x *Proof) GetCanMove() bool {
+	if x != nil {
+		return x.CanMove
+	}
+	return false
+}
+
 type Assignment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Any of these Ed25519 public keys can have signed an access token.
@@ -360,6 +478,15 @@ type Assignment struct {
 	// People whose role changed or who were removed in the last few minutes. Refuse their older tokens, and disconnect
 	// apps that used one.
 	MemberChanges []*MemberChange `protobuf:"bytes,4,rep,name=member_changes,json=memberChanges,proto3" json:"member_changes,omitempty"`
+	// The household is moving to another computer. Before anything else, stop apps from changing its records, and answer
+	// them with Refused.REASON_BUSY. Then let the new computer download the records. Serve apps again if this goes away.
+	MovingOut *MovingOut `protobuf:"bytes,5,opt,name=moving_out,json=movingOut,proto3" json:"moving_out,omitempty"`
+	// A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
+	// send a MoveReport, and only use them once household is this one. Delete the copy if this goes away without that.
+	MovingIn *AssignedHousehold `protobuf:"bytes,6,opt,name=moving_in,json=movingIn,proto3" json:"moving_in,omitempty"`
+	// A UUID for the move that moving_in is about, or that brought household here. Empty if there was none. Only use
+	// records that were copied for this move.
+	MoveId        string `protobuf:"bytes,7,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -422,6 +549,72 @@ func (x *Assignment) GetMemberChanges() []*MemberChange {
 	return nil
 }
 
+func (x *Assignment) GetMovingOut() *MovingOut {
+	if x != nil {
+		return x.MovingOut
+	}
+	return nil
+}
+
+func (x *Assignment) GetMovingIn() *AssignedHousehold {
+	if x != nil {
+		return x.MovingIn
+	}
+	return nil
+}
+
+func (x *Assignment) GetMoveId() string {
+	if x != nil {
+		return x.MoveId
+	}
+	return ""
+}
+
+type MovingOut struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A UUID. Refuse tokens for another move, which may have been cancelled.
+	MoveId        string `protobuf:"bytes,1,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MovingOut) Reset() {
+	*x = MovingOut{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MovingOut) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MovingOut) ProtoMessage() {}
+
+func (x *MovingOut) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MovingOut.ProtoReflect.Descriptor instead.
+func (*MovingOut) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *MovingOut) GetMoveId() string {
+	if x != nil {
+		return x.MoveId
+	}
+	return ""
+}
+
 type MemberChange struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -433,7 +626,7 @@ type MemberChange struct {
 
 func (x *MemberChange) Reset() {
 	*x = MemberChange{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[5]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -445,7 +638,7 @@ func (x *MemberChange) String() string {
 func (*MemberChange) ProtoMessage() {}
 
 func (x *MemberChange) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[5]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -458,7 +651,7 @@ func (x *MemberChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MemberChange.ProtoReflect.Descriptor instead.
 func (*MemberChange) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{5}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *MemberChange) GetUserId() string {
@@ -488,7 +681,7 @@ type AssignedHousehold struct {
 
 func (x *AssignedHousehold) Reset() {
 	*x = AssignedHousehold{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[6]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -500,7 +693,7 @@ func (x *AssignedHousehold) String() string {
 func (*AssignedHousehold) ProtoMessage() {}
 
 func (x *AssignedHousehold) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[6]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -513,7 +706,7 @@ func (x *AssignedHousehold) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssignedHousehold.ProtoReflect.Descriptor instead.
 func (*AssignedHousehold) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{6}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *AssignedHousehold) GetId() string {
@@ -548,7 +741,7 @@ type Tunnel struct {
 
 func (x *Tunnel) Reset() {
 	*x = Tunnel{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[7]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -560,7 +753,7 @@ func (x *Tunnel) String() string {
 func (*Tunnel) ProtoMessage() {}
 
 func (x *Tunnel) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[7]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -573,7 +766,7 @@ func (x *Tunnel) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Tunnel.ProtoReflect.Descriptor instead.
 func (*Tunnel) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{7}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *Tunnel) GetToken() string {
@@ -600,7 +793,7 @@ type AddressReport struct {
 
 func (x *AddressReport) Reset() {
 	*x = AddressReport{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[8]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +805,7 @@ func (x *AddressReport) String() string {
 func (*AddressReport) ProtoMessage() {}
 
 func (x *AddressReport) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[8]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +818,7 @@ func (x *AddressReport) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AddressReport.ProtoReflect.Descriptor instead.
 func (*AddressReport) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{8}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *AddressReport) GetUrl() string {
@@ -646,7 +839,7 @@ type PairingCodeRequest struct {
 
 func (x *PairingCodeRequest) Reset() {
 	*x = PairingCodeRequest{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[9]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -658,7 +851,7 @@ func (x *PairingCodeRequest) String() string {
 func (*PairingCodeRequest) ProtoMessage() {}
 
 func (x *PairingCodeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[9]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -671,7 +864,7 @@ func (x *PairingCodeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingCodeRequest.ProtoReflect.Descriptor instead.
 func (*PairingCodeRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{9}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{10}
 }
 
 type PairingCode struct {
@@ -685,7 +878,7 @@ type PairingCode struct {
 
 func (x *PairingCode) Reset() {
 	*x = PairingCode{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[10]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -697,7 +890,7 @@ func (x *PairingCode) String() string {
 func (*PairingCode) ProtoMessage() {}
 
 func (x *PairingCode) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[10]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -710,7 +903,7 @@ func (x *PairingCode) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PairingCode.ProtoReflect.Descriptor instead.
 func (*PairingCode) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{10}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *PairingCode) GetCode() string {
@@ -727,39 +920,216 @@ func (x *PairingCode) GetExpiresAt() *timestamppb.Timestamp {
 	return nil
 }
 
+// Where to copy the records of Assignment.moving_in from. Ask again for each try, because the answer changes.
+type MoveSourceRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveSourceRequest) Reset() {
+	*x = MoveSourceRequest{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[12]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveSourceRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveSourceRequest) ProtoMessage() {}
+
+func (x *MoveSourceRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[12]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveSourceRequest.ProtoReflect.Descriptor instead.
+func (*MoveSourceRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{12}
+}
+
+type MoveSource struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The old server's address, as in AddressReport. Empty if it can't be reached now.
+	Url string `protobuf:"bytes,1,opt,name=url,proto3" json:"url,omitempty"`
+	// The old server's key, to encrypt to.
+	ChannelKey []byte `protobuf:"bytes,2,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
+	// For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), mid
+	// (move_id), aud (the old server's id), use ("move"), iat, exp.
+	Token string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	// Assignment.move_id. Ignore an answer about another move.
+	MoveId        string `protobuf:"bytes,4,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveSource) Reset() {
+	*x = MoveSource{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[13]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveSource) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveSource) ProtoMessage() {}
+
+func (x *MoveSource) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[13]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveSource.ProtoReflect.Descriptor instead.
+func (*MoveSource) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{13}
+}
+
+func (x *MoveSource) GetUrl() string {
+	if x != nil {
+		return x.Url
+	}
+	return ""
+}
+
+func (x *MoveSource) GetChannelKey() []byte {
+	if x != nil {
+		return x.ChannelKey
+	}
+	return nil
+}
+
+func (x *MoveSource) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *MoveSource) GetMoveId() string {
+	if x != nil {
+		return x.MoveId
+	}
+	return ""
+}
+
+// How copying Assignment.moving_in goes. Once the records are ready, send it again every few seconds until the
+// assignment changes.
+type MoveReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Assignment.move_id. The cloud ignores reports about another move.
+	MoveId        string       `protobuf:"bytes,1,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
+	Progress      MoveProgress `protobuf:"varint,2,opt,name=progress,proto3,enum=moneymap.cloud.v1.MoveProgress" json:"progress,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *MoveReport) Reset() {
+	*x = MoveReport{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *MoveReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*MoveReport) ProtoMessage() {}
+
+func (x *MoveReport) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use MoveReport.ProtoReflect.Descriptor instead.
+func (*MoveReport) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *MoveReport) GetMoveId() string {
+	if x != nil {
+		return x.MoveId
+	}
+	return ""
+}
+
+func (x *MoveReport) GetProgress() MoveProgress {
+	if x != nil {
+		return x.Progress
+	}
+	return MoveProgress_MOVE_PROGRESS_UNSPECIFIED
+}
+
 var File_moneymap_cloud_v1_home_server_proto protoreflect.FileDescriptor
 
 const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\n" +
-	"#moneymap/cloud/v1/home_server.proto\x12\x11moneymap.cloud.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xe2\x01\n" +
+	"#moneymap/cloud/v1/home_server.proto\x12\x11moneymap.cloud.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfc\x02\n" +
 	"\n" +
 	"FromServer\x120\n" +
 	"\x05proof\x18\x01 \x01(\v2\x18.moneymap.cloud.v1.ProofH\x00R\x05proof\x12<\n" +
 	"\aaddress\x18\x02 \x01(\v2 .moneymap.cloud.v1.AddressReportH\x00R\aaddress\x12Y\n" +
-	"\x14pairing_code_request\x18\x03 \x01(\v2%.moneymap.cloud.v1.PairingCodeRequestH\x00R\x12pairingCodeRequestB\t\n" +
-	"\amessage\"\xd9\x01\n" +
+	"\x14pairing_code_request\x18\x03 \x01(\v2%.moneymap.cloud.v1.PairingCodeRequestH\x00R\x12pairingCodeRequest\x12V\n" +
+	"\x13move_source_request\x18\x04 \x01(\v2$.moneymap.cloud.v1.MoveSourceRequestH\x00R\x11moveSourceRequest\x12@\n" +
+	"\vmove_report\x18\x05 \x01(\v2\x1d.moneymap.cloud.v1.MoveReportH\x00R\n" +
+	"moveReportB\t\n" +
+	"\amessage\"\x9b\x02\n" +
 	"\bToServer\x12<\n" +
 	"\tchallenge\x18\x01 \x01(\v2\x1c.moneymap.cloud.v1.ChallengeH\x00R\tchallenge\x12?\n" +
 	"\n" +
 	"assignment\x18\x02 \x01(\v2\x1d.moneymap.cloud.v1.AssignmentH\x00R\n" +
 	"assignment\x12C\n" +
-	"\fpairing_code\x18\x03 \x01(\v2\x1e.moneymap.cloud.v1.PairingCodeH\x00R\vpairingCodeB\t\n" +
+	"\fpairing_code\x18\x03 \x01(\v2\x1e.moneymap.cloud.v1.PairingCodeH\x00R\vpairingCode\x12@\n" +
+	"\vmove_source\x18\x04 \x01(\v2\x1d.moneymap.cloud.v1.MoveSourceH\x00R\n" +
+	"moveSourceB\t\n" +
 	"\amessage\"!\n" +
 	"\tChallenge\x12\x14\n" +
-	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\x85\x01\n" +
+	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\xa0\x01\n" +
 	"\x05Proof\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
 	"\vchannel_key\x18\x04 \x01(\fR\n" +
-	"channelKey\"\xea\x01\n" +
+	"channelKey\x12\x19\n" +
+	"\bcan_move\x18\x05 \x01(\bR\acanMove\"\x83\x03\n" +
 	"\n" +
 	"Assignment\x12\x1d\n" +
 	"\n" +
 	"token_keys\x18\x01 \x03(\fR\ttokenKeys\x12B\n" +
 	"\thousehold\x18\x02 \x01(\v2$.moneymap.cloud.v1.AssignedHouseholdR\thousehold\x121\n" +
 	"\x06tunnel\x18\x03 \x01(\v2\x19.moneymap.cloud.v1.TunnelR\x06tunnel\x12F\n" +
-	"\x0emember_changes\x18\x04 \x03(\v2\x1f.moneymap.cloud.v1.MemberChangeR\rmemberChanges\"b\n" +
+	"\x0emember_changes\x18\x04 \x03(\v2\x1f.moneymap.cloud.v1.MemberChangeR\rmemberChanges\x12;\n" +
+	"\n" +
+	"moving_out\x18\x05 \x01(\v2\x1c.moneymap.cloud.v1.MovingOutR\tmovingOut\x12A\n" +
+	"\tmoving_in\x18\x06 \x01(\v2$.moneymap.cloud.v1.AssignedHouseholdR\bmovingIn\x12\x17\n" +
+	"\amove_id\x18\a \x01(\tR\x06moveId\"$\n" +
+	"\tMovingOut\x12\x17\n" +
+	"\amove_id\x18\x01 \x01(\tR\x06moveId\"b\n" +
 	"\fMemberChange\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x129\n" +
 	"\n" +
@@ -777,7 +1147,26 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\vPairingCode\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x129\n" +
 	"\n" +
-	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAtBQZOgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1b\x06proto3"
+	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x13\n" +
+	"\x11MoveSourceRequest\"n\n" +
+	"\n" +
+	"MoveSource\x12\x10\n" +
+	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1f\n" +
+	"\vchannel_key\x18\x02 \x01(\fR\n" +
+	"channelKey\x12\x14\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\x12\x17\n" +
+	"\amove_id\x18\x04 \x01(\tR\x06moveId\"b\n" +
+	"\n" +
+	"MoveReport\x12\x17\n" +
+	"\amove_id\x18\x01 \x01(\tR\x06moveId\x12;\n" +
+	"\bprogress\x18\x02 \x01(\x0e2\x1f.moneymap.cloud.v1.MoveProgressR\bprogress*\xc4\x01\n" +
+	"\fMoveProgress\x12\x1d\n" +
+	"\x19MOVE_PROGRESS_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15MOVE_PROGRESS_COPYING\x10\x01\x12\x17\n" +
+	"\x13MOVE_PROGRESS_READY\x10\x02\x12$\n" +
+	" MOVE_PROGRESS_SOURCE_UNREACHABLE\x10\x03\x12!\n" +
+	"\x1dMOVE_PROGRESS_RECORDS_TOO_NEW\x10\x04\x12\x18\n" +
+	"\x14MOVE_PROGRESS_FAILED\x10\x05BQZOgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_moneymap_cloud_v1_home_server_proto_rawDescOnce sync.Once
@@ -791,38 +1180,50 @@ func file_moneymap_cloud_v1_home_server_proto_rawDescGZIP() []byte {
 	return file_moneymap_cloud_v1_home_server_proto_rawDescData
 }
 
-var file_moneymap_cloud_v1_home_server_proto_msgTypes = make([]protoimpl.MessageInfo, 11)
+var file_moneymap_cloud_v1_home_server_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_moneymap_cloud_v1_home_server_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
 var file_moneymap_cloud_v1_home_server_proto_goTypes = []any{
-	(*FromServer)(nil),            // 0: moneymap.cloud.v1.FromServer
-	(*ToServer)(nil),              // 1: moneymap.cloud.v1.ToServer
-	(*Challenge)(nil),             // 2: moneymap.cloud.v1.Challenge
-	(*Proof)(nil),                 // 3: moneymap.cloud.v1.Proof
-	(*Assignment)(nil),            // 4: moneymap.cloud.v1.Assignment
-	(*MemberChange)(nil),          // 5: moneymap.cloud.v1.MemberChange
-	(*AssignedHousehold)(nil),     // 6: moneymap.cloud.v1.AssignedHousehold
-	(*Tunnel)(nil),                // 7: moneymap.cloud.v1.Tunnel
-	(*AddressReport)(nil),         // 8: moneymap.cloud.v1.AddressReport
-	(*PairingCodeRequest)(nil),    // 9: moneymap.cloud.v1.PairingCodeRequest
-	(*PairingCode)(nil),           // 10: moneymap.cloud.v1.PairingCode
-	(*timestamppb.Timestamp)(nil), // 11: google.protobuf.Timestamp
+	(MoveProgress)(0),             // 0: moneymap.cloud.v1.MoveProgress
+	(*FromServer)(nil),            // 1: moneymap.cloud.v1.FromServer
+	(*ToServer)(nil),              // 2: moneymap.cloud.v1.ToServer
+	(*Challenge)(nil),             // 3: moneymap.cloud.v1.Challenge
+	(*Proof)(nil),                 // 4: moneymap.cloud.v1.Proof
+	(*Assignment)(nil),            // 5: moneymap.cloud.v1.Assignment
+	(*MovingOut)(nil),             // 6: moneymap.cloud.v1.MovingOut
+	(*MemberChange)(nil),          // 7: moneymap.cloud.v1.MemberChange
+	(*AssignedHousehold)(nil),     // 8: moneymap.cloud.v1.AssignedHousehold
+	(*Tunnel)(nil),                // 9: moneymap.cloud.v1.Tunnel
+	(*AddressReport)(nil),         // 10: moneymap.cloud.v1.AddressReport
+	(*PairingCodeRequest)(nil),    // 11: moneymap.cloud.v1.PairingCodeRequest
+	(*PairingCode)(nil),           // 12: moneymap.cloud.v1.PairingCode
+	(*MoveSourceRequest)(nil),     // 13: moneymap.cloud.v1.MoveSourceRequest
+	(*MoveSource)(nil),            // 14: moneymap.cloud.v1.MoveSource
+	(*MoveReport)(nil),            // 15: moneymap.cloud.v1.MoveReport
+	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
 }
 var file_moneymap_cloud_v1_home_server_proto_depIdxs = []int32{
-	3,  // 0: moneymap.cloud.v1.FromServer.proof:type_name -> moneymap.cloud.v1.Proof
-	8,  // 1: moneymap.cloud.v1.FromServer.address:type_name -> moneymap.cloud.v1.AddressReport
-	9,  // 2: moneymap.cloud.v1.FromServer.pairing_code_request:type_name -> moneymap.cloud.v1.PairingCodeRequest
-	2,  // 3: moneymap.cloud.v1.ToServer.challenge:type_name -> moneymap.cloud.v1.Challenge
-	4,  // 4: moneymap.cloud.v1.ToServer.assignment:type_name -> moneymap.cloud.v1.Assignment
-	10, // 5: moneymap.cloud.v1.ToServer.pairing_code:type_name -> moneymap.cloud.v1.PairingCode
-	6,  // 6: moneymap.cloud.v1.Assignment.household:type_name -> moneymap.cloud.v1.AssignedHousehold
-	7,  // 7: moneymap.cloud.v1.Assignment.tunnel:type_name -> moneymap.cloud.v1.Tunnel
-	5,  // 8: moneymap.cloud.v1.Assignment.member_changes:type_name -> moneymap.cloud.v1.MemberChange
-	11, // 9: moneymap.cloud.v1.MemberChange.changed_at:type_name -> google.protobuf.Timestamp
-	11, // 10: moneymap.cloud.v1.PairingCode.expires_at:type_name -> google.protobuf.Timestamp
-	11, // [11:11] is the sub-list for method output_type
-	11, // [11:11] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	4,  // 0: moneymap.cloud.v1.FromServer.proof:type_name -> moneymap.cloud.v1.Proof
+	10, // 1: moneymap.cloud.v1.FromServer.address:type_name -> moneymap.cloud.v1.AddressReport
+	11, // 2: moneymap.cloud.v1.FromServer.pairing_code_request:type_name -> moneymap.cloud.v1.PairingCodeRequest
+	13, // 3: moneymap.cloud.v1.FromServer.move_source_request:type_name -> moneymap.cloud.v1.MoveSourceRequest
+	15, // 4: moneymap.cloud.v1.FromServer.move_report:type_name -> moneymap.cloud.v1.MoveReport
+	3,  // 5: moneymap.cloud.v1.ToServer.challenge:type_name -> moneymap.cloud.v1.Challenge
+	5,  // 6: moneymap.cloud.v1.ToServer.assignment:type_name -> moneymap.cloud.v1.Assignment
+	12, // 7: moneymap.cloud.v1.ToServer.pairing_code:type_name -> moneymap.cloud.v1.PairingCode
+	14, // 8: moneymap.cloud.v1.ToServer.move_source:type_name -> moneymap.cloud.v1.MoveSource
+	8,  // 9: moneymap.cloud.v1.Assignment.household:type_name -> moneymap.cloud.v1.AssignedHousehold
+	9,  // 10: moneymap.cloud.v1.Assignment.tunnel:type_name -> moneymap.cloud.v1.Tunnel
+	7,  // 11: moneymap.cloud.v1.Assignment.member_changes:type_name -> moneymap.cloud.v1.MemberChange
+	6,  // 12: moneymap.cloud.v1.Assignment.moving_out:type_name -> moneymap.cloud.v1.MovingOut
+	8,  // 13: moneymap.cloud.v1.Assignment.moving_in:type_name -> moneymap.cloud.v1.AssignedHousehold
+	16, // 14: moneymap.cloud.v1.MemberChange.changed_at:type_name -> google.protobuf.Timestamp
+	16, // 15: moneymap.cloud.v1.PairingCode.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 16: moneymap.cloud.v1.MoveReport.progress:type_name -> moneymap.cloud.v1.MoveProgress
+	17, // [17:17] is the sub-list for method output_type
+	17, // [17:17] is the sub-list for method input_type
+	17, // [17:17] is the sub-list for extension type_name
+	17, // [17:17] is the sub-list for extension extendee
+	0,  // [0:17] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_cloud_v1_home_server_proto_init() }
@@ -834,24 +1235,28 @@ func file_moneymap_cloud_v1_home_server_proto_init() {
 		(*FromServer_Proof)(nil),
 		(*FromServer_Address)(nil),
 		(*FromServer_PairingCodeRequest)(nil),
+		(*FromServer_MoveSourceRequest)(nil),
+		(*FromServer_MoveReport)(nil),
 	}
 	file_moneymap_cloud_v1_home_server_proto_msgTypes[1].OneofWrappers = []any{
 		(*ToServer_Challenge)(nil),
 		(*ToServer_Assignment)(nil),
 		(*ToServer_PairingCode)(nil),
+		(*ToServer_MoveSource)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_cloud_v1_home_server_proto_rawDesc), len(file_moneymap_cloud_v1_home_server_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   11,
+			NumEnums:      1,
+			NumMessages:   15,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_moneymap_cloud_v1_home_server_proto_goTypes,
 		DependencyIndexes: file_moneymap_cloud_v1_home_server_proto_depIdxs,
+		EnumInfos:         file_moneymap_cloud_v1_home_server_proto_enumTypes,
 		MessageInfos:      file_moneymap_cloud_v1_home_server_proto_msgTypes,
 	}.Build()
 	File_moneymap_cloud_v1_home_server_proto = out.File

@@ -14,10 +14,8 @@ import { onceSaved } from "./onceSaved";
 import { People } from "./People";
 import { RenameDialog } from "./RenameDialog";
 
-const LOOK_EVERY_MS = 15_000;
-
 export function HouseholdPage({ householdId, userId }: { householdId: string; userId: string }) {
-  const { data: details } = useHouseholdDetails(householdId, { everyMs: LOOK_EVERY_MS });
+  const { data: details } = useHouseholdDetails(householdId, { isWatched: true });
   const { change } = useHouseholdChange(householdId);
   // Not there if the page is open while the household itself isn't.
   const client = use(HouseholdContext)?.client;

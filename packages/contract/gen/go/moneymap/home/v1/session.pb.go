@@ -2175,9 +2175,15 @@ func (x *SetBackupScheduleRequest) GetSchedule() *BackupSchedule {
 	return nil
 }
 
-// For the new computer when a household moves. Needs a one-time token from the cloud, not a member's.
+// For the new computer when a household moves. It takes the place of Hello, and is answered with DatabaseChunks. Refused
+// with REASON_BUSY unless the household is moving.
 type DownloadDatabaseRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The cloud's MoveSource.token, not a member's.
+	Token string `protobuf:"bytes,1,opt,name=token,proto3" json:"token,omitempty"`
+	// Made with the Ed25519 key whose public half is the new server's id, so that a stolen token isn't enough. It signs
+	// "moneymap-move\n" followed by this connection's Noise handshake hash.
+	Signature     []byte `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2210,6 +2216,20 @@ func (x *DownloadDatabaseRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use DownloadDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*DownloadDatabaseRequest) Descriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{21}
+}
+
+func (x *DownloadDatabaseRequest) GetToken() string {
+	if x != nil {
+		return x.Token
+	}
+	return ""
+}
+
+func (x *DownloadDatabaseRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
 }
 
 type DatabaseChunk struct {
@@ -2439,8 +2459,10 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\aweekday\x18\x02 \x01(\rR\aweekday\x12\x12\n" +
 	"\x04hour\x18\x03 \x01(\rR\x04hour\"X\n" +
 	"\x18SetBackupScheduleRequest\x12<\n" +
-	"\bschedule\x18\x01 \x01(\v2 .moneymap.home.v1.BackupScheduleR\bschedule\"\x19\n" +
-	"\x17DownloadDatabaseRequest\"O\n" +
+	"\bschedule\x18\x01 \x01(\v2 .moneymap.home.v1.BackupScheduleR\bschedule\"M\n" +
+	"\x17DownloadDatabaseRequest\x12\x14\n" +
+	"\x05token\x18\x01 \x01(\tR\x05token\x12\x1c\n" +
+	"\tsignature\x18\x02 \x01(\fR\tsignature\"O\n" +
 	"\rDatabaseChunk\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x12\n" +
 	"\x04done\x18\x02 \x01(\bR\x04done\x12\x16\n" +

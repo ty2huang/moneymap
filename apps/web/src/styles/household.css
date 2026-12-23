@@ -115,3 +115,29 @@
   justify-content: center;
   gap: 8px;
 }
+.moving {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 16px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+.moving .icon {
+  flex: none;
+  color: var(--accent);
+}
+.moving > div {
+  flex: 1;
+}
+.moving p {
+  margin: 2px 0 0;
+  color: var(--text-2);
+}
+.outside-note {
+  flex-basis: 100%;
+  margin: 0;
+  text-align: center;
+  color: var(--text-2);
+}

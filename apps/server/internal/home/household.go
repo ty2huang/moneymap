@@ -35,12 +35,17 @@ type Household struct {
 	mu      sync.RWMutex
 	records *store.Store // nil once closed, or if opening it again failed
 	hub     *live.Hub    // also nil while the records are being replaced, so that apps can't change them
+	// While the records move to another computer, no app may change them.
+	movingOut string // the move's id, or ""
 
 	// stopRates waits for the download of exchange rates to end. It's set whenever hub is.
 	stopRates func()
 }
 
-var errClosed = errors.New("the household's records aren't open")
+var (
+	errClosed    = errors.New("the household's records aren't open")
+	errMovingOut = &backup.Error{Problem: backup.MovingOut, Err: errors.New("the household is moving to another computer")}
+)
 
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
 	h := &Household{options: options}
@@ -59,6 +64,11 @@ func (h *Household) open(ctx context.Context) error {
 
 func (h *Household) letAppsIn() {
 	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
+	if h.movingOut != "" {
+		h.hub.MoveOut(h.options.Path + ".leaving")
+		h.stopRates = func() {}
+		return
+	}
 	h.stopRates = keepRates(h.options.Rates, h.records, h.hub)
 }
 
@@ -83,6 +93,22 @@ func (h *Household) disconnectApps() {
 		h.stopRates()
 		h.hub.Close()
 		h.hub = nil
+	}
+}
+
+// SetMovingOut disconnects the apps. Until it's called again with "", only another server can connect, to copy the
+// records. Another move's id also disconnects a server that was copying them.
+func (h *Household) SetMovingOut(moveID string) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if h.movingOut == moveID {
+		return
+	}
+	h.movingOut = moveID
+	// While a backup is being restored there's no hub, and Replace opens one.
+	if h.hub != nil {
+		h.disconnectApps()
+		h.letAppsIn()
 	}
 }
 
@@ -147,6 +173,10 @@ func (h *Household) Snapshot(ctx context.Context, path string) error {
 // put back. keep can use the household. Only one Replace can run at a time.
 func (h *Household) Replace(ctx context.Context, path string, keep func() error) error {
 	h.mu.Lock()
+	if h.movingOut != "" {
+		h.mu.Unlock()
+		return errMovingOut
+	}
 	h.disconnectApps()
 	h.mu.Unlock()
 	err := keep()
@@ -155,6 +185,9 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 	defer h.mu.Unlock()
 	if h.records == nil {
 		return errors.Join(errClosed, err)
+	}
+	if err == nil && h.movingOut != "" {
+		err = errMovingOut
 	}
 	if err != nil {
 		h.letAppsIn()

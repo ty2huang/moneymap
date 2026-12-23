@@ -110,6 +110,7 @@ func (s *session) endAt(ends time.Time) {
 }
 
 func (s *session) hello(ctx context.Context) (Access, bool) {
+	downloadCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, helloTimeout)
 	defer cancel()
 	s.socket.SetReadLimit(maxHello)
@@ -121,6 +122,10 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	s.channel = opened
 	msg, err := s.read(ctx)
 	if err != nil {
+		return Access{}, false
+	}
+	if request := msg.GetDownloadDatabase(); request != nil {
+		s.download(downloadCtx, msg.GetRequestId(), request)
 		return Access{}, false
 	}
 	refuse := func(reason homev1.Refused_Reason) (Access, bool) {
@@ -135,6 +140,9 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	}
 	if hello.GetProtocol() < oldestProtocol {
 		return refuse(homev1.Refused_REASON_APP_TOO_OLD)
+	}
+	if s.hub.move.isOn() {
+		return refuse(homev1.Refused_REASON_BUSY)
 	}
 	access, err := s.hub.signIn.Check(hello.GetAccessToken())
 	if err != nil {

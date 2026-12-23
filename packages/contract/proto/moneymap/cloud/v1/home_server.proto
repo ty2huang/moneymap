@@ -12,6 +12,8 @@ syntax = "proto3";
 //   then, in any order:
 //   server -> AddressReport
 //   server -> PairingCodeRequest   cloud -> PairingCode
+//   server -> MoveSourceRequest    cloud -> MoveSource
+//   server -> MoveReport
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -26,6 +28,8 @@ message FromServer {
     Proof proof = 1;
     AddressReport address = 2;
     PairingCodeRequest pairing_code_request = 3;
+    MoveSourceRequest move_source_request = 4;
+    MoveReport move_report = 5;
   }
 }
 
@@ -34,6 +38,7 @@ message ToServer {
     Challenge challenge = 1;
     Assignment assignment = 2;
     PairingCode pairing_code = 3;
+    MoveSource move_source = 4;
   }
 }
 
@@ -49,6 +54,8 @@ message Proof {
   string version = 3;
   // The X25519 public key that apps encrypt to. Its private key never leaves the server.
   bytes channel_key = 4;
+  // Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
+  bool can_move = 5;
 }
 
 message Assignment {
@@ -61,6 +68,20 @@ message Assignment {
   // People whose role changed or who were removed in the last few minutes. Refuse their older tokens, and disconnect
   // apps that used one.
   repeated MemberChange member_changes = 4;
+  // The household is moving to another computer. Before anything else, stop apps from changing its records, and answer
+  // them with Refused.REASON_BUSY. Then let the new computer download the records. Serve apps again if this goes away.
+  MovingOut moving_out = 5;
+  // A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
+  // send a MoveReport, and only use them once household is this one. Delete the copy if this goes away without that.
+  AssignedHousehold moving_in = 6;
+  // A UUID for the move that moving_in is about, or that brought household here. Empty if there was none. Only use
+  // records that were copied for this move.
+  string move_id = 7;
+}
+
+message MovingOut {
+  // A UUID. Refuse tokens for another move, which may have been cancelled.
+  string move_id = 1;
 }
 
 message MemberChange {
@@ -97,4 +118,37 @@ message PairingCode {
   // Six letters and numbers.
   string code = 1;
   google.protobuf.Timestamp expires_at = 2;
+}
+
+// Where to copy the records of Assignment.moving_in from. Ask again for each try, because the answer changes.
+message MoveSourceRequest {}
+
+message MoveSource {
+  // The old server's address, as in AddressReport. Empty if it can't be reached now.
+  string url = 1;
+  // The old server's key, to encrypt to.
+  bytes channel_key = 2;
+  // For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), mid
+  // (move_id), aud (the old server's id), use ("move"), iat, exp.
+  string token = 3;
+  // Assignment.move_id. Ignore an answer about another move.
+  string move_id = 4;
+}
+
+// How copying Assignment.moving_in goes. Once the records are ready, send it again every few seconds until the
+// assignment changes.
+message MoveReport {
+  // Assignment.move_id. The cloud ignores reports about another move.
+  string move_id = 1;
+  MoveProgress progress = 2;
+}
+
+enum MoveProgress {
+  MOVE_PROGRESS_UNSPECIFIED = 0;
+  MOVE_PROGRESS_COPYING = 1;
+  MOVE_PROGRESS_READY = 2;
+  MOVE_PROGRESS_SOURCE_UNREACHABLE = 3;
+  // The records are from a newer version of MoneyMap Server than this one.
+  MOVE_PROGRESS_RECORDS_TOO_NEW = 4;
+  MOVE_PROGRESS_FAILED = 5;
 }

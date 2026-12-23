@@ -7,6 +7,8 @@ interface Props {
   size?: "sm" | "md" | "lg";
   submitLabel?: string | undefined;
   isDanger?: boolean;
+  // It can't be closed or submitted meanwhile.
+  isBusy?: boolean;
   onSubmit?: () => void;
   onClose: () => void;
   // What gets focus once it's closed. Needed if a menu opened it, because the menu item that had
@@ -20,6 +22,7 @@ export function Dialog({
   size = "md",
   submitLabel,
   isDanger = false,
+  isBusy = false,
   onSubmit,
   onClose,
   returnFocus,
@@ -29,13 +32,14 @@ export function Dialog({
     e.preventDefault();
     // Another form may have opened this one, and React passes the event on to it.
     e.stopPropagation();
-    onSubmit?.();
+    if (!isBusy) onSubmit?.();
   };
   return (
     <ModalOverlay
       className="modal-backdrop is-open"
       isOpen
-      isDismissable
+      isDismissable={!isBusy}
+      isKeyboardDismissDisabled={isBusy}
       onOpenChange={(isOpen) => {
         if (!isOpen) onClose();
       }}
@@ -48,17 +52,32 @@ export function Dialog({
               <Heading slot="title" level={2}>
                 {title}
               </Heading>
-              <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Close"
+                disabled={isBusy}
+                onClick={onClose}
+              >
                 <Icon name="x" />
               </button>
             </header>
             <div className="modal-body">{children}</div>
             <footer className="modal-footer">
-              <button type="button" className="btn btn-secondary" onClick={onClose}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={isBusy}
+                onClick={onClose}
+              >
                 {submitLabel ? "Cancel" : "Close"}
               </button>
               {submitLabel && (
-                <button type="submit" className={`btn ${isDanger ? "btn-danger" : "btn-primary"}`}>
+                <button
+                  type="submit"
+                  className={`btn ${isDanger ? "btn-danger" : "btn-primary"}`}
+                  disabled={isBusy}
+                >
                   {submitLabel}
                 </button>
               )}

@@ -60,4 +60,4 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |
 | `src/db`             | The tables. After changing them, run `pnpm generate` and commit `migrations` |
 
-Not built yet: moving to another computer, and a list of what happened in a household.
+Not built yet: a list of what happened in a household.

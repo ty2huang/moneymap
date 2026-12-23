@@ -35,6 +35,7 @@ func startUnpaired(t *testing.T) (dataDir string, c control.Client) {
 	server := &http.Server{ConnContext: control.ConnContext, Handler: control.CheckCallers(NewHandler(Options{
 		Backups: backups, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
 		IsPaired:     func() bool { return false },
+		IsMovingIn:   func() bool { return false },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
 	}))}
 	go func() { _ = server.Serve(listener) }()

@@ -13,7 +13,13 @@ export function App() {
   return (
     <>
       <p className="computer">{status.computerName}</p>
-      {status.paired ? <Paired status={status} /> : <Unpaired status={status} />}
+      {status.paired ? (
+        <Paired status={status} />
+      ) : status.movingIn ? (
+        <MovingIn />
+      ) : (
+        <Unpaired status={status} />
+      )}
       {status.backup && <Backups status={status.backup} isPaired={status.paired} />}
       <p className="version">Version {status.version}</p>
     </>
@@ -59,6 +65,16 @@ function NotRunning() {
   );
 }
 
+const MovingIn = () => (
+  <section className="card">
+    <h1>Your household is moving here</h1>
+    <p>
+      This computer is copying the records from your old one. Leave both on until that’s done.
+      Usually it only takes a few minutes.
+    </p>
+  </section>
+);
+
 function Unpaired({ status: { pairingCode, webOrigin } }: { status: GetStatusResponse }) {
   if (!pairingCode)
     return (
@@ -75,7 +91,8 @@ function Unpaired({ status: { pairingCode, webOrigin } }: { status: GetStatusRes
         <button type="button" className="link" onClick={() => openInBrowser(webOrigin)}>
           {new URL(webOrigin).host}
         </button>{" "}
-        on any device, sign in, choose <b>Create a household</b> and type this code:
+        on any device, sign in, choose <b>Create a household</b> and type this code. To move a
+        household here from another computer, type it on the Household page there instead:
       </p>
       <output className="code">{pairingCode}</output>
       <p className="muted">

@@ -10,6 +10,9 @@ import type { Member, Role } from "../data/model";
 import { toast } from "../ui/toast";
 import { codeOf, households, kept } from "./api";
 
+const LOOK_EVERY_MS = 15_000;
+const LOOK_EVERY_MS_IN_A_MOVE = 5000;
+
 export const roleOf = (role: RoleMessage): Role =>
   role === RoleMessage.OWNER ? "owner" : role === RoleMessage.EDITOR ? "editor" : "viewer";
 export const ROLE_MESSAGES: Record<Role, RoleMessage> = {
@@ -30,12 +33,12 @@ export interface HouseholdDetails extends GetHouseholdResponse {
   people: Member[];
 }
 
-const keyOf = (householdId: string) => ["household", householdId];
+export const householdKey = (householdId: string) => ["household", householdId];
 
-export function useHouseholdDetails(householdId: string, { everyMs }: { everyMs?: number } = {}) {
+export function useHouseholdDetails(householdId: string, { isWatched = false } = {}) {
   const queries = useQueryClient();
   return useQuery({
-    queryKey: keyOf(householdId),
+    queryKey: householdKey(householdId),
     async queryFn({ signal }): Promise<HouseholdDetails> {
       try {
         const details = await households.getHousehold({ householdId }, { signal });
@@ -49,7 +52,10 @@ export function useHouseholdDetails(householdId: string, { everyMs }: { everyMs?
       }
     },
     ...kept,
-    ...(everyMs && { refetchInterval: everyMs }),
+    refetchInterval({ state }) {
+      if (state.data?.household?.move) return LOOK_EVERY_MS_IN_A_MOVE;
+      return isWatched && LOOK_EVERY_MS;
+    },
   });
 }
 
@@ -63,6 +69,8 @@ interface Change {
   save: () => Promise<unknown>;
   // Said once it's saved.
   done?: ReactNode;
+  // Said instead of the usual reasons for these errors.
+  problems?: Partial<Record<Code, string>>;
 }
 
 export function useHouseholdChange(householdId: string) {
@@ -72,14 +80,16 @@ export function useHouseholdChange(householdId: string) {
     onSuccess: (_, { done }) => {
       if (done) toast(done);
     },
-    onError: (error) =>
+    onError: (error, { problems }) =>
       toast(
-        PROBLEMS[codeOf(error)] ?? "That couldn’t be saved. Check your connection and try again.",
+        problems?.[codeOf(error)] ??
+          PROBLEMS[codeOf(error)] ??
+          "That couldn’t be saved. Check your connection and try again.",
         "error",
       ),
     onSettled: () =>
       Promise.all([
-        queries.invalidateQueries({ queryKey: keyOf(householdId) }),
+        queries.invalidateQueries({ queryKey: householdKey(householdId) }),
         queries.invalidateQueries({ queryKey: ["me"] }),
       ]),
   });

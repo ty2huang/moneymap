@@ -1,0 +1,105 @@
+import { Code } from "@connectrpc/connect";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { Field } from "../ui/Dialog";
+import { codeOf, households, MAX_NAME } from "./api";
+
+const SETUP_PAGE = "http://localhost:47821";
+const CODE_LENGTH = 6;
+
+const CODE_ERRORS: Partial<Record<Code, string>> = {
+  [Code.NotFound]: "No computer shows this code. Check it, or use the new one if it changed.",
+  [Code.ResourceExhausted]: "That’s too many tries. Wait a minute, then try again.",
+};
+
+type Errors = { [field in "code" | "label"]?: string };
+
+// The code that a computer shows, and a name for that computer.
+export function usePairing() {
+  const [code, setCode] = useState("");
+  const [label, setLabel] = useState("");
+  const [errors, setErrors] = useState<Errors>({});
+
+  // Shows what's wrong with the code, if that's what the error is about.
+  function explain(error: unknown): boolean {
+    const text = CODE_ERRORS[codeOf(error)];
+    if (text) setErrors((now) => ({ ...now, code: text }));
+    return !!text;
+  }
+  const check = useMutation({
+    mutationFn: (typed: string) => households.checkPairingCode({ code: typed }),
+    onSuccess: ({ computerName }) => setLabel((now) => now || computerName),
+    onError: explain,
+  });
+
+  return {
+    code,
+    label,
+    errors,
+    explain,
+    request: { pairingCode: code, serverLabel: label.trim() },
+    typeLabel: setLabel,
+    typeCode(typed: string) {
+      const next = typed
+        .toUpperCase()
+        .replace(/[^A-Z0-9]/g, "")
+        .slice(0, CODE_LENGTH);
+      if (next === code) return;
+      setCode(next);
+      setErrors(({ code: _, ...others }) => others);
+      if (next.length === CODE_LENGTH) check.mutate(next);
+    },
+    // Shows what's missing.
+    isComplete(): boolean {
+      const found: Errors = {
+        ...(code.length !== CODE_LENGTH && { code: "Type the 6 letters and numbers it shows." }),
+        ...(!label.trim() && { label: "Give the computer a name." }),
+      };
+      setErrors(found);
+      return !Object.keys(found).length;
+    },
+  };
+}
+
+export const PairingSteps = () => (
+  <>
+    <a href="/download" target="_blank" rel="noopener">
+      Install MoneyMap Server
+    </a>{" "}
+    on it, then open{" "}
+    <a href={SETUP_PAGE} target="_blank" rel="noopener">
+      localhost:47821
+    </a>{" "}
+    there to see its pairing code.
+  </>
+);
+
+export const PairingFields = ({ pairing }: { pairing: ReturnType<typeof usePairing> }) => (
+  <>
+    <Field label="Pairing code" error={pairing.errors.code}>
+      {(field) => (
+        <input
+          {...field}
+          className="input input-code"
+          autoComplete="off"
+          spellCheck={false}
+          placeholder="ABC234"
+          value={pairing.code}
+          onChange={(e) => pairing.typeCode(e.target.value)}
+        />
+      )}
+    </Field>
+    <Field label="Name for that computer" error={pairing.errors.label}>
+      {(field) => (
+        <input
+          {...field}
+          className="input"
+          maxLength={MAX_NAME}
+          placeholder="Office PC"
+          value={pairing.label}
+          onChange={(e) => pairing.typeLabel(e.target.value)}
+        />
+      )}
+    </Field>
+  </>
+);

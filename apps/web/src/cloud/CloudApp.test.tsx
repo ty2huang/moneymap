@@ -6,6 +6,7 @@ import { afterEach, expect, test, vi } from "vitest";
 import { HouseholdContext } from "../app/household";
 import { securityCode } from "../channel/securityCode";
 import { HouseholdClient } from "../data/client";
+import { Toasts } from "../ui/toast";
 import { HouseholdAccess } from "./access";
 import { fetchMe } from "./api";
 import { CloudApp } from "./CloudApp";
@@ -29,7 +30,7 @@ function stubCloud(answers: Record<string, Answer>) {
     if (!answer) throw new Error(`No answer for ${path}`);
     const { body } = init ?? {};
     const text = ArrayBuffer.isView(body) ? new TextDecoder().decode(body) : String(body ?? "{}");
-    const answered = answer(JSON.parse(text));
+    const answered = await answer(JSON.parse(text));
     return answered instanceof Response ? answered : Response.json(answered);
   });
   vi.stubGlobal("fetch", fetch);
@@ -351,6 +352,104 @@ test("people who aren’t owners only see who’s in the household", async () =>
   ]);
 });
 
+test.each([
+  ["copying the records from a computer that’s on", "SERVER_STATE_ONLINE", false],
+  ["leaving the records on a lost computer", "SERVER_STATE_OFFLINE", true],
+])("an owner moves to another computer, %s, and can cancel", async (_, state, isLost) => {
+  let move: object | undefined;
+  let start = () => {};
+  const started = new Promise<void>((resolve) => {
+    start = resolve;
+  });
+  const moved = vi.fn(async (_: Record<string, unknown>) => {
+    await started;
+    move = { serverLabel: "New PC", state: "MOVE_STATE_NEW_SERVER_OFFLINE" };
+    return {};
+  });
+  const cancelled = vi.fn((_: Record<string, unknown>) => {
+    move = undefined;
+    return {};
+  });
+  stubCloud({
+    GetHousehold: () => ({
+      household: { id: "h_1", name: "Lee", server: { label: "Office PC", state }, move },
+      members: [{ user, role: "ROLE_OWNER" }],
+    }),
+    CheckPairingCode: () => ({ computerName: "New PC" }),
+    MoveServer: moved,
+    CancelServerMove: cancelled,
+  });
+  renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
+  fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+  if (isLost) {
+    expect(screen.queryByLabelText("Pairing code")).toBeNull();
+    fireEvent.click(screen.getByRole("checkbox"));
+  }
+  fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABC234" } });
+  await screen.findByDisplayValue("New PC");
+  fireEvent.click(screen.getAllByRole("button", { name: "Move" }).at(-1) as HTMLElement);
+  expect(await screen.findByRole("button", { name: "Starting…" })).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+  expect(screen.getByRole("dialog")).toBeDefined();
+  start();
+
+  expect(await screen.findByText("New PC is offline. Turn it on to continue.")).toBeDefined();
+  expect(moved.mock.calls[0]?.[0]).toEqual({
+    householdId: "h_1",
+    pairingCode: "ABC234",
+    serverLabel: "New PC",
+    ...(isLost && { withoutRecords: true }),
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Cancel move" }));
+  await waitFor(() => expect(screen.queryByText("Moving to New PC")).toBeNull());
+  expect(cancelled).toHaveBeenCalledWith({ householdId: "h_1" });
+});
+
+test("says that another owner started a move, and what to do with an old new computer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  let move: object | undefined;
+  let isReachable = true;
+  const details = () => ({
+    household: {
+      id: "h_1",
+      name: "Lee",
+      server: { label: "Office PC", state: "SERVER_STATE_ONLINE" },
+      move,
+    },
+    members: [{ user, role: "ROLE_OWNER" }],
+  });
+  stubCloud({
+    GetHousehold: () => (isReachable ? details() : refusal(503, "unavailable")),
+    CheckPairingCode: () => ({ computerName: "New PC" }),
+    MoveServer() {
+      isReachable = false;
+      return refusal(501, "unimplemented");
+    },
+  });
+  const client = new HouseholdClient({ getAccess: () => new Promise(() => {}), appVersion: "" });
+  const me = { userId: "u_1", name: user.name, role: "owner", hasLeft: false } as const;
+  renderApp(
+    <HouseholdContext value={{ client, me, people: [me] }}>
+      <HouseholdPage householdId="h_1" userId="u_1" />
+      <OutsideActions householdId="h_1" others={[]} onOpen={() => {}} onManage={() => {}} />
+      <Toasts />
+    </HouseholdContext>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+  fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABC234" } });
+  await screen.findByDisplayValue("New PC");
+  fireEvent.click(screen.getAllByRole("button", { name: "Move" }).at(-1) as HTMLElement);
+  expect(await screen.findByText(/^The new computer has an older MoneyMap Server/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByLabelText("Pairing code")).toBeNull());
+  isReachable = true;
+  move = { serverLabel: "Attic PC", state: "MOVE_STATE_COPYING" };
+  await vi.advanceTimersByTimeAsync(15_000);
+  expect(await screen.findByText(/^Its records are moving to Attic PC/)).toBeDefined();
+  vi.useRealTimers();
+});
+
 test("asks before closing a household with changes that aren’t saved", async () => {
   stubCloud({
     GetHousehold: () => ({
@@ -365,7 +464,7 @@ test("asks before closing a household with changes that aren’t saved", async (
   renderApp(
     <HouseholdContext value={{ client, me, people: [me] }}>
       <HouseholdPage householdId="h_1" userId="u_1" />
-      <OutsideActions others={[]} onOpen={() => {}} onManage={onManage} />
+      <OutsideActions householdId="h_1" others={[]} onOpen={() => {}} onManage={onManage} />
     </HouseholdContext>,
   );
   for (const name of ["Leave household", "Delete household"]) {

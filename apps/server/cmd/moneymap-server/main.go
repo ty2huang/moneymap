@@ -191,6 +191,7 @@ func runLocal(ctx context.Context, c config, listener, controls net.Listener) (e
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computerName(), IsPaired: func() bool { return true },
+			IsMovingIn: func() bool { return false },
 		})
 	})
 	group.Go(func() error {
@@ -270,17 +271,18 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	useRoute(served.Route())
 
 	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error { return served.RunMoves(ctx, link) })
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
-			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
+			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing,
 		})
 	})
 	group.Go(func() error {
 		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
 			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: securityCode,
-			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
+			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing,
 		})}))
 	})
 	if !served.IsPaired() {
