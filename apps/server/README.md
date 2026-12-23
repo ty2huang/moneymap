@@ -56,7 +56,7 @@ go run ./cmd/moneymap-server -cloud https://example.com
 
 `-cloud` is the address where people open MoneyMap. Then open http://localhost:47821 on the same computer and follow it. `-no-tunnel` leaves out the tunnel, so that only browsers on this computer can connect. [apps/cloud](../cloud/README.md) says how to run a cloud of your own for development.
 
-The data folder then has `server-key.pem`, which is how the cloud recognises this server, and `assignment.json`, the household it was given. Both are secret. The records are in `household-<id>.db`.
+The data folder then has `server-key.pem`, which is how the cloud recognises this server, `channel-key.pem`, which apps encrypt to, and `assignment.json`, the household it was given. All are secret. The records are in `household-<id>.db`.
 
 ## Run it in the background on Windows
 
@@ -86,18 +86,20 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 
 ## What's here
 
-| Path                  | What it is                                                                    |
-| --------------------- | ----------------------------------------------------------------------------- |
-| `internal/store`      | The database, the rules for changing records, and the history of every change |
-| `internal/live`       | The WebSocket at `/ws`: signing in, loading, saving and live updates          |
-| `internal/httpapi`    | Everything else over HTTP                                                     |
-| `internal/cloud`      | The connection to the cloud, and checking the access tokens it signs          |
-| `internal/home`       | Serving the household that the cloud assigned. All that a tunnel reaches      |
-| `internal/setup`      | The page that shows the pairing code                                          |
-| `internal/member`     | Who a request comes from. Everything that touches records needs one           |
-| `internal/tunnel`     | The Cloudflare Tunnel                                                         |
-| `internal/background` | The Windows service                                                           |
-| `internal/fileswap`   | Replacing and deleting files that Windows may still have open                 |
+| Path                  | What it is                                                                      |
+| --------------------- | ------------------------------------------------------------------------------- |
+| `internal/store`      | The database, the rules for changing records, and the history of every change   |
+| `internal/live`       | The WebSocket at `/ws`: signing in, loading, saving and live updates            |
+| `internal/channel`    | [Encrypting](../../docs/encryption.md) what apps and the server tell each other |
+| `internal/httpapi`    | Everything else over HTTP                                                       |
+| `internal/cloud`      | The connection to the cloud, and checking the access tokens it signs            |
+| `internal/home`       | Serving the household that the cloud assigned. All that a tunnel reaches        |
+| `internal/setup`      | The page that shows the pairing code                                            |
+| `internal/member`     | Who a request comes from. Everything that touches records needs one             |
+| `internal/tunnel`     | The Cloudflare Tunnel                                                           |
+| `internal/background` | The Windows service                                                             |
+| `internal/keyfile`    | Private keys on disk                                                            |
+| `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 
 So far it saves transactions, reimbursements, accounts, categories and settings, and works out what each account has now. Other reports aren't answered yet. Transfers and trades aren't saved yet either. Once they are, deleting an account has to delete them too, and they have to count towards balances.
 

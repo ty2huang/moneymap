@@ -66,11 +66,14 @@ interface Props {
   renewEveryMs?: number;
   // Shown while the household can't be, because the user menu isn't there either.
   footer?: ReactNode;
+  // The page for when the records are on another computer than this browser knows. Not needed in local mode.
+  onServerChanged?: (retry: () => void) => ReactNode;
   userMenu: (client: HouseholdClient) => UserMenu;
 }
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
-export function OpenHousehold({ me, people, getAccess, renewEveryMs, footer, userMenu }: Props) {
+export function OpenHousehold(props: Props) {
+  const { me, people, getAccess, renewEveryMs, footer, onServerChanged, userMenu } = props;
   const [client] = useState(
     () =>
       new HouseholdClient({
@@ -82,20 +85,28 @@ export function OpenHousehold({ me, people, getAccess, renewEveryMs, footer, use
   const household = useMemo(() => ({ client, me, people }), [client, me, people]);
   return (
     <HouseholdContext value={household}>
-      <Opened footer={footer}>
+      <Opened footer={footer} onServerChanged={onServerChanged}>
         <RouterProvider router={router} context={{ userMenu: userMenu(client) }} />
       </Opened>
     </HouseholdContext>
   );
 }
 
-function Opened({ footer, children }: { footer: ReactNode; children: ReactNode }) {
+interface OpenedProps {
+  footer: ReactNode;
+  onServerChanged: Props["onServerChanged"];
+  children: ReactNode;
+}
+
+function Opened({ footer, onServerChanged, children }: OpenedProps) {
   const { client } = useHousehold();
   const isLoaded = useHouseholdState((s) => s.loaded);
   const refusal = useHouseholdState((s) => s.refusal);
   const isLate = useHouseholdState((s) => s.outage === "long");
+  const retry = () => client.retry();
+  if (refusal === "server-changed" && onServerChanged) return onServerChanged(retry);
   if (refusal) {
-    return <Refused refusal={refusal} onRetry={() => client.retry()} footer={footer} />;
+    return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
   }
   return isLoaded ? children : <Finding isLate={isLate} footer={footer} />;
 }
@@ -136,6 +147,7 @@ const REFUSALS: Record<Refusal, [title: string, text: string]> = {
   "bad-token": ["Your home server didn’t recognize you", "Reload the page to sign in again."],
   "signed-out": ["You’re signed out", "Reload the page to sign in again."],
   "server-too-old": ["Your home server needs an update", "Update MoneyMap Server, then try again."],
+  "server-changed": ["Your records are on another computer", "Reload the page to connect to it."],
   "app-too-old": ["There’s a newer MoneyMap", "Reload the page to get it."],
 };
 

@@ -10,6 +10,7 @@ import (
 	"github.com/coder/websocket"
 	"google.golang.org/protobuf/proto"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -26,6 +27,7 @@ const (
 type Hub struct {
 	store   *store.Store
 	signIn  SignIn
+	open    channel.Opener
 	version string
 	origins []string
 
@@ -44,46 +46,44 @@ type Hub struct {
 	reportedAt   time.Time
 	isReporting  bool // a ReportsChanged is on its way
 
-	closing context.Context
-	close   context.CancelFunc
-	open    sync.WaitGroup
+	closing  context.Context
+	close    context.CancelFunc
+	sessions sync.WaitGroup
 }
 
 // NewHub lets browsers in from the server's own web app, and from the web apps at origins, such as "https://example.com".
-func NewHub(s *store.Store, signIn SignIn, version string, origins ...string) *Hub {
+func NewHub(s *store.Store, signIn SignIn, open channel.Opener, version string, origins ...string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
-		store: s, signIn: signIn, version: version, origins: origins,
+		store: s, signIn: signIn, open: open, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
 		live: map[*session]string{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}
 }
 
 func (h *Hub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
-	conn, err := websocket.Accept(w, r, &websocket.AcceptOptions{
-		CompressionMode: websocket.CompressionNoContextTakeover, OriginPatterns: h.origins,
-	})
+	socket, err := websocket.Accept(w, r, &websocket.AcceptOptions{OriginPatterns: h.origins})
 	if err != nil {
 		return
 	}
 	h.mu.Lock()
 	if h.closing.Err() != nil {
 		h.mu.Unlock()
-		_ = conn.Close(websocket.StatusGoingAway, "closing")
+		_ = socket.Close(websocket.StatusGoingAway, "closing")
 		return
 	}
-	h.open.Add(1)
+	h.sessions.Add(1)
 	h.mu.Unlock()
-	defer h.open.Done()
+	defer h.sessions.Done()
 
-	newSession(h, conn).run(r.Context())
+	newSession(h, socket).run(r.Context())
 }
 
 func (h *Hub) Close() {
 	h.mu.Lock()
 	h.close()
 	h.mu.Unlock()
-	h.open.Wait()
+	h.sessions.Wait()
 }
 
 func (h *Hub) load(ctx context.Context, s *session, m member.Member, requestID uint32, req *homev1.LoadRequest) error {

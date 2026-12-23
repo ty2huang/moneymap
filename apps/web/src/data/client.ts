@@ -1,6 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { createStore } from "zustand/vanilla";
+import { type Connection, connect } from "../channel/connection";
 import { setTimeZone } from "../lib/dates";
 import { uuidv7 } from "../lib/uuid";
 import { whileUsed } from "../lib/whileUsed";
@@ -26,7 +27,8 @@ const MOST_STEPS = 100;
 const SHORT_OUTAGE_MS = 3000;
 const LONG_OUTAGE_MS = 60_000;
 
-export type Refusal = "no-access" | "server-too-old" | "app-too-old" | "bad-token" | "signed-out";
+export type Refusal =
+  "no-access" | "server-too-old" | "server-changed" | "app-too-old" | "bad-token" | "signed-out";
 
 // Thrown by getAccess when trying again wouldn't help.
 export class AccessRefused extends Error {
@@ -41,6 +43,8 @@ export interface Access {
   // Of the WebSocket. It can be different each time.
   url: string;
   token: string;
+  // The home server's public key, to encrypt to. Null only for one in local mode, which has no encryption.
+  serverKey: Uint8Array | null;
 }
 
 export interface HouseholdState {
@@ -128,7 +132,7 @@ export class HouseholdClient {
   // For caching answers: reportsVersion starts over with each client.
   readonly id = uuidv7();
   readonly #options: Options;
-  #socket: WebSocket | null = null;
+  #connection: Connection | null = null;
   #stopped = true;
   // The latest attempt to connect. The results of earlier ones are ignored.
   #connecting: symbol | undefined;
@@ -136,6 +140,7 @@ export class HouseholdClient {
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
   #requestId = 0;
+  #serverKey: Uint8Array | null = null;
   #renewing: ReturnType<typeof setInterval> | undefined;
   #renewals = new Set<number>();
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>();
@@ -157,6 +162,12 @@ export class HouseholdClient {
 
   constructor(options: Options) {
     this.#options = options;
+  }
+
+  // Which home server this is connected to, or was last. Renewing the token can name another one before then. Null in
+  // local mode.
+  get serverKey(): Uint8Array | null {
+    return this.#serverKey;
   }
 
   start() {
@@ -181,7 +192,7 @@ export class HouseholdClient {
   }
 
   retry() {
-    if (this.#stopped || this.#socket) return;
+    if (this.#stopped || this.#connection) return;
     clearTimeout(this.#retry);
     this.#attempt = 0;
     this.#store.setState({ status: "connecting", refusal: null });
@@ -209,7 +220,7 @@ export class HouseholdClient {
 
   #wake = () => {
     if (document.visibilityState === "hidden") return;
-    if (!this.#socket) this.retry();
+    if (!this.#connection) this.retry();
     else if (this.#store.getState().status === "live" && !this.#loading) this.#load();
   };
 
@@ -226,38 +237,37 @@ export class HouseholdClient {
       return;
     }
     if (attempt !== this.#connecting) return;
-    const open = this.#options.openSocket ?? ((url: string) => new WebSocket(url));
-    const socket = open(access.url);
-    socket.binaryType = "arraybuffer";
-    this.#socket = socket;
-    socket.onopen = () => {
-      const { appVersion } = this.#options;
-      this.#request({
-        case: "hello",
-        value: create(pb.HelloSchema, {
-          accessToken: access.token,
-          appVersion,
-          protocol: PROTOCOL,
-        }),
-      });
-    };
-    socket.onmessage = ({ data }) => {
-      if (socket !== this.#socket) return;
-      try {
-        this.#receive(fromBinary(pb.ServerMessageSchema, new Uint8Array(data as ArrayBuffer)));
-      } catch (error) {
-        console.error("Couldn't use a message from the server", error);
-        this.#lost();
-      }
-    };
-    socket.onclose = () => {
-      if (socket === this.#socket) this.#lost();
-    };
+    const { appVersion, openSocket } = this.#options;
+    this.#serverKey = access.serverKey;
+    this.#connection = connect({
+      url: access.url,
+      serverKey: access.serverKey,
+      openSocket,
+      onOpen: () => {
+        this.#request({
+          case: "hello",
+          value: create(pb.HelloSchema, {
+            accessToken: access.token,
+            appVersion,
+            protocol: PROTOCOL,
+          }),
+        });
+      },
+      onMessage: (message) => {
+        try {
+          this.#receive(fromBinary(pb.ServerMessageSchema, message));
+        } catch (error) {
+          console.error("Couldn't use a message from the server", error);
+          this.#lost();
+        }
+      },
+      onClose: () => this.#lost(),
+    });
   }
 
   #drop() {
-    const socket = this.#socket;
-    this.#socket = null;
+    const connection = this.#connection;
+    this.#connection = null;
     this.#loading = null;
     this.#sent.clear();
     clearInterval(this.#renewing);
@@ -266,7 +276,7 @@ export class HouseholdClient {
     this.#asked.clear();
     for (const timeout of this.#timeouts.values()) clearTimeout(timeout);
     this.#timeouts.clear();
-    socket?.close();
+    connection?.close();
   }
 
   #lost() {
@@ -291,7 +301,7 @@ export class HouseholdClient {
       pb.ClientMessageSchema,
       create(pb.ClientMessageSchema, { requestId, message }),
     );
-    this.#socket?.send(bytes);
+    this.#connection?.send(bytes);
     this.#expectAnswer(requestId);
     return requestId;
   }
@@ -359,7 +369,7 @@ export class HouseholdClient {
   }
 
   async #renew() {
-    const socket = this.#socket;
+    const connection = this.#connection;
     let access: Access;
     try {
       access = await this.#options.getAccess();
@@ -367,7 +377,7 @@ export class HouseholdClient {
       // The server hangs up when the old token runs out, and connecting again deals with the error.
       return;
     }
-    if (!socket || socket !== this.#socket) return;
+    if (!connection || connection !== this.#connection) return;
     const renewToken = create(pb.RenewTokenSchema, { accessToken: access.token });
     this.#renewals.add(this.#request({ case: "renewToken", value: renewToken }));
   }
