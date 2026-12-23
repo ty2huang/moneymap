@@ -120,13 +120,6 @@ if (Get-RunningVersion) { Fail 'the server is still running' }
 if (Test-OnSearchPath) { Fail 'the command is still on the search path' }
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
 
-Step 'Install again, with the records that were kept'
-if ((Install $New) -ne 0) { Fail "it didn't install again" }
-Assert-Version $NewVersion
-if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
-& $program uninstall
-if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
-
 Step 'Leave nothing behind when it cannot install'
 Rename-Item $data "$data-kept"
 New-Item -ItemType Directory $data | Out-Null
@@ -136,4 +129,13 @@ if ($LASTEXITCODE -ne 0) { Fail "the folder's owner didn't change" }
 if ((Install $New) -eq 0) { Fail "it used a folder that isn't its own" }
 if (Test-Path "$env:ProgramFiles\MoneyMap") { Fail 'the program was left behind' }
 if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service was left behind' }
+Remove-Item $data
+Rename-Item "$data-kept" $data
+
+Step 'Install again, with the records that were kept'
+if ((Install $New) -ne 0) { Fail "it didn't install again" }
+Assert-Version $NewVersion
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
+& $program uninstall
+if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
 Write-Host 'Everything passed.'
