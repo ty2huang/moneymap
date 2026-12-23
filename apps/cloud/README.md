@@ -22,12 +22,20 @@ It starts the Worker, a local database, the web app and MoneyMap Server. Open ht
 
 ## Put it online
 
+Every merge into `main` goes online once the GitHub checks pass (`.github/workflows/deploy.yml`). The workflow then checks that the new web app is being served and that signing in starts. It keeps the Worker's secrets, and stops if one is missing. To undo a merge, revert it.
+
+It doesn't change the database's tables. If a pull request adds a migration, run it with `DATABASE_URL=<its address> pnpm migrate` before merging, so write migrations that the version online can work with too.
+
+The workflow needs a Cloudflare API token as the GitHub secret `CLOUDFLARE_API_TOKEN`. Start from the template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account. Put it in an environment named `production` that only `main` can use, under Settings > Environments. A repository secret works too, but then a workflow on any branch of this repository can read it. Pull requests from forks never can.
+
+### The first time
+
 It fits Cloudflare's and Neon's free plans.
 
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `cloudflare.config.ts`, and the database's region under `placement`.
-3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs.
-4. Run `pnpm build` at the root, then `pnpm run deploy --secrets-file <the .env>` here.
+3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. The workflow expects the Worker's `workers.dev` address; for a domain, change `scripts/findAddress.ts`.
+4. Run `pnpm build` at the root, then `pnpm run deploy --secrets-file <the .env>` here. Do the same to change a secret later.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 
