@@ -1,0 +1,103 @@
+; The setup program for Windows, with the server and its desktop app. Built with Inno Setup:
+;   ISCC /DVersion=1.2.3 /DServer=<moneymap-server.exe> /DDesktop=<moneymap-server-desktop.exe> /O<folder> setup.iss
+#define Name "MoneyMap Server"
+#define DesktopExe "moneymap-server-desktop.exe"
+
+[Setup]
+; Windows recognises an installed copy by this, so it must never change.
+AppId={{6C0E3B52-1B0A-4B7C-9A5E-3D1C5B0F7A44}
+AppName={#Name}
+AppVersion={#Version}
+AppPublisher=MoneyMap
+AppPublisherURL=https://github.com/ty2huang/moneymap
+VersionInfoVersion={#Version}
+SetupIconFile=..\..\apps\server\desktop\packaging\icon.ico
+UninstallDisplayIcon={app}\{#DesktopExe}
+UninstallDisplayName={#Name}
+; moneymap-server install always uses this folder.
+DefaultDirName={autopf}\MoneyMap
+DisableDirPage=yes
+DisableProgramGroupPage=yes
+PrivilegesRequired=admin
+MinVersion=10.0
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
+WizardStyle=modern
+OutputBaseFilename=MoneyMap-Server-Setup
+
+[Files]
+; The server installs itself, the same way as without this setup program. See PrepareToInstall.
+Source: "{#Server}"; DestName: "moneymap-server.exe"; Flags: dontcopy
+Source: "{#Desktop}"; DestName: "{#DesktopExe}"; DestDir: "{app}"; Flags: ignoreversion
+
+[Icons]
+Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#DesktopExe}"
+
+[Run]
+Filename: "{app}\{#DesktopExe}"; Description: "Open {#Name} and connect it to your household"; Flags: postinstall nowait skipifsilent runasoriginaluser
+
+[Code]
+const
+  WebViewClient = 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  // Microsoft's small installer: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
+  WebViewInstaller = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
+
+function RunServer(Exe, Command: String): String;
+var
+  Code: Integer;
+  Output: TExecOutput;
+begin
+  Result := '';
+  if not ExecAndCaptureOutput(Exe, Command, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code, Output) then
+    Result := SysErrorMessage(Code)
+  else if Code <> 0 then
+    Result := StringJoin(#13#10, Output.StdErr);
+end;
+
+function HasWebView: Boolean;
+var
+  Version: String;
+begin
+  Result :=
+    (RegQueryStringValue(HKLM32, 'SOFTWARE\' + WebViewClient, 'pv', Version) or
+     RegQueryStringValue(HKCU, 'Software\' + WebViewClient, 'pv', Version)) and
+    (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+// The desktop app shows its window with WebView2. Windows 11 has it, and so do most Windows 10 computers.
+procedure InstallWebView;
+var
+  Code: Integer;
+begin
+  try
+    DownloadTemporaryFile(WebViewInstaller, 'webview2.exe', '', nil);
+    if Exec(ExpandConstant('{tmp}\webview2.exe'), '/silent /install', '', SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0) then
+      exit;
+  except
+    Log(GetExceptionMessage);
+  end;
+  SuppressibleMsgBox('The server will work, but its desktop app needs Microsoft Edge WebView2, which couldn''t be installed. ' +
+    'You can get it from https://developer.microsoft.com/microsoft-edge/webview2.', mbInformation, MB_OK, IDOK);
+end;
+
+// Setup stops before it changes anything else if this returns an error.
+function PrepareToInstall(var NeedsRestart: Boolean): String;
+begin
+  ExtractTemporaryFile('moneymap-server.exe');
+  Result := RunServer(ExpandConstant('{tmp}\moneymap-server.exe'), 'install');
+  if (Result = '') and not HasWebView then InstallWebView;
+end;
+
+procedure CurUninstallStepChanged(Step: TUninstallStep);
+var
+  Server, Problem: String;
+begin
+  if Step <> usUninstall then exit;
+  Server := ExpandConstant('{app}\moneymap-server.exe');
+  if not FileExists(Server) then exit;
+  Problem := RunServer(Server, 'uninstall');
+  if Problem <> '' then begin
+    SuppressibleMsgBox('The server couldn''t be uninstalled:' #13#10 + Problem, mbError, MB_OK, IDOK);
+    Abort;
+  end;
+end;
