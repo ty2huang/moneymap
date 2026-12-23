@@ -22,6 +22,7 @@ type Options struct {
 	Version      string
 	ComputerName string
 	WebOrigin    string
+	SecurityCode string // empty in local mode
 	IsPaired     func() bool
 	// WatchPairing is nil in local mode, which has no cloud.
 	WatchPairing func() cloud.Status
@@ -67,7 +68,7 @@ func (s service) GetStatus(ctx context.Context, _ *controlv1.GetStatusRequest) (
 	}
 	status := &controlv1.GetStatusResponse{
 		Version: s.options.Version, ComputerName: s.options.ComputerName, WebOrigin: s.options.WebOrigin,
-		Paired: s.options.IsPaired(), Backup: backups,
+		SecurityCode: s.options.SecurityCode, Paired: s.options.IsPaired(), Backup: backups,
 	}
 	if s.options.WatchPairing != nil {
 		link := s.options.WatchPairing()

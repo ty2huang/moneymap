@@ -8,6 +8,7 @@ import (
 	"sync"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
@@ -17,6 +18,7 @@ type HouseholdOptions struct {
 	Path      string
 	Household store.Household
 	SignIn    live.SignIn
+	Channel   channel.Opener
 	Backups   *backup.Backups
 	Version   string
 	// Origins are the web apps that may connect, besides one that this server serves itself.
@@ -45,7 +47,7 @@ func (h *Household) open(ctx context.Context) error {
 		return err
 	}
 	h.records = records
-	h.hub = live.NewHub(records, h.options.SignIn, h.options.Backups, h.options.Version, h.options.Origins...)
+	h.hub = live.NewHub(records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
 	return nil
 }
 

@@ -85,7 +85,7 @@ function Unpaired({ status: { pairingCode, webOrigin } }: { status: GetStatusRes
   );
 }
 
-function Paired({ status: { connected, webOrigin } }: { status: GetStatusResponse }) {
+function Paired({ status: { connected, webOrigin, securityCode } }: { status: GetStatusResponse }) {
   // Local mode has no cloud.
   const isOnline = connected || !webOrigin;
   return (
@@ -96,6 +96,12 @@ function Paired({ status: { connected, webOrigin } }: { status: GetStatusRespons
           ? "It keeps your household’s records. Leave it on so that everyone can reach them."
           : "People may not be able to connect right now. Check that this computer is online. MoneyMap Server keeps trying."}
       </p>
+      {securityCode && (
+        <p className="muted">
+          If MoneyMap asks you to check this computer’s security code, it’s{" "}
+          <code>{securityCode}</code>
+        </p>
+      )}
       {webOrigin && (
         <button
           type="button"

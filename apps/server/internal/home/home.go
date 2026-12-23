@@ -18,6 +18,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
@@ -27,9 +28,10 @@ import (
 )
 
 type Options struct {
-	Dir      string
-	ServerID string
-	Version  string
+	Dir        string
+	ServerID   string
+	ChannelKey channel.Key
+	Version    string
 	// WebOrigin is the address of the web app that may connect, such as "https://example.com".
 	WebOrigin string
 	Backups   *backup.Backups
@@ -117,7 +119,8 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 		Household: store.Household{
 			ID: id.String(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone(),
 		},
-		SignIn: signIn{h, id.String()}, Backups: h.options.Backups, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
+		SignIn: signIn{h, id.String()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups,
+		Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
 }
 

@@ -20,6 +20,7 @@ async function update() {
   document.querySelector(".web-app").textContent = new URL(status.webOrigin).host;
   byId("offline").hidden = status.connected;
   byId("code").textContent = status.code ?? "";
+  byId("security-code").textContent = status.securityCode;
   if (status.paired) show("paired");
   else show(status.code ? "unpaired" : "connecting");
 }

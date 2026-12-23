@@ -16,6 +16,7 @@ import (
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -44,7 +45,7 @@ func startServer(t *testing.T, configure ...func(*Hub)) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hub := NewHub(records, signIn, backups, "test")
+	hub := NewHub(records, signIn, channel.Unencrypted, backups, "test")
 	for _, change := range configure {
 		change(hub)
 	}
@@ -71,7 +72,7 @@ func connect(t *testing.T, url string) *app {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	t.Cleanup(cancel)
-	conn, _, err := websocket.Dial(ctx, url, &websocket.DialOptions{CompressionMode: websocket.CompressionNoContextTakeover})
+	conn, _, err := websocket.Dial(ctx, url, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

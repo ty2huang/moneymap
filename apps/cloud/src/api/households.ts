@@ -15,7 +15,8 @@ type HouseholdRow = typeof households.$inferSelect;
 
 export async function householdMessage(household: HouseholdRow, role: MemberRole) {
   const { id, name, currency, serverId, serverLabel } = household;
-  const { isOnline, lastSeenAt, version } = await exports.HomeServer.getByName(serverId).info();
+  const { isOnline, lastSeenAt, version, channelKey } =
+    await exports.HomeServer.getByName(serverId).info();
   return {
     id,
     name,
@@ -27,6 +28,7 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
       state: isOnline ? ServerState.ONLINE : ServerState.OFFLINE,
       lastSeenAt: timestampFromMs(lastSeenAt),
       version,
+      channelKey,
     },
   };
 }

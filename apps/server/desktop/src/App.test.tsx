@@ -98,6 +98,12 @@ test("shows the pairing code until the computer is paired", async () => {
   expect(screen.getByRole("button", { name: "Back up now" })).toHaveProperty("disabled", true);
 });
 
+test("shows the security code once it’s paired", async () => {
+  stub.getStatus?.mockResolvedValue({ ...paired(), securityCode: "7KQF-29XN" });
+  renderApp();
+  expect(await screen.findByText("7KQF-29XN")).toBeDefined();
+});
+
 test("offers to set the server up when it isn’t running", async () => {
   stub.getStatus?.mockRejectedValue(new ConnectError("not running", Code.Unavailable));
   vi.mocked(install).mockRejectedValue(new Error("lingering is off"));

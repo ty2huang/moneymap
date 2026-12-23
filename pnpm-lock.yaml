@@ -160,6 +160,15 @@ importers:
       '@moneymap/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@noble/ciphers':
+        specifier: ^2.5.0
+        version: 2.5.0
+      '@noble/curves':
+        specifier: ^2.5.1
+        version: 2.5.1
+      '@noble/hashes':
+        specifier: ^2.5.1
+        version: 2.5.1
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -1048,6 +1057,10 @@ packages:
 
   '@noble/ciphers@2.5.0':
     resolution: {integrity: sha512-8GB6VZwFrAex77/Mu3UBHhoTKxod8lc0yXxoGyhhyp9uXDLBVE4LoIQCJyOcQInmU7s7GcT0jqa3Vm7aTu7Xww==}
+    engines: {node: '>= 20.19.0'}
+
+  '@noble/curves@2.5.1':
+    resolution: {integrity: sha512-1FShlPp+nntgIrpGmAShGLiF/hOJGFV7oP99Wckc1VQEXnt9NURZQqXwdAe9f/1lC3tbYs30ca3tiGI/Kg0wdQ==}
     engines: {node: '>= 20.19.0'}
 
   '@noble/hashes@2.5.1':
@@ -2920,6 +2933,10 @@ snapshots:
       '@jridgewell/sourcemap-codec': 1.6.0
 
   '@noble/ciphers@2.5.0': {}
+
+  '@noble/curves@2.5.1':
+    dependencies:
+      '@noble/hashes': 2.5.1
 
   '@noble/hashes@2.5.1': {}
 

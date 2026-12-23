@@ -18,6 +18,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/control/service"
@@ -167,7 +168,7 @@ func runLocal(ctx context.Context, c config, listener net.Listener) (err error) 
 	}
 	served, err := home.OpenHousehold(ctx, home.HouseholdOptions{
 		Path: path, Household: household, SignIn: live.LocalSignIn{HouseholdID: household.ID, Members: localMembers},
-		Backups: backups, Version: httpapi.Version,
+		Channel: channel.Unencrypted, Backups: backups, Version: httpapi.Version,
 	})
 	if err != nil {
 		return err
@@ -211,12 +212,16 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	if err != nil {
 		return err
 	}
+	key, err := channel.LoadKey(filepath.Join(c.dataDir, "channel-key.pem"))
+	if err != nil {
+		return err
+	}
 	backups, err := backup.New(ctx, c.dataDir)
 	if err != nil {
 		return err
 	}
 	served, err := home.Open(ctx, home.Options{
-		Dir: c.dataDir, ServerID: identity.ID(), Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
+		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
 	})
 	if err != nil {
 		return err
@@ -225,10 +230,11 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	backups.Use(served)
 
 	group, ctx := errgroup.WithContext(ctx)
-	computer := computerName()
+	computer, securityCode := computerName(), channel.SecurityCode(key.Public())
 	var useRoute func(tunnel.Route)
 	link := cloud.NewLink(cloud.Options{
 		Origin: c.cloud, Identity: identity, ComputerName: computer, Version: httpapi.Version,
+		ChannelKey: key.Public(),
 		OnAssignment: func(ctx context.Context, assignment *cloudv1.Assignment) error {
 			if err := served.Assign(ctx, assignment); err != nil {
 				return err
@@ -264,13 +270,14 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
 		return serveControl(ctx, c.dataDir, service.Options{
-			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud,
+			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
 		})
 	})
 	group.Go(func() error {
 		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
-			WebOrigin: c.cloud, ComputerName: computer, IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
+			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: securityCode,
+			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
 		})}))
 	})
 	if !served.IsPaired() {

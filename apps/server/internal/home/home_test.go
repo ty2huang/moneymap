@@ -17,6 +17,7 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -35,12 +36,16 @@ func open(t *testing.T, dir string) *Home {
 
 func openWithBackups(t *testing.T, dir string) (*Home, *backup.Backups) {
 	t.Helper()
+	key, err := channel.LoadKey(filepath.Join(dir, "channel-key.pem"))
+	if err != nil {
+		t.Fatal(err)
+	}
 	backups, err := backup.New(t.Context(), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
 	h, err := Open(t.Context(), Options{
-		Dir: dir, ServerID: "server", Version: "test", WebOrigin: "https://app.example", Backups: backups,
+		Dir: dir, ServerID: "server", ChannelKey: key, Version: "test", WebOrigin: "https://app.example", Backups: backups,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +69,7 @@ func assign(t *testing.T, h *Home, a *cloudv1.Assignment) {
 	}
 }
 
-func signInTo(t *testing.T, url string, key ed25519.PrivateKey, household string) (*websocket.Conn, *homev1.ServerMessage) {
+func signInTo(t *testing.T, h *Home, url string, key ed25519.PrivateKey, household string) (channel.Conn, *homev1.ServerMessage) {
 	t.Helper()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
 		"sub": "jordan", "hid": household, "aud": "server", "role": "owner", "exp": time.Now().Add(time.Minute).Unix(),
@@ -74,16 +79,20 @@ func signInTo(t *testing.T, url string, key ed25519.PrivateKey, household string
 	}
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	conn, _, err := websocket.Dial(ctx, url+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
+	socket, _, err := websocket.Dial(ctx, url+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { _ = conn.CloseNow() })
-	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1, AccessToken: token}}})
-	if err := conn.Write(ctx, websocket.MessageBinary, hello); err != nil {
+	t.Cleanup(func() { _ = socket.CloseNow() })
+	conn, err := channel.Dial(ctx, socket, h.options.ChannelKey.Public())
+	if err != nil {
 		t.Fatal(err)
 	}
-	_, data, err := conn.Read(ctx)
+	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1, AccessToken: token}}})
+	if err := conn.Write(ctx, hello); err != nil {
+		t.Fatal(err)
+	}
+	data, err := conn.Read(ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,11 +116,11 @@ func TestAHouseholdIsServedOnceItsAssigned(t *testing.T) {
 	if h.Route() != (tunnel.Route{Quick: true}) {
 		t.Errorf("got route %+v", h.Route())
 	}
-	conn, answer := signInTo(t, server.URL, private, oneHousehold)
+	conn, answer := signInTo(t, h, server.URL, private, oneHousehold)
 	if answer.GetWelcome().GetRole() != homev1.Role_ROLE_OWNER {
 		t.Fatalf("got %v", answer)
 	}
-	if _, answer := signInTo(t, server.URL, private, anotherHousehold); answer.GetRefused() == nil {
+	if _, answer := signInTo(t, h, server.URL, private, anotherHousehold); answer.GetRefused() == nil {
 		t.Errorf("got %v", answer)
 	}
 
@@ -124,7 +133,7 @@ func TestAHouseholdIsServedOnceItsAssigned(t *testing.T) {
 
 	hungUp := make(chan error, 1)
 	go func() {
-		_, _, err := conn.Read(t.Context())
+		_, err := conn.Read(t.Context())
 		hungUp <- err
 	}()
 	assign(t, h, &cloudv1.Assignment{TokenKeys: [][]byte{public}})
@@ -147,9 +156,10 @@ func TestTheHouseholdIsServedAgainWithoutTheCloud(t *testing.T) {
 	if err := first.Close(); err != nil {
 		t.Fatal(err)
 	}
-	server := httptest.NewServer(open(t, dir))
+	h := open(t, dir)
+	server := httptest.NewServer(h)
 	defer server.Close()
-	if _, answer := signInTo(t, server.URL, private, oneHousehold); answer.GetWelcome() == nil {
+	if _, answer := signInTo(t, h, server.URL, private, oneHousehold); answer.GetWelcome() == nil {
 		t.Errorf("got %v", answer)
 	}
 }
@@ -174,7 +184,7 @@ func TestAHouseholdIDThatIsAPathIsRefused(t *testing.T) {
 	}
 }
 
-func addAccount(t *testing.T, conn *websocket.Conn, name string) {
+func addAccount(t *testing.T, conn channel.Conn, name string) {
 	t.Helper()
 	answer := ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{
 		CommitId: uuid.NewString(),
@@ -189,7 +199,7 @@ func addAccount(t *testing.T, conn *websocket.Conn, name string) {
 	}
 }
 
-func accountNames(t *testing.T, conn *websocket.Conn) []string {
+func accountNames(t *testing.T, conn channel.Conn) []string {
 	t.Helper()
 	var names []string
 	answer := ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
@@ -201,19 +211,18 @@ func accountNames(t *testing.T, conn *websocket.Conn) []string {
 	return names
 }
 
-func ask(t *testing.T, conn *websocket.Conn, msg *homev1.ClientMessage) *homev1.ServerMessage {
+func ask(t *testing.T, conn channel.Conn, msg *homev1.ClientMessage) *homev1.ServerMessage {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
-	conn.SetReadLimit(1 << 24)
 	data, err := proto.Marshal(msg)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := conn.Write(ctx, websocket.MessageBinary, data); err != nil {
+	if err := conn.Write(ctx, data); err != nil {
 		t.Fatal(err)
 	}
-	if _, data, err = conn.Read(ctx); err != nil {
+	if data, err = conn.Read(ctx); err != nil {
 		t.Fatal(err)
 	}
 	answer := &homev1.ServerMessage{}
@@ -229,7 +238,7 @@ func TestRestoringPutsBackTheRecordsAndMakesAppsLoadThemAgain(t *testing.T) {
 	server := httptest.NewServer(h)
 	defer server.Close()
 	assign(t, h, assignment(public, oneHousehold))
-	conn, before := signInTo(t, server.URL, private, oneHousehold)
+	conn, before := signInTo(t, h, server.URL, private, oneHousehold)
 	addAccount(t, conn, "Backed up")
 	if err := backups.BackUp(t.Context()); err != nil {
 		t.Fatal(err)
@@ -238,16 +247,16 @@ func TestRestoringPutsBackTheRecordsAndMakesAppsLoadThemAgain(t *testing.T) {
 	if err != nil || len(made) != 1 {
 		t.Fatalf("got %v, %v", made, err)
 	}
-	conn, _ = signInTo(t, server.URL, private, oneHousehold)
+	conn, _ = signInTo(t, h, server.URL, private, oneHousehold)
 	addAccount(t, conn, "Added later")
 
 	if err := backups.Restore(t.Context(), made[0].Path, ""); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := conn.Read(t.Context()); err == nil {
+	if _, err := conn.Read(t.Context()); err == nil {
 		t.Error("the app is still connected")
 	}
-	conn, after := signInTo(t, server.URL, private, oneHousehold)
+	conn, after := signInTo(t, h, server.URL, private, oneHousehold)
 	if after.GetWelcome().GetEpoch() == before.GetWelcome().GetEpoch() {
 		t.Error("the epoch is the same, so apps would keep what they had")
 	}
@@ -262,7 +271,7 @@ func TestAFailedReplacementKeepsTheRecords(t *testing.T) {
 	server := httptest.NewServer(h)
 	defer server.Close()
 	assign(t, h, assignment(public, oneHousehold))
-	conn, _ := signInTo(t, server.URL, private, oneHousehold)
+	conn, _ := signInTo(t, h, server.URL, private, oneHousehold)
 	addAccount(t, conn, "Mine")
 
 	junk := filepath.Join(t.TempDir(), "junk.db")
@@ -273,7 +282,7 @@ func TestAFailedReplacementKeepsTheRecords(t *testing.T) {
 		if err := h.Replace(t.Context(), path); err == nil {
 			t.Error("no error")
 		}
-		conn, _ = signInTo(t, server.URL, private, oneHousehold)
+		conn, _ = signInTo(t, h, server.URL, private, oneHousehold)
 		if names := accountNames(t, conn); !slices.Equal(names, []string{"Mine"}) {
 			t.Errorf("got accounts %v", names)
 		}
@@ -287,11 +296,11 @@ func TestAskingAboutBackupsWhileClosing(t *testing.T) {
 	server := httptest.NewServer(h)
 	defer server.Close()
 	assign(t, h, assignment(public, oneHousehold))
-	conn, _ := signInTo(t, server.URL, private, oneHousehold)
+	conn, _ := signInTo(t, h, server.URL, private, oneHousehold)
 	status, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetServerStatus{}})
 	go func() {
-		for conn.Write(context.Background(), websocket.MessageBinary, status) == nil {
-			if _, _, err := conn.Read(context.Background()); err != nil {
+		for conn.Write(context.Background(), status) == nil {
+			if _, err := conn.Read(context.Background()); err != nil {
 				return
 			}
 		}
@@ -306,5 +315,35 @@ func TestAskingAboutBackupsWhileClosing(t *testing.T) {
 		}
 	case <-time.After(10 * time.Second):
 		t.Fatal("still closing")
+	}
+}
+
+func TestAnAppWithoutEncryptionIsToldToUpdate(t *testing.T) {
+	public, _, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	assign(t, h, assignment(public, oneHousehold))
+	server := httptest.NewServer(h)
+	defer server.Close()
+	say := func(message []byte) ([]byte, error) {
+		socket, _, err := websocket.Dial(t.Context(), server.URL+"/ws", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = socket.CloseNow() }()
+		if err := socket.Write(t.Context(), websocket.MessageBinary, message); err != nil {
+			t.Fatal(err)
+		}
+		_, data, err := socket.Read(t.Context())
+		return data, err
+	}
+
+	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1}}})
+	data, err := say(hello)
+	answer := &homev1.ServerMessage{}
+	if err != nil || proto.Unmarshal(data, answer) != nil || answer.GetRefused().GetReason() != homev1.Refused_REASON_APP_TOO_OLD {
+		t.Errorf("got %v, %v", answer, err)
+	}
+	if data, err := say(make([]byte, 48)); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
+		t.Errorf("got %x, %v", data, err)
 	}
 }

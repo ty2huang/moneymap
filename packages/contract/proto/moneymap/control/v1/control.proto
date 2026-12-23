@@ -78,6 +78,9 @@ message GetStatusResponse {
   // Six letters and numbers. Empty if the server is paired, or has no code yet.
   string pairing_code = 6;
   BackupStatus backup = 7;
+  // Such as "7KQF-29XN-…". Apps show it too, so that people can check that they're connected to this computer. Empty in
+  // local mode.
+  string security_code = 8;
 }
 
 message BackupStatus {

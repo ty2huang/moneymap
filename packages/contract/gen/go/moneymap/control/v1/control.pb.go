@@ -207,8 +207,11 @@ type GetStatusResponse struct {
 	Connected bool `protobuf:"varint,4,opt,name=connected,proto3" json:"connected,omitempty"`
 	Paired    bool `protobuf:"varint,5,opt,name=paired,proto3" json:"paired,omitempty"`
 	// Six letters and numbers. Empty if the server is paired, or has no code yet.
-	PairingCode   string        `protobuf:"bytes,6,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
-	Backup        *BackupStatus `protobuf:"bytes,7,opt,name=backup,proto3" json:"backup,omitempty"`
+	PairingCode string        `protobuf:"bytes,6,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
+	Backup      *BackupStatus `protobuf:"bytes,7,opt,name=backup,proto3" json:"backup,omitempty"`
+	// Such as "7KQF-29XN-…". Apps show it too, so that people can check that they're connected to this computer. Empty in
+	// local mode.
+	SecurityCode  string `protobuf:"bytes,8,opt,name=security_code,json=securityCode,proto3" json:"security_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -290,6 +293,13 @@ func (x *GetStatusResponse) GetBackup() *BackupStatus {
 		return x.Backup
 	}
 	return nil
+}
+
+func (x *GetStatusResponse) GetSecurityCode() string {
+	if x != nil {
+		return x.SecurityCode
+	}
+	return ""
 }
 
 type BackupStatus struct {
@@ -1273,7 +1283,7 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\fKIND_BAD_KEY\x10\x18\x12\x18\n" +
 	"\x14KIND_OTHER_HOUSEHOLD\x10\x19\x12\x16\n" +
 	"\x12KIND_NEWER_VERSION\x10\x1a\"\x12\n" +
-	"\x10GetStatusRequest\"\x85\x02\n" +
+	"\x10GetStatusRequest\"\xaa\x02\n" +
 	"\x11GetStatusResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x1d\n" +
@@ -1282,7 +1292,8 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\tconnected\x18\x04 \x01(\bR\tconnected\x12\x16\n" +
 	"\x06paired\x18\x05 \x01(\bR\x06paired\x12!\n" +
 	"\fpairing_code\x18\x06 \x01(\tR\vpairingCode\x129\n" +
-	"\x06backup\x18\a \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"\xdc\x03\n" +
+	"\x06backup\x18\a \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\x12#\n" +
+	"\rsecurity_code\x18\b \x01(\tR\fsecurityCode\"\xdc\x03\n" +
 	"\fBackupStatus\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12,\n" +
 	"\x12is_standard_folder\x18\x02 \x01(\bR\x10isStandardFolder\x12\"\n" +

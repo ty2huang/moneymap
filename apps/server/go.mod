@@ -9,6 +9,7 @@ require (
 	filippo.io/age v1.4.0
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/coder/websocket v1.8.17
+	github.com/flynn/noise v1.1.0
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
 	github.com/kardianos/service v1.3.0

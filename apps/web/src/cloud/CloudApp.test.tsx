@@ -1,12 +1,15 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
-import { accessTo } from "./api";
+import { securityCode } from "../channel/securityCode";
+import { HouseholdAccess } from "./access";
 import { CloudApp } from "./CloudApp";
 
 type Answer = (request: Record<string, unknown>) => unknown;
 
 const refusal = (status: number, code: string) => Response.json({ code }, { status });
+const keyOf = (n: number) => new Uint8Array(32).fill(n);
+const channelKey = btoa(String.fromCharCode(...keyOf(1)));
 const signedOut = () => refusal(401, "unauthenticated");
 
 function stubCloud(answers: Record<string, Answer>) {
@@ -36,6 +39,7 @@ afterEach(() => {
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
+  localStorage.clear();
   window.history.replaceState(null, "", "/");
 });
 
@@ -106,8 +110,8 @@ test("says when no computer shows the code", async () => {
 test("access is asked for again when it’s old, or to look for an offline home server", async () => {
   vi.useFakeTimers();
   let url = "";
-  const fetch = stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url }) });
-  const getAccess = accessTo("h_1");
+  const fetch = stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url, channelKey }) });
+  const { get: getAccess } = new HouseholdAccess("h_1");
   const retryFor = async (ms: number) => {
     const before = fetch.mock.calls.length;
     for (let waited = 0; waited < ms; waited += 1000) {
@@ -125,7 +129,7 @@ test("access is asked for again when it’s old, or to look for an offline home 
   url = "wss://home.example/ws";
   vi.advanceTimersByTime(65_000);
   const asked = fetch.mock.calls.length;
-  expect(await getAccess()).toEqual({ url, token: "token" });
+  expect(await getAccess()).toEqual({ url, token: "token", serverKey: keyOf(1) });
   await getAccess();
   expect(fetch).toHaveBeenCalledTimes(asked + 1);
 });
@@ -146,7 +150,43 @@ test("asks to sign in again if the session ends while the app opens", async () =
 
 test("someone who lost access or was signed out isn’t kept waiting", async () => {
   stubCloud({ CreateAccessToken: () => refusal(404, "not_found") });
-  await expect(accessTo("h_1")()).rejects.toMatchObject({ refusal: "no-access" });
+  await expect(new HouseholdAccess("h_1").get()).rejects.toMatchObject({ refusal: "no-access" });
   stubCloud({ CreateAccessToken: signedOut });
-  await expect(accessTo("h_1")()).rejects.toMatchObject({ refusal: "signed-out" });
+  await expect(new HouseholdAccess("h_1").get()).rejects.toMatchObject({ refusal: "signed-out" });
+});
+
+test("never connects to a server that can’t encrypt", async () => {
+  stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url: "wss://home.example/ws" }) });
+  const { get } = new HouseholdAccess("h_1");
+  await expect(get()).rejects.toMatchObject({ refusal: "server-too-old" });
+});
+
+test("asks before connecting to another computer than last time", async () => {
+  const opened = vi.fn();
+  vi.stubGlobal(
+    "WebSocket",
+    class {
+      constructor(url: string) {
+        opened(url);
+      }
+      close() {}
+    },
+  );
+  let key = channelKey;
+  stubCloud({
+    GetMe: () => ({ user, households: [{ id: "h_1", name: "The Lee Household" }] }),
+    GetHousehold: () => ({ members: [{ user, role: "ROLE_OWNER" }] }),
+    CreateAccessToken: () => ({ accessToken: "t", url: "wss://home.example/ws", channelKey: key }),
+  });
+  renderApp();
+  await waitFor(() => expect(opened).toHaveBeenCalledOnce());
+  cleanup();
+
+  key = btoa(String.fromCharCode(...keyOf(2)));
+  renderApp();
+  const button = await screen.findByRole("button", { name: "It’s the right computer" });
+  expect(screen.getByText(securityCode(keyOf(2)))).toBeDefined();
+  expect(opened).toHaveBeenCalledOnce();
+  fireEvent.click(button);
+  await waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
 });

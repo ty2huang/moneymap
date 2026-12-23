@@ -31,6 +31,8 @@ type Options struct {
 	Identity     Identity
 	ComputerName string
 	Version      string
+	// ChannelKey is the public key that apps encrypt to.
+	ChannelKey []byte
 	// OnAssignment is called each time the server connects, and whenever the assignment changes. The next one waits
 	// until it returns. An error ends Run.
 	OnAssignment func(context.Context, *cloudv1.Assignment) error
@@ -136,9 +138,10 @@ func (l *Link) connect(ctx context.Context) error {
 		return errors.New("the cloud didn't send a challenge")
 	}
 	if err := l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_Proof{Proof: &cloudv1.Proof{
-		Signature:    l.options.Identity.prove(l.options.Origin, challenge.GetNonce()),
+		Signature:    l.options.Identity.prove(l.options.Origin, challenge.GetNonce(), l.options.ChannelKey),
 		ComputerName: l.options.ComputerName,
 		Version:      l.options.Version,
+		ChannelKey:   l.options.ChannelKey,
 	}}}); err != nil {
 		return err
 	}

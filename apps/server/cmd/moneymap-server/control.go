@@ -155,6 +155,9 @@ func (t terminal) status(ctx context.Context) error {
 		return nil
 	}
 	fmt.Println()
+	if code := status.GetSecurityCode(); code != "" {
+		fmt.Printf("Security code: %s\n", code)
+	}
 	printBackupStatus(status.GetBackup())
 	return nil
 }
