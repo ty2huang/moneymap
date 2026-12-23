@@ -248,7 +248,7 @@
 }
 .security-code {
   display: block;
-  margin-top: 10px;
+  margin: 10px 0 14px;
   padding: 10px;
   font-size: 15px;
   text-align: center;
