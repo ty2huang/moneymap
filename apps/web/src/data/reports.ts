@@ -225,6 +225,8 @@ export interface Room {
       on: string;
       amount: number;
       newLimit: number;
+      // Of what was withdrawn this year. TFSA only.
+      comesBack: number;
       carriedOver: number;
       isCapped: boolean;
       isEstimated: boolean;
@@ -273,6 +275,10 @@ export async function fetchRooms(client: HouseholdClient): Promise<Rooms> {
                       on: p.next.on,
                       amount: Number(p.next.amountCents),
                       newLimit: Number(p.next.newLimitCents),
+                      comesBack:
+                        p.plan === pb.Plan.TFSA
+                          ? Number(p.next.amountCents - p.leftCents - p.next.newLimitCents)
+                          : 0,
                       carriedOver: Number(p.next.carriedOverCents),
                       isCapped: p.next.cappedByLifetime,
                       isEstimated: p.next.isLimitEstimated,

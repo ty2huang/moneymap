@@ -165,7 +165,8 @@ message ContributionRoom {
   string from = 4;
   int64 start_cents = 5;
   repeated RoomFlow contributions = 6;
-  // This year's. They don't add to the room left. In a TFSA they come back next January 1.
+  // This year's. In a TFSA, a withdrawal first takes off any excess there is that day, and the rest comes back next
+  // January 1. In other plans they don't change the figures here.
   repeated RoomFlow withdrawals = 7;
   // Below zero when over.
   int64 left_cents = 8;
@@ -187,6 +188,7 @@ message RoomFlow {
 
 message NextRoom {
   string on = 1;
+  // In a TFSA, this is left_cents, new_limit_cents and the withdrawals that come back.
   int64 amount_cents = 2;
   int64 new_limit_cents = 3;
   // FHSA only.
