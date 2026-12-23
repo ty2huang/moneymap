@@ -44,6 +44,9 @@ type Home struct {
 	// Not under mu, because apps signing in read it, and changing households waits for them while holding mu.
 	assignment atomic.Pointer[cloudv1.Assignment]
 
+	// Whether the saved assignment is the current one. If it isn't, a restart would undo what changed.
+	isSaved atomic.Bool
+
 	mu        sync.RWMutex
 	household *Household // nil while the server isn't paired
 	copying   copying
@@ -69,6 +72,7 @@ func Open(ctx context.Context, options Options) (*Home, error) {
 		slog.Warn("ignoring the saved assignment", "error", err)
 		return h, nil
 	}
+	h.isSaved.Store(true)
 	return h, h.serve(ctx, saved)
 }
 
@@ -77,9 +81,10 @@ func (h *Home) path() string { return filepath.Join(h.options.Dir, "assignment.j
 // Assign switches to a new assignment. If the household is gone from it, the server stops serving it and keeps its
 // records.
 func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error {
-	if proto.Equal(assignment, h.assignment.Load()) {
+	if h.isSaved.Load() && proto.Equal(assignment, h.assignment.Load()) {
 		return nil
 	}
+	h.isSaved.Store(false)
 	if err := h.serve(ctx, assignment); err != nil {
 		return err
 	}
@@ -87,14 +92,18 @@ func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error
 	if err != nil {
 		return err
 	}
-	return fileswap.Write(ctx, h.path(), data)
+	if err := fileswap.Write(ctx, h.path(), data); err != nil {
+		return err
+	}
+	h.isSaved.Store(true)
+	return nil
 }
 
 func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	wanted := assignment.GetHousehold()
-	if assignment.GetMovingIn().GetId() != h.assignment.Load().GetMovingIn().GetId() {
+	if assignment.GetMovingIn() == nil || assignment.GetMoveId() != h.assignment.Load().GetMoveId() {
 		h.copying.stop()
 	}
 	if h.household != nil && h.household.options.Household.ID != wanted.GetId() {
@@ -105,7 +114,7 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 		h.household = nil
 	}
 	if h.household == nil && wanted != nil {
-		if err := h.useArrival(ctx, wanted.GetId()); err != nil {
+		if err := h.useArrival(ctx, wanted.GetId(), assignment.GetMoveId()); err != nil {
 			return fmt.Errorf("using the records from the old computer: %w", err)
 		}
 		opened, err := h.open(ctx, wanted)
@@ -115,7 +124,11 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 		h.household = opened
 		slog.Info("serving the household")
 	}
-	if err := h.removeArrivals(ctx, assignment.GetMovingIn().GetId()); err != nil {
+	arrivingWith := ""
+	if assignment.GetMovingIn() != nil {
+		arrivingWith = assignment.GetMoveId()
+	}
+	if err := h.removeArrivals(ctx, arrivingWith); err != nil {
 		return err
 	}
 	h.assignment.Store(assignment)
@@ -143,11 +156,16 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 }
 
 func (h *Home) recordsPath(householdID string) (string, error) {
-	id, err := uuid.Parse(householdID)
-	if err != nil || id.String() != householdID {
+	if !isUUID(householdID) {
 		return "", fmt.Errorf("the household's id %q isn't a UUID", householdID)
 	}
 	return filepath.Join(h.options.Dir, "household-"+householdID+".db"), nil
+}
+
+// Ids become part of file names, so they have to be what they should be.
+func isUUID(id string) bool {
+	parsed, err := uuid.Parse(id)
+	return err == nil && parsed.String() == id
 }
 
 func describe(assigned *cloudv1.AssignedHousehold) store.Household {
@@ -180,6 +198,9 @@ func (s signIn) StillAllows(access live.Access) bool {
 }
 
 func (s signIn) CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte) error {
+	if !s.home.isSaved.Load() {
+		return errors.New("apps could change the records again after a restart")
+	}
 	return cloud.CheckMove(request, binding, s.home.assignment.Load().GetTokenKeys(), s.home.options.ServerID, s.household)
 }
 

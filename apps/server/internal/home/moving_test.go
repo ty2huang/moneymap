@@ -19,6 +19,11 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
+const (
+	oneMove     = "5d0c1c8e-6a57-4b9b-8f0e-0a3b5a3c7d21"
+	anotherMove = "6e1d2d9f-7b68-4cac-9f1f-1b4c6b4d8e32"
+)
+
 // moveCloud answers for the cloud while a household moves.
 type moveCloud struct {
 	cloud.Identity
@@ -26,7 +31,9 @@ type moveCloud struct {
 	reports chan cloudv1.MoveProgress
 }
 
-func (c moveCloud) MoveSource(context.Context) (*cloudv1.MoveSource, error) { return c.source, nil }
+func (c moveCloud) MoveSource(context.Context, string) (*cloudv1.MoveSource, error) {
+	return c.source, nil
+}
 func (c moveCloud) ReportMove(_ context.Context, _ string, progress cloudv1.MoveProgress) error {
 	c.reports <- progress
 	return nil
@@ -94,12 +101,25 @@ func startMove(t *testing.T, newDir string) *move {
 		},
 		reports: make(chan cloudv1.MoveProgress, 1),
 	}
-	assign(t, m.to, &cloudv1.Assignment{TokenKeys: [][]byte{public}, MovingIn: leaving.GetHousehold()})
+	assign(t, m.to, m.movingIn(oneMove))
 	return m
+}
+
+func (m *move) movingIn(id string) *cloudv1.Assignment {
+	household := assignment(m.public, oneHousehold).GetHousehold()
+	return &cloudv1.Assignment{TokenKeys: [][]byte{m.public}, MovingIn: household, MoveId: id}
+}
+
+func (m *move) movedIn(id string) *cloudv1.Assignment {
+	moved := assignment(m.public, oneHousehold)
+	moved.MoveId = id
+	return moved
 }
 
 func (m *move) run(t *testing.T) cloudv1.MoveProgress {
 	t.Helper()
+	// An earlier run can have left one.
+	m.cloud.reports = make(chan cloudv1.MoveProgress, 1)
 	ctx, stop := context.WithCancel(t.Context())
 	stopped := make(chan error, 1)
 	go func() { stopped <- m.to.RunMoves(ctx, m.cloud) }()
@@ -163,7 +183,7 @@ func TestMovingAHousehold(t *testing.T) {
 		t.Errorf("the old server still has %v", left)
 	}
 
-	assign(t, m.to, assignment(m.public, oneHousehold))
+	assign(t, m.to, m.movedIn(oneMove))
 	if names := namesOn(t, m.to, m.toURL, m.key); !slices.Equal(names, []string{"Moved"}) {
 		t.Errorf("got accounts %v", names)
 	}
@@ -191,6 +211,62 @@ func TestACancelledMove(t *testing.T) {
 	assign(t, m.from, assignment(m.public, oneHousehold))
 	if names := namesOn(t, m.from, m.fromURL, m.key); !slices.Equal(names, []string{"Moved"}) {
 		t.Errorf("got accounts %v", names)
+	}
+}
+
+// The server may not have heard that the first move was cancelled.
+func TestRecordsFromAnEarlierMoveArentUsed(t *testing.T) {
+	t.Parallel()
+	for name, next := range map[string]func(*move) *cloudv1.Assignment{
+		"while the next one copies": func(m *move) *cloudv1.Assignment { return m.movingIn(anotherMove) },
+		"once the next one is done": func(m *move) *cloudv1.Assignment { return m.movedIn(anotherMove) },
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			m := startMove(t, t.TempDir())
+			if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+				t.Fatalf("got %v", progress)
+			}
+			again := open(t, m.to.options.Dir)
+			if len(arrivals(t, again)) != 1 {
+				t.Errorf("got %v after a restart", arrivals(t, again))
+			}
+			assign(t, again, next(m))
+			if left := arrivals(t, again); len(left) > 0 {
+				t.Errorf("still has %v", left)
+			}
+		})
+	}
+}
+
+func TestRecordsCantBeCopiedUntilTheMoveIsSaved(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	assign(t, m.from, assignment(m.public, oneHousehold))
+	saved := m.from.path()
+	if err := os.Remove(saved); err != nil {
+		t.Fatal(err)
+	}
+	// A folder that isn't empty can't be replaced with a file.
+	if err := os.MkdirAll(filepath.Join(saved, "in the way"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	leaving := assignment(m.public, oneHousehold)
+	leaving.MovingOut = true
+	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
+	defer cancel()
+	if err := m.from.Assign(ctx, leaving); err == nil {
+		t.Fatal("saved the assignment over a folder")
+	}
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE {
+		t.Errorf("got %v", progress)
+	}
+	if err := os.RemoveAll(saved); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, m.from, leaving)
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Errorf("got %v", progress)
 	}
 }
 

@@ -6,6 +6,7 @@ import {
   AccessTokenService,
   FromServerSchema,
   HouseholdService,
+  Role,
   type ToServer,
   ToServerSchema,
   UserService,
@@ -104,9 +105,15 @@ export class HomeComputer {
     return new HomeComputer(keys, id);
   }
 
-  async connect({ origin = ORIGIN, computerName = "Den PC", channelKey = this.channelKey } = {}) {
+  async connect({
+    origin = ORIGIN,
+    computerName = "Den PC",
+    channelKey = this.channelKey,
+    canMove = true,
+  } = {}) {
     const response = await callWorker(`/api/home-servers/${this.id}`, {
-      headers: { Upgrade: "websocket" },
+      // Connections are limited per address.
+      headers: { Upgrade: "websocket", "CF-Connecting-IP": this.id },
     });
     const socket = response.webSocket;
     if (!socket) throw new Error(`no WebSocket: ${response.status}`);
@@ -119,6 +126,7 @@ export class HomeComputer {
       this.#wake();
     });
     socket.addEventListener("close", (event) => {
+      if (this.#socket !== socket) return;
       this.closed = event;
       this.#wake();
     });
@@ -129,7 +137,13 @@ export class HomeComputer {
     const signature = await crypto.subtle.sign("Ed25519", this.#keys.privateKey, signed);
     this.send({
       case: "proof",
-      value: { signature: new Uint8Array(signature), computerName, version: "1.0.0", channelKey },
+      value: {
+        signature: new Uint8Array(signature),
+        computerName,
+        version: "1.0.0",
+        channelKey,
+        canMove,
+      },
     });
   }
 
@@ -196,4 +210,12 @@ export async function pairedHousehold(owner: Api) {
   const { household } = await owner.households.createHousehold(newHousehold(code));
   await computer.next("assignment");
   return { householdId: household?.id ?? "", computer };
+}
+
+export async function admitted(owner: Api, householdId: string, name: string, role = Role.EDITOR) {
+  const member = await person(name);
+  const { inviteCode } = await owner.households.regenerateInviteCode({ householdId });
+  await member.households.askToJoin({ inviteCode });
+  await owner.households.admitMember({ householdId, userId: member.id, role });
+  return { member, inviteCode };
 }

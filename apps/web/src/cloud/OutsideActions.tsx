@@ -3,11 +3,11 @@ import { useState } from "react";
 import { useHousehold } from "../app/household";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
+import { useHouseholdDetails } from "./householdDetails";
 import { SignOut } from "./SignOut";
 
 interface Props {
-  // The computer that the household is moving to, if it is.
-  movingTo?: string | undefined;
+  householdId: string;
   // Which the person can open instead.
   others: Household[];
   onOpen: (householdId: string) => void;
@@ -15,8 +15,11 @@ interface Props {
 }
 
 // What the person can do while the household can't be shown.
-export function OutsideActions({ movingTo, others, onOpen, onManage }: Props) {
+export function OutsideActions({ householdId, others, onOpen, onManage }: Props) {
   const { client } = useHousehold();
+  // Another owner may start a move, which is why the household can't be shown then.
+  const { data: details } = useHouseholdDetails(householdId, { isWatched: true });
+  const movingTo = details?.household?.move?.serverLabel;
   const [losing, setLosing] = useState<{ edits: number; action: () => void } | null>(null);
   // It may never connect again, so waiting until they're saved isn't an option here.
   const askFirst = (action: () => void) => () => {

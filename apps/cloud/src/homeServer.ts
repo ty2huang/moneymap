@@ -25,7 +25,7 @@ import {
 const ONLINE_MS = 75_000;
 const CODE_LASTS_MS = 10 * 60_000;
 const CODE_REUSED_MS = 5 * 60_000;
-const TUNNEL_RETRY_MS = 60_000;
+const RETRY_MS = 60_000;
 // Home servers accept tokens a minute longer than they last.
 const MEMBER_CHANGE_LASTS_MS = (LASTS_SECONDS + 2 * 60) * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
@@ -44,16 +44,20 @@ interface MemberChange {
 
 // Once it's handed over, the move can't be cancelled any more.
 interface MoveOut {
+  id: string;
   to: string;
   label: string;
   isHandedOver: boolean;
 }
 
 interface MoveIn {
+  id: string;
   household: PairedHousehold;
   from: string;
   label: string;
   progress: MoveProgress;
+  // It has the records, or goes without them.
+  isReady: boolean;
   isHandedOver: boolean;
 }
 
@@ -62,6 +66,7 @@ interface Saved {
   computerName: string;
   version: string;
   channelKey: Uint8Array;
+  canMove: boolean;
   address: string;
   lastSeenAt: number;
   // One of these becomes household once the database has it too.
@@ -72,6 +77,8 @@ interface Saved {
   memberChanges: MemberChange[];
   movingOut: MoveOut;
   movingIn: MoveIn;
+  // Of the move that brought household here.
+  moveId: string;
   // The households whose tunnels are still to be removed.
   unusedTunnels: string[];
 }
@@ -87,6 +94,8 @@ export interface ServerInfo {
   version: string;
   // What apps encrypt to. Empty if the server is too old to have one.
   channelKey: Uint8Array;
+  // False if the server is too old to copy records from or to.
+  canMove: boolean;
   lastSeenAt: number;
   // An https or loopback http URL, or "" if the server has none.
   address: string;
@@ -176,6 +185,7 @@ export class HomeServer extends DurableObject<Env> {
     this.#put("computerName", proof.computerName.slice(0, MAX_TEXT));
     this.#put("version", proof.version.slice(0, MAX_TEXT));
     this.#put("channelKey", proof.channelKey);
+    this.#put("canMove", proof.canMove);
     this.#put("lastSeenAt", now);
     // It hasn't said yet where it can be reached since it started.
     this.#put("address", "");
@@ -185,7 +195,7 @@ export class HomeServer extends DurableObject<Env> {
 
   #sendAssignment() {
     const household = this.#get("household");
-    const movingIn = this.#get("movingIn")?.household;
+    const movingIn = this.#get("movingIn");
     const tunnel = this.#get("tunnel");
     const settings = tunnelSettings(this.env);
     this.#broadcast({
@@ -198,7 +208,8 @@ export class HomeServer extends DurableObject<Env> {
           changedAt: timestampFromMs(changedAt),
         })),
         movingOut: !!this.#get("movingOut"),
-        ...(movingIn && { movingIn }),
+        ...(movingIn && { movingIn: movingIn.household }),
+        moveId: movingIn?.id ?? this.#get("moveId") ?? "",
         ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
       },
     });
@@ -255,7 +266,7 @@ export class HomeServer extends DurableObject<Env> {
     const settings = tunnelSettings(this.env);
     // Apart, so that an old tunnel that can't be removed doesn't keep the next household from getting one.
     const results = await Promise.allSettled([
-      this.#finishMove(),
+      this.#finishMove(settings),
       ...(settings ? [this.#assignTunnel(settings), this.#removeUnusedTunnels(settings)] : []),
     ]);
     const errors = results.flatMap((result) => (result.status === "rejected" ? result.reason : []));
@@ -263,7 +274,7 @@ export class HomeServer extends DurableObject<Env> {
     console.error("finishing a move or setting up tunnels", ...errors);
     // Throwing would have it tried again only a few times:
     // https://developers.cloudflare.com/durable-objects/api/alarms/
-    await this.ctx.storage.setAlarm(Date.now() + TUNNEL_RETRY_MS);
+    await this.ctx.storage.setAlarm(Date.now() + RETRY_MS);
   }
 
   async #assignTunnel(settings: TunnelSettings) {
@@ -323,8 +334,8 @@ export class HomeServer extends DurableObject<Env> {
       ({ changedAt }) => Date.now() - changedAt < MEMBER_CHANGE_LASTS_MS,
     );
 
-  // The household was deleted, or moved to another server, which then uses its tunnel. This server keeps its records, and
-  // can be paired again.
+  // The household was deleted, or moved to another server, which then replaces its tunnel. This server keeps its records,
+  // and can be paired again.
   async release(householdId: string, { hasMoved } = { hasMoved: false }) {
     const movingIn = this.#get("movingIn");
     if (movingIn?.household.id === householdId) {
@@ -339,7 +350,7 @@ export class HomeServer extends DurableObject<Env> {
       this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
       await this.ctx.storage.setAlarm(Date.now());
     }
-    this.#forget("household", "tunnel", "memberChanges", "movingOut", "movingIn");
+    this.#forget("household", "tunnel", "memberChanges", "movingOut", "movingIn", "moveId");
     this.#sendAssignment();
   }
 
@@ -359,80 +370,77 @@ export class HomeServer extends DurableObject<Env> {
   // still on, so that finishing and cancelling at the same moment can't both happen.
 
   // On the old server. Null if the household is moving already.
-  startMovingOut(householdId: string, to: string, label: string): PairedHousehold | null {
+  startMovingOut(householdId: string, move: Omit<MoveOut, "isHandedOver">): PairedHousehold | null {
     const household = this.#get("household");
     if (household?.id !== householdId || this.#get("movingOut")) return null;
-    this.#put("movingOut", { to, label, isHandedOver: false });
+    this.#put("movingOut", { ...move, isHandedOver: false });
     this.#sendAssignment();
     return household;
   }
 
   // On the old server. False if it's too late.
-  stopMovingOut(householdId: string): boolean {
-    if (this.#get("household")?.id !== householdId) return true;
-    if (this.#get("movingOut")?.isHandedOver) return false;
+  stopMovingOut(moveId: string): boolean {
+    const move = this.#get("movingOut");
+    if (move?.id !== moveId) return true;
+    if (move.isHandedOver) return false;
     this.#forget("movingOut");
     this.#sendAssignment();
     return true;
   }
 
   // On the old server. False if the move was cancelled.
-  handOver(householdId: string, to: string): boolean {
-    const move = this.#movingOutTo(householdId, to);
-    if (move) this.#put("movingOut", { ...move, isHandedOver: true });
-    return !!move;
+  handOver(moveId: string): boolean {
+    const move = this.#get("movingOut");
+    if (move?.id !== moveId) return false;
+    this.#put("movingOut", { ...move, isHandedOver: true });
+    return true;
   }
 
   // On the old server. Null if the move was cancelled.
-  sourceFor(householdId: string, to: string) {
-    if (!this.#movingOutTo(householdId, to)) return null;
+  sourceFor(moveId: string) {
+    if (this.#get("movingOut")?.id !== moveId) return null;
+    // It has to accept the token that goes with this.
+    this.#sendNewTokenKeys();
     const { address, channelKey, isOnline } = this.info();
     return { address: isOnline ? address : "", channelKey };
   }
 
-  #movingOutTo(householdId: string, to: string): MoveOut | undefined {
-    const move = this.#get("movingOut");
-    return this.#get("household")?.id === householdId && move?.to === to ? move : undefined;
+  // On the old server. The new one has to refuse older tokens too, in case the household was there before.
+  memberChangesOf(householdId: string): MemberChange[] {
+    return this.#get("household")?.id === householdId ? this.#memberChanges() : [];
   }
 
-  // On the new server. False if it can't take a household.
-  startMovingIn(household: PairedHousehold, from: string, label: string): boolean {
+  // On the new server, which then finishes the move by itself once it's ready. False if it can't take a household.
+  async startMovingIn(move: Omit<MoveIn, "progress" | "isHandedOver">): Promise<boolean> {
     if (this.#get("household") || this.#get("movingIn") || !this.#socket()) return false;
-    const progress = MoveProgress.COPYING;
-    this.#put("movingIn", { household, from, label, progress, isHandedOver: false });
+    this.#put("movingIn", { ...move, progress: MoveProgress.COPYING, isHandedOver: false });
     this.#sendAssignment();
+    if (move.isReady) await this.ctx.storage.setAlarm(Date.now());
     return true;
   }
 
   // On the new server.
-  stopMovingIn(householdId: string) {
-    if (this.#get("movingIn")?.household.id !== householdId) return;
+  stopMovingIn(moveId: string) {
+    const move = this.#get("movingIn");
+    if (move?.id !== moveId || move.isHandedOver) return;
     this.#forget("movingIn");
     this.#sendAssignment();
   }
 
-  // On the new server. Then it finishes by itself, even if this call's caller is gone.
-  async takeOver(householdId: string) {
-    const move = this.#get("movingIn");
-    const serverId = this.#get("serverId");
-    if (!serverId || move?.household.id !== householdId || move.isHandedOver) return;
-    if (!(await exports.HomeServer.getByName(move.from).handOver(householdId, serverId))) {
-      this.stopMovingIn(householdId);
-      return;
-    }
-    // Servers repeat their reports, so another call may have finished the move meanwhile.
-    const current = this.#get("movingIn");
-    if (current?.household.id !== householdId) return;
-    this.#put("movingIn", { ...current, isHandedOver: true });
-    await this.ctx.storage.setAlarm(Date.now());
-  }
-
   // Each step can be repeated, because an alarm that fails runs again.
-  async #finishMove() {
+  async #finishMove(settings: TunnelSettings | null) {
     const move = this.#get("movingIn");
     const serverId = this.#get("serverId");
-    if (!move?.isHandedOver || !serverId) return;
-    const { household, from, label } = move;
+    if (!move?.isReady || !serverId) return;
+    const { id, household, from, label } = move;
+    const oldServer = exports.HomeServer.getByName(from);
+    if (!move.isHandedOver) {
+      if (!(await oldServer.handOver(id))) {
+        this.stopMovingIn(id);
+        return;
+      }
+      this.#put("movingIn", { ...move, isHandedOver: true });
+    }
     const db = openDatabase(this.env);
     try {
       await db
@@ -443,10 +451,19 @@ export class HomeServer extends DurableObject<Env> {
       // This object can live on for long after the connection is needed.
       await db.$client.end();
     }
-    await exports.HomeServer.getByName(from).release(household.id, { hasMoved: true });
-    // It may have been deleted meanwhile.
-    if (this.#get("movingIn")?.household.id !== household.id) return;
+    // From here on, the household can be deleted, which ends the move.
+    const wasDeleted = () => this.#get("movingIn")?.id !== id;
+    const earlier = await oldServer.memberChangesOf(household.id);
+    if (wasDeleted()) return;
+    const changes = this.#memberChanges();
+    const later = new Set(changes.map(({ userId }) => userId));
+    this.#put("memberChanges", [...earlier.filter((c) => !later.has(c.userId)), ...changes]);
+    await oldServer.release(household.id, { hasMoved: true });
+    // The old computer may not hear of this for a while, and would keep getting some of the tunnel's connections.
+    if (settings) await removeTunnel(settings, household.id);
+    if (wasDeleted()) return;
     this.#put("household", household);
+    this.#put("moveId", id);
     this.#forget("movingIn", "reservations", "code");
     this.#sendAssignment();
     await this.#assignTunnelIfNeeded();
@@ -456,10 +473,10 @@ export class HomeServer extends DurableObject<Env> {
     const move = this.#get("movingIn");
     const serverId = this.#get("serverId");
     if (!move || !serverId) return;
-    const { household, from } = move;
-    const source = await exports.HomeServer.getByName(from).sourceFor(household.id, serverId);
+    const { id, household, from } = move;
+    const source = await exports.HomeServer.getByName(from).sourceFor(id);
     if (!source) {
-      this.stopMovingIn(household.id);
+      this.stopMovingIn(id);
       return;
     }
     this.#send(socket, {
@@ -468,15 +485,17 @@ export class HomeServer extends DurableObject<Env> {
         url: source.address,
         channelKey: source.channelKey,
         token: await signMoveToken(this.env, household.id, from, serverId),
+        moveId: id,
       },
     });
   }
 
-  async #moveReported({ householdId, progress }: MoveReport) {
+  async #moveReported({ moveId, progress }: MoveReport) {
     const move = this.#get("movingIn");
-    if (move?.household.id !== householdId) return;
-    this.#put("movingIn", { ...move, progress });
-    if (progress === MoveProgress.READY) await this.takeOver(householdId);
+    if (move?.id !== moveId || move.isReady) return;
+    const isReady = progress === MoveProgress.READY;
+    this.#put("movingIn", { ...move, progress, isReady });
+    if (isReady) await this.ctx.storage.setAlarm(Date.now());
   }
 
   // A connection can outlive a deploy that changes the keys, and the server would refuse tokens signed with a new one.
@@ -501,6 +520,7 @@ export class HomeServer extends DurableObject<Env> {
       computerName: this.#get("computerName") ?? "",
       version: this.#get("version") ?? "",
       channelKey: this.#get("channelKey") ?? new Uint8Array(),
+      canMove: this.#get("canMove") ?? false,
       lastSeenAt: socket ? this.#lastHeard(socket) : (this.#get("lastSeenAt") ?? 0),
       address: this.#get("address") ?? "",
       movingOut: this.#get("movingOut"),

@@ -12,6 +12,7 @@ class FakeCloudflare {
   tunnels = new Map<string, Record<string, unknown>>();
   records = new Map<string, Record<string, unknown>>();
   failsOn = "";
+  #made = 0;
 
   answer = async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(input, init);
@@ -29,21 +30,21 @@ class FakeCloudflare {
       return item;
     };
     const ok = (result: unknown) => Response.json({ success: true, errors: [], result });
+    const [, tokenOf] = /^GET \/accounts\/acc\/cfd_tunnel\/(\w+)\/token$/.exec(path) ?? [];
+    if (tokenOf) return ok(`${tokenOf}-token`);
+    const [, removed] = /^DELETE \/accounts\/acc\/cfd_tunnel\/(\w+)$/.exec(path) ?? [];
+    if (removed) return ok(this.tunnels.delete(removed));
     switch (path) {
       case "GET /accounts/acc/cfd_tunnel":
         return ok(named(this.tunnels));
       case "POST /accounts/acc/cfd_tunnel":
-        return ok(await add(this.tunnels, `t${this.tunnels.size + 1}`));
-      case "GET /accounts/acc/cfd_tunnel/t1/token":
-        return ok("t1-token");
+        return ok(await add(this.tunnels, `t${++this.#made}`));
       case "GET /zones/zone/dns_records":
         return ok(named(this.records));
       case "POST /zones/zone/dns_records":
         return ok(await add(this.records, "r1"));
       case "PUT /zones/zone/dns_records/r1":
         return ok(await add(this.records, "r1"));
-      case "DELETE /accounts/acc/cfd_tunnel/t1":
-        return ok(this.tunnels.delete("t1"));
       case "DELETE /zones/zone/dns_records/r1":
         return ok(this.records.delete("r1"));
     }
@@ -90,13 +91,32 @@ test("removes a household's tunnel, even if the first try stops halfway", async 
   expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
 });
 
-async function pairedWithTunnels() {
+type Server = ReturnType<typeof exports.HomeServer.getByName>;
+const changeEnv = (server: Server, change: (env: Env) => Partial<Env>) =>
+  runInDurableObject(server, (instance) => {
+    const inside = instance as unknown as { env: Env };
+    inside.env = { ...inside.env, ...change(inside.env) };
+  });
+
+async function withTunnels() {
   const computer = await connectedComputer();
   const server = exports.HomeServer.getByName(computer.id);
-  await runInDurableObject(server, (instance) => {
-    const inside = instance as unknown as { env: Env };
-    inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
-  });
+  await changeEnv(server, () => ({ TUNNELS: JSON.stringify(settings) }));
+  return { computer, server };
+}
+
+// As in a deploy that replaces the key that signs access tokens.
+async function replaceKey(server: Server) {
+  const newKey = crypto.getRandomValues(new Uint8Array(32));
+  const x = newKey.toBase64({ alphabet: "base64url", omitPadding: true });
+  await changeEnv(server, ({ ACCESS_TOKEN_KEYS }) => ({
+    ACCESS_TOKEN_KEYS: JSON.stringify([{ x }, ...JSON.parse(ACCESS_TOKEN_KEYS)]),
+  }));
+  return newKey;
+}
+
+async function pairedWithTunnels() {
+  const { computer, server } = await withTunnels();
   const pair = async () => {
     const id = crypto.randomUUID();
     await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
@@ -115,14 +135,8 @@ test("gives a paired home server its tunnel", async () => {
     token: "t1-token",
   });
 
-  // As after a deploy that turns tunnels off and replaces the key that signs access tokens.
-  const newKey = crypto.getRandomValues(new Uint8Array(32));
-  await runInDurableObject(server, (instance) => {
-    const inside = instance as unknown as { env: Env };
-    const x = newKey.toBase64({ alphabet: "base64url", omitPadding: true });
-    const keys = [{ x }, ...JSON.parse(inside.env.ACCESS_TOKEN_KEYS)];
-    inside.env = { ...inside.env, TUNNELS: "off", ACCESS_TOKEN_KEYS: JSON.stringify(keys) };
-  });
+  const newKey = await replaceKey(server);
+  await changeEnv(server, () => ({ TUNNELS: "off" }));
   await server.confirm(id);
   const { tokenKeys, tunnel } = await computer.next("assignment");
   expect(tokenKeys).toHaveLength(2);
@@ -180,4 +194,30 @@ test("a household that was deleted before it was confirmed can’t be confirmed 
   await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
   await server.release(id);
   expect(await server.confirm(id)).toBe(false);
+});
+
+test("a household that moves gets a new tunnel, which the old computer can’t use", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  const next = await withTunnels();
+  const move = { id: crypto.randomUUID(), label: "Attic PC" };
+  const household = await server.startMovingOut(id, { ...move, to: next.computer.id });
+  if (!household) throw new Error("the move didn’t start");
+  await next.server.startMovingIn({ ...move, household, from: computer.id, isReady: true });
+  while (await runDurableObjectAlarm(next.server));
+  expect([...cloudflare.tunnels.keys()]).toEqual(["t2"]);
+  await next.computer.next("assignment");
+  expect((await next.computer.next("assignment")).tunnel).toBeUndefined();
+  expect((await next.computer.next("assignment")).tunnel?.token).toBe("t2-token");
+});
+
+test("a server hears of a new key before another one copies its records", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  const moveId = crypto.randomUUID();
+  await server.startMovingOut(id, { id: moveId, to: "another", label: "Attic PC" });
+  await computer.next("assignment");
+  await computer.next("assignment");
+  const newKey = await replaceKey(server);
+  expect(await server.sourceFor(moveId)).not.toBeNull();
+  expect((await computer.next("assignment")).tokenKeys[0]).toEqual(newKey);
 });

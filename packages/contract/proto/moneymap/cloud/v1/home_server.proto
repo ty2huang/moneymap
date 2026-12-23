@@ -54,6 +54,8 @@ message Proof {
   string version = 3;
   // The X25519 public key that apps encrypt to. Its private key never leaves the server.
   bytes channel_key = 4;
+  // Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
+  bool can_move = 5;
 }
 
 message Assignment {
@@ -72,6 +74,9 @@ message Assignment {
   // A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
   // send a MoveReport, and only use them once household is this one. Delete the copy if this goes away without that.
   AssignedHousehold moving_in = 6;
+  // A UUID for the move that moving_in is about, or that brought household here. Empty if there was none. Only use
+  // records that were copied for this move.
+  string move_id = 7;
 }
 
 message MemberChange {
@@ -121,12 +126,15 @@ message MoveSource {
   // For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), aud (the
   // old server's id), use ("move"), iat, exp.
   string token = 3;
+  // Assignment.move_id. Ignore an answer about another move.
+  string move_id = 4;
 }
 
 // How copying Assignment.moving_in goes. Once the records are ready, send it again every few seconds until the
 // assignment changes.
 message MoveReport {
-  string household_id = 1;
+  // Assignment.move_id. The cloud ignores reports about another move.
+  string move_id = 1;
   MoveProgress progress = 2;
 }
 

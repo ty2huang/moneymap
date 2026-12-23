@@ -26,9 +26,10 @@ import (
 )
 
 const (
-	// The household's records wait under this name until the cloud says that this server has the household.
-	arrived = ".arriving"
-	partial = arrived + ".part"
+	// Followed by the move's id. The household's records wait under this name until the cloud says that this server has
+	// the household.
+	arriving = ".arriving-"
+	partial  = ".part"
 
 	tryAgainAfter = 10 * time.Second
 	// The old server copies its whole database before it sends the first piece.
@@ -39,9 +40,9 @@ const (
 
 // MoveCloud is the part of cloud.Link that moving needs.
 type MoveCloud interface {
-	MoveSource(ctx context.Context) (*cloudv1.MoveSource, error)
+	MoveSource(ctx context.Context, moveID string) (*cloudv1.MoveSource, error)
 	SignMove(binding []byte) []byte
-	ReportMove(ctx context.Context, householdID string, progress cloudv1.MoveProgress) error
+	ReportMove(ctx context.Context, moveID string, progress cloudv1.MoveProgress) error
 }
 
 // copying is the copy being made now, or the last one.
@@ -61,14 +62,14 @@ func (c copying) stop() {
 func (h *Home) RunMoves(ctx context.Context, cloud MoveCloud) error {
 	for {
 		var tryAgain <-chan time.Time
-		if copyCtx, moving, done := h.startCopying(ctx); moving != nil {
-			progress, err := h.copyRecords(copyCtx, cloud, moving)
+		if copyCtx, assignment, done := h.startCopying(ctx); assignment != nil {
+			progress, err := h.copyRecords(copyCtx, cloud, assignment)
 			done()
 			if err != nil {
 				slog.Warn("copying the records from the old computer", "error", err, "retryIn", tryAgainAfter)
 			}
 			// Without a connection it's sent after the next try.
-			_ = cloud.ReportMove(ctx, moving.GetId(), progress)
+			_ = cloud.ReportMove(ctx, assignment.GetMoveId(), progress)
 			tryAgain = time.After(tryAgainAfter)
 		}
 		select {
@@ -80,30 +81,31 @@ func (h *Home) RunMoves(ctx context.Context, cloud MoveCloud) error {
 	}
 }
 
-func (h *Home) startCopying(ctx context.Context) (copyCtx context.Context, moving *cloudv1.AssignedHousehold, done func()) {
+// startCopying gives the assignment with the move, or nil if there's none.
+func (h *Home) startCopying(ctx context.Context) (copyCtx context.Context, assignment *cloudv1.Assignment, done func()) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	moving = h.assignment.Load().GetMovingIn()
-	if moving == nil {
+	assignment = h.assignment.Load()
+	if assignment.GetMovingIn() == nil {
 		return nil, nil, nil
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	h.copying = copying{cancel: cancel, done: make(chan struct{})}
 	finished := h.copying.done
-	return ctx, moving, func() { cancel(); close(finished) }
+	return ctx, assignment, func() { cancel(); close(finished) }
 }
 
 func (h *Home) copyRecords(
-	ctx context.Context, cloud MoveCloud, moving *cloudv1.AssignedHousehold,
+	ctx context.Context, cloud MoveCloud, assignment *cloudv1.Assignment,
 ) (progress cloudv1.MoveProgress, err error) {
-	path, err := h.recordsPath(moving.GetId())
+	arrival, err := h.arrivalPath(assignment.GetMovingIn().GetId(), assignment.GetMoveId())
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if _, err := os.Stat(path + arrived); err == nil {
+	if _, err := os.Stat(arrival); err == nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
 	}
-	source, err := cloud.MoveSource(ctx)
+	source, err := cloud.MoveSource(ctx, assignment.GetMoveId())
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_COPYING, err
 	}
@@ -111,28 +113,28 @@ func (h *Home) copyRecords(
 		return cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE, errors.New("the old computer is offline")
 	}
 	// One can be left from a power cut.
-	if err := removeDatabase(ctx, path+partial); err != nil {
+	if err := removeDatabase(ctx, arrival+partial); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	defer func() {
 		if err != nil {
-			err = errors.Join(err, removeDatabase(context.WithoutCancel(ctx), path+partial))
+			err = errors.Join(err, removeDatabase(context.WithoutCancel(ctx), arrival+partial))
 		}
 	}()
-	if err := download(ctx, cloud, source, path+partial); err != nil {
+	if err := download(ctx, cloud, source, arrival+partial); err != nil {
 		if fileErr := (*fs.PathError)(nil); errors.As(err, &fileErr) {
 			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 		}
 		return cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE, err
 	}
-	contents, err := store.PrepareRestored(ctx, path+partial, describe(moving))
+	contents, err := store.PrepareRestored(ctx, arrival+partial, describe(assignment.GetMovingIn()))
 	if errors.Is(err, store.ErrNewerVersion) {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW, err
 	}
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if err := fileswap.Rename(ctx, path+partial, path+arrived); err != nil {
+	if err := fileswap.Rename(ctx, arrival+partial, arrival); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	slog.Info("copied the records from the old computer", "accounts", contents.Accounts, "transactions", contents.Transactions)
@@ -217,16 +219,34 @@ func readChunk(ctx context.Context, conn channel.Conn, timeout time.Duration) (*
 	return chunk, nil
 }
 
-// useArrival puts records that were copied here in place. This server may still have older ones, from when the household
-// was here before, and keeps those under another name.
-func (h *Home) useArrival(ctx context.Context, householdID string) error {
+func (h *Home) arrivalPath(householdID, moveID string) (string, error) {
 	path, err := h.recordsPath(householdID)
+	if err != nil {
+		return "", err
+	}
+	if !isUUID(moveID) {
+		return "", fmt.Errorf("the move's id %q isn't a UUID", moveID)
+	}
+	return path + arriving + moveID, nil
+}
+
+// useArrival puts records that this move copied here in place, unless that was done before. This server may still have
+// older ones, from when the household was here before, and keeps those under another name.
+func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error {
+	if moveID == "" {
+		return nil
+	}
+	arrival, err := h.arrivalPath(householdID, moveID)
 	if err != nil {
 		return err
 	}
-	if _, err := os.Stat(path + arrived); errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(arrival); errors.Is(err, fs.ErrNotExist) {
 		return nil
 	} else if err != nil {
+		return err
+	}
+	path, err := h.recordsPath(householdID)
+	if err != nil {
 		return err
 	}
 	if err := fileswap.Rename(ctx, path, path+".before-move"); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -236,17 +256,17 @@ func (h *Home) useArrival(ctx context.Context, householdID string) error {
 	if err := removeDatabase(ctx, path); err != nil {
 		return err
 	}
-	return fileswap.Rename(ctx, path+arrived, path)
+	return fileswap.Rename(ctx, arrival, path)
 }
 
 // removeArrivals deletes copies for moves that were cancelled.
-func (h *Home) removeArrivals(ctx context.Context, exceptHouseholdID string) error {
-	files, err := filepath.Glob(filepath.Join(h.options.Dir, "household-*.db"+arrived+"*"))
+func (h *Home) removeArrivals(ctx context.Context, exceptMoveID string) error {
+	files, err := filepath.Glob(filepath.Join(h.options.Dir, "household-*.db"+arriving+"*"))
 	if err != nil {
 		return err
 	}
 	for _, file := range files {
-		if exceptHouseholdID != "" && strings.HasPrefix(filepath.Base(file), "household-"+exceptHouseholdID) {
+		if exceptMoveID != "" && strings.Contains(filepath.Base(file), arriving+exceptMoveID) {
 			continue
 		}
 		if err := fileswap.Remove(ctx, file); err != nil {

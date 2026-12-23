@@ -10,7 +10,8 @@ import type { Member, Role } from "../data/model";
 import { toast } from "../ui/toast";
 import { codeOf, households, kept } from "./api";
 
-const MOVE_MS = 5000;
+const LOOK_EVERY_MS = 15_000;
+const LOOK_EVERY_MS_IN_A_MOVE = 5000;
 
 export const roleOf = (role: RoleMessage): Role =>
   role === RoleMessage.OWNER ? "owner" : role === RoleMessage.EDITOR ? "editor" : "viewer";
@@ -34,7 +35,7 @@ export interface HouseholdDetails extends GetHouseholdResponse {
 
 export const householdKey = (householdId: string) => ["household", householdId];
 
-export function useHouseholdDetails(householdId: string, { everyMs }: { everyMs?: number } = {}) {
+export function useHouseholdDetails(householdId: string, { isWatched = false } = {}) {
   const queries = useQueryClient();
   return useQuery({
     queryKey: householdKey(householdId),
@@ -51,7 +52,10 @@ export function useHouseholdDetails(householdId: string, { everyMs }: { everyMs?
       }
     },
     ...kept,
-    refetchInterval: ({ state }) => (state.data?.household?.move ? MOVE_MS : (everyMs ?? false)),
+    refetchInterval({ state }) {
+      if (state.data?.household?.move) return LOOK_EVERY_MS_IN_A_MOVE;
+      return isWatched && LOOK_EVERY_MS;
+    },
   });
 }
 

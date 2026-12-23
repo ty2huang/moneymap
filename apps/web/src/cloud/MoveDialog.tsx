@@ -15,6 +15,13 @@ interface Props {
   returnFocus: () => HTMLElement | null;
 }
 
+const problemOf = (code: Code | undefined, oldComputer: string) =>
+  code === Code.FailedPrecondition
+    ? `The records can’t be copied from ${oldComputer} now. Check that it’s on and has the newest MoneyMap Server.`
+    : code === Code.Unimplemented
+      ? "The new computer has an older MoneyMap Server. Install the newest one on it, then try again."
+      : "The move couldn’t be started. Check your connection and try again.";
+
 export function MoveDialog(props: Props) {
   const { householdId, oldComputer, isOldOnline, onClose, returnFocus } = props;
   const queries = useQueryClient();
@@ -26,12 +33,7 @@ export function MoveDialog(props: Props) {
     onSuccess: onClose,
     onError(error) {
       if (pairing.explain(error)) return;
-      toast(
-        codeOf(error) === Code.FailedPrecondition
-          ? `The records can’t be copied from ${oldComputer} now. Check that it’s on and has the newest MoneyMap Server.`
-          : "The move couldn’t be started. Check your connection and try again.",
-        "error",
-      );
+      toast(problemOf(codeOf(error), oldComputer), "error");
     },
     onSettled: () => queries.invalidateQueries({ queryKey: householdKey(householdId) }),
   });
@@ -39,10 +41,11 @@ export function MoveDialog(props: Props) {
   return (
     <Dialog
       title="Move to another computer"
-      submitLabel={canMove ? "Move" : undefined}
+      submitLabel={canMove ? (move.isPending ? "Starting…" : "Move") : undefined}
+      isBusy={move.isPending}
       isDanger={withoutRecords}
       onSubmit={() => {
-        if (canMove && pairing.isComplete() && !move.isPending) move.mutate();
+        if (canMove && pairing.isComplete()) move.mutate();
       }}
       onClose={onClose}
       returnFocus={returnFocus}

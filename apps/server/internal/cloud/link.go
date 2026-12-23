@@ -49,6 +49,7 @@ type Link struct {
 	code    string
 	askedAt time.Time
 
+	// Holds the latest answer, which can come before MoveSource starts waiting for it.
 	sources chan *cloudv1.MoveSource
 
 	// Held while sending the address, so that an old one is never sent after a new one.
@@ -89,7 +90,7 @@ func CheckOrigin(origin string) error {
 }
 
 func NewLink(options Options) *Link {
-	return &Link{options: options, timing: defaultTiming, sources: make(chan *cloudv1.MoveSource)}
+	return &Link{options: options, timing: defaultTiming, sources: make(chan *cloudv1.MoveSource, 1)}
 }
 
 // Run connects, and reconnects when the connection is lost. It only ends when ctx does or OnAssignment fails.
@@ -146,6 +147,7 @@ func (l *Link) connect(ctx context.Context) error {
 		ComputerName: l.options.ComputerName,
 		Version:      l.options.Version,
 		ChannelKey:   l.options.ChannelKey,
+		CanMove:      true,
 	}}}); err != nil {
 		return err
 	}
@@ -174,9 +176,10 @@ func (l *Link) connect(ctx context.Context) error {
 			l.mu.Unlock()
 		case *cloudv1.ToServer_MoveSource:
 			select {
-			case l.sources <- message.MoveSource:
-			default: // MoveSource gave up waiting.
+			case <-l.sources:
+			default:
 			}
+			l.sources <- message.MoveSource
 		}
 	}
 }
@@ -293,26 +296,30 @@ func (l *Link) say(ctx context.Context, message *cloudv1.FromServer) error {
 	return l.write(ctx, conn, message)
 }
 
-// MoveSource asks where to copy the records of the household that is moving here from. Only one call at a time.
-func (l *Link) MoveSource(ctx context.Context) (*cloudv1.MoveSource, error) {
+// MoveSource asks where to copy the records from, for the move with this id. Only one call at a time.
+func (l *Link) MoveSource(ctx context.Context, moveID string) (*cloudv1.MoveSource, error) {
 	ctx, cancel := context.WithTimeout(ctx, l.timing.answer)
 	defer cancel()
 	if err := l.say(ctx, &cloudv1.FromServer{Message: &cloudv1.FromServer_MoveSourceRequest{MoveSourceRequest: &cloudv1.MoveSourceRequest{}}}); err != nil {
 		return nil, err
 	}
-	select {
-	case source := <-l.sources:
-		return source, nil
-	case <-ctx.Done():
-		return nil, ctx.Err()
+	for {
+		select {
+		case source := <-l.sources:
+			if source.GetMoveId() == moveID {
+				return source, nil
+			}
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
 	}
 }
 
 func (l *Link) SignMove(binding []byte) []byte { return l.options.Identity.SignMove(binding) }
 
-func (l *Link) ReportMove(ctx context.Context, householdID string, progress cloudv1.MoveProgress) error {
+func (l *Link) ReportMove(ctx context.Context, moveID string, progress cloudv1.MoveProgress) error {
 	return l.say(ctx, &cloudv1.FromServer{Message: &cloudv1.FromServer_MoveReport{MoveReport: &cloudv1.MoveReport{
-		HouseholdId: householdID, Progress: progress,
+		MoveId: moveID, Progress: progress,
 	}}})
 }
 

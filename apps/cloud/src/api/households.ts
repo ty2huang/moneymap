@@ -8,7 +8,8 @@ import {
   Role,
   ServerState,
 } from "@moneymap/contract/cloud";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
+import type { Database } from "../db";
 import { households, members } from "../db/schema";
 import { readPairingCode } from "../pairingCode";
 import { callerKey, databaseKey, envKey } from "./context";
@@ -58,17 +59,25 @@ async function moveState(newServerId: string): Promise<MoveState> {
 }
 
 // False if it's too late, because the new server is taking over.
-async function stopMove(serverId: string, householdId: string): Promise<boolean> {
+async function stopMove(serverId: string): Promise<boolean> {
   const server = exports.HomeServer.getByName(serverId);
   const { movingOut } = await server.info();
   if (!movingOut) return true;
-  if (!(await server.stopMovingOut(householdId))) return false;
-  await exports.HomeServer.getByName(movingOut.to).stopMovingIn(householdId);
+  if (!(await server.stopMovingOut(movingOut.id))) return false;
+  await exports.HomeServer.getByName(movingOut.to).stopMovingIn(movingOut.id);
   return true;
 }
 
 const tooLate = () => new ConnectError("the new server is taking over", Code.FailedPrecondition);
 const wrongCode = () => new ConnectError("no computer shows this pairing code", Code.NotFound);
+
+// Until tx ends, no other household can be created on this server or move to it. The database allows one per server, so
+// without this a move could be unable to finish or to be cancelled. A server can also have a household that it doesn't
+// know about, if the last step of creating it failed.
+async function claimServer(tx: Pick<Database, "execute" | "$count">, serverId: string) {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${serverId}, 0))`);
+  if (await tx.$count(households, eq(households.serverId, serverId))) throw wrongCode();
+}
 
 async function pairingCode({ values }: HandlerContext, typed: string) {
   const { success } = await values
@@ -125,12 +134,12 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     if (!serverId) throw wrongCode();
     const server = exports.HomeServer.getByName(serverId);
     const id = crypto.randomUUID();
-    if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
-
     const { values } = context;
     const household = await values
       .get(databaseKey)()
       .transaction(async (tx) => {
+        await claimServer(tx, serverId);
+        if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
         const [row] = await tx
           .insert(households)
           .values({ id, name, currency, serverId, serverLabel })
@@ -203,7 +212,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       if (confirmName.trim() !== household.name) {
         throw new ConnectError("that isn't the household's name", Code.InvalidArgument);
       }
-      if (!(await stopMove(household.serverId, householdId))) throw tooLate();
+      if (!(await stopMove(household.serverId))) throw tooLate();
       await tx.delete(households).where(eq(households.id, householdId));
       // Last, so that if it fails, the owner still sees the household and can try again.
       await exports.HomeServer.getByName(household.serverId).release(householdId);
@@ -218,23 +227,36 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const callerId = values.get(callerKey)().id;
     const moved = await changeAsOwner(db, callerId, householdId, async (tx, household) => {
       const oldServer = exports.HomeServer.getByName(household.serverId);
-      const { isOnline, channelKey } = await oldServer.info();
-      if (!withoutRecords && !(isOnline && channelKey.length)) {
+      const old = await oldServer.info();
+      if (!withoutRecords && !(old.isOnline && old.canMove)) {
         throw new ConnectError("the old server can't be copied from", Code.FailedPrecondition);
       }
-      const newServerId = await (await pairingCode(context, typed)).take();
+      const code = await pairingCode(context, typed);
+      const newServerId = await code.serverId();
       if (!newServerId) throw wrongCode();
-      // A household whose creation failed at its last step isn't known to its server yet. The database allows one household
-      // per server, so this move could never finish.
-      if (await tx.$count(households, eq(households.serverId, newServerId))) throw wrongCode();
       const newServer = exports.HomeServer.getByName(newServerId);
-      const moving = await oldServer.startMovingOut(householdId, newServerId, label);
-      if (!moving) throw new ConnectError("already moving", Code.FailedPrecondition);
-      if (!(await newServer.startMovingIn(moving, household.serverId, label))) {
-        await oldServer.stopMovingOut(householdId);
-        throw wrongCode();
+      if (!withoutRecords && !(await newServer.info()).canMove) {
+        throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
       }
-      if (withoutRecords) await newServer.takeOver(householdId);
+      await claimServer(tx, newServerId);
+      if ((await code.take()) !== newServerId) throw wrongCode();
+      const id = crypto.randomUUID();
+      const moving = await oldServer.startMovingOut(householdId, { id, to: newServerId, label });
+      if (!moving) throw new ConnectError("already moving", Code.FailedPrecondition);
+      const move = {
+        id,
+        household: moving,
+        from: household.serverId,
+        label,
+        isReady: withoutRecords,
+      };
+      let hasStarted = false;
+      try {
+        hasStarted = await newServer.startMovingIn(move);
+      } finally {
+        if (!hasStarted) await oldServer.stopMovingOut(id);
+      }
+      if (!hasStarted) throw wrongCode();
       return household;
     });
     return { household: await householdMessage(moved, "owner") };
@@ -243,7 +265,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
   async cancelServerMove({ householdId }, { values }) {
     const db = values.get(databaseKey)();
     await changeAsOwner(db, values.get(callerKey)().id, householdId, async (_, { serverId }) => {
-      if (!(await stopMove(serverId, householdId))) throw tooLate();
+      if (!(await stopMove(serverId))) throw tooLate();
     });
     return {};
   },

@@ -395,7 +395,9 @@ type Proof struct {
 	ComputerName string `protobuf:"bytes,2,opt,name=computer_name,json=computerName,proto3" json:"computer_name,omitempty"`
 	Version      string `protobuf:"bytes,3,opt,name=version,proto3" json:"version,omitempty"`
 	// The X25519 public key that apps encrypt to. Its private key never leaves the server.
-	ChannelKey    []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
+	ChannelKey []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
+	// Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
+	CanMove       bool `protobuf:"varint,5,opt,name=can_move,json=canMove,proto3" json:"can_move,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -458,6 +460,13 @@ func (x *Proof) GetChannelKey() []byte {
 	return nil
 }
 
+func (x *Proof) GetCanMove() bool {
+	if x != nil {
+		return x.CanMove
+	}
+	return false
+}
+
 type Assignment struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Any of these Ed25519 public keys can have signed an access token.
@@ -474,7 +483,10 @@ type Assignment struct {
 	MovingOut bool `protobuf:"varint,5,opt,name=moving_out,json=movingOut,proto3" json:"moving_out,omitempty"`
 	// A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
 	// send a MoveReport, and only use them once household is this one. Delete the copy if this goes away without that.
-	MovingIn      *AssignedHousehold `protobuf:"bytes,6,opt,name=moving_in,json=movingIn,proto3" json:"moving_in,omitempty"`
+	MovingIn *AssignedHousehold `protobuf:"bytes,6,opt,name=moving_in,json=movingIn,proto3" json:"moving_in,omitempty"`
+	// A UUID for the move that moving_in is about, or that brought household here. Empty if there was none. Only use
+	// records that were copied for this move.
+	MoveId        string `protobuf:"bytes,7,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -549,6 +561,13 @@ func (x *Assignment) GetMovingIn() *AssignedHousehold {
 		return x.MovingIn
 	}
 	return nil
+}
+
+func (x *Assignment) GetMoveId() string {
+	if x != nil {
+		return x.MoveId
+	}
+	return ""
 }
 
 type MemberChange struct {
@@ -901,7 +920,9 @@ type MoveSource struct {
 	ChannelKey []byte `protobuf:"bytes,2,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	// For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), aud (the
 	// old server's id), use ("move"), iat, exp.
-	Token         string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	Token string `protobuf:"bytes,3,opt,name=token,proto3" json:"token,omitempty"`
+	// Assignment.move_id. Ignore an answer about another move.
+	MoveId        string `protobuf:"bytes,4,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -957,12 +978,20 @@ func (x *MoveSource) GetToken() string {
 	return ""
 }
 
+func (x *MoveSource) GetMoveId() string {
+	if x != nil {
+		return x.MoveId
+	}
+	return ""
+}
+
 // How copying Assignment.moving_in goes. Once the records are ready, send it again every few seconds until the
 // assignment changes.
 type MoveReport struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	HouseholdId   string                 `protobuf:"bytes,1,opt,name=household_id,json=householdId,proto3" json:"household_id,omitempty"`
-	Progress      MoveProgress           `protobuf:"varint,2,opt,name=progress,proto3,enum=moneymap.cloud.v1.MoveProgress" json:"progress,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Assignment.move_id. The cloud ignores reports about another move.
+	MoveId        string       `protobuf:"bytes,1,opt,name=move_id,json=moveId,proto3" json:"move_id,omitempty"`
+	Progress      MoveProgress `protobuf:"varint,2,opt,name=progress,proto3,enum=moneymap.cloud.v1.MoveProgress" json:"progress,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -997,9 +1026,9 @@ func (*MoveReport) Descriptor() ([]byte, []int) {
 	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{13}
 }
 
-func (x *MoveReport) GetHouseholdId() string {
+func (x *MoveReport) GetMoveId() string {
 	if x != nil {
-		return x.HouseholdId
+		return x.MoveId
 	}
 	return ""
 }
@@ -1035,13 +1064,14 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"moveSourceB\t\n" +
 	"\amessage\"!\n" +
 	"\tChallenge\x12\x14\n" +
-	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\x85\x01\n" +
+	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\xa0\x01\n" +
 	"\x05Proof\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
 	"\vchannel_key\x18\x04 \x01(\fR\n" +
-	"channelKey\"\xcc\x02\n" +
+	"channelKey\x12\x19\n" +
+	"\bcan_move\x18\x05 \x01(\bR\acanMove\"\xe5\x02\n" +
 	"\n" +
 	"Assignment\x12\x1d\n" +
 	"\n" +
@@ -1051,7 +1081,8 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\x0emember_changes\x18\x04 \x03(\v2\x1f.moneymap.cloud.v1.MemberChangeR\rmemberChanges\x12\x1d\n" +
 	"\n" +
 	"moving_out\x18\x05 \x01(\bR\tmovingOut\x12A\n" +
-	"\tmoving_in\x18\x06 \x01(\v2$.moneymap.cloud.v1.AssignedHouseholdR\bmovingIn\"b\n" +
+	"\tmoving_in\x18\x06 \x01(\v2$.moneymap.cloud.v1.AssignedHouseholdR\bmovingIn\x12\x17\n" +
+	"\amove_id\x18\a \x01(\tR\x06moveId\"b\n" +
 	"\fMemberChange\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x129\n" +
 	"\n" +
@@ -1070,16 +1101,17 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\x04code\x18\x01 \x01(\tR\x04code\x129\n" +
 	"\n" +
 	"expires_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\texpiresAt\"\x13\n" +
-	"\x11MoveSourceRequest\"U\n" +
+	"\x11MoveSourceRequest\"n\n" +
 	"\n" +
 	"MoveSource\x12\x10\n" +
 	"\x03url\x18\x01 \x01(\tR\x03url\x12\x1f\n" +
 	"\vchannel_key\x18\x02 \x01(\fR\n" +
 	"channelKey\x12\x14\n" +
-	"\x05token\x18\x03 \x01(\tR\x05token\"l\n" +
+	"\x05token\x18\x03 \x01(\tR\x05token\x12\x17\n" +
+	"\amove_id\x18\x04 \x01(\tR\x06moveId\"b\n" +
 	"\n" +
-	"MoveReport\x12!\n" +
-	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\x12;\n" +
+	"MoveReport\x12\x17\n" +
+	"\amove_id\x18\x01 \x01(\tR\x06moveId\x12;\n" +
 	"\bprogress\x18\x02 \x01(\x0e2\x1f.moneymap.cloud.v1.MoveProgressR\bprogress*\xc4\x01\n" +
 	"\fMoveProgress\x12\x1d\n" +
 	"\x19MOVE_PROGRESS_UNSPECIFIED\x10\x00\x12\x19\n" +

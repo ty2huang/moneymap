@@ -30,7 +30,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiuQIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIAEIJCgdtZXNzYWdlIusBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSAASNAoLbW92ZV9zb3VyY2UYBCABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU291cmNlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiVwoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDCKKAgoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZRISCgptb3Zpbmdfb3V0GAUgASgIEjcKCW1vdmluZ19pbhgGIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkIk8KDE1lbWJlckNoYW5nZRIPCgd1c2VyX2lkGAEgASgJEi4KCmNoYW5nZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkQKEUFzc2lnbmVkSG91c2Vob2xkEgoKAmlkGAEgASgJEhAKCGN1cnJlbmN5GAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCSIpCgZUdW5uZWwSDQoFdG9rZW4YASABKAkSEAoIaG9zdG5hbWUYAiABKAkiHAoNQWRkcmVzc1JlcG9ydBILCgN1cmwYASABKAkiFAoSUGFpcmluZ0NvZGVSZXF1ZXN0IksKC1BhaXJpbmdDb2RlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRTW92ZVNvdXJjZVJlcXVlc3QiPQoKTW92ZVNvdXJjZRILCgN1cmwYASABKAkSEwoLY2hhbm5lbF9rZXkYAiABKAwSDQoFdG9rZW4YAyABKAkiVQoKTW92ZVJlcG9ydBIUCgxob3VzZWhvbGRfaWQYASABKAkSMQoIcHJvZ3Jlc3MYAiABKA4yHy5tb25leW1hcC5jbG91ZC52MS5Nb3ZlUHJvZ3Jlc3MqxAEKDE1vdmVQcm9ncmVzcxIdChlNT1ZFX1BST0dSRVNTX1VOU1BFQ0lGSUVEEAASGQoVTU9WRV9QUk9HUkVTU19DT1BZSU5HEAESFwoTTU9WRV9QUk9HUkVTU19SRUFEWRACEiQKIE1PVkVfUFJPR1JFU1NfU09VUkNFX1VOUkVBQ0hBQkxFEAMSIQodTU9WRV9QUk9HUkVTU19SRUNPUkRTX1RPT19ORVcQBBIYChRNT1ZFX1BST0dSRVNTX0ZBSUxFRBAFQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiuQIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIAEIJCgdtZXNzYWdlIusBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSAASNAoLbW92ZV9zb3VyY2UYBCABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU291cmNlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiaQoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDBIQCghjYW5fbW92ZRgFIAEoCCKbAgoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZRISCgptb3Zpbmdfb3V0GAUgASgIEjcKCW1vdmluZ19pbhgGIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEg8KB21vdmVfaWQYByABKAkiTwoMTWVtYmVyQ2hhbmdlEg8KB3VzZXJfaWQYASABKAkSLgoKY2hhbmdlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiRAoRQXNzaWduZWRIb3VzZWhvbGQSCgoCaWQYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJIikKBlR1bm5lbBINCgV0b2tlbhgBIAEoCRIQCghob3N0bmFtZRgCIAEoCSIcCg1BZGRyZXNzUmVwb3J0EgsKA3VybBgBIAEoCSIUChJQYWlyaW5nQ29kZVJlcXVlc3QiSwoLUGFpcmluZ0NvZGUSDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFNb3ZlU291cmNlUmVxdWVzdCJOCgpNb3ZlU291cmNlEgsKA3VybBgBIAEoCRITCgtjaGFubmVsX2tleRgCIAEoDBINCgV0b2tlbhgDIAEoCRIPCgdtb3ZlX2lkGAQgASgJIlAKCk1vdmVSZXBvcnQSDwoHbW92ZV9pZBgBIAEoCRIxCghwcm9ncmVzcxgCIAEoDjIfLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVQcm9ncmVzcyrEAQoMTW92ZVByb2dyZXNzEh0KGU1PVkVfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIZChVNT1ZFX1BST0dSRVNTX0NPUFlJTkcQARIXChNNT1ZFX1BST0dSRVNTX1JFQURZEAISJAogTU9WRV9QUk9HUkVTU19TT1VSQ0VfVU5SRUFDSEFCTEUQAxIhCh1NT1ZFX1BST0dSRVNTX1JFQ09SRFNfVE9PX05FVxAEEhgKFE1PVkVfUFJPR1JFU1NfRkFJTEVEEAVCUVpPZ2l0aHViLmNvbS90eTJodWFuZy9tb25leW1hcC9wYWNrYWdlcy9jb250cmFjdC9nZW4vZ28vbW9uZXltYXAvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -165,6 +165,13 @@ export type Proof = Message<"moneymap.cloud.v1.Proof"> & {
    * @generated from field: bytes channel_key = 4;
    */
   channelKey: Uint8Array;
+
+  /**
+   * Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
+   *
+   * @generated from field: bool can_move = 5;
+   */
+  canMove: boolean;
 };
 
 /**
@@ -222,6 +229,14 @@ export type Assignment = Message<"moneymap.cloud.v1.Assignment"> & {
    * @generated from field: moneymap.cloud.v1.AssignedHousehold moving_in = 6;
    */
   movingIn?: AssignedHousehold | undefined;
+
+  /**
+   * A UUID for the move that moving_in is about, or that brought household here. Empty if there was none. Only use
+   * records that were copied for this move.
+   *
+   * @generated from field: string move_id = 7;
+   */
+  moveId: string;
 };
 
 /**
@@ -410,6 +425,13 @@ export type MoveSource = Message<"moneymap.cloud.v1.MoveSource"> & {
    * @generated from field: string token = 3;
    */
   token: string;
+
+  /**
+   * Assignment.move_id. Ignore an answer about another move.
+   *
+   * @generated from field: string move_id = 4;
+   */
+  moveId: string;
 };
 
 /**
@@ -427,9 +449,11 @@ export const MoveSourceSchema: GenMessage<MoveSource> = /*@__PURE__*/
  */
 export type MoveReport = Message<"moneymap.cloud.v1.MoveReport"> & {
   /**
-   * @generated from field: string household_id = 1;
+   * Assignment.move_id. The cloud ignores reports about another move.
+   *
+   * @generated from field: string move_id = 1;
    */
-  householdId: string;
+  moveId: string;
 
   /**
    * @generated from field: moneymap.cloud.v1.MoveProgress progress = 2;
