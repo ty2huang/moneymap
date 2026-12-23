@@ -1,0 +1,86 @@
+import { Code } from "@connectrpc/connect";
+import { ServerState, UpdateState } from "@moneymap/contract/cloud";
+import { expect, test, vi } from "vitest";
+import { admitted, codeOf, type HomeComputer, pairedHousehold, person } from "./helpers";
+
+const MINUTE = 60_000;
+
+async function household() {
+  const owner = await person("Jordan Lee");
+  const { householdId, computer } = await pairedHousehold(owner);
+  const update = () => owner.households.updateServer({ householdId });
+  const server = async () =>
+    (await owner.households.getHousehold({ householdId })).household?.server;
+  const report = async (state: UpdateState, expected: object, latestVersion = "1.1.0") => {
+    computer.send({ case: "updateReport", value: { state, latestVersion } });
+    await expect.poll(server).toMatchObject(expected);
+  };
+  return { owner, householdId, computer, update, server, report };
+}
+
+async function afterMinutes<T>(minutes: number, check: () => Promise<T>): Promise<T> {
+  const later = vi.spyOn(Date, "now").mockReturnValue(Date.now() + minutes * MINUTE);
+  try {
+    return await check();
+  } finally {
+    later.mockRestore();
+  }
+}
+
+async function reconnect(computer: HomeComputer, options: object) {
+  await computer.connect(options);
+  await computer.next("assignment");
+}
+
+test("an owner has the server update itself", async () => {
+  const { computer, update, server, report } = await household();
+  await report(UpdateState.UNSPECIFIED, { state: ServerState.ONLINE, latestVersion: "1.1.0" });
+  expect(await server()).toMatchObject({ version: "1.0.0", protocol: 1, canUpdate: true });
+
+  await update();
+  await computer.next("updateRequest");
+  expect(await server()).toMatchObject({ state: ServerState.UPDATING, updateStep: 0 });
+  await update();
+  await report(UpdateState.INSTALLING, { state: ServerState.UPDATING, updateStep: 1 });
+  await report(UpdateState.RESTARTING, { state: ServerState.UPDATING, updateStep: 2 });
+  computer.disconnect();
+  expect(await server()).toMatchObject({ state: ServerState.UPDATING, updateStep: 2 });
+
+  await reconnect(computer, { version: "1.1.0", protocol: 2 });
+  await report(UpdateState.UNSPECIFIED, { state: ServerState.ONLINE, version: "1.1.0" });
+  expect((await server())?.protocol).toBe(2);
+});
+
+test("a failed update can be tried again", async () => {
+  const { computer, update, server, report } = await household();
+  await report(UpdateState.FAILED, { state: ServerState.UPDATE_FAILED });
+  await update();
+  await computer.next("updateRequest");
+  expect((await server())?.state).toBe(ServerState.UPDATING);
+  await report(UpdateState.FAILED, { state: ServerState.UPDATE_FAILED });
+  computer.disconnect();
+  await expect.poll(async () => (await server())?.state).toBe(ServerState.OFFLINE);
+});
+
+test("a server that doesn't answer or come back isn't updating anymore", async () => {
+  const { computer, update, server, report } = await household();
+  await update();
+  expect(await afterMinutes(1, server)).toMatchObject({ state: ServerState.ONLINE });
+  await report(UpdateState.RESTARTING, { state: ServerState.UPDATING });
+  computer.disconnect();
+  expect(await afterMinutes(14, server)).toMatchObject({ state: ServerState.UPDATING });
+  expect(await afterMinutes(16, server)).toMatchObject({ state: ServerState.OFFLINE });
+});
+
+test("only owners can update, and only a server that's able to", async () => {
+  const { owner, householdId, computer, update, server } = await household();
+  const { member } = await admitted(owner, householdId, "Sam Lee");
+  const asMember = member.households.updateServer({ householdId });
+  expect(await codeOf(asMember)).toBe(Code[Code.PermissionDenied]);
+  computer.disconnect();
+  await expect.poll(async () => (await server())?.state).toBe(ServerState.OFFLINE);
+  expect(await codeOf(update())).toBe(Code[Code.FailedPrecondition]);
+  await reconnect(computer, { canUpdate: false });
+  expect(await server()).toMatchObject({ state: ServerState.ONLINE, canUpdate: false });
+  expect(await codeOf(update())).toBe(Code[Code.FailedPrecondition]);
+});

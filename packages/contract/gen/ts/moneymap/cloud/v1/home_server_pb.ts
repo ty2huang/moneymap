@@ -516,7 +516,7 @@ export const MoveReportSchema: GenMessage<MoveReport> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 14);
 
 /**
- * Sent when the server connects, if Proof.can_update, and whenever it changes.
+ * Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.
  *
  * @generated from message moneymap.cloud.v1.UpdateReport
  */

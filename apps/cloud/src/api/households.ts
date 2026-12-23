@@ -7,10 +7,12 @@ import {
   MoveState,
   Role,
   ServerState,
+  UpdateState,
 } from "@moneymap/contract/cloud";
 import { eq, sql } from "drizzle-orm";
 import type { Database } from "../db";
 import { households, members } from "../db/schema";
+import { isUpdating, type ServerInfo } from "../homeServer";
 import { readPairingCode } from "../pairingCode";
 import { callerKey, databaseKey, envKey } from "./context";
 import { listJoinRequests, listMembers, memberService } from "./members";
@@ -23,8 +25,9 @@ type HouseholdRow = typeof households.$inferSelect;
 
 export async function householdMessage(household: HouseholdRow, role: MemberRole) {
   const { id, name, currency, serverId, serverLabel } = household;
-  const { isOnline, lastSeenAt, version, channelKey, movingOut, movingIn } =
-    await exports.HomeServer.getByName(serverId).info();
+  const server = await exports.HomeServer.getByName(serverId).info();
+  const { lastSeenAt, version, latestVersion, protocol, canUpdate, channelKey } = server;
+  const { movingOut, movingIn } = server;
   return {
     id,
     name,
@@ -33,9 +36,13 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
     server: {
       id: serverId,
       label: serverLabel,
-      state: isOnline ? ServerState.ONLINE : ServerState.OFFLINE,
+      state: serverState(server),
       lastSeenAt: timestampFromMs(lastSeenAt),
       version,
+      latestVersion,
+      updateStep: UPDATE_STEPS[server.updateState] ?? 0,
+      protocol,
+      canUpdate,
       channelKey,
     },
     ...(movingOut && {
@@ -47,6 +54,17 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
     // The database names the new server just before it takes over.
     ...(movingIn && { move: { serverLabel: movingIn.label, state: MoveState.FINISHING } }),
   };
+}
+
+const UPDATE_STEPS: Partial<Record<UpdateState, number>> = {
+  [UpdateState.INSTALLING]: 1,
+  [UpdateState.RESTARTING]: 2,
+};
+
+function serverState({ isOnline, updateState }: ServerInfo): ServerState {
+  if (isUpdating(updateState)) return ServerState.UPDATING;
+  if (!isOnline) return ServerState.OFFLINE;
+  return updateState === UpdateState.FAILED ? ServerState.UPDATE_FAILED : ServerState.ONLINE;
 }
 
 const MOVE_STATES: Partial<Record<MoveProgress, MoveState>> = {
@@ -269,6 +287,16 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     await changeAsOwner(db, values.get(callerKey)().id, householdId, async (_, { serverId }) => {
       const { movingIn } = await exports.HomeServer.getByName(serverId).info();
       if (movingIn || !(await stopMove(serverId))) throw tooLate();
+    });
+    return {};
+  },
+
+  async updateServer({ householdId }, { values }) {
+    const db = values.get(databaseKey)();
+    const callerId = values.get(callerKey)().id;
+    await changeAsOwner(db, callerId, householdId, async (_, { serverId }) => {
+      if (await exports.HomeServer.getByName(serverId).requestUpdate()) return;
+      throw new ConnectError("the server can't update now", Code.FailedPrecondition);
     });
     return {};
   },

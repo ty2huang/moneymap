@@ -7,6 +7,7 @@ import {
   type MoveReport,
   type Proof,
   ToServerSchema,
+  UpdateState,
 } from "@moneymap/contract/cloud";
 import { and, eq } from "drizzle-orm";
 import { LASTS_SECONDS, publicKeys, signMoveToken } from "./accessTokens";
@@ -26,6 +27,11 @@ const ONLINE_MS = 75_000;
 const CODE_LASTS_MS = 10 * 60_000;
 const CODE_REUSED_MS = 5 * 60_000;
 const RETRY_MS = 60_000;
+// Looking for the newest version takes a server a few seconds.
+const UPDATE_ANSWER_MS = 60_000;
+// How long a server that's updating can be offline: installing, up to 5 minutes for the new version to work, and going
+// back to the old one if it doesn't.
+const UPDATE_RESTART_MS = 15 * 60_000;
 // Home servers accept tokens a minute longer than they last.
 const MEMBER_CHANGE_LASTS_MS = (LASTS_SECONDS + 2 * 60) * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
@@ -61,12 +67,23 @@ interface MoveIn {
   isHandedOver: boolean;
 }
 
+interface Update {
+  latestVersion: string;
+  state: UpdateState;
+  reportedAt: number;
+}
+
 interface Saved {
   serverId: string;
   computerName: string;
   version: string;
   channelKey: Uint8Array;
   canMove: boolean;
+  protocol: number;
+  canUpdate: boolean;
+  update: Update;
+  // Until the server answers.
+  updateRequestedAt: number;
   address: string;
   lastSeenAt: number;
   // One of these becomes household once the database has it too.
@@ -96,6 +113,12 @@ export interface ServerInfo {
   channelKey: Uint8Array;
   // False if the server is too old to copy records from or to.
   canMove: boolean;
+  // As in HomeServer.protocol.
+  protocol: number;
+  // False if the server can't update itself.
+  canUpdate: boolean;
+  latestVersion: string;
+  updateState: UpdateState;
   lastSeenAt: number;
   // An https or loopback http URL, or "" if the server has none.
   address: string;
@@ -165,6 +188,14 @@ export class HomeServer extends DurableObject<Env> {
       case "moveReport":
         await this.#moveReported(message.value);
         break;
+      case "updateReport":
+        this.#put("update", {
+          latestVersion: message.value.latestVersion.slice(0, MAX_TEXT),
+          state: message.value.state,
+          reportedAt: Date.now(),
+        });
+        this.#forget("updateRequestedAt");
+        break;
     }
   }
 
@@ -186,6 +217,9 @@ export class HomeServer extends DurableObject<Env> {
     this.#put("version", proof.version.slice(0, MAX_TEXT));
     this.#put("channelKey", proof.channelKey);
     this.#put("canMove", proof.canMove);
+    this.#put("protocol", proof.protocol);
+    this.#put("canUpdate", proof.canUpdate);
+    if (!proof.canUpdate) this.#forget("update");
     this.#put("lastSeenAt", now);
     // It hasn't said yet where it can be reached since it started.
     this.#put("address", "");
@@ -499,6 +533,25 @@ export class HomeServer extends DurableObject<Env> {
     if (isReady) await this.ctx.storage.setAlarm(Date.now());
   }
 
+  // False if it's offline, can't update itself, or its household is moving.
+  requestUpdate(): boolean {
+    if (!this.#socket() || !this.#get("canUpdate")) return false;
+    if (this.#get("movingOut") || this.#get("movingIn")) return false;
+    if (isUpdating(this.#updateState())) return true;
+    this.#put("updateRequestedAt", Date.now());
+    this.#broadcast({ case: "updateRequest", value: {} });
+    return true;
+  }
+
+  #updateState(): UpdateState {
+    if (Date.now() - (this.#get("updateRequestedAt") ?? 0) < UPDATE_ANSWER_MS) {
+      return UpdateState.BACKING_UP;
+    }
+    const { state, reportedAt } = this.#get("update") ?? { state: UpdateState.UNSPECIFIED };
+    const isOver = !this.#socket() && Date.now() - (reportedAt ?? 0) > UPDATE_RESTART_MS;
+    return isUpdating(state) && isOver ? UpdateState.UNSPECIFIED : state;
+  }
+
   // A connection can outlive a deploy that changes the keys, and the server would refuse tokens signed with a new one.
   #sendNewTokenKeys() {
     const current = this.#tokenKeys();
@@ -522,6 +575,10 @@ export class HomeServer extends DurableObject<Env> {
       version: this.#get("version") ?? "",
       channelKey: this.#get("channelKey") ?? new Uint8Array(),
       canMove: this.#get("canMove") ?? false,
+      protocol: this.#get("protocol") ?? 0,
+      canUpdate: this.#get("canUpdate") ?? false,
+      latestVersion: this.#get("update")?.latestVersion ?? "",
+      updateState: this.#updateState(),
       lastSeenAt: socket ? this.#lastHeard(socket) : (this.#get("lastSeenAt") ?? 0),
       address: this.#get("address") ?? "",
       movingOut: this.#get("movingOut"),
@@ -558,6 +615,9 @@ export class HomeServer extends DurableObject<Env> {
     socket.send(toBinary(ToServerSchema, create(ToServerSchema, { message })));
   }
 }
+
+export const isUpdating = (state: UpdateState) =>
+  state !== UpdateState.UNSPECIFIED && state !== UpdateState.FAILED;
 
 type ToServer = NonNullable<MessageInitShape<typeof ToServerSchema>["message"]>;
 

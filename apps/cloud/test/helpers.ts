@@ -110,6 +110,9 @@ export class HomeComputer {
     computerName = "Den PC",
     channelKey = this.channelKey,
     canMove = true,
+    version = "1.0.0",
+    protocol = 1,
+    canUpdate = true,
   } = {}) {
     const response = await callWorker(`/api/home-servers/${this.id}`, {
       // Connections are limited per address.
@@ -140,9 +143,11 @@ export class HomeComputer {
       value: {
         signature: new Uint8Array(signature),
         computerName,
-        version: "1.0.0",
+        version,
         channelKey,
         canMove,
+        protocol,
+        canUpdate,
       },
     });
   }

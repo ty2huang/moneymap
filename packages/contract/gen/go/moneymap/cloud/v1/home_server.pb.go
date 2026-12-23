@@ -1194,7 +1194,7 @@ func (x *MoveReport) GetProgress() MoveProgress {
 	return MoveProgress_MOVE_PROGRESS_UNSPECIFIED
 }
 
-// Sent when the server connects, if Proof.can_update, and whenever it changes.
+// Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.
 type UpdateReport struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The newest release that the server knows about, such as "1.2.3". Empty until it has looked.

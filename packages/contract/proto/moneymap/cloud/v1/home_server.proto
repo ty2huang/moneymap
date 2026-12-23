@@ -161,7 +161,7 @@ enum MoveProgress {
   MOVE_PROGRESS_FAILED = 5;
 }
 
-// Sent when the server connects, if Proof.can_update, and whenever it changes.
+// Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.
 message UpdateReport {
   // The newest release that the server knows about, such as "1.2.3". Empty until it has looked.
   string latest_version = 1;

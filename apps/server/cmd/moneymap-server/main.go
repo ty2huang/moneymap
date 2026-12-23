@@ -250,8 +250,10 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	if updates != nil {
 		onUpdateRequest = func() {
 			go func() {
-				// Its status, which the cloud gets too, says what went wrong.
+				// The status says what went wrong.
 				_ = updates.Now(ctx)
+				// Even if nothing changed, because the cloud waits for an answer.
+				link.SetUpdate(updateReport(updates.Status()))
 			}()
 		}
 	}
