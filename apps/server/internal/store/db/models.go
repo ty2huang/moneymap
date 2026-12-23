@@ -148,6 +148,16 @@ type Security struct {
 	Currency string `json:"currency"`
 }
 
+type SharePrice struct {
+	ID       string `json:"id"`
+	Symbol   string `json:"symbol"`
+	Exchange string `json:"exchange"`
+	Currency string `json:"currency"`
+	PricedOn string `json:"priced_on"`
+	PriceE8  int64  `json:"price_e8"`
+	Version  int64  `json:"version"`
+}
+
 type TfsaLimit struct {
 	Year        int64 `json:"year"`
 	AmountCents int64 `json:"amount_cents"`

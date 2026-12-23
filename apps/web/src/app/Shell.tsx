@@ -1,9 +1,8 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, type LinkProps, Outlet } from "@tanstack/react-router";
 import { type ComponentType, type KeyboardEvent, useState } from "react";
 import { BackupAlert } from "../backups/BackupAlert";
 import { Icon, type IconName } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
-import { toast } from "../ui/toast";
 import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";
 import { useHousehold, useHouseholdState } from "./household";
@@ -11,34 +10,34 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  to?: "/transactions" | "/accounts" | "/categories" | "/household" | "/home-server";
+  to: NonNullable<LinkProps["to"]>;
   Alert?: ComponentType;
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
-  { items: [{ label: "Overview", icon: "grid" }] },
+  { items: [{ label: "Overview", icon: "grid", to: "/" }] },
   {
     label: "Activity",
     items: [
       { label: "Transactions", icon: "list", to: "/transactions" },
-      { label: "Transfers", icon: "transfer" },
-      { label: "Investments", icon: "trending" },
+      { label: "Transfers", icon: "transfer", to: "/transfers" },
+      { label: "Investments", icon: "trending", to: "/investments" },
     ],
   },
   {
     label: "Balances",
     items: [
       { label: "Accounts", icon: "wallet", to: "/accounts" },
-      { label: "Holdings", icon: "briefcase" },
-      { label: "Assets", icon: "home" },
-      { label: "Contribution limits", icon: "gauge" },
+      { label: "Holdings", icon: "briefcase", to: "/holdings" },
+      { label: "Assets", icon: "home", to: "/assets" },
+      { label: "Contribution limits", icon: "gauge", to: "/contribution-limits" },
     ],
   },
   {
     label: "Reports",
     items: [
-      { label: "Income & expenses", icon: "bars" },
-      { label: "Net worth", icon: "lineChart" },
+      { label: "Income & expenses", icon: "bars", to: "/income-expenses" },
+      { label: "Net worth", icon: "lineChart", to: "/net-worth" },
     ],
   },
   {
@@ -46,7 +45,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     items: [
       { label: "Categories", icon: "tag", to: "/categories" },
       { label: "Household", icon: "users", to: "/household" },
-      { label: "Preferences", icon: "sliders" },
+      { label: "Preferences", icon: "sliders", to: "/preferences" },
       { label: "Home server", icon: "server", to: "/home-server", Alert: BackupAlert },
     ],
   },
@@ -79,36 +78,23 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
 
   const itemOf = ({ label, icon, to, Alert }: NavItem) => (
     <li key={label}>
-      {to ? (
-        <Link
-          to={to}
-          className="nav-item"
-          activeProps={{ className: "is-active" }}
-          onClick={closeNav}
-          onKeyDown={closeOnEscape}
-        >
-          <Icon name={icon} />
-          <span>{label}</span>
-          {to === "/household" && !!waitingInHousehold && (
-            <span className="count-pill">
-              {waitingInHousehold}
-              <span className="sr-only"> asking to join</span>
-            </span>
-          )}
-          {Alert && <Alert />}
-        </Link>
-      ) : (
-        <button
-          type="button"
-          className="nav-item is-soon"
-          onClick={() => toast(`${label} isn’t built yet.`, "info")}
-          onKeyDown={closeOnEscape}
-        >
-          <Icon name={icon} />
-          <span>{label}</span>
-          <span className="soon-tag">Soon</span>
-        </button>
-      )}
+      <Link
+        to={to}
+        className="nav-item"
+        activeProps={{ className: "is-active" }}
+        onClick={closeNav}
+        onKeyDown={closeOnEscape}
+      >
+        <Icon name={icon} />
+        <span>{label}</span>
+        {to === "/household" && !!waitingInHousehold && (
+          <span className="count-pill">
+            {waitingInHousehold}
+            <span className="sr-only"> asking to join</span>
+          </span>
+        )}
+        {Alert && <Alert />}
+      </Link>
     </li>
   );
 

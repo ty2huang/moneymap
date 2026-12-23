@@ -7,10 +7,8 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
-	"sync"
 	"unicode/utf8"
 
-	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -28,60 +26,10 @@ var (
 
 const creditCard = "credit_card"
 
+func isLoan(accountType string) bool { return slices.Contains(loanTypes, accountType) }
+
 func isOwed(accountType string) bool {
-	return accountType == creditCard || slices.Contains(loanTypes, accountType)
-}
-
-// balancesCache keeps the last answer until a record or the day changes, because every app asks again after each edit.
-type balancesCache struct {
-	mu     sync.Mutex
-	seq    int64
-	today  string
-	answer *homev1.GetBalancesResponse
-}
-
-// Balances returns an answer that callers share, so they must not change it.
-func (s *Store) Balances(ctx context.Context, m member.Member) (*homev1.GetBalancesResponse, error) {
-	if err := s.check(m); err != nil {
-		return nil, err
-	}
-	cache := &s.balances
-	cache.mu.Lock()
-	defer cache.mu.Unlock()
-	err := s.inTx(ctx, func(tx *sql.Tx) error {
-		q := db.New(tx)
-		household, err := q.GetHousehold(ctx)
-		if err != nil {
-			return err
-		}
-		today, err := s.today(household)
-		if err != nil {
-			return err
-		}
-		if cache.answer != nil && cache.seq == household.LastSeq && cache.today == today {
-			return nil
-		}
-		rows, err := q.ListAccountChanges(ctx, today)
-		if err != nil {
-			return err
-		}
-		answer := &homev1.GetBalancesResponse{}
-		for _, row := range rows {
-			change := row.ChangeCents
-			if isOwed(row.Type) {
-				change = -change
-			}
-			answer.Accounts = append(answer.Accounts, &homev1.AccountBalance{
-				AccountId: row.ID, BalanceCents: row.StartBalanceCents + change,
-			})
-		}
-		cache.seq, cache.today, cache.answer = household.LastSeq, today, answer
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	return cache.answer, nil
+	return accountType == creditCard || isLoan(accountType)
 }
 
 func (e *edit) applyAccount(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {
@@ -122,6 +70,9 @@ func (e *edit) applyAccount(ctx context.Context, change *homev1.Change) ([]*home
 		next := accountRow(id, merged)
 		if problems := e.checkAccount(&row, &next, change.GetFields().GetPaths()); len(problems) > 0 {
 			return problems, nil
+		}
+		if problems, err := e.checkAccountUses(ctx, row, next); len(problems) > 0 || err != nil {
+			return problems, err
 		}
 		return nil, e.updateAccount(ctx, row, next)
 
@@ -173,11 +124,59 @@ func (e *edit) deleteAccount(ctx context.Context, row db.Account) error {
 			return err
 		}
 	}
+	transfers, err := e.q.ListTransfersOfAccount(ctx, &row.ID)
+	if err != nil {
+		return err
+	}
+	for _, t := range transfers {
+		if err := removeKind(ctx, e, e.transfers(), t); err != nil {
+			return err
+		}
+	}
+	trades, err := e.q.ListTradesOfAccount(ctx, row.ID)
+	if err != nil {
+		return err
+	}
+	for _, t := range trades {
+		if err := removeKind(ctx, e, e.trades(), t); err != nil {
+			return err
+		}
+	}
+	assets, err := e.q.ListAssetsOfAccount(ctx, &row.ID)
+	if err != nil {
+		return err
+	}
+	for _, asset := range assets {
+		unlinked := asset
+		unlinked.LinkedAccountID = nil
+		if err := updateKind(ctx, e, e.assets(), asset, unlinked); err != nil {
+			return err
+		}
+	}
 	if err := e.q.DeleteAccount(ctx, row.ID); err != nil {
 		return err
 	}
 	e.log("deleted", typeAccount, row.Name, "")
 	return e.remember(typeAccount, "delete", accountRecord(row), row, nil)
+}
+
+func (e *edit) checkAccountUses(ctx context.Context, before, next db.Account) ([]*homev1.Error, error) {
+	if before.Type == next.Type {
+		return nil, nil
+	}
+	if !slices.Contains(investmentTypes, next.Type) {
+		trades, err := e.q.ListTradesOfAccount(ctx, next.ID)
+		if len(trades) > 0 || err != nil {
+			return problem(homev1.Error_CODE_INVALID, "type"), err
+		}
+	}
+	if !slices.Contains(loanTypes, next.Type) {
+		assets, err := e.q.ListAssetsOfAccount(ctx, &next.ID)
+		if len(assets) > 0 || err != nil {
+			return problem(homev1.Error_CODE_INVALID, "type"), err
+		}
+	}
+	return nil, nil
 }
 
 func (e *edit) checkAccount(before, next *db.Account, names []string) []*homev1.Error {

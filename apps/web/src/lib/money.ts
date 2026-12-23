@@ -43,7 +43,7 @@ export function parseMoney(text: string): { cents: number; signed: boolean } | n
   return { cents: match[1] === "-" && size ? -size : size, signed: Boolean(match[1]) };
 }
 
-// Each currency is added up on its own, because the contract has no exchange rates.
+// Each currency is added up on its own.
 export function sumText(amounts: { cents: number; currency: Currency }[], home: Currency): string {
   const sums = new Map<Currency, number>([[home, 0]]);
   for (const { cents, currency } of amounts) {
@@ -56,4 +56,21 @@ export function sumText(amounts: { cents: number; currency: Currency }[], home: 
       return `${cents < 0 ? "−" : "+"} ${money(Math.abs(cents), currency)}`;
     })
     .join(" ");
+}
+
+export interface AmountInHome {
+  cents: number;
+  currency: Currency;
+  // In the household's currency. Null without an exchange rate.
+  inHome: number | null;
+}
+
+// In the household's currency or, without the exchange rates for that, in each currency.
+export function totalText(amounts: readonly AmountInHome[], home: Currency): string {
+  let sum = 0;
+  for (const { inHome } of amounts) {
+    if (inHome === null) return sumText([...amounts], home);
+    sum += inHome;
+  }
+  return money(sum, home);
 }

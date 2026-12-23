@@ -7,11 +7,20 @@ import {
 } from "@tanstack/react-router";
 import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { AccountsPage } from "../accounts/AccountsPage";
+import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
 import { CategoriesPage } from "../categories/CategoriesPage";
+import { ContributionLimitsPage } from "../contributions/ContributionLimitsPage";
 import { type GetAccess, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
+import { HoldingsPage } from "../holdings/HoldingsPage";
+import { InvestmentsPage } from "../investments/InvestmentsPage";
+import { OverviewPage } from "../overview/OverviewPage";
+import { PreferencesPage } from "../preferences/PreferencesPage";
+import { IncomeExpensesPage } from "../reports/IncomeExpensesPage";
+import { NetWorthPage } from "../reports/NetWorthPage";
 import { TransactionsPage } from "../transactions/TransactionsPage";
+import { TransfersPage } from "../transfers/TransfersPage";
 import { Brand } from "./Brand";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
 import { Shell, type UserMenu } from "./Shell";
@@ -36,14 +45,20 @@ const root = createRootRoute({
     const { userMenu, householdPage } = use(FrameContext);
     return <Shell userMenu={userMenu} waitingInHousehold={householdPage?.waiting ?? null} />;
   },
-  notFoundComponent: () => <Navigate to="/transactions" replace />,
+  notFoundComponent: () => <Navigate to="/" replace />,
 });
+const overview = createRoute({
+  getParentRoute: () => root,
+  path: "/",
+  component: OverviewPage,
+});
+// The account to show first. The filter can be changed on the page.
+const onlyAccount = ({ account }: Record<string, unknown>): { account?: string } =>
+  typeof account === "string" ? { account } : {};
 const transactions = createRoute({
   getParentRoute: () => root,
   path: "/transactions",
-  // The account to show first. The filter can be changed on the page.
-  validateSearch: ({ account }: Record<string, unknown>): { account?: string } =>
-    typeof account === "string" ? { account } : {},
+  validateSearch: onlyAccount,
   component: FilteredTransactions,
 });
 function FilteredTransactions() {
@@ -55,6 +70,54 @@ const accounts = createRoute({
   path: "/accounts",
   component: AccountsPage,
 });
+const transfers = createRoute({
+  getParentRoute: () => root,
+  path: "/transfers",
+  component: TransfersPage,
+});
+const investments = createRoute({
+  getParentRoute: () => root,
+  path: "/investments",
+  validateSearch: ({ account, symbol }: Record<string, unknown>) => ({
+    ...onlyAccount({ account }),
+    ...(typeof symbol === "string" && { symbol }),
+  }),
+  component: FilteredInvestments,
+});
+function FilteredInvestments() {
+  const { account, symbol } = investments.useSearch();
+  return <InvestmentsPage key={`${account} ${symbol}`} accountId={account} symbol={symbol} />;
+}
+const holdings = createRoute({
+  getParentRoute: () => root,
+  path: "/holdings",
+  component: HoldingsPage,
+});
+const assets = createRoute({
+  getParentRoute: () => root,
+  path: "/assets",
+  component: AssetsPage,
+});
+const contributionLimits = createRoute({
+  getParentRoute: () => root,
+  path: "/contribution-limits",
+  component: ContributionLimitsPage,
+});
+const incomeExpenses = createRoute({
+  getParentRoute: () => root,
+  path: "/income-expenses",
+  component: IncomeExpensesPage,
+});
+const netWorth = createRoute({
+  getParentRoute: () => root,
+  path: "/net-worth",
+  component: NetWorthPage,
+});
+const preferences = createRoute({
+  getParentRoute: () => root,
+  path: "/preferences",
+  component: PreferencesPage,
+});
 const categories = createRoute({
   getParentRoute: () => root,
   path: "/categories",
@@ -64,7 +127,7 @@ const household = createRoute({
   getParentRoute: () => root,
   path: "/household",
   component: function Household() {
-    return use(FrameContext).householdPage?.content ?? <Navigate to="/transactions" />;
+    return use(FrameContext).householdPage?.content ?? <Navigate to="/" />;
   },
 });
 const homeServer = createRoute({
@@ -73,7 +136,22 @@ const homeServer = createRoute({
   component: HomeServerPage,
 });
 const router = createRouter({
-  routeTree: root.addChildren([transactions, accounts, categories, household, homeServer]),
+  routeTree: root.addChildren([
+    overview,
+    transactions,
+    transfers,
+    investments,
+    accounts,
+    holdings,
+    assets,
+    contributionLimits,
+    incomeExpenses,
+    netWorth,
+    categories,
+    household,
+    preferences,
+    homeServer,
+  ]),
 });
 
 declare module "@tanstack/react-router" {
@@ -83,7 +161,7 @@ declare module "@tanstack/react-router" {
 }
 
 // Leaves whatever was open, such as another household's account.
-export const showFirstPage = () => router.history.replace("/transactions");
+export const showFirstPage = () => router.history.replace("/");
 
 interface Props {
   me: Member;

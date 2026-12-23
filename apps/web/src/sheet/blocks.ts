@@ -88,14 +88,15 @@ export function readBlock<R extends SheetRow, P extends object>(
     covered.forEach((column, j) => {
       const text = textAt(j);
       if (!text && !target) return;
+      const context = { signed: signed[j] ?? false, given };
       let change: P | null = null;
       let problem: string | undefined;
       if (text) {
-        const result = column.parse(text, draft, { signed: signed[j] ?? false, given });
+        const result = column.parse(text, draft, context);
         if ("patch" in result) change = result.patch;
         else problem = result.error;
       } else {
-        change = column.clear(draft);
+        change = column.clear(draft, context);
         problem = column.required;
       }
       if (change) {

@@ -126,16 +126,6 @@
   font-weight: 600;
   color: var(--text-3);
 }
-.nav-item.is-soon {
-  color: var(--text-3);
-}
-.nav-item.is-soon .icon {
-  color: #a3aab4;
-}
-.soon-tag {
-  margin-left: auto;
-  font-size: 11.5px;
-}
 
 .nav-alert {
   display: flex;

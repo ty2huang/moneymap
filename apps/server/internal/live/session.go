@@ -200,10 +200,11 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 		err = s.hub.load(ctx, s, access, id, request.Load)
 	case *homev1.ClientMessage_Commit:
 		err = s.hub.commit(ctx, s, access, id, request.Commit)
-	case *homev1.ClientMessage_GetBalances:
-		var balances *homev1.GetBalancesResponse
-		if balances, err = s.hub.store.Balances(ctx, m); err == nil {
-			s.send(id, &homev1.ServerMessage{Message: &homev1.ServerMessage_Balances{Balances: balances}})
+	case *homev1.ClientMessage_GetBalances, *homev1.ClientMessage_GetIncomeExpenses, *homev1.ClientMessage_GetNetWorth,
+		*homev1.ClientMessage_GetHoldings, *homev1.ClientMessage_GetContributionRoom, *homev1.ClientMessage_ListActivity:
+		var answer *homev1.ServerMessage
+		if answer, err = s.hub.report(ctx, m, msg); err == nil {
+			s.send(id, answer)
 		}
 	case *homev1.ClientMessage_GetServerStatus:
 		err = s.sendServerStatus(ctx, m, id)

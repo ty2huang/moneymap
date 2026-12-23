@@ -1,0 +1,182 @@
+.is-loss {
+  color: var(--danger);
+}
+
+.rooms > section {
+  margin-bottom: 24px;
+}
+.rooms h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.asset-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+}
+.asset-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+}
+.asset-card header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.asset-card .acct-text {
+  flex: 1;
+}
+.asset-card .acct-text .muted {
+  font-size: 12.5px;
+}
+.asset-card h3 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.asset-card .btn {
+  align-self: flex-start;
+}
+.asset-card.is-sold {
+  background: var(--surface-2);
+}
+.asset-value strong {
+  display: block;
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+}
+.asset-value .muted {
+  font-size: 12.5px;
+}
+.asset-facts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.asset-loan .asset-facts {
+  margin-top: 6px;
+}
+.asset-card footer {
+  margin-top: auto;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+.asset-notes {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 13px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.asset-card .callout {
+  margin: 0;
+}
+.equity-bar.is-over span {
+  background: var(--danger);
+}
+.callout-warning {
+  background: var(--warning-soft);
+  color: #7a2e0e;
+}
+.fine-print {
+  max-width: 640px;
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+.facts {
+  margin: auto 0 0;
+}
+.facts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+}
+.facts > div:last-child {
+  padding-bottom: 0;
+}
+.facts small {
+  display: block;
+  color: var(--text-3);
+  font-size: 12px;
+}
+.facts dd {
+  margin: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.dated-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.dated-list li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--border);
+}
+.dated-list li:last-child {
+  border-bottom: 0;
+}
+.dated-list li > span {
+  flex: 1;
+  min-width: 0;
+}
+.dated-list small {
+  display: block;
+  color: var(--text-3);
+}
+.dated-list strong {
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.holdings-table .col-actions {
+  width: 52px;
+  padding-left: 0;
+  padding-right: 10px;
+  text-align: right;
+}
+.select-auto {
+  width: auto;
+}
+.holdings-table td .show-sm {
+  display: none;
+}
+@media (max-width: 1180px) {
+  .holdings-table .hide-md {
+    display: none;
+  }
+}
+@media (max-width: 720px) {
+  .holdings-table td .show-sm {
+    display: block;
+  }
+  .holdings-table :is(td, th) {
+    padding-left: 12px;
+    padding-right: 8px;
+  }
+  .holdings-table .col-actions {
+    width: 40px;
+    padding-right: 4px;
+  }
+}

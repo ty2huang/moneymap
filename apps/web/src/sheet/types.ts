@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { SheetName } from "../data/history";
 import type { Currency } from "../lib/money";
 import type { IconName } from "../ui/Icon";
 import type { Months } from "./months";
@@ -66,7 +67,7 @@ export interface Column<R, P> {
   editText?: (row: R) => string;
   parse: (text: string, row: R, context: ParseContext) => Parsed<P>;
   // Null if the cell can't be empty. Then required says why.
-  clear: (row: R) => P | null;
+  clear: (row: R, context: ParseContext) => P | null;
   required?: string;
   options?: (row: R) => Option<P>[];
   // Any text is allowed, and the options are only suggestions.
@@ -105,6 +106,7 @@ export interface Edited {
 
 export interface SheetSource<R, P> {
   noun: string;
+  sheet: SheetName;
   accountColumn: string;
   // Has to return the same object until something changes, because the sheet compares it to know
   // when to redraw.

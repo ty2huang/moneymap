@@ -552,6 +552,7 @@ type Record struct {
 	//	*Record_Asset
 	//	*Record_AssetValue
 	//	*Record_RoomEntry
+	//	*Record_SharePrice
 	Kind          isRecord_Kind `protobuf_oneof:"kind"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -707,6 +708,15 @@ func (x *Record) GetRoomEntry() *RoomEntry {
 	return nil
 }
 
+func (x *Record) GetSharePrice() *SharePrice {
+	if x != nil {
+		if x, ok := x.Kind.(*Record_SharePrice); ok {
+			return x.SharePrice
+		}
+	}
+	return nil
+}
+
 type isRecord_Kind interface {
 	isRecord_Kind()
 }
@@ -755,6 +765,10 @@ type Record_RoomEntry struct {
 	RoomEntry *RoomEntry `protobuf:"bytes,20,opt,name=room_entry,json=roomEntry,proto3,oneof"`
 }
 
+type Record_SharePrice struct {
+	SharePrice *SharePrice `protobuf:"bytes,21,opt,name=share_price,json=sharePrice,proto3,oneof"`
+}
+
 func (*Record_HouseholdSettings) isRecord_Kind() {}
 
 func (*Record_MemberSettings) isRecord_Kind() {}
@@ -776,6 +790,8 @@ func (*Record_Asset) isRecord_Kind() {}
 func (*Record_AssetValue) isRecord_Kind() {}
 
 func (*Record_RoomEntry) isRecord_Kind() {}
+
+func (*Record_SharePrice) isRecord_Kind() {}
 
 // Shared by everyone. Its id is always "household", and it can only be updated.
 type HouseholdSettings struct {
@@ -906,11 +922,13 @@ func (x *MemberSettings) GetReportHiddenCategoryIds() []string {
 	return nil
 }
 
-// Deleting one deletes its transactions and their reimbursements too, in the same ChangeSet. It has to be disabled first.
+// Deleting one deletes its transactions, their reimbursements, its transfers and its trades too, and unlinks its assets,
+// in the same ChangeSet. It has to be disabled first.
 type Account struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Spaces around it are removed.
-	Name string      `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	// An account with trades has to stay an investment account, and one linked to an asset has to stay a loan.
 	Type AccountType `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.AccountType" json:"type,omitempty"`
 	// Can't change once created.
 	Currency    Currency `protobuf:"varint,3,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
@@ -1316,6 +1334,7 @@ func (x *Reimbursement) GetAmountCents() int64 {
 	return 0
 }
 
+// Accounts can't be set to disabled ones, unless the transfer was in them before, so that undo still works.
 type Transfer struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	SentOn string                 `protobuf:"bytes,1,opt,name=sent_on,json=sentOn,proto3" json:"sent_on,omitempty"`
@@ -1326,7 +1345,8 @@ type Transfer struct {
 	// In the from account's currency.
 	SentCents *int64 `protobuf:"varint,5,opt,name=sent_cents,json=sentCents,proto3,oneof" json:"sent_cents,omitempty"`
 	// In the to account's currency. Missing means the same as what was sent or, between two currencies, not known,
-	// so it's estimated. On a loan payment it's the principal.
+	// so it's estimated. In the same currency it can't be more than what was sent. The difference is a fee or, on a loan
+	// payment, the interest, so received_cents is then the principal.
 	ReceivedCents *int64 `protobuf:"varint,6,opt,name=received_cents,json=receivedCents,proto3,oneof" json:"received_cents,omitempty"`
 	Description   string `protobuf:"bytes,7,opt,name=description,proto3" json:"description,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1412,13 +1432,16 @@ func (x *Transfer) GetDescription() string {
 	return ""
 }
 
+// One at a price of 0 is a share split, or a stock dividend: a buy adds shares, and a sell removes them. Prices from before
+// it are then scaled to match, and the 0 never counts as the price of a share. Of shares held
+// when the day began, it counts before the other trades and prices of that day.
 type Trade struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	TradedOn string                 `protobuf:"bytes,1,opt,name=traded_on,json=tradedOn,proto3" json:"traded_on,omitempty"`
 	Side     Side                   `protobuf:"varint,2,opt,name=side,proto3,enum=moneymap.home.v1.Side" json:"side,omitempty"`
-	// An investment account.
+	// An investment account. Can't be set to a disabled one, unless the trade was in it before.
 	AccountId string `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
-	// In capitals.
+	// In capitals. The server capitalizes it and removes spaces around it, and does the same to exchange.
 	Symbol string `protobuf:"bytes,4,opt,name=symbol,proto3" json:"symbol,omitempty"`
 	// Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
 	Exchange string `protobuf:"bytes,5,opt,name=exchange,proto3" json:"exchange,omitempty"`
@@ -1525,16 +1548,99 @@ func (x *Trade) GetDescription() string {
 	return ""
 }
 
-// Amounts are in the household's currency.
+// What a share was worth at the end of a day, typed in by someone. The latest of these and the trades in the same share
+// is its price now. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
+// currency and day, and only its price can change.
+type SharePrice struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Symbol string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	// Empty if not known, as on the trades it's for.
+	Exchange string   `protobuf:"bytes,2,opt,name=exchange,proto3" json:"exchange,omitempty"`
+	Currency Currency `protobuf:"varint,3,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
+	// Today or earlier.
+	PricedOn      string `protobuf:"bytes,4,opt,name=priced_on,json=pricedOn,proto3" json:"priced_on,omitempty"`
+	PriceE8       int64  `protobuf:"varint,5,opt,name=price_e8,json=priceE8,proto3" json:"price_e8,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SharePrice) Reset() {
+	*x = SharePrice{}
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SharePrice) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SharePrice) ProtoMessage() {}
+
+func (x *SharePrice) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SharePrice.ProtoReflect.Descriptor instead.
+func (*SharePrice) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *SharePrice) GetSymbol() string {
+	if x != nil {
+		return x.Symbol
+	}
+	return ""
+}
+
+func (x *SharePrice) GetExchange() string {
+	if x != nil {
+		return x.Exchange
+	}
+	return ""
+}
+
+func (x *SharePrice) GetCurrency() Currency {
+	if x != nil {
+		return x.Currency
+	}
+	return Currency_CURRENCY_UNSPECIFIED
+}
+
+func (x *SharePrice) GetPricedOn() string {
+	if x != nil {
+		return x.PricedOn
+	}
+	return ""
+}
+
+func (x *SharePrice) GetPriceE8() int64 {
+	if x != nil {
+		return x.PriceE8
+	}
+	return 0
+}
+
+// Amounts are in the household's currency. Deleting one deletes its values too, in the same ChangeSet.
 type Asset struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Type  AssetType              `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.AssetType" json:"type,omitempty"`
 	// Missing means joint.
-	OwnerUserId        *string `protobuf:"bytes,3,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
+	OwnerUserId *string `protobuf:"bytes,3,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
+	// The first day it counts in net worth. If missing, that's the day of its first value or, if it has none, there's no
+	// first day.
 	PurchasedOn        *string `protobuf:"bytes,4,opt,name=purchased_on,json=purchasedOn,proto3,oneof" json:"purchased_on,omitempty"`
 	PurchasePriceCents *int64  `protobuf:"varint,5,opt,name=purchase_price_cents,json=purchasePriceCents,proto3,oneof" json:"purchase_price_cents,omitempty"`
-	// The mortgage or loan on it.
+	// The mortgage or loan on it. An account of any other type is refused.
 	LinkedAccountId *string `protobuf:"bytes,6,opt,name=linked_account_id,json=linkedAccountId,proto3,oneof" json:"linked_account_id,omitempty"`
 	// Both are set once it's sold.
 	SoldOn         *string `protobuf:"bytes,7,opt,name=sold_on,json=soldOn,proto3,oneof" json:"sold_on,omitempty"`
@@ -1546,7 +1652,7 @@ type Asset struct {
 
 func (x *Asset) Reset() {
 	*x = Asset{}
-	mi := &file_moneymap_home_v1_records_proto_msgTypes[9]
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1558,7 +1664,7 @@ func (x *Asset) String() string {
 func (*Asset) ProtoMessage() {}
 
 func (x *Asset) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_records_proto_msgTypes[9]
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1571,7 +1677,7 @@ func (x *Asset) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Asset.ProtoReflect.Descriptor instead.
 func (*Asset) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{9}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *Asset) GetName() string {
@@ -1637,20 +1743,21 @@ func (x *Asset) GetNotes() string {
 	return ""
 }
 
-// The latest is the asset's value now.
+// The latest is the asset's value now. There's one for each asset and day.
 type AssetValue struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	AssetId       string                 `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
-	ValuedOn      string                 `protobuf:"bytes,2,opt,name=valued_on,json=valuedOn,proto3" json:"valued_on,omitempty"`
-	ValueCents    int64                  `protobuf:"varint,3,opt,name=value_cents,json=valueCents,proto3" json:"value_cents,omitempty"`
-	Method        ValuationMethod        `protobuf:"varint,4,opt,name=method,proto3,enum=moneymap.home.v1.ValuationMethod" json:"method,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Can't change once created.
+	AssetId       string          `protobuf:"bytes,1,opt,name=asset_id,json=assetId,proto3" json:"asset_id,omitempty"`
+	ValuedOn      string          `protobuf:"bytes,2,opt,name=valued_on,json=valuedOn,proto3" json:"valued_on,omitempty"`
+	ValueCents    int64           `protobuf:"varint,3,opt,name=value_cents,json=valueCents,proto3" json:"value_cents,omitempty"`
+	Method        ValuationMethod `protobuf:"varint,4,opt,name=method,proto3,enum=moneymap.home.v1.ValuationMethod" json:"method,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AssetValue) Reset() {
 	*x = AssetValue{}
-	mi := &file_moneymap_home_v1_records_proto_msgTypes[10]
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1662,7 +1769,7 @@ func (x *AssetValue) String() string {
 func (*AssetValue) ProtoMessage() {}
 
 func (x *AssetValue) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_records_proto_msgTypes[10]
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1675,7 +1782,7 @@ func (x *AssetValue) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AssetValue.ProtoReflect.Descriptor instead.
 func (*AssetValue) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{10}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *AssetValue) GetAssetId() string {
@@ -1706,14 +1813,15 @@ func (x *AssetValue) GetMethod() ValuationMethod {
 	return ValuationMethod_VALUATION_METHOD_UNSPECIFIED
 }
 
-// The contribution room someone had at the start of a day, in CAD.
+// The contribution room someone had at the start of a day, in CAD. The latest one counts. There's one for each plan,
+// person and day, and the plan and person can't change once created.
 type RoomEntry struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	Plan        Plan                   `protobuf:"varint,1,opt,name=plan,proto3,enum=moneymap.home.v1.Plan" json:"plan,omitempty"`
 	UserId      string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	AsOf        string                 `protobuf:"bytes,3,opt,name=as_of,json=asOf,proto3" json:"as_of,omitempty"`
 	AmountCents int64                  `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
-	// FHSA only: what was left of the lifetime limit.
+	// FHSA only, where it's required: what was left of the lifetime limit.
 	LifetimeLeftCents *int64 `protobuf:"varint,5,opt,name=lifetime_left_cents,json=lifetimeLeftCents,proto3,oneof" json:"lifetime_left_cents,omitempty"`
 	// Set by the server.
 	EnteredByUserId string                 `protobuf:"bytes,6,opt,name=entered_by_user_id,json=enteredByUserId,proto3" json:"entered_by_user_id,omitempty"`
@@ -1724,7 +1832,7 @@ type RoomEntry struct {
 
 func (x *RoomEntry) Reset() {
 	*x = RoomEntry{}
-	mi := &file_moneymap_home_v1_records_proto_msgTypes[11]
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +1844,7 @@ func (x *RoomEntry) String() string {
 func (*RoomEntry) ProtoMessage() {}
 
 func (x *RoomEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_records_proto_msgTypes[11]
+	mi := &file_moneymap_home_v1_records_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +1857,7 @@ func (x *RoomEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RoomEntry.ProtoReflect.Descriptor instead.
 func (*RoomEntry) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{11}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *RoomEntry) GetPlan() Plan {
@@ -1805,7 +1913,7 @@ var File_moneymap_home_v1_records_proto protoreflect.FileDescriptor
 
 const file_moneymap_home_v1_records_proto_rawDesc = "" +
 	"\n" +
-	"\x1emoneymap/home/v1/records.proto\x12\x10moneymap.home.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xf5\x05\n" +
+	"\x1emoneymap/home/v1/records.proto\x12\x10moneymap.home.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xb6\x06\n" +
 	"\x06Record\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x18\n" +
 	"\aversion\x18\x02 \x01(\x04R\aversion\x12T\n" +
@@ -1822,7 +1930,9 @@ const file_moneymap_home_v1_records_proto_rawDesc = "" +
 	"\vasset_value\x18\x13 \x01(\v2\x1c.moneymap.home.v1.AssetValueH\x00R\n" +
 	"assetValue\x12<\n" +
 	"\n" +
-	"room_entry\x18\x14 \x01(\v2\x1b.moneymap.home.v1.RoomEntryH\x00R\troomEntryB\x06\n" +
+	"room_entry\x18\x14 \x01(\v2\x1b.moneymap.home.v1.RoomEntryH\x00R\troomEntry\x12?\n" +
+	"\vshare_price\x18\x15 \x01(\v2\x1c.moneymap.home.v1.SharePriceH\x00R\n" +
+	"sharePriceB\x06\n" +
 	"\x04kind\"\xd4\x01\n" +
 	"\x11HouseholdSettings\x126\n" +
 	"\bcurrency\x18\x01 \x01(\x0e2\x1a.moneymap.home.v1.CurrencyR\bcurrency\x12\x1b\n" +
@@ -1912,7 +2022,14 @@ const file_moneymap_home_v1_records_proto_rawDesc = "" +
 	"\vdescription\x18\t \x01(\tR\vdescriptionB\f\n" +
 	"\n" +
 	"_shares_e8B\v\n" +
-	"\t_price_e8\"\xdb\x03\n" +
+	"\t_price_e8\"\xb0\x01\n" +
+	"\n" +
+	"SharePrice\x12\x16\n" +
+	"\x06symbol\x18\x01 \x01(\tR\x06symbol\x12\x1a\n" +
+	"\bexchange\x18\x02 \x01(\tR\bexchange\x126\n" +
+	"\bcurrency\x18\x03 \x01(\x0e2\x1a.moneymap.home.v1.CurrencyR\bcurrency\x12\x1b\n" +
+	"\tpriced_on\x18\x04 \x01(\tR\bpricedOn\x12\x19\n" +
+	"\bprice_e8\x18\x05 \x01(\x03R\apriceE8\"\xdb\x03\n" +
 	"\x05Asset\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12/\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1b.moneymap.home.v1.AssetTypeR\x04type\x12'\n" +
@@ -2020,7 +2137,7 @@ func file_moneymap_home_v1_records_proto_rawDescGZIP() []byte {
 }
 
 var file_moneymap_home_v1_records_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
-var file_moneymap_home_v1_records_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_moneymap_home_v1_records_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_moneymap_home_v1_records_proto_goTypes = []any{
 	(Currency)(0),                 // 0: moneymap.home.v1.Currency
 	(Page)(0),                     // 1: moneymap.home.v1.Page
@@ -2040,10 +2157,11 @@ var file_moneymap_home_v1_records_proto_goTypes = []any{
 	(*Reimbursement)(nil),         // 15: moneymap.home.v1.Reimbursement
 	(*Transfer)(nil),              // 16: moneymap.home.v1.Transfer
 	(*Trade)(nil),                 // 17: moneymap.home.v1.Trade
-	(*Asset)(nil),                 // 18: moneymap.home.v1.Asset
-	(*AssetValue)(nil),            // 19: moneymap.home.v1.AssetValue
-	(*RoomEntry)(nil),             // 20: moneymap.home.v1.RoomEntry
-	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
+	(*SharePrice)(nil),            // 18: moneymap.home.v1.SharePrice
+	(*Asset)(nil),                 // 19: moneymap.home.v1.Asset
+	(*AssetValue)(nil),            // 20: moneymap.home.v1.AssetValue
+	(*RoomEntry)(nil),             // 21: moneymap.home.v1.RoomEntry
+	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
 }
 var file_moneymap_home_v1_records_proto_depIdxs = []int32{
 	10, // 0: moneymap.home.v1.Record.household_settings:type_name -> moneymap.home.v1.HouseholdSettings
@@ -2054,26 +2172,28 @@ var file_moneymap_home_v1_records_proto_depIdxs = []int32{
 	15, // 5: moneymap.home.v1.Record.reimbursement:type_name -> moneymap.home.v1.Reimbursement
 	16, // 6: moneymap.home.v1.Record.transfer:type_name -> moneymap.home.v1.Transfer
 	17, // 7: moneymap.home.v1.Record.trade:type_name -> moneymap.home.v1.Trade
-	18, // 8: moneymap.home.v1.Record.asset:type_name -> moneymap.home.v1.Asset
-	19, // 9: moneymap.home.v1.Record.asset_value:type_name -> moneymap.home.v1.AssetValue
-	20, // 10: moneymap.home.v1.Record.room_entry:type_name -> moneymap.home.v1.RoomEntry
-	0,  // 11: moneymap.home.v1.HouseholdSettings.currency:type_name -> moneymap.home.v1.Currency
-	1,  // 12: moneymap.home.v1.HouseholdSettings.start_skips:type_name -> moneymap.home.v1.Page
-	2,  // 13: moneymap.home.v1.MemberSettings.category_sort:type_name -> moneymap.home.v1.CategorySort
-	3,  // 14: moneymap.home.v1.Account.type:type_name -> moneymap.home.v1.AccountType
-	0,  // 15: moneymap.home.v1.Account.currency:type_name -> moneymap.home.v1.Currency
-	4,  // 16: moneymap.home.v1.Category.type:type_name -> moneymap.home.v1.Flow
-	4,  // 17: moneymap.home.v1.Transaction.type:type_name -> moneymap.home.v1.Flow
-	5,  // 18: moneymap.home.v1.Trade.side:type_name -> moneymap.home.v1.Side
-	6,  // 19: moneymap.home.v1.Asset.type:type_name -> moneymap.home.v1.AssetType
-	7,  // 20: moneymap.home.v1.AssetValue.method:type_name -> moneymap.home.v1.ValuationMethod
-	8,  // 21: moneymap.home.v1.RoomEntry.plan:type_name -> moneymap.home.v1.Plan
-	21, // 22: moneymap.home.v1.RoomEntry.entered_at:type_name -> google.protobuf.Timestamp
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	19, // 8: moneymap.home.v1.Record.asset:type_name -> moneymap.home.v1.Asset
+	20, // 9: moneymap.home.v1.Record.asset_value:type_name -> moneymap.home.v1.AssetValue
+	21, // 10: moneymap.home.v1.Record.room_entry:type_name -> moneymap.home.v1.RoomEntry
+	18, // 11: moneymap.home.v1.Record.share_price:type_name -> moneymap.home.v1.SharePrice
+	0,  // 12: moneymap.home.v1.HouseholdSettings.currency:type_name -> moneymap.home.v1.Currency
+	1,  // 13: moneymap.home.v1.HouseholdSettings.start_skips:type_name -> moneymap.home.v1.Page
+	2,  // 14: moneymap.home.v1.MemberSettings.category_sort:type_name -> moneymap.home.v1.CategorySort
+	3,  // 15: moneymap.home.v1.Account.type:type_name -> moneymap.home.v1.AccountType
+	0,  // 16: moneymap.home.v1.Account.currency:type_name -> moneymap.home.v1.Currency
+	4,  // 17: moneymap.home.v1.Category.type:type_name -> moneymap.home.v1.Flow
+	4,  // 18: moneymap.home.v1.Transaction.type:type_name -> moneymap.home.v1.Flow
+	5,  // 19: moneymap.home.v1.Trade.side:type_name -> moneymap.home.v1.Side
+	0,  // 20: moneymap.home.v1.SharePrice.currency:type_name -> moneymap.home.v1.Currency
+	6,  // 21: moneymap.home.v1.Asset.type:type_name -> moneymap.home.v1.AssetType
+	7,  // 22: moneymap.home.v1.AssetValue.method:type_name -> moneymap.home.v1.ValuationMethod
+	8,  // 23: moneymap.home.v1.RoomEntry.plan:type_name -> moneymap.home.v1.Plan
+	22, // 24: moneymap.home.v1.RoomEntry.entered_at:type_name -> google.protobuf.Timestamp
+	25, // [25:25] is the sub-list for method output_type
+	25, // [25:25] is the sub-list for method input_type
+	25, // [25:25] is the sub-list for extension type_name
+	25, // [25:25] is the sub-list for extension extendee
+	0,  // [0:25] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_records_proto_init() }
@@ -2093,6 +2213,7 @@ func file_moneymap_home_v1_records_proto_init() {
 		(*Record_Asset)(nil),
 		(*Record_AssetValue)(nil),
 		(*Record_RoomEntry)(nil),
+		(*Record_SharePrice)(nil),
 	}
 	file_moneymap_home_v1_records_proto_msgTypes[1].OneofWrappers = []any{}
 	file_moneymap_home_v1_records_proto_msgTypes[3].OneofWrappers = []any{}
@@ -2100,15 +2221,15 @@ func file_moneymap_home_v1_records_proto_init() {
 	file_moneymap_home_v1_records_proto_msgTypes[5].OneofWrappers = []any{}
 	file_moneymap_home_v1_records_proto_msgTypes[7].OneofWrappers = []any{}
 	file_moneymap_home_v1_records_proto_msgTypes[8].OneofWrappers = []any{}
-	file_moneymap_home_v1_records_proto_msgTypes[9].OneofWrappers = []any{}
-	file_moneymap_home_v1_records_proto_msgTypes[11].OneofWrappers = []any{}
+	file_moneymap_home_v1_records_proto_msgTypes[10].OneofWrappers = []any{}
+	file_moneymap_home_v1_records_proto_msgTypes[12].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_home_v1_records_proto_rawDesc), len(file_moneymap_home_v1_records_proto_rawDesc)),
 			NumEnums:      9,
-			NumMessages:   12,
+			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

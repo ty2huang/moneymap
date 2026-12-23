@@ -11,6 +11,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 )
 
@@ -20,7 +21,9 @@ type HouseholdOptions struct {
 	SignIn    live.SignIn
 	Channel   channel.Opener
 	Backups   *backup.Backups
-	Version   string
+	// Rates is where to download exchange rates, such as rates.BankOfCanada. Empty is nowhere.
+	Rates   string
+	Version string
 	// Origins are the web apps that may connect, besides one that this server serves itself.
 	Origins []string
 }
@@ -34,6 +37,9 @@ type Household struct {
 	hub     *live.Hub    // also nil while the records are being replaced, so that apps can't change them
 	// While the records move to another computer, no app may change them.
 	movingOut string // the move's id, or ""
+
+	// stopRates waits for the download of exchange rates to end. It's set whenever hub is.
+	stopRates func()
 }
 
 var (
@@ -60,11 +66,31 @@ func (h *Household) letAppsIn() {
 	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
 	if h.movingOut != "" {
 		h.hub.MoveOut(h.options.Path + ".leaving")
+		h.stopRates = func() {}
+		return
+	}
+	h.stopRates = keepRates(h.options.Rates, h.records, h.hub)
+}
+
+func keepRates(source string, records *store.Store, hub *live.Hub) (stop func()) {
+	if source == "" {
+		return func() {}
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		rates.Keep(ctx, source, records, hub.RatesChanged)
+	}()
+	return func() {
+		cancel()
+		<-done
 	}
 }
 
 func (h *Household) disconnectApps() {
 	if h.hub != nil {
+		h.stopRates()
 		h.hub.Close()
 		h.hub = nil
 	}

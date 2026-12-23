@@ -272,8 +272,8 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
         return row.isNew ? <Ghost text={name} /> : <Clipped text={name} />;
       },
       text: (row) => accountName(row.accountId),
-      options: (row) => accountOptions(accounts, row.accountId),
-      parse: (text) => parseAccount(accounts, text),
+      options: (row) => accountOptions(accounts, row.accountId, (accountId) => ({ accountId })),
+      parse: (text) => parseAccount(accounts, text, (accountId) => ({ accountId })),
       clear: () => null,
       required: "A transaction needs an account.",
       filter: {

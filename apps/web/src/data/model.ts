@@ -71,7 +71,95 @@ export interface Category {
   hidden: boolean;
 }
 
-export type SheetName = "transactions" | "transfers" | "investments";
+export interface Transfer {
+  id: string;
+  // The day it was sent.
+  date: string;
+  receivedOn: string;
+  // Null is somewhere that isn't in MoneyMap.
+  fromId: string | null;
+  toId: string | null;
+  // Cents in the from account's currency.
+  sent: number | null;
+  // Cents in the to account's currency. Null is the same as sent or, between two currencies, not
+  // known. What's missing of it is a fee or, on a loan payment, interest.
+  received: number | null;
+  description: string;
+}
+
+export type Side = "buy" | "sell";
+
+export interface Trade {
+  id: string;
+  date: string;
+  side: Side;
+  accountId: string;
+  symbol: string;
+  exchange: string;
+  // Hundred-millionths, never negative.
+  shares: number | null;
+  // Hundred-millionths of the account's currency, for one share. Zero is a split.
+  price: number | null;
+  // Cents.
+  fee: number;
+  description: string;
+}
+
+// What one share was worth at the end of a day.
+export interface SharePrice {
+  id: string;
+  symbol: string;
+  exchange: string;
+  currency: Currency;
+  date: string;
+  // Hundred-millionths.
+  price: number;
+}
+
+export type AssetType = "realEstate" | "vehicle" | "valuables" | "business" | "other";
+
+// Amounts are cents in the household's currency.
+export interface Asset {
+  id: string;
+  name: string;
+  type: AssetType;
+  // Null is joint.
+  ownerId: string | null;
+  purchasedOn: string | null;
+  purchasePrice: number | null;
+  // The loan on it.
+  loanId: string | null;
+  soldOn: string | null;
+  soldPrice: number | null;
+  notes: string;
+}
+
+export type ValuationMethod =
+  "estimate" | "appraisal" | "propertyAssessment" | "marketComparison" | "purchasePrice";
+
+export interface AssetValue {
+  id: string;
+  assetId: string;
+  date: string;
+  value: number;
+  method: ValuationMethod;
+}
+
+export type Plan = "tfsa" | "rrsp" | "fhsa";
+
+// The contribution room someone had at the start of a day. Amounts are cents in CAD.
+export interface RoomEntry {
+  id: string;
+  plan: Plan;
+  userId: string;
+  asOf: string;
+  amount: number;
+  // On an FHSA only.
+  lifetimeLeft: number | null;
+}
+
+export type DatedPage =
+  "transactions" | "transfers" | "investments" | "incomeExpenses" | "netWorth";
 
 export interface HouseholdSettings {
   id: string;
@@ -80,7 +168,7 @@ export interface HouseholdSettings {
   // "2026", "2026-05", "this-year" or "last-12". Null means all dates.
   startFrom: string | null;
   // Pages that ignore startFrom and open with all dates.
-  startSkips: SheetName[];
+  startSkips: DatedPage[];
 }
 
 export type CategorySort = "default" | "name" | "custom";
@@ -88,11 +176,19 @@ export type CategorySort = "default" | "name" | "custom";
 export interface MemberSettings {
   id: string;
   categorySort: CategorySort | null;
+  // Left out of the income and expenses report.
+  reportHiddenIds: string[];
 }
 
 export interface RecordTypes {
   transaction: Transaction;
   reimbursement: Reimbursement;
+  transfer: Transfer;
+  trade: Trade;
+  sharePrice: SharePrice;
+  asset: Asset;
+  assetValue: AssetValue;
+  roomEntry: RoomEntry;
   account: Account;
   category: Category;
   householdSettings: HouseholdSettings;
@@ -102,6 +198,12 @@ export type Kind = keyof RecordTypes;
 export const KINDS: readonly Kind[] = [
   "transaction",
   "reimbursement",
+  "transfer",
+  "trade",
+  "sharePrice",
+  "asset",
+  "assetValue",
+  "roomEntry",
   "account",
   "category",
   "householdSettings",
@@ -115,6 +217,12 @@ export function noRecords(): Records {
   return {
     transaction: new Map(),
     reimbursement: new Map(),
+    transfer: new Map(),
+    trade: new Map(),
+    sharePrice: new Map(),
+    asset: new Map(),
+    assetValue: new Map(),
+    roomEntry: new Map(),
     account: new Map(),
     category: new Map(),
     householdSettings: new Map(),
@@ -122,16 +230,14 @@ export function noRecords(): Records {
   };
 }
 
-export type EditableKind =
-  "transaction" | "reimbursement" | "account" | "category" | "memberSettings";
-export type Patch<K extends EditableKind = EditableKind> = Partial<Omit<RecordTypes[K], "id">>;
+export type Patch<K extends Kind = Kind> = Partial<Omit<RecordTypes[K], "id">>;
 
 export type Edit = {
-  [K in EditableKind]:
+  [K in Kind]:
     | { op: "create"; kind: K; id: string; record: RecordTypes[K] }
     | { op: "update"; kind: K; id: string; patch: Patch<K>; expected?: Patch<K> }
     | { op: "delete"; kind: K; id: string; expected?: RecordTypes[K] };
-}[EditableKind];
+}[Kind];
 
 export type SavedChange = {
   [K in Kind]: { op: "create" | "update" | "delete"; kind: K; id: string; record: RecordTypes[K] };

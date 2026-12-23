@@ -45,7 +45,7 @@ func (e *edit) applyTransaction(ctx context.Context, change *homev1.Change) ([]*
 		if err := e.q.InsertTransaction(ctx, db.InsertTransactionParams(next)); err != nil {
 			return nil, err
 		}
-		e.added++
+		e.count("added", typeTransaction)
 		return nil, e.remember(typeTransaction, "create", transactionRecord(next), nil, next)
 
 	case homev1.Operation_OPERATION_UPDATE:
@@ -69,7 +69,7 @@ func (e *edit) applyTransaction(ctx context.Context, change *homev1.Change) ([]*
 		if problems := checkExpected(change, transactionRecord(row).GetTransaction(), nil); len(problems) > 0 {
 			return problems, nil
 		}
-		e.deleted++
+		e.count("deleted", typeTransaction)
 		return nil, e.deleteTransaction(ctx, row)
 	}
 	return problem(homev1.Error_CODE_INVALID, "operation"), nil
@@ -111,22 +111,13 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 	if problems := checkValues(next); len(problems) > 0 {
 		return problems, nil
 	}
-	account, err := e.q.GetAccount(ctx, next.AccountID)
-	if errors.Is(err, sql.ErrNoRows) {
-		return problem(homev1.Error_CODE_NOT_FOUND, "account_id"), nil
+	var was *string
+	if before != nil {
+		was = &before.AccountID
 	}
-	if err != nil {
-		return nil, err
-	}
-	if account.DisabledOn != nil && (before == nil || before.AccountID != account.ID) {
-		// Undoing a delete or a move puts a transaction back in the account it came from.
-		wasInIt, err := e.q.WasTransactionInAccount(ctx, db.WasTransactionInAccountParams{ID: next.ID, AccountID: account.ID})
-		if err != nil {
-			return nil, err
-		}
-		if wasInIt == 0 {
-			return problem(homev1.Error_CODE_ACCOUNT_DISABLED, "account_id"), nil
-		}
+	account, problems, err := e.usableAccount(ctx, typeTransaction, next.ID, next.AccountID, "account_id", was)
+	if len(problems) > 0 || err != nil {
+		return problems, err
 	}
 	if next.CategoryID != nil {
 		flow, err := e.q.GetCategoryType(ctx, *next.CategoryID)
@@ -196,22 +187,13 @@ func isDate(text string) bool {
 }
 
 func checkValues(t *db.Transaction) []*homev1.Error {
-	var problems []*homev1.Error
-	add := func(bad bool, code homev1.Error_Code, field string) {
-		if bad {
-			problems = append(problems, problem(code, field)...)
-		}
-	}
-	if t.HappenedOn == "" {
-		add(true, homev1.Error_CODE_REQUIRED, "happened_on")
-	} else {
-		add(!isDate(t.HappenedOn), homev1.Error_CODE_INVALID, "happened_on")
-	}
-	add(t.Type == "", homev1.Error_CODE_REQUIRED, "type")
-	add(t.AccountID == "", homev1.Error_CODE_REQUIRED, "account_id")
-	add(t.AmountCents != nil && (*t.AmountCents <= 0 || *t.AmountCents > maxCents), homev1.Error_CODE_INVALID, "amount_cents")
-	add(t.ReimbursableCents < 0, homev1.Error_CODE_INVALID, "reimbursable_cents")
-	add(utf8.RuneCountInString(t.Payee) > maxPayee, homev1.Error_CODE_INVALID, "payee")
-	add(utf8.RuneCountInString(t.Description) > maxDescription, homev1.Error_CODE_INVALID, "description")
-	return problems
+	var found problems
+	found.addDate(t.HappenedOn, "happened_on")
+	found.add(t.Type == "", homev1.Error_CODE_REQUIRED, "type")
+	found.add(t.AccountID == "", homev1.Error_CODE_REQUIRED, "account_id")
+	found.add(t.AmountCents != nil && (*t.AmountCents <= 0 || *t.AmountCents > maxCents), homev1.Error_CODE_INVALID, "amount_cents")
+	found.add(t.ReimbursableCents < 0, homev1.Error_CODE_INVALID, "reimbursable_cents")
+	found.add(utf8.RuneCountInString(t.Payee) > maxPayee, homev1.Error_CODE_INVALID, "payee")
+	found.add(utf8.RuneCountInString(t.Description) > maxDescription, homev1.Error_CODE_INVALID, "description")
+	return found
 }

@@ -1,0 +1,430 @@
+:root {
+  --chart-income: #00a888;
+  --chart-spent: #e76624;
+}
+
+.chart-card {
+  padding: 18px;
+  margin-bottom: 16px;
+}
+.chart {
+  margin: 0;
+}
+.chart-legend {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 14px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.chart-legend span {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.chart-legend i {
+  width: 10px;
+  height: 10px;
+  border-radius: 3px;
+}
+.chart-body {
+  padding-right: 14px;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 10px;
+}
+.chart-ticks {
+  position: relative;
+  width: 52px;
+}
+.chart-ticks span,
+.chart-labels span {
+  position: absolute;
+  color: var(--text-2);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.chart-ticks span {
+  right: 0;
+  transform: translateY(50%);
+}
+.chart-plot {
+  position: relative;
+  height: 220px;
+  touch-action: pan-y;
+}
+.chart-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 1px;
+  background: var(--border);
+}
+.chart-line.is-zero {
+  background: var(--border-strong);
+}
+.chart-labels {
+  position: relative;
+  grid-column: 2;
+  height: 18px;
+}
+.chart-labels span {
+  transform: translateX(-50%);
+}
+.chart-plot svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.chart-plot polyline {
+  fill: none;
+  stroke: var(--chart-income);
+  stroke-width: 2px;
+  stroke-linejoin: round;
+  stroke-linecap: round;
+}
+.chart-dot {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+  background: var(--chart-income);
+}
+.chart-cross {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--border-strong);
+}
+.chart-columns {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+.chart-columns > div {
+  position: relative;
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 2px;
+  transition: opacity 0.12s;
+}
+.chart-columns > .is-dim {
+  opacity: 0.45;
+}
+.chart-columns span {
+  position: relative;
+  flex: 0 1 24px;
+  border-radius: 4px 4px 0 0;
+  align-self: flex-end;
+  max-width: 38%;
+}
+.chart-columns .is-below {
+  border-radius: 0 0 4px 4px;
+}
+
+/* Only for the keyboard. The pointer is followed by the plot. */
+.chart-keys {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  pointer-events: none;
+}
+.chart-plot:has(.chart-keys:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+  border-radius: 4px;
+}
+.chart-readout {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  min-width: 150px;
+  margin-left: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow-lg);
+  font-size: 12.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.chart-readout.is-left {
+  margin-left: -12px;
+  transform: translateX(-100%);
+}
+.chart-readout > div {
+  margin-bottom: 4px;
+  color: var(--text-2);
+}
+.chart-readout p {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px 0 0;
+}
+.chart-readout i {
+  width: 10px;
+  height: 3px;
+  border-radius: 2px;
+}
+.chart-readout p > span {
+  color: var(--text-2);
+}
+
+.table-card {
+  overflow: hidden;
+}
+.report-wrap:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.report-table {
+  /* A sticky cell loses collapsed borders as the table scrolls under it. */
+  border-collapse: separate;
+  border-spacing: 0;
+}
+.report-table :is(td, th) {
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+.report-table tbody th,
+.report-table tfoot th {
+  background: var(--surface);
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.report-table th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  max-width: 260px;
+}
+.report-table tbody tr:last-child td {
+  border-bottom: 1px solid var(--border);
+}
+.report-table > :last-child tr:last-child :is(td, th) {
+  border-bottom: 0;
+}
+.report-table .report-total {
+  font-weight: 650;
+}
+@media (min-width: 721px) {
+  .report-table .report-sum {
+    position: sticky;
+    right: 0;
+    background: var(--surface);
+    border-left: 1px solid var(--border);
+  }
+  .report-table thead .report-sum {
+    background: var(--surface-2);
+  }
+}
+.report-table .report-section :is(td, th) {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+.report-table tbody tr:hover :is(td, th) {
+  background: var(--surface-2);
+}
+.report-table .report-part th {
+  padding-left: 42px;
+  color: var(--text-2);
+  font-weight: 400;
+}
+.report-table .report-part td {
+  color: var(--text-2);
+}
+.report-fold {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 24px;
+  margin: -2px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.report-fold:focus-visible {
+  outline: 2px solid var(--accent);
+  border-radius: 4px;
+}
+.report-line {
+  padding-left: 20px;
+}
+.report-choices {
+  margin-bottom: 18px;
+}
+.report-choices legend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  font-weight: 650;
+}
+.report-choices .check {
+  padding: 5px 0;
+}
+.report-choices .check:first-child {
+  display: flex;
+  font-weight: 550;
+}
+.report-choices .is-sub {
+  margin-left: 26px;
+  color: var(--text-2);
+}
+
+.overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 16px;
+  align-items: start;
+}
+.overview-card {
+  padding: 16px 18px 18px;
+}
+.overview > div > .overview-card + .overview-card {
+  margin-top: 16px;
+}
+.overview-card > header {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+.overview-card h2 {
+  margin: 0;
+  font-size: 14.5px;
+  font-weight: 650;
+}
+.overview-card header a {
+  font-size: 13px;
+}
+.overview-card > p {
+  margin: 0;
+}
+.month-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 32px;
+  margin: 0 0 16px;
+}
+.month-totals dt {
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.month-totals dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+}
+.month-bars,
+.activity,
+.to-sort {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.month-bars li {
+  display: grid;
+  grid-template-columns: 150px 1fr 96px;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 0;
+  font-size: 13px;
+}
+.month-bars li > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.month-bars li > span:last-child {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.month-bar i {
+  display: block;
+  height: 12px;
+  min-width: 2px;
+  border-radius: 0 4px 4px 0;
+  background: var(--chart-spent);
+}
+.activity li {
+  display: flex;
+  gap: 10px;
+  padding: 8px 0;
+  font-size: 13px;
+}
+.activity li > span:last-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.activity small {
+  display: block;
+  color: var(--text-3);
+}
+.to-sort {
+  margin-bottom: 16px;
+}
+.to-sort li + li {
+  border-top: 1px solid var(--border);
+}
+.to-sort a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 16px;
+  color: var(--text);
+  text-decoration: none;
+}
+.to-sort a:hover {
+  background: var(--surface-2);
+}
+.to-sort a > span {
+  flex: 1;
+}
+.to-sort .icon:first-child {
+  color: var(--warning);
+}
+.to-sort .icon:last-child {
+  color: var(--text-3);
+}
+@media (max-width: 1080px) {
+  .overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 720px) {
+  .chart-card {
+    padding: 14px;
+  }
+  .report-toolbar > * {
+    flex: 1 1 100%;
+  }
+  .report-table th:first-child {
+    max-width: 150px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .report-table :is(td, th) {
+    padding: 8px 10px;
+  }
+  .month-bars li {
+    grid-template-columns: 104px 1fr 84px;
+  }
+}

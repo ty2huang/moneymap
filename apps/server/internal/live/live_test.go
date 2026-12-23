@@ -359,17 +359,47 @@ func TestViewersSeeButDontChange(t *testing.T) {
 
 func TestRequestsThatArentBuiltYetAreAnswered(t *testing.T) {
 	a := connect(t, startServer(t)).signInAndLoad("dev")
-	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetNetWorth{GetNetWorth: &homev1.GetNetWorthRequest{}}})
+	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_SearchSecurities{SearchSecurities: &homev1.SearchSecuritiesRequest{}}})
 	if msg := a.next(); msg.GetRequestId() != id || msg.GetError() == nil {
 		t.Errorf("got %v", msg)
 	}
 }
 
-func TestViewersCanSeeBalances(t *testing.T) {
+func TestViewersCanSeeEveryReport(t *testing.T) {
 	a := connect(t, startServer(t)).signInAndLoad("dev")
-	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_GetBalances{GetBalances: &homev1.GetBalancesRequest{}}})
-	if msg := a.next(); msg.GetRequestId() != id || len(msg.GetBalances().GetAccounts()) != 4 {
-		t.Errorf("got %v, want 4 accounts", msg)
+	for name, test := range map[string]struct {
+		request *homev1.ClientMessage
+		size    func(*homev1.ServerMessage) int
+	}{
+		"balances": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetBalances{GetBalances: &homev1.GetBalancesRequest{}}},
+			func(m *homev1.ServerMessage) int { return len(m.GetBalances().GetAccounts()) },
+		},
+		"income and expenses": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetIncomeExpenses{GetIncomeExpenses: &homev1.GetIncomeExpensesRequest{}}},
+			func(m *homev1.ServerMessage) int { return len(m.GetIncomeExpenses().GetCells()) },
+		},
+		"net worth": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetNetWorth{GetNetWorth: &homev1.GetNetWorthRequest{}}},
+			func(m *homev1.ServerMessage) int { return len(m.GetNetWorth().GetPoints()) },
+		},
+		"holdings": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetHoldings{GetHoldings: &homev1.GetHoldingsRequest{}}},
+			func(m *homev1.ServerMessage) int { return len(m.GetHoldings().GetHoldings()) },
+		},
+		"contribution room": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetContributionRoom{GetContributionRoom: &homev1.GetContributionRoomRequest{}}},
+			func(m *homev1.ServerMessage) int { return len(m.GetContributionRoom().GetPeople()) },
+		},
+		"activity": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_ListActivity{ListActivity: &homev1.ListActivityRequest{Limit: 5}}},
+			func(m *homev1.ServerMessage) int { return len(m.GetActivity().GetItems()) },
+		},
+	} {
+		id := a.send(test.request)
+		if msg := a.next(); msg.GetRequestId() != id || test.size(msg) == 0 {
+			t.Errorf("%s: got %v", name, msg)
+		}
 	}
 }
 

@@ -1,21 +1,24 @@
 import { useNavigate } from "@tanstack/react-router";
-import { type ReactNode, useId, useState } from "react";
-import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
+import { type ReactNode, useState } from "react";
+import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
+import { useBalances } from "../app/useReport";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
 import { changesTo } from "../data/changes";
 import type { Account, Edit, Patch } from "../data/model";
 import { todayISO } from "../lib/dates";
-import { sumText } from "../lib/money";
+import { type AmountInHome, totalText } from "../lib/money";
 import { uuidv7 } from "../lib/uuid";
+import { inWords } from "../lib/words";
 import { Dialog } from "../ui/Dialog";
 import { menuButtonOrMain } from "../ui/focus";
-import { Icon, type IconName } from "../ui/Icon";
+import { Count, GroupCard } from "../ui/GroupCard";
+import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
+import { Stat } from "../ui/Stat";
 import { toast } from "../ui/toast";
 import { AccountForm } from "./AccountForm";
 import { AccountRow } from "./AccountRow";
-import { useBalances } from "./balances";
 
 type Open =
   | { what: "add" }
@@ -32,10 +35,8 @@ export function AccountsPage() {
   const navigate = useNavigate();
   const records = useHouseholdState((s) => s.records.account);
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
-  const home = useHouseholdState(
-    (s) => [...s.records.householdSettings.values()][0]?.currency ?? "CAD",
-  );
-  const balances = useBalances();
+  const home = useHomeCurrency();
+  const balances = useBalances()?.accounts;
   const [q, setQ] = useState("");
   const [owner, setOwner] = useState(ALL);
   const [isShowingDisabled, setIsShowingDisabled] = useState(false);
@@ -63,18 +64,23 @@ export function AccountsPage() {
   const balanceOf = (a: Account) => balances?.get(a.id);
   // Unknown until every balance in it is.
   function total(list: Account[], sign: (a: Account) => 1 | -1 = () => 1): string {
-    const amounts = [];
+    const amounts: AmountInHome[] = [];
     for (const a of list) {
-      const cents = balanceOf(a);
-      if (cents === undefined) return "…";
-      amounts.push({ cents: sign(a) * cents, currency: a.currency });
+      const balance = balanceOf(a);
+      if (!balance) return "…";
+      const inHome = balance.home;
+      amounts.push({
+        cents: sign(a) * balance.amount,
+        currency: a.currency,
+        inHome: inHome === null ? null : sign(a) * inHome,
+      });
     }
-    return sumText(amounts, home);
+    return totalText(amounts, home);
   }
   const inOrder = (a: Account, b: Account) =>
     Number(Boolean(a.disabledOn)) - Number(Boolean(b.disabledOn)) ||
     Number(a.currency !== home) - Number(b.currency !== home) ||
-    (balanceOf(b) ?? 0) - (balanceOf(a) ?? 0) ||
+    (balanceOf(b)?.amount ?? 0) - (balanceOf(a)?.amount ?? 0) ||
     a.name.localeCompare(b.name);
 
   async function save(edit: Edit, message: string) {
@@ -97,12 +103,21 @@ export function AccountsPage() {
   }
 
   function menuOf(a: Account): MenuEntry[] {
-    const view: MenuEntry = {
-      label: "View transactions",
-      icon: "list",
-      onAction: () => void navigate({ to: "/transactions", search: { account: a.id } }),
-    };
-    if (!canEdit) return [view];
+    const views: MenuEntry[] = [
+      {
+        label: "View transactions",
+        icon: "list",
+        onAction: () => void navigate({ to: "/transactions", search: { account: a.id } }),
+      },
+    ];
+    if (groupOf(a) === "investment") {
+      views.push({
+        label: "View trades",
+        icon: "trending",
+        onAction: () => void navigate({ to: "/investments", search: { account: a.id } }),
+      });
+    }
+    if (!canEdit) return views;
     const edit: MenuEntry = {
       label: "Edit details",
       icon: "pencil",
@@ -110,7 +125,7 @@ export function AccountsPage() {
     };
     if (!a.disabledOn) {
       return [
-        view,
+        ...views,
         edit,
         { divider: "end" },
         {
@@ -126,7 +141,7 @@ export function AccountsPage() {
         icon: "rotate",
         onAction: () => void update(a, { disabledOn: null }, `Enabled ${a.name}`),
       },
-      view,
+      ...views,
       edit,
       { divider: "end" },
       {
@@ -231,19 +246,21 @@ export function AccountsPage() {
                   key={group}
                   label={label}
                   icon={icon}
-                  owed={isOwed(group)}
-                  count={rows.length}
+                  badge={<Count>{rows.length}</Count>}
+                  totalLabel={isOwed(group) ? "Total owed" : "Total"}
                   total={total(rows.filter((a) => !a.disabledOn))}
                 >
-                  {rows.map((a) => (
-                    <AccountRow
-                      key={a.id}
-                      account={a}
-                      balance={balanceOf(a)}
-                      home={home}
-                      onOpenMenu={(anchor) => setOpen({ what: "menu", id: a.id, anchor })}
-                    />
-                  ))}
+                  <AccountsTable owed={isOwed(group)}>
+                    {rows.map((a) => (
+                      <AccountRow
+                        key={a.id}
+                        account={a}
+                        balance={balanceOf(a)}
+                        home={home}
+                        onOpenMenu={(anchor) => setOpen({ what: "menu", id: a.id, anchor })}
+                      />
+                    ))}
+                  </AccountsTable>
                 </GroupCard>
               );
             })}
@@ -312,71 +329,25 @@ export function AccountsPage() {
   );
 }
 
-interface StatProps {
-  label: string;
-  icon: IconName;
-  value: string;
-  note: string;
-}
-
-function Stat({ label, icon, value, note }: StatProps) {
-  return (
-    <div className="card stat">
-      <div className="stat-label">
-        <Icon name={icon} size={15} /> {label}
-      </div>
-      <div className="stat-value">{value}</div>
-      <div className="stat-sub">{note}</div>
-    </div>
-  );
-}
-
-interface GroupCardProps {
-  label: string;
-  icon: IconName;
-  owed: boolean;
-  count: number;
-  total: string;
-  children: ReactNode;
-}
-
-function GroupCard({ label, icon, owed, count, total, children }: GroupCardProps) {
-  const id = useId();
-  return (
-    <section className="card group-card" aria-labelledby={id}>
-      <div className="group-header">
-        <div className="group-title">
-          <span className="group-icon">
-            <Icon name={icon} size={16} />
-          </span>
-          <h2 id={id}>{label}</h2>
-          <span className="count-pill">{count}</span>
-        </div>
-        <div className="group-total">
-          <small>{owed ? "Total owed" : "Total"}</small>
-          {total}
-        </div>
-      </div>
-      <div className="table-wrap">
-        <table className="table accounts-table">
-          <thead>
-            <tr>
-              <th>Account</th>
-              <th className="col-type">Type</th>
-              <th className="col-owner hide-md">Owner</th>
-              <th className="num col-start hide-sm">Starting balance</th>
-              <th className="num col-balance">{owed ? "Owed now" : "Current balance"}</th>
-              <th className="col-actions">
-                <span className="sr-only">Actions</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody>{children}</tbody>
-        </table>
-      </div>
-    </section>
-  );
-}
+const AccountsTable = ({ owed, children }: { owed: boolean; children: ReactNode }) => (
+  <div className="table-wrap">
+    <table className="table accounts-table">
+      <thead>
+        <tr>
+          <th>Account</th>
+          <th className="col-type">Type</th>
+          <th className="col-owner hide-md">Owner</th>
+          <th className="num col-start hide-sm">Starting balance</th>
+          <th className="num col-balance">{owed ? "Owed now" : "Current balance"}</th>
+          <th className="col-actions">
+            <span className="sr-only">Actions</span>
+          </th>
+        </tr>
+      </thead>
+      <tbody>{children}</tbody>
+    </table>
+  </div>
+);
 
 interface DeleteDialogProps {
   account: Account;
@@ -386,9 +357,18 @@ interface DeleteDialogProps {
 }
 
 function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
-  const count = useHouseholdState(
-    (s) => [...s.records.transaction.values()].filter((t) => t.accountId === account.id).length,
-  );
+  const { transaction, transfer, trade } = useHouseholdState((s) => s.records);
+  const counted = [
+    counts(
+      [...transaction.values()].filter((t) => t.accountId === account.id).length,
+      "transaction",
+    ),
+    counts(
+      [...transfer.values()].filter((t) => t.fromId === account.id || t.toId === account.id).length,
+      "transfer",
+    ),
+    counts([...trade.values()].filter((t) => t.accountId === account.id).length, "trade"),
+  ].flat();
   return (
     <Dialog
       title={`Delete ${account.name}?`}
@@ -399,10 +379,9 @@ function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
       {...dialog}
     >
       <p className="confirm-text">
-        {count > 0 && (
+        {counted.length > 0 && (
           <>
-            This also deletes{" "}
-            <strong>{count === 1 ? "its 1 transaction" : `its ${count} transactions`}</strong>.{" "}
+            This also deletes its <strong>{inWords(counted)}</strong>.{" "}
           </>
         )}
         This can’t be undone.
@@ -410,3 +389,5 @@ function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
     </Dialog>
   );
 }
+
+const counts = (n: number, noun: string) => (n ? [`${n} ${noun}${n === 1 ? "" : "s"}`] : []);

@@ -15,6 +15,11 @@ export interface AccountFields {
   creditLimit: string;
   interestRate: string;
 }
+export interface AccountUses {
+  hasTrades: boolean;
+  // As the loan on it.
+  hasAsset: boolean;
+}
 export type AccountProblems = Partial<Record<keyof AccountFields, string>>;
 
 export const percentText = (thousandths: number) => String(thousandths / 1000);
@@ -48,12 +53,18 @@ export function readAccount(
   today: string,
   // The account as it was when the form opened. Null for a new one.
   opened: Account | null,
+  { hasTrades, hasAsset }: AccountUses,
 ): { values: Omit<Account, "id" | "disabledOn"> } | { problems: AccountProblems } {
   const problems: AccountProblems = {};
   const group = groupOf(fields);
   const name = fields.name.trim();
   const last4 = fields.last4.trim();
   if (!name) problems.name = "Give this account a name.";
+  if (hasTrades && group !== "investment") {
+    problems.type = "It has trades, so it has to stay an investment account.";
+  } else if (hasAsset && group !== "loan") {
+    problems.type = "It’s the loan on an asset, so it has to stay a loan.";
+  }
   if (last4 && !/^\d{4}$/.test(last4)) problems.last4 = "Enter exactly 4 digits.";
   if (!fields.startOn) problems.startOn = "Pick a date.";
   else if (fields.startOn > today && fields.startOn !== opened?.startOn) {

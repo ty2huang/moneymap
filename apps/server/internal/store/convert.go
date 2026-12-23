@@ -4,6 +4,9 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
+
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -46,6 +49,29 @@ var (
 		"investments":     homev1.Page_PAGE_INVESTMENTS,
 		"income_expenses": homev1.Page_PAGE_INCOME_EXPENSES,
 		"net_worth":       homev1.Page_PAGE_NET_WORTH,
+	}
+	sides = map[string]homev1.Side{
+		"buy":  homev1.Side_SIDE_BUY,
+		"sell": homev1.Side_SIDE_SELL,
+	}
+	assetTypes = map[string]homev1.AssetType{
+		"real_estate": homev1.AssetType_ASSET_TYPE_REAL_ESTATE,
+		"vehicle":     homev1.AssetType_ASSET_TYPE_VEHICLE,
+		"valuables":   homev1.AssetType_ASSET_TYPE_VALUABLES,
+		"business":    homev1.AssetType_ASSET_TYPE_BUSINESS,
+		"other":       homev1.AssetType_ASSET_TYPE_OTHER,
+	}
+	valuationMethods = map[string]homev1.ValuationMethod{
+		"estimate":            homev1.ValuationMethod_VALUATION_METHOD_ESTIMATE,
+		"appraisal":           homev1.ValuationMethod_VALUATION_METHOD_APPRAISAL,
+		"property_assessment": homev1.ValuationMethod_VALUATION_METHOD_PROPERTY_ASSESSMENT,
+		"market_comparison":   homev1.ValuationMethod_VALUATION_METHOD_MARKET_COMPARISON,
+		"purchase_price":      homev1.ValuationMethod_VALUATION_METHOD_PURCHASE_PRICE,
+	}
+	plans = map[string]homev1.Plan{
+		"tfsa": homev1.Plan_PLAN_TFSA,
+		"rrsp": homev1.Plan_PLAN_RRSP,
+		"fhsa": homev1.Plan_PLAN_FHSA,
 	}
 	operations = map[string]homev1.Operation{
 		"create": homev1.Operation_OPERATION_CREATE,
@@ -183,6 +209,133 @@ func reimbursementRecord(r db.Reimbursement) *homev1.Record {
 	return &homev1.Record{Id: r.ID, Version: uint64(r.Version), Kind: &homev1.Record_Reimbursement{Reimbursement: &homev1.Reimbursement{
 		ExpenseId: r.ExpenseID, DepositId: r.DepositID, AmountCents: r.AmountCents,
 	}}}
+}
+
+func transferRecord(t db.Transfer) *homev1.Record {
+	return &homev1.Record{Id: t.ID, Version: uint64(t.Version), Kind: &homev1.Record_Transfer{Transfer: &homev1.Transfer{
+		SentOn:        t.SentOn,
+		ReceivedOn:    t.ReceivedOn,
+		FromAccountId: t.FromAccountID,
+		ToAccountId:   t.ToAccountID,
+		SentCents:     t.SentCents,
+		ReceivedCents: t.ReceivedCents,
+		Description:   t.Description,
+	}}}
+}
+
+func transferRow(id string, t *homev1.Transfer) db.Transfer {
+	return db.Transfer{
+		ID:            id,
+		SentOn:        t.GetSentOn(),
+		ReceivedOn:    t.GetReceivedOn(),
+		FromAccountID: t.FromAccountId,
+		ToAccountID:   t.ToAccountId,
+		SentCents:     t.SentCents,
+		ReceivedCents: t.ReceivedCents,
+		Description:   t.GetDescription(),
+	}
+}
+
+func tradeRecord(t db.Trade) *homev1.Record {
+	return &homev1.Record{Id: t.ID, Version: uint64(t.Version), Kind: &homev1.Record_Trade{Trade: &homev1.Trade{
+		TradedOn:    t.TradedOn,
+		Side:        sides[t.Side],
+		AccountId:   t.AccountID,
+		Symbol:      t.Symbol,
+		Exchange:    t.Exchange,
+		SharesE8:    t.SharesE8,
+		PriceE8:     t.PriceE8,
+		FeeCents:    t.FeeCents,
+		Description: t.Description,
+	}}}
+}
+
+func tradeRow(id string, t *homev1.Trade) db.Trade {
+	return db.Trade{
+		ID:          id,
+		TradedOn:    t.GetTradedOn(),
+		Side:        nameIn(sides, t.GetSide()),
+		AccountID:   t.GetAccountId(),
+		Symbol:      capitals(t.GetSymbol()),
+		Exchange:    capitals(t.GetExchange()),
+		SharesE8:    t.SharesE8,
+		PriceE8:     t.PriceE8,
+		FeeCents:    t.GetFeeCents(),
+		Description: t.GetDescription(),
+	}
+}
+
+func sharePriceRecord(p db.SharePrice) *homev1.Record {
+	return &homev1.Record{Id: p.ID, Version: uint64(p.Version), Kind: &homev1.Record_SharePrice{SharePrice: &homev1.SharePrice{
+		Symbol: p.Symbol, Exchange: p.Exchange, Currency: currencies[p.Currency], PricedOn: p.PricedOn, PriceE8: p.PriceE8,
+	}}}
+}
+
+func sharePriceRow(id string, p *homev1.SharePrice) db.SharePrice {
+	return db.SharePrice{
+		ID: id, Symbol: capitals(p.GetSymbol()), Exchange: capitals(p.GetExchange()),
+		Currency: nameIn(currencies, p.GetCurrency()), PricedOn: p.GetPricedOn(), PriceE8: p.GetPriceE8(),
+	}
+}
+
+func assetRecord(a db.Asset) *homev1.Record {
+	return &homev1.Record{Id: a.ID, Version: uint64(a.Version), Kind: &homev1.Record_Asset{Asset: &homev1.Asset{
+		Name:               a.Name,
+		Type:               assetTypes[a.Type],
+		OwnerUserId:        a.OwnerUserID,
+		PurchasedOn:        a.PurchasedOn,
+		PurchasePriceCents: a.PurchasePriceCents,
+		LinkedAccountId:    a.LinkedAccountID,
+		SoldOn:             a.SoldOn,
+		SoldPriceCents:     a.SoldPriceCents,
+		Notes:              a.Notes,
+	}}}
+}
+
+func assetRow(id string, a *homev1.Asset) db.Asset {
+	return db.Asset{
+		ID:                 id,
+		Name:               strings.TrimSpace(a.GetName()),
+		Type:               nameIn(assetTypes, a.GetType()),
+		OwnerUserID:        a.OwnerUserId,
+		PurchasedOn:        a.PurchasedOn,
+		PurchasePriceCents: a.PurchasePriceCents,
+		LinkedAccountID:    a.LinkedAccountId,
+		SoldOn:             a.SoldOn,
+		SoldPriceCents:     a.SoldPriceCents,
+		Notes:              a.GetNotes(),
+	}
+}
+
+func assetValueRecord(v db.AssetValue) *homev1.Record {
+	return &homev1.Record{Id: v.ID, Version: uint64(v.Version), Kind: &homev1.Record_AssetValue{AssetValue: &homev1.AssetValue{
+		AssetId: v.AssetID, ValuedOn: v.ValuedOn, ValueCents: v.ValueCents, Method: valuationMethods[v.Method],
+	}}}
+}
+
+func assetValueRow(id string, v *homev1.AssetValue) db.AssetValue {
+	return db.AssetValue{
+		ID: id, AssetID: v.GetAssetId(), ValuedOn: v.GetValuedOn(), ValueCents: v.GetValueCents(),
+		Method: nameIn(valuationMethods, v.GetMethod()),
+	}
+}
+
+func roomEntryRecord(r db.RoomEntry) (*homev1.Record, error) {
+	enteredAt, err := time.Parse(time.RFC3339Nano, r.EnteredAt)
+	if err != nil {
+		return nil, fmt.Errorf("room_entries.entered_at: %w", err)
+	}
+	return &homev1.Record{Id: r.ID, Version: uint64(r.Version), Kind: &homev1.Record_RoomEntry{RoomEntry: &homev1.RoomEntry{
+		Plan: plans[r.Plan], UserId: r.UserID, AsOf: r.AsOf, AmountCents: r.AmountCents, LifetimeLeftCents: r.LifetimeLeftCents,
+		EnteredByUserId: r.EnteredByUserID, EnteredAt: timestamppb.New(enteredAt),
+	}}}, nil
+}
+
+func roomEntryRow(id string, r *homev1.RoomEntry) db.RoomEntry {
+	return db.RoomEntry{
+		ID: id, Plan: nameIn(plans, r.GetPlan()), UserID: r.GetUserId(), AsOf: r.GetAsOf(), AmountCents: r.GetAmountCents(),
+		LifetimeLeftCents: r.LifetimeLeftCents,
+	}
 }
 
 func int32Of(n *int64) *int32 {

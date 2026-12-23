@@ -104,12 +104,8 @@ func allRecords(ctx context.Context, q *db.Queries, household db.Household, user
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return nil, err
 	}
-	accounts, err := q.ListAccounts(ctx)
-	if err != nil {
+	if err := appendRecords(ctx, &records, q.ListAccounts, always(accountRecord)); err != nil {
 		return nil, err
-	}
-	for _, row := range accounts {
-		records = append(records, accountRecord(row))
 	}
 	categories, err := q.ListCategories(ctx)
 	if err != nil {
@@ -122,19 +118,37 @@ func allRecords(ctx context.Context, q *db.Queries, household db.Household, user
 			}
 		}
 	}
-	transactions, err := q.ListTransactions(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range transactions {
-		records = append(records, transactionRecord(row))
-	}
-	links, err := q.ListReimbursements(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, row := range links {
-		records = append(records, reimbursementRecord(row))
+	for _, add := range []func() error{
+		func() error { return appendRecords(ctx, &records, q.ListTransactions, always(transactionRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListReimbursements, always(reimbursementRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListTransfers, always(transferRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListTrades, always(tradeRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListSharePrices, always(sharePriceRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListAssets, always(assetRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListAssetValues, always(assetValueRecord)) },
+		func() error { return appendRecords(ctx, &records, q.ListRoomEntries, roomEntryRecord) },
+	} {
+		if err := add(); err != nil {
+			return nil, err
+		}
 	}
 	return records, nil
+}
+
+func appendRecords[Row any](
+	ctx context.Context, records *[]*homev1.Record, list func(context.Context) ([]Row, error),
+	recordOf func(Row) (*homev1.Record, error),
+) error {
+	rows, err := list(ctx)
+	if err != nil {
+		return err
+	}
+	for _, row := range rows {
+		record, err := recordOf(row)
+		if err != nil {
+			return err
+		}
+		*records = append(*records, record)
+	}
+	return nil
 }

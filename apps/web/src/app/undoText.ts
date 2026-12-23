@@ -1,13 +1,11 @@
 import type { Left } from "../data/history";
+import { inWords } from "../lib/words";
 
 const NOUNS = {
   cell: ["cell", "cells"],
   row: ["row", "rows"],
   link: ["reimbursement link", "reimbursement links"],
 } as const;
-
-const inWords = (list: string[]) =>
-  list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : (list[0] ?? "");
 
 export function leftText(left: Left[], nameOf: (userId: string | undefined) => string): string {
   const counts = (list: Left[]) =>

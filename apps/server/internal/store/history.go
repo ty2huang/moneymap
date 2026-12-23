@@ -23,6 +23,12 @@ const (
 	typeCategory          = "category"
 	typeHouseholdSettings = "household_settings"
 	typeMemberSettings    = "member_settings"
+	typeTransfer          = "transfer"
+	typeTrade             = "trade"
+	typeSharePrice        = "share_price"
+	typeAsset             = "asset"
+	typeAssetValue        = "asset_value"
+	typeRoomEntry         = "room_entry"
 )
 
 type fields map[string]any
@@ -57,43 +63,39 @@ func (f fields) record(recordType string) (*homev1.Record, error) {
 	}
 	switch recordType {
 	case typeTransaction:
-		var row db.Transaction
-		if err := json.Unmarshal(data, &row); err != nil {
-			return nil, err
-		}
-		return transactionRecord(row), nil
+		return readRow(data, always(transactionRecord))
 	case typeReimbursement:
-		var row db.Reimbursement
-		if err := json.Unmarshal(data, &row); err != nil {
-			return nil, err
-		}
-		return reimbursementRecord(row), nil
+		return readRow(data, always(reimbursementRecord))
 	case typeAccount:
-		var row db.Account
-		if err := json.Unmarshal(data, &row); err != nil {
-			return nil, err
-		}
-		return accountRecord(row), nil
+		return readRow(data, always(accountRecord))
 	case typeCategory:
-		var row db.Category
-		if err := json.Unmarshal(data, &row); err != nil {
-			return nil, err
-		}
-		return categoryRecord(row), nil
+		return readRow(data, always(categoryRecord))
+	case typeTransfer:
+		return readRow(data, always(transferRecord))
+	case typeTrade:
+		return readRow(data, always(tradeRecord))
+	case typeSharePrice:
+		return readRow(data, always(sharePriceRecord))
+	case typeAsset:
+		return readRow(data, always(assetRecord))
+	case typeAssetValue:
+		return readRow(data, always(assetValueRecord))
+	case typeRoomEntry:
+		return readRow(data, roomEntryRecord)
 	case typeHouseholdSettings:
-		var row db.Household
-		if err := json.Unmarshal(data, &row); err != nil {
-			return nil, err
-		}
-		return householdRecord(row)
+		return readRow(data, householdRecord)
 	case typeMemberSettings:
-		var row db.MemberSetting
-		if err := json.Unmarshal(data, &row); err != nil {
-			return nil, err
-		}
-		return memberSettingsRecord(row)
+		return readRow(data, memberSettingsRecord)
 	}
 	return nil, fmt.Errorf("unknown record type %q in the history", recordType)
+}
+
+func readRow[Row any](data []byte, record func(Row) (*homev1.Record, error)) (*homev1.Record, error) {
+	var row Row
+	if err := json.Unmarshal(data, &row); err != nil {
+		return nil, err
+	}
+	return record(row)
 }
 
 func changeSetsSince(ctx context.Context, q *db.Queries, seq int64) ([]*homev1.ChangeSet, error) {
@@ -204,6 +206,18 @@ func currentFields(ctx context.Context, q *db.Queries, recordType, id string) (f
 		row, err = q.GetAccount(ctx, id)
 	case typeCategory:
 		row, err = q.GetCategory(ctx, id)
+	case typeTransfer:
+		row, err = q.GetTransfer(ctx, id)
+	case typeTrade:
+		row, err = q.GetTrade(ctx, id)
+	case typeSharePrice:
+		row, err = q.GetSharePrice(ctx, id)
+	case typeAsset:
+		row, err = q.GetAsset(ctx, id)
+	case typeAssetValue:
+		row, err = q.GetAssetValue(ctx, id)
+	case typeRoomEntry:
+		row, err = q.GetRoomEntry(ctx, id)
 	case typeHouseholdSettings:
 		row, err = q.GetHousehold(ctx)
 	case typeMemberSettings:

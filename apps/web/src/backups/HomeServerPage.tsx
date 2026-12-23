@@ -74,16 +74,18 @@ function Backups({ status }: { status: ServerStatus }) {
             onChange={save.mutate}
           />
         )}
-        <p className="setting setting-hint">
-          {isOwner ? (
-            <>
-              To change the folder, get the recovery key or restore a backup, open MoneyMap Server
-              on your home computer, or run <code>moneymap-server backup</code> there.
-            </>
-          ) : (
-            "Only owners can change the schedule."
-          )}
-        </p>
+        <div className="setting">
+          <p className="setting-hint">
+            {isOwner ? (
+              <>
+                To change the folder, get the recovery key or restore a backup, open MoneyMap Server
+                on your home computer, or run <code>moneymap-server backup</code> there.
+              </>
+            ) : (
+              "Only owners can change the schedule."
+            )}
+          </p>
+        </div>
       </div>
     </section>
   );

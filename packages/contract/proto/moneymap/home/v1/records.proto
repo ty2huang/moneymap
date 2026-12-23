@@ -27,6 +27,7 @@ message Record {
     Asset asset = 18;
     AssetValue asset_value = 19;
     RoomEntry room_entry = 20;
+    SharePrice share_price = 21;
   }
 }
 
@@ -73,10 +74,12 @@ enum CategorySort {
   CATEGORY_SORT_CUSTOM = 3;
 }
 
-// Deleting one deletes its transactions and their reimbursements too, in the same ChangeSet. It has to be disabled first.
+// Deleting one deletes its transactions, their reimbursements, its transfers and its trades too, and unlinks its assets,
+// in the same ChangeSet. It has to be disabled first.
 message Account {
   // Spaces around it are removed.
   string name = 1;
+  // An account with trades has to stay an investment account, and one linked to an asset has to stay a loan.
   AccountType type = 2;
   // Can't change once created.
   Currency currency = 3;
@@ -164,6 +167,7 @@ message Reimbursement {
   int64 amount_cents = 3;
 }
 
+// Accounts can't be set to disabled ones, unless the transfer was in them before, so that undo still works.
 message Transfer {
   string sent_on = 1;
   // The same day or later.
@@ -173,17 +177,21 @@ message Transfer {
   // In the from account's currency.
   optional int64 sent_cents = 5;
   // In the to account's currency. Missing means the same as what was sent or, between two currencies, not known,
-  // so it's estimated. On a loan payment it's the principal.
+  // so it's estimated. In the same currency it can't be more than what was sent. The difference is a fee or, on a loan
+  // payment, the interest, so received_cents is then the principal.
   optional int64 received_cents = 6;
   string description = 7;
 }
 
+// One at a price of 0 is a share split, or a stock dividend: a buy adds shares, and a sell removes them. Prices from before
+// it are then scaled to match, and the 0 never counts as the price of a share. Of shares held
+// when the day began, it counts before the other trades and prices of that day.
 message Trade {
   string traded_on = 1;
   Side side = 2;
-  // An investment account.
+  // An investment account. Can't be set to a disabled one, unless the trade was in it before.
   string account_id = 3;
-  // In capitals.
+  // In capitals. The server capitalizes it and removes spaces around it, and does the same to exchange.
   string symbol = 4;
   // Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
   string exchange = 5;
@@ -201,15 +209,30 @@ enum Side {
   SIDE_SELL = 2;
 }
 
-// Amounts are in the household's currency.
+// What a share was worth at the end of a day, typed in by someone. The latest of these and the trades in the same share
+// is its price now. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
+// currency and day, and only its price can change.
+message SharePrice {
+  string symbol = 1;
+  // Empty if not known, as on the trades it's for.
+  string exchange = 2;
+  Currency currency = 3;
+  // Today or earlier.
+  string priced_on = 4;
+  int64 price_e8 = 5;
+}
+
+// Amounts are in the household's currency. Deleting one deletes its values too, in the same ChangeSet.
 message Asset {
   string name = 1;
   AssetType type = 2;
   // Missing means joint.
   optional string owner_user_id = 3;
+  // The first day it counts in net worth. If missing, that's the day of its first value or, if it has none, there's no
+  // first day.
   optional string purchased_on = 4;
   optional int64 purchase_price_cents = 5;
-  // The mortgage or loan on it.
+  // The mortgage or loan on it. An account of any other type is refused.
   optional string linked_account_id = 6;
   // Both are set once it's sold.
   optional string sold_on = 7;
@@ -226,8 +249,9 @@ enum AssetType {
   ASSET_TYPE_OTHER = 5;
 }
 
-// The latest is the asset's value now.
+// The latest is the asset's value now. There's one for each asset and day.
 message AssetValue {
+  // Can't change once created.
   string asset_id = 1;
   string valued_on = 2;
   int64 value_cents = 3;
@@ -243,13 +267,14 @@ enum ValuationMethod {
   VALUATION_METHOD_PURCHASE_PRICE = 5;
 }
 
-// The contribution room someone had at the start of a day, in CAD.
+// The contribution room someone had at the start of a day, in CAD. The latest one counts. There's one for each plan,
+// person and day, and the plan and person can't change once created.
 message RoomEntry {
   Plan plan = 1;
   string user_id = 2;
   string as_of = 3;
   int64 amount_cents = 4;
-  // FHSA only: what was left of the lifetime limit.
+  // FHSA only, where it's required: what was left of the lifetime limit.
   optional int64 lifetime_left_cents = 5;
   // Set by the server.
   string entered_by_user_id = 6;
