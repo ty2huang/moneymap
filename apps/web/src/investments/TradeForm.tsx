@@ -75,6 +75,8 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   const name = typedStock
     ? securities.nameOf({ ...typedStock, exchange: typedStock.exchange || exchangeGuess })
     : "";
+  const isUnclear = typedStock && !typedStock.exchange && !exchangeGuess;
+  const listings = isUnclear ? securities.listingsOf(typedStock.symbol) : [];
 
   function typeSymbol(text: string) {
     const chosen = suggested.get(text);
@@ -209,7 +211,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
               </>
             )}
           </Field>
-          <Field label="Exchange" isOptional>
+          <Field label="Exchange" isOptional hint={listings.map((x) => x.exchange).join(" or ")}>
             {(field) => (
               <>
                 <input

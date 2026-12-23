@@ -5,8 +5,7 @@ import type { Currency } from "../lib/money";
 import { whileUsed } from "../lib/whileUsed";
 import { readStock, type Stock, stockKey, type TradeRow } from "./rows";
 
-const CBOE_CANADA = "CBOE CANADA";
-const IN_CANADA = ["TSX", "TSXV", "CSE", CBOE_CANADA];
+const IN_CANADA = ["TSX", "TSXV", "CSE", "CBOE CANADA"];
 export const isAtHome = ({ exchange }: Stock, currency: Currency) =>
   IN_CANADA.includes(exchange) === (currency === "CAD");
 
@@ -96,8 +95,8 @@ export class SecurityList {
     return isSymbol ? { symbol, exchange } : null;
   }
 
-  // The exchange that a symbol is on when nobody says. T is Telus in a CAD account and AT&T in a USD one. Empty if it isn't
-  // clear, because another company's price would be worse than none.
+  // The exchange that a symbol is on when nobody says: the last one it was traded on in the same currency, or else the one
+  // that fits the currency. Empty if it isn't clear, because the price of something else would be worse than none.
   exchangeFor(symbol: string, currency: Currency, traded: readonly TradedStock[]): string {
     let last: TradedStock | undefined;
     for (const x of traded) {
@@ -105,14 +104,17 @@ export class SecurityList {
       if (isSame && (!last || x.date > last.date)) last = x;
     }
     if (last) return last.exchange;
-    if (!this.#lookedUp.has(symbol)) return "";
-    const listings = [...this.#found.values()].filter((x) => x.symbol === symbol);
-    const atHome = listings.filter((x) => isAtHome(x, currency));
-    const main = atHome.find((x) => x.exchange !== CBOE_CANADA);
-    if (main) return main.exchange;
-    // Cboe Canada has Canadian depositary receipts with the symbols of US companies, at a fraction of their price. In a CAD
-    // account it can be either.
-    return (atHome.length === listings.length && atHome[0]?.exchange) || "";
+    const listings = this.listingsOf(symbol);
+    // Canadian exchanges have receipts of US companies, with the same symbol and name at a fraction of the price. AAPL in a
+    // CAD account can be either.
+    if (currency === "CAD" && !listings.every((x) => isAtHome(x, currency))) return "";
+    return listings.find((x) => isAtHome(x, currency))?.exchange ?? "";
+  }
+
+  // Empty until the symbol has been looked up.
+  listingsOf(symbol: string): Security[] {
+    if (!this.#lookedUp.has(symbol)) return [];
+    return [...this.#found.values()].filter((x) => x.symbol === symbol);
   }
 
   // False if it couldn't be looked up. What someone types goes first.

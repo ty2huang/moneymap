@@ -123,7 +123,7 @@ const LISTINGS: Record<string, Found> = {
   ],
   AAPL: [
     ["NASDAQ", "AAPL", "Apple Inc."],
-    ["CBOE CANADA", "AAPL", "Apple CDR (CAD Hedged)"],
+    ["TSX", "AAPL", "Apple Inc."],
   ],
   MSFT: [["NASDAQ", "MSFT", "Microsoft Corporation"]],
   ETHC: [["CBOE CANADA", "ETHC", "A fund on Cboe Canada"]],
@@ -138,7 +138,7 @@ test("a symbol goes on the exchange that fits the accountâ€™s currency, if thatâ
   expect(list.exchangeFor("T", "CAD", [])).toBe("");
   for (const symbol of ["T", "AAPL", "MSFT", "ETHC"]) expect(await list.lookUp(symbol)).toBe(true);
   expect(await list.lookUp("OTHER")).toBe(false);
-  expect(list.exchangeFor("T", "CAD", [])).toBe("TSX");
+  expect(list.exchangeFor("T", "CAD", [])).toBe("");
   expect(list.exchangeFor("T", "USD", [])).toBe("NYSE");
   expect(list.exchangeFor("AAPL", "USD", [])).toBe("NASDAQ");
   expect(list.exchangeFor("AAPL", "CAD", [])).toBe("");
@@ -150,7 +150,7 @@ test("a symbol goes on the exchange that it was last traded on in the same curre
   const list = new SecurityList(clientThatFinds({}));
   const traded = [
     { symbol: "AAPL", exchange: "NASDAQ", currency: "CAD", date: "2026-05-01" },
-    { symbol: "AAPL", exchange: "CBOE CANADA", currency: "CAD", date: "2026-04-01" },
+    { symbol: "AAPL", exchange: "TSX", currency: "CAD", date: "2026-04-01" },
     { symbol: "T", exchange: "NYSE", currency: "USD", date: "2026-05-01" },
   ] as const;
   expect(list.exchangeFor("AAPL", "CAD", traded)).toBe("NASDAQ");
