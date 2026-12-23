@@ -15,7 +15,7 @@ MoneyMap is at an early stage and isn't ready to use yet.
 | `packages/contract`   | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
 | `installers`          | What people download to install MoneyMap Server, and how it's released                                             |
 
-How the records are encrypted on the way, and what that does and doesn't protect against, is in [docs/encryption.md](docs/encryption.md).
+To install MoneyMap Server, see [docs/install.md](docs/install.md). How the records are encrypted on the way, and what that does and doesn't protect against, is in [docs/encryption.md](docs/encryption.md).
 
 ## Run it
 
