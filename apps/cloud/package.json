@@ -2,6 +2,9 @@
   "name": "@moneymap/cloud",
   "private": true,
   "type": "module",
+  "exports": {
+    "./localDatabase": "./scripts/localDatabase.ts"
+  },
   "scripts": {
     "dev:cloud": "vite",
     "dev:database": "node scripts/devDatabase.ts",

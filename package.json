@@ -12,6 +12,7 @@
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "test": "turbo run test",
+    "e2e": "turbo run e2e",
     "lint": "biome check . && turbo run lint",
     "format": "biome check --write . && turbo run format",
     "generate": "turbo run generate",

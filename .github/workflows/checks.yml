@@ -36,6 +36,32 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
 
+  e2e:
+    name: Web app, cloud and server together
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm e2e
+      # Servers are released first, so a new one has to work with the web app that people have.
+      - name: Test this server with the web app that's online
+        uses: ./.github/actions/e2e
+        with:
+          web: online
+          server: ${{ github.workspace }}/apps/server/bin/moneymap-server
+
   desktop:
     name: Server desktop app on ${{ matrix.os }}
     strategy:

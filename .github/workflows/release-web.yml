@@ -1,0 +1,115 @@
+name: Release the web app
+
+# With the cloud, because one Worker has both.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: What to release, such as a commit that was on staging, or a web- tag to go back to. The newest if empty.
+
+permissions:
+  contents: read
+
+# Shared with server releases, because each is tested with what the other has released.
+concurrency:
+  group: release
+
+jobs:
+  test:
+    name: Test it with the released server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      commit: ${{ steps.staged.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: staged
+        uses: ./.github/actions/staged
+        with:
+          commit: ${{ inputs.commit || github.sha }}
+      - name: List what changes
+        id: changes
+        run: |
+          online=$(git tag --list 'web-*' | sort --version-sort | tail -1)
+          newest=$COMMIT
+          if [[ -z $online ]]; then
+            echo "The first release with a tag: \`$COMMIT\`" >>"$GITHUB_STEP_SUMMARY"
+          elif git merge-base --is-ancestor "$COMMIT" "$online"; then
+            newest=$online
+            printf 'Goes back from `%s` to `%s`, without:\n\n' "$online" "$COMMIT" >>"$GITHUB_STEP_SUMMARY"
+            git log --format='- %s' "$COMMIT..$online" >>"$GITHUB_STEP_SUMMARY"
+          else
+            printf 'New since `%s`:\n\n' "$online" >>"$GITHUB_STEP_SUMMARY"
+            git log --format='- %s' "$online..$COMMIT" >>"$GITHUB_STEP_SUMMARY"
+          fi
+          # The tables are never changed back, so both versions have to work with the newest ones.
+          git worktree add --detach "$RUNNER_TEMP/newest" "$newest"
+          echo "migrations=$RUNNER_TEMP/newest/apps/cloud/migrations" >>"$GITHUB_OUTPUT"
+          echo "online=$online" >>"$GITHUB_OUTPUT"
+        env:
+          COMMIT: ${{ steps.staged.outputs.commit }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Get the released server
+        run: |
+          gh release download --pattern moneymap-server-linux-amd64.tar.gz --output - | tar -xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/moneymap-server" version
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Test the new version
+        uses: ./.github/actions/e2e
+        with:
+          web: ${{ steps.staged.outputs.commit }}
+          server: ${{ runner.temp }}/moneymap-server
+          migrations: ${{ steps.changes.outputs.migrations }}
+      - name: Test the version that's online with the new tables
+        if: steps.changes.outputs.online != ''
+        uses: ./.github/actions/e2e
+        with:
+          web: online
+          server: ${{ runner.temp }}/moneymap-server
+          migrations: ${{ steps.changes.outputs.migrations }}
+
+  release:
+    name: Release it
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Waits here for approval.
+    environment: web-release
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.test.outputs.commit }}
+      - id: deploy
+        uses: ./.github/actions/deploy
+        with:
+          to: production
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          database-url: ${{ secrets.DATABASE_URL }}
+      # Before the check, because it's online even if that fails.
+      - name: Tag it as the version that's online
+        run: gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/web-$(date -u +%Y-%m-%d)-$GITHUB_RUN_NUMBER" -f sha="$COMMIT"
+        env:
+          COMMIT: ${{ needs.test.outputs.commit }}
+          GH_TOKEN: ${{ github.token }}
+      - run: node scripts/checkLive.ts "$ADDRESS"
+        working-directory: apps/cloud
+        env:
+          ADDRESS: ${{ steps.deploy.outputs.address }}
