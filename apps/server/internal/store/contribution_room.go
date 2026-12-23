@@ -60,7 +60,7 @@ type roomFlow struct {
 	isWithdrawal bool
 }
 
-// Oldest first, and in the order they were added within a day.
+// Oldest first. Within a day, by when they were sent, and then in the order they were added, since transfers have no time.
 type roomFlows []roomFlow
 
 // Transfers between two accounts of one person's plan don't count, and neither do those from someone's FHSA to their RRSP.

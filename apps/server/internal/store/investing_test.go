@@ -500,6 +500,7 @@ func TestTFSARoom(t *testing.T) {
 		t.Fatalf("before an entry: got %v", got)
 	}
 	f.save(roomChange(create, newID(), &homev1.RoomEntry{Plan: plan, UserId: "u_1", AsOf: "2025-06-01", AmountCents: 10_000_00}))
+	f.move("2025-05-30", account, f.cad, 100_00, -1)
 	f.move("2025-05-31", f.cad, account, 999_00, -1)
 	f.move("2025-06-01", f.cad, account, 4_000_00, -1)
 	f.move("2025-07-01", account, f.cad, 1_000_00, -1)
@@ -507,11 +508,11 @@ func TestTFSARoom(t *testing.T) {
 	f.move("2026-02-01", f.cad, account, 14_500_00, -1)
 	f.move("2026-03-01", account, f.cad, 200_00, -1)
 	got := f.room(plan)
-	if got.GetFrom() != "2026-01-01" || got.GetStartCents() != 14_000_00 || got.GetLeftCents() != -300_00 ||
+	if got.GetFrom() != "2026-01-01" || got.GetStartCents() != 14_100_00 || got.GetLeftCents() != -200_00 ||
 		len(got.GetContributions()) != 1 || len(got.GetWithdrawals()) != 1 {
 		t.Errorf("got %v", got)
 	}
-	want := &homev1.NextRoom{On: "2027-01-01", AmountCents: 7_200_00, NewLimitCents: 7_500_00}
+	want := &homev1.NextRoom{On: "2027-01-01", AmountCents: 7_300_00, NewLimitCents: 7_500_00}
 	if !proto.Equal(got.GetNext(), want) {
 		t.Errorf("got %v, want %v", got.GetNext(), want)
 	}
