@@ -16,7 +16,7 @@ The files are on MoneyMap's download page, and on [the latest release](https://g
 irm https://github.com/ty2huang/moneymap/releases/latest/download/install.ps1 | iex
 ```
 
-**Linux without the desktop app.** Works on any 64-bit system with systemd, including Raspberry Pi OS. Paste this in a terminal, without sudo:
+**Linux without the desktop app.** Works on any x64 or ARM64 system with systemd, including Raspberry Pi OS. Paste this in a terminal, without sudo:
 
 ```
 curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install.sh | sh

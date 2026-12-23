@@ -1,0 +1,146 @@
+name: Release the web app
+
+# With the cloud, because one Worker has both.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: What to release, such as a commit that was on staging, or one to go back to. The newest if empty.
+
+permissions:
+  contents: read
+
+# Shared with server releases, because each is tested with what the other has released.
+concurrency:
+  group: release
+  queue: max
+
+jobs:
+  test:
+    name: Test it with the released server
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      commit: ${{ steps.staged.outputs.commit }}
+      online: ${{ steps.online.outputs.commit }}
+      server: ${{ steps.server.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: staged
+        uses: ./.github/actions/staged
+        with:
+          commit: ${{ inputs.commit || github.sha }}
+      - id: online
+        uses: ./.github/actions/online
+      - name: List what changes
+        run: |
+          if [[ -z $ONLINE ]]; then
+            echo "The first release with this workflow: \`$COMMIT\`"
+          elif [[ $COMMIT == "$ONLINE" ]]; then
+            echo "Already online: \`$COMMIT\`"
+          elif git merge-base --is-ancestor "$COMMIT" "$ONLINE"; then
+            printf 'Goes back from `%s` to `%s`, without:\n\n' "$ONLINE" "$COMMIT"
+            git log --format='- %s' "$COMMIT..$ONLINE"
+          else
+            printf 'New since `%s`:\n\n' "$ONLINE"
+            git log --format='- %s' "$ONLINE..$COMMIT"
+          fi >>"$GITHUB_STEP_SUMMARY"
+        env:
+          COMMIT: ${{ steps.staged.outputs.commit }}
+          ONLINE: ${{ steps.online.outputs.commit }}
+      - id: tables
+        uses: ./.github/actions/tables
+        with:
+          commit: ${{ steps.staged.outputs.commit }}
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - name: Get the released server
+        id: server
+        run: |
+          version=$(gh release view --json tagName --jq .tagName)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+          gh release download "$version" --pattern moneymap-server-linux-amd64.tar.gz --output - | tar -xz -C "$RUNNER_TEMP"
+          "$RUNNER_TEMP/moneymap-server" version
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - name: Test the new version
+        uses: ./.github/actions/e2e
+        with:
+          web: ${{ steps.staged.outputs.commit }}
+          server: ${{ runner.temp }}/moneymap-server
+          migrations: ${{ steps.tables.outputs.migrations }}
+      - name: Test the version that's online with the new tables
+        if: steps.online.outputs.commit != ''
+        uses: ./.github/actions/e2e
+        with:
+          web: ${{ steps.online.outputs.commit }}
+          server: ${{ runner.temp }}/moneymap-server
+          migrations: ${{ steps.tables.outputs.migrations }}
+
+  release:
+    name: Release it
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Waits here for approval.
+    environment: web-release
+    permissions:
+      contents: read
+      deployments: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ needs.test.outputs.commit }}
+      - id: online
+        uses: ./.github/actions/online
+      # Starting only this job again doesn't repeat the tests.
+      - name: Check that nothing was released since the tests
+        run: |
+          server=$(gh release view --json tagName --jq .tagName)
+          if [[ $ONLINE != "$TESTED_ONLINE" || $server != "$TESTED_SERVER" ]]; then
+            echo "::error::Something was released since the tests. Re-run all jobs."
+            exit 1
+          fi
+        env:
+          ONLINE: ${{ steps.online.outputs.commit }}
+          TESTED_ONLINE: ${{ needs.test.outputs.online }}
+          TESTED_SERVER: ${{ needs.test.outputs.server }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      # Before they're updated, because the update stays even if the deploy fails.
+      - name: Record whose tables the database gets
+        uses: ./.github/actions/record
+        with:
+          environment: web-app-tables
+          commit: ${{ needs.test.outputs.commit }}
+      - id: deploy
+        uses: ./.github/actions/deploy
+        with:
+          to: production
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          database-url: ${{ secrets.DATABASE_URL }}
+      # Before the check, because it's online even if that fails. GitHub's own record of this job, in web-release, has the
+      # commit of the workflow instead of the released one.
+      - name: Record it as the version that's online
+        uses: ./.github/actions/record
+        with:
+          environment: web-app
+          commit: ${{ needs.test.outputs.commit }}
+      - run: node scripts/checkLive.ts "$ADDRESS"
+        working-directory: apps/cloud
+        env:
+          ADDRESS: ${{ steps.deploy.outputs.address }}

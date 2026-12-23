@@ -3,6 +3,15 @@
 - Avoid shortcuts and tech debt. Build things optimally the first time, unless an external dependency prevents it.
 - Before you ask Greptile to review a pull request, have a subagent review it and fix what holds up. Each Greptile review costs credits, so ask only once checks pass and you expect no more pushes.
 
+## Compatibility
+
+The home server is released first, and the web app and cloud follow days later, once people's servers have updated. Merging puts a change on staging only.
+
+- A new server has to work with the web app and cloud that are online. If it needs something new from them, it also has to work without that.
+- When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live`. Release a server with it before the web app.
+- Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
+- `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
+
 ## Comments
 
 - Only write a comment if a careful reader could make a mistake without it. Good reasons are why something is done, a limit set from outside, a unit or format, or an effect somewhere else.

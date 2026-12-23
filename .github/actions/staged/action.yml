@@ -1,0 +1,30 @@
+name: Check that a commit was on staging
+description: Fails unless the commit was put on staging and passed the checks there. The job needs the permission "deployments".
+inputs:
+  commit:
+    description: A commit or tag. A short id is enough.
+    required: true
+outputs:
+  commit:
+    description: Its full id.
+    value: ${{ steps.find.outputs.commit }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      run: |
+        commit=$(gh api "repos/$GH_REPO/commits/$COMMIT" --jq .sha)
+        for id in $(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$commit" --jq '.[].id'); do
+          # The latest status isn't enough, because it turns "inactive" when the next commit is put on staging.
+          if [[ $(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq 'any(.state == "success")') == true ]]; then
+            echo "commit=$commit" >>"$GITHUB_OUTPUT"
+            exit
+          fi
+        done
+        echo "::error::$commit hasn't been on staging. Wait until the Staging workflow is done with it, or choose another commit."
+        exit 1
+      env:
+        COMMIT: ${{ inputs.commit }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}

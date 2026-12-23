@@ -19,9 +19,11 @@ None of it is signed with a certificate, so Windows warns about downloads opened
 
 ## Release a new version
 
-Start the [Release workflow](../.github/workflows/release.yml) on `main` with a version such as `1.2.3`. It builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and only then publishes them.
+Start the workflow [Release the server](../.github/workflows/release.yml) on `main` with a version such as `1.2.3`. It releases the newest commit, or the one you name, if that was on staging and the workflows haven't changed since. It builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and tests the server with the web app that's online. Only then, and once it's approved, it publishes them.
 
-It looks up the cloud's address the way the Deploy workflow does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so people have to update before it can change.
+Release a server a few days before the web app that needs it, so that people's servers have time to update. How to release the web app is in [apps/cloud](../apps/cloud/README.md#put-it-online).
+
+It looks up the cloud's address the way the web app's release does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so people have to update before it can change.
 
 On pull requests that change this folder or the workflow, it only builds and tests, with a made-up address. Other changes, such as to the server, are first tested with the installers when a release starts. A failure there publishes nothing.
 
