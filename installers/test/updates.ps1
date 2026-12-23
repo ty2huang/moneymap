@@ -99,8 +99,9 @@ try {
   if (-not $updater) { Fail "the updater isn't running" }
   taskkill.exe /F /T /PID $updater.Id | Out-Host
   Stop-Process $asking -ErrorAction SilentlyContinue
-  # The way it starts with the computer.
-  Start-Service MoneyMapUpdater
+  # The way it starts with the computer. Not with Start-Service, which fails if the service has already ended.
+  sc.exe start MoneyMapUpdater | Out-Host
+  if ($LASTEXITCODE -ne 0) { Fail "the updater didn't start" }
   Wait-Phase 'updated' 600 | Out-Null
   Assert-Version $NewVersion
   if ($hasSetup -and -not (Test-Path "$folder\moneymap-server-desktop.exe")) { Fail 'the desktop app is gone' }
