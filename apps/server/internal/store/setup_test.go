@@ -222,6 +222,29 @@ func TestDeletingAnAccountDeletesItsTransactionsAndLinks(t *testing.T) {
 	f.transaction(deposit)
 }
 
+func TestADisabledAccountOnlyTakesBackItsOwnTransactions(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	id := newID()
+	f.save(accountChange(create, id, card()))
+	kept := f.spend(id, "2026-12-05", "", expense, 50_00)
+	elsewhere := f.spend(f.cad, "2026-12-06", "", expense, 20_00)
+	f.save(accountChange(update, id, &homev1.Account{DisabledOn: proto.String("2026-12-22")}, "disabled_on"))
+	disabled := homev1.Error_CODE_ACCOUNT_DISABLED
+
+	f.refuse(change(create, newID(), &homev1.Transaction{HappenedOn: "2026-12-07", Type: expense, AccountId: id}), disabled, "account_id")
+	f.refuse(change(update, elsewhere, &homev1.Transaction{AccountId: id}, "account_id"), disabled, "account_id")
+
+	f.save(change(update, kept, &homev1.Transaction{Payee: "Diner"}, "payee"))
+	was := f.transaction(kept)
+	f.save(change(update, kept, &homev1.Transaction{AccountId: f.cad}, "account_id"))
+	f.save(change(update, kept, &homev1.Transaction{AccountId: id}, "account_id"))
+	f.save(change(remove, kept, &homev1.Transaction{}))
+	f.save(change(create, kept, was))
+	if got := f.transaction(kept); !proto.Equal(got, was) {
+		t.Errorf("got %v, want %v", got, was)
+	}
+}
+
 func TestRulesForCategories(t *testing.T) {
 	f := setUp(t)
 	pets, food := newID(), newID()

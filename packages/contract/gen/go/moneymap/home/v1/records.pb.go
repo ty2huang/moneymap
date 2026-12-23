@@ -927,7 +927,7 @@ type Account struct {
 	CreditLimitCents *int64 `protobuf:"varint,9,opt,name=credit_limit_cents,json=creditLimitCents,proto3,oneof" json:"credit_limit_cents,omitempty"`
 	// Cards and loans only, and cleared if type changes to anything else. Thousandths of a percent: 4.89% is 4890.
 	InterestRateE3 *int32 `protobuf:"varint,10,opt,name=interest_rate_e3,json=interestRateE3,proto3,oneof" json:"interest_rate_e3,omitempty"`
-	// Today or earlier. Missing means active.
+	// Today or earlier. Missing means active. The transactions already in a disabled account can still change.
 	DisabledOn    *string `protobuf:"bytes,11,opt,name=disabled_on,json=disabledOn,proto3,oneof" json:"disabled_on,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1154,7 +1154,8 @@ type Transaction struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	HappenedOn string                 `protobuf:"bytes,1,opt,name=happened_on,json=happenedOn,proto3" json:"happened_on,omitempty"`
 	Type       Flow                   `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.Flow" json:"type,omitempty"`
-	AccountId  string                 `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	// Can't be set to a disabled account, unless the transaction was in it before, so that undo still works.
+	AccountId string `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// In the account's currency, and never negative: type says which way it went.
 	AmountCents *int64 `protobuf:"varint,4,opt,name=amount_cents,json=amountCents,proto3,oneof" json:"amount_cents,omitempty"`
 	Payee       string `protobuf:"bytes,5,opt,name=payee,proto3" json:"payee,omitempty"`

@@ -90,6 +90,12 @@ SELECT * FROM transactions WHERE category_id = ? ORDER BY happened_on, id;
 -- name: GetTransaction :one
 SELECT * FROM transactions WHERE id = ?;
 
+-- name: WasTransactionInAccount :one
+SELECT CAST(EXISTS (
+  SELECT 1 FROM changes WHERE record_type = 'transaction' AND record_id = sqlc.arg(id)
+    AND json_extract(before, '$.account_id') = CAST(sqlc.arg(account_id) AS TEXT)
+) AS INTEGER);
+
 -- name: InsertTransaction :exec
 INSERT INTO transactions (id, happened_on, type, account_id, amount_cents, payee, category_id, description,
   reimbursable_cents, version)

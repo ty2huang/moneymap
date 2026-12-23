@@ -67,6 +67,11 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       setDrag({ id, order });
     }
     function scrollNearEdge() {
+      // Leaving the page or someone else deleting the item removes it without a pointer event.
+      if (!item?.isConnected) {
+        finish(false);
+        return;
+      }
       const over = y < EDGE ? y - EDGE : Math.max(0, y - (window.innerHeight - EDGE));
       if (over && id) {
         window.scrollBy(0, over / 8);
@@ -90,7 +95,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
 
       const index = order.indexOf(id);
-      if (!isDropped || !list.isConnected || index === ids.indexOf(id)) return;
+      if (!isDropped || !item?.isConnected || index === ids.indexOf(id)) return;
       const next = order[index + 1];
       const previous = order[index - 1];
       if (next) onDrop(id, { before: next });
@@ -103,6 +108,10 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       "pointermove",
       (move) => {
         if (!isThisOne(move)) return;
+        if (!item.isConnected) {
+          finish(false);
+          return;
+        }
         x = move.clientX;
         y = move.clientY;
         if (!ghost) {

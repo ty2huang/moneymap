@@ -111,12 +111,22 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 	if problems := checkValues(next); len(problems) > 0 {
 		return problems, nil
 	}
-	currency, err := e.q.GetAccountCurrency(ctx, next.AccountID)
+	account, err := e.q.GetAccount(ctx, next.AccountID)
 	if errors.Is(err, sql.ErrNoRows) {
 		return problem(homev1.Error_CODE_NOT_FOUND, "account_id"), nil
 	}
 	if err != nil {
 		return nil, err
+	}
+	if account.DisabledOn != nil && (before == nil || before.AccountID != account.ID) {
+		// Undoing a delete or a move puts a transaction back in the account it came from.
+		wasInIt, err := e.q.WasTransactionInAccount(ctx, db.WasTransactionInAccountParams{ID: next.ID, AccountID: account.ID})
+		if err != nil {
+			return nil, err
+		}
+		if wasInIt == 0 {
+			return problem(homev1.Error_CODE_ACCOUNT_DISABLED, "account_id"), nil
+		}
 	}
 	if next.CategoryID != nil {
 		flow, err := e.q.GetCategoryType(ctx, *next.CategoryID)
@@ -149,7 +159,7 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 			if err != nil {
 				return nil, err
 			}
-			if problems := checkLinked(next, links, was != currency, amount, spent); len(problems) > 0 {
+			if problems := checkLinked(next, links, was != account.Currency, amount, spent); len(problems) > 0 {
 				return problems, nil
 			}
 		} else if spent == 0 && !slices.Contains(names, "reimbursable_cents") {

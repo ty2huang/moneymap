@@ -259,7 +259,7 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   interestRateE3?: number | undefined;
 
   /**
-   * Today or earlier. Missing means active.
+   * Today or earlier. Missing means active. The transactions already in a disabled account can still change.
    *
    * @generated from field: optional string disabled_on = 11;
    */
@@ -358,6 +358,8 @@ export type Transaction = Message<"moneymap.home.v1.Transaction"> & {
   type: Flow;
 
   /**
+   * Can't be set to a disabled account, unless the transaction was in it before, so that undo still works.
+   *
    * @generated from field: string account_id = 3;
    */
   accountId: string;

@@ -170,6 +170,22 @@ describe("saving an edit", () => {
       edit: { patch: { type: "income", reimbursable: 0 } },
     });
   });
+  test("puts nothing new in an account that was disabled meanwhile", () => {
+    const old = { ...account("old", "CAD"), disabledOn: "2026-12-22" };
+    const now: Records = {
+      ...records,
+      account: new Map(records.account).set("old", old),
+      transaction: new Map(records.transaction).set(
+        "kept",
+        transaction("kept", { accountId: "old" }),
+      ),
+    };
+    const refused = { error: "old is disabled." };
+    expect(planEdit(null, transaction("new", { accountId: "old" }), {}, now)).toEqual(refused);
+    expect(planEdit("taxi", row("taxi"), { accountId: "old" }, now)).toEqual(refused);
+    const kept = transaction("kept", { accountId: "old" });
+    expect(planEdit("kept", kept, { payee: "Diner" }, now)).toHaveProperty("edit.op", "update");
+  });
 });
 
 describe("linking", () => {

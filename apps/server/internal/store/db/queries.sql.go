@@ -1180,3 +1180,22 @@ func (q *Queries) UpdateTransaction(ctx context.Context, arg UpdateTransactionPa
 	)
 	return err
 }
+
+const wasTransactionInAccount = `-- name: WasTransactionInAccount :one
+SELECT CAST(EXISTS (
+  SELECT 1 FROM changes WHERE record_type = 'transaction' AND record_id = ?1
+    AND json_extract(before, '$.account_id') = CAST(?2 AS TEXT)
+) AS INTEGER)
+`
+
+type WasTransactionInAccountParams struct {
+	ID        string `json:"id"`
+	AccountID string `json:"account_id"`
+}
+
+func (q *Queries) WasTransactionInAccount(ctx context.Context, arg WasTransactionInAccountParams) (int64, error) {
+	row := q.db.QueryRowContext(ctx, wasTransactionInAccount, arg.ID, arg.AccountID)
+	var column_1 int64
+	err := row.Scan(&column_1)
+	return column_1, err
+}

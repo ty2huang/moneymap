@@ -11,10 +11,13 @@ export function transactionError(
   t: Transaction,
   before: Transaction,
   patch: TransactionPatch,
-  { account, reimbursement }: Records,
+  { account, reimbursement, transaction }: Records,
 ): string | null {
   const own = account.get(t.accountId);
   if (!own) return "Choose an account.";
+  if (own.disabledOn && transaction.get(t.id)?.accountId !== own.id) {
+    return `${own.name} is disabled.`;
+  }
   const m = (cents: number) => money(cents, own.currency);
   const links = [...reimbursement.values()].filter(
     (l) => l.expenseId === t.id || l.depositId === t.id,

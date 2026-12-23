@@ -16,7 +16,7 @@ interface Props {
   onClose: () => void;
 }
 
-type Problem = { field: "amount" | "date" | "reimbursable"; message: string };
+type Problem = { field: "amount" | "date" | "account" | "reimbursable"; message: string };
 
 export function TransactionForm({ row, context, onSave, onRemove, onClose }: Props) {
   const { book, accounts, getRows, canEdit } = context;
@@ -41,9 +41,8 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
   const isExpense = fields.type === "expense";
   const category = book.categoryOf(fields.categoryId);
   const subs = category ? listedSubs(book, category, fields.categoryId) : [];
-  const symbol = currencySymbol(
-    accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency,
-  );
+  const account = accounts.find((a) => a.id === fields.accountId);
+  const symbol = currencySymbol(account?.currency ?? row.currency);
   const errorOf = (field: Problem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
@@ -55,6 +54,9 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
     const spent = parseMoney(amount);
     if (!spent?.cents) return fail("amount", "Enter an amount.");
     if (!fields.date) return fail("date", "Choose a date.");
+    if (account?.disabledOn && (isNew || account.id !== row.accountId)) {
+      return fail("account", `${account.name} is disabled.`);
+    }
     const back = isExpense && reimbursable.trim() ? parseMoney(reimbursable) : { cents: 0 };
     if (!back) return fail("reimbursable", "Enter an amount, or leave it empty.");
     const isLinkedIncome = !isExpense && row.linked > 0;
@@ -197,7 +199,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
             </select>
           )}
         </Field>
-        <Field label="Account">
+        <Field label="Account" error={errorOf("account")}>
           {(field) => (
             <select
               {...field}
@@ -206,7 +208,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
               onChange={(e) => change({ accountId: e.target.value })}
             >
               {accounts
-                .filter((a) => !a.disabledOn || a.id === row.accountId)
+                .filter((a) => !a.disabledOn || a.id === row.accountId || a === account)
                 .map((a) => (
                   <option key={a.id} value={a.id}>
                     {a.name}

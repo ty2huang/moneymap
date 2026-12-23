@@ -214,6 +214,8 @@ const (
 	Error_CODE_READ_ONLY Error_Code = 7
 	// The account has to be disabled first.
 	Error_CODE_ACCOUNT_ACTIVE Error_Code = 8
+	// The account is disabled, so nothing new can go in it.
+	Error_CODE_ACCOUNT_DISABLED Error_Code = 9
 	// More than was spent or received.
 	Error_CODE_REIMBURSABLE_TOO_HIGH Error_Code = 20
 	// limit_cents of it is linked. Unlink that first.
@@ -241,6 +243,7 @@ var (
 		6:  "CODE_CHANGED_SINCE",
 		7:  "CODE_READ_ONLY",
 		8:  "CODE_ACCOUNT_ACTIVE",
+		9:  "CODE_ACCOUNT_DISABLED",
 		20: "CODE_REIMBURSABLE_TOO_HIGH",
 		21: "CODE_ALREADY_LINKED",
 		22: "CODE_LINK_TOO_HIGH",
@@ -261,6 +264,7 @@ var (
 		"CODE_CHANGED_SINCE":          6,
 		"CODE_READ_ONLY":              7,
 		"CODE_ACCOUNT_ACTIVE":         8,
+		"CODE_ACCOUNT_DISABLED":       9,
 		"CODE_REIMBURSABLE_TOO_HIGH":  20,
 		"CODE_ALREADY_LINKED":         21,
 		"CODE_LINK_TOO_HIGH":          22,
@@ -2368,14 +2372,14 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"change_set\x18\x02 \x01(\v2\x1b.moneymap.home.v1.ChangeSetR\tchangeSet\"U\n" +
 	"\fChangeResult\x12\x14\n" +
 	"\x05saved\x18\x01 \x01(\bR\x05saved\x12/\n" +
-	"\x06errors\x18\x02 \x03(\v2\x17.moneymap.home.v1.ErrorR\x06errors\"\xe3\x04\n" +
+	"\x06errors\x18\x02 \x03(\v2\x17.moneymap.home.v1.ErrorR\x06errors\"\xfe\x04\n" +
 	"\x05Error\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.moneymap.home.v1.Error.CodeR\x04code\x12\x14\n" +
 	"\x05field\x18\x02 \x01(\tR\x05field\x12$\n" +
 	"\vlimit_cents\x18\x03 \x01(\x03H\x00R\n" +
 	"limitCents\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"related_id\x18\x04 \x01(\tR\trelatedId\"\xbc\x03\n" +
+	"related_id\x18\x04 \x01(\tR\trelatedId\"\xd7\x03\n" +
 	"\x04Code\x12\x14\n" +
 	"\x10CODE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fCODE_INVALID\x10\x01\x12\x11\n" +
@@ -2385,7 +2389,8 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x13CODE_DUPLICATE_NAME\x10\x05\x12\x16\n" +
 	"\x12CODE_CHANGED_SINCE\x10\x06\x12\x12\n" +
 	"\x0eCODE_READ_ONLY\x10\a\x12\x17\n" +
-	"\x13CODE_ACCOUNT_ACTIVE\x10\b\x12\x1e\n" +
+	"\x13CODE_ACCOUNT_ACTIVE\x10\b\x12\x19\n" +
+	"\x15CODE_ACCOUNT_DISABLED\x10\t\x12\x1e\n" +
 	"\x1aCODE_REIMBURSABLE_TOO_HIGH\x10\x14\x12\x17\n" +
 	"\x13CODE_ALREADY_LINKED\x10\x15\x12\x16\n" +
 	"\x12CODE_LINK_TOO_HIGH\x10\x16\x12\x1a\n" +

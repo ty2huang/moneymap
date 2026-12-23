@@ -93,7 +93,7 @@ message Account {
   optional int64 credit_limit_cents = 9;
   // Cards and loans only, and cleared if type changes to anything else. Thousandths of a percent: 4.89% is 4890.
   optional int32 interest_rate_e3 = 10;
-  // Today or earlier. Missing means active.
+  // Today or earlier. Missing means active. The transactions already in a disabled account can still change.
   optional string disabled_on = 11;
 }
 
@@ -144,6 +144,7 @@ message Category {
 message Transaction {
   string happened_on = 1;
   Flow type = 2;
+  // Can't be set to a disabled account, unless the transaction was in it before, so that undo still works.
   string account_id = 3;
   // In the account's currency, and never negative: type says which way it went.
   optional int64 amount_cents = 4;

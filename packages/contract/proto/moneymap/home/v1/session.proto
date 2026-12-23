@@ -225,6 +225,8 @@ message Error {
     CODE_READ_ONLY = 7;
     // The account has to be disabled first.
     CODE_ACCOUNT_ACTIVE = 8;
+    // The account is disabled, so nothing new can go in it.
+    CODE_ACCOUNT_DISABLED = 9;
 
     // More than was spent or received.
     CODE_REIMBURSABLE_TOO_HIGH = 20;
