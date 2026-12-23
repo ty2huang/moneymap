@@ -136,3 +136,32 @@ test("a household deleted just as its move finishes stays deleted", async () => 
   expect((await exports.HomeServer.getByName(newPc.id).info()).isPaired).toBe(false);
   releasing.mockRestore();
 });
+
+test("deleting a household whose move got stuck at the end frees both computers", async () => {
+  const { jordan, householdId, oldPc, newPc, move, household } = await moving();
+  const releasing = vi
+    .spyOn(HomeServer.prototype, "release")
+    .mockRejectedValueOnce(new Error("the old server's object is gone for a moment"));
+  await move({ withoutRecords: true });
+  await expect.poll(() => releasing.mock.calls.length).toBe(1);
+  expect(await household()).toMatchObject({ server: { id: newPc.id } });
+  await jordan.households.deleteHousehold({ householdId, confirmName: "The Lee Household" });
+  for (const computer of [oldPc, newPc]) {
+    await computer.next("assignment");
+    expect((await computer.next("assignment")).household).toBeUndefined();
+    await jordan.households.createHousehold(newHousehold(await computer.pairingCode()));
+  }
+  releasing.mockRestore();
+});
+
+test("a household can't move to a computer that another one was just created on", async () => {
+  const { jordan, newPc, move, household } = await moving();
+  const confirming = vi
+    .spyOn(HomeServer.prototype, "confirm")
+    .mockRejectedValueOnce(new Error("the connection was lost"));
+  const create = jordan.households.createHousehold(newHousehold(await newPc.pairingCode()));
+  expect(await codeOf(create)).toBe("Internal");
+  confirming.mockRestore();
+  expect(await codeOf(move())).toBe("NotFound");
+  expect((await household())?.move).toBeUndefined();
+});

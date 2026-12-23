@@ -326,6 +326,11 @@ export class HomeServer extends DurableObject<Env> {
   // The household was deleted, or moved to another server, which then uses its tunnel. This server keeps its records, and
   // can be paired again.
   async release(householdId: string, { hasMoved } = { hasMoved: false }) {
+    const movingIn = this.#get("movingIn");
+    if (movingIn?.household.id === householdId) {
+      // Once this forgets the move, nothing else would release the old server.
+      await exports.HomeServer.getByName(movingIn.from).release(householdId, { hasMoved: true });
+    }
     const reservations = this.#get("reservations")?.filter(({ id }) => id !== householdId);
     if (reservations) this.#put("reservations", reservations);
     if (!this.#isFor(householdId)) return;
@@ -415,7 +420,10 @@ export class HomeServer extends DurableObject<Env> {
       this.stopMovingIn(householdId);
       return;
     }
-    this.#put("movingIn", { ...move, isHandedOver: true });
+    // Servers repeat their reports, so another call may have finished the move meanwhile.
+    const current = this.#get("movingIn");
+    if (current?.household.id !== householdId) return;
+    this.#put("movingIn", { ...current, isHandedOver: true });
     await this.ctx.storage.setAlarm(Date.now());
   }
 

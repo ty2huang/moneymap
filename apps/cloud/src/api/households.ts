@@ -216,7 +216,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const { values } = context;
     const db = values.get(databaseKey)();
     const callerId = values.get(callerKey)().id;
-    const moved = await changeAsOwner(db, callerId, householdId, async (_, household) => {
+    const moved = await changeAsOwner(db, callerId, householdId, async (tx, household) => {
       const oldServer = exports.HomeServer.getByName(household.serverId);
       const { isOnline, channelKey } = await oldServer.info();
       if (!withoutRecords && !(isOnline && channelKey.length)) {
@@ -224,6 +224,9 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       }
       const newServerId = await (await pairingCode(context, typed)).take();
       if (!newServerId) throw wrongCode();
+      // A household whose creation failed at its last step isn't known to its server yet. The database allows one household
+      // per server, so this move could never finish.
+      if (await tx.$count(households, eq(households.serverId, newServerId))) throw wrongCode();
       const newServer = exports.HomeServer.getByName(newServerId);
       const moving = await oldServer.startMovingOut(householdId, newServerId, label);
       if (!moving) throw new ConnectError("already moving", Code.FailedPrecondition);
