@@ -12,7 +12,7 @@
   box-shadow: 0 0 0 2px var(--bg);
 }
 .others-here .avatar + .avatar {
-  margin-left: -6px;
+  margin-left: -3px;
 }
 
 .sheet-other {

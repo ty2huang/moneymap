@@ -30,6 +30,8 @@ export function ChangeHistory({ id, name, ...dialog }: Props) {
   const { data, isError } = useAnswer(["history", id], (client) => fetchRecordHistory(client, id));
   const book = makeBook(records.category, "default");
   const events = data && eventsOf(id, data, { records, book, people, home });
+  // Categories that every household starts with weren't added by anyone.
+  const isUntouched = events?.length === 0 && !data?.hasOlder;
   return (
     <Dialog title="Change history" description={name} {...dialog}>
       {events ? (
@@ -37,6 +39,7 @@ export function ChangeHistory({ id, name, ...dialog }: Props) {
           {events.map((event) => (
             <Event key={event.id} event={event} />
           ))}
+          {isUntouched && <li className="changes-note">No changes yet.</li>}
           {data.hasOlder && <li className="changes-note">Older changes aren’t shown.</li>}
         </ol>
       ) : (

@@ -44,7 +44,7 @@
 }
 .change dl > div {
   display: grid;
-  grid-template-columns: 128px minmax(0, 1fr);
+  grid-template-columns: minmax(96px, 36%) minmax(0, 1fr);
   gap: 12px;
 }
 .change dl > div + div {
