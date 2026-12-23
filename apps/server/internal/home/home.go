@@ -20,6 +20,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
@@ -31,6 +32,8 @@ type Options struct {
 	Version  string
 	// WebOrigin is the address of the web app that may connect, such as "https://example.com".
 	WebOrigin string
+	// Rates is where to download exchange rates, such as rates.BankOfCanada. Empty is nowhere.
+	Rates string
 }
 
 type Home struct {
@@ -47,6 +50,9 @@ type household struct {
 	id      string
 	records *store.Store
 	hub     *live.Hub
+
+	stopRates context.CancelFunc
+	ratesDone chan struct{}
 }
 
 // Open serves the last assignment again, so that the household can use the server while the cloud is down.
@@ -123,10 +129,21 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 		return nil, err
 	}
 	hub := live.NewHub(records, signIn{h, id.String()}, h.options.Version, h.options.WebOrigin)
-	return &household{id: id.String(), records: records, hub: hub}, nil
+	opened := &household{id: id.String(), records: records, hub: hub, ratesDone: make(chan struct{})}
+	keeping, stop := context.WithCancel(context.WithoutCancel(ctx))
+	opened.stopRates = stop
+	go func() {
+		defer close(opened.ratesDone)
+		if h.options.Rates != "" {
+			rates.Keep(keeping, h.options.Rates, records, hub.RatesChanged)
+		}
+	}()
+	return opened, nil
 }
 
 func (h *household) close() error {
+	h.stopRates()
+	<-h.ratesDone
 	h.hub.Close()
 	return h.records.Close()
 }

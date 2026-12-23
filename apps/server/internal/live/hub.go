@@ -2,6 +2,7 @@ package live
 
 import (
 	"context"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"sync"
@@ -162,6 +163,38 @@ func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID
 	h.seq = set.GetSeq()
 	h.reportSoon()
 	return nil
+}
+
+func (h *Hub) report(ctx context.Context, m member.Member, msg *homev1.ClientMessage) (*homev1.ServerMessage, error) {
+	switch request := msg.GetMessage().(type) {
+	case *homev1.ClientMessage_GetBalances:
+		answer, err := h.store.Balances(ctx, m)
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_Balances{Balances: answer}}, err
+	case *homev1.ClientMessage_GetIncomeExpenses:
+		answer, err := h.store.IncomeExpenses(ctx, m, request.GetIncomeExpenses.GetMode())
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_IncomeExpenses{IncomeExpenses: answer}}, err
+	case *homev1.ClientMessage_GetNetWorth:
+		answer, err := h.store.NetWorth(ctx, m)
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_NetWorth{NetWorth: answer}}, err
+	case *homev1.ClientMessage_GetHoldings:
+		answer, err := h.store.Holdings(ctx, m)
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_Holdings{Holdings: answer}}, err
+	case *homev1.ClientMessage_GetContributionRoom:
+		answer, err := h.store.ContributionRoom(ctx, m)
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_ContributionRoom{ContributionRoom: answer}}, err
+	case *homev1.ClientMessage_ListActivity:
+		answer, err := h.store.Activity(ctx, m, request.ListActivity.GetLimit())
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_Activity{Activity: answer}}, err
+	default:
+		return nil, fmt.Errorf("%T isn't a report", request)
+	}
+}
+
+// RatesChanged is for exchange rates, which change reports without an edit.
+func (h *Hub) RatesChanged() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	h.reportSoon()
 }
 
 func encodeChangeSet(set *homev1.ChangeSet) ([]byte, error) {

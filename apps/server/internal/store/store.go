@@ -41,7 +41,7 @@ type Store struct {
 	sql       *sql.DB
 	household string
 	now       func() time.Time
-	balances  balancesCache
+	ledgers   ledgerCache
 }
 
 func Open(ctx context.Context, path string, household Household) (*Store, error) {

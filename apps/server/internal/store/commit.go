@@ -80,7 +80,8 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 	if _, err := tx.ExecContext(ctx, "SAVEPOINT changes"); err != nil {
 		return nil, err
 	}
-	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, today: today, todayIn: s.today}
+	now := s.now().UTC().Truncate(time.Millisecond)
+	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, now: now, today: today, todayIn: s.today}
 	response := &homev1.CommitResponse{}
 	failed := false
 	for _, change := range req.GetChanges() {
@@ -98,7 +99,7 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 		if _, err := tx.ExecContext(ctx, "ROLLBACK TO changes"); err != nil {
 			return nil, err
 		}
-		e = &edit{q: q}
+		e = &edit{q: q, now: now}
 		for _, result := range response.Results {
 			result.Saved = false
 		}
@@ -142,7 +143,7 @@ func earlierAnswer(ctx context.Context, q *db.Queries, m member.Member, commitID
 }
 
 func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, commitID string) (*homev1.ChangeSet, error) {
-	now := s.now().UTC().Truncate(time.Millisecond)
+	now := e.now
 	if err := e.q.InsertChangeSet(ctx, db.InsertChangeSetParams{Seq: e.seq, CommitID: commitID, SavedAt: now.Format(timeLayout)}); err != nil {
 		return nil, err
 	}
@@ -154,11 +155,8 @@ func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, com
 	if err := e.q.SetLastSeq(ctx, e.seq); err != nil {
 		return nil, err
 	}
-	for _, did := range []struct {
-		action string
-		count  int64
-	}{{"added", e.added}, {"deleted", e.deleted}} {
-		if err := logTransactions(ctx, e.q, now, m.UserID, did.action, did.count); err != nil {
+	for _, did := range e.counts {
+		if err := logCount(ctx, e.q, now, m.UserID, did); err != nil {
 			return nil, err
 		}
 	}
@@ -173,21 +171,24 @@ func (s *Store) recordHistory(ctx context.Context, e *edit, m member.Member, com
 	}, nil
 }
 
-func logTransactions(ctx context.Context, q *db.Queries, now time.Time, userID, action string, count int64) error {
-	if count == 0 {
-		return nil
-	}
+// count is for records without a name. An hour's worth of the same is one line in the activity.
+type count struct {
+	action, recordType string
+	records            int64
+}
+
+func logCount(ctx context.Context, q *db.Queries, now time.Time, userID string, did count) error {
 	last, err := q.GetLatestActivity(ctx)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return err
 	}
-	if err == nil && last.UserID == userID && last.Action == action && last.RecordType == typeTransaction {
+	if err == nil && last.UserID == userID && last.Action == did.action && last.RecordType == did.recordType {
 		if at, err := time.Parse(time.RFC3339Nano, last.LastAt); err == nil && now.Sub(at) < activityWindow {
-			return q.AddToActivity(ctx, db.AddToActivityParams{More: count, LastAt: now.Format(timeLayout), ID: last.ID})
+			return q.AddToActivity(ctx, db.AddToActivityParams{More: did.records, LastAt: now.Format(timeLayout), ID: last.ID})
 		}
 	}
 	return q.InsertActivity(ctx, db.InsertActivityParams{
-		UserID: userID, LastAt: now.Format(timeLayout), Action: action, RecordType: typeTransaction, RecordCount: count,
+		UserID: userID, LastAt: now.Format(timeLayout), Action: did.action, RecordType: did.recordType, RecordCount: did.records,
 	})
 }
 
@@ -195,14 +196,29 @@ type edit struct {
 	q       *db.Queries
 	seq     int64
 	userID  string
+	now     time.Time
 	today   string
 	todayIn func(db.Household) (string, error)
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
 	size    int // bytes of changes
 
-	added, deleted int64 // transactions
-	activity       []db.InsertActivityParams
+	counts   []count
+	activity []db.InsertActivityParams
+}
+
+// count leaves out edits, because there would be one for every cell.
+func (e *edit) count(action, recordType string) {
+	if action == "edited" {
+		return
+	}
+	for i := range e.counts {
+		if e.counts[i].action == action && e.counts[i].recordType == recordType {
+			e.counts[i].records++
+			return
+		}
+	}
+	e.counts = append(e.counts, count{action, recordType, 1})
 }
 
 func (e *edit) log(action, recordType, name, detail string) {
@@ -226,6 +242,18 @@ func (e *edit) apply(ctx context.Context, change *homev1.Change) ([]*homev1.Erro
 		return e.applyHouseholdSettings(ctx, change)
 	case *homev1.Record_MemberSettings:
 		return e.applyMemberSettings(ctx, change)
+	case *homev1.Record_Transfer:
+		return applyKind(ctx, e, change, e.transfers())
+	case *homev1.Record_Trade:
+		return applyKind(ctx, e, change, e.trades())
+	case *homev1.Record_SharePrice:
+		return applyKind(ctx, e, change, e.sharePrices())
+	case *homev1.Record_Asset:
+		return applyKind(ctx, e, change, e.assets())
+	case *homev1.Record_AssetValue:
+		return applyKind(ctx, e, change, e.assetValues())
+	case *homev1.Record_RoomEntry:
+		return applyKind(ctx, e, change, e.roomEntries())
 	}
 	return problem(homev1.Error_CODE_INVALID, "record"), nil
 }

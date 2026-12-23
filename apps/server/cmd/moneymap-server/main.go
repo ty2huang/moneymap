@@ -22,6 +22,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/setup"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
@@ -151,7 +152,15 @@ func runLocal(ctx context.Context, c config, listener net.Listener) (err error) 
 	}
 	hub := live.NewHub(records, live.LocalSignIn{HouseholdID: household.ID, Members: localMembers}, httpapi.Version)
 	defer hub.Close()
-	return serve(ctx, listener, httpapi.New(httpapi.Options{Live: hub, LocalMembers: localMembers, WebDir: c.webDir}))
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error {
+		rates.Keep(ctx, rates.BankOfCanada, records, hub.RatesChanged)
+		return nil
+	})
+	group.Go(func() error {
+		return serve(ctx, listener, httpapi.New(httpapi.Options{Live: hub, LocalMembers: localMembers, WebDir: c.webDir}))
+	})
+	return group.Wait()
 }
 
 func runPaired(ctx context.Context, c config, listener net.Listener) (err error) {
@@ -163,7 +172,7 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 		return err
 	}
 	served, err := home.Open(ctx, home.Options{
-		Dir: c.dataDir, ServerID: identity.ID(), Version: httpapi.Version, WebOrigin: c.cloud,
+		Dir: c.dataDir, ServerID: identity.ID(), Version: httpapi.Version, WebOrigin: c.cloud, Rates: rates.BankOfCanada,
 	})
 	if err != nil {
 		return err

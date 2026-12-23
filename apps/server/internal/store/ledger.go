@@ -1,0 +1,285 @@
+package store
+
+import (
+	"context"
+	"database/sql"
+	"slices"
+	"sort"
+	"strings"
+	"sync"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+// ledger is every record that the reports are worked out from. Reports share one, so nothing may change it.
+type ledger struct {
+	home  string // the household's currency
+	today string
+
+	accounts     []db.Account
+	accountByID  map[string]db.Account
+	transactions []db.Transaction
+	links        []db.Reimbursement
+	transfers    []db.Transfer
+	trades       []db.Trade
+	assets       []db.Asset
+	assetValues  map[string][]db.AssetValue // by asset id, oldest first
+	roomEntries  []db.RoomEntry             // oldest first
+	rates        rates
+
+	quotes   map[share][]quote
+	holdings map[string][]*holding // by account id, those sold off included
+	flows    map[string][]flow     // by account id, oldest first
+
+	// Each is worked out when it's first asked for, and then shared, so callers must not change the answers.
+	balancesReport func() *homev1.GetBalancesResponse
+	netWorthReport func() *homev1.GetNetWorthResponse
+	holdingsReport func() *homev1.GetHoldingsResponse
+	roomReport     func() *homev1.GetContributionRoomResponse
+	netReport      func() *homev1.GetIncomeExpensesResponse
+	cashflowReport func() *homev1.GetIncomeExpensesResponse
+}
+
+// flow is money going into an account or, below zero, out of it. On cards and loans, out means that more is owed.
+type flow struct {
+	on    string
+	cents int64
+	total int64 // of this and every earlier flow
+}
+
+type ledgerKey struct {
+	seq   int64
+	today string
+	rates int64
+}
+
+// ledgerCache keeps the last ledger until a record, an exchange rate or the day changes, because every app asks for its
+// reports again after each edit.
+type ledgerCache struct {
+	mu     sync.Mutex
+	key    ledgerKey
+	ledger *ledger
+	rates  int64 // goes up when exchange rates change
+}
+
+func (s *Store) ledger(ctx context.Context, m member.Member) (*ledger, error) {
+	if err := s.check(m); err != nil {
+		return nil, err
+	}
+	cache := &s.ledgers
+	cache.mu.Lock()
+	defer cache.mu.Unlock()
+	err := s.inTx(ctx, func(tx *sql.Tx) error {
+		q := db.New(tx)
+		household, err := q.GetHousehold(ctx)
+		if err != nil {
+			return err
+		}
+		today, err := s.today(household)
+		if err != nil {
+			return err
+		}
+		key := ledgerKey{seq: household.LastSeq, today: today, rates: cache.rates}
+		if cache.ledger != nil && cache.key == key {
+			return nil
+		}
+		loaded, err := loadLedger(ctx, q, household.Currency, today)
+		if err != nil {
+			return err
+		}
+		cache.key, cache.ledger = key, loaded
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return cache.ledger, nil
+}
+
+func loadLedger(ctx context.Context, q *db.Queries, home, today string) (*ledger, error) {
+	l := &ledger{home: home, today: today, accountByID: map[string]db.Account{}, assetValues: map[string][]db.AssetValue{}}
+	var prices []db.SharePrice
+	var values []db.AssetValue
+	var rateRows []db.FxRate
+	for _, load := range []func() error{
+		func() (err error) { l.accounts, err = q.ListAccounts(ctx); return err },
+		func() (err error) { l.transactions, err = q.ListTransactions(ctx); return err },
+		func() (err error) { l.links, err = q.ListReimbursements(ctx); return err },
+		func() (err error) { l.transfers, err = q.ListTransfers(ctx); return err },
+		func() (err error) { l.trades, err = q.ListTrades(ctx); return err },
+		func() (err error) { l.assets, err = q.ListAssets(ctx); return err },
+		func() (err error) { l.roomEntries, err = q.ListRoomEntries(ctx); return err },
+		func() (err error) { prices, err = q.ListSharePrices(ctx); return err },
+		func() (err error) { values, err = q.ListAssetValues(ctx); return err },
+		func() (err error) { rateRows, err = q.ListRates(ctx); return err },
+	} {
+		if err := load(); err != nil {
+			return nil, err
+		}
+	}
+	for _, account := range l.accounts {
+		l.accountByID[account.ID] = account
+	}
+	for _, value := range values {
+		l.assetValues[value.AssetID] = append(l.assetValues[value.AssetID], value)
+	}
+	l.rates = newRates(rateRows)
+	l.quotes = quotesOf(l.accountByID, l.trades, prices, today)
+	l.holdings = holdingsOf(l.accountByID, l.trades, l.quotes)
+	l.flows = l.flowsOf()
+	l.balancesReport = sync.OnceValue(l.balances)
+	l.netWorthReport = sync.OnceValue(l.netWorth)
+	l.holdingsReport = sync.OnceValue(l.held)
+	l.roomReport = sync.OnceValue(l.contributionRoom)
+	l.netReport = sync.OnceValue(l.net)
+	l.cashflowReport = sync.OnceValue(l.cashflow)
+	return l, nil
+}
+
+func (l *ledger) flowsOf() map[string][]flow {
+	flows := map[string][]flow{}
+	add := func(accountID *string, on string, cents int64) {
+		if accountID != nil && on >= l.accountByID[*accountID].StartOn {
+			flows[*accountID] = append(flows[*accountID], flow{on: on, cents: cents})
+		}
+	}
+	for _, t := range l.transactions {
+		if t.AmountCents == nil {
+			continue
+		}
+		cents := *t.AmountCents
+		if t.Type == "expense" {
+			cents = -cents
+		}
+		add(&t.AccountID, t.HappenedOn, cents)
+	}
+	for _, t := range l.transfers {
+		if t.SentCents != nil {
+			add(t.FromAccountID, t.SentOn, -*t.SentCents)
+		}
+		if received, ok := l.received(t); ok {
+			add(t.ToAccountID, t.ReceivedOn, received)
+		}
+	}
+	for _, t := range l.trades {
+		if t.FeeCents != 0 && isComplete(t) {
+			add(&t.AccountID, t.TradedOn, -t.FeeCents)
+		}
+	}
+	for _, list := range flows {
+		slices.SortStableFunc(list, func(a, b flow) int { return strings.Compare(a.on, b.on) })
+		var total int64
+		for i := range list {
+			total += list[i].cents
+			list[i].total = total
+		}
+	}
+	return flows
+}
+
+// received is what arrived in the to account, in its currency.
+func (l *ledger) received(t db.Transfer) (int64, bool) {
+	if t.ReceivedCents != nil {
+		return *t.ReceivedCents, true
+	}
+	if t.SentCents == nil {
+		return 0, false
+	}
+	if t.FromAccountID == nil || t.ToAccountID == nil {
+		return *t.SentCents, true
+	}
+	return l.rates.convert(*t.SentCents, l.accountByID[*t.FromAccountID].Currency, l.accountByID[*t.ToAccountID].Currency, t.ReceivedOn)
+}
+
+// balanceOn is what an account has at the end of a day, from its start date on. On cards and loans, it's what's owed.
+func (l *ledger) balanceOn(account db.Account, on string) (balance, growth int64) {
+	for _, h := range l.holdings[account.ID] {
+		growth += h.growth(account.StartOn, on)
+	}
+	flows := l.flows[account.ID]
+	before := sort.Search(len(flows), func(i int) bool { return flows[i].on > on })
+	change := growth
+	if before > 0 {
+		change += flows[before-1].total
+	}
+	if isOwed(account.Type) {
+		change = -change
+	}
+	return account.StartBalanceCents + change, growth
+}
+
+// totalsOn adds up the accounts that are active and the assets that are owned at the end of a day, in the household's
+// currency. leftOut has the currencies of the accounts it can't convert.
+func (l *ledger) totalsOn(on string) (totals *homev1.Totals, leftOut []string) {
+	totals = &homev1.Totals{}
+	for _, account := range l.accounts {
+		if account.StartOn > on || (account.DisabledOn != nil && *account.DisabledOn <= on) {
+			continue
+		}
+		balance, _ := l.balanceOn(account, on)
+		cents, ok := l.rates.convert(balance, account.Currency, l.home, on)
+		switch {
+		case !ok:
+			leftOut = append(leftOut, account.Currency)
+		case account.Type == creditCard:
+			totals.CreditCardsCents += cents
+		case isOwed(account.Type):
+			totals.LoansCents += cents
+		case slices.Contains(cashTypes, account.Type):
+			totals.CashCents += cents
+		default:
+			totals.InvestmentsCents += cents
+		}
+	}
+	totals.NetWorthCents = totals.CashCents + totals.InvestmentsCents - totals.CreditCardsCents - totals.LoansCents
+
+	byType := map[string]int64{}
+	for _, asset := range l.assets {
+		if cents, isOwned := l.assetOn(asset, on); isOwned {
+			byType[asset.Type] += cents
+			totals.NetWorthCents += cents
+		}
+	}
+	for _, name := range sortedKeys(byType) {
+		totals.Assets = append(totals.Assets, &homev1.AssetTotal{Type: assetTypes[name], ValueCents: byType[name]})
+	}
+	slices.Sort(leftOut)
+	return totals, slices.Compact(leftOut)
+}
+
+// assetOn is what an asset was worth at the end of a day. It isn't owned before the first day that anything is known of it.
+func (l *ledger) assetOn(asset db.Asset, on string) (cents int64, isOwned bool) {
+	if (asset.PurchasedOn != nil && on < *asset.PurchasedOn) || (asset.SoldOn != nil && on >= *asset.SoldOn) {
+		return 0, false
+	}
+	values := l.assetValues[asset.ID]
+	later := sort.Search(len(values), func(i int) bool { return values[i].ValuedOn > on })
+	switch {
+	case later > 0:
+		return values[later-1].ValueCents, true
+	case asset.PurchasedOn != nil && asset.PurchasePriceCents != nil:
+		return *asset.PurchasePriceCents, true
+	case asset.PurchasedOn != nil && len(values) > 0:
+		return values[0].ValueCents, true
+	}
+	return 0, asset.PurchasedOn != nil
+}
+
+func sortedKeys[V any](m map[string]V) []string {
+	keys := make([]string, 0, len(m))
+	for key := range m {
+		keys = append(keys, key)
+	}
+	slices.Sort(keys)
+	return keys
+}
+
+func currenciesNamed(names []string) []homev1.Currency {
+	var list []homev1.Currency
+	for _, name := range names {
+		list = append(list, currencies[name])
+	}
+	return list
+}

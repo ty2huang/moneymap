@@ -63,6 +63,8 @@ enum IncomeExpensesMode {
 // Every month there is. The app picks the months and categories, folds rows and adds up the totals.
 message GetIncomeExpensesResponse {
   repeated ReportCell cells = 1;
+  // Amounts in these currencies are missing from the cells, because the server has no exchange rates yet.
+  repeated Currency left_out = 2;
 }
 
 message ReportCell {
@@ -71,7 +73,7 @@ message ReportCell {
   Section section = 2;
   // Income and expenses: the subcategory or category. Missing is uncategorized.
   optional string category_id = 3;
-  // The other sections: the loan or investment account.
+  // The other sections: the loan or investment account or, for transfer fees, the account it was sent from.
   optional string account_id = 4;
   // Positive adds to its section. Only income adds to the net at the bottom.
   int64 amount_cents = 5;
@@ -93,6 +95,8 @@ message GetNetWorthRequest {}
 // The end of each month since the first record, then today.
 message GetNetWorthResponse {
   repeated NetWorthPoint points = 1;
+  // Accounts in these currencies are missing from the totals, because the server has no exchange rates yet.
+  repeated Currency left_out = 2;
 }
 
 message NetWorthPoint {
@@ -111,6 +115,7 @@ message Holding {
   string account_id = 1;
   string symbol = 2;
   string exchange = 3;
+  // Empty if not known.
   string name = 4;
   // Negative when sold short.
   int64 shares_e8 = 5;
@@ -125,15 +130,20 @@ message Holding {
   optional int64 gain_home_cents = 12;
   // More were sold than bought in an account that can't sell short, so a purchase is missing.
   bool missing_trades = 13;
+  // Set when the price was typed in: the day it's from.
+  optional string priced_on = 14;
 }
 
 message GetContributionRoomRequest {}
 
 message GetContributionRoomResponse {
+  // One for each plan that someone has an account or a room entry for.
   repeated ContributionRoom people = 1;
+  // Transfers in these currencies are missing from the figures, because the server has no exchange rates yet.
+  repeated Currency left_out = 2;
 }
 
-// In CAD.
+// In CAD. Only transfers count, not income that went straight into an account.
 message ContributionRoom {
   Plan plan = 1;
   string user_id = 2;
@@ -143,6 +153,7 @@ message ContributionRoom {
   string from = 4;
   int64 start_cents = 5;
   repeated RoomFlow contributions = 6;
+  // This year's. They don't add to the room left. In a TFSA they come back next January 1.
   repeated RoomFlow withdrawals = 7;
   // Below zero when over.
   int64 left_cents = 8;
@@ -169,6 +180,8 @@ message NextRoom {
   // FHSA only.
   int64 carried_over_cents = 4;
   bool capped_by_lifetime = 5;
+  // The limit for that year isn't known yet, so this uses the latest one that is. TFSA only.
+  bool is_limit_estimated = 6;
 }
 
 // Changes to money records. Joining, roles and invites are in the cloud's own list, and apps merge the two.

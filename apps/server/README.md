@@ -20,7 +20,7 @@ go run ./cmd/moneymap-server -local -sample
 | Option       | What it does                                                                                           |
 | ------------ | ------------------------------------------------------------------------------------------------------ |
 | `-local`     | Lets people in as one of three made-up members: Jordan (owner), Sam (editor) and Dev (viewer)          |
-| `-sample`    | Fills an empty household with made-up accounts and transactions                                        |
+| `-sample`    | Fills an empty household with made-up accounts and records                                             |
 | `-addr`      | Where to listen. `127.0.0.1:47821` unless you change it; `:47821` lets the rest of the network connect |
 | `-web`       | A folder with the built web app, such as `../web/dist-local`, to serve it from the same address        |
 | `-data`      | The folder for the records: `data` unless you change it. Delete it to start over                       |
@@ -94,12 +94,15 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/cloud`      | The connection to the cloud, and checking the access tokens it signs          |
 | `internal/home`       | Serving the household that the cloud assigned. All that a tunnel reaches      |
 | `internal/setup`      | The page that shows the pairing code                                          |
+| `internal/rates`      | Downloading exchange rates                                                    |
 | `internal/member`     | Who a request comes from. Everything that touches records needs one           |
 | `internal/tunnel`     | The Cloudflare Tunnel                                                         |
 | `internal/background` | The Windows service                                                           |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                 |
 
-So far it saves transactions, reimbursements, accounts, categories and settings, and works out what each account has now. Other reports aren't answered yet. Transfers and trades aren't saved yet either. Once they are, deleting an account has to delete them too, and they have to count towards balances.
+It saves every kind of record in the contract, and answers every report. Not answered yet: a record's history, searching for shares, and presence.
+
+Share prices are typed in, or come from trades, because there's no price provider yet. Exchange rates come from the [Bank of Canada](https://www.bankofcanada.ca/valet/docs), which has them from 2017 on. Amounts from before that use the first one.
 
 ## Changing the database
 

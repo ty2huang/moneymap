@@ -28,13 +28,16 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 	start := time.Date(lastDay.Year(), lastDay.Month()-sampleMonths+1, 1, 0, 0, 0, 0, time.UTC)
 
 	var changes []*homev1.Change
+	add := func(record *homev1.Record) {
+		changes = append(changes, &homev1.Change{Operation: homev1.Operation_OPERATION_CREATE, Record: record})
+	}
 	account := func(a *homev1.Account) string {
 		id := newID()
-		a.Institution, a.StartOn = "Sample Bank", start.Format(time.DateOnly)
-		changes = append(changes, &homev1.Change{
-			Operation: homev1.Operation_OPERATION_CREATE,
-			Record:    &homev1.Record{Id: id, Kind: &homev1.Record_Account{Account: a}},
-		})
+		if a.Institution == "" {
+			a.Institution = "Sample Bank"
+		}
+		a.StartOn = start.Format(time.DateOnly)
+		add(&homev1.Record{Id: id, Kind: &homev1.Record_Account{Account: a}})
 		return id
 	}
 	const cad, usd = homev1.Currency_CURRENCY_CAD, homev1.Currency_CURRENCY_USD
@@ -80,7 +83,7 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 	}
 
 	incomes := map[string]bool{"income.employment.salary": true, "income.investments.interest": true, "income.refunds.expense-reimbursement": true}
-	add := func(date time.Time, account, payee, category, description string, cents, reimbursable int64) string {
+	transact := func(date time.Time, account, payee, category, description string, cents, reimbursable int64) string {
 		id := newID()
 		t := &homev1.Transaction{
 			HappenedOn: date.Format(time.DateOnly), Type: homev1.Flow_FLOW_EXPENSE, AccountId: account, Payee: payee,
@@ -95,19 +98,13 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		if incomes[category] {
 			t.Type = homev1.Flow_FLOW_INCOME
 		}
-		changes = append(changes, &homev1.Change{
-			Operation: homev1.Operation_OPERATION_CREATE,
-			Record:    &homev1.Record{Id: id, Kind: &homev1.Record_Transaction{Transaction: t}},
-		})
+		add(&homev1.Record{Id: id, Kind: &homev1.Record_Transaction{Transaction: t}})
 		return id
 	}
 	link := func(expense, deposit string, cents int64) {
-		changes = append(changes, &homev1.Change{
-			Operation: homev1.Operation_OPERATION_CREATE,
-			Record: &homev1.Record{Id: newID(), Kind: &homev1.Record_Reimbursement{Reimbursement: &homev1.Reimbursement{
-				ExpenseId: expense, DepositId: deposit, AmountCents: cents,
-			}}},
-		})
+		add(&homev1.Record{Id: newID(), Kind: &homev1.Record_Reimbursement{Reimbursement: &homev1.Reimbursement{
+			ExpenseId: expense, DepositId: deposit, AmountCents: cents,
+		}}})
 	}
 
 	for month := range sampleMonths {
@@ -120,18 +117,20 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 			if row.vary > 0 {
 				cents += int64(month*7919+i*104729) % row.vary
 			}
-			add(date, row.account, row.payee, row.category, row.description, cents, 0)
+			transact(date, row.account, row.payee, row.category, row.description, cents, 0)
 		}
 	}
 	daysAgo := func(n int) time.Time { return lastDay.AddDate(0, 0, -n) }
-	tickets := add(daysAgo(30), visa, "Harbour Concert Hall", "entertainment.events-and-outings", "Four tickets", 340_00, 255_00)
-	hotel := add(daysAgo(24), visa, "Lakeview Inn", "travel.hotels", "Work trip", 412_60, 412_60)
-	add(daysAgo(6), visa, "Noodle House", "food-and-drink.restaurants", "Team lunch", 128_40, 96_30)
-	paidBack := add(daysAgo(20), chequing, "Alex Chen", "income.refunds.expense-reimbursement", "Concert tickets", 255_00, 0)
-	part := add(daysAgo(10), chequing, "Northwind Consulting", "income.refunds.expense-reimbursement", "Travel claim", 200_00, 0)
+	tickets := transact(daysAgo(30), visa, "Harbour Concert Hall", "entertainment.events-and-outings", "Four tickets", 340_00, 255_00)
+	hotel := transact(daysAgo(24), visa, "Lakeview Inn", "travel.hotels", "Work trip", 412_60, 412_60)
+	transact(daysAgo(6), visa, "Noodle House", "food-and-drink.restaurants", "Team lunch", 128_40, 96_30)
+	paidBack := transact(daysAgo(20), chequing, "Alex Chen", "income.refunds.expense-reimbursement", "Concert tickets", 255_00, 0)
+	part := transact(daysAgo(10), chequing, "Northwind Consulting", "income.refunds.expense-reimbursement", "Travel claim", 200_00, 0)
 	link(tickets, paidBack, 255_00)
 	link(hotel, part, 200_00)
-	add(daysAgo(0), visa, "Corner Coffee", "", "", 0, 0)
+	transact(daysAgo(0), visa, "Corner Coffee", "", "", 0, 0)
+
+	addSampleInvesting(m.UserID, sampleDays{start: start, last: lastDay}, chequing, savings, visa, add, account)
 
 	added := false
 	err = s.inTx(ctx, func(tx *sql.Tx) error {

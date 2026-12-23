@@ -24,13 +24,6 @@ ON CONFLICT (user_id) DO UPDATE SET category_sort = excluded.category_sort, repo
 -- name: ListAccounts :many
 SELECT * FROM accounts ORDER BY id;
 
--- name: ListAccountChanges :many
-SELECT accounts.id, accounts.type, accounts.start_balance_cents,
-  CAST(ifnull(sum(iif(transactions.type = 'income', 1, -1) * transactions.amount_cents), 0) AS INTEGER) AS change_cents
-FROM accounts LEFT JOIN transactions ON transactions.account_id = accounts.id
-  AND transactions.happened_on >= accounts.start_on AND transactions.happened_on <= sqlc.arg(today)
-GROUP BY accounts.id ORDER BY accounts.id;
-
 -- name: GetAccount :one
 SELECT * FROM accounts WHERE id = ?;
 
@@ -90,10 +83,12 @@ SELECT * FROM transactions WHERE category_id = ? ORDER BY happened_on, id;
 -- name: GetTransaction :one
 SELECT * FROM transactions WHERE id = ?;
 
--- name: WasTransactionInAccount :one
+-- name: WasInAccount :one
 SELECT CAST(EXISTS (
-  SELECT 1 FROM changes WHERE record_type = 'transaction' AND record_id = sqlc.arg(id)
-    AND json_extract(before, '$.account_id') = CAST(sqlc.arg(account_id) AS TEXT)
+  SELECT 1 FROM changes WHERE record_type = sqlc.arg(record_type) AND record_id = sqlc.arg(id)
+    AND (json_extract(before, '$.account_id') = CAST(sqlc.arg(account_id) AS TEXT)
+      OR json_extract(before, '$.from_account_id') = CAST(sqlc.arg(account_id) AS TEXT)
+      OR json_extract(before, '$.to_account_id') = CAST(sqlc.arg(account_id) AS TEXT))
 ) AS INTEGER);
 
 -- name: InsertTransaction :exec
@@ -126,6 +121,146 @@ UPDATE reimbursements SET amount_cents = ?, version = ? WHERE id = ?;
 
 -- name: DeleteReimbursement :exec
 DELETE FROM reimbursements WHERE id = ?;
+
+-- name: ListTransfers :many
+SELECT * FROM transfers ORDER BY sent_on, id;
+
+-- name: ListTransfersOfAccount :many
+SELECT * FROM transfers WHERE from_account_id = sqlc.arg(account_id) OR to_account_id = sqlc.arg(account_id)
+ORDER BY sent_on, id;
+
+-- name: GetTransfer :one
+SELECT * FROM transfers WHERE id = ?;
+
+-- name: InsertTransfer :exec
+INSERT INTO transfers (id, sent_on, received_on, from_account_id, to_account_id, sent_cents, received_cents, description,
+  version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateTransfer :exec
+UPDATE transfers SET sent_on = ?, received_on = ?, from_account_id = ?, to_account_id = ?, sent_cents = ?,
+  received_cents = ?, description = ?, version = ?
+WHERE id = ?;
+
+-- name: DeleteTransfer :exec
+DELETE FROM transfers WHERE id = ?;
+
+-- name: ListTrades :many
+SELECT * FROM trades ORDER BY traded_on, id;
+
+-- name: ListTradesOfAccount :many
+SELECT * FROM trades WHERE account_id = ? ORDER BY traded_on, id;
+
+-- name: GetTrade :one
+SELECT * FROM trades WHERE id = ?;
+
+-- name: InsertTrade :exec
+INSERT INTO trades (id, traded_on, side, account_id, symbol, exchange, shares_e8, price_e8, fee_cents, description, version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateTrade :exec
+UPDATE trades SET traded_on = ?, side = ?, account_id = ?, symbol = ?, exchange = ?, shares_e8 = ?, price_e8 = ?,
+  fee_cents = ?, description = ?, version = ?
+WHERE id = ?;
+
+-- name: DeleteTrade :exec
+DELETE FROM trades WHERE id = ?;
+
+-- name: ListSharePrices :many
+SELECT * FROM share_prices ORDER BY priced_on, id;
+
+-- name: GetSharePrice :one
+SELECT * FROM share_prices WHERE id = ?;
+
+-- name: GetSharePriceOn :one
+SELECT * FROM share_prices WHERE symbol = ? AND exchange = ? AND currency = ? AND priced_on = ?;
+
+-- name: InsertSharePrice :exec
+INSERT INTO share_prices (id, symbol, exchange, currency, priced_on, price_e8, version) VALUES (?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateSharePrice :exec
+UPDATE share_prices SET price_e8 = ?, version = ? WHERE id = ?;
+
+-- name: DeleteSharePrice :exec
+DELETE FROM share_prices WHERE id = ?;
+
+-- name: ListAssets :many
+SELECT * FROM assets ORDER BY id;
+
+-- name: ListAssetsOfAccount :many
+SELECT * FROM assets WHERE linked_account_id = ? ORDER BY id;
+
+-- name: GetAsset :one
+SELECT * FROM assets WHERE id = ?;
+
+-- name: InsertAsset :exec
+INSERT INTO assets (id, name, type, owner_user_id, purchased_on, purchase_price_cents, linked_account_id, sold_on,
+  sold_price_cents, notes, version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateAsset :exec
+UPDATE assets SET name = ?, type = ?, owner_user_id = ?, purchased_on = ?, purchase_price_cents = ?,
+  linked_account_id = ?, sold_on = ?, sold_price_cents = ?, notes = ?, version = ?
+WHERE id = ?;
+
+-- name: DeleteAsset :exec
+DELETE FROM assets WHERE id = ?;
+
+-- name: ListAssetValues :many
+SELECT * FROM asset_values ORDER BY valued_on, id;
+
+-- name: ListValuesOfAsset :many
+SELECT * FROM asset_values WHERE asset_id = ? ORDER BY valued_on, id;
+
+-- name: GetAssetValue :one
+SELECT * FROM asset_values WHERE id = ?;
+
+-- name: GetAssetValueOn :one
+SELECT * FROM asset_values WHERE asset_id = ? AND valued_on = ?;
+
+-- name: InsertAssetValue :exec
+INSERT INTO asset_values (id, asset_id, valued_on, value_cents, method, version) VALUES (?, ?, ?, ?, ?, ?);
+
+-- name: UpdateAssetValue :exec
+UPDATE asset_values SET valued_on = ?, value_cents = ?, method = ?, version = ? WHERE id = ?;
+
+-- name: DeleteAssetValue :exec
+DELETE FROM asset_values WHERE id = ?;
+
+-- name: ListRoomEntries :many
+SELECT * FROM room_entries ORDER BY as_of, id;
+
+-- name: GetRoomEntry :one
+SELECT * FROM room_entries WHERE id = ?;
+
+-- name: GetRoomEntryOn :one
+SELECT * FROM room_entries WHERE plan = ? AND user_id = ? AND as_of = ?;
+
+-- name: InsertRoomEntry :exec
+INSERT INTO room_entries (id, plan, user_id, as_of, amount_cents, lifetime_left_cents, entered_by_user_id, entered_at,
+  version)
+VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+
+-- name: UpdateRoomEntry :exec
+UPDATE room_entries SET as_of = ?, amount_cents = ?, lifetime_left_cents = ?, entered_by_user_id = ?, entered_at = ?,
+  version = ?
+WHERE id = ?;
+
+-- name: DeleteRoomEntry :exec
+DELETE FROM room_entries WHERE id = ?;
+
+-- name: ListActivity :many
+SELECT * FROM activity ORDER BY id DESC LIMIT ?;
+
+-- name: ListRates :many
+SELECT * FROM fx_rates ORDER BY currency, rate_on;
+
+-- name: GetLatestRateOn :one
+SELECT rate_on FROM fx_rates WHERE currency = ? ORDER BY rate_on DESC LIMIT 1;
+
+-- name: PutRate :exec
+INSERT INTO fx_rates (currency, rate_on, cad_e8) VALUES (?, ?, ?)
+ON CONFLICT (currency, rate_on) DO UPDATE SET cad_e8 = excluded.cad_e8;
 
 -- name: InsertChangeSet :exec
 INSERT INTO change_sets (seq, commit_id, saved_at) VALUES (?, ?, ?);

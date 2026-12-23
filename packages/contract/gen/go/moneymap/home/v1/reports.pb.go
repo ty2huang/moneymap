@@ -529,8 +529,10 @@ func (x *GetIncomeExpensesRequest) GetMode() IncomeExpensesMode {
 
 // Every month there is. The app picks the months and categories, folds rows and adds up the totals.
 type GetIncomeExpensesResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Cells         []*ReportCell          `protobuf:"bytes,1,rep,name=cells,proto3" json:"cells,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Cells []*ReportCell          `protobuf:"bytes,1,rep,name=cells,proto3" json:"cells,omitempty"`
+	// Amounts in these currencies are missing from the cells, because the server has no exchange rates yet.
+	LeftOut       []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -572,6 +574,13 @@ func (x *GetIncomeExpensesResponse) GetCells() []*ReportCell {
 	return nil
 }
 
+func (x *GetIncomeExpensesResponse) GetLeftOut() []Currency {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
 type ReportCell struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// "YYYY-MM"
@@ -579,7 +588,7 @@ type ReportCell struct {
 	Section ReportCell_Section `protobuf:"varint,2,opt,name=section,proto3,enum=moneymap.home.v1.ReportCell_Section" json:"section,omitempty"`
 	// Income and expenses: the subcategory or category. Missing is uncategorized.
 	CategoryId *string `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
-	// The other sections: the loan or investment account.
+	// The other sections: the loan or investment account or, for transfer fees, the account it was sent from.
 	AccountId *string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3,oneof" json:"account_id,omitempty"`
 	// Positive adds to its section. Only income adds to the net at the bottom.
 	AmountCents   int64 `protobuf:"varint,5,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
@@ -690,8 +699,10 @@ func (*GetNetWorthRequest) Descriptor() ([]byte, []int) {
 
 // The end of each month since the first record, then today.
 type GetNetWorthResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Points        []*NetWorthPoint       `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Points []*NetWorthPoint       `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`
+	// Accounts in these currencies are missing from the totals, because the server has no exchange rates yet.
+	LeftOut       []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -729,6 +740,13 @@ func (*GetNetWorthResponse) Descriptor() ([]byte, []int) {
 func (x *GetNetWorthResponse) GetPoints() []*NetWorthPoint {
 	if x != nil {
 		return x.Points
+	}
+	return nil
+}
+
+func (x *GetNetWorthResponse) GetLeftOut() []Currency {
+	if x != nil {
+		return x.LeftOut
 	}
 	return nil
 }
@@ -871,7 +889,8 @@ type Holding struct {
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	Symbol    string                 `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"`
 	Exchange  string                 `protobuf:"bytes,3,opt,name=exchange,proto3" json:"exchange,omitempty"`
-	Name      string                 `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
+	// Empty if not known.
+	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	// Negative when sold short.
 	SharesE8 int64 `protobuf:"varint,5,opt,name=shares_e8,json=sharesE8,proto3" json:"shares_e8,omitempty"`
 	// Missing if a trade has no price.
@@ -885,6 +904,8 @@ type Holding struct {
 	GainHomeCents    *int64  `protobuf:"varint,12,opt,name=gain_home_cents,json=gainHomeCents,proto3,oneof" json:"gain_home_cents,omitempty"`
 	// More were sold than bought in an account that can't sell short, so a purchase is missing.
 	MissingTrades bool `protobuf:"varint,13,opt,name=missing_trades,json=missingTrades,proto3" json:"missing_trades,omitempty"`
+	// Set when the price was typed in: the day it's from.
+	PricedOn      *string `protobuf:"bytes,14,opt,name=priced_on,json=pricedOn,proto3,oneof" json:"priced_on,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1010,6 +1031,13 @@ func (x *Holding) GetMissingTrades() bool {
 	return false
 }
 
+func (x *Holding) GetPricedOn() string {
+	if x != nil && x.PricedOn != nil {
+		return *x.PricedOn
+	}
+	return ""
+}
+
 type GetContributionRoomRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -1047,8 +1075,11 @@ func (*GetContributionRoomRequest) Descriptor() ([]byte, []int) {
 }
 
 type GetContributionRoomResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	People        []*ContributionRoom    `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// One for each plan that someone has an account or a room entry for.
+	People []*ContributionRoom `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
+	// Transfers in these currencies are missing from the figures, because the server has no exchange rates yet.
+	LeftOut       []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1090,7 +1121,14 @@ func (x *GetContributionRoomResponse) GetPeople() []*ContributionRoom {
 	return nil
 }
 
-// In CAD.
+func (x *GetContributionRoomResponse) GetLeftOut() []Currency {
+	if x != nil {
+		return x.LeftOut
+	}
+	return nil
+}
+
+// In CAD. Only transfers count, not income that went straight into an account.
 type ContributionRoom struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Plan   Plan                   `protobuf:"varint,1,opt,name=plan,proto3,enum=moneymap.home.v1.Plan" json:"plan,omitempty"`
@@ -1101,7 +1139,8 @@ type ContributionRoom struct {
 	From          string      `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`
 	StartCents    int64       `protobuf:"varint,5,opt,name=start_cents,json=startCents,proto3" json:"start_cents,omitempty"`
 	Contributions []*RoomFlow `protobuf:"bytes,6,rep,name=contributions,proto3" json:"contributions,omitempty"`
-	Withdrawals   []*RoomFlow `protobuf:"bytes,7,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
+	// This year's. They don't add to the room left. In a TFSA they come back next January 1.
+	Withdrawals []*RoomFlow `protobuf:"bytes,7,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
 	// Below zero when over.
 	LeftCents int64 `protobuf:"varint,8,opt,name=left_cents,json=leftCents,proto3" json:"left_cents,omitempty"`
 	// How far over is allowed before it's taxed. RRSP only.
@@ -1298,6 +1337,8 @@ type NextRoom struct {
 	// FHSA only.
 	CarriedOverCents int64 `protobuf:"varint,4,opt,name=carried_over_cents,json=carriedOverCents,proto3" json:"carried_over_cents,omitempty"`
 	CappedByLifetime bool  `protobuf:"varint,5,opt,name=capped_by_lifetime,json=cappedByLifetime,proto3" json:"capped_by_lifetime,omitempty"`
+	// The limit for that year isn't known yet, so this uses the latest one that is. TFSA only.
+	IsLimitEstimated bool `protobuf:"varint,6,opt,name=is_limit_estimated,json=isLimitEstimated,proto3" json:"is_limit_estimated,omitempty"`
 	unknownFields    protoimpl.UnknownFields
 	sizeCache        protoimpl.SizeCache
 }
@@ -1363,6 +1404,13 @@ func (x *NextRoom) GetCarriedOverCents() int64 {
 func (x *NextRoom) GetCappedByLifetime() bool {
 	if x != nil {
 		return x.CappedByLifetime
+	}
+	return false
+}
+
+func (x *NextRoom) GetIsLimitEstimated() bool {
+	if x != nil {
+		return x.IsLimitEstimated
 	}
 	return false
 }
@@ -1925,9 +1973,10 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\vvalue_cents\x18\x02 \x01(\x03R\n" +
 	"valueCents\"T\n" +
 	"\x18GetIncomeExpensesRequest\x128\n" +
-	"\x04mode\x18\x01 \x01(\x0e2$.moneymap.home.v1.IncomeExpensesModeR\x04mode\"O\n" +
+	"\x04mode\x18\x01 \x01(\x0e2$.moneymap.home.v1.IncomeExpensesModeR\x04mode\"\x86\x01\n" +
 	"\x19GetIncomeExpensesResponse\x122\n" +
-	"\x05cells\x18\x01 \x03(\v2\x1c.moneymap.home.v1.ReportCellR\x05cells\"\xc2\x03\n" +
+	"\x05cells\x18\x01 \x03(\v2\x1c.moneymap.home.v1.ReportCellR\x05cells\x125\n" +
+	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"\xc2\x03\n" +
 	"\n" +
 	"ReportCell\x12\x14\n" +
 	"\x05month\x18\x01 \x01(\tR\x05month\x12>\n" +
@@ -1948,15 +1997,16 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x14SECTION_STOCK_TRADES\x10\aB\x0e\n" +
 	"\f_category_idB\r\n" +
 	"\v_account_id\"\x14\n" +
-	"\x12GetNetWorthRequest\"N\n" +
+	"\x12GetNetWorthRequest\"\x85\x01\n" +
 	"\x13GetNetWorthResponse\x127\n" +
-	"\x06points\x18\x01 \x03(\v2\x1f.moneymap.home.v1.NetWorthPointR\x06points\"Q\n" +
+	"\x06points\x18\x01 \x03(\v2\x1f.moneymap.home.v1.NetWorthPointR\x06points\x125\n" +
+	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"Q\n" +
 	"\rNetWorthPoint\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\tR\x02on\x120\n" +
 	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\"\x14\n" +
 	"\x12GetHoldingsRequest\"L\n" +
 	"\x13GetHoldingsResponse\x125\n" +
-	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\xdf\x04\n" +
+	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\x8f\x05\n" +
 	"\aHolding\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
@@ -1974,17 +2024,21 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	" \x01(\x03H\x04R\tgainCents\x88\x01\x01\x12-\n" +
 	"\x10value_home_cents\x18\v \x01(\x03H\x05R\x0evalueHomeCents\x88\x01\x01\x12+\n" +
 	"\x0fgain_home_cents\x18\f \x01(\x03H\x06R\rgainHomeCents\x88\x01\x01\x12%\n" +
-	"\x0emissing_trades\x18\r \x01(\bR\rmissingTradesB\x13\n" +
+	"\x0emissing_trades\x18\r \x01(\bR\rmissingTrades\x12 \n" +
+	"\tpriced_on\x18\x0e \x01(\tH\aR\bpricedOn\x88\x01\x01B\x13\n" +
 	"\x11_average_price_e8B\v\n" +
 	"\t_price_e8B\x16\n" +
 	"\x14_price_from_trade_onB\x0e\n" +
 	"\f_value_centsB\r\n" +
 	"\v_gain_centsB\x13\n" +
 	"\x11_value_home_centsB\x12\n" +
-	"\x10_gain_home_cents\"\x1c\n" +
-	"\x1aGetContributionRoomRequest\"Y\n" +
+	"\x10_gain_home_centsB\f\n" +
+	"\n" +
+	"_priced_on\"\x1c\n" +
+	"\x1aGetContributionRoomRequest\"\x90\x01\n" +
 	"\x1bGetContributionRoomResponse\x12:\n" +
-	"\x06people\x18\x01 \x03(\v2\".moneymap.home.v1.ContributionRoomR\x06people\"\xcf\x04\n" +
+	"\x06people\x18\x01 \x03(\v2\".moneymap.home.v1.ContributionRoomR\x06people\x125\n" +
+	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"\xcf\x04\n" +
 	"\x10ContributionRoom\x12*\n" +
 	"\x04plan\x18\x01 \x01(\x0e2\x16.moneymap.home.v1.PlanR\x04plan\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12'\n" +
@@ -2009,13 +2063,14 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\vtransfer_id\x18\x01 \x01(\tR\n" +
 	"transferId\x12\x0e\n" +
 	"\x02on\x18\x02 \x01(\tR\x02on\x12!\n" +
-	"\famount_cents\x18\x03 \x01(\x03R\vamountCents\"\xc1\x01\n" +
+	"\famount_cents\x18\x03 \x01(\x03R\vamountCents\"\xef\x01\n" +
 	"\bNextRoom\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\tR\x02on\x12!\n" +
 	"\famount_cents\x18\x02 \x01(\x03R\vamountCents\x12&\n" +
 	"\x0fnew_limit_cents\x18\x03 \x01(\x03R\rnewLimitCents\x12,\n" +
 	"\x12carried_over_cents\x18\x04 \x01(\x03R\x10carriedOverCents\x12,\n" +
-	"\x12capped_by_lifetime\x18\x05 \x01(\bR\x10cappedByLifetime\"+\n" +
+	"\x12capped_by_lifetime\x18\x05 \x01(\bR\x10cappedByLifetime\x12,\n" +
+	"\x12is_limit_estimated\x18\x06 \x01(\bR\x10isLimitEstimated\"+\n" +
 	"\x13ListActivityRequest\x12\x14\n" +
 	"\x05limit\x18\x01 \x01(\rR\x05limit\"L\n" +
 	"\x14ListActivityResponse\x124\n" +
@@ -2104,10 +2159,10 @@ var file_moneymap_home_v1_reports_proto_goTypes = []any{
 	(*SearchSecuritiesResponse)(nil),    // 29: moneymap.home.v1.SearchSecuritiesResponse
 	(*Security)(nil),                    // 30: moneymap.home.v1.Security
 	(AssetType)(0),                      // 31: moneymap.home.v1.AssetType
-	(Plan)(0),                           // 32: moneymap.home.v1.Plan
-	(*timestamppb.Timestamp)(nil),       // 33: google.protobuf.Timestamp
-	(*Record)(nil),                      // 34: moneymap.home.v1.Record
-	(Currency)(0),                       // 35: moneymap.home.v1.Currency
+	(Currency)(0),                       // 32: moneymap.home.v1.Currency
+	(Plan)(0),                           // 33: moneymap.home.v1.Plan
+	(*timestamppb.Timestamp)(nil),       // 34: google.protobuf.Timestamp
+	(*Record)(nil),                      // 35: moneymap.home.v1.Record
 }
 var file_moneymap_home_v1_reports_proto_depIdxs = []int32{
 	5,  // 0: moneymap.home.v1.GetBalancesResponse.accounts:type_name -> moneymap.home.v1.AccountBalance
@@ -2116,28 +2171,31 @@ var file_moneymap_home_v1_reports_proto_depIdxs = []int32{
 	31, // 3: moneymap.home.v1.AssetTotal.type:type_name -> moneymap.home.v1.AssetType
 	0,  // 4: moneymap.home.v1.GetIncomeExpensesRequest.mode:type_name -> moneymap.home.v1.IncomeExpensesMode
 	10, // 5: moneymap.home.v1.GetIncomeExpensesResponse.cells:type_name -> moneymap.home.v1.ReportCell
-	1,  // 6: moneymap.home.v1.ReportCell.section:type_name -> moneymap.home.v1.ReportCell.Section
-	13, // 7: moneymap.home.v1.GetNetWorthResponse.points:type_name -> moneymap.home.v1.NetWorthPoint
-	6,  // 8: moneymap.home.v1.NetWorthPoint.totals:type_name -> moneymap.home.v1.Totals
-	16, // 9: moneymap.home.v1.GetHoldingsResponse.holdings:type_name -> moneymap.home.v1.Holding
-	19, // 10: moneymap.home.v1.GetContributionRoomResponse.people:type_name -> moneymap.home.v1.ContributionRoom
-	32, // 11: moneymap.home.v1.ContributionRoom.plan:type_name -> moneymap.home.v1.Plan
-	20, // 12: moneymap.home.v1.ContributionRoom.contributions:type_name -> moneymap.home.v1.RoomFlow
-	20, // 13: moneymap.home.v1.ContributionRoom.withdrawals:type_name -> moneymap.home.v1.RoomFlow
-	21, // 14: moneymap.home.v1.ContributionRoom.next:type_name -> moneymap.home.v1.NextRoom
-	24, // 15: moneymap.home.v1.ListActivityResponse.items:type_name -> moneymap.home.v1.ActivityItem
-	33, // 16: moneymap.home.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
-	27, // 17: moneymap.home.v1.GetRecordHistoryResponse.entries:type_name -> moneymap.home.v1.HistoryEntry
-	33, // 18: moneymap.home.v1.HistoryEntry.at:type_name -> google.protobuf.Timestamp
-	34, // 19: moneymap.home.v1.HistoryEntry.before:type_name -> moneymap.home.v1.Record
-	34, // 20: moneymap.home.v1.HistoryEntry.after:type_name -> moneymap.home.v1.Record
-	30, // 21: moneymap.home.v1.SearchSecuritiesResponse.securities:type_name -> moneymap.home.v1.Security
-	35, // 22: moneymap.home.v1.Security.currency:type_name -> moneymap.home.v1.Currency
-	23, // [23:23] is the sub-list for method output_type
-	23, // [23:23] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	32, // 6: moneymap.home.v1.GetIncomeExpensesResponse.left_out:type_name -> moneymap.home.v1.Currency
+	1,  // 7: moneymap.home.v1.ReportCell.section:type_name -> moneymap.home.v1.ReportCell.Section
+	13, // 8: moneymap.home.v1.GetNetWorthResponse.points:type_name -> moneymap.home.v1.NetWorthPoint
+	32, // 9: moneymap.home.v1.GetNetWorthResponse.left_out:type_name -> moneymap.home.v1.Currency
+	6,  // 10: moneymap.home.v1.NetWorthPoint.totals:type_name -> moneymap.home.v1.Totals
+	16, // 11: moneymap.home.v1.GetHoldingsResponse.holdings:type_name -> moneymap.home.v1.Holding
+	19, // 12: moneymap.home.v1.GetContributionRoomResponse.people:type_name -> moneymap.home.v1.ContributionRoom
+	32, // 13: moneymap.home.v1.GetContributionRoomResponse.left_out:type_name -> moneymap.home.v1.Currency
+	33, // 14: moneymap.home.v1.ContributionRoom.plan:type_name -> moneymap.home.v1.Plan
+	20, // 15: moneymap.home.v1.ContributionRoom.contributions:type_name -> moneymap.home.v1.RoomFlow
+	20, // 16: moneymap.home.v1.ContributionRoom.withdrawals:type_name -> moneymap.home.v1.RoomFlow
+	21, // 17: moneymap.home.v1.ContributionRoom.next:type_name -> moneymap.home.v1.NextRoom
+	24, // 18: moneymap.home.v1.ListActivityResponse.items:type_name -> moneymap.home.v1.ActivityItem
+	34, // 19: moneymap.home.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
+	27, // 20: moneymap.home.v1.GetRecordHistoryResponse.entries:type_name -> moneymap.home.v1.HistoryEntry
+	34, // 21: moneymap.home.v1.HistoryEntry.at:type_name -> google.protobuf.Timestamp
+	35, // 22: moneymap.home.v1.HistoryEntry.before:type_name -> moneymap.home.v1.Record
+	35, // 23: moneymap.home.v1.HistoryEntry.after:type_name -> moneymap.home.v1.Record
+	30, // 24: moneymap.home.v1.SearchSecuritiesResponse.securities:type_name -> moneymap.home.v1.Security
+	32, // 25: moneymap.home.v1.Security.currency:type_name -> moneymap.home.v1.Currency
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_reports_proto_init() }

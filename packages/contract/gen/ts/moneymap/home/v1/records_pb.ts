@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/home/v1/records.proto.
  */
 export const file_moneymap_home_v1_records: GenFile = /*@__PURE__*/
-  fileDesc("Ch5tb25leW1hcC9ob21lL3YxL3JlY29yZHMucHJvdG8SEG1vbmV5bWFwLmhvbWUudjEi5wQKBlJlY29yZBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgEEkEKEmhvdXNlaG9sZF9zZXR0aW5ncxgKIAEoCzIjLm1vbmV5bWFwLmhvbWUudjEuSG91c2Vob2xkU2V0dGluZ3NIABI7Cg9tZW1iZXJfc2V0dGluZ3MYCyABKAsyIC5tb25leW1hcC5ob21lLnYxLk1lbWJlclNldHRpbmdzSAASLAoHYWNjb3VudBgMIAEoCzIZLm1vbmV5bWFwLmhvbWUudjEuQWNjb3VudEgAEi4KCGNhdGVnb3J5GA0gASgLMhoubW9uZXltYXAuaG9tZS52MS5DYXRlZ29yeUgAEjQKC3RyYW5zYWN0aW9uGA4gASgLMh0ubW9uZXltYXAuaG9tZS52MS5UcmFuc2FjdGlvbkgAEjgKDXJlaW1idXJzZW1lbnQYDyABKAsyHy5tb25leW1hcC5ob21lLnYxLlJlaW1idXJzZW1lbnRIABIuCgh0cmFuc2ZlchgQIAEoCzIaLm1vbmV5bWFwLmhvbWUudjEuVHJhbnNmZXJIABIoCgV0cmFkZRgRIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuVHJhZGVIABIoCgVhc3NldBgSIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuQXNzZXRIABIzCgthc3NldF92YWx1ZRgTIAEoCzIcLm1vbmV5bWFwLmhvbWUudjEuQXNzZXRWYWx1ZUgAEjEKCnJvb21fZW50cnkYFCABKAsyGy5tb25leW1hcC5ob21lLnYxLlJvb21FbnRyeUgAQgYKBGtpbmQiqQEKEUhvdXNlaG9sZFNldHRpbmdzEiwKCGN1cnJlbmN5GAEgASgOMhoubW9uZXltYXAuaG9tZS52MS5DdXJyZW5jeRIRCgl0aW1lX3pvbmUYAiABKAkSFwoKc3RhcnRfZnJvbRgDIAEoCUgAiAEBEisKC3N0YXJ0X3NraXBzGAQgAygOMhYubW9uZXltYXAuaG9tZS52MS5QYWdlQg0KC19zdGFydF9mcm9tImsKDk1lbWJlclNldHRpbmdzEjUKDWNhdGVnb3J5X3NvcnQYASABKA4yHi5tb25leW1hcC5ob21lLnYxLkNhdGVnb3J5U29ydBIiChpyZXBvcnRfaGlkZGVuX2NhdGVnb3J5X2lkcxgCIAMoCSKJAwoHQWNjb3VudBIMCgRuYW1lGAEgASgJEisKBHR5cGUYAiABKA4yHS5tb25leW1hcC5ob21lLnYxLkFjY291bnRUeXBlEiwKCGN1cnJlbmN5GAMgASgOMhoubW9uZXltYXAuaG9tZS52MS5DdXJyZW5jeRITCgtpbnN0aXR1dGlvbhgEIAEoCRINCgVsYXN0NBgFIAEoCRIaCg1vd25lcl91c2VyX2lkGAYgASgJSACIAQESEAoIc3RhcnRfb24YByABKAkSGwoTc3RhcnRfYmFsYW5jZV9jZW50cxgIIAEoAxIfChJjcmVkaXRfbGltaXRfY2VudHMYCSABKANIAYgBARIdChBpbnRlcmVzdF9yYXRlX2UzGAogASgFSAKIAQESGAoLZGlzYWJsZWRfb24YCyABKAlIA4gBAUIQCg5fb3duZXJfdXNlcl9pZEIVChNfY3JlZGl0X2xpbWl0X2NlbnRzQhMKEV9pbnRlcmVzdF9yYXRlX2UzQg4KDF9kaXNhYmxlZF9vbiLfAQoIQ2F0ZWdvcnkSJAoEdHlwZRgBIAEoDjIWLm1vbmV5bWFwLmhvbWUudjEuRmxvdxIWCglwYXJlbnRfaWQYAiABKAlIAIgBARIMCgRuYW1lGAMgASgJEgwKBGljb24YBCABKAkSDwoHYnVpbHRpbhgFIAEoCBIYChBkZWZhdWx0X3Bvc2l0aW9uGAYgASgFEhwKD2N1c3RvbV9wb3NpdGlvbhgHIAEoBUgBiAEBEg4KBmhpZGRlbhgIIAEoCEIMCgpfcGFyZW50X2lkQhIKEF9jdXN0b21fcG9zaXRpb24i8gEKC1RyYW5zYWN0aW9uEhMKC2hhcHBlbmVkX29uGAEgASgJEiQKBHR5cGUYAiABKA4yFi5tb25leW1hcC5ob21lLnYxLkZsb3cSEgoKYWNjb3VudF9pZBgDIAEoCRIZCgxhbW91bnRfY2VudHMYBCABKANIAIgBARINCgVwYXllZRgFIAEoCRIYCgtjYXRlZ29yeV9pZBgGIAEoCUgBiAEBEhMKC2Rlc2NyaXB0aW9uGAcgASgJEhoKEnJlaW1idXJzYWJsZV9jZW50cxgIIAEoA0IPCg1fYW1vdW50X2NlbnRzQg4KDF9jYXRlZ29yeV9pZCJNCg1SZWltYnVyc2VtZW50EhIKCmV4cGVuc2VfaWQYASABKAkSEgoKZGVwb3NpdF9pZBgCIAEoCRIUCgxhbW91bnRfY2VudHMYAyABKAMi/QEKCFRyYW5zZmVyEg8KB3NlbnRfb24YASABKAkSEwoLcmVjZWl2ZWRfb24YAiABKAkSHAoPZnJvbV9hY2NvdW50X2lkGAMgASgJSACIAQESGgoNdG9fYWNjb3VudF9pZBgEIAEoCUgBiAEBEhcKCnNlbnRfY2VudHMYBSABKANIAogBARIbCg5yZWNlaXZlZF9jZW50cxgGIAEoA0gDiAEBEhMKC2Rlc2NyaXB0aW9uGAcgASgJQhIKEF9mcm9tX2FjY291bnRfaWRCEAoOX3RvX2FjY291bnRfaWRCDQoLX3NlbnRfY2VudHNCEQoPX3JlY2VpdmVkX2NlbnRzIugBCgVUcmFkZRIRCgl0cmFkZWRfb24YASABKAkSJAoEc2lkZRgCIAEoDjIWLm1vbmV5bWFwLmhvbWUudjEuU2lkZRISCgphY2NvdW50X2lkGAMgASgJEg4KBnN5bWJvbBgEIAEoCRIQCghleGNoYW5nZRgFIAEoCRIWCglzaGFyZXNfZTgYBiABKANIAIgBARIVCghwcmljZV9lOBgHIAEoA0gBiAEBEhEKCWZlZV9jZW50cxgIIAEoAxITCgtkZXNjcmlwdGlvbhgJIAEoCUIMCgpfc2hhcmVzX2U4QgsKCV9wcmljZV9lOCLxAgoFQXNzZXQSDAoEbmFtZRgBIAEoCRIpCgR0eXBlGAIgASgOMhsubW9uZXltYXAuaG9tZS52MS5Bc3NldFR5cGUSGgoNb3duZXJfdXNlcl9pZBgDIAEoCUgAiAEBEhkKDHB1cmNoYXNlZF9vbhgEIAEoCUgBiAEBEiEKFHB1cmNoYXNlX3ByaWNlX2NlbnRzGAUgASgDSAKIAQESHgoRbGlua2VkX2FjY291bnRfaWQYBiABKAlIA4gBARIUCgdzb2xkX29uGAcgASgJSASIAQESHQoQc29sZF9wcmljZV9jZW50cxgIIAEoA0gFiAEBEg0KBW5vdGVzGAkgASgJQhAKDl9vd25lcl91c2VyX2lkQg8KDV9wdXJjaGFzZWRfb25CFwoVX3B1cmNoYXNlX3ByaWNlX2NlbnRzQhQKEl9saW5rZWRfYWNjb3VudF9pZEIKCghfc29sZF9vbkITChFfc29sZF9wcmljZV9jZW50cyJ5CgpBc3NldFZhbHVlEhAKCGFzc2V0X2lkGAEgASgJEhEKCXZhbHVlZF9vbhgCIAEoCRITCgt2YWx1ZV9jZW50cxgDIAEoAxIxCgZtZXRob2QYBCABKA4yIS5tb25leW1hcC5ob21lLnYxLlZhbHVhdGlvbk1ldGhvZCLtAQoJUm9vbUVudHJ5EiQKBHBsYW4YASABKA4yFi5tb25leW1hcC5ob21lLnYxLlBsYW4SDwoHdXNlcl9pZBgCIAEoCRINCgVhc19vZhgDIAEoCRIUCgxhbW91bnRfY2VudHMYBCABKAMSIAoTbGlmZXRpbWVfbGVmdF9jZW50cxgFIAEoA0gAiAEBEhoKEmVudGVyZWRfYnlfdXNlcl9pZBgGIAEoCRIuCgplbnRlcmVkX2F0GAcgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcEIWChRfbGlmZXRpbWVfbGVmdF9jZW50cypICghDdXJyZW5jeRIYChRDVVJSRU5DWV9VTlNQRUNJRklFRBAAEhAKDENVUlJFTkNZX0NBRBABEhAKDENVUlJFTkNZX1VTRBACKosBCgRQYWdlEhQKEFBBR0VfVU5TUEVDSUZJRUQQABIVChFQQUdFX1RSQU5TQUNUSU9OUxABEhIKDlBBR0VfVFJBTlNGRVJTEAISFAoQUEFHRV9JTlZFU1RNRU5UUxADEhgKFFBBR0VfSU5DT01FX0VYUEVOU0VTEAQSEgoOUEFHRV9ORVRfV09SVEgQBSp6CgxDYXRlZ29yeVNvcnQSHQoZQ0FURUdPUllfU09SVF9VTlNQRUNJRklFRBAAEhkKFUNBVEVHT1JZX1NPUlRfREVGQVVMVBABEhYKEkNBVEVHT1JZX1NPUlRfTkFNRRACEhgKFENBVEVHT1JZX1NPUlRfQ1VTVE9NEAMqkgMKC0FjY291bnRUeXBlEhwKGEFDQ09VTlRfVFlQRV9VTlNQRUNJRklFRBAAEhkKFUFDQ09VTlRfVFlQRV9DSEVRVUlORxABEhgKFEFDQ09VTlRfVFlQRV9TQVZJTkdTEAISFQoRQUNDT1VOVF9UWVBFX0NBU0gQAxIVChFBQ0NPVU5UX1RZUEVfVEZTQRAEEhUKEUFDQ09VTlRfVFlQRV9SUlNQEAUSFQoRQUNDT1VOVF9UWVBFX0ZIU0EQBhIfChtBQ0NPVU5UX1RZUEVfTk9OX1JFR0lTVEVSRUQQBxIcChhBQ0NPVU5UX1RZUEVfQ1JFRElUX0NBUkQQCBIZChVBQ0NPVU5UX1RZUEVfTU9SVEdBR0UQCRIfChtBQ0NPVU5UX1RZUEVfTElORV9PRl9DUkVESVQQChIaChZBQ0NPVU5UX1RZUEVfQVVUT19MT0FOEAsSHQoZQUNDT1VOVF9UWVBFX1NUVURFTlRfTE9BThAMEh4KGkFDQ09VTlRfVFlQRV9QRVJTT05BTF9MT0FOEA0qPwoERmxvdxIUChBGTE9XX1VOU1BFQ0lGSUVEEAASEAoMRkxPV19FWFBFTlNFEAESDwoLRkxPV19JTkNPTUUQAio5CgRTaWRlEhQKEFNJREVfVU5TUEVDSUZJRUQQABIMCghTSURFX0JVWRABEg0KCVNJREVfU0VMTBACKqQBCglBc3NldFR5cGUSGgoWQVNTRVRfVFlQRV9VTlNQRUNJRklFRBAAEhoKFkFTU0VUX1RZUEVfUkVBTF9FU1RBVEUQARIWChJBU1NFVF9UWVBFX1ZFSElDTEUQAhIYChRBU1NFVF9UWVBFX1ZBTFVBQkxFUxADEhcKE0FTU0VUX1RZUEVfQlVTSU5FU1MQBBIUChBBU1NFVF9UWVBFX09USEVSEAUq6QEKD1ZhbHVhdGlvbk1ldGhvZBIgChxWQUxVQVRJT05fTUVUSE9EX1VOU1BFQ0lGSUVEEAASHQoZVkFMVUFUSU9OX01FVEhPRF9FU1RJTUFURRABEh4KGlZBTFVBVElPTl9NRVRIT0RfQVBQUkFJU0FMEAISKAokVkFMVUFUSU9OX01FVEhPRF9QUk9QRVJUWV9BU1NFU1NNRU5UEAMSJgoiVkFMVUFUSU9OX01FVEhPRF9NQVJLRVRfQ09NUEFSSVNPThAEEiMKH1ZBTFVBVElPTl9NRVRIT0RfUFVSQ0hBU0VfUFJJQ0UQBSpJCgRQbGFuEhQKEFBMQU5fVU5TUEVDSUZJRUQQABINCglQTEFOX1RGU0EQARINCglQTEFOX1JSU1AQAhINCglQTEFOX0ZIU0EQA0JPWk1naXRodWIuY29tL3R5Mmh1YW5nL21vbmV5bWFwL3BhY2thZ2VzL2NvbnRyYWN0L2dlbi9nby9tb25leW1hcC9ob21lL3YxO2hvbWV2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("Ch5tb25leW1hcC9ob21lL3YxL3JlY29yZHMucHJvdG8SEG1vbmV5bWFwLmhvbWUudjEinAUKBlJlY29yZBIKCgJpZBgBIAEoCRIPCgd2ZXJzaW9uGAIgASgEEkEKEmhvdXNlaG9sZF9zZXR0aW5ncxgKIAEoCzIjLm1vbmV5bWFwLmhvbWUudjEuSG91c2Vob2xkU2V0dGluZ3NIABI7Cg9tZW1iZXJfc2V0dGluZ3MYCyABKAsyIC5tb25leW1hcC5ob21lLnYxLk1lbWJlclNldHRpbmdzSAASLAoHYWNjb3VudBgMIAEoCzIZLm1vbmV5bWFwLmhvbWUudjEuQWNjb3VudEgAEi4KCGNhdGVnb3J5GA0gASgLMhoubW9uZXltYXAuaG9tZS52MS5DYXRlZ29yeUgAEjQKC3RyYW5zYWN0aW9uGA4gASgLMh0ubW9uZXltYXAuaG9tZS52MS5UcmFuc2FjdGlvbkgAEjgKDXJlaW1idXJzZW1lbnQYDyABKAsyHy5tb25leW1hcC5ob21lLnYxLlJlaW1idXJzZW1lbnRIABIuCgh0cmFuc2ZlchgQIAEoCzIaLm1vbmV5bWFwLmhvbWUudjEuVHJhbnNmZXJIABIoCgV0cmFkZRgRIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuVHJhZGVIABIoCgVhc3NldBgSIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuQXNzZXRIABIzCgthc3NldF92YWx1ZRgTIAEoCzIcLm1vbmV5bWFwLmhvbWUudjEuQXNzZXRWYWx1ZUgAEjEKCnJvb21fZW50cnkYFCABKAsyGy5tb25leW1hcC5ob21lLnYxLlJvb21FbnRyeUgAEjMKC3NoYXJlX3ByaWNlGBUgASgLMhwubW9uZXltYXAuaG9tZS52MS5TaGFyZVByaWNlSABCBgoEa2luZCKpAQoRSG91c2Vob2xkU2V0dGluZ3MSLAoIY3VycmVuY3kYASABKA4yGi5tb25leW1hcC5ob21lLnYxLkN1cnJlbmN5EhEKCXRpbWVfem9uZRgCIAEoCRIXCgpzdGFydF9mcm9tGAMgASgJSACIAQESKwoLc3RhcnRfc2tpcHMYBCADKA4yFi5tb25leW1hcC5ob21lLnYxLlBhZ2VCDQoLX3N0YXJ0X2Zyb20iawoOTWVtYmVyU2V0dGluZ3MSNQoNY2F0ZWdvcnlfc29ydBgBIAEoDjIeLm1vbmV5bWFwLmhvbWUudjEuQ2F0ZWdvcnlTb3J0EiIKGnJlcG9ydF9oaWRkZW5fY2F0ZWdvcnlfaWRzGAIgAygJIokDCgdBY2NvdW50EgwKBG5hbWUYASABKAkSKwoEdHlwZRgCIAEoDjIdLm1vbmV5bWFwLmhvbWUudjEuQWNjb3VudFR5cGUSLAoIY3VycmVuY3kYAyABKA4yGi5tb25leW1hcC5ob21lLnYxLkN1cnJlbmN5EhMKC2luc3RpdHV0aW9uGAQgASgJEg0KBWxhc3Q0GAUgASgJEhoKDW93bmVyX3VzZXJfaWQYBiABKAlIAIgBARIQCghzdGFydF9vbhgHIAEoCRIbChNzdGFydF9iYWxhbmNlX2NlbnRzGAggASgDEh8KEmNyZWRpdF9saW1pdF9jZW50cxgJIAEoA0gBiAEBEh0KEGludGVyZXN0X3JhdGVfZTMYCiABKAVIAogBARIYCgtkaXNhYmxlZF9vbhgLIAEoCUgDiAEBQhAKDl9vd25lcl91c2VyX2lkQhUKE19jcmVkaXRfbGltaXRfY2VudHNCEwoRX2ludGVyZXN0X3JhdGVfZTNCDgoMX2Rpc2FibGVkX29uIt8BCghDYXRlZ29yeRIkCgR0eXBlGAEgASgOMhYubW9uZXltYXAuaG9tZS52MS5GbG93EhYKCXBhcmVudF9pZBgCIAEoCUgAiAEBEgwKBG5hbWUYAyABKAkSDAoEaWNvbhgEIAEoCRIPCgdidWlsdGluGAUgASgIEhgKEGRlZmF1bHRfcG9zaXRpb24YBiABKAUSHAoPY3VzdG9tX3Bvc2l0aW9uGAcgASgFSAGIAQESDgoGaGlkZGVuGAggASgIQgwKCl9wYXJlbnRfaWRCEgoQX2N1c3RvbV9wb3NpdGlvbiLyAQoLVHJhbnNhY3Rpb24SEwoLaGFwcGVuZWRfb24YASABKAkSJAoEdHlwZRgCIAEoDjIWLm1vbmV5bWFwLmhvbWUudjEuRmxvdxISCgphY2NvdW50X2lkGAMgASgJEhkKDGFtb3VudF9jZW50cxgEIAEoA0gAiAEBEg0KBXBheWVlGAUgASgJEhgKC2NhdGVnb3J5X2lkGAYgASgJSAGIAQESEwoLZGVzY3JpcHRpb24YByABKAkSGgoScmVpbWJ1cnNhYmxlX2NlbnRzGAggASgDQg8KDV9hbW91bnRfY2VudHNCDgoMX2NhdGVnb3J5X2lkIk0KDVJlaW1idXJzZW1lbnQSEgoKZXhwZW5zZV9pZBgBIAEoCRISCgpkZXBvc2l0X2lkGAIgASgJEhQKDGFtb3VudF9jZW50cxgDIAEoAyL9AQoIVHJhbnNmZXISDwoHc2VudF9vbhgBIAEoCRITCgtyZWNlaXZlZF9vbhgCIAEoCRIcCg9mcm9tX2FjY291bnRfaWQYAyABKAlIAIgBARIaCg10b19hY2NvdW50X2lkGAQgASgJSAGIAQESFwoKc2VudF9jZW50cxgFIAEoA0gCiAEBEhsKDnJlY2VpdmVkX2NlbnRzGAYgASgDSAOIAQESEwoLZGVzY3JpcHRpb24YByABKAlCEgoQX2Zyb21fYWNjb3VudF9pZEIQCg5fdG9fYWNjb3VudF9pZEINCgtfc2VudF9jZW50c0IRCg9fcmVjZWl2ZWRfY2VudHMi6AEKBVRyYWRlEhEKCXRyYWRlZF9vbhgBIAEoCRIkCgRzaWRlGAIgASgOMhYubW9uZXltYXAuaG9tZS52MS5TaWRlEhIKCmFjY291bnRfaWQYAyABKAkSDgoGc3ltYm9sGAQgASgJEhAKCGV4Y2hhbmdlGAUgASgJEhYKCXNoYXJlc19lOBgGIAEoA0gAiAEBEhUKCHByaWNlX2U4GAcgASgDSAGIAQESEQoJZmVlX2NlbnRzGAggASgDEhMKC2Rlc2NyaXB0aW9uGAkgASgJQgwKCl9zaGFyZXNfZThCCwoJX3ByaWNlX2U4IoEBCgpTaGFyZVByaWNlEg4KBnN5bWJvbBgBIAEoCRIQCghleGNoYW5nZRgCIAEoCRIsCghjdXJyZW5jeRgDIAEoDjIaLm1vbmV5bWFwLmhvbWUudjEuQ3VycmVuY3kSEQoJcHJpY2VkX29uGAQgASgJEhAKCHByaWNlX2U4GAUgASgDIvECCgVBc3NldBIMCgRuYW1lGAEgASgJEikKBHR5cGUYAiABKA4yGy5tb25leW1hcC5ob21lLnYxLkFzc2V0VHlwZRIaCg1vd25lcl91c2VyX2lkGAMgASgJSACIAQESGQoMcHVyY2hhc2VkX29uGAQgASgJSAGIAQESIQoUcHVyY2hhc2VfcHJpY2VfY2VudHMYBSABKANIAogBARIeChFsaW5rZWRfYWNjb3VudF9pZBgGIAEoCUgDiAEBEhQKB3NvbGRfb24YByABKAlIBIgBARIdChBzb2xkX3ByaWNlX2NlbnRzGAggASgDSAWIAQESDQoFbm90ZXMYCSABKAlCEAoOX293bmVyX3VzZXJfaWRCDwoNX3B1cmNoYXNlZF9vbkIXChVfcHVyY2hhc2VfcHJpY2VfY2VudHNCFAoSX2xpbmtlZF9hY2NvdW50X2lkQgoKCF9zb2xkX29uQhMKEV9zb2xkX3ByaWNlX2NlbnRzInkKCkFzc2V0VmFsdWUSEAoIYXNzZXRfaWQYASABKAkSEQoJdmFsdWVkX29uGAIgASgJEhMKC3ZhbHVlX2NlbnRzGAMgASgDEjEKBm1ldGhvZBgEIAEoDjIhLm1vbmV5bWFwLmhvbWUudjEuVmFsdWF0aW9uTWV0aG9kIu0BCglSb29tRW50cnkSJAoEcGxhbhgBIAEoDjIWLm1vbmV5bWFwLmhvbWUudjEuUGxhbhIPCgd1c2VyX2lkGAIgASgJEg0KBWFzX29mGAMgASgJEhQKDGFtb3VudF9jZW50cxgEIAEoAxIgChNsaWZldGltZV9sZWZ0X2NlbnRzGAUgASgDSACIAQESGgoSZW50ZXJlZF9ieV91c2VyX2lkGAYgASgJEi4KCmVudGVyZWRfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wQhYKFF9saWZldGltZV9sZWZ0X2NlbnRzKkgKCEN1cnJlbmN5EhgKFENVUlJFTkNZX1VOU1BFQ0lGSUVEEAASEAoMQ1VSUkVOQ1lfQ0FEEAESEAoMQ1VSUkVOQ1lfVVNEEAIqiwEKBFBhZ2USFAoQUEFHRV9VTlNQRUNJRklFRBAAEhUKEVBBR0VfVFJBTlNBQ1RJT05TEAESEgoOUEFHRV9UUkFOU0ZFUlMQAhIUChBQQUdFX0lOVkVTVE1FTlRTEAMSGAoUUEFHRV9JTkNPTUVfRVhQRU5TRVMQBBISCg5QQUdFX05FVF9XT1JUSBAFKnoKDENhdGVnb3J5U29ydBIdChlDQVRFR09SWV9TT1JUX1VOU1BFQ0lGSUVEEAASGQoVQ0FURUdPUllfU09SVF9ERUZBVUxUEAESFgoSQ0FURUdPUllfU09SVF9OQU1FEAISGAoUQ0FURUdPUllfU09SVF9DVVNUT00QAyqSAwoLQWNjb3VudFR5cGUSHAoYQUNDT1VOVF9UWVBFX1VOU1BFQ0lGSUVEEAASGQoVQUNDT1VOVF9UWVBFX0NIRVFVSU5HEAESGAoUQUNDT1VOVF9UWVBFX1NBVklOR1MQAhIVChFBQ0NPVU5UX1RZUEVfQ0FTSBADEhUKEUFDQ09VTlRfVFlQRV9URlNBEAQSFQoRQUNDT1VOVF9UWVBFX1JSU1AQBRIVChFBQ0NPVU5UX1RZUEVfRkhTQRAGEh8KG0FDQ09VTlRfVFlQRV9OT05fUkVHSVNURVJFRBAHEhwKGEFDQ09VTlRfVFlQRV9DUkVESVRfQ0FSRBAIEhkKFUFDQ09VTlRfVFlQRV9NT1JUR0FHRRAJEh8KG0FDQ09VTlRfVFlQRV9MSU5FX09GX0NSRURJVBAKEhoKFkFDQ09VTlRfVFlQRV9BVVRPX0xPQU4QCxIdChlBQ0NPVU5UX1RZUEVfU1RVREVOVF9MT0FOEAwSHgoaQUNDT1VOVF9UWVBFX1BFUlNPTkFMX0xPQU4QDSo/CgRGbG93EhQKEEZMT1dfVU5TUEVDSUZJRUQQABIQCgxGTE9XX0VYUEVOU0UQARIPCgtGTE9XX0lOQ09NRRACKjkKBFNpZGUSFAoQU0lERV9VTlNQRUNJRklFRBAAEgwKCFNJREVfQlVZEAESDQoJU0lERV9TRUxMEAIqpAEKCUFzc2V0VHlwZRIaChZBU1NFVF9UWVBFX1VOU1BFQ0lGSUVEEAASGgoWQVNTRVRfVFlQRV9SRUFMX0VTVEFURRABEhYKEkFTU0VUX1RZUEVfVkVISUNMRRACEhgKFEFTU0VUX1RZUEVfVkFMVUFCTEVTEAMSFwoTQVNTRVRfVFlQRV9CVVNJTkVTUxAEEhQKEEFTU0VUX1RZUEVfT1RIRVIQBSrpAQoPVmFsdWF0aW9uTWV0aG9kEiAKHFZBTFVBVElPTl9NRVRIT0RfVU5TUEVDSUZJRUQQABIdChlWQUxVQVRJT05fTUVUSE9EX0VTVElNQVRFEAESHgoaVkFMVUFUSU9OX01FVEhPRF9BUFBSQUlTQUwQAhIoCiRWQUxVQVRJT05fTUVUSE9EX1BST1BFUlRZX0FTU0VTU01FTlQQAxImCiJWQUxVQVRJT05fTUVUSE9EX01BUktFVF9DT01QQVJJU09OEAQSIwofVkFMVUFUSU9OX01FVEhPRF9QVVJDSEFTRV9QUklDRRAFKkkKBFBsYW4SFAoQUExBTl9VTlNQRUNJRklFRBAAEg0KCVBMQU5fVEZTQRABEg0KCVBMQU5fUlJTUBACEg0KCVBMQU5fRkhTQRADQk9aTWdpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2hvbWUvdjE7aG9tZXYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.home.v1.Record
@@ -105,6 +105,12 @@ export type Record = Message<"moneymap.home.v1.Record"> & {
      */
     value: RoomEntry;
     case: "roomEntry";
+  } | {
+    /**
+     * @generated from field: moneymap.home.v1.SharePrice share_price = 21;
+     */
+    value: SharePrice;
+    case: "sharePrice";
   } | { case: undefined; value?: undefined };
 };
 
@@ -187,7 +193,8 @@ export const MemberSettingsSchema: GenMessage<MemberSettings> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 2);
 
 /**
- * Deleting one deletes its transactions and their reimbursements too, in the same ChangeSet. It has to be disabled first.
+ * Deleting one deletes its transactions, their reimbursements, its transfers and its trades too, and unlinks its assets,
+ * in the same ChangeSet. It has to be disabled first.
  *
  * @generated from message moneymap.home.v1.Account
  */
@@ -200,6 +207,8 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   name: string;
 
   /**
+   * An account with trades has to stay an investment account, and one linked to an asset has to stay a loan.
+   *
    * @generated from field: moneymap.home.v1.AccountType type = 2;
    */
   type: AccountType;
@@ -433,6 +442,8 @@ export const ReimbursementSchema: GenMessage<Reimbursement> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 6);
 
 /**
+ * Accounts can't be set to disabled ones, unless the transfer was in them before, so that undo still works.
+ *
  * @generated from message moneymap.home.v1.Transfer
  */
 export type Transfer = Message<"moneymap.home.v1.Transfer"> & {
@@ -467,7 +478,8 @@ export type Transfer = Message<"moneymap.home.v1.Transfer"> & {
 
   /**
    * In the to account's currency. Missing means the same as what was sent or, between two currencies, not known,
-   * so it's estimated. On a loan payment it's the principal.
+   * so it's estimated. In the same currency it can't be more than what was sent. The difference is a fee or, on a loan
+   * payment, the interest, so received_cents is then the principal.
    *
    * @generated from field: optional int64 received_cents = 6;
    */
@@ -487,6 +499,9 @@ export const TransferSchema: GenMessage<Transfer> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 7);
 
 /**
+ * One at a price of 0 is a share split, or a stock dividend: a buy adds shares, and a sell removes them. Prices from before
+ * it are then scaled to match, and the 0 never counts as the price of a share.
+ *
  * @generated from message moneymap.home.v1.Trade
  */
 export type Trade = Message<"moneymap.home.v1.Trade"> & {
@@ -501,14 +516,14 @@ export type Trade = Message<"moneymap.home.v1.Trade"> & {
   side: Side;
 
   /**
-   * An investment account.
+   * An investment account. Can't be set to a disabled one, unless the trade was in it before.
    *
    * @generated from field: string account_id = 3;
    */
   accountId: string;
 
   /**
-   * In capitals.
+   * In capitals. The server capitalizes it and removes spaces around it, and does the same to exchange.
    *
    * @generated from field: string symbol = 4;
    */
@@ -554,7 +569,52 @@ export const TradeSchema: GenMessage<Trade> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 8);
 
 /**
- * Amounts are in the household's currency.
+ * What a share was worth at the end of a day, typed in by someone. The latest of these and the trades in the same share
+ * is its price now. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
+ * currency and day, and only its price can change.
+ *
+ * @generated from message moneymap.home.v1.SharePrice
+ */
+export type SharePrice = Message<"moneymap.home.v1.SharePrice"> & {
+  /**
+   * @generated from field: string symbol = 1;
+   */
+  symbol: string;
+
+  /**
+   * Empty if not known, as on the trades it's for.
+   *
+   * @generated from field: string exchange = 2;
+   */
+  exchange: string;
+
+  /**
+   * @generated from field: moneymap.home.v1.Currency currency = 3;
+   */
+  currency: Currency;
+
+  /**
+   * Today or earlier.
+   *
+   * @generated from field: string priced_on = 4;
+   */
+  pricedOn: string;
+
+  /**
+   * @generated from field: int64 price_e8 = 5;
+   */
+  priceE8: bigint;
+};
+
+/**
+ * Describes the message moneymap.home.v1.SharePrice.
+ * Use `create(SharePriceSchema)` to create a new message.
+ */
+export const SharePriceSchema: GenMessage<SharePrice> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_records, 9);
+
+/**
+ * Amounts are in the household's currency. Deleting one deletes its values too, in the same ChangeSet.
  *
  * @generated from message moneymap.home.v1.Asset
  */
@@ -587,7 +647,7 @@ export type Asset = Message<"moneymap.home.v1.Asset"> & {
   purchasePriceCents?: bigint | undefined;
 
   /**
-   * The mortgage or loan on it.
+   * The mortgage or loan on it. An account of any other type is refused.
    *
    * @generated from field: optional string linked_account_id = 6;
    */
@@ -616,15 +676,17 @@ export type Asset = Message<"moneymap.home.v1.Asset"> & {
  * Use `create(AssetSchema)` to create a new message.
  */
 export const AssetSchema: GenMessage<Asset> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_records, 9);
+  messageDesc(file_moneymap_home_v1_records, 10);
 
 /**
- * The latest is the asset's value now.
+ * The latest is the asset's value now. There's one for each asset and day.
  *
  * @generated from message moneymap.home.v1.AssetValue
  */
 export type AssetValue = Message<"moneymap.home.v1.AssetValue"> & {
   /**
+   * Can't change once created.
+   *
    * @generated from field: string asset_id = 1;
    */
   assetId: string;
@@ -650,10 +712,11 @@ export type AssetValue = Message<"moneymap.home.v1.AssetValue"> & {
  * Use `create(AssetValueSchema)` to create a new message.
  */
 export const AssetValueSchema: GenMessage<AssetValue> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_records, 10);
+  messageDesc(file_moneymap_home_v1_records, 11);
 
 /**
- * The contribution room someone had at the start of a day, in CAD.
+ * The contribution room someone had at the start of a day, in CAD. The latest one counts. There's one for each plan,
+ * person and day, and the plan and person can't change once created.
  *
  * @generated from message moneymap.home.v1.RoomEntry
  */
@@ -679,7 +742,7 @@ export type RoomEntry = Message<"moneymap.home.v1.RoomEntry"> & {
   amountCents: bigint;
 
   /**
-   * FHSA only: what was left of the lifetime limit.
+   * FHSA only, where it's required: what was left of the lifetime limit.
    *
    * @generated from field: optional int64 lifetime_left_cents = 5;
    */
@@ -703,7 +766,7 @@ export type RoomEntry = Message<"moneymap.home.v1.RoomEntry"> & {
  * Use `create(RoomEntrySchema)` to create a new message.
  */
 export const RoomEntrySchema: GenMessage<RoomEntry> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_records, 11);
+  messageDesc(file_moneymap_home_v1_records, 12);
 
 /**
  * @generated from enum moneymap.home.v1.Currency
