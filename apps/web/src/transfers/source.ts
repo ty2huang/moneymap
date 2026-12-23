@@ -4,7 +4,7 @@ import { type Currency, centsText, money } from "../lib/money";
 import { remember } from "../lib/remember";
 import { recordSheet, sheetSettings, sortedAccounts } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
-import { ELSEWHERE, type SheetContext, transferColumns } from "./columns";
+import { ELSEWHERE, ownAccountFilter, type SheetContext, transferColumns } from "./columns";
 import {
   accountOf,
   makeRowBuilder,
@@ -59,6 +59,7 @@ export function transferSource(household: Household): TransferSource {
         startFrom,
         context,
         columns: transferColumns(context),
+        hiddenFilters: [ownAccountFilter(accounts)],
         accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
         makeBlank: blankIn(account),
       };

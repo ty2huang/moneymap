@@ -1,5 +1,5 @@
 import { Link, type LinkProps, Outlet } from "@tanstack/react-router";
-import { type ComponentType, type KeyboardEvent, useState } from "react";
+import { type ComponentType, type KeyboardEvent, type ReactNode, useState } from "react";
 import { BackupAlert } from "../backups/BackupAlert";
 import { Icon, type IconName } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -44,7 +44,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Setup",
     items: [
       { label: "Categories", icon: "tag", to: "/categories" },
-      { label: "Household", icon: "users", to: "/household" },
+      { label: "Household", icon: "users", to: "/household", Alert: BackupAlert },
       { label: "Preferences", icon: "sliders", to: "/preferences" },
       { label: "Home server", icon: "server", to: "/home-server", Alert: BackupAlert },
     ],
@@ -54,22 +54,34 @@ const NAV: { label?: string; items: NavItem[] }[] = [
 export const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 export interface UserMenu {
+  // Under the person's name.
+  detail: string;
   label: string;
-  header?: string;
+  header: ReactNode;
+  entries: MenuEntry[];
+}
+
+export interface Switcher {
+  current: string;
   entries: MenuEntry[];
 }
 
 interface Props {
   userMenu: UserMenu;
+  // Missing in local mode, which only has one household.
+  switcher?: Switcher | undefined;
   // Null without a household page, as in local mode.
   waitingInHousehold: number | null;
 }
 
-export function Shell({ userMenu, waitingInHousehold }: Props) {
+export function Shell({ userMenu, switcher, waitingInHousehold }: Props) {
   const { me } = useHousehold();
-  const role = useHouseholdState((s) => s.role);
+  const isOffline = useHouseholdState((s) => s.outage === "long");
   const [isNavOpen, setIsNavOpen] = useState(false);
-  const [userMenuAnchor, setUserMenuAnchor] = useState<Element | null>(null);
+  const [menu, setMenu] = useState<{ of: "user" | "switcher"; anchor: Element } | null>(null);
+
+  // The household page has what the home server page does, and more.
+  const hasHouseholdPage = waitingInHousehold !== null;
 
   const closeNav = () => setIsNavOpen(false);
   const closeOnEscape = (e: KeyboardEvent) => {
@@ -88,7 +100,7 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
         <Icon name={icon} />
         <span>{label}</span>
         {to === "/household" && !!waitingInHousehold && (
-          <span className="count-pill">
+          <span className="count-pill nav-count">
             {waitingInHousehold}
             <span className="sr-only"> asking to join</span>
           </span>
@@ -104,6 +116,26 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
         <div className="sidebar-top">
           <Brand />
         </div>
+        {switcher && (
+          <button
+            type="button"
+            className="hh-switcher"
+            aria-haspopup="menu"
+            aria-label={`Switch household. Current: ${switcher.current}${isOffline ? ", its server is offline" : ""}`}
+            onClick={(e) => setMenu({ of: "switcher", anchor: e.currentTarget })}
+            onKeyDown={closeOnEscape}
+          >
+            <span className="hh-avatar">
+              {switcher.current.charAt(0).toUpperCase()}
+              {isOffline && <span className="hh-off" />}
+            </span>
+            <span className="hh-text">
+              <span className="hh-label">Household</span>
+              <span className="hh-name">{switcher.current}</span>
+            </span>
+            <Icon name="selector" size={16} />
+          </button>
+        )}
         <nav className="nav">
           {NAV.map(({ label, items }) => (
             <div key={label ?? ""} className="nav-section">
@@ -114,7 +146,7 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
               )}
               <ul aria-label={label}>
                 {items
-                  .filter(({ to }) => to !== "/household" || waitingInHousehold !== null)
+                  .filter(({ to }) => to !== (hasHouseholdPage ? "/home-server" : "/household"))
                   .map(itemOf)}
               </ul>
             </div>
@@ -126,13 +158,13 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
             type="button"
             className="user-btn"
             aria-haspopup="menu"
-            onClick={(e) => setUserMenuAnchor(e.currentTarget)}
+            onClick={(e) => setMenu({ of: "user", anchor: e.currentTarget })}
             onKeyDown={closeOnEscape}
           >
             <Avatar person={me} />
             <span className="user-meta">
               <span className="user-name">{me.name}</span>
-              <span className="user-email">{ROLES[role]}</span>
+              <span className="user-email">{userMenu.detail}</span>
             </span>
             <Icon name="selector" size={16} />
           </button>
@@ -150,12 +182,13 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
           <button
             type="button"
             className="icon-btn nav-toggle"
-            aria-label="Open navigation"
+            aria-label={`Open navigation${waitingInHousehold ? `, ${waitingInHousehold} waiting to join` : ""}`}
             aria-expanded={isNavOpen}
             onClick={() => setIsNavOpen(true)}
             onKeyDown={closeOnEscape}
           >
             <Icon name="menu" />
+            {!!waitingInHousehold && <span className="nav-dot" />}
           </button>
           <Brand />
         </header>
@@ -163,12 +196,24 @@ export function Shell({ userMenu, waitingInHousehold }: Props) {
           <Outlet />
         </main>
       </div>
-      {userMenuAnchor && (
+      {menu?.of === "user" && (
         <Menu
-          {...userMenu}
-          anchor={userMenuAnchor}
+          label={userMenu.label}
+          header={userMenu.header}
+          entries={userMenu.entries}
+          anchor={menu.anchor}
           placement="top start"
-          onClose={() => setUserMenuAnchor(null)}
+          onClose={() => setMenu(null)}
+        />
+      )}
+      {menu?.of === "switcher" && switcher && (
+        <Menu
+          label="Switch household"
+          header="Your households"
+          entries={switcher.entries}
+          anchor={menu.anchor}
+          placement="bottom start"
+          onClose={() => setMenu(null)}
         />
       )}
     </div>
@@ -182,7 +227,7 @@ function Connection() {
   if (!isDown) {
     return (
       <div className="conn" role="status">
-        {unsaved ? "Saving…" : "Connected"}
+        {unsaved > 0 && "Saving…"}
       </div>
     );
   }

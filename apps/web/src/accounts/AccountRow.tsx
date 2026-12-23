@@ -1,5 +1,5 @@
 import type { CSSProperties } from "react";
-import { colorFor } from "../app/Avatar";
+import { pickColor } from "../app/Avatar";
 import { Owner } from "../app/Owner";
 import { ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
 import type { Account } from "../data/model";
@@ -8,6 +8,18 @@ import { fmtDate, todayISO } from "../lib/dates";
 import { type Currency, money } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { percentText } from "./accountFields";
+
+const BADGE_COLORS = [
+  "#0f766e",
+  "#c2410c",
+  "#1d4ed8",
+  "#7c3aed",
+  "#be185d",
+  "#4d7c0f",
+  "#a16207",
+  "#0369a1",
+  "#b42318",
+];
 
 interface Props {
   account: Account;
@@ -62,6 +74,9 @@ export function AccountRow({ account: a, balance, home, onOpenMenu }: Props) {
           {balance === undefined ? "…" : money(balance.amount, a.currency)}
         </div>
         {balance !== undefined && <Details account={a} balance={balance} />}
+        {balance?.home != null && a.currency !== home && (
+          <div className="acct-sub">≈ {money(balance.home, home)}</div>
+        )}
       </td>
       <td className="col-actions">
         <button
@@ -92,9 +107,14 @@ function Details({ account: a, balance }: { account: Account; balance: Balance }
     );
   }
   if (!isOwed(groupOf(a))) {
-    return balance.growth ? (
-      <div className="acct-sub" title="From share prices, since the account was added">
-        {money(balance.growth, a.currency, { signed: true })} growth
+    // Less than half a dollar would show as $0.
+    return Math.abs(balance.growth) >= 50 ? (
+      <div
+        className="acct-sub"
+        title={`From share prices since ${fmtDate(a.startOn)}, before fees`}
+      >
+        {money(Math.abs(balance.growth), a.currency, { whole: true })}{" "}
+        {balance.growth > 0 ? "gain" : "loss"}
       </div>
     ) : null;
   }
@@ -112,7 +132,7 @@ function InstitutionBadge({ name }: { name: string }) {
   return (
     <span
       className="inst-badge"
-      style={{ "--av": colorFor(name) } as CSSProperties}
+      style={{ "--av": pickColor(BADGE_COLORS, name) } as CSSProperties}
       aria-hidden="true"
     >
       {text.toUpperCase()}

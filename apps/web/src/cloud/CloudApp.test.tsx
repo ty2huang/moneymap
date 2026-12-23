@@ -1,4 +1,4 @@
-import type { GetMeResponse } from "@moneymap/contract/cloud";
+import type { GetMeResponse, User } from "@moneymap/contract/cloud";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -94,8 +94,8 @@ test.each([
   const type = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   type("Household name", "The Lee Household");
-  type("Pairing code", "abc-234");
-  const computer = screen.getByLabelText("Name for that computer") as HTMLInputElement;
+  type("Server pairing code", "abc-234");
+  const computer = screen.getByLabelText("Computer name") as HTMLInputElement;
   await waitFor(() => expect(computer.value).toBe("DEN-PC"));
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
 
@@ -132,15 +132,15 @@ test.each([
   render(
     <QueryClientProvider client={client}>
       <WithMe>
-        <CreateHousehold placeholder="" onCreated={onCreated} />
+        <CreateHousehold user={user as User} onCreated={onCreated} />
       </WithMe>
     </QueryClientProvider>,
   );
   const type = (label: string, value: string) =>
     fireEvent.change(screen.getByLabelText(label), { target: { value } });
   type("Household name", "Cottage");
-  type("Pairing code", "ABC234");
-  type("Name for that computer", "Cottage PC");
+  type("Server pairing code", "ABC234");
+  type("Computer name", "Cottage PC");
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
   await waitFor(() => expect(onCreated).toHaveBeenCalledWith("h_2"));
 });
@@ -151,7 +151,9 @@ test("says when no computer shows the code", async () => {
     CheckPairingCode: () => refusal(404, "not_found"),
   });
   renderApp();
-  fireEvent.change(await screen.findByLabelText("Pairing code"), { target: { value: "ABC234" } });
+  fireEvent.change(await screen.findByLabelText("Server pairing code"), {
+    target: { value: "ABC234" },
+  });
   expect(await screen.findByText(/No computer shows this code/)).toBeDefined();
 });
 
@@ -276,11 +278,13 @@ test("someone who opens an invite link asks to join, and can take it back", asyn
   });
   renderApp();
   fireEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
-  expect(await screen.findByText("Waiting to join The Lee Household")).toBeDefined();
+  expect(await screen.findByText("Waiting for The Lee Household")).toBeDefined();
   expect(asked).toHaveBeenCalledWith({ inviteCode: "ABCD2345" });
   await waitFor(() => expect(window.location.pathname).not.toContain("join"));
-  fireEvent.click(screen.getByRole("button", { name: "Stop asking to join The Lee Household" }));
-  await waitFor(() => expect(screen.queryByText(/^Waiting to join/)).toBeNull());
+  fireEvent.click(
+    screen.getByRole("button", { name: "Cancel your request to join The Lee Household" }),
+  );
+  await waitFor(() => expect(screen.queryByText(/^Waiting for/)).toBeNull());
   expect(cancelled).toHaveBeenCalledWith({ householdId: "h_1" });
 });
 
@@ -329,10 +333,33 @@ test("an owner lets someone in with the suggested role", async () => {
     AdmitMember: admitted,
   });
   renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
-  fireEvent.click(await screen.findByRole("button", { name: "Let Sam Park in" }));
-  expect(await screen.findByRole("button", { name: "Actions for Sam Park" })).toBeDefined();
-  expect(screen.queryByText("Asking to join")).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Admit Sam Park" }));
+  expect(await screen.findByRole("button", { name: "Remove Sam Park" })).toBeDefined();
+  expect(screen.queryByText("Waiting to join")).toBeNull();
   expect(admitted).toHaveBeenCalledWith({ householdId: "h_1", userId: "u_2", role: "ROLE_EDITOR" });
+});
+
+test("a new role shows while it’s being saved, and is taken back if it can’t be", async () => {
+  let refuse = () => {};
+  const refused = new Promise<Response>((resolve) => {
+    refuse = () => resolve(refusal(503, "unavailable"));
+  });
+  stubCloud({
+    GetHousehold: () => ({
+      household: { id: "h_1", name: "The Lee Household" },
+      members: [
+        { user, role: "ROLE_OWNER" },
+        { user: sam, role: "ROLE_VIEWER" },
+      ],
+    }),
+    SetMemberRole: () => refused,
+  });
+  renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
+  const role = await screen.findByRole("combobox", { name: "Role for Sam Park" });
+  fireEvent.change(role, { target: { value: "editor" } });
+  await waitFor(() => expect(role).toHaveProperty("value", "editor"));
+  refuse();
+  await waitFor(() => expect(role).toHaveProperty("value", "viewer"));
 });
 
 test("people who aren’t owners only see who’s in the household", async () => {
@@ -346,10 +373,10 @@ test("people who aren’t owners only see who’s in the household", async () =>
     }),
   });
   renderApp(<HouseholdPage householdId="h_1" userId="u_2" />);
-  expect(await screen.findByText("Sam Park (you)")).toBeDefined();
-  expect(screen.getAllByRole("button").map((button) => button.textContent)).toEqual([
-    "Leave household",
-  ]);
+  expect(await screen.findByText("Sam Park")).toBeDefined();
+  expect(screen.queryByRole("combobox")).toBeNull();
+  const buttons = screen.getAllByRole("button").map((button) => button.getAttribute("aria-label"));
+  expect(buttons).toEqual(["What each role can do", "How the server works", "Leave household"]);
 });
 
 test.each([
@@ -380,14 +407,14 @@ test.each([
     CancelServerMove: cancelled,
   });
   renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
-  fireEvent.click(await screen.findByRole("button", { name: "Move" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Move to another computer" }));
   if (isLost) {
-    expect(screen.queryByLabelText("Pairing code")).toBeNull();
+    expect(screen.queryByLabelText("Server pairing code")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox"));
   }
-  fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABC234" } });
+  fireEvent.change(screen.getByLabelText("Server pairing code"), { target: { value: "ABC234" } });
   await screen.findByDisplayValue("New PC");
-  fireEvent.click(screen.getAllByRole("button", { name: "Move" }).at(-1) as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Move" }));
   expect(await screen.findByRole("button", { name: "Starting…" })).toHaveProperty("disabled", true);
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
   fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
@@ -436,13 +463,13 @@ test("says that another owner started a move, and what to do with an old new com
       <Toasts />
     </HouseholdContext>,
   );
-  fireEvent.click(await screen.findByRole("button", { name: "Move" }));
-  fireEvent.change(screen.getByLabelText("Pairing code"), { target: { value: "ABC234" } });
+  fireEvent.click(await screen.findByRole("button", { name: "Move to another computer" }));
+  fireEvent.change(screen.getByLabelText("Server pairing code"), { target: { value: "ABC234" } });
   await screen.findByDisplayValue("New PC");
-  fireEvent.click(screen.getAllByRole("button", { name: "Move" }).at(-1) as HTMLElement);
+  fireEvent.click(screen.getByRole("button", { name: "Move" }));
   expect(await screen.findByText(/^The new computer has an older MoneyMap Server/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(screen.queryByLabelText("Pairing code")).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText("Server pairing code")).toBeNull());
   isReachable = true;
   move = { serverLabel: "Attic PC", state: "MOVE_STATE_COPYING" };
   await vi.advanceTimersByTimeAsync(15_000);

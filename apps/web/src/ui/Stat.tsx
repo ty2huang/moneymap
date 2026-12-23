@@ -3,17 +3,19 @@ import { Icon, type IconName } from "./Icon";
 
 interface Props {
   label: string;
-  icon: IconName;
+  icon?: IconName;
   value: ReactNode;
-  note: ReactNode;
+  note?: ReactNode;
+  isPrimary?: boolean;
 }
 
-export const Stat = ({ label, icon, value, note }: Props) => (
-  <div className="card stat">
+export const Stat = ({ label, icon, value, note, isPrimary }: Props) => (
+  <div className={`card stat ${isPrimary ? "is-primary" : ""}`}>
     <div className="stat-label">
-      <Icon name={icon} size={15} /> {label}
+      {icon && <Icon name={icon} size={16} />}
+      {label}
     </div>
     <div className="stat-value">{value}</div>
-    <div className="stat-sub">{note}</div>
+    {note && <div className="stat-sub">{note}</div>}
   </div>
 );

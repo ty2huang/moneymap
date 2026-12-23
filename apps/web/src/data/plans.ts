@@ -1,29 +1,75 @@
+import { dateOn, dateParts } from "../lib/dates";
 import { money } from "../lib/money";
 import type { Plan } from "./model";
 
 interface PlanInfo {
   label: string;
-  name: string;
+  // How new room comes.
+  about: string;
   // Where to find the room that's typed in.
   source: string;
+  help: { title: string; text: string }[];
 }
 
 export const PLANS: Record<Plan, PlanInfo> = {
   tfsa: {
     label: "TFSA",
-    name: "Tax-free savings account",
-    source: "CRA My Account shows your room on January 1 of this year.",
+    about:
+      "Each January 1 adds the new year’s limit, and gives back what was withdrawn the year before.",
+    source:
+      "CRA My Account shows the room as of January 1. Transfers from the date on are taken off.",
+    help: [
+      {
+        title: "What counts",
+        text: "Transfers into a person’s TFSAs are contributions, and transfers out are withdrawals. Moves between their own TFSAs, growth, dividends and trades don’t count.",
+      },
+      {
+        title: "Going over",
+        text: "CRA taxes the excess 1% a month until it’s withdrawn.",
+      },
+    ],
   },
   rrsp: {
     label: "RRSP",
-    name: "Registered retirement savings plan",
+    about:
+      "New room comes once a year, on the notice of assessment. Withdrawals don’t give any back.",
     source:
-      "Use the RRSP deduction limit on your latest notice of assessment, minus any unused contributions it lists.",
+      "The deduction limit on the latest notice of assessment, less any unused contributions it lists. It counts from early March, once contributions stop counting toward the year before.",
+    help: [
+      {
+        title: "What counts",
+        text: "Transfers into a person’s RRSPs are contributions, except from their own FHSA. Moves between their own RRSPs, growth, dividends and trades don’t count.",
+      },
+      {
+        title: "The first 60 days",
+        text: "Contributions made by early March can count toward the year before. Room from a notice of assessment counts from the day after.",
+      },
+      {
+        title: "Going over",
+        text: "CRA allows $2,000 over. Past that, the excess is taxed 1% a month.",
+      },
+    ],
   },
   fhsa: {
     label: "FHSA",
-    name: "First home savings account",
-    source: "It’s $8,000 in the year you open your first one, plus up to $8,000 carried over.",
+    about:
+      "$8,000 a year, up to $40,000 in all. Each January 1 adds $8,000, plus up to $8,000 left unused the year before.",
+    source:
+      "CRA My Account shows the room as of January 1. Transfers from the date on are taken off. Lifetime room is what’s left of the $40,000.",
+    help: [
+      {
+        title: "What counts",
+        text: "Transfers into a person’s FHSAs are contributions, from their RRSP too. Moves between their own FHSAs, growth, dividends and trades don’t count.",
+      },
+      {
+        title: "Withdrawals",
+        text: "Don’t give any room back, whether they’re for a home or not.",
+      },
+      {
+        title: "Going over",
+        text: "CRA taxes the excess 1% a month, until it’s withdrawn or the next year’s room covers it.",
+      },
+    ],
   },
 };
 export const PLAN_KEYS = Object.keys(PLANS) as Plan[];
@@ -31,5 +77,15 @@ export const PLAN_KEYS = Object.keys(PLANS) as Plan[];
 export const FHSA_YEARLY = 8_000_00;
 export const FHSA_LIFETIME = 40_000_00;
 
-// Room is always in CAD, whatever the household's currency is.
-export const cad = (cents: number) => money(cents, "CAD");
+const RRSP_DAYS_FOR_LAST_YEAR = 60;
+
+// The day that the latest room someone can look up counts from.
+export function roomDay(plan: Plan, today: string): string {
+  const [year] = dateParts(today);
+  if (plan !== "rrsp") return dateOn(year, 1, 1);
+  const day = dateOn(year, 1, RRSP_DAYS_FOR_LAST_YEAR + 1);
+  return today >= day ? day : dateOn(year - 1, 1, RRSP_DAYS_FOR_LAST_YEAR + 1);
+}
+
+// Room is always in CAD, whatever the household's currency is. Cents only show if there are some.
+export const cad = (cents: number) => money(cents, "CAD", { whole: cents % 100 === 0 });

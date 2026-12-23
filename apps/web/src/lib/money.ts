@@ -25,6 +25,28 @@ export function money(
   return signed && cents > 0 ? `+${text}` : text;
 }
 
+// In whole dollars, and less than half a dollar is $0 without a sign.
+export const wholeChange = (cents: number, currency: Currency) =>
+  money(Math.round(cents / 100) * 100, currency, { whole: true, signed: true });
+
+const compactFormats = new Map<string, Intl.NumberFormat>();
+
+// Such as "$1.25M".
+export function compactMoney(cents: number, currency: Currency, mostDigits = 2): string {
+  const key = `${currency} ${mostDigits}`;
+  let format = compactFormats.get(key);
+  if (!format) {
+    format = new Intl.NumberFormat("en-CA", {
+      style: "currency",
+      currency,
+      notation: "compact",
+      maximumFractionDigits: mostDigits,
+    });
+    compactFormats.set(key, format);
+  }
+  return `${cents < 0 ? "−" : ""}${format.format(Math.abs(cents) / 100)}`;
+}
+
 export const currencySymbol = (currency: Currency) => money(0, currency).replace("0.00", "");
 
 export const centsText = (cents: number) => (cents / 100).toFixed(2);

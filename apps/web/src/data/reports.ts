@@ -156,6 +156,8 @@ export interface Holding {
   accountId: string;
   symbol: string;
   exchange: string;
+  // Empty if it's not known.
+  name: string;
   // Hundred-millionths. Negative when sold short.
   shares: number;
   // For one share, in hundred-millionths of the account's currency. Null if a trade has no price.
@@ -179,6 +181,7 @@ export async function fetchHoldings(client: HouseholdClient): Promise<Holding[]>
     accountId: h.accountId,
     symbol: h.symbol,
     exchange: h.exchange,
+    name: h.name,
     shares: Number(h.sharesE8),
     averagePrice: readOptional(h.averagePriceE8),
     price: readOptional(h.priceE8),

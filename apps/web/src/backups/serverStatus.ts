@@ -3,7 +3,7 @@ import * as pb from "@moneymap/contract/home";
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHousehold, useHouseholdState } from "../app/household";
 import type { HouseholdClient } from "../data/client";
-import type { Schedule } from "./ScheduleSetting";
+import type { Schedule } from "./times";
 
 const POLL_MS = 60_000;
 

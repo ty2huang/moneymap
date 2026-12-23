@@ -1,7 +1,8 @@
 import { groupOf } from "../data/accounts";
 import type { Account, Side } from "../data/model";
 import { type Currency, centsText, money, parseMoney } from "../lib/money";
-import { e8Text, parseE8, priceFor, priceText, sharesText } from "../lib/shares";
+import { remember } from "../lib/remember";
+import { E8, e8Text, parseE8, priceFor, priceText, sharesText } from "../lib/shares";
 import {
   accountOptions,
   Clipped,
@@ -12,7 +13,15 @@ import {
   same,
 } from "../sheet/cells";
 import type { Column } from "../sheet/types";
-import { cashChange, isSplit, type TradePatch, type TradeRow } from "./rows";
+import {
+  cashChange,
+  isSplit,
+  readStock,
+  type Stock,
+  stockKey,
+  type TradePatch,
+  type TradeRow,
+} from "./rows";
 
 export const SIDES: Record<Side, string> = { buy: "Buy", sell: "Sell" };
 const SIDE_LIST: Side[] = ["buy", "sell"];
@@ -28,26 +37,24 @@ export interface SheetContext {
 }
 
 type TradeColumn = Column<TradeRow, TradePatch>;
-type Listed = Pick<TradeRow, "symbol" | "exchange">;
 
-// Each share traded before, the latest first.
-export function sharesTraded(rows: readonly TradeRow[]): Listed[] {
+// Each stock traded before, the latest first.
+export function stocksIn(rows: readonly TradeRow[]): Stock[] {
   const latest = new Map<string, TradeRow>();
   for (const row of rows) {
     if (!row.symbol) continue;
-    const key = `${row.symbol} ${row.exchange}`;
+    const key = stockKey(row);
     const was = latest.get(key);
     if (!was || row.date > was.date) latest.set(key, row);
   }
   return [...latest.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
 }
 
-// The exchange this symbol was last traded on, unless there's one already.
-export function usualExchange(rows: readonly TradeRow[], symbol: string, exchange: string) {
-  if (exchange) return {};
-  const past = sharesTraded(rows).find((x) => same(x.symbol, symbol));
-  return past?.exchange ? { exchange: past.exchange } : {};
-}
+export const usualExchange = (stocks: readonly Stock[], symbol: string) =>
+  stocks.find((x) => same(x.symbol, symbol))?.exchange ?? "";
+
+// What the number filters compare.
+const inHundredths = (e8: number | null) => (e8 === null ? null : (e8 * 100) / E8);
 
 export const Amount = ({ row }: { row: TradeRow }) => {
   const cents = cashChange(row);
@@ -58,15 +65,23 @@ export const Amount = ({ row }: { row: TradeRow }) => {
   );
 };
 
+export const StockName = ({ stock: { symbol, exchange } }: { stock: Stock }) => (
+  <span className="cell-symbol" title={[symbol, exchange].filter(Boolean).join(" · ")}>
+    <strong>{symbol}</strong> {exchange && <span className="stock-exchange">{exchange}</span>}
+  </span>
+);
+
 export function tradeColumns(context: SheetContext): TradeColumn[] {
   const { accounts, accountName, getRows } = context;
+  const stocksOf = remember(stocksIn);
+  const stocks = () => stocksOf(getRows());
   const inAccount = (accountId: string): TradePatch => ({ accountId });
   return [
     dateColumn<TradeRow>(),
     {
       key: "side",
       label: "Type",
-      width: 80,
+      width: 74,
       render: (row) => (row.isNew ? <Ghost text={SIDES[row.side]} /> : SIDES[row.side]),
       text: (row) => SIDES[row.side],
       options: (row) =>
@@ -90,51 +105,44 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
     {
       key: "symbol",
       label: "Symbol",
-      width: 116,
+      width: 132,
       isFree: true,
+      help: (
+        <span className="tip-row">
+          If a stock is listed in more than one place, type where too, such as{" "}
+          <strong>TSX:T</strong> or <strong>NYSE:T</strong>.
+        </span>
+      ),
       render(row) {
         if (row.isNew) return <Ghost text="New trade" />;
-        return row.symbol ? <strong>{row.symbol}</strong> : <Need text="Add symbol" />;
+        return row.symbol ? <StockName stock={row} /> : <Need text="Add symbol" />;
       },
-      text: (row) => row.symbol,
+      // Only names the exchange where the symbol alone would be read as another stock.
+      text: (row) =>
+        usualExchange(stocks(), row.symbol) === row.exchange ? row.symbol : stockKey(row),
       options: () =>
-        sharesTraded(getRows()).map(({ symbol, exchange }) => ({
+        stocks().map(({ symbol, exchange }) => ({
           label: symbol,
           meta: exchange,
           patch: { symbol, exchange },
         })),
-      parse: (text, row, { given }) => ({
-        patch: {
-          symbol: text,
-          ...(!given.includes("exchange") && usualExchange(getRows(), text, row.exchange)),
-        },
-      }),
-      clear: () => ({ symbol: "" }),
-      filter: { item: (row) => (row.symbol ? { key: row.symbol, label: row.symbol } : null) },
-      sortBy: (row) => row.symbol,
-    },
-    {
-      key: "exchange",
-      label: "Exchange",
-      width: 108,
-      isFree: true,
-      help: (
-        <span className="tip-row">
-          Where it’s listed, such as TSX or NYSE. The same symbol can be another company elsewhere.
-        </span>
-      ),
-      render: (row) => <Clipped text={row.exchange} />,
-      text: (row) => row.exchange,
-      options: () => EXCHANGES.map((exchange) => ({ label: exchange, patch: { exchange } })),
-      parse: (text) => ({ patch: { exchange: text } }),
-      clear: () => ({ exchange: "" }),
-      filter: { item: (row) => (row.exchange ? { key: row.exchange, label: row.exchange } : null) },
-      sortBy: (row) => row.exchange,
+      parse(text) {
+        const { symbol, exchange = usualExchange(stocks(), symbol) } = readStock(text);
+        return { patch: { symbol, exchange } };
+      },
+      clear: () => ({ symbol: "", exchange: "" }),
+      filter: {
+        item: (row) =>
+          row.symbol
+            ? { key: stockKey(row), label: [row.symbol, row.exchange].filter(Boolean).join(" ") }
+            : null,
+      },
+      sortBy: (row) => `${row.symbol} ${row.exchange}`.trim(),
     },
     {
       key: "shares",
       label: "Shares",
-      width: 104,
+      width: 88,
       isNumeric: true,
       render(row) {
         if (row.isNew) return <Ghost text="0" />;
@@ -149,12 +157,13 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
         return { patch: { shares: read.size, ...(isSale && { side: "sell" }) } };
       },
       clear: () => ({ shares: null }),
+      filter: { cents: (row) => inHundredths(row.shares) },
       sortBy: (row) => row.shares,
     },
     {
       key: "price",
-      label: "Price",
-      width: 112,
+      label: "Share price",
+      width: 126,
       isNumeric: true,
       help: (
         <>
@@ -182,12 +191,13 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
           : { error: `“${text}” isn’t a price.` };
       },
       clear: () => ({ price: null }),
+      filter: { cents: (row) => inHundredths(row.price) },
       sortBy: (row) => row.price,
     },
     {
       key: "fee",
       label: "Fee",
-      width: 92,
+      width: 78,
       isNumeric: true,
       isHighFirst: true,
       render: (row) => (row.fee ? money(row.fee, row.currency) : null),
@@ -205,13 +215,17 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
     },
     {
       key: "amount",
-      label: "Amount",
-      width: 128,
+      label: "Total",
+      width: 122,
       isNumeric: true,
       help: (
-        <span className="tip-row">
-          What it cost or brought in, with the fee. Type it here to work out the price.
-        </span>
+        <>
+          <span className="tip-row">
+            Shares × share price, with the fee. Purchases show as <strong>−</strong> and sales as{" "}
+            <strong>+</strong>.
+          </span>
+          <span className="tip-row">You can type the total instead of the share price.</span>
+        </>
       ),
       render: (row) => (row.isNew ? null : <Amount row={row} />),
       text(row) {
@@ -238,7 +252,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
     {
       key: "account",
       label: "Account",
-      width: 150,
+      width: 140,
       none: "Add an investment account first.",
       render(row) {
         const name = accountName(row.accountId);

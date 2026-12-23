@@ -1,6 +1,6 @@
 import { dateOn, dateParts, todayISO } from "../lib/dates";
 import { includesMonth, type Months } from "./months";
-import type { ColumnFilter, SheetData, SheetRow, SheetSource } from "./types";
+import type { Filters, SheetData, SheetRow, SheetSource } from "./types";
 
 function dateWithin(months: Months | undefined, preferred: string | undefined): string {
   const isIn = (date: string) => !months || includesMonth(months, date.slice(0, 7));
@@ -15,7 +15,7 @@ function dateWithin(months: Months | undefined, preferred: string | undefined): 
 export function blankRow<R extends SheetRow, P>(
   { accountColumn, accountOf }: SheetSource<R, P>,
   { rows, accountIds, makeBlank }: SheetData<R, P>,
-  filters: Readonly<Record<string, ColumnFilter>>,
+  filters: Filters,
   shown: readonly R[],
   lastAddedId: string | undefined,
 ): R {

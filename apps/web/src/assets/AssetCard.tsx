@@ -1,42 +1,53 @@
-import { Owner } from "../app/Owner";
 import { ASSET_TYPES, METHODS, type Worth } from "../data/assets";
 import type { Account, Asset } from "../data/model";
 import { fmtDate } from "../lib/dates";
 import { type Currency, money } from "../lib/money";
+import { Delta, percent } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
 
 interface Props {
   asset: Asset;
+  ownerName: string;
   worth: Worth | null;
   loan: Account | undefined;
   // Null without an exchange rate, and undefined until the server has worked it out.
   owed: number | null | undefined;
   home: Currency;
+  // Left out for people who can't edit.
+  onLinkLoan?: (() => void) | undefined;
   onOpenMenu: (anchor: Element) => void;
 }
 
-export function AssetCard({ asset, worth, loan, owed, home, onOpenMenu }: Props) {
-  const { purchasePrice, purchasedOn, soldOn, soldPrice } = asset;
+export function AssetCard(props: Props) {
+  const { asset, ownerName, worth, loan, owed, home, onLinkLoan, onOpenMenu } = props;
+  const { name, type, purchasePrice, purchasedOn, soldOn, soldPrice } = asset;
+  const { label, icon } = ASSET_TYPES[type];
   const now = soldOn ? soldPrice : (worth?.value ?? null);
-  const change = now !== null && purchasePrice !== null ? now - purchasePrice : null;
-  const equity = now !== null && owed != null ? now - owed : null;
-  const percent = equity !== null && now ? Math.min(100, Math.max(0, (equity / now) * 100)) : 0;
+  const whole = (cents: number) => money(cents, home, { whole: true });
+  const canHaveLoan = type === "realEstate" || type === "vehicle";
   return (
-    <article className={`card asset-card ${soldOn ? "is-sold" : ""}`} aria-label={asset.name}>
-      <header>
-        <span className="group-icon">
-          <Icon name={ASSET_TYPES[asset.type].icon} size={16} />
+    <article className={`card asset-card ${soldOn ? "is-sold" : ""}`} aria-label={name}>
+      <header className="asset-head">
+        <span className={`asset-icon tone-${type}`}>
+          <Icon name={icon} size={20} />
         </span>
-        <div className="acct-text">
-          <h3>{asset.name}</h3>
-          <span className="muted">{ASSET_TYPES[asset.type].label}</span>
+        <div className="asset-title">
+          <h3 title={name}>{name}</h3>
+          <p>
+            {label} · {ownerName}
+            {soldOn && (
+              <>
+                {" "}
+                · <span className="badge">Sold</span>
+              </>
+            )}
+          </p>
         </div>
-        <Owner userId={asset.ownerId} />
         <button
           type="button"
           className="icon-btn"
           data-menu-for={asset.id}
-          aria-label={`Actions for ${asset.name}`}
+          aria-label={`Actions for ${name}`}
           aria-haspopup="menu"
           onClick={(e) => onOpenMenu(e.currentTarget)}
         >
@@ -44,41 +55,90 @@ export function AssetCard({ asset, worth, loan, owed, home, onOpenMenu }: Props)
         </button>
       </header>
       <div className="asset-value">
-        <strong>{now === null ? "No value yet" : money(now, home)}</strong>
+        <span className="label">{soldOn ? "Sold for" : "Current value"}</span>
+        <strong>{now === null ? "—" : whole(now)}</strong>
         <span className="muted">
           {soldOn
-            ? `Sold on ${fmtDate(soldOn)}`
-            : worth &&
-              [METHODS[worth.method], worth.date && fmtDate(worth.date)].filter(Boolean).join(", ")}
+            ? fmtDate(soldOn)
+            : worth
+              ? [METHODS[worth.method], worth.date && fmtDate(worth.date)]
+                  .filter(Boolean)
+                  .join(" · ")
+              : "No value yet"}
         </span>
       </div>
-      {loan && !soldOn && (
-        <div className="asset-loan">
-          <div className="equity-bar">
-            <span style={{ width: `${percent}%` }} />
-          </div>
-          <div className="asset-facts">
-            {equity !== null && <span>{money(equity, home)} is yours</span>}
-            <span className="muted">
-              {owed == null ? "Owed" : `${money(owed, home)} owed`} on {loan.name}
-            </span>
-          </div>
-        </div>
-      )}
-      {(purchasePrice !== null || purchasedOn) && (
-        <footer className="asset-facts">
-          <span className="muted">
-            Bought{purchasePrice !== null && ` for ${money(purchasePrice, home)}`}
-            {purchasedOn && ` on ${fmtDate(purchasedOn)}`}
-          </span>
-          {change !== null && change !== 0 && (
-            <span className={change > 0 ? "is-in" : "is-loss"}>
-              {money(change, home, { signed: true })}
-            </span>
-          )}
-        </footer>
-      )}
       {asset.notes && <p className="asset-notes">{asset.notes}</p>}
+      <dl className="asset-meta">
+        <div>
+          <dt>Purchased</dt>
+          <dd>
+            {purchasePrice === null ? "—" : whole(purchasePrice)}
+            {purchasedOn && (
+              <span className="muted">
+                {" "}
+                · {fmtDate(purchasedOn, { month: "short", year: "numeric" })}
+              </span>
+            )}
+          </dd>
+        </div>
+        <div>
+          <dt>{soldOn ? "Gain or loss" : "Change since purchase"}</dt>
+          <dd>
+            <Delta
+              cents={now !== null && purchasePrice ? now - purchasePrice : null}
+              of={purchasePrice}
+              currency={home}
+            />
+          </dd>
+        </div>
+      </dl>
+      {!soldOn && loan && now !== null && (
+        <Equity value={now} loan={loan} owed={owed} home={home} />
+      )}
+      {!soldOn && !loan && canHaveLoan && onLinkLoan && (
+        <button type="button" className="link-subtle" onClick={onLinkLoan}>
+          <Icon name="link" size={14} /> Link a mortgage or loan to see equity
+        </button>
+      )}
     </article>
+  );
+}
+
+interface EquityProps {
+  value: number;
+  loan: Account;
+  owed: Props["owed"];
+  home: Currency;
+}
+
+function Equity({ value, loan, owed, home }: EquityProps) {
+  if (owed == null) {
+    return (
+      <div className="equity">
+        <div className="equity-foot">
+          <span>{owed === null ? "No exchange rate for the loan yet" : "Adding it up…"}</span>
+          <span title={loan.name}>{loan.name}</span>
+        </div>
+      </div>
+    );
+  }
+  const equity = value - owed;
+  const share = value ? Math.max(0, Math.min(1, equity / value)) : 0;
+  return (
+    <div className="equity">
+      <div className="equity-row">
+        <span>Equity</span>
+        <strong>{money(equity, home, { whole: true })}</strong>
+      </div>
+      <div className="equity-bar" aria-hidden="true">
+        <span style={{ width: `${share * 100}%` }} />
+      </div>
+      <div className="equity-foot">
+        <span>{percent(share, 0)} owned</span>
+        <span title={loan.name}>
+          {loan.name} · {money(owed, home, { whole: true })} owed
+        </span>
+      </div>
+    </div>
   );
 }

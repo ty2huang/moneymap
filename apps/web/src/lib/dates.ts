@@ -59,8 +59,14 @@ export function msUntilTomorrow(now = new Date()): number {
   return after;
 }
 
+// Days since 1970, for telling how far apart dates are.
+export function dayNumber(date: string): number {
+  const [y, m, d] = dateParts(date);
+  return Date.UTC(y, m - 1, d) / 86_400_000;
+}
+
 export function daysSince(date: string, today = todayISO()): number {
-  return Math.round((toLocalDate(today).getTime() - toLocalDate(date).getTime()) / 86_400_000);
+  return dayNumber(today) - dayNumber(date);
 }
 
 // Kept because making a format is slow, and the sheet formats hundreds of dates.
@@ -79,20 +85,19 @@ export function fmtDate(
   return format.format(toLocalDate(date));
 }
 
-const AGO_UNITS = [
-  ["day", 24 * HOUR_MS],
-  ["hour", HOUR_MS],
-  ["minute", 60_000],
-] as const;
-const agoFormat = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+const DAYS_AGO = 30;
 
-// Such as "3 hours ago".
+// Such as "3 hours ago", or the date if it's been a month.
 export function ago(then: Date, now = new Date()): string {
-  const passed = now.getTime() - then.getTime();
-  for (const [unit, ms] of AGO_UNITS) {
-    if (passed >= ms) return agoFormat.format(-Math.floor(passed / ms), unit);
-  }
-  return "just now";
+  const minutes = Math.floor((now.getTime() - then.getTime()) / 60_000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
+  const date = todayISO(then);
+  const days = daysSince(date, todayISO(now));
+  if (days >= DAYS_AGO) return `on ${fmtDate(date)}`;
+  return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
 export const WEEKDAYS = [

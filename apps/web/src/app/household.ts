@@ -12,6 +12,8 @@ export interface Household {
   client: HouseholdClient;
   me: Member;
   people: Member[];
+  // Missing in local mode, where a household has no name.
+  name?: string;
 }
 
 export const HouseholdContext = createContext<Household | null>(null);

@@ -3,6 +3,7 @@ import type { Account } from "../data/model";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { ELSEWHERE, type SheetContext } from "./columns";
 import {
@@ -161,13 +162,10 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
         <div className="form-pair">
           <Field label="Sent on" error={errorOf("date")}>
             {(field) => (
-              <input
-                {...field}
-                className="input"
-                type="date"
+              <DateInput
+                field={field}
                 value={fields.date}
-                onChange={(e) => {
-                  const date = e.target.value;
+                onChange={(date) => {
                   const isSameDay = fields.receivedOn === fields.date;
                   change({ date, ...(isSameDay && { receivedOn: date }) });
                 }}
@@ -176,12 +174,10 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
           </Field>
           <Field label="Received on" error={errorOf("receivedOn")}>
             {(field) => (
-              <input
-                {...field}
-                className="input"
-                type="date"
+              <DateInput
+                field={field}
                 value={fields.receivedOn}
-                onChange={(e) => change({ receivedOn: e.target.value })}
+                onChange={(receivedOn) => change({ receivedOn })}
               />
             )}
           </Field>

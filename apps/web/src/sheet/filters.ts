@@ -1,6 +1,6 @@
 import { parseMoney } from "../lib/money";
 import { describeMonths, includesMonth } from "./months";
-import type { ColumnFilter, FilterItem, FilterSpec } from "./types";
+import type { ColumnFilter, FilterItem, FilterSpec, NamedFilter, SheetData } from "./types";
 
 export const BLANK = "";
 
@@ -23,11 +23,22 @@ export function matchesFilter<R>(spec: FilterSpec<R>, filter: ColumnFilter, row:
   if (filter.months && !includesMonth(filter.months, spec.date?.(row).slice(0, 7) ?? "")) {
     return false;
   }
-  if (filter.keys && !filter.keys.includes(spec.item?.(row)?.key ?? BLANK)) return false;
+  if (filter.keys) {
+    const own = spec.keysOf?.(row) ?? [spec.item?.(row)?.key ?? BLANK];
+    if (!own.some((key) => filter.keys?.includes(key))) return false;
+  }
   return (
     !(filter.min || filter.max) || isInRange(spec.cents?.(row) ?? null, filter.min, filter.max)
   );
 }
+
+export const filtersIn = <R, P>({
+  columns,
+  hiddenFilters = [],
+}: Pick<SheetData<R, P>, "columns" | "hiddenFilters">): NamedFilter<R>[] => [
+  ...columns,
+  ...hiddenFilters,
+];
 
 export function itemsOf<R>({ item, compare }: FilterSpec<R>, rows: readonly R[]): FilterItem[] {
   if (!item) return [];

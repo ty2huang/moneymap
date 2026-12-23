@@ -1,0 +1,474 @@
+/*
+ * Each level of total has its own look. Down the side: the header and the last row are solid, sections are tinted, open
+ * categories lightly tinted, and subcategories plain, with no lines between them. Across: year totals, then the grand
+ * total, are shaded over whatever the row has.
+ */
+.sheet-page .pivot-card {
+  flex: 0 1 auto;
+  border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
+}
+/* A solid background lets Chrome scroll it on the graphics card, so the frozen rows and columns move in step with the rest
+   instead of a frame behind. Without one, it only does that on high-resolution screens. */
+.pivot-scroll {
+  --head: 31px;
+  --first: 224px;
+  flex: 0 1 auto;
+  min-height: 0;
+  overflow: auto;
+  background: var(--surface);
+  overscroll-behavior: contain;
+  scroll-padding: calc(2 * var(--head)) 0 38px var(--first);
+}
+.pivot {
+  --line: color-mix(in srgb, var(--accent) 16%, white);
+  --line-strong: color-mix(in srgb, var(--accent) 38%, white);
+  --row: var(--surface);
+  --column: transparent;
+  --hover: transparent;
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.pivot :is(th, td) {
+  height: 30px;
+  padding: 0 10px;
+  text-align: right;
+  font-weight: 400;
+  white-space: nowrap;
+}
+.pivot :is(tbody, tfoot) :is(th, td) {
+  background:
+    linear-gradient(var(--hover), var(--hover)), linear-gradient(var(--column), var(--column)),
+    var(--row);
+}
+.pivot td {
+  min-width: 74px;
+}
+.pivot tbody tr:hover {
+  --hover: rgba(15, 107, 98, 0.07);
+}
+
+/* Rows */
+.pivot .is-sub :is(th, td) {
+  color: var(--text-2);
+}
+.pivot .is-category :is(th, td) {
+  height: 34px;
+  border-top: 1px solid var(--line);
+  font-weight: 600;
+}
+.pivot .is-category.is-open {
+  --row: color-mix(in srgb, var(--accent) 8%, white);
+}
+.pivot .is-section {
+  --row: color-mix(in srgb, var(--accent) 22%, white);
+}
+.pivot .is-section :is(th, td) {
+  height: 36px;
+  border-top: 1px solid var(--line-strong);
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+.pivot tbody tr:first-child :is(th, td) {
+  border-top: 0;
+}
+
+/* Columns */
+.pivot .is-first {
+  border-left: 1px solid var(--line);
+}
+.pivot .is-total {
+  --column: rgba(15, 107, 98, 0.05);
+  border-left: 1px solid var(--line-strong);
+}
+.pivot .is-grand {
+  --column: rgba(15, 107, 98, 0.11);
+  border-left: 1px solid var(--line-strong);
+}
+.pivot tbody :is(.is-total, .is-grand) {
+  color: var(--text);
+  font-weight: 600;
+}
+.pivot tbody .is-section :is(.is-total, .is-grand) {
+  color: var(--accent-ink);
+  font-weight: 700;
+}
+
+/* The headings, the first column and the last row stay in view. */
+.pivot thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--head);
+  background: var(--accent);
+  color: #fff;
+  font-size: 12.5px;
+  font-weight: 600;
+  line-height: var(--head);
+  vertical-align: bottom;
+}
+.pivot thead tr + tr th {
+  top: var(--head);
+}
+.pivot thead :is(.is-total, .is-grand) {
+  background: var(--accent-ink);
+}
+.pivot thead :is(.is-first, .is-total, .is-grand, .pivot-year) {
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+}
+.pivot thead .pivot-year {
+  text-align: left;
+  box-shadow: inset 0 -1px rgba(255, 255, 255, 0.22);
+}
+.pivot-year .pivot-fold {
+  position: sticky;
+  left: calc(var(--first) + 10px);
+}
+.pivot thead tr:first-child > th:first-child,
+.pivot :is(tbody, tfoot) th {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  width: var(--first);
+  min-width: var(--first);
+  max-width: var(--first);
+  text-align: left;
+}
+.pivot :is(tbody, tfoot) th {
+  border-right: 1px solid var(--line-strong);
+}
+.pivot thead tr:first-child > th:first-child {
+  z-index: 3;
+  border-right: 1px solid rgba(255, 255, 255, 0.28);
+}
+.pivot tr > th:first-child + :is(.is-first, .is-total, .pivot-year),
+.pivot thead tr + tr > th:first-child {
+  border-left: 0;
+}
+.pivot tfoot {
+  --row: var(--accent-ink);
+}
+.pivot tfoot :is(th, td) {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  height: 38px;
+  color: #fff;
+  font-weight: 700;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+.pivot tfoot th {
+  z-index: 2;
+}
+/* A single month: one heading row, and the one column kept near the categories. */
+.pivot-scroll:has(.is-month) {
+  scroll-padding-top: var(--head);
+}
+.pivot.is-month {
+  width: auto;
+}
+.pivot.is-month td {
+  min-width: 132px;
+}
+@media (max-width: 560px) {
+  .pivot.is-month {
+    width: 100%;
+  }
+}
+.pivot thead .pivot-year-again {
+  text-align: right;
+  box-shadow:
+    inset 0 -1px rgba(255, 255, 255, 0.22),
+    -1px 0 var(--accent);
+}
+.pivot-year-again span {
+  display: inline-flex;
+  align-items: center;
+  height: 28px;
+  opacity: 0;
+} /* level with the years beside it */
+
+/* The latest year's total and the grand total stay on the right. Phones don't have the room. */
+@media (min-width: 561px) {
+  .pivot-scroll {
+    scroll-padding-right: 200px;
+  }
+  .pivot {
+    --grand: 0px;
+  }
+  .pivot.has-grand {
+    --grand: 104px;
+  }
+  .pivot .is-grand {
+    position: sticky;
+    right: 0;
+    z-index: 1;
+    width: var(--grand);
+    min-width: var(--grand);
+    max-width: var(--grand);
+  }
+  .pivot .is-latest {
+    position: sticky;
+    right: var(--grand);
+    z-index: 1;
+  }
+  .pivot :is(thead, tfoot) :is(.is-grand, .is-latest) {
+    z-index: 3;
+  }
+  .is-apart .pivot-year-again {
+    border-left: 1px solid rgba(255, 255, 255, 0.28);
+  }
+  .is-apart .pivot-year-again span {
+    opacity: 1;
+  }
+  .is-cut .is-latest::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    right: 100%;
+    width: 8px;
+    background: linear-gradient(to left, rgba(16, 40, 36, 0.14), transparent);
+    pointer-events: none;
+  }
+}
+/* Covers the hairline gaps that browsers leave between solid cells when the page is zoomed. */
+.pivot thead tr + tr th {
+  box-shadow: 1px 0 var(--accent);
+}
+.pivot tfoot :is(th, td),
+.pivot thead tr + tr .is-total {
+  box-shadow: 1px 0 var(--accent-ink);
+}
+.pivot tr > :last-child:last-child {
+  box-shadow: none;
+}
+
+.pivot-fold {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+button.pivot-fold {
+  cursor: pointer;
+}
+.pivot-fold .icon {
+  flex: none;
+  opacity: 0.6;
+}
+.pivot-fold:hover .icon {
+  opacity: 1;
+}
+.pivot-fold[aria-expanded="true"] .icon {
+  transform: rotate(90deg);
+}
+.pivot-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pivot tbody th {
+  padding-left: calc(10px + var(--depth) * 18px);
+}
+.pivot tbody span.pivot-fold {
+  padding-left: 20px;
+} /* lines up with the names beside an arrow */
+
+.pivot-value {
+  margin: 0 -6px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.pivot-value:hover {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+
+.pivot-all {
+  position: absolute;
+  right: 6px;
+  bottom: 4px;
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: none;
+  color: inherit;
+  opacity: 0.75;
+  cursor: pointer;
+}
+.pivot-all:hover {
+  background: rgba(255, 255, 255, 0.16);
+  opacity: 1;
+}
+
+.report-categories {
+  flex: none;
+  max-width: 220px;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.page-actions .report-help {
+  margin-left: -4px;
+}
+.report-categories.is-on {
+  border-color: var(--accent);
+  background-color: var(--accent-soft);
+  color: var(--accent-ink);
+  font-weight: 550;
+}
+
+/* Holdings are the same table, with a row for each stock. */
+.pivot-scroll:has(.holdings) {
+  --first: 300px;
+}
+.holdings {
+  --depth: 0;
+}
+.holdings .hold-row :is(th, td) {
+  height: 40px;
+  border-top: 1px solid var(--line);
+}
+.holdings .hold-account {
+  text-align: left;
+}
+.holdings td.is-total + .is-total,
+.holdings th.is-total + .is-total {
+  border-left: 0;
+}
+.holdings tfoot .delta {
+  color: inherit;
+}
+.holdings .is-section .delta-up {
+  color: #055c38;
+}
+.hold-stock {
+  display: flex;
+  align-items: center;
+  position: relative;
+  padding-left: 20px;
+}
+.hold-stock .pivot-fold {
+  position: absolute;
+  left: -4px;
+  padding: 0 4px;
+}
+.hold-link {
+  min-width: 0;
+  margin: 0 -6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.hold-link:hover {
+  background: var(--surface);
+  color: var(--accent-ink);
+  box-shadow: 0 0 0 1px var(--line-strong);
+}
+.hold-link strong {
+  margin-right: 4px;
+  font-weight: 650;
+}
+.hold-name {
+  color: var(--text-3);
+}
+.hold-note {
+  color: var(--text-3);
+  font-size: 12.5px;
+}
+
+@media (max-width: 560px) {
+  .holdings .delta {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+  .holdings .delta-pct {
+    flex-basis: 100%;
+    font-size: 12px;
+    line-height: 1.3;
+  }
+}
+
+@media (max-width: 720px) {
+  .page-actions .report-categories {
+    order: 1;
+    margin-left: auto;
+    max-width: 160px;
+  }
+  .pivot-scroll {
+    --first: 136px;
+  }
+  .pivot :is(th, td) {
+    padding: 0 8px;
+  }
+  .pivot tbody th {
+    padding-left: calc(8px + var(--depth) * 10px);
+  }
+  .pivot tbody th .pivot-fold {
+    height: auto;
+    min-height: 34px;
+    gap: 4px;
+    padding-block: 5px;
+  }
+  .pivot tbody span.pivot-fold {
+    padding-left: 18px;
+  }
+  .pivot-label {
+    white-space: normal;
+    line-height: 1.25;
+  }
+  .pivot-scroll:has(.holdings) {
+    --first: 150px;
+  }
+  .holdings .hold-row :is(th, td),
+  .holdings .is-sub :is(th, td) {
+    height: 48px;
+  }
+  .hold-stock {
+    padding-left: 16px;
+  }
+  .hold-stock .pivot-fold {
+    left: -6px;
+  }
+  .hold-name {
+    display: none;
+  }
+  .hold-link .cell-need {
+    display: block;
+    font-size: 12px;
+  }
+  .hold-line {
+    display: block;
+    color: var(--text-3);
+    font-size: 12px;
+  }
+}

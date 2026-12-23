@@ -91,7 +91,7 @@ export function Invitation({ user, code, onClose }: Props) {
     );
   }
   return (
-    <OnboardLayout user={user}>
+    <OnboardLayout user={user} width="card">
       <section className="card onboard-card invitation">
         <div className="onboard-icon">
           <Icon name="users" size={22} />

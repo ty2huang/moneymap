@@ -1,106 +1,188 @@
-.household-cards {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-  max-width: 760px;
-}
-.card-actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-.people-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.people-list .person + .person {
-  margin-top: 14px;
-  padding-top: 14px;
-  border-top: 1px solid var(--border);
-}
-.person {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px 12px;
-}
-.person-text {
-  flex: 1 1 180px;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  overflow-wrap: anywhere;
-}
-.person-text span {
-  color: var(--text-3);
-  font-size: 13px;
-}
-.person-actions {
+.card-header h2:has(.count-pill) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-.computer-icon {
-  display: grid;
-  place-items: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--radius);
-  background: var(--surface-3);
-  color: var(--text-2);
-}
-.invite-link {
+.request-actions {
   display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.invite-link .input {
-  flex: 1 1 240px;
-}
-.invite-role {
-  display: flex;
-  flex-wrap: wrap;
   align-items: center;
-  gap: 8px 12px;
-  margin-top: 16px;
-  color: var(--text-2);
-}
-.nav-item .count-pill {
-  margin-left: auto;
-  background: var(--accent);
-  color: #fff;
+  gap: 6px;
+  flex: none;
 }
 
-.onboard-main > .card + .card {
-  margin-top: 20px;
-}
-.onboard-main.is-wide {
-  max-width: 808px;
-}
-.onboard-back {
-  margin-bottom: 16px;
-}
-.onboard-waiting {
+.card-note {
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 16px 20px;
-}
-.onboard-waiting .icon {
-  flex: none;
-  color: var(--accent);
-}
-.onboard-waiting > div {
-  flex: 1;
-}
-.onboard-waiting h2 {
-  margin: 0;
-  font-size: 15px;
-}
-.onboard-waiting p {
-  margin: 2px 0 0;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  font-size: 13px;
   color: var(--text-2);
+}
+.card-note > .icon {
+  color: var(--text-3);
+  flex: none;
+}
+
+.invite-share {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+  gap: 16px;
+}
+.input.code-field {
+  font-weight: 600;
+  color: var(--text);
+}
+.card-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  padding: 10px 14px 10px 20px;
+  border-top: 1px solid var(--border);
+  background: var(--surface-2);
+  border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+}
+.join-role {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.join-role label {
+  font-size: 13px;
+  font-weight: 550;
+}
+.join-role .select {
+  background-color: var(--surface);
+}
+
+.danger-card .card-header {
+  padding-bottom: 12px;
+}
+.danger-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border);
+}
+.danger-row strong {
+  font-weight: 600;
+}
+.danger-row p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+
+.state {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 7px;
+}
+.state::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: currentColor;
+  flex: none;
+  transform: translateY(-1px);
+}
+.state.is-ok {
+  color: var(--success);
+}
+.state.is-off {
+  color: var(--warning);
+}
+.menu-meta .state::before {
+  width: 6px;
+  height: 6px;
+}
+.server-facts {
+  margin: 0;
+  padding: 4px 0 8px;
+}
+.server-facts > div {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+  min-height: 40px;
+  padding: 4px 20px;
+  border-top: 1px solid var(--border);
+}
+.server-facts > div:has(.fact-note) {
+  padding-block: 9px;
+}
+.server-facts dt {
+  font-size: 13px;
+  color: var(--text-3);
+}
+.server-facts dd {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  margin: 0;
+  font-weight: 550;
+}
+.server-facts .icon-btn {
+  margin: -4px 0;
+}
+.server-name {
+  overflow-wrap: anywhere;
+}
+.backup-ago {
+  font-weight: 400;
+  white-space: nowrap;
+}
+.fact-note {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--text-3);
+}
+.fact-note.is-late {
+  color: var(--warning);
+}
+.fact-unknown {
+  font-weight: 400;
+  color: var(--text-3);
+}
+.fact-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fact-line .help-btn {
+  margin: -4px 0;
+}
+.server-note {
+  margin: 0;
+  padding: 0 20px 14px;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.server-version {
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.server-card .card-foot .btn-secondary {
+  background: var(--surface);
+}
+@media (max-width: 560px) {
+  .server-facts > div {
+    grid-template-columns: 84px minmax(0, 1fr);
+  }
+}
+
+.onboard-back {
+  margin-bottom: 16px;
 }
 .invitation h1 {
   margin: 14px 0 4px;
@@ -119,7 +201,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 16px;
+  margin: 0 20px 16px;
   padding: 12px 14px;
   border-radius: var(--radius);
   background: var(--accent-soft);

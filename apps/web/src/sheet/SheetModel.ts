@@ -6,11 +6,20 @@ import { toast } from "../ui/toast";
 import { type Arrangement, arrange, comparerOf } from "./arrange";
 import { blankRow } from "./blankRow";
 import type { Draft } from "./draft";
-import { matchesFilter } from "./filters";
+import { filtersIn, matchesFilter } from "./filters";
 import { deletedText } from "./messages";
 import { startMonths } from "./months";
 import { followRows, nothing, type Selected } from "./selection";
-import type { Change, ColumnFilter, Edited, SheetData, SheetRow, SheetSource, Sort } from "./types";
+import type {
+  Change,
+  ColumnFilter,
+  Edited,
+  Filters,
+  SheetData,
+  SheetRow,
+  SheetSource,
+  Sort,
+} from "./types";
 
 const BY_DATE: Sort = { key: "date", dir: "asc" };
 const NEWEST_FIRST: Sort = { key: "date", dir: "desc" };
@@ -18,7 +27,7 @@ export const DAY_LIST_STEP = 200;
 
 export interface View {
   q: string;
-  filters: Readonly<Record<string, ColumnFilter>>;
+  filters: Filters;
   sort: Sort;
 }
 
@@ -74,7 +83,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   #isEditing = false;
 
   // With filters, it opens on them instead of on the household's start date.
-  constructor(source: SheetSource<R, P>, filters?: View["filters"]) {
+  constructor(source: SheetSource<R, P>, filters?: Filters) {
     this.source = source;
     this.#screen = this.#days;
     const data = source.read();
@@ -206,7 +215,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     { q, filters }: View = this.state.view,
     { data = this.state.data, except }: { data?: SheetData<R, P>; except?: string } = {},
   ): boolean {
-    const isIn = data.columns.every(({ key, filter: spec }) => {
+    const isIn = filtersIn(data).every(({ key, filter: spec }) => {
       const filter = filters[key];
       return key === except || !filter || !spec || matchesFilter(spec, filter, row);
     });

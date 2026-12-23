@@ -2,16 +2,15 @@ import { use, useState } from "react";
 import { HouseholdContext } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { Dialog, Field } from "../ui/Dialog";
-import { mainButton } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { households, MAX_NAME } from "./api";
 import { Card } from "./Card";
 import { HomeComputer } from "./HomeComputer";
-import { useHouseholdChange, useHouseholdDetails } from "./householdDetails";
+import { ownersIn, useHouseholdChange, useHouseholdDetails } from "./householdDetails";
 import { InviteCard } from "./InviteCard";
 import { JoinRequests } from "./JoinRequests";
+import { Members } from "./Members";
 import { onceSaved } from "./onceSaved";
-import { People } from "./People";
 import { RenameDialog } from "./RenameDialog";
 
 export function HouseholdPage({ householdId, userId }: { householdId: string; userId: string }) {
@@ -23,42 +22,71 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
   const close = () => setOpen(null);
   if (!details?.household) return null;
 
-  const { name } = details.household;
-  const isOwner = details.people.some((p) => p.userId === userId && p.role === "owner");
+  const { name, currency } = details.household;
+  const members = details.people.filter(({ hasLeft }) => !hasLeft);
+  const isOwner = members.some((p) => p.userId === userId && p.role === "owner");
+  const isOnly = members.length === 1;
+  const isLastOwner = isOwner && ownersIn(details) === 1;
   const card = { householdId, details, isOwner };
   return (
-    <>
-      <PageHeader title="Household" subtitle={name} canEdit>
+    <div className="hh-page">
+      <PageHeader
+        title={name}
+        subtitle={`${members.length} member${isOnly ? "" : "s"} · Totals in ${currency}`}
+        canEdit
+      >
         {isOwner && (
           <button type="button" className="btn btn-secondary" onClick={() => setOpen("rename")}>
             <Icon name="pencil" size={16} /> Rename
           </button>
         )}
       </PageHeader>
-      <div className="household-cards">
+      <div className="stack">
         {isOwner && <JoinRequests {...card} />}
-        <People {...card} userId={userId} />
+        <Members {...card} userId={userId} />
         {isOwner && <InviteCard {...card} />}
         <HomeComputer {...card} />
-        <Card title="Leave" text="Your name stays on what you recorded.">
-          <div className="card-actions">
+        <Card title="Leave or delete" className="danger-card">
+          <div className="danger-row">
+            <div>
+              <strong>Leave household</strong>
+              <p>
+                {isOnly
+                  ? "You’re the only member. Delete the household instead."
+                  : isLastOwner
+                    ? "You’re the only owner. Make someone else an owner first."
+                    : "You’ll lose access until you ask to join again and an owner lets you in."}
+              </p>
+            </div>
             <button
               type="button"
-              className="btn btn-secondary"
+              className="btn btn-danger-outline btn-sm"
+              aria-label="Leave household"
+              disabled={isOnly || isLastOwner}
               onClick={() => onceSaved(client, "leave", () => setOpen("leave"))}
             >
-              Leave household
+              Leave
             </button>
-            {isOwner && (
+          </div>
+          {isOwner && (
+            <div className="danger-row">
+              <div>
+                <strong>Delete household</strong>
+                <p>
+                  Nobody can open it any more, and that can’t be undone. Its records stay in a file
+                  on its computer.
+                </p>
+              </div>
               <button
                 type="button"
-                className="btn btn-danger-outline"
+                className="btn btn-danger-outline btn-sm"
+                aria-label="Delete household"
                 onClick={() => onceSaved(client, "delete it", () => setOpen("delete"))}
               >
-                Delete household
+                Delete
               </button>
-            )}
-          </div>
+            </div>
+          )}
         </Card>
       </div>
       {open === "rename" && (
@@ -67,17 +95,19 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
           label="Household name"
           name={name}
           onSave={(next) =>
-            change({ save: () => households.updateHousehold({ householdId, name: next }) })
+            change({
+              save: () => households.updateHousehold({ householdId, name: next }),
+              done: "Household renamed",
+            })
           }
           onClose={close}
-          returnFocus={mainButton}
         />
       )}
       {open === "leave" && (
         <Dialog
           title={`Leave ${name}?`}
           size="sm"
-          submitLabel="Leave"
+          submitLabel="Leave household"
           isDanger
           onSubmit={() => {
             close();
@@ -86,7 +116,8 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
           onClose={close}
         >
           <p className="confirm-text">
-            You won’t see its records any more. To come back, you need an invite link again.
+            You’ll lose access to its accounts and assets. To come back, you’ll need to ask to join
+            again, and an owner will need to let you in.
           </p>
         </Dialog>
       )}
@@ -99,7 +130,7 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
           onClose={close}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -115,11 +146,12 @@ function DeleteDialog({ name, onDelete, onClose }: DeleteDialogProps) {
   return (
     <Dialog
       title={`Delete ${name}?`}
-      submitLabel="Delete"
+      size="sm"
+      submitLabel="Delete household"
       isDanger
       onSubmit={() => {
         if (typed.trim() !== name) {
-          setError("That isn’t the household’s name.");
+          setError("The name doesn’t match.");
           return;
         }
         onClose();
@@ -128,8 +160,8 @@ function DeleteDialog({ name, onDelete, onClose }: DeleteDialogProps) {
       onClose={onClose}
     >
       <p className="confirm-text">
-        Nobody in it can open it any more, and that can’t be undone. The records stay in a file on
-        its home computer.
+        Nobody in it can open it any more, and that can’t be undone. Its records stay in a file on
+        its computer.
       </p>
       <Field label={`Type “${name}” to confirm`} error={error}>
         {(field) => (

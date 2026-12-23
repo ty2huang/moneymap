@@ -4,6 +4,7 @@ import type { Flow } from "../data/model";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { setType } from "./categories";
@@ -153,13 +154,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
         </Field>
         <Field label="Date" error={errorOf("date")}>
           {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
-              value={fields.date}
-              onChange={(e) => change({ date: e.target.value })}
-            />
+            <DateInput field={field} value={fields.date} onChange={(date) => change({ date })} />
           )}
         </Field>
         <Field label="Category">

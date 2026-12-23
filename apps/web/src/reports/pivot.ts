@@ -1,0 +1,288 @@
+import type { CategoryBook } from "../categories/book";
+import type { Account, Category, Flow } from "../data/model";
+import type { ReportCell, ReportMode, Section } from "../data/reports";
+import { groupBy } from "../lib/groupBy";
+import { BLANK } from "../sheet/filters";
+import { chooseMonths, type Months, monthText, monthYearText } from "../sheet/months";
+import type { Filters } from "../sheet/types";
+
+// The page with the rows behind an amount, and the filters that leave only those.
+export interface Drill {
+  page: "/transactions" | "/transfers" | "/investments";
+  filters: Filters;
+}
+
+export interface PivotRow {
+  id: string;
+  label: string;
+  level: "section" | "category" | "sub";
+  // By month, with only those that have an amount.
+  cells: ReadonlyMap<string, number>;
+  rows: PivotRow[];
+  drill: Drill | null;
+}
+
+export interface Pivot {
+  sections: PivotRow[];
+  net: PivotRow;
+}
+
+interface Records {
+  book: CategoryBook;
+  accounts: ReadonlyMap<string, Account>;
+}
+
+type Level = PivotRow["level"];
+const makeRow = (
+  id: string,
+  label: string,
+  level: Level,
+  rows: PivotRow[],
+  drill: Drill | null = null,
+): PivotRow => ({ id, label, level, rows, drill, cells: sumOf(rows.map(({ cells }) => cells)) });
+
+function sumOf(all: ReadonlyMap<string, number>[]): ReadonlyMap<string, number> {
+  const sums = new Map<string, number>();
+  for (const cells of all) {
+    for (const [month, amount] of cells) sums.set(month, (sums.get(month) ?? 0) + amount);
+  }
+  return sums;
+}
+
+const cellsOf = (list: readonly ReportCell[]) =>
+  sumOf(list.map(({ month, amount }) => new Map([[month, amount]])));
+
+const FLOWS: Record<Flow, string> = { income: "Income", expense: "Expenses" };
+
+function flowSection(flow: Flow, cells: readonly ReportCell[], { book }: Records): PivotRow {
+  const section: Section = flow === "income" ? "income" : "expenses";
+  const drill = (filters: Filters = {}): Drill => ({
+    page: "/transactions",
+    filters: { type: { keys: [flow] }, ...filters },
+  });
+  const byCategory = groupBy(
+    cells.filter((cell) => cell.section === section),
+    ({ categoryId }) => book.categoryOf(categoryId),
+  );
+  const rowOf = (category: Category | undefined, own: readonly ReportCell[]): PivotRow => {
+    const id = category?.id ?? `${flow}:blank`;
+    const filters = { category: { keys: [category?.id ?? BLANK] } };
+    const bySub = groupBy(own, ({ categoryId }) => book.subOf(categoryId));
+    const subs = [...bySub].map(
+      ([sub, list]): PivotRow => ({
+        id: sub?.id ?? `${id}:blank`,
+        label: sub?.name ?? "(Blanks)",
+        level: "sub",
+        cells: cellsOf(list),
+        rows: [],
+        drill: drill({ ...filters, subcategory: { keys: [sub?.id ?? BLANK] } }),
+      }),
+    );
+    return makeRow(id, category?.name ?? "(Blanks)", "category", subs, drill(filters));
+  };
+  const place = ({ id }: PivotRow) => (id.endsWith(":blank") ? -1 : book.placeOf(id));
+  const inOrder = (a: PivotRow, b: PivotRow) => place(a) - place(b);
+  const rows = [...byCategory].map(([category, own]) => rowOf(category, own)).sort(inOrder);
+  for (const row of rows) row.rows.sort(inOrder);
+  return makeRow(flow, FLOWS[flow], "section", rows, drill());
+}
+
+interface AccountGroup {
+  section: Section;
+  label: string;
+  page: Drill["page"];
+  // The filter there that finds the account.
+  filter: string;
+}
+const INTEREST: AccountGroup = {
+  section: "loanInterest",
+  label: "Loan interest",
+  page: "/transfers",
+  filter: "to",
+};
+const TRANSFER_FEES: AccountGroup = {
+  section: "transferFees",
+  label: "Transfer fees",
+  page: "/transfers",
+  filter: "from",
+};
+const TRADING_FEES: AccountGroup = {
+  section: "tradingFees",
+  label: "Trading fees",
+  page: "/investments",
+  filter: "account",
+};
+const LOAN_PAYMENTS: AccountGroup = {
+  section: "loanPayments",
+  label: "Loan payments",
+  page: "/transfers",
+  filter: "account",
+};
+const STOCK_TRADES: AccountGroup = {
+  section: "stockTrades",
+  label: "Stock buys & sales",
+  page: "/investments",
+  filter: "account",
+};
+const ACCOUNT_SECTIONS: Record<ReportMode, { label: string; groups: AccountGroup[] }> = {
+  net: { label: "Loan interest & fees", groups: [INTEREST, TRANSFER_FEES, TRADING_FEES] },
+  cashflow: {
+    label: "Transfers & investments",
+    groups: [LOAN_PAYMENTS, STOCK_TRADES, TRANSFER_FEES],
+  },
+};
+
+function accountSection(
+  mode: ReportMode,
+  cells: readonly ReportCell[],
+  { accounts }: Records,
+): PivotRow {
+  const { label, groups } = ACCOUNT_SECTIONS[mode];
+  const rows = groups.flatMap(({ section, label, page, filter }) => {
+    const byAccount = groupBy(
+      cells.filter((cell) => cell.section === section),
+      ({ accountId }) => accountId ?? BLANK,
+    );
+    if (!byAccount.size) return [];
+    const drill = (keys: string[]): Drill => ({ page, filters: { [filter]: { keys } } });
+    const subs = [...byAccount]
+      .map(
+        ([id, list]): PivotRow => ({
+          id: `${section}:${id}`,
+          label: accounts.get(id)?.name ?? "Outside MoneyMap",
+          level: "sub",
+          cells: cellsOf(list),
+          rows: [],
+          drill: drill([id]),
+        }),
+      )
+      .sort((a, b) => a.label.localeCompare(b.label));
+    return [makeRow(section, label, "category", subs, drill([...byAccount.keys()]))];
+  });
+  return makeRow("accounts", label, "section", rows);
+}
+
+// Everything there is.
+export const sectionsOf = (
+  mode: ReportMode,
+  cells: readonly ReportCell[],
+  records: Records,
+): PivotRow[] => [
+  flowSection("income", cells, records),
+  flowSection("expense", cells, records),
+  accountSection(mode, cells, records),
+];
+
+const isBlank = (row: PivotRow) => row.id.endsWith(":blank");
+
+interface Shown {
+  months: Months;
+  // Categories left out.
+  hiddenIds: ReadonlySet<string>;
+}
+
+export function makePivot(
+  sections: readonly PivotRow[],
+  { months, hiddenIds }: Shown,
+  netLabel: string,
+): Pivot {
+  const isIn = new Set(months);
+  function within(row: PivotRow): PivotRow {
+    const rows = row.rows.map(within).filter(({ cells }) => cells.size);
+    const [only] = rows;
+    // A single row for what has no subcategory would only repeat the category.
+    const isLone = rows.length === 1 && only !== undefined && isBlank(only);
+    return {
+      ...row,
+      rows: isLone ? [] : rows,
+      cells: new Map([...row.cells].filter(([month]) => isIn.has(month))),
+    };
+  }
+  const shown = sections.flatMap((section): PivotRow[] => {
+    const rows = section.rows
+      .filter(({ id }) => !hiddenIds.has(id))
+      .map(within)
+      .filter(({ cells }) => cells.size);
+    if (!rows.length) return [];
+    return [makeRow(section.id, section.label, "section", rows, sectionDrill(section, rows))];
+  });
+  const signed = shown.map(({ id, cells }) =>
+    id === "income" ? cells : new Map([...cells].map(([month, amount]) => [month, -amount])),
+  );
+  return {
+    sections: shown,
+    net: { ...makeRow("net", netLabel, "section", []), cells: sumOf(signed) },
+  };
+}
+
+// Only the categories shown, unless that's all of them.
+function sectionDrill({ rows: all, drill }: PivotRow, rows: readonly PivotRow[]): Drill | null {
+  if (!drill || rows.length === all.length) return drill;
+  const keys = rows.flatMap((row) => row.drill?.filters.category?.keys ?? []);
+  return { ...drill, filters: { ...drill.filters, category: { keys } } };
+}
+
+export interface PivotColumn {
+  id: string;
+  label: string;
+  months: Months;
+  kind: "month" | "firstMonth" | "total" | "latestTotal" | "grandTotal";
+}
+export interface PivotYear {
+  year: string;
+  isOpen: boolean;
+  columns: PivotColumn[];
+}
+
+// Each open year has a column for every month, then its total. A single month is its own total, so
+// it's one column, without years.
+export function columnsOf(
+  months: Months,
+  isYearOpen: (year: string, isLatest: boolean) => boolean,
+): { years: PivotYear[]; columns: PivotColumn[] } {
+  const [only] = months;
+  if (only && months.length === 1) {
+    return {
+      years: [],
+      columns: [{ id: only, label: monthYearText(only), months, kind: "total" }],
+    };
+  }
+  const byYear = [...groupBy(months, (month) => month.slice(0, 4))];
+  const years = byYear.map(([year, own], i): PivotYear => {
+    const isLatest = i === byYear.length - 1;
+    const isOpen = isYearOpen(year, isLatest);
+    const ofMonths = own.map(
+      (month, at): PivotColumn => ({
+        id: month,
+        label: monthText(month),
+        months: [month],
+        kind: at ? "month" : "firstMonth",
+      }),
+    );
+    const total: PivotColumn = {
+      id: year,
+      label: "Total",
+      months: own,
+      kind: isLatest ? "latestTotal" : "total",
+    };
+    return { year, isOpen, columns: isOpen ? [...ofMonths, total] : [total] };
+  });
+  const grand: PivotColumn = { id: "all", label: "Grand total", months, kind: "grandTotal" };
+  return {
+    years,
+    columns: [...years.flatMap(({ columns }) => columns), ...(years.length > 1 ? [grand] : [])],
+  };
+}
+
+// Null if there's nothing in those months.
+export function amountIn({ cells }: PivotRow, { months }: PivotColumn): number | null {
+  const own = months.flatMap((month) => cells.get(month) ?? []);
+  return own.length ? own.reduce((sum, amount) => sum + amount, 0) : null;
+}
+
+export function filtersBehind({ drill, cells }: PivotRow, { months }: PivotColumn): Filters {
+  if (!drill) return {};
+  // The other pages can't filter by what a row cost, so there it's only the months with a cost.
+  const own = drill.page === "/transactions" ? months : months.filter((month) => cells.has(month));
+  return { date: { months: chooseMonths(own) }, ...drill.filters };
+}

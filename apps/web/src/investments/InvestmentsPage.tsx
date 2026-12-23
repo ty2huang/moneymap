@@ -1,38 +1,39 @@
 import { useState, useSyncExternalStore } from "react";
 import { useHousehold } from "../app/household";
 import { sumText } from "../lib/money";
-import { priceText, sharesText } from "../lib/shares";
-import { AddAccountFirst } from "../sheet/AddAccountFirst";
+import { E8, priceText, sharesText } from "../lib/shares";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import { Amount, SIDES } from "./columns";
-import { cashChange, isSplit, type TradeRow } from "./rows";
+import type { Filters } from "../sheet/types";
+import { Amount } from "./columns";
+import { cashChange, isSameStock, isSplit, type TradeRow } from "./rows";
 import { tradeSource } from "./source";
 import { TradeForm } from "./TradeForm";
 
-function quantityText({ shares, price, currency, side, ...row }: TradeRow, account: string) {
-  const parts = [SIDES[side], shares === null ? "" : sharesText(shares)];
+function quantityText({ shares, price, currency }: TradeRow, account: string) {
+  const parts = [
+    shares === null ? "No shares" : `${sharesText(shares)} share${shares === E8 ? "" : "s"}`,
+  ];
   if (price) parts.push(`at ${priceText(price, currency)}`);
   else if (isSplit({ price })) parts.push("from a split");
-  return [parts.filter(Boolean).join(" "), account, row.description].filter(Boolean).join(" · ");
+  return `${parts.join(" ")} · ${account}`;
 }
 
-interface Props {
-  accountId: string | undefined;
-  symbol: string | undefined;
+// What these trades leave of their stock, if it's only one.
+function sharesLeft([first, ...others]: TradeRow[]): [label: string, value: string][] {
+  if (!first?.symbol || others.some((row) => !isSameStock(row, first))) return [];
+  const left = [first, ...others].reduce(
+    (sum, { side, shares }) => sum + (side === "buy" ? 1 : -1) * (shares ?? 0),
+    0,
+  );
+  return [[`${first.symbol} shares`, sharesText(left)]];
 }
 
-export function InvestmentsPage({ accountId, symbol }: Props) {
+export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
   const household = useHousehold();
   const [source] = useState(() => tradeSource(household));
-  const [model] = useState(() => {
-    if (!accountId && !symbol) return new SheetModel(source);
-    return new SheetModel(source, {
-      ...(accountId && { account: { keys: [accountId] } }),
-      ...(symbol && { symbol: { keys: [symbol] } }),
-    });
-  });
+  const [model] = useState(() => new SheetModel(source, filters));
   const { context } = useSyncExternalStore(source.subscribe, source.read);
   const { home, accountName } = context;
 
@@ -40,7 +41,7 @@ export function InvestmentsPage({ accountId, symbol }: Props) {
     <SheetPage
       model={model}
       title="Investments"
-      subtitle="Every share you’ve bought and sold."
+      subtitle="Stocks and funds your household has bought and sold."
       home={home}
       totals={(shown) => {
         const sum = (cents: (row: TradeRow) => number) =>
@@ -51,15 +52,15 @@ export function InvestmentsPage({ accountId, symbol }: Props) {
         const traded = (side: TradeRow["side"]) => (row: TradeRow) =>
           row.side === side ? Math.abs(cashChange(row) ?? 0) : 0;
         return [
+          ...sharesLeft(shown),
           ["Bought", sum(traded("buy"))],
           ["Sold", sum(traded("sell"))],
-          ["Fees", sum((row) => row.fee)],
         ];
       }}
       rowMenu={() => []}
       itemOf={(row) => ({
         icon: "trending",
-        title: row.symbol || "No symbol",
+        title: `${row.side === "buy" ? "Bought" : "Sold"} ${row.symbol || "…"}`,
         detail: quantityText(row, accountName(row.accountId)),
         amount: cashChange(row) === null ? <Need text="Not complete" /> : <Amount row={row} />,
         extra: null,
@@ -79,11 +80,11 @@ export function InvestmentsPage({ accountId, symbol }: Props) {
           }}
         />
       )}
-      notReady={
-        <AddAccountFirst>
-          Trades belong to an investment account, such as a TFSA, an RRSP or a non-registered one.
-        </AddAccountFirst>
-      }
+      needs={{
+        accounts: 1,
+        title: "Add an investment account first",
+        text: "Trades are recorded in an investment account, such as a TFSA, an RRSP or a non-registered account.",
+      }}
     />
   );
 }

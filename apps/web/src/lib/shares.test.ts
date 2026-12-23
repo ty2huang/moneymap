@@ -31,5 +31,6 @@ test("multiplies without losing cents", () => {
   expect(worth(-3 * E8, 33_500_000)).toBe(-101);
   expect(worth(90_000_000 * E8, 101_000_000)).toBe(9_090_000_000);
   expect(priceFor(1000, 3 * E8)).toBe(333_333_333);
-  expect(roundedPrice(31_89544554)).toBe(31_89540000);
+  expect(roundedPrice(31_89544554)).toBe(31_90000000);
+  expect(roundedPrice(1254554)).toBe(1250000);
 });

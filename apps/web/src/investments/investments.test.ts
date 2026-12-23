@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { noRecords, type Records, type Trade } from "../data/model";
 import { account, byId } from "../data/testRecords";
 import { E8 } from "../lib/shares";
-import { cashChange, type TradePatch } from "./rows";
+import { cashChange, readStock, type TradePatch } from "./rows";
 import { planEdit } from "./rules";
 
 const trade: Trade = {
@@ -49,4 +49,12 @@ test("the fee adds to what a purchase costs, and comes off a sale", () => {
   expect(cashChange({ ...trade, price: null })).toBeNull();
   // Shares from a split.
   expect(cashChange({ ...trade, price: 0, fee: 0 })).toBe(-0);
+});
+
+test.each([
+  ["tsx:xeqt", { symbol: "XEQT", exchange: "TSX" }],
+  ["XEQT.TO", { symbol: "XEQT", exchange: "TSX" }],
+  [" brk.b ", { symbol: "BRK.B" }],
+])("reads the stock in %j", (text, stock) => {
+  expect(readStock(text)).toEqual(stock);
 });

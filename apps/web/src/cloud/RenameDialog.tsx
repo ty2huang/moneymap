@@ -5,13 +5,13 @@ import { MAX_NAME } from "./api";
 interface Props {
   title: string;
   label: string;
+  hint?: string;
   name: string;
   onSave: (name: string) => void;
   onClose: () => void;
-  returnFocus: () => HTMLElement | null;
 }
 
-export function RenameDialog({ title, label, name, onSave, onClose, returnFocus }: Props) {
+export function RenameDialog({ title, label, hint, name, onSave, onClose }: Props) {
   const [typed, setTyped] = useState(name);
   const [isMissing, setIsMissing] = useState(false);
   return (
@@ -29,9 +29,12 @@ export function RenameDialog({ title, label, name, onSave, onClose, returnFocus 
         if (next !== name) onSave(next);
       }}
       onClose={onClose}
-      returnFocus={returnFocus}
     >
-      <Field label={label} error={isMissing ? "Give it a name." : undefined}>
+      <Field
+        label={label}
+        {...(hint && { hint })}
+        error={isMissing ? "Give it a name." : undefined}
+      >
         {(field) => (
           <input
             {...field}

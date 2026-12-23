@@ -1,26 +1,32 @@
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useHousehold } from "../app/household";
 import type { Plan, RoomEntry } from "../data/model";
-import { FHSA_LIFETIME, FHSA_YEARLY, PLAN_KEYS, PLANS } from "../data/plans";
-import { dateOn, dateParts, todayISO } from "../lib/dates";
-import { centsText, parseMoney } from "../lib/money";
+import { cad, FHSA_LIFETIME, PLAN_KEYS, PLANS, roomDay } from "../data/plans";
+import type { Room } from "../data/reports";
+import { fmtDate, todayISO } from "../lib/dates";
+import { parseMoney } from "../lib/money";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { focusOnMount } from "../ui/focus";
 
 interface Props {
   // Null to let the person choose.
   whose: { plan: Plan; userId: string } | null;
+  room: Room | undefined;
   onSave: (entry: Omit<RoomEntry, "id">) => void;
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
+  // What was entered before.
+  children?: ReactNode;
 }
 
-export function RoomForm({ whose, onSave, ...dialog }: Props) {
+export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
   const { people, me } = useHousehold();
   const today = todayISO();
   const [fields, setFields] = useState({
     plan: whose?.plan ?? ("tfsa" as Plan),
     userId: whose?.userId ?? me.userId,
-    asOf: dateOn(dateParts(today)[0], 1, 1),
+    asOf: roomDay(whose?.plan ?? "tfsa", today),
     amount: "",
     lifetimeLeft: "",
   });
@@ -31,11 +37,11 @@ export function RoomForm({ whose, onSave, ...dialog }: Props) {
   const lifetimeLeft = plan === "fhsa" ? parseMoney(fields.lifetimeLeft)?.cents : null;
 
   const errors = {
-    asOf: !asOf || asOf > today ? "Choose today or an earlier day." : undefined,
-    amount: amount === undefined ? "Enter the room, or 0 if there’s none." : undefined,
+    asOf: !asOf || asOf > today ? "Pick a date that isn’t in the future." : undefined,
+    amount: amount === undefined ? "Enter the room left, such as 7000." : undefined,
     lifetimeLeft:
       lifetimeLeft === undefined || (lifetimeLeft ?? 0) < 0 || (lifetimeLeft ?? 0) > FHSA_LIFETIME
-        ? "Enter an amount from $0 to $40,000."
+        ? "Enter what’s left of the $40,000."
         : undefined,
   };
   const error = (key: keyof typeof errors) => (isChecked ? errors[key] : undefined);
@@ -49,20 +55,16 @@ export function RoomForm({ whose, onSave, ...dialog }: Props) {
     onSave({ plan, userId, asOf, amount, lifetimeLeft });
   }
 
-  const amountField = (
-    label: string,
-    key: "amount" | "lifetimeLeft",
-    placeholder: number,
-    hint?: string,
-  ) => (
-    <Field label={label} prefix="$" error={error(key)} {...(hint && { hint })}>
+  const amountField = (label: string, key: "amount" | "lifetimeLeft", placeholder: string) => (
+    <Field label={label} prefix="CAD" error={error(key)}>
       {(field) => (
         <input
           {...field}
+          {...(key === "amount" && { ref: focusOnMount })}
           className="input"
           inputMode="decimal"
           autoComplete="off"
-          placeholder={centsText(placeholder)}
+          placeholder={placeholder}
           value={fields[key]}
           onChange={(e) => change({ [key]: e.target.value })}
         />
@@ -70,81 +72,87 @@ export function RoomForm({ whose, onSave, ...dialog }: Props) {
     </Field>
   );
 
+  const name = people.find((p) => p.userId === userId)?.name ?? "Former member";
+  const now = whose ? room?.now : null;
   return (
     <Dialog
-      title={whose ? `Enter ${PLANS[plan].label} room` : "Enter contribution room"}
-      size="sm"
-      submitLabel="Save"
+      title={whose ? `${name}’s ${PLANS[plan].label} room` : "Set contribution room"}
+      submitLabel="Save room"
       onSubmit={submit}
       {...dialog}
     >
-      <div className="form-stack">
+      {now && (
+        <div className="current-box">
+          <div>
+            <span className="muted">{now.left < 0 ? "Over today" : "Left today"}</span>
+            <strong>{cad(Math.abs(now.left))}</strong>
+          </div>
+          <span className="muted">
+            From {cad(now.start)} on {fmtDate(now.from)}
+            {now.lifetimeLeft !== null && (
+              <>
+                <br />
+                {cad(now.lifetimeLeft)} lifetime left
+              </>
+            )}
+          </span>
+        </div>
+      )}
+      <div className="form-grid">
         {!whose && (
-          <Field label="Plan">
-            {(field) => (
-              <select
-                {...field}
-                className="select"
-                value={plan}
-                onChange={(e) => change({ plan: e.target.value as Plan })}
-              >
-                {PLAN_KEYS.map((key) => (
-                  <option key={key} value={key}>
-                    {PLANS[key].label}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <>
+            <Field label="Plan">
+              {(field) => (
+                <select
+                  {...field}
+                  className="select"
+                  value={plan}
+                  onChange={(e) => {
+                    const next = e.target.value as Plan;
+                    change({ plan: next, asOf: roomDay(next, today) });
+                  }}
+                >
+                  {PLAN_KEYS.map((key) => (
+                    <option key={key} value={key}>
+                      {PLANS[key].label}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+            <Field label="Person">
+              {(field) => (
+                <select
+                  {...field}
+                  className="select"
+                  value={userId}
+                  onChange={(e) => change({ userId: e.target.value })}
+                >
+                  {people.map((p) => (
+                    <option key={p.userId} value={p.userId}>
+                      {p.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </Field>
+          </>
         )}
-        {!whose && people.length > 1 && (
-          <Field label="Whose">
-            {(field) => (
-              <select
-                {...field}
-                className="select"
-                value={userId}
-                onChange={(e) => change({ userId: e.target.value })}
-              >
-                {people.map((p) => (
-                  <option key={p.userId} value={p.userId}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
-        )}
-        <Field
-          label="At the start of"
-          error={error("asOf")}
-          hint="Contributions from this day on are taken off."
-        >
+        {amountField("Room left", "amount", "0")}
+        {plan === "fhsa" && amountField("Lifetime room left", "lifetimeLeft", "40000")}
+        <Field label="As of" error={error("asOf")}>
           {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
+            <DateInput
+              field={field}
               max={today}
               value={asOf}
-              onChange={(e) => change({ asOf: e.target.value })}
+              onChange={(asOf) => change({ asOf })}
             />
           )}
         </Field>
-        {amountField(
-          "Room that day",
-          "amount",
-          plan === "fhsa" ? FHSA_YEARLY : 0,
-          PLANS[plan].source,
-        )}
-        {plan === "fhsa" &&
-          amountField(
-            "Lifetime room left that day",
-            "lifetimeLeft",
-            FHSA_LIFETIME,
-            "$40,000 minus everything contributed before then.",
-          )}
       </div>
+      <p className="field-hint room-hint">{PLANS[plan].source}</p>
+      {children}
     </Dialog>
   );
 }

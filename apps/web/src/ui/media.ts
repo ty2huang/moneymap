@@ -1,5 +1,7 @@
 import { useState, useSyncExternalStore } from "react";
 
+// Where .hide-sm and .show-sm change over.
+export const NARROW = "(max-width: 720px)";
 export const PHONE = "(max-width: 560px)";
 export const hasMouse = () => window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 

@@ -48,10 +48,14 @@ function renderPage(role: Role, status: MessageInitShape<typeof ServerStatusSche
 }
 
 test("owners can change the schedule", async () => {
-  const ask = renderPage("owner", { backupFolder: "/usb" });
-  expect(await screen.findByText("/usb")).toBeDefined();
-  const day = screen.getByLabelText("Day");
-  fireEvent.change(day, { target: { value: "5" } });
+  const ask = renderPage("owner", { backupFolder: "/mnt/usb" });
+  expect(await screen.findByText("Every day at 3:00am")).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Change the backup schedule" }));
+  const choose = (label: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(label), { target: { value } });
+  choose("How often", "week");
+  choose("Day", "5");
+  fireEvent.click(screen.getByRole("button", { name: "Save" }));
   await waitFor(() =>
     expect(ask).toHaveBeenLastCalledWith({
       case: "setBackupSchedule",
@@ -60,13 +64,14 @@ test("owners can change the schedule", async () => {
       }),
     }),
   );
-  await waitFor(() => expect(day).toHaveProperty("value", "5"));
+  expect(await screen.findByText("Every Friday at 3:00am")).toBeDefined();
 });
 
 test("others can only see it", async () => {
   renderPage("editor", { backupFailing: true });
-  expect(await screen.findByLabelText("Time")).toHaveProperty("disabled", true);
-  expect(screen.getByRole("alert")).toBeDefined();
+  expect(await screen.findByText("Every day at 3:00am")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Change the backup schedule" })).toBeNull();
+  expect(screen.getByRole("alert").textContent).toContain("The latest try failed");
   expect(screen.queryByRole("img", { name: "Backups aren’t working" })).toBeNull();
 });
 

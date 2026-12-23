@@ -4,6 +4,7 @@ import {
   type CalendarState,
   type CalendarStep,
   type Cell,
+  hasPage,
   pickDate,
   turnPage,
   VIEWS,
@@ -17,8 +18,30 @@ interface Props {
   onStep: (step: CalendarStep) => void;
 }
 
-export function Calendar({ value, state, onStep }: Props) {
-  const { at, hasMoved } = state;
+// For a cell of a sheet, which keeps the focus.
+export const CellCalendar = (props: Props) =>
+  createPortal(
+    <div className="menu date-pop cell-date-pop" role="dialog" aria-label="Choose a date">
+      <Calendar {...props} />
+    </div>,
+    document.body,
+  );
+
+// Not right away, because a dialog around it takes focus back until the calendar's popover is set up. Leaves the buttons at
+// the top alone, so that they can be pressed again.
+const focusCell = (cell: HTMLElement | null) => {
+  if (!cell || document.activeElement?.closest(".cal-head")) return;
+  queueMicrotask(() => cell.focus({ preventScroll: true }));
+};
+
+interface CalendarProps extends Props {
+  hasFocus?: boolean;
+  canClear?: boolean;
+}
+
+export function Calendar({ value, state, onStep, hasFocus, canClear }: CalendarProps) {
+  const { at, hasMoved, max } = state;
+  const stop = hasFocus ? 0 : -1;
   const view = VIEWS[state.view];
   const today = todayISO();
   const has = (cell: Cell, date: string) => date !== "" && date >= cell.from && date <= cell.to;
@@ -26,7 +49,8 @@ export function Calendar({ value, state, onStep }: Props) {
     <button
       type="button"
       className="icon-btn"
-      tabIndex={-1}
+      tabIndex={stop}
+      disabled={!hasPage(state, n)}
       aria-label={`${label} ${view.unit}`}
       onClick={() => onStep({ state: turnPage(state, n) })}
     >
@@ -34,13 +58,13 @@ export function Calendar({ value, state, onStep }: Props) {
     </button>
   );
 
-  return createPortal(
-    <div className="menu date-pop" role="dialog" aria-label="Choose a date">
+  return (
+    <>
       <div className="cal-head">
         <button
           type="button"
           className="cal-title"
-          tabIndex={-1}
+          tabIndex={stop}
           aria-live="polite"
           disabled={!view.up}
           title={view.up && `Choose a ${view.unit}`}
@@ -62,17 +86,19 @@ export function Calendar({ value, state, onStep }: Props) {
         {view.cells(at).map((cell) => (
           <button
             key={cell.from}
+            ref={hasFocus && cell.date === at ? focusCell : undefined}
             type="button"
             className={[
               "cal-cell",
               cell.isOut && "is-out",
               has(cell, today) && "is-now",
               has(cell, value) && "is-on",
-              hasMoved && cell.date === at && "is-at",
+              !hasFocus && hasMoved && cell.date === at && "is-at",
             ]
               .filter(Boolean)
               .join(" ")}
-            tabIndex={-1}
+            tabIndex={hasFocus && cell.date === at ? 0 : -1}
+            disabled={max !== "" && cell.from > max}
             aria-label={cell.name}
             aria-pressed={has(cell, value)}
             aria-current={has(cell, today) ? "date" : undefined}
@@ -83,16 +109,27 @@ export function Calendar({ value, state, onStep }: Props) {
         ))}
       </div>
       <div className="cal-foot">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          tabIndex={-1}
-          onClick={() => onStep({ chosen: today })}
-        >
-          Today
-        </button>
+        {(!max || today <= max) && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            tabIndex={stop}
+            onClick={() => onStep({ chosen: today })}
+          >
+            Today
+          </button>
+        )}
+        {canClear && value && (
+          <button
+            type="button"
+            className="btn btn-ghost btn-sm"
+            tabIndex={stop}
+            onClick={() => onStep({ chosen: "" })}
+          >
+            Clear
+          </button>
+        )}
       </div>
-    </div>,
-    document.body,
+    </>
   );
 }

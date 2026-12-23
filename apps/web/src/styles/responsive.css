@@ -1,4 +1,13 @@
 /* Imported last, so these override the other files. */
+@media (max-width: 1180px) {
+  .stats:not(.stats-sum) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .nw-stats .stat:first-child {
+    grid-column: 1 / -1;
+  }
+}
+
 @media (max-width: 960px) {
   .shell {
     grid-template-columns: minmax(0, 1fr);
@@ -60,23 +69,114 @@
 
 @media (max-width: 720px) {
   .page-header {
-    align-items: center;
-    gap: 4px 12px;
     margin-bottom: 20px;
   }
-  .page-header :is(.page-heading, .page-actions) {
+  .page-header:not(.stack-actions) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 4px 12px;
+  }
+  .page-header:not(.stack-actions) :is(.page-heading, .page-actions) {
     display: contents;
   }
-  .page-header h1 {
-    flex: 1 0 auto;
+  .page-header:not(.stack-actions) h1 {
+    grid-area: 1 / 1;
   }
-  .page-header .page-heading p {
-    order: 1;
-    flex-basis: 100%;
+  .page-header:not(.stack-actions) .page-actions > * {
+    grid-area: 1 / 2;
+  }
+  .page-header:not(.stack-actions) .page-heading p {
+    grid-column: 1 / -1;
     margin: 0;
+  }
+  .stack-actions .page-actions {
+    width: 100%;
+  }
+  .stack-actions .page-actions .btn {
+    flex: 1;
   }
   .page-heading h1 {
     font-size: 21px;
+  }
+
+  .stats {
+    gap: 10px;
+    margin-bottom: 20px;
+  }
+  .stat {
+    padding: 12px 14px;
+  }
+  .stat-value {
+    font-size: 18px;
+  }
+  /* Three totals become one card that reads like a sum: label left, amount right. */
+  .stats-sum {
+    display: block;
+    background: var(--surface);
+    overflow: hidden;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-sm);
+  }
+  .stats-sum .stat {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 16px;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .stats-sum .stat-value {
+    margin: 0;
+    font-size: 15px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+  .stats-sum .stat-sub {
+    display: none;
+  }
+  .stats-sum .stat:last-child {
+    border-top: 1px solid var(--border);
+    background: var(--surface-2);
+  }
+  .stats-sum .stat:last-child .stat-label {
+    color: var(--text);
+    font-weight: 600;
+  }
+  .stats-sum .stat:last-child .stat-value {
+    font-size: 17px;
+    font-weight: 650;
+  }
+
+  .nw-card .card-body {
+    padding: 12px 12px 14px;
+  }
+
+  .form-grid,
+  .onboard-grid,
+  .invite-share,
+  .bd-legend {
+    grid-template-columns: 1fr;
+  }
+
+  .timeline {
+    display: block;
+    padding: 8px 0 12px;
+  }
+  .time-info {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 0 12px 8px;
+    border-right: 0;
+  }
+  .time-range {
+    margin: 0;
   }
 
   .search {
@@ -106,5 +206,18 @@
   }
   .link-amount {
     margin-left: 28px;
+  }
+}
+
+@media (max-width: 560px) {
+  .request-row {
+    flex-wrap: wrap;
+  }
+  .request-actions {
+    width: 100%;
+    padding-left: 48px;
+  }
+  .request-actions .select {
+    flex: 1;
   }
 }

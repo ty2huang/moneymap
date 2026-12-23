@@ -1,14 +1,15 @@
 import { useState } from "react";
 import { useHousehold, useHouseholdState } from "../app/household";
-import { groupOf } from "../data/accounts";
-import { ASSET_TYPES } from "../data/assets";
-import type { Asset, AssetType } from "../data/model";
-import { todayISO } from "../lib/dates";
-import { type Currency, centsText, currencySymbol, parseMoney } from "../lib/money";
-import { AccountOptions } from "../ui/AccountOptions";
+import { ASSET_TYPES, worthOf } from "../data/assets";
+import type { Asset, AssetType, ValuationMethod } from "../data/model";
+import { fmtDate, todayISO } from "../lib/dates";
+import { type Currency, centsText, money, parseMoney } from "../lib/money";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
-import type { NewValue } from "./ValueDialog";
+import { Icon } from "../ui/Icon";
+import { LoanSelect } from "./loan";
+import { MethodSelect, type NewValue } from "./ValueDialog";
 
 export type AssetValues = Omit<Asset, "id" | "soldOn" | "soldPrice">;
 
@@ -21,7 +22,9 @@ interface Props {
   returnFocus?: () => HTMLElement | null;
 }
 
-type Problems = Partial<Record<"name" | "purchasedOn" | "purchasePrice" | "value", string>>;
+type Problems = Partial<
+  Record<"name" | "purchasedOn" | "purchasePrice" | "value" | "valuedOn", string>
+>;
 
 const optionalCents = (text: string) =>
   text.trim() ? (parseMoney(text)?.cents ?? Number.NaN) : null;
@@ -29,7 +32,8 @@ const isWrong = (cents: number | null) => cents !== null && !(cents >= 0);
 
 export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   const { people } = useHousehold();
-  const accounts = useHouseholdState((s) => s.records.account);
+  const records = useHouseholdState((s) => s.records);
+  const worth = asset && worthOf(asset, records);
   const today = todayISO();
   const [fields, setFields] = useState({
     name: asset?.name ?? "",
@@ -40,23 +44,27 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
     loanId: asset?.loanId ?? "",
     notes: asset?.notes ?? "",
     value: "",
+    valuedOn: today,
+    method: "estimate" as ValuationMethod,
   });
   const [problems, setProblems] = useState<Problems>({});
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
-  const loans = [...accounts.values()].filter((a) => groupOf(a) === "loan");
   const isFormerOwner = fields.ownerId && !people.some((p) => p.userId === fields.ownerId);
 
   function submit() {
     const found: Problems = {};
     const name = fields.name.trim();
     const purchasePrice = optionalCents(fields.purchasePrice);
-    const value = optionalCents(fields.value);
+    const value = asset ? null : (parseMoney(fields.value)?.cents ?? Number.NaN);
     if (!name) found.name = "Give this asset a name.";
     if (fields.purchasedOn > today && fields.purchasedOn !== asset?.purchasedOn) {
       found.purchasedOn = "The date can’t be in the future.";
     }
     if (isWrong(purchasePrice)) found.purchasePrice = "Enter an amount, or leave it empty.";
-    if (isWrong(value)) found.value = "Enter an amount, or leave it empty.";
+    if (isWrong(value)) found.value = "Enter what it’s worth today.";
+    if (!asset && (!fields.valuedOn || fields.valuedOn > today)) {
+      found.valuedOn = "Pick a date that isn’t in the future.";
+    }
     setProblems(found);
     if (Object.keys(found).length) {
       focusFirstError();
@@ -72,25 +80,19 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
         loanId: fields.loanId || null,
         notes: fields.notes.trim(),
       },
-      value === null ? null : { date: today, value, method: "estimate" },
+      value === null ? null : { date: fields.valuedOn, value, method: fields.method },
     );
   }
 
-  const amountField = (label: string, key: "purchasePrice" | "value", hint?: string) => (
-    <Field
-      label={label}
-      prefix={currencySymbol(home)}
-      isOptional
-      error={problems[key]}
-      {...(hint && { hint })}
-    >
+  const amountField = (label: string, key: "purchasePrice" | "value", isOptional = false) => (
+    <Field label={label} prefix={home} isOptional={isOptional} error={problems[key]}>
       {(field) => (
         <input
           {...field}
           className="input"
           inputMode="decimal"
           autoComplete="off"
-          placeholder="0.00"
+          placeholder="0"
           value={fields[key]}
           onChange={(e) => change({ [key]: e.target.value })}
         />
@@ -101,6 +103,7 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   return (
     <Dialog
       title={asset ? "Edit asset" : "Add an asset"}
+      description={asset ? asset.name : "Something you own that holds value."}
       size="lg"
       submitLabel={asset ? "Save changes" : "Add asset"}
       onSubmit={submit}
@@ -113,7 +116,7 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
               {...field}
               ref={focusOnMount}
               className="input"
-              placeholder="e.g. Our house"
+              placeholder="e.g. 42 Maple Ave or 2022 Toyota RAV4"
               autoComplete="off"
               maxLength={200}
               value={fields.name}
@@ -155,36 +158,74 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
             </select>
           )}
         </Field>
+        {asset ? (
+          <div className="note-row span-2">
+            <Icon name="info" size={16} />
+            <span>
+              {worth ? (
+                <>
+                  Value is <strong>{money(worth.value, home, { whole: true })}</strong>
+                  {worth.date && ` as of ${fmtDate(worth.date)}`}.
+                </>
+              ) : (
+                "It has no value yet."
+              )}{" "}
+              Use <strong>Update value</strong> to record a new valuation and keep the history.
+            </span>
+          </div>
+        ) : (
+          <>
+            {amountField("Current value", "value")}
+            <Field label="Valued on" error={problems.valuedOn}>
+              {(field) => (
+                <DateInput
+                  field={field}
+                  max={today}
+                  value={fields.valuedOn}
+                  onChange={(valuedOn) => change({ valuedOn })}
+                />
+              )}
+            </Field>
+            <Field label="How you got this value" isWide>
+              {(field) => (
+                <MethodSelect
+                  field={field}
+                  method={fields.method}
+                  onChange={(method) => change({ method })}
+                />
+              )}
+            </Field>
+          </>
+        )}
+        {amountField("Purchase price", "purchasePrice", true)}
         <Field
-          label="Bought on"
+          label="Purchase date"
           isOptional
           error={problems.purchasedOn}
-          hint="Counts in your net worth from this day on."
+          hint="It counts in your net worth from this day on."
         >
           {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
+            <DateInput
+              field={field}
               max={today}
               value={fields.purchasedOn}
-              onChange={(e) => change({ purchasedOn: e.target.value })}
+              canClear
+              onChange={(purchasedOn) => change({ purchasedOn })}
             />
           )}
         </Field>
-        {amountField("Bought for", "purchasePrice")}
-        {!asset && amountField("Worth now", "value", "You can update this whenever it changes.")}
-        <Field label="Mortgage or loan on it" isOptional>
+        <Field
+          label="Linked loan"
+          isOptional
+          isWide
+          hint="Link the mortgage or loan that paid for this asset to see your equity. Loans are managed on the Accounts page."
+        >
           {(field) => (
-            <select
-              {...field}
-              className="select"
-              value={fields.loanId}
-              onChange={(e) => change({ loanId: e.target.value })}
-            >
-              <option value="">None</option>
-              <AccountOptions accounts={loans} keep={[fields.loanId]} />
-            </select>
+            <LoanSelect
+              field={field}
+              loanId={fields.loanId}
+              onChange={(loanId) => change({ loanId })}
+            />
           )}
         </Field>
         <Field label="Notes" isWide isOptional>
@@ -193,6 +234,7 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
               {...field}
               className="input"
               rows={2}
+              placeholder="Anything worth remembering"
               maxLength={5000}
               value={fields.notes}
               onChange={(e) => change({ notes: e.target.value })}

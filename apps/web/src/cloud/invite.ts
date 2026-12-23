@@ -16,3 +16,7 @@ export function openedInvite(): string | null {
   const typed = INVITE_PATH.exec(window.location.pathname)?.[1];
   return typed === undefined ? null : readCode(typed);
 }
+
+// Such as "ABCD-2345", which is easier to read out.
+export const spacedCode = (code: string) =>
+  `${code.slice(0, LENGTH / 2)}-${code.slice(LENGTH / 2)}`;

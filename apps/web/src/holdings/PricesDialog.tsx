@@ -5,6 +5,7 @@ import { priceEdit, pricesOf, type Share, shareKey } from "../data/prices";
 import { todayISO } from "../lib/dates";
 import { currencySymbol } from "../lib/money";
 import { e8Text, parseE8, priceText } from "../lib/shares";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 
 export interface PricedShare extends Share {
@@ -57,32 +58,21 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
   return (
     <Dialog
       title={only ? `Update the price of ${only.symbol}` : "Update prices"}
+      {...(!only && {
+        description: "Leave out any that haven’t changed. They keep their latest price.",
+      })}
       size="sm"
       submitLabel="Save"
       onSubmit={submit}
       {...dialog}
     >
       <div className="form-stack">
-        {!only && (
-          <p className="confirm-text">
-            Leave out any that haven’t changed. They keep their latest price.
-          </p>
-        )}
         <Field
           label="Price at the end of"
           error={isChecked ? dateError : undefined}
           hint="Used for your balances from this day on, until there’s a newer price."
         >
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
-              max={today}
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
-          )}
+          {(field) => <DateInput field={field} max={today} value={date} onChange={setDate} />}
         </Field>
         {shares.map((share) => (
           <Field

@@ -33,6 +33,14 @@ export interface HouseholdDetails extends GetHouseholdResponse {
   people: Member[];
 }
 
+const withPeople = (details: GetHouseholdResponse): HouseholdDetails => ({
+  ...details,
+  people: details.members.map(toMember),
+});
+
+export const ownersIn = ({ people }: HouseholdDetails) =>
+  people.filter(({ role, hasLeft }) => role === "owner" && !hasLeft).length;
+
 export const householdKey = (householdId: string) => ["household", householdId];
 
 export function useHouseholdDetails(householdId: string, { isWatched = false } = {}) {
@@ -41,8 +49,7 @@ export function useHouseholdDetails(householdId: string, { isWatched = false } =
     queryKey: householdKey(householdId),
     async queryFn({ signal }): Promise<HouseholdDetails> {
       try {
-        const details = await households.getHousehold({ householdId }, { signal });
-        return { ...details, people: details.members.map(toMember) };
+        return withPeople(await households.getHousehold({ householdId }, { signal }));
       } catch (error) {
         // Signed out or removed since the app opened, so it has to look again at who's here.
         if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) {
@@ -67,6 +74,8 @@ const PROBLEMS: Partial<Record<Code, string>> = {
 
 interface Change {
   save: () => Promise<unknown>;
+  // What it changes, to show that while it's being saved.
+  expect?: (now: HouseholdDetails) => GetHouseholdResponse;
   // Said once it's saved.
   done?: ReactNode;
   // Said instead of the usual reasons for these errors.
@@ -75,7 +84,13 @@ interface Change {
 
 export function useHouseholdChange(householdId: string) {
   const queries = useQueryClient();
+  const queryKey = householdKey(householdId);
   const { mutate, isPending } = useMutation({
+    async onMutate({ expect }: Change) {
+      if (!expect) return;
+      await queries.cancelQueries({ queryKey });
+      queries.setQueryData<HouseholdDetails>(queryKey, (now) => now && withPeople(expect(now)));
+    },
     mutationFn: ({ save }: Change) => save(),
     onSuccess: (_, { done }) => {
       if (done) toast(done);
@@ -89,7 +104,7 @@ export function useHouseholdChange(householdId: string) {
       ),
     onSettled: () =>
       Promise.all([
-        queries.invalidateQueries({ queryKey: householdKey(householdId) }),
+        queries.invalidateQueries({ queryKey }),
         queries.invalidateQueries({ queryKey: ["me"] }),
       ]),
   });

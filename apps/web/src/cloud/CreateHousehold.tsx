@@ -1,17 +1,14 @@
-import type { GetMeResponse } from "@moneymap/contract/cloud";
+import type { GetMeResponse, User } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
-import { Field } from "../ui/Dialog";
+import { Dialog, Field } from "../ui/Dialog";
 import { toast } from "../ui/toast";
 import { households, MAX_NAME } from "./api";
-import { PairingFields, PairingSteps, usePairing } from "./pairing";
+import { PairingFields, usePairing } from "./pairing";
 
-interface Props {
-  placeholder: string;
-  onCreated: (householdId: string) => void;
-}
+type OnCreated = (householdId: string) => void;
 
-export function CreateHousehold({ placeholder, onCreated }: Props) {
+function useNewHousehold(onCreated: OnCreated) {
   const queries = useQueryClient();
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("CAD");
@@ -49,14 +46,25 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
     },
   });
 
-  function submit(e: SubmitEvent) {
-    e.preventDefault();
-    setIsNameMissing(!name.trim());
-    if (pairing.isComplete() && name.trim()) make.mutate();
-  }
+  return {
+    pairing,
+    name,
+    setName,
+    currency,
+    setCurrency,
+    isNameMissing,
+    isBusy: make.isPending || make.isSuccess,
+    submit() {
+      setIsNameMissing(!name.trim());
+      if (pairing.isComplete() && name.trim()) make.mutate();
+    },
+  };
+}
 
+function Fields({ made, user }: { made: ReturnType<typeof useNewHousehold>; user: User }) {
+  const { pairing, name, setName, currency, setCurrency, isNameMissing } = made;
   return (
-    <form className="form-stack" noValidate onSubmit={submit}>
+    <>
       <Field
         label="Household name"
         error={isNameMissing ? "Give your household a name." : undefined}
@@ -66,7 +74,7 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
             {...field}
             className="input"
             maxLength={MAX_NAME}
-            placeholder={placeholder}
+            placeholder={`e.g. The ${user.name.trim().split(/\s+/).at(-1)} Household`}
             value={name}
             onChange={(e) => setName(e.target.value)}
           />
@@ -85,20 +93,52 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
           </select>
         )}
       </Field>
-      <div className="pairing-steps">
-        <strong>Where should the records be kept?</strong>
-        <p>
-          On a computer at home that stays on. <PairingSteps />
-        </p>
-      </div>
       <PairingFields pairing={pairing} />
-      <button
-        type="submit"
-        className="btn btn-primary btn-block"
-        disabled={make.isPending || make.isSuccess}
-      >
-        {make.isPending || make.isSuccess ? "Creating…" : "Create household"}
+    </>
+  );
+}
+
+interface Props {
+  user: User;
+  onCreated: OnCreated;
+}
+
+export function CreateHousehold({ user, onCreated }: Props) {
+  const made = useNewHousehold(onCreated);
+  const submit = (e: SubmitEvent) => {
+    e.preventDefault();
+    made.submit();
+  };
+  return (
+    <form className="form-stack" noValidate onSubmit={submit}>
+      <Fields made={made} user={user} />
+      <button type="submit" className="btn btn-primary btn-block" disabled={made.isBusy}>
+        {made.isBusy ? "Creating…" : "Create household"}
       </button>
     </form>
+  );
+}
+
+interface DialogProps extends Props {
+  onClose: () => void;
+  returnFocus: () => HTMLElement | null;
+}
+
+export function CreateHouseholdDialog({ user, onCreated, onClose, returnFocus }: DialogProps) {
+  const made = useNewHousehold(onCreated);
+  return (
+    <Dialog
+      title="Create a household"
+      size="sm"
+      submitLabel={made.isBusy ? "Creating…" : "Create household"}
+      isBusy={made.isBusy}
+      onSubmit={made.submit}
+      onClose={onClose}
+      returnFocus={returnFocus}
+    >
+      <div className="form-stack">
+        <Fields made={made} user={user} />
+      </div>
+    </Dialog>
   );
 }

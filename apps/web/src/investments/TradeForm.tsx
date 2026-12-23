@@ -4,8 +4,9 @@ import { centsText, currencySymbol, money, parseMoney } from "../lib/money";
 import { e8Text, parseE8 } from "../lib/shares";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
+import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
-import { EXCHANGES, type SheetContext, SIDES, sharesTraded, usualExchange } from "./columns";
+import { EXCHANGES, type SheetContext, SIDES, stocksIn, usualExchange } from "./columns";
 import { cashChange, type TradePatch, type TradeRow } from "./rows";
 import { MOST_SYMBOL } from "./rules";
 
@@ -41,6 +42,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
   const symbols = useId();
   const exchanges = useId();
+  const stocks = stocksIn(getRows());
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
 
   const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
@@ -149,10 +151,13 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                   maxLength={MOST_SYMBOL}
                   value={fields.symbol}
                   onChange={(e) => change({ symbol: e.target.value })}
-                  onBlur={() => change(usualExchange(getRows(), fields.symbol, fields.exchange))}
+                  onBlur={() => {
+                    if (!fields.exchange)
+                      change({ exchange: usualExchange(stocks, fields.symbol) });
+                  }}
                 />
                 <datalist id={symbols}>
-                  {[...new Set(sharesTraded(getRows()).map((x) => x.symbol))].map((x) => (
+                  {[...new Set(stocks.map((x) => x.symbol))].map((x) => (
                     <option key={x} value={x} />
                   ))}
                 </datalist>
@@ -182,7 +187,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
         </div>
         <div className="form-pair">
           {textField("Shares", "shares", "0")}
-          {textField("Price for one", "price", "0.00", {
+          {textField("Share price", "price", "0.00", {
             prefix: symbol,
             hint: "Use 0 for shares from a split.",
           })}
@@ -190,19 +195,15 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
         {textField("Fee", "fee", "0.00", { prefix: symbol, isOptional: true })}
         {total !== null && (
           <div className="form-total" role="status">
-            <span>{fields.side === "buy" ? "Total cost" : "You get"}</span>
-            <strong>{money(fields.side === "buy" ? -total : total, currency)}</strong>
+            <span>Total</span>
+            <strong className={total > 0 ? "is-in" : ""}>
+              {money(total, currency, { signed: true })}
+            </strong>
           </div>
         )}
         <Field label="Date" error={errorOf("date")}>
           {(field) => (
-            <input
-              {...field}
-              className="input"
-              type="date"
-              value={fields.date}
-              onChange={(e) => change({ date: e.target.value })}
-            />
+            <DateInput field={field} value={fields.date} onChange={(date) => change({ date })} />
           )}
         </Field>
         <Field label="Account" error={errorOf("account")}>

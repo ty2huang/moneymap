@@ -36,6 +36,8 @@ export function usePairing() {
     code,
     label,
     errors,
+    // Whether there's a computer to name.
+    isFound: code.length === CODE_LENGTH && !errors.code,
     explain,
     request: { pairingCode: code, serverLabel: label.trim() },
     typeLabel: setLabel,
@@ -52,8 +54,10 @@ export function usePairing() {
     // Shows what's missing.
     isComplete(): boolean {
       const found: Errors = {
-        ...(code.length !== CODE_LENGTH && { code: "Type the 6 letters and numbers it shows." }),
-        ...(!label.trim() && { label: "Give the computer a name." }),
+        ...(code.length !== CODE_LENGTH && {
+          code: "Enter the 6-character code MoneyMap Server shows.",
+        }),
+        ...(code.length === CODE_LENGTH && !label.trim() && { label: "Give the computer a name." }),
       };
       setErrors(found);
       return !Object.keys(found).length;
@@ -61,45 +65,51 @@ export function usePairing() {
   };
 }
 
-export const PairingSteps = () => (
+const HOW_TO_PAIR = (
   <>
     <a href="/download" target="_blank" rel="noopener">
       Install MoneyMap Server
     </a>{" "}
-    on it, then open{" "}
+    on the computer that will keep this household’s records, open{" "}
     <a href={SETUP_PAGE} target="_blank" rel="noopener">
       localhost:47821
     </a>{" "}
-    there to see its pairing code.
+    there, and enter the code it shows.
   </>
 );
 
 export const PairingFields = ({ pairing }: { pairing: ReturnType<typeof usePairing> }) => (
   <>
-    <Field label="Pairing code" error={pairing.errors.code}>
+    <Field label="Server pairing code" hint={HOW_TO_PAIR} error={pairing.errors.code}>
       {(field) => (
         <input
           {...field}
           className="input input-code"
           autoComplete="off"
           spellCheck={false}
-          placeholder="ABC234"
+          placeholder="XXXXXX"
           value={pairing.code}
           onChange={(e) => pairing.typeCode(e.target.value)}
         />
       )}
     </Field>
-    <Field label="Name for that computer" error={pairing.errors.label}>
-      {(field) => (
-        <input
-          {...field}
-          className="input"
-          maxLength={MAX_NAME}
-          placeholder="Office PC"
-          value={pairing.label}
-          onChange={(e) => pairing.typeLabel(e.target.value)}
-        />
-      )}
-    </Field>
+    {pairing.isFound && (
+      <Field
+        label="Computer name"
+        hint="Only used in MoneyMap. It doesn’t rename the computer itself."
+        error={pairing.errors.label}
+      >
+        {(field) => (
+          <input
+            {...field}
+            className="input"
+            autoComplete="off"
+            maxLength={MAX_NAME}
+            value={pairing.label}
+            onChange={(e) => pairing.typeLabel(e.target.value)}
+          />
+        )}
+      </Field>
+    )}
   </>
 );

@@ -1,19 +1,20 @@
+import { uuidv7 } from "../lib/uuid";
 import type { IconName } from "../ui/Icon";
-import type { Asset, AssetType, AssetValue, Records, ValuationMethod } from "./model";
+import type { Asset, AssetType, AssetValue, Edit, Records, ValuationMethod } from "./model";
 
 export const ASSET_TYPES: Record<AssetType, { label: string; icon: IconName }> = {
   realEstate: { label: "Real estate", icon: "home" },
   vehicle: { label: "Vehicle", icon: "car" },
-  valuables: { label: "Valuables", icon: "gem" },
+  valuables: { label: "Jewelry & valuables", icon: "gem" },
   business: { label: "Business", icon: "briefcase" },
   other: { label: "Other", icon: "package" },
 };
 
 export const METHODS: Record<ValuationMethod, string> = {
-  estimate: "My estimate",
+  estimate: "Estimate",
   appraisal: "Appraisal",
   propertyAssessment: "Property assessment",
-  marketComparison: "Similar ones for sale",
+  marketComparison: "Market comparison",
   purchasePrice: "Purchase price",
 };
 
@@ -22,6 +23,18 @@ export const valuesOf = (assetId: string, { assetValue }: Records): AssetValue[]
   [...assetValue.values()]
     .filter((v) => v.assetId === assetId)
     .sort((a, b) => (a.date < b.date ? 1 : -1));
+
+// One value a day, so a second one replaces the first.
+export function valueEdit(
+  assetId: string,
+  { date, value, method }: Pick<AssetValue, "date" | "value" | "method">,
+  records: Records,
+): Edit {
+  const saved = valuesOf(assetId, records).find((v) => v.date === date);
+  if (saved) return { op: "update", kind: "assetValue", id: saved.id, patch: { value, method } };
+  const id = uuidv7();
+  return { op: "create", kind: "assetValue", id, record: { id, assetId, date, value, method } };
+}
 
 export interface Worth {
   value: number;

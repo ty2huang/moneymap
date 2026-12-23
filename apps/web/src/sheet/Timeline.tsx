@@ -8,6 +8,7 @@ import {
   useState,
 } from "react";
 import { flushSync } from "react-dom";
+import { Icon } from "../ui/Icon";
 import {
   chooseMonths,
   endsNow,
@@ -23,12 +24,15 @@ import {
 export type TimeUnit = "years" | "months";
 const UNITS = { years: "Years", months: "Months" };
 
-interface Props {
+export interface TimelineProps {
   dates: readonly string[];
   chosen: Months | null;
   onChoose: (months: Months | null) => void;
   unit: TimeUnit;
   onUnit: (unit: TimeUnit) => void;
+  // The household's own choice, for a button that goes between it and all the months. Null if
+  // that's all of them.
+  preset?: Months | null;
 }
 
 function reveal(box: HTMLElement, tile: HTMLElement) {
@@ -44,7 +48,7 @@ function revealChosen(box: HTMLElement) {
   for (const tile of [chosen[0], chosen[chosen.length - 1]]) if (tile) reveal(box, tile);
 }
 
-export function Timeline({ dates, chosen, onChoose, unit, onUnit }: Props) {
+export function Timeline({ dates, chosen, onChoose, unit, onUnit, preset }: TimelineProps) {
   const id = useId();
   const months = useMemo(() => monthsOf(dates), [dates]);
   const [draft, setDraft] = useState<Months | null>(null);
@@ -70,6 +74,8 @@ export function Timeline({ dates, chosen, onChoose, unit, onUnit }: Props) {
   );
   const on = draft ?? (chosen ? months.filter((m) => includesMonth(chosen, m)) : months);
   const isOn = new Set(on);
+  const isAll = on.length === months.length;
+  const presetLabel = isAll ? "Back to the household’s dates" : "Show all months";
   const nameOf = ([month = ""]: Months) =>
     unit === "years" ? month.slice(0, 4) : monthYearText(month, "long");
 
@@ -199,6 +205,17 @@ export function Timeline({ dates, chosen, onChoose, unit, onUnit }: Props) {
       <div className="time-info">
         <div className="time-range">
           <strong>{rangeText(months, on, unit === "years")}</strong>
+          {preset !== undefined && (!isAll || preset) && (
+            <button
+              type="button"
+              className="icon-btn"
+              aria-label={presetLabel}
+              title={presetLabel}
+              onClick={() => onChoose(isAll ? preset : null)}
+            >
+              <Icon name={isAll ? "undo" : "x"} size={14} />
+            </button>
+          )}
         </div>
         <div className="segmented" role="radiogroup" aria-label="Choose by">
           {(Object.keys(UNITS) as TimeUnit[]).map((value) => (

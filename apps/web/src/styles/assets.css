@@ -1,0 +1,196 @@
+.asset-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 16px;
+}
+.asset-card {
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.asset-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+.asset-title {
+  flex: 1;
+  min-width: 0;
+}
+.asset-title h3 {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asset-title p {
+  margin: 2px 0 0;
+  font-size: 12.5px;
+  color: var(--text-3);
+}
+.asset-head .icon-btn {
+  margin: -4px -6px 0 0;
+}
+.asset-icon {
+  width: 40px;
+  height: 40px;
+  flex: none;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+}
+.tone-realEstate {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.tone-vehicle {
+  background: #eef2ff;
+  color: #4338ca;
+}
+.tone-valuables {
+  background: #fdf2f8;
+  color: #be185d;
+}
+.tone-business {
+  background: #fff7ed;
+  color: #c2410c;
+}
+.tone-other {
+  background: var(--surface-3);
+  color: var(--text-2);
+}
+.asset-value .label {
+  display: block;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.asset-value strong {
+  display: block;
+  font-size: 26px;
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  line-height: 1.2;
+  margin: 2px 0;
+}
+.asset-value .muted {
+  font-size: 12.5px;
+}
+.asset-meta {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin: 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.asset-meta dt {
+  font-size: 12px;
+  color: var(--text-3);
+}
+.asset-meta dd {
+  margin: 2px 0 0;
+  font-weight: 550;
+  font-variant-numeric: tabular-nums;
+}
+.asset-meta dd .muted {
+  font-weight: 400;
+}
+.equity {
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.equity-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.equity-row strong {
+  color: var(--text);
+  font-size: 14px;
+}
+.equity-foot {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-3);
+}
+.equity-foot span:first-child {
+  flex: none;
+  white-space: nowrap;
+}
+.equity-foot span:last-child {
+  min-width: 0;
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.asset-card.is-sold {
+  background: var(--surface-2);
+  box-shadow: none;
+}
+.asset-card.is-sold .asset-value strong {
+  color: var(--text-2);
+}
+.asset-card.is-sold .asset-icon {
+  filter: grayscale(1);
+  opacity: 0.7;
+}
+.asset-notes {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.add-card {
+  min-height: 240px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  border: 1.5px dashed var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: transparent;
+  color: var(--text-2);
+  font: inherit;
+  cursor: pointer;
+  transition:
+    border-color 0.12s,
+    background 0.12s,
+    color 0.12s;
+}
+.add-card strong {
+  color: var(--text);
+  font-size: 14.5px;
+}
+.add-card span {
+  font-size: 13px;
+  color: var(--text-3);
+  max-width: 220px;
+}
+.add-card .add-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  color: var(--accent);
+  margin-bottom: 4px;
+}
+.add-card:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
