@@ -71,7 +71,7 @@ func (e *edit) checkTrade(ctx context.Context, before, next *db.Trade, _ []strin
 	if before != nil {
 		was = &before.AccountID
 	}
-	account, problems, err := e.usableAccount(ctx, typeTrade, next.ID, next.AccountID, was, "account_id")
+	account, problems, err := e.usableAccount(ctx, typeTrade, next.ID, next.AccountID, "account_id", was)
 	if len(problems) > 0 || err != nil {
 		return problems, err
 	}

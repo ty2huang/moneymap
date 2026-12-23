@@ -2,7 +2,9 @@ import { expect, test } from "vitest";
 import { noRecords, type Records, type Trade } from "../data/model";
 import { account, byId } from "../data/testRecords";
 import { E8 } from "../lib/shares";
-import { cashChange, readStock, type TradePatch } from "./rows";
+import { pastedBlock, readBlock } from "../sheet/blocks";
+import { reportFilters, tradeColumns } from "./columns";
+import { cashChange, makeRowBuilder, readStock, type TradePatch } from "./rows";
 import { planEdit } from "./rules";
 
 const trade: Trade = {
@@ -51,6 +53,20 @@ test("the fee adds to what a purchase costs, and comes off a sale", () => {
   expect(cashChange({ ...trade, price: 0, fee: 0 })).toBe(-0);
 });
 
+test("a report’s amounts open only the trades that count in them", () => {
+  const [feePayer, tradedIn] = reportFilters((id) => id);
+  const [row] = makeRowBuilder()(records.trade, records.account);
+  if (!row) throw new Error("There's no row");
+  const foundBy = (patch: TradePatch) =>
+    [feePayer, tradedIn].map((x) => x?.filter?.keysOf?.({ ...row, ...patch }));
+  expect(foundBy({})).toEqual([["tfsa"], ["tfsa"]]);
+  expect(foundBy({ fee: 0 })).toEqual([[], ["tfsa"]]);
+  for (const patch of [{ symbol: "" }, { shares: null }, { price: null }]) {
+    expect(foundBy(patch)).toEqual([[], []]);
+  }
+  expect(foundBy({ price: 0, fee: 0 })).toEqual([[], []]);
+});
+
 test.each([
   ["tsx:xeqt", { symbol: "XEQT", exchange: "TSX" }],
   ["XEQT.TO", { symbol: "XEQT", exchange: "TSX" }],
@@ -59,4 +75,25 @@ test.each([
   ["CBOE.CA:ABC", { symbol: "ABC", exchange: "CBOE.CA" }],
 ])("reads the stock in %j", (text, stock) => {
   expect(readStock(text)).toEqual(stock);
+});
+
+test("pasting an empty amount keeps the price that came with it", () => {
+  const rows = makeRowBuilder()(records.trade, records.account);
+  const [row] = rows;
+  if (!row) throw new Error("There's no row");
+  const accounts = [...records.account.values()];
+  const columns = tradeColumns({
+    accounts,
+    accountName: (id) => id,
+    getRows: () => rows,
+    home: "CAD",
+    canEdit: true,
+  });
+  const cell = { r: 0, id: row.id, c: columns.findIndex((x) => x.key === "shares") };
+  const block = pastedBlock("20\t7.50\t\t", { cur: cell, end: cell, isWhole: false }, rows);
+  expect(readBlock(block, columns, row).changes[0]?.patch).toEqual({
+    shares: 20 * E8,
+    price: 7.5 * E8,
+    fee: 0,
+  });
 });

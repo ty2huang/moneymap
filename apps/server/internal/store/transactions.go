@@ -115,7 +115,7 @@ func (e *edit) checkTransaction(ctx context.Context, before, next *db.Transactio
 	if before != nil {
 		was = &before.AccountID
 	}
-	account, problems, err := e.usableAccount(ctx, typeTransaction, next.ID, next.AccountID, was, "account_id")
+	account, problems, err := e.usableAccount(ctx, typeTransaction, next.ID, next.AccountID, "account_id", was)
 	if len(problems) > 0 || err != nil {
 		return problems, err
 	}

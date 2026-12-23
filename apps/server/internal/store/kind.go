@@ -28,7 +28,8 @@ type kind[Row any, M proto.Message] struct {
 	// check can also fill in or correct fields of next. before is nil for a new record, and names are the fields that an
 	// update changes.
 	check func(ctx context.Context, before, next *Row, names []string) ([]*homev1.Error, error)
-	// noted adds what was done to the activity. The action is "added", "edited" or "deleted".
+	// noted adds what someone did to the activity, but not what followed from it, such as deleting the trades of a deleted
+	// account. The action is "added", "edited" or "deleted".
 	noted func(action string, row Row)
 }
 
@@ -79,27 +80,28 @@ func applyKind[Row any, M proto.Message](
 		if problems, err := k.check(ctx, &before, &next, change.GetFields().GetPaths()); len(problems) > 0 || err != nil {
 			return problems, err
 		}
+		*k.version(&next) = *k.version(&before)
+		if reflect.DeepEqual(before, next) {
+			return nil, nil
+		}
+		k.noted("edited", next)
 		return nil, updateKind(ctx, e, k, before, next)
 
 	case homev1.Operation_OPERATION_DELETE:
 		if problems := checkExpected(change, current, nil); len(problems) > 0 {
 			return problems, nil
 		}
+		k.noted("deleted", before)
 		return nil, removeKind(ctx, e, k, before)
 	}
 	return problem(homev1.Error_CODE_INVALID, "operation"), nil
 }
 
 func updateKind[Row any, M proto.Message](ctx context.Context, e *edit, k kind[Row, M], before, next Row) error {
-	*k.version(&next) = *k.version(&before)
-	if reflect.DeepEqual(before, next) {
-		return nil
-	}
 	*k.version(&next) = e.seq
 	if err := k.update(ctx, next); err != nil {
 		return err
 	}
-	k.noted("edited", next)
 	return rememberKind(e, k, "update", next, before, next)
 }
 
@@ -107,7 +109,6 @@ func removeKind[Row any, M proto.Message](ctx context.Context, e *edit, k kind[R
 	if err := k.remove(ctx, row); err != nil {
 		return err
 	}
-	k.noted("deleted", row)
 	return rememberKind(e, k, "delete", row, row, nil)
 }
 

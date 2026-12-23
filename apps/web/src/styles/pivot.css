@@ -450,7 +450,9 @@ button.pivot-fold {
     --first: 150px;
   }
   .holdings .hold-row :is(th, td),
-  .holdings .is-sub :is(th, td) {
+  .holdings .is-sub :is(th, td),
+  .holdings .is-section :is(th, td),
+  .holdings tfoot :is(th, td) {
     height: 48px;
   }
   .hold-stock {

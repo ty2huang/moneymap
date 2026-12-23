@@ -184,7 +184,8 @@ message Transfer {
 }
 
 // One at a price of 0 is a share split, or a stock dividend: a buy adds shares, and a sell removes them. Prices from before
-// it are then scaled to match, and the 0 never counts as the price of a share.
+// it are then scaled to match, and the 0 never counts as the price of a share. Of shares held
+// when the day began, it counts before the other trades and prices of that day.
 message Trade {
   string traded_on = 1;
   Side side = 2;
