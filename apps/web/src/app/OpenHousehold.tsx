@@ -1,14 +1,14 @@
 import {
-  createRootRouteWithContext,
+  createRootRoute,
   createRoute,
   createRouter,
   Navigate,
   RouterProvider,
 } from "@tanstack/react-router";
-import { type ReactNode, useMemo, useState } from "react";
+import { createContext, type ReactNode, use, useMemo, useState } from "react";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { CategoriesPage } from "../categories/CategoriesPage";
-import { type Access, HouseholdClient, type Refusal } from "../data/client";
+import { type GetAccess, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
 import { TransactionsPage } from "../transactions/TransactionsPage";
 import { Brand } from "./Brand";
@@ -17,12 +17,23 @@ import { Shell, type UserMenu } from "./Shell";
 
 const APP_VERSION = "0.1.0";
 
-interface RouterContext {
-  userMenu: UserMenu;
+// About the household itself, which only exists with a cloud.
+export interface HouseholdPage {
+  content: ReactNode;
+  // Things on it that wait for this person.
+  waiting: number;
 }
-const root = createRootRouteWithContext<RouterContext>()({
+
+// Not the router's own context, because pages only see changes to that after the next navigation.
+const FrameContext = createContext<{
+  userMenu: UserMenu;
+  householdPage?: HouseholdPage | undefined;
+}>({ userMenu: { label: "", entries: [] } });
+
+const root = createRootRoute({
   component: function Root() {
-    return <Shell userMenu={root.useRouteContext().userMenu} />;
+    const { userMenu, householdPage } = use(FrameContext);
+    return <Shell userMenu={userMenu} waitingInHousehold={householdPage?.waiting ?? null} />;
   },
   notFoundComponent: () => <Navigate to="/transactions" replace />,
 });
@@ -48,9 +59,15 @@ const categories = createRoute({
   path: "/categories",
   component: CategoriesPage,
 });
+const household = createRoute({
+  getParentRoute: () => root,
+  path: "/household",
+  component: function Household() {
+    return use(FrameContext).householdPage?.content ?? <Navigate to="/transactions" />;
+  },
+});
 const router = createRouter({
-  routeTree: root.addChildren([transactions, accounts, categories]),
-  context: { userMenu: { label: "", entries: [] } },
+  routeTree: root.addChildren([transactions, accounts, categories, household]),
 });
 
 declare module "@tanstack/react-router" {
@@ -59,21 +76,26 @@ declare module "@tanstack/react-router" {
   }
 }
 
+// Leaves whatever was open, such as another household's account.
+export const showFirstPage = () => router.history.replace("/transactions");
+
 interface Props {
   me: Member;
   people: Member[];
-  getAccess: () => Access | Promise<Access>;
+  getAccess: GetAccess;
   renewEveryMs?: number;
   // Shown while the household can't be, because the user menu isn't there either.
   footer?: ReactNode;
   // The page for when the records are on another computer than this browser knows. Not needed in local mode.
   onServerChanged?: (retry: () => void) => ReactNode;
+  householdPage?: HouseholdPage;
   userMenu: (client: HouseholdClient) => UserMenu;
 }
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
 export function OpenHousehold(props: Props) {
-  const { me, people, getAccess, renewEveryMs, footer, onServerChanged, userMenu } = props;
+  const { me, people, getAccess, renewEveryMs, footer, onServerChanged, householdPage, userMenu } =
+    props;
   const [client] = useState(
     () =>
       new HouseholdClient({
@@ -82,11 +104,13 @@ export function OpenHousehold(props: Props) {
         ...(renewEveryMs && { renewEveryMs }),
       }),
   );
-  const household = useMemo(() => ({ client, me, people }), [client, me, people]);
+  const opened = useMemo(() => ({ client, me, people }), [client, me, people]);
   return (
-    <HouseholdContext value={household}>
+    <HouseholdContext value={opened}>
       <Opened footer={footer} onServerChanged={onServerChanged}>
-        <RouterProvider router={router} context={{ userMenu: userMenu(client) }} />
+        <FrameContext value={{ userMenu: userMenu(client), householdPage }}>
+          <RouterProvider router={router} />
+        </FrameContext>
       </Opened>
     </HouseholdContext>
   );

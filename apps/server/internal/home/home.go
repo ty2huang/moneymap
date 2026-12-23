@@ -109,6 +109,9 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 		slog.Info("serving the household")
 	}
 	h.assignment.Store(assignment)
+	if h.household != nil {
+		h.household.hub.DropOutdated()
+	}
 	return nil
 }
 
@@ -143,7 +146,19 @@ func (s signIn) Check(token string) (live.Access, error) {
 	if cloud.IsClockProblem(err) {
 		slog.Warn("refused an access token because of its time; check that this computer's clock is right", "error", err)
 	}
+	if err == nil && !s.StillAllows(access) {
+		return live.Access{}, errors.New("access token from before the member's role changed")
+	}
 	return access, err
+}
+
+func (s signIn) StillAllows(access live.Access) bool {
+	for _, change := range s.home.assignment.Load().GetMemberChanges() {
+		if change.GetUserId() == access.Member.UserID && !access.RoleAt.After(change.GetChangedAt().AsTime()) {
+			return false
+		}
+	}
+	return true
 }
 
 // ServeHTTP is what the internet reaches, so it answers nothing but the apps' live connection.

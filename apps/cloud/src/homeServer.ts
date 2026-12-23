@@ -2,13 +2,21 @@ import { DurableObject, exports } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { FromServerSchema, type Proof, ToServerSchema } from "@moneymap/contract/cloud";
-import { publicKeys } from "./accessTokens";
+import { LASTS_SECONDS, publicKeys } from "./accessTokens";
 import { newPairingCode } from "./pairingCode";
-import { type AssignedTunnel, assignTunnel, isUnder, tunnelSettings } from "./tunnels";
+import {
+  type AssignedTunnel,
+  assignTunnel,
+  isUnder,
+  removeTunnel,
+  tunnelSettings,
+} from "./tunnels";
 
 const ONLINE_MS = 75_000;
 const CODE_LASTS_MS = 10 * 60_000;
 const CODE_REUSED_MS = 5 * 60_000;
+// Home servers accept tokens a minute longer than they last.
+const MEMBER_CHANGE_LASTS_MS = (LASTS_SECONDS + 2 * 60) * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
 const MAX_TEXT = 200;
 
@@ -16,6 +24,11 @@ export interface PairedHousehold {
   id: string;
   currency: string;
   timeZone: string;
+}
+
+interface MemberChange {
+  userId: string;
+  changedAt: number;
 }
 
 interface Saved {
@@ -30,6 +43,9 @@ interface Saved {
   household: PairedHousehold;
   tunnel: AssignedTunnel;
   code: { code: string; expiresAt: number };
+  memberChanges: MemberChange[];
+  // The households whose tunnels are still to be removed.
+  unusedTunnels: string[];
 }
 
 // Kept with each WebSocket, because the object is unloaded from memory while nothing happens.
@@ -140,6 +156,10 @@ export class HomeServer extends DurableObject<Env> {
       value: {
         tokenKeys: publicKeys(this.env),
         ...(household && { household }),
+        memberChanges: this.#memberChanges().map(({ userId, changedAt }) => ({
+          userId,
+          changedAt: timestampFromMs(changedAt),
+        })),
         ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
       },
     });
@@ -193,8 +213,14 @@ export class HomeServer extends DurableObject<Env> {
 
   override async alarm() {
     const settings = tunnelSettings(this.env);
+    if (!settings) return;
+    for (const householdId of this.#get("unusedTunnels") ?? []) {
+      await removeTunnel(settings, householdId);
+      const others = this.#get("unusedTunnels")?.filter((id) => id !== householdId) ?? [];
+      this.#put("unusedTunnels", others);
+    }
     const household = this.#get("household");
-    if (!settings || !household) return;
+    if (!household) return;
     this.#put("tunnel", await assignTunnel(settings, household.id));
     this.#sendAssignment();
   }
@@ -223,6 +249,32 @@ export class HomeServer extends DurableObject<Env> {
     this.#sendAssignment();
     await this.#assignTunnelIfNeeded();
     return true;
+  }
+
+  // Call it once the database has the change.
+  memberChanged(householdId: string, userId: string) {
+    if (this.#get("household")?.id !== householdId) return;
+    const others = this.#memberChanges().filter((change) => change.userId !== userId);
+    this.#put("memberChanges", [...others, { userId, changedAt: Date.now() }]);
+    this.#sendAssignment();
+  }
+
+  #memberChanges = () =>
+    (this.#get("memberChanges") ?? []).filter(
+      ({ changedAt }) => Date.now() - changedAt < MEMBER_CHANGE_LASTS_MS,
+    );
+
+  // The household was deleted. The server keeps its records, and can be paired again.
+  async release(householdId: string) {
+    if (this.#get("household")?.id !== householdId) return;
+    if (this.#get("tunnel")) {
+      this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
+      await this.ctx.storage.setAlarm(Date.now());
+    }
+    for (const key of ["household", "tunnel", "memberChanges"] satisfies (keyof Saved)[]) {
+      this.ctx.storage.kv.delete(key);
+    }
+    this.#sendAssignment();
   }
 
   // A connection can outlive a deploy that changes the keys, and the server would refuse tokens signed with a new one.

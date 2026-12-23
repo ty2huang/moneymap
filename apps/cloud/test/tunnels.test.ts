@@ -1,7 +1,7 @@
 import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { assignTunnel } from "../src/tunnels";
+import { assignTunnel, removeTunnel } from "../src/tunnels";
 import { connectedComputer } from "./helpers";
 
 const settings = { domain: "example.com", accountId: "acc", zoneId: "zone", apiToken: "secret" };
@@ -42,6 +42,10 @@ class FakeCloudflare {
         return ok(await add(this.records, "r1"));
       case "PUT /zones/zone/dns_records/r1":
         return ok(await add(this.records, "r1"));
+      case "DELETE /accounts/acc/cfd_tunnel/t1":
+        return ok(this.tunnels.delete("t1"));
+      case "DELETE /zones/zone/dns_records/r1":
+        return ok(this.records.delete("r1"));
     }
     throw new Error(`unexpected call: ${path}`);
   };
@@ -76,6 +80,16 @@ test("makes one tunnel for a household, even if the first try stops halfway", as
   ]);
 });
 
+test("removes a household's tunnel, even if the first try stops halfway", async () => {
+  await assignTunnel(settings, "h1");
+  cloudflare.failsOn = "DELETE /accounts";
+  await expect(removeTunnel(settings, "h1")).rejects.toThrow("try later");
+  cloudflare.failsOn = "";
+  await removeTunnel(settings, "h1");
+  await removeTunnel(settings, "h1");
+  expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
+});
+
 test("gives a paired home server its tunnel", async () => {
   const computer = await connectedComputer();
   const server = exports.HomeServer.getByName(computer.id);
@@ -106,4 +120,21 @@ test("gives a paired home server its tunnel", async () => {
   expect(tokenKeys).toHaveLength(2);
   expect(tokenKeys[0]).toEqual(newKey);
   expect(tunnel).toBeUndefined();
+});
+
+test("removes the tunnel of a deleted household", async () => {
+  const computer = await connectedComputer();
+  const server = exports.HomeServer.getByName(computer.id);
+  await runInDurableObject(server, (instance) => {
+    const inside = instance as unknown as { env: Env };
+    inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
+  });
+  const id = crypto.randomUUID();
+  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+  await server.confirm(id);
+  await runDurableObjectAlarm(server);
+  expect(cloudflare.tunnels.size).toBe(1);
+  await server.release(id);
+  await runDurableObjectAlarm(server);
+  expect(cloudflare.tunnels.size).toBe(0);
 });

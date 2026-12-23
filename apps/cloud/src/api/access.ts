@@ -4,7 +4,7 @@ import { Code, ConnectError, type ServiceImpl } from "@connectrpc/connect";
 import type { AccessTokenService } from "@moneymap/contract/cloud";
 import { signAccessToken } from "../accessTokens";
 import { callerKey, databaseKey, envKey } from "./context";
-import { membership } from "./households";
+import { membership } from "./membership";
 
 const webSocketUrl = (address: string) => address && `${address.replace(/^http/, "ws")}/ws`;
 
@@ -12,6 +12,7 @@ export const accessTokenService: Partial<ServiceImpl<typeof AccessTokenService>>
   async createAccessToken({ householdId }, { values }) {
     const userId = values.get(callerKey)().id;
     const db = values.get(databaseKey)();
+    const roleAt = Date.now();
     const { household, role } = await membership(db, userId, householdId);
     const { serverId } = household;
     const server = exports.HomeServer.getByName(serverId);
@@ -19,7 +20,7 @@ export const accessTokenService: Partial<ServiceImpl<typeof AccessTokenService>>
     if (!(await server.confirm(householdId))) {
       throw new ConnectError("the server is for another household", Code.FailedPrecondition);
     }
-    const access = { userId, householdId, serverId, role };
+    const access = { userId, householdId, serverId, role, roleAt };
     const [{ address, channelKey }, { token, expiresAt }] = await Promise.all([
       server.info(),
       signAccessToken(values.get(envKey)(), access),

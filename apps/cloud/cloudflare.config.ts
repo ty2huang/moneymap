@@ -21,6 +21,7 @@ export default defineConfig({
         dev: { connectionString: "postgres://postgres:postgres@127.0.0.1:54329/postgres" },
       }),
       PAIRING_TRIES: bindings.rateLimit({ namespace: "1", simple: { limit: 6, period: 60 } }),
+      INVITE_TRIES: bindings.rateLimit({ namespace: "3", simple: { limit: 10, period: 60 } }),
       SERVER_CONNECTIONS: bindings.rateLimit({
         namespace: "2",
         simple: { limit: 20, period: 60 },

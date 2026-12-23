@@ -38,8 +38,8 @@ type Hub struct {
 	// Held across saving and passing on an edit, and across loading, so that apps get edits in order and miss none
 	// between loading and the first live update.
 	mu sync.Mutex
-	// Apps that get live updates, with the user id of each.
-	live map[*session]string
+	// Apps that get live updates.
+	live map[*session]Access
 
 	seq          uint64 // the last change set passed on
 	reportsEvery time.Duration
@@ -57,7 +57,7 @@ func NewHub(s *store.Store, signIn SignIn, open channel.Opener, version string, 
 	return &Hub{
 		store: s, signIn: signIn, open: open, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
-		live: map[*session]string{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
+		live: map[*session]Access{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}
 }
 
@@ -86,15 +86,20 @@ func (h *Hub) Close() {
 	h.sessions.Wait()
 }
 
-func (h *Hub) load(ctx context.Context, s *session, m member.Member, requestID uint32, req *homev1.LoadRequest) error {
+func (h *Hub) load(ctx context.Context, s *session, access Access, requestID uint32, req *homev1.LoadRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	loaded, err := h.store.Load(ctx, m, req.GetEpoch(), req.GetSinceSeq())
+	// Checked with mu held, so that DropOutdated misses no app that is just starting to get updates.
+	if !h.signIn.StillAllows(access) {
+		s.stop()
+		return nil
+	}
+	loaded, err := h.store.Load(ctx, access.Member, req.GetEpoch(), req.GetSinceSeq())
 	if err != nil {
 		return err
 	}
 	s.queueLoad(requestID, pagesOf(loaded, h.maxPage))
-	h.live[s] = m.UserID
+	h.live[s] = access
 	return nil
 }
 
@@ -152,8 +157,8 @@ func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID
 			return err
 		}
 	}
-	for other, userID := range h.live {
-		if userID == m.UserID {
+	for other, access := range h.live {
+		if access.Member.UserID == m.UserID {
 			other.queue(own)
 		} else {
 			other.queue(others)
@@ -189,6 +194,25 @@ func (h *Hub) reportSoon() {
 			app.queue(data)
 		}
 	})
+}
+
+func (h *Hub) renewed(s *session, access Access) {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if _, ok := h.live[s]; ok {
+		h.live[s] = access
+	}
+}
+
+// DropOutdated disconnects apps whose access no longer counts. They can connect again with a new token.
+func (h *Hub) DropOutdated() {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	for app, access := range h.live {
+		if !h.signIn.StillAllows(access) {
+			app.stop()
+		}
+	}
 }
 
 func (h *Hub) leave(s *session) {

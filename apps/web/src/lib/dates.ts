@@ -79,6 +79,22 @@ export function fmtDate(
   return format.format(toLocalDate(date));
 }
 
+const AGO_UNITS = [
+  ["day", 24 * HOUR_MS],
+  ["hour", HOUR_MS],
+  ["minute", 60_000],
+] as const;
+const agoFormat = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+
+// Such as "3 hours ago".
+export function ago(then: Date, now = new Date()): string {
+  const passed = now.getTime() - then.getTime();
+  for (const [unit, ms] of AGO_UNITS) {
+    if (passed >= ms) return agoFormat.format(-Math.floor(passed / ms), unit);
+  }
+  return "just now";
+}
+
 export const WEEKDAYS = [
   "Sunday",
   "Monday",

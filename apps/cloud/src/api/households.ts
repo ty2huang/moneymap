@@ -1,13 +1,14 @@
 import { exports } from "cloudflare:workers";
-import { timestampFromDate, timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type HandlerContext, type ServiceImpl } from "@connectrpc/connect";
-import { type HouseholdService, ServerState } from "@moneymap/contract/cloud";
-import { and, asc, eq, isNull } from "drizzle-orm";
-import type { Database } from "../db";
-import { households, members, users } from "../db/schema";
+import { type HouseholdService, Role, ServerState } from "@moneymap/contract/cloud";
+import { eq } from "drizzle-orm";
+import { households, members } from "../db/schema";
 import { readPairingCode } from "../pairingCode";
 import { callerKey, databaseKey, envKey } from "./context";
-import { type MemberRole, ROLES } from "./roles";
+import { listJoinRequests, listMembers, memberService } from "./members";
+import { membership, ownedHousehold } from "./membership";
+import { type MemberRole, ROLES, readRole } from "./roles";
 
 const MAX_NAME = 80;
 
@@ -31,26 +32,6 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
       channelKey,
     },
   };
-}
-
-export async function membership(db: Database, userId: string, householdId: string) {
-  // Anything else would make the database fail instead of finding nothing.
-  const isId = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(householdId);
-  const [found] = isId
-    ? await db
-        .select({ household: households, role: members.role })
-        .from(members)
-        .innerJoin(households, eq(households.id, members.householdId))
-        .where(
-          and(
-            eq(members.householdId, householdId),
-            eq(members.userId, userId),
-            isNull(members.leftAt),
-          ),
-        )
-    : [];
-  if (!found) throw new ConnectError("no such household", Code.NotFound);
-  return found;
 }
 
 const wrongCode = () => new ConnectError("no computer shows this pairing code", Code.NotFound);
@@ -89,6 +70,8 @@ function readTimeZone(timeZone: string): string {
 }
 
 export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
+  ...memberService,
+
   async checkPairingCode({ code }, context) {
     const serverId = await (await pairingCode(context, code)).serverId();
     if (!serverId) throw wrongCode();
@@ -131,20 +114,52 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
   async getHousehold({ householdId }, { values }) {
     const db = values.get(databaseKey)();
     const { household, role } = await membership(db, values.get(callerKey)().id, householdId);
-    const everyone = await db
-      .select({ user: users, member: members })
-      .from(members)
-      .innerJoin(users, eq(users.id, members.userId))
-      .where(eq(members.householdId, householdId))
-      .orderBy(asc(members.joinedAt));
+    const [people, requests, card] = await Promise.all([
+      listMembers(db, householdId),
+      role === "owner" ? listJoinRequests(db, householdId) : [],
+      householdMessage(household, role),
+    ]);
     return {
-      household: await householdMessage(household, role),
-      members: everyone.map(({ user: { id, name, email }, member }) => ({
-        user: { id, name, email },
-        role: ROLES[member.role],
-        joinedAt: timestampFromDate(member.joinedAt),
-        ...(member.leftAt && { leftAt: timestampFromDate(member.leftAt) }),
-      })),
+      household: card,
+      members: people,
+      ...(role === "owner" && {
+        joinRequests: requests,
+        inviteCode: household.inviteCode ?? "",
+        suggestedRole: ROLES[household.suggestedRole],
+      }),
     };
+  },
+
+  async updateHousehold({ householdId, name, suggestedRole, serverLabel }, { values }) {
+    const db = values.get(databaseKey)();
+    await ownedHousehold(db, values.get(callerKey)().id, householdId);
+    if (suggestedRole === Role.OWNER) {
+      throw new ConnectError("the suggested role can't be owner", Code.InvalidArgument);
+    }
+    const [household] = await db
+      .update(households)
+      .set({
+        ...(name !== undefined && { name: readText(name, "the name") }),
+        ...(suggestedRole !== undefined && { suggestedRole: readRole(suggestedRole) }),
+        ...(serverLabel !== undefined && {
+          serverLabel: readText(serverLabel, "the computer's name"),
+        }),
+      })
+      .where(eq(households.id, householdId))
+      .returning();
+    if (!household) throw new ConnectError("no such household", Code.NotFound);
+    return { household: await householdMessage(household, "owner") };
+  },
+
+  async deleteHousehold({ householdId, confirmName }, { values }) {
+    const db = values.get(databaseKey)();
+    const { household } = await ownedHousehold(db, values.get(callerKey)().id, householdId);
+    if (confirmName.trim() !== household.name) {
+      throw new ConnectError("that isn't the household's name", Code.InvalidArgument);
+    }
+    // In this order, so that if the second fails, the owner still sees the household and can try again.
+    await exports.HomeServer.getByName(household.serverId).release(householdId);
+    await db.delete(households).where(eq(households.id, householdId));
+    return {};
   },
 };

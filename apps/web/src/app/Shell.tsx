@@ -10,7 +10,7 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  to?: "/transactions" | "/accounts" | "/categories";
+  to?: "/transactions" | "/accounts" | "/categories" | "/household";
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -43,7 +43,7 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Setup",
     items: [
       { label: "Categories", icon: "tag", to: "/categories" },
-      { label: "Household", icon: "users" },
+      { label: "Household", icon: "users", to: "/household" },
       { label: "Preferences", icon: "sliders" },
     ],
   },
@@ -57,8 +57,15 @@ export interface UserMenu {
   entries: MenuEntry[];
 }
 
-export function Shell({ userMenu }: { userMenu: UserMenu }) {
+interface Props {
+  userMenu: UserMenu;
+  // Null without a household page, as in local mode.
+  waitingInHousehold: number | null;
+}
+
+export function Shell({ userMenu, waitingInHousehold }: Props) {
   const { me } = useHousehold();
+  const role = useHouseholdState((s) => s.role);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [userMenuAnchor, setUserMenuAnchor] = useState<Element | null>(null);
 
@@ -79,6 +86,12 @@ export function Shell({ userMenu }: { userMenu: UserMenu }) {
         >
           <Icon name={icon} />
           <span>{label}</span>
+          {to === "/household" && !!waitingInHousehold && (
+            <span className="count-pill">
+              {waitingInHousehold}
+              <span className="sr-only"> asking to join</span>
+            </span>
+          )}
         </Link>
       ) : (
         <button
@@ -109,7 +122,11 @@ export function Shell({ userMenu }: { userMenu: UserMenu }) {
                   {label}
                 </div>
               )}
-              <ul aria-label={label}>{items.map(itemOf)}</ul>
+              <ul aria-label={label}>
+                {items
+                  .filter(({ to }) => to !== "/household" || waitingInHousehold !== null)
+                  .map(itemOf)}
+              </ul>
             </div>
           ))}
         </nav>
@@ -125,7 +142,7 @@ export function Shell({ userMenu }: { userMenu: UserMenu }) {
             <Avatar person={me} />
             <span className="user-meta">
               <span className="user-name">{me.name}</span>
-              <span className="user-email">{ROLES[me.role]}</span>
+              <span className="user-email">{ROLES[role]}</span>
             </span>
             <Icon name="selector" size={16} />
           </button>

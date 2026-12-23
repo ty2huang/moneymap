@@ -5,7 +5,7 @@ import { Icon } from "../ui/Icon";
 import { signInWithGoogle } from "./api";
 import { Contours } from "./Contours";
 
-export function SignIn() {
+export function SignIn({ isInvited }: { isInvited: boolean }) {
   const signIn = useMutation({ mutationFn: signInWithGoogle, networkMode: "always" });
   // Google's side adds it when it sends someone back without signing them in.
   const wasRefused = new URLSearchParams(window.location.search).has("error");
@@ -26,7 +26,9 @@ export function SignIn() {
           <div className="auth-mobile-brand">
             <Brand />
           </div>
-          <h2 className="auth-title">Sign in to MoneyMap</h2>
+          <h2 className="auth-title">
+            {isInvited ? "Sign in to join the household" : "Sign in to MoneyMap"}
+          </h2>
           <button
             type="button"
             className="btn btn-secondary btn-lg btn-block"

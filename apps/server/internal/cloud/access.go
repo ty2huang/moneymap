@@ -20,6 +20,7 @@ type accessClaims struct {
 	jwt.RegisteredClaims
 	HouseholdID string `json:"hid"`
 	Role        string `json:"role"`
+	RoleAt      int64  `json:"role_at"`
 }
 
 // CheckAccess reads an access token that the cloud signed with one of keys, for this server and household.
@@ -41,6 +42,9 @@ func CheckAccess(token string, keys [][]byte, serverID, householdID string) (liv
 	if err != nil {
 		return live.Access{}, err
 	}
+	if claims.RoleAt == 0 {
+		return live.Access{}, errors.New("access token that doesn't say when its role was looked up")
+	}
 	if claims.HouseholdID != householdID {
 		return live.Access{}, errors.New("access token for another household")
 	}
@@ -51,6 +55,7 @@ func CheckAccess(token string, keys [][]byte, serverID, householdID string) (liv
 	return live.Access{
 		Member: member.Member{UserID: claims.Subject, HouseholdID: householdID, Role: role},
 		Ends:   claims.ExpiresAt.Add(leeway),
+		RoleAt: time.UnixMilli(claims.RoleAt),
 	}, nil
 }
 

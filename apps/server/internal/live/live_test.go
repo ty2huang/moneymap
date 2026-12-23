@@ -317,6 +317,8 @@ func TestWhoIsLetIn(t *testing.T) {
 
 type briefSignIn struct{ lasts time.Duration }
 
+func (briefSignIn) StillAllows(Access) bool { return true }
+
 func (b briefSignIn) Check(token string) (Access, error) {
 	access, err := signIn.Check(token)
 	access.Ends = time.Now().Add(b.lasts)

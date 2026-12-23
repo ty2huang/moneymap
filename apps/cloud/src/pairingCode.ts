@@ -1,19 +1,10 @@
 import { DurableObject } from "cloudflare:workers";
+import { newCode, readCode } from "./codes";
 
-// Without letters and digits that look alike.
-const ALPHABET = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
 const LENGTH = 6;
 
-export function newPairingCode(): string {
-  // 32 characters divide 256 evenly, so each is as likely as the others.
-  const bytes = crypto.getRandomValues(new Uint8Array(LENGTH));
-  return Array.from(bytes, (byte) => ALPHABET[byte % ALPHABET.length]).join("");
-}
-
-export function readPairingCode(typed: string): string | null {
-  const code = typed.toUpperCase().replace(/[\s-]/g, "");
-  return code.length === LENGTH && [...code].every((c) => ALPHABET.includes(c)) ? code : null;
-}
+export const newPairingCode = () => newCode(LENGTH);
+export const readPairingCode = (typed: string) => readCode(typed, LENGTH);
 
 interface Claim {
   serverId: string;

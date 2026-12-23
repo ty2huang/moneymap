@@ -47,6 +47,8 @@ export interface Access {
   serverKey: Uint8Array | null;
 }
 
+export type GetAccess = (options: { isRefused: boolean }) => Access | Promise<Access>;
+
 export interface HouseholdState {
   status: "connecting" | "live" | "refused";
   refusal: Refusal | null;
@@ -96,8 +98,9 @@ interface Asked {
 }
 
 interface Options {
-  // Called for each connection, and each time the token needs renewing.
-  getAccess: () => Access | Promise<Access>;
+  // Called for each connection, and each time the token needs renewing. isRefused means that the server refused the last
+  // one, so it has to be a new one.
+  getAccess: GetAccess;
   // Leave this out if tokens don't expire.
   renewEveryMs?: number;
   appVersion: string;
@@ -137,6 +140,7 @@ export class HouseholdClient {
   // The latest attempt to connect. The results of earlier ones are ignored.
   #connecting: symbol | undefined;
   #attempt = 0;
+  #isTokenNew = false;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
   #requestId = 0;
@@ -224,12 +228,13 @@ export class HouseholdClient {
     else if (this.#store.getState().status === "live" && !this.#loading) this.#load();
   };
 
-  async #connect() {
+  async #connect({ isRefused } = { isRefused: false }) {
     const attempt = Symbol();
+    this.#isTokenNew = isRefused;
     this.#connecting = attempt;
     let access: Access;
     try {
-      access = await this.#options.getAccess();
+      access = await this.#options.getAccess({ isRefused });
     } catch (error) {
       if (attempt !== this.#connecting) return;
       if (error instanceof AccessRefused) this.#refuse(error.refusal);
@@ -358,6 +363,7 @@ export class HouseholdClient {
       this.#epoch = epoch;
       this.#seq = 0;
     }
+    this.#isTokenNew = false;
     this.#store.setState({
       role: role === pb.Role.OWNER ? "owner" : role === pb.Role.EDITOR ? "editor" : "viewer",
     });
@@ -372,7 +378,7 @@ export class HouseholdClient {
     const connection = this.#connection;
     let access: Access;
     try {
-      access = await this.#options.getAccess();
+      access = await this.#options.getAccess({ isRefused: false });
     } catch {
       // The server hangs up when the old token runs out, and connecting again deals with the error.
       return;
@@ -386,6 +392,14 @@ export class HouseholdClient {
     const refusal = REFUSALS[reason];
     if (!refusal) {
       this.#lost();
+      return;
+    }
+    // Tokens stop working before they run out if the person's role changes.
+    if (refusal === "bad-token" && !this.#isTokenNew) {
+      this.#drop();
+      this.#store.setState({ status: "connecting" });
+      this.#beginOutage();
+      void this.#connect({ isRefused: true });
       return;
     }
     this.#refuse(refusal);

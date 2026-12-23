@@ -81,7 +81,7 @@ func TestCheckAccess(t *testing.T) {
 	sign := func(key ed25519.PrivateKey, change func(jwt.MapClaims)) string {
 		claims := jwt.MapClaims{
 			"sub": "jordan", "hid": "household", "aud": "server", "role": "editor",
-			"iat": time.Now().Unix(), "exp": time.Now().Add(10 * time.Minute).Unix(),
+			"role_at": time.Now().UnixMilli(), "iat": time.Now().Unix(), "exp": time.Now().Add(10 * time.Minute).Unix(),
 		}
 		change(claims)
 		token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims).SignedString(key)
@@ -127,6 +127,7 @@ func TestCheckAccess(t *testing.T) {
 		"nobody":             sign(private, set("sub", "")),
 		"old":                sign(private, set("exp", time.Now().Add(-2*time.Minute).Unix())),
 		"from the future":    sign(private, set("iat", time.Now().Add(5*time.Minute).Unix())),
+		"no role time":       sign(private, func(claims jwt.MapClaims) { delete(claims, "role_at") }),
 		"never ends":         sign(private, func(claims jwt.MapClaims) { delete(claims, "exp") }),
 	} {
 		if _, err := CheckAccess(token, keys, "server", "household"); err == nil {
