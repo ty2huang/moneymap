@@ -16,7 +16,7 @@ function smoothClosed(points: Point[]): string {
   return `M${text(...at(0))} ${curves.join(" ")}Z`;
 }
 
-interface Hill {
+export interface Hill {
   x: number;
   y: number;
   rings: number;
@@ -44,19 +44,21 @@ function ringsOf({ x, y, rings, innermost, gap, seed }: Hill): string[] {
   });
 }
 
-const PATHS = [
-  ...ringsOf({ x: 560, y: 120, rings: 10, innermost: 26, gap: 34, seed: 0.4 }),
-  ...ringsOf({ x: 40, y: 860, rings: 9, innermost: 36, gap: 36, seed: 2.1 }),
-];
+interface Props {
+  width: number;
+  height: number;
+  hills: Hill[];
+}
 
-export const Contours = () => (
+// Fills the nearest positioned element, cropped to its shape.
+export const Contours = ({ width, height, hills }: Props) => (
   <svg
-    className="auth-contours"
-    viewBox="0 0 600 900"
+    className="contours"
+    viewBox={`0 0 ${width} ${height}`}
     preserveAspectRatio="xMidYMid slice"
     aria-hidden="true"
   >
-    {PATHS.map((path) => (
+    {hills.flatMap(ringsOf).map((path) => (
       <path key={path} d={path} />
     ))}
   </svg>

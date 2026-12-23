@@ -1,0 +1,64 @@
+# Set up MoneyMap Server
+
+MoneyMap Server keeps your household's records on a computer at home, and lets your household reach them from anywhere. Pick a computer that stays on.
+
+## Install it
+
+The files are on MoneyMap's download page, and on [the latest release](https://github.com/ty2huang/moneymap/releases/latest) here on GitHub.
+
+**Windows 10 or 11.** Download and open `MoneyMap-Server-Setup.exe`. If Windows warns you, choose **More info**, then **Run anyway** ([why?](#why-windows-warns-you)).
+
+**Ubuntu 24.04, Debian 13, or newer.** Download and install `moneymap-server-linux-amd64.deb`, or `moneymap-server-linux-arm64.deb` on an ARM computer. Then open MoneyMap Server from your apps and choose **Set up MoneyMap Server**.
+
+**Windows without the desktop app.** Right-click the Start button, choose **Terminal (Admin)** or **PowerShell (Admin)**, and paste this:
+
+```
+irm https://github.com/ty2huang/moneymap/releases/latest/download/install.ps1 | iex
+```
+
+**Linux without the desktop app.** Works on any 64-bit system with systemd, including Raspberry Pi OS. Paste this in a terminal, without sudo:
+
+```
+curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install.sh | sh
+```
+
+## Connect it to your household
+
+1. **Get the pairing code.** The desktop app shows it, and so does http://localhost:47821 on the same computer. Without a screen, run `moneymap-server status`.
+2. **Sign in** to MoneyMap on any device.
+3. **Create your household**, and type the pairing code when it asks for it.
+4. **Set up backups.** Your records are only on that computer, so choose a folder on another drive in the desktop app, or run `moneymap-server backup folder <folder>`. It makes a backup every night.
+5. **Save your recovery key** somewhere other than that computer. It's in the desktop app, or run `moneymap-server backup key`. Without it, nobody can open your backups, not even you.
+
+## Update it
+
+Download and install it again, or run the same command again. Your records and the connection to your household stay as they are. [See what's new](https://github.com/ty2huang/moneymap/releases/latest).
+
+If you used the command on Linux before and now installed the desktop app, run this once to switch the server to the new version:
+
+```
+/usr/lib/moneymap/moneymap-server install
+```
+
+## Uninstall it
+
+- **With the desktop app:** uninstall it under Installed apps in Windows Settings, or with `sudo apt remove moneymap-server` on Linux.
+- **Without it:** run `moneymap-server uninstall` in a new terminal. On Windows, open that as administrator.
+
+Your records stay in `C:\ProgramData\MoneyMap` on Windows and `~/.local/share/moneymap` on Linux. Delete that folder too if you don't want them anymore. That can't be undone.
+
+## Why Windows warns you
+
+MoneyMap Server isn't signed with a paid certificate yet, so Windows doesn't know who made it and says that it "protected your PC". Only choose **Run anyway** if you got the file from MoneyMap's download page or from [its releases on GitHub](https://github.com/ty2huang/moneymap/releases). The command doesn't show the warning, because Windows checks only files that a browser downloaded.
+
+If Smart App Control is on in Windows 11, it can block the program completely, with no way to allow only this one.
+
+## Check that a download is genuine
+
+The install commands compare the download with its published checksum by themselves. For a file you downloaded in the browser, compare it with the [list of SHA-256 checksums](https://github.com/ty2huang/moneymap/releases/latest/download/SHA256SUMS).
+
+GitHub also records that each file was built from this repository. With [GitHub's command line program](https://cli.github.com), you can check that too:
+
+```
+gh attestation verify <file> --repo ty2huang/moneymap
+```
