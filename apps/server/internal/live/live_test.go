@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -516,5 +518,34 @@ func TestOwnersSetTheBackupSchedule(t *testing.T) {
 	}}).GetServerStatus()
 	if !proto.Equal(status.GetBackupSchedule(), fridays) || status.GetBackupFolder() != "" {
 		t.Errorf("a viewer got %v", status)
+	}
+}
+
+// changedSignIn stops allowing everyone after a number of checks.
+type changedSignIn struct {
+	LocalSignIn
+	checksLeft *atomic.Int32
+}
+
+func (c changedSignIn) StillAllows(Access) bool { return c.checksLeft.Add(-1) >= 0 }
+
+func TestAnEditIsntSavedOnceAccessHasChanged(t *testing.T) {
+	checksLeft := &atomic.Int32{}
+	checksLeft.Store(1000)
+	var hub *Hub
+	url := startServer(t, func(h *Hub) { h.signIn, hub = changedSignIn{signIn, checksLeft}, h })
+	sam := connect(t, url).signInAndLoad("sam")
+	before, err := hub.store.State(t.Context(), member.Member{UserID: "jordan", HouseholdID: "h_test"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	checksLeft.Store(1) // as if it changed just after the message was let through
+	sam.send(setPayee(sam.anyTransaction().GetId(), "Greenleaf Market"))
+	if _, _, err := sam.conn.Read(sam.ctx); err == nil {
+		t.Error("the edit was answered")
+	}
+	after, err := hub.store.State(t.Context(), member.Member{UserID: "jordan", HouseholdID: "h_test"})
+	if err != nil || after.Seq != before.Seq {
+		t.Errorf("got seq %d and %v, want %d", after.Seq, err, before.Seq)
 	}
 }

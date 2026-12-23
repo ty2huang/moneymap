@@ -4,9 +4,7 @@ import { useState } from "react";
 import { OpenHousehold } from "../app/OpenHousehold";
 import { ROLES } from "../app/Shell";
 import { AccessRefused, type GetAccess, type HouseholdClient } from "../data/client";
-import { Icon } from "../ui/Icon";
 import type { MenuEntry } from "../ui/Menu";
-import { toast } from "../ui/toast";
 import { HouseholdAccess, RENEW_EVERY_MS, trustServer } from "./access";
 import { PATIENT_RETRIES } from "./api";
 import { HouseholdPage } from "./HouseholdPage";
@@ -14,6 +12,8 @@ import { roleOf, useHouseholdDetails } from "./householdDetails";
 import { leave } from "./leave";
 import { BackButton, OnboardLayout } from "./Onboarding";
 import { Opening } from "./Opening";
+import { OutsideActions } from "./OutsideActions";
+import { onceSaved } from "./onceSaved";
 import { SecurityCodeDialog } from "./SecurityCodeDialog";
 import { ServerChanged } from "./ServerChanged";
 import { SignOut } from "./SignOut";
@@ -60,10 +60,7 @@ export function PairedHousehold({ household, households, user, onOpen, onAnother
   };
 
   function menuOf(client: HouseholdClient): MenuEntry[] {
-    const onceSaved = (what: string, action: () => void) => () => {
-      if (!client.store.getState().unsaved) action();
-      else toast(`You can ${what} once your changes are saved.`, "info");
-    };
+    const whenSaved = (what: string, action: () => void) => () => onceSaved(client, what, action);
     const others: MenuEntry[] =
       households.length > 1
         ? [
@@ -72,7 +69,7 @@ export function PairedHousehold({ household, households, user, onOpen, onAnother
               label: name,
               meta: ROLES[roleOf(myRole)],
               isActive: id === householdId,
-              onAction: onceSaved("switch", () => onOpen(id)),
+              onAction: whenSaved("switch", () => onOpen(id)),
             })),
             { divider: "households" },
           ]
@@ -82,7 +79,7 @@ export function PairedHousehold({ household, households, user, onOpen, onAnother
       {
         label: "Create or join another household",
         icon: "plus",
-        onAction: onceSaved("do that", onAnother),
+        onAction: whenSaved("do that", onAnother),
       },
       {
         label: "Check your connection",
@@ -92,7 +89,7 @@ export function PairedHousehold({ household, households, user, onOpen, onAnother
       {
         label: "Sign out",
         icon: "logout",
-        onAction: onceSaved("sign out", () => void leave()),
+        onAction: whenSaved("sign out", () => void leave()),
       },
     ];
   }
@@ -105,28 +102,11 @@ export function PairedHousehold({ household, households, user, onOpen, onAnother
         getAccess={getAccess}
         renewEveryMs={RENEW_EVERY_MS}
         footer={
-          <div className="outside-actions">
-            {households
-              .filter(({ id }) => id !== householdId)
-              .map(({ id, name }) => (
-                <button
-                  key={id}
-                  type="button"
-                  className="btn btn-ghost btn-sm"
-                  onClick={() => onOpen(id)}
-                >
-                  Open {name}
-                </button>
-              ))}
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm"
-              onClick={() => setIsManaging(true)}
-            >
-              <Icon name="users" size={16} /> Manage household
-            </button>
-            <SignOut />
-          </div>
+          <OutsideActions
+            others={households.filter(({ id }) => id !== householdId)}
+            onOpen={onOpen}
+            onManage={() => setIsManaging(true)}
+          />
         }
         onServerChanged={(retry) => {
           const { serverKey } = access;

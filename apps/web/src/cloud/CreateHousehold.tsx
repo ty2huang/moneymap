@@ -1,4 +1,5 @@
 import { Code } from "@connectrpc/connect";
+import type { GetMeResponse } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 import { Field } from "../ui/Dialog";
@@ -36,7 +37,9 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
       if (text) setErrors((now) => ({ ...now, code: text }));
     },
   });
+  const me = () => queries.getQueryData<GetMeResponse>(["me"]);
   const make = useMutation({
+    onMutate: () => new Set(me()?.households.map(({ id }) => id)),
     mutationFn: () =>
       households.createHousehold({
         name: name.trim(),
@@ -45,14 +48,27 @@ export function CreateHousehold({ placeholder, onCreated }: Props) {
         pairingCode: code,
         serverLabel: label.trim(),
       }),
-    onSuccess: ({ household }) => household && onCreated(household.id),
-    // Also after an error, because the household may have been created before it.
-    onSettled: () => queries.invalidateQueries({ queryKey: ["me"] }),
-    onError(error) {
+    onSuccess({ household }) {
+      if (!household) return;
+      // It can only be opened once it's among the person's households.
+      queries.setQueryData<GetMeResponse>(
+        ["me"],
+        (now) => now && { ...now, households: [...now.households, household] },
+      );
+      onCreated(household.id);
+      void queries.invalidateQueries({ queryKey: ["me"] });
+    },
+    async onError(error, _, before) {
       const text = CODE_ERRORS[codeOf(error)];
       if (text) setErrors({ code: text });
       else
         toast("The household couldn’t be created. Check your connection and try again.", "error");
+      // It may have been created before the error.
+      await queries.invalidateQueries({ queryKey: ["me"] });
+      const created = me()?.households.find(
+        (household) => !before?.has(household.id) && household.name === name.trim(),
+      );
+      if (created) onCreated(created.id);
     },
   });
 

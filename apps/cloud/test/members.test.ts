@@ -208,7 +208,7 @@ test("an owner renames the household and its computer", async () => {
     household: { name: "Lee & Co", server: { label: "Attic" } },
     suggestedRole: Role.EDITOR,
   });
-  for (const bad of [{ name: "" }, { serverLabel: " " }, { suggestedRole: Role.OWNER }]) {
+  for (const bad of [{}, { name: "" }, { serverLabel: " " }, { suggestedRole: Role.OWNER }]) {
     expect(await codeOf(jordan.households.updateHousehold({ householdId, ...bad }))).toBe(
       "InvalidArgument",
     );

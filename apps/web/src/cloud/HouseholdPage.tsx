@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { use, useState } from "react";
+import { HouseholdContext } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { Dialog, Field } from "../ui/Dialog";
 import { mainButton } from "../ui/focus";
@@ -9,6 +10,7 @@ import { HomeComputer } from "./HomeComputer";
 import { useHouseholdChange, useHouseholdDetails } from "./householdDetails";
 import { InviteCard } from "./InviteCard";
 import { JoinRequests } from "./JoinRequests";
+import { onceSaved } from "./onceSaved";
 import { People } from "./People";
 import { RenameDialog } from "./RenameDialog";
 
@@ -17,6 +19,8 @@ const LOOK_EVERY_MS = 15_000;
 export function HouseholdPage({ householdId, userId }: { householdId: string; userId: string }) {
   const { data: details } = useHouseholdDetails(householdId, { everyMs: LOOK_EVERY_MS });
   const { change } = useHouseholdChange(householdId);
+  // Not there if the page is open while the household itself isn't.
+  const client = use(HouseholdContext)?.client;
   const [open, setOpen] = useState<"rename" | "leave" | "delete" | null>(null);
   const close = () => setOpen(null);
   if (!details?.household) return null;
@@ -40,14 +44,18 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
         <HomeComputer {...card} />
         <Card title="Leave" text="Your name stays on what you recorded.">
           <div className="card-actions">
-            <button type="button" className="btn btn-secondary" onClick={() => setOpen("leave")}>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => onceSaved(client, "leave", () => setOpen("leave"))}
+            >
               Leave household
             </button>
             {isOwner && (
               <button
                 type="button"
                 className="btn btn-danger-outline"
-                onClick={() => setOpen("delete")}
+                onClick={() => onceSaved(client, "delete it", () => setOpen("delete"))}
               >
                 Delete household
               </button>

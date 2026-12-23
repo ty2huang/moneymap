@@ -133,7 +133,8 @@ export function People({ householdId, details, isOwner, userId }: CardProps & { 
           returnFocus={returnFocus}
         >
           <p className="confirm-text">
-            They’re disconnected right away. What they recorded stays, with their name on it.
+            They lose access within a few minutes, usually right away. What they recorded stays,
+            with their name on it.
           </p>
         </Dialog>
       )}

@@ -7,7 +7,7 @@ import { households, members } from "../db/schema";
 import { readPairingCode } from "../pairingCode";
 import { callerKey, databaseKey, envKey } from "./context";
 import { listJoinRequests, listMembers, memberService } from "./members";
-import { changeAsOwner, membership } from "./membership";
+import { atOneMoment, changeAsOwner, membership } from "./membership";
 import { type MemberRole, ROLES, readRole } from "./roles";
 
 const MAX_NAME = 80;
@@ -113,14 +113,15 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
 
   async getHousehold({ householdId }, { values }) {
     const db = values.get(databaseKey)();
-    const { household, role } = await membership(db, values.get(callerKey)().id, householdId);
-    const [people, requests, card] = await Promise.all([
-      listMembers(db, householdId),
-      role === "owner" ? listJoinRequests(db, householdId) : [],
-      householdMessage(household, role),
-    ]);
+    const callerId = values.get(callerKey)().id;
+    const { household, role, people, requests } = await atOneMoment(db, async (tx) => {
+      const { household, role } = await membership(tx, callerId, householdId);
+      const people = await listMembers(tx, householdId);
+      const requests = role === "owner" ? await listJoinRequests(tx, householdId) : [];
+      return { household, role, people, requests };
+    });
     return {
-      household: card,
+      household: await householdMessage(household, role),
       members: people,
       ...(role === "owner" && {
         joinRequests: requests,
@@ -141,6 +142,9 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
         serverLabel: readText(serverLabel, "the computer's name"),
       }),
     };
+    if (!Object.keys(changes).length) {
+      throw new ConnectError("nothing to change", Code.InvalidArgument);
+    }
     const db = values.get(databaseKey)();
     const household = await changeAsOwner(
       db,

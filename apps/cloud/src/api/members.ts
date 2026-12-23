@@ -8,7 +8,7 @@ import { newCode, readCode } from "../codes";
 import type { Database } from "../db";
 import { households, joinRequests, members, users } from "../db/schema";
 import { callerKey, databaseKey, envKey } from "./context";
-import { changeAsMember, changeAsOwner, isUuid, takeTurn } from "./membership";
+import { changeAsMember, changeAsOwner, isUuid, type Queries, takeTurn } from "./membership";
 import { ROLES, readRole } from "./roles";
 
 const INVITE_CODE_LENGTH = 8;
@@ -29,7 +29,7 @@ export function memberMessage(
 }
 
 // The people in a household, and those who left.
-export async function listMembers(db: Database, householdId: string) {
+export async function listMembers(db: Queries, householdId: string) {
   const everyone = await db
     .select({ user: users, member: members })
     .from(members)
@@ -39,7 +39,7 @@ export async function listMembers(db: Database, householdId: string) {
   return everyone.map(({ user, member }) => memberMessage(user, member));
 }
 
-export async function listJoinRequests(db: Database, householdId: string) {
+export async function listJoinRequests(db: Queries, householdId: string) {
   const everyone = await db
     .select({ user: users, askedAt: joinRequests.askedAt })
     .from(joinRequests)
@@ -65,9 +65,11 @@ async function invitedTo({ values }: HandlerContext, typed: string) {
         .from(households)
         .where(eq(households.inviteCode, code))
     : [];
-  if (!household) throw new ConnectError("no household has this invite code", Code.NotFound);
+  if (!household) throw wrongInvite();
   return household;
 }
+
+const wrongInvite = () => new ConnectError("no household has this invite code", Code.NotFound);
 
 function readUserId(userId: string): string {
   // Anything else would make the database fail instead of finding nothing.
@@ -128,11 +130,11 @@ export const memberService = {
   },
 
   async askToJoin({ inviteCode }, context) {
-    const { id, name } = await invitedTo(context, inviteCode);
+    const { id, name, inviteCode: usedCode } = await invitedTo(context, inviteCode);
     const db = context.values.get(databaseKey)();
     const userId = context.values.get(callerKey)().id;
     await db.transaction(async (tx) => {
-      await takeTurn(tx, id);
+      if ((await takeTurn(tx, id)).inviteCode !== usedCode) throw wrongInvite();
       const [member] = await tx
         .select({ userId: members.userId })
         .from(members)

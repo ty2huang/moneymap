@@ -9,12 +9,14 @@ import {
   assignTunnel,
   isUnder,
   removeTunnel,
+  type TunnelSettings,
   tunnelSettings,
 } from "./tunnels";
 
 const ONLINE_MS = 75_000;
 const CODE_LASTS_MS = 10 * 60_000;
 const CODE_REUSED_MS = 5 * 60_000;
+const TUNNEL_RETRY_MS = 60_000;
 // Home servers accept tokens a minute longer than they last.
 const MEMBER_CHANGE_LASTS_MS = (LASTS_SECONDS + 2 * 60) * 1000;
 const MAX_MESSAGE_BYTES = 16 * 1024;
@@ -201,31 +203,49 @@ export class HomeServer extends DurableObject<Env> {
     }
   }
 
-  // Creating a tunnel takes a few calls that can fail. Alarms are retried until they work.
-  async #assignTunnelIfNeeded() {
-    const settings = tunnelSettings(this.env);
+  #needsTunnel(settings: TunnelSettings) {
     const tunnel = this.#get("tunnel");
-    if (!settings || !this.#get("household") || (tunnel && isUnder(tunnel.hostname, settings))) {
-      return;
-    }
-    await this.ctx.storage.setAlarm(Date.now());
+    return !!this.#get("household") && !(tunnel && isUnder(tunnel.hostname, settings));
   }
 
+  async #assignTunnelIfNeeded() {
+    const settings = tunnelSettings(this.env);
+    if (settings && this.#needsTunnel(settings)) await this.ctx.storage.setAlarm(Date.now());
+  }
+
+  // Creating or removing a tunnel takes a few calls that can fail.
   override async alarm() {
     const settings = tunnelSettings(this.env);
     if (!settings) return;
-    for (const householdId of this.#get("unusedTunnels") ?? []) {
-      await removeTunnel(settings, householdId);
-      const others = this.#get("unusedTunnels")?.filter((id) => id !== householdId) ?? [];
-      this.#put("unusedTunnels", others);
-    }
+    // Apart, so that an old tunnel that can't be removed doesn't keep the next household from getting one.
+    const results = await Promise.allSettled([
+      this.#assignTunnel(settings),
+      this.#removeUnusedTunnels(settings),
+    ]);
+    const errors = results.flatMap((result) => (result.status === "rejected" ? result.reason : []));
+    if (!errors.length) return;
+    console.error("setting up tunnels", ...errors);
+    // Throwing would have it tried again only a few times:
+    // https://developers.cloudflare.com/durable-objects/api/alarms/
+    await this.ctx.storage.setAlarm(Date.now() + TUNNEL_RETRY_MS);
+  }
+
+  async #assignTunnel(settings: TunnelSettings) {
     const household = this.#get("household");
-    if (!household) return;
+    if (!household || !this.#needsTunnel(settings)) return;
     const tunnel = await assignTunnel(settings, household.id);
     // It may have been released meanwhile, which has the tunnel removed next.
     if (this.#get("household")?.id !== household.id) return;
     this.#put("tunnel", tunnel);
     this.#sendAssignment();
+  }
+
+  async #removeUnusedTunnels(settings: TunnelSettings) {
+    for (const householdId of this.#get("unusedTunnels") ?? []) {
+      await removeTunnel(settings, householdId);
+      const others = this.#get("unusedTunnels")?.filter((id) => id !== householdId) ?? [];
+      this.#put("unusedTunnels", others);
+    }
   }
 
   // The first of two steps, so that a household is never told to a server unless the database has it. Earlier
@@ -256,7 +276,9 @@ export class HomeServer extends DurableObject<Env> {
 
   // Call it before the database transaction with the change ends, and after its update.
   memberChanged(householdId: string, userId: string) {
-    if (this.#get("household")?.id !== householdId) return;
+    // Also if it's only reserved, because it can be confirmed at any moment.
+    const isReserved = this.#get("reservations")?.some(({ id }) => id === householdId);
+    if (this.#get("household")?.id !== householdId && !isReserved) return;
     const others = this.#memberChanges().filter((change) => change.userId !== userId);
     this.#put("memberChanges", [...others, { userId, changedAt: Date.now() }]);
     this.#sendAssignment();
@@ -269,6 +291,8 @@ export class HomeServer extends DurableObject<Env> {
 
   // The household was deleted. The server keeps its records, and can be paired again.
   async release(householdId: string) {
+    const reservations = this.#get("reservations")?.filter(({ id }) => id !== householdId);
+    if (reservations) this.#put("reservations", reservations);
     if (this.#get("household")?.id !== householdId) return;
     // Also without a saved tunnel, because one may be half made.
     this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);

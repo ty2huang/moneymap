@@ -3,7 +3,7 @@ export interface AssignedTunnel {
   hostname: string;
 }
 
-interface TunnelSettings {
+export interface TunnelSettings {
   // Each household gets a name under it, so it has to be a zone in the account.
   domain: string;
   accountId: string;

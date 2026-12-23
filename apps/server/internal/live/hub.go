@@ -12,7 +12,6 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
-	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -91,7 +90,7 @@ func (h *Hub) Close() {
 func (h *Hub) load(ctx context.Context, s *session, access Access, requestID uint32, req *homev1.LoadRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	// Checked with mu held, so that DropOutdated misses no app that is just starting to get updates.
+	// Checked with mu held, so that DropOutdated misses no app that is just starting to get updates or saving an edit.
 	if !h.signIn.StillAllows(access) {
 		s.stop()
 		return nil
@@ -130,9 +129,14 @@ func pagesOf(loaded *store.Loaded, maxPage int) []*homev1.LoadPage {
 	return pages
 }
 
-func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID uint32, req *homev1.CommitRequest) error {
+func (h *Hub) commit(ctx context.Context, s *session, access Access, requestID uint32, req *homev1.CommitRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if !h.signIn.StillAllows(access) {
+		s.stop()
+		return nil
+	}
+	m := access.Member
 	// If the app disconnects mid-save, everyone else must still hear about the edit.
 	ctx = context.WithoutCancel(ctx)
 	before, err := h.store.State(ctx, m)
@@ -159,8 +163,8 @@ func (h *Hub) commit(ctx context.Context, s *session, m member.Member, requestID
 			return err
 		}
 	}
-	for other, access := range h.live {
-		if access.Member.UserID == m.UserID {
+	for other, theirs := range h.live {
+		if theirs.Member.UserID == m.UserID {
 			other.queue(own)
 		} else {
 			other.queue(others)

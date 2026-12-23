@@ -24,19 +24,23 @@ export function Invitation({ user, code, onClose }: Props) {
     retry: (_, error) => !FINAL.includes(codeOf(error)),
   });
   const name = invite.data?.householdName;
+  const closeUpdated = async () => {
+    await queries.invalidateQueries({ queryKey: ["me"] });
+    onClose();
+  };
   const ask = useMutation({
     mutationFn: () => households.askToJoin({ inviteCode: code }),
-    onError(error) {
+    async onError(error) {
       const problem = codeOf(error);
-      if (problem === Code.AlreadyExists) toast(`You’re already in ${name}.`, "info");
-      else if (FINAL.includes(problem)) void invite.refetch();
+      if (problem === Code.AlreadyExists) {
+        toast(`You’re already in ${name}.`, "info");
+        await closeUpdated();
+      } else if (FINAL.includes(problem)) void invite.refetch();
       else toast("That couldn’t be sent. Check your connection and try again.", "error");
-      if (problem === Code.AlreadyExists) onClose();
     },
     async onSuccess() {
       toast(`You’ve asked to join ${name}. An owner has to let you in.`);
-      await queries.invalidateQueries({ queryKey: ["me"] });
-      onClose();
+      await closeUpdated();
     },
   });
   const problem = invite.error && codeOf(invite.error);

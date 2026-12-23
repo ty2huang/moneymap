@@ -90,16 +90,24 @@ test("removes a household's tunnel, even if the first try stops halfway", async 
   expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
 });
 
-test("gives a paired home server its tunnel", async () => {
+async function pairedWithTunnels() {
   const computer = await connectedComputer();
   const server = exports.HomeServer.getByName(computer.id);
   await runInDurableObject(server, (instance) => {
     const inside = instance as unknown as { env: Env };
     inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
   });
-  const id = crypto.randomUUID();
-  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
-  await server.confirm(id);
+  const pair = async () => {
+    const id = crypto.randomUUID();
+    await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+    await server.confirm(id);
+    return id;
+  };
+  return { computer, server, id: await pair(), pair };
+}
+
+test("gives a paired home server its tunnel", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
   expect((await computer.next("assignment")).tunnel).toBeUndefined();
   await runDurableObjectAlarm(server);
   expect((await computer.next("assignment")).tunnel).toMatchObject({
@@ -123,15 +131,7 @@ test("gives a paired home server its tunnel", async () => {
 });
 
 test("removes the tunnel of a deleted household", async () => {
-  const computer = await connectedComputer();
-  const server = exports.HomeServer.getByName(computer.id);
-  await runInDurableObject(server, (instance) => {
-    const inside = instance as unknown as { env: Env };
-    inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
-  });
-  const id = crypto.randomUUID();
-  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
-  await server.confirm(id);
+  const { server, id } = await pairedWithTunnels();
   await runDurableObjectAlarm(server);
   expect(cloudflare.tunnels.size).toBe(1);
   await server.release(id);
@@ -142,15 +142,7 @@ test("removes the tunnel of a deleted household", async () => {
 test.each(["", "POST /zones"])(
   "leaves no tunnel if the household is deleted while it’s made, failing on '%s'",
   async (failsOn) => {
-    const computer = await connectedComputer();
-    const server = exports.HomeServer.getByName(computer.id);
-    await runInDurableObject(server, (instance) => {
-      const inside = instance as unknown as { env: Env };
-      inside.env = { ...inside.env, TUNNELS: JSON.stringify(settings) };
-    });
-    const id = crypto.randomUUID();
-    await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
-    await server.confirm(id);
+    const { computer, server, id } = await pairedWithTunnels();
     cloudflare.failsOn = failsOn;
     vi.mocked(fetch).mockImplementation(async (input, init) => {
       const answer = await cloudflare.answer(input, init);
@@ -159,10 +151,33 @@ test.each(["", "POST /zones"])(
       }
       return answer;
     });
-    await runDurableObjectAlarm(server).catch(() => {});
+    await runDurableObjectAlarm(server);
     cloudflare.failsOn = "";
     await runDurableObjectAlarm(server);
     expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
     expect((await server.info()).address).toBe("");
   },
 );
+
+test("a tunnel that can’t be removed doesn’t keep the next household from getting one", async () => {
+  const { server, id, pair } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  await server.release(id);
+  const next = await pair();
+  cloudflare.failsOn = "DELETE /zones";
+  await runDurableObjectAlarm(server);
+  const hostnames = () => [...cloudflare.records.values()].map(({ name }) => name);
+  expect(hostnames()).toContain(`home-${next}.example.com`);
+  cloudflare.failsOn = "";
+  await runDurableObjectAlarm(server);
+  expect(hostnames()).toEqual([`home-${next}.example.com`]);
+});
+
+test("a household that was deleted before it was confirmed can’t be confirmed later", async () => {
+  const computer = await connectedComputer();
+  const server = exports.HomeServer.getByName(computer.id);
+  const id = crypto.randomUUID();
+  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+  await server.release(id);
+  expect(await server.confirm(id)).toBe(false);
+});

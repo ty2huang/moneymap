@@ -5,7 +5,7 @@ import { households, members } from "../db/schema";
 import type { MemberRole } from "./roles";
 
 // A database, or a transaction in it.
-type Queries = Pick<Database, "select">;
+export type Queries = Pick<Database, "select">;
 
 export const isUuid = (id: string) => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
 
@@ -39,19 +39,25 @@ type Change<T> = (tx: Transaction, household: Household) => Promise<T>;
 // after this and in another query, or it would be from before the wait.
 export async function takeTurn(tx: Transaction, householdId: string) {
   if (!isUuid(householdId)) throw noHousehold();
-  await tx
-    .select({ id: households.id })
+  const [household] = await tx
+    .select()
     .from(households)
     .where(eq(households.id, householdId))
     .for("update");
+  if (!household) throw noHousehold();
+  return household;
 }
+
+// Everything that read looks up is from the same moment.
+export const atOneMoment = <T>(db: Database, read: (tx: Transaction) => Promise<T>): Promise<T> =>
+  db.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
 
 const changeAs =
   (allowed: readonly MemberRole[]) =>
   <T>(db: Database, userId: string, householdId: string, change: Change<T>): Promise<T> =>
     db.transaction(async (tx) => {
-      await takeTurn(tx, householdId);
-      const { household, role } = await membership(tx, userId, householdId);
+      const household = await takeTurn(tx, householdId);
+      const { role } = await membership(tx, userId, householdId);
       if (!allowed.includes(role)) {
         throw new ConnectError("only for owners", Code.PermissionDenied);
       }
