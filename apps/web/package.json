@@ -3,14 +3,16 @@
   "private": true,
   "type": "module",
   "exports": {
+    "./backups/ScheduleSetting": "./src/backups/ScheduleSetting.tsx",
+    "./backups/times": "./src/backups/times.ts",
     "./styles/*": "./src/styles/*",
     "./ui/*": "./src/ui/*.tsx"
   },
   "scripts": {
-    "dev": "vite --mode local",
+    "dev": "vite --mode home",
     "dev:cloud": "vite --mode cloud",
     "build": "vite build",
-    "build:local": "vite build --mode local --outDir dist-local",
+    "build:local": "vite build --mode home --outDir dist-local",
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "vitest run"

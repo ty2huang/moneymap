@@ -54,6 +54,31 @@ if ($service.StartName -ne 'NT SERVICE\MoneyMap') { Fail "it runs as $($service.
 if (-not (Test-OnSearchPath)) { Fail "terminals won't find the command" }
 $before = (Get-FileHash $key).Hash
 
+Step 'Choose where backups go'
+# Only this person can open it, so the command has to give the service access.
+$backups = Join-Path $env:USERPROFILE 'MoneyMap backups'
+New-Item -ItemType Directory $backups | Out-Null
+if ((Get-Acl $backups).Access.IdentityReference -contains 'NT SERVICE\MoneyMap') { Fail 'the service had access already' }
+& $program backup folder $backups
+if ($LASTEXITCODE -ne 0) { Fail "it couldn't use a folder of the person's own" }
+if (-not (Get-Content (Join-Path $backups 'About these MoneyMap backups.txt'))) { Fail "it didn't use the folder" }
+& $program backup schedule friday 22
+if ($LASTEXITCODE -ne 0) { Fail "it couldn't change the schedule" }
+
+Step 'Keep the recovery key from people who are not administrators'
+$password = "Aa1!$([Guid]::NewGuid())"
+New-LocalUser mm-visitor -Password (ConvertTo-SecureString $password -AsPlainText -Force) | Out-Null
+Add-LocalGroupMember -SID S-1-5-32-545 -Member mm-visitor
+try {
+  $visitor = New-Object PSCredential mm-visitor, (ConvertTo-SecureString $password -AsPlainText -Force)
+  $said = "$env:TEMP\visitor.txt"
+  $try = Start-Process $program -ArgumentList 'backup', 'key' -Credential $visitor -WorkingDirectory $env:SystemRoot -RedirectStandardError $said -RedirectStandardOutput "$said.out" -LoadUserProfile -PassThru -Wait
+  Get-Content $said, "$said.out" | Write-Host
+  if ($try.ExitCode -eq 0) { Fail 'a visitor got the recovery key' }
+  if (-not (Select-String -Quiet 'only administrators' $said)) { Fail 'the visitor was not told why' }
+}
+finally { Remove-LocalUser mm-visitor }
+
 Step 'Restart after a crash'
 Stop-Process -Id $service.ProcessId -Force
 for ($try = 0; $try -lt 30 -and -not (Get-RunningVersion); $try++) { Start-Sleep 1 }
@@ -70,6 +95,7 @@ Step 'Update'
 if ((Install $New) -ne 0) { Fail "it didn't update" }
 Assert-Version $NewVersion
 if ((Get-FileHash $key).Hash -ne $before) { Fail "the update lost the server's key" }
+if (-not (Select-String -Quiet -SimpleMatch 'MoneyMap backups' "$data\backup-settings.json")) { Fail 'the update lost the backup folder' }
 
 Step 'Uninstall with the installed program'
 & $program uninstall

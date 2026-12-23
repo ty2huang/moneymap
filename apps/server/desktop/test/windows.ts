@@ -1,4 +1,4 @@
-// Uses the built Windows app the way a person does, with a server that has made-up records. It works through the web
+// Builds the Windows app and uses it the way a person does, with a server that has made-up records. It works through the web
 // view's debugging port, which the ones on other systems don't have.
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync } from "node:fs";
@@ -13,6 +13,7 @@ const desktop = dirname(import.meta.dirname);
 const work = mkdtempSync(join(tmpdir(), "moneymap-desktop-"));
 const data = join(work, "data");
 const server = join(work, "moneymap-server.exe");
+const app = join(work, "moneymap-server-desktop.exe");
 const screenshot = join(desktop, "bin", "screenshot.png");
 
 async function connect(): Promise<Browser> {
@@ -32,17 +33,25 @@ try {
     cwd: dirname(desktop),
     stdio: "inherit",
   });
+  execFileSync(
+    "go",
+    [
+      "build",
+      "-tags",
+      "production",
+      "-ldflags",
+      `-H windowsgui -X main.debuggingPort=${DEBUGGING_PORT}`,
+      "-o",
+      app,
+      ".",
+    ],
+    { cwd: desktop, stdio: "inherit" },
+  );
   running.push(
     spawn(server, ["-local", "-sample", "-data", data, "-addr", "127.0.0.1:47890"], {
       stdio: "inherit",
     }),
-    spawn(join(desktop, "bin", "moneymap-server-desktop.exe"), ["-data", data], {
-      stdio: "inherit",
-      env: {
-        ...process.env,
-        WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${DEBUGGING_PORT}`,
-      },
-    }),
+    spawn(app, ["-data", data], { stdio: "inherit" }),
   );
 
   const browser = await connect();

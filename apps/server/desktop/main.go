@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"path/filepath"
 
 	"connectrpc.com/connect"
 	"github.com/wailsapp/wails/v3/pkg/application"
@@ -22,6 +23,10 @@ import (
 
 const name = "MoneyMap Server"
 
+// The Windows test builds the app with this set, to use its window through the web view's debugging port. Wails ignores
+// the web view's own setting for it.
+var debuggingPort string
+
 //go:embed all:dist
 var dist embed.FS
 
@@ -30,12 +35,15 @@ var icon []byte
 
 func main() {
 	if err := run(); err != nil {
-		slog.Error("the desktop app failed", "error", err)
+		showError(err)
 		os.Exit(1)
 	}
 }
 
 func run() error {
+	if err := checkPlatform(); err != nil {
+		return err
+	}
 	installed, err := background.DataFolder()
 	if err != nil {
 		return err
@@ -51,6 +59,15 @@ func run() error {
 		return err
 	}
 
+	cache, err := os.UserCacheDir()
+	if err != nil {
+		return err
+	}
+	windowsOptions := application.WindowsOptions{WebviewUserDataPath: filepath.Join(cache, name)}
+	if debuggingPort != "" {
+		windowsOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + debuggingPort}
+	}
+
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:     name,
@@ -58,6 +75,7 @@ func run() error {
 		LogLevel: slog.LevelWarn,
 		Assets:   application.AssetOptions{Handler: handler(client, page), DisableLogging: true},
 		Services: []application.Service{application.NewService(&Desktop{server: client})},
+		Windows:  windowsOptions,
 		Linux:    application.LinuxOptions{ApplicationID: "io.github.ty2huang.moneymap.server"},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: "io.github.ty2huang.moneymap.server",

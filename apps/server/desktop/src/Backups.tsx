@@ -1,10 +1,14 @@
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
+import {
+  type Schedule as ScheduleChoice,
+  ScheduleSetting,
+} from "@moneymap/web/backups/ScheduleSetting";
+import { moment } from "@moneymap/web/backups/times";
 import { useState } from "react";
 import { errorText, problemText, server } from "./api";
 import { pickFolder } from "./desktop";
 import { RecoveryKey } from "./RecoveryKey";
 import { Restore } from "./Restore";
-import { HOURS, moment, WEEKDAYS } from "./times";
 import { useBackupChange } from "./useStatus";
 
 export function Backups({ status, isPaired }: { status: BackupStatus; isPaired: boolean }) {
@@ -126,56 +130,15 @@ function LastBackup({ status, isPaired }: { status: BackupStatus; isPaired: bool
 }
 
 function Schedule({ schedule }: { schedule: BackupSchedule | undefined }) {
-  const save = useBackupChange((next: { weekly: boolean; weekday: number; hour: number }) =>
+  const save = useBackupChange((next: ScheduleChoice) =>
     server.setBackupSchedule({ schedule: next }),
   );
   if (!schedule) return null;
-  // While it's being saved, the new one shows.
-  const { weekly, weekday, hour } = save.isPending ? save.variables : schedule;
   return (
-    <div className="setting">
-      <div className="setting-text">
-        <h3>Schedule</h3>
-        <p>If the computer is off then, it backs up once it’s on again.</p>
-        {save.error && (
-          <p className="problem" role="alert">
-            {errorText(save.error)}
-          </p>
-        )}
-      </div>
-      <div className="schedule">
-        <select
-          className="select select-sm"
-          aria-label="Day"
-          value={weekly ? weekday : "daily"}
-          onChange={({ target: { value } }) =>
-            save.mutate({
-              hour,
-              weekly: value !== "daily",
-              weekday: value === "daily" ? weekday : Number(value),
-            })
-          }
-        >
-          <option value="daily">Every day</option>
-          {WEEKDAYS.map((name, day) => (
-            <option key={name} value={day}>
-              {name}s
-            </option>
-          ))}
-        </select>
-        <select
-          className="select select-sm"
-          aria-label="Time"
-          value={hour}
-          onChange={({ target }) => save.mutate({ weekly, weekday, hour: Number(target.value) })}
-        >
-          {HOURS.map((option) => (
-            <option key={option.hour} value={option.hour}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-      </div>
-    </div>
+    <ScheduleSetting
+      schedule={save.isPending ? save.variables : schedule}
+      error={save.error ? errorText(save.error) : undefined}
+      onChange={save.mutate}
+    />
   );
 }

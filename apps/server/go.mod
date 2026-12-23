@@ -5,6 +5,9 @@ go 1.27.0
 replace github.com/ty2huang/moneymap/packages/contract => ../../packages/contract
 
 require (
+	connectrpc.com/connect v1.21.1
+	filippo.io/age v1.4.0
+	github.com/Microsoft/go-winio v0.6.4
 	github.com/coder/websocket v1.8.17
 	github.com/golang-jwt/jwt/v5 v5.4.0
 	github.com/google/uuid v1.6.0
@@ -19,10 +22,7 @@ require (
 )
 
 require (
-	connectrpc.com/connect v1.21.1 // indirect
-	filippo.io/age v1.4.0 // indirect
 	filippo.io/hpke v0.4.0 // indirect
-	github.com/Microsoft/go-winio v0.6.4 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect

@@ -6,7 +6,7 @@ interface Props {
   subtitle: string;
   canEdit: boolean;
   // The page's actions, which only show to people who can edit.
-  children: ReactNode;
+  children?: ReactNode;
 }
 
 export function PageHeader({ title, subtitle, canEdit, children }: Props) {

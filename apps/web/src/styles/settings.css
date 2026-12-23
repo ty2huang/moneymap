@@ -1,0 +1,76 @@
+.setting-page {
+  max-width: 680px;
+}
+.setting-page > .version {
+  margin: 16px 0 0;
+  font-size: 13px;
+  color: var(--text-3);
+}
+.setting {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 20px;
+  padding: 16px 0;
+  border-top: 1px solid var(--border);
+}
+.setting h3 {
+  margin: 0 0 2px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.setting-text {
+  min-width: 0;
+}
+.setting-text p {
+  margin: 0;
+  font-size: 13px;
+}
+.setting-buttons {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+.setting-hint {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-2);
+}
+.schedule {
+  display: flex;
+  flex: none;
+  gap: 8px;
+}
+.path {
+  overflow-wrap: anywhere;
+}
+.card-body > .warning {
+  margin: 0 0 16px;
+}
+.warning {
+  color: var(--warning);
+}
+.setting-text .warning {
+  margin-top: 4px;
+}
+.problem {
+  margin: 12px 0;
+  padding: 10px 12px;
+  color: var(--danger);
+  background: var(--danger-soft);
+  border-radius: 8px;
+}
+.setting-text .problem {
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  .setting {
+    flex-direction: column;
+    gap: 10px;
+  }
+  .setting-buttons {
+    align-items: flex-start;
+  }
+}
