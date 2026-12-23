@@ -102,7 +102,7 @@ The server backs up every night at 3 AM in the household's time zone, unless som
 
 The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else.
 
-Restoring replaces the household's records, after backing up the ones that are there, and open apps load the restored ones. A backup from another household or a newer version is refused.
+Restoring disconnects the apps, backs up the household's records in the data folder's `backups`, and replaces them. The apps then load the restored ones. A backup from another household or a newer version is refused.
 
 A backup can be opened without MoneyMap too, with [age](https://github.com/FiloSottile/age) and a file that has the recovery key in it:
 

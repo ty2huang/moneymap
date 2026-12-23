@@ -31,7 +31,7 @@ type Household struct {
 
 	mu      sync.RWMutex
 	records *store.Store // nil once closed, or if opening it again failed
-	hub     *live.Hub
+	hub     *live.Hub    // also nil while the records are being replaced, so that apps can't change them
 }
 
 var errClosed = errors.New("the household's records aren't open")
@@ -47,17 +47,28 @@ func (h *Household) open(ctx context.Context) error {
 		return err
 	}
 	h.records = records
-	h.hub = live.NewHub(records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
+	h.letAppsIn()
 	return nil
 }
 
+func (h *Household) letAppsIn() {
+	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, h.options.Version, h.options.Origins...)
+}
+
+func (h *Household) disconnectApps() {
+	if h.hub != nil {
+		h.hub.Close()
+		h.hub = nil
+	}
+}
+
 func (h *Household) close() error {
+	h.disconnectApps()
 	if h.records == nil {
 		return nil
 	}
-	h.hub.Close()
 	err := h.records.Close()
-	h.records, h.hub = nil, nil
+	h.records = nil
 	return err
 }
 
@@ -100,10 +111,22 @@ func (h *Household) Snapshot(ctx context.Context, path string) error {
 }
 
 // Replace disconnects the apps, which then load everything from the new database. If it can't be opened, the old one is
-// put back.
-func (h *Household) Replace(ctx context.Context, path string) error {
+// put back. keep can use the household. Only one Replace can run at a time.
+func (h *Household) Replace(ctx context.Context, path string, keep func() error) error {
+	h.mu.Lock()
+	h.disconnectApps()
+	h.mu.Unlock()
+	err := keep()
+
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	if h.records == nil {
+		return errors.Join(errClosed, err)
+	}
+	if err != nil {
+		h.letAppsIn()
+		return err
+	}
 	// Stopping halfway would leave nothing open.
 	ctx = context.WithoutCancel(ctx)
 	if err := h.close(); err != nil {

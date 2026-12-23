@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"crypto/ed25519"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -279,13 +280,44 @@ func TestAFailedReplacementKeepsTheRecords(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, path := range []string{junk, filepath.Join(t.TempDir(), "missing.db")} {
-		if err := h.Replace(t.Context(), path); err == nil {
+		if err := h.Replace(t.Context(), path, func() error { return nil }); err == nil {
 			t.Error("no error")
 		}
 		conn, _ = signInTo(t, h, server.URL, private, oneHousehold)
 		if names := accountNames(t, conn); !slices.Equal(names, []string{"Mine"}) {
 			t.Errorf("got accounts %v", names)
 		}
+	}
+}
+
+func TestAppsCantSaveOnceTheOldRecordsAreBeingKept(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	server := httptest.NewServer(h)
+	defer server.Close()
+	assign(t, h, assignment(public, oneHousehold))
+	conn, _ := signInTo(t, h, server.URL, private, oneHousehold)
+	addAccount(t, conn, "Mine")
+
+	failed := errors.New("the drive is full")
+	err := h.Replace(t.Context(), "unused", func() error {
+		if _, err := conn.Read(t.Context()); err == nil {
+			t.Error("the app is still connected")
+		}
+		if _, _, err := websocket.Dial(t.Context(), server.URL+"/ws", nil); err == nil {
+			t.Error("an app got in")
+		}
+		if err := h.Snapshot(t.Context(), filepath.Join(t.TempDir(), "copy.db")); err != nil {
+			t.Errorf("the old records can't be copied: %v", err)
+		}
+		return failed
+	})
+	if !errors.Is(err, failed) {
+		t.Errorf("got %v", err)
+	}
+	conn, _ = signInTo(t, h, server.URL, private, oneHousehold)
+	if names := accountNames(t, conn); !slices.Equal(names, []string{"Mine"}) {
+		t.Errorf("got accounts %v", names)
 	}
 }
 

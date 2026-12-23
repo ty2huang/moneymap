@@ -22,9 +22,6 @@ import (
 // seal writes the database at from as a backup, and reads it back before giving it its name.
 func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (err error) {
 	partial := to + partialExtension
-	if err := fileswap.Remove(ctx, partial); err != nil {
-		return err
-	}
 	sum, err := write(ctx, from, partial, key.Recipient())
 	if err == nil {
 		err = verify(ctx, partial, key, sum)

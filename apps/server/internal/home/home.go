@@ -179,12 +179,12 @@ func (h *Home) Snapshot(ctx context.Context, path string) error {
 	return household.Snapshot(ctx, path)
 }
 
-func (h *Home) Replace(ctx context.Context, path string) error {
+func (h *Home) Replace(ctx context.Context, path string, keep func() error) error {
 	household := h.current()
 	if household == nil {
 		return errClosed
 	}
-	return household.Replace(ctx, path)
+	return household.Replace(ctx, path, keep)
 }
 
 // Route is the tunnel to run now.

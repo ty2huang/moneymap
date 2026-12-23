@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -39,9 +40,10 @@ type Backup struct {
 	Size   int64
 }
 
-// fileName has the household's id, because several households can back up to the same folder.
+// fileName has the household's id, because several households can back up to the same folder. It's different each time,
+// even within the same second, so that no backup can replace another.
 func fileName(householdID string, at time.Time) string {
-	return prefix(householdID) + at.UTC().Format(timeInName) + extension
+	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + rand.Text() + extension
 }
 
 func prefix(householdID string) string { return "moneymap-" + householdID + "-" }
@@ -49,8 +51,9 @@ func prefix(householdID string) string { return "moneymap-" + householdID + "-" 
 func madeAt(name, householdID string) (time.Time, bool) {
 	rest, ours := strings.CutPrefix(name, prefix(householdID))
 	rest, whole := strings.CutSuffix(rest, extension)
-	at, err := time.Parse(timeInName, rest)
-	return at, ours && whole && err == nil
+	timestamp, _, unique := strings.Cut(rest, "-")
+	at, err := time.Parse(timeInName, timestamp)
+	return at, ours && whole && unique && err == nil
 }
 
 // list returns the household's backups, newest first.

@@ -37,7 +37,10 @@ func (r *oneStore) Household() (store.Household, bool) {
 	return *r.household, true
 }
 
-func (r *oneStore) Replace(ctx context.Context, path string) (err error) {
+func (r *oneStore) Replace(ctx context.Context, path string, keep func() error) (err error) {
+	if err := keep(); err != nil {
+		return err
+	}
 	if err := r.Close(); err != nil {
 		return err
 	}
@@ -175,6 +178,45 @@ func TestRestoringFirstBacksUpWhatItReplaces(t *testing.T) {
 	replaced := f.list()[0]
 	if !replaced.MadeAt.Equal(f.clock) || f.inspect(replaced.Path, "").Transactions == 0 {
 		t.Errorf("the replaced records aren't in %v", replaced)
+	}
+}
+
+func TestBackupsInTheSameSecondDontReplaceEachOther(t *testing.T) {
+	f := setUp(t)
+	empty := f.backUpAndList()[0]
+	f.addSample()
+	if err := f.Restore(t.Context(), empty.Path, ""); err != nil {
+		t.Fatal(err)
+	}
+	made := f.backUpAndList()
+	withRecords := 0
+	for _, backup := range made {
+		if f.inspect(backup.Path, "").Transactions > 0 {
+			withRecords++
+		}
+	}
+	if len(made) != 3 || withRecords != 1 {
+		t.Errorf("%d of %d have the replaced records", withRecords, len(made))
+	}
+}
+
+func TestRestoringThinsOutWhatEarlierRestoresKept(t *testing.T) {
+	f := setUp(t)
+	if err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	made := f.backUpAndList()[0]
+	for i := range keepNewest + 5 {
+		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(-time.Duration(i)*time.Minute)))
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := f.Restore(t.Context(), made.Path, ""); err != nil {
+		t.Fatal(err)
+	}
+	if left, err := list(f.standardFolder(), household.ID); err != nil || len(left) != keepNewest {
+		t.Errorf("%d are left, %v", len(left), err)
 	}
 }
 
@@ -409,14 +451,13 @@ func TestALinkInTheFolderIsntFollowed(t *testing.T) {
 	if err := os.WriteFile(other, []byte("mine"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	planted := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock)+partialExtension)
+	planted := filepath.Join(f.standardFolder(), "planted")
 	if err := os.Symlink(other, planted); err != nil {
 		t.Skip("this account can't make links:", err)
 	}
 	if _, err := write(t.Context(), other, planted, f.keys.current().Recipient()); !errors.Is(err, fs.ErrExist) {
 		t.Errorf("got %v", err)
 	}
-	f.backUpAndList()
 	if data, err := os.ReadFile(other); err != nil || string(data) != "mine" {
 		t.Errorf("got %q, %v", data, err)
 	}
