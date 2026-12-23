@@ -55,8 +55,9 @@ try {
   );
 
   const browser = await connect();
-  const page = browser.contexts()[0]?.pages()[0];
-  if (!page) throw new Error("The app has no page");
+  const [context] = browser.contexts();
+  if (!context) throw new Error("The web view has no context");
+  const page = context.pages()[0] ?? (await context.waitForEvent("page"));
   try {
     await page.getByText("This computer is paired").waitFor();
     await page.getByLabel("Day").selectOption("Fridays");
