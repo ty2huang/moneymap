@@ -11,6 +11,8 @@ import (
 	"golang.org/x/sys/windows"
 )
 
+const everyone = "*S-1-1-0"
+
 // The tests give the service's rights to a built-in account, because the service's own exists only once installed.
 func testAccount(t *testing.T) *windows.SID {
 	t.Helper()
@@ -74,11 +76,14 @@ func TestInstallingAgainLimitsWhatIsAlreadyThere(t *testing.T) {
 		t.Fatal(err)
 	}
 	setOwner(t, dir, administrators)
+	if out, err := exec.Command("icacls", file, "/grant", everyone+":R").CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
 	if err := prepareData(dir, account); err != nil {
 		t.Fatal(err)
 	}
 	checkLimited(t, dir)
-	if got := rightsOf(t, file); strings.Count(got, "(") != 3 {
+	if got := rightsOf(t, file); !strings.HasPrefix(got, "O:BA") || strings.Count(got, "(") != 3 || strings.Count(got, ";ID;") != 3 {
 		t.Errorf("rights of a file inside = %s, want only the folder's three", got)
 	}
 }
@@ -102,15 +107,35 @@ func TestRefusesAFolderSomeoneElseMade(t *testing.T) {
 	}
 }
 
+func makeLink(t *testing.T, link, target string) {
+	t.Helper()
+	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+		t.Fatalf("%v: %s", err, out)
+	}
+}
+
+func TestRefusesALinkInTheFolder(t *testing.T) {
+	account, dir, target := testAccount(t), filepath.Join(t.TempDir(), "data"), t.TempDir()
+	if err := prepareData(dir, account); err != nil {
+		t.Fatal(err)
+	}
+	makeLink(t, filepath.Join(dir, "logs"), target)
+	before := rightsOf(t, target)
+	if err := prepareData(dir, account); !errors.Is(err, errFolderNotOurs) {
+		t.Errorf("err = %v, want %v", err, errFolderNotOurs)
+	}
+	if after := rightsOf(t, target); after != before {
+		t.Errorf("changed the rights of the link's target from %s to %s", before, after)
+	}
+}
+
 func TestRefusesALinkToAnotherFolder(t *testing.T) {
 	account, parent := testAccount(t), t.TempDir()
 	target, link := filepath.Join(parent, "target"), filepath.Join(parent, "data")
 	if err := prepareData(target, account); err != nil {
 		t.Fatal(err)
 	}
-	if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
-		t.Fatalf("%v: %s", err, out)
-	}
+	makeLink(t, link, target)
 	if err := prepareData(link, account); !errors.Is(err, errFolderNotOurs) {
 		t.Errorf("err = %v, want %v", err, errFolderNotOurs)
 	}

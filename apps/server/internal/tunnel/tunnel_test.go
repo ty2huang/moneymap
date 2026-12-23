@@ -302,7 +302,8 @@ func TestRealQuickTunnel(t *testing.T) {
 	case <-time.After(3 * time.Minute):
 		t.Fatal("no address after 3 minutes")
 	}
-	res, err := http.Get(address)
+	client := http.Client{Timeout: 10 * time.Second}
+	res, err := client.Get(address)
 	if err != nil {
 		t.Fatal(err)
 	}

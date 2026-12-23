@@ -117,16 +117,17 @@ func Install(address string) error {
 	if err != nil {
 		return err
 	}
-	installed, err := stop(s)
+	before, err := stop(s)
 	if err != nil {
 		return err
 	}
-	if err := checkFree(address); err != nil {
+	if err := replaceProgram(f, address); err != nil {
+		if before == service.StatusRunning {
+			err = errors.Join(err, s.Start())
+		}
 		return err
 	}
-	if err := copySelf(f.exe()); err != nil {
-		return fmt.Errorf("copying the server to %s: %w", f.program, err)
-	}
+	installed := before != service.StatusUnknown
 	if !installed {
 		if err := s.Install(); err != nil {
 			return err
@@ -161,11 +162,11 @@ func Uninstall() error {
 	} else if running {
 		return errors.New("Windows can't delete a program while it's running; uninstall with another copy of it")
 	}
-	installed, err := stop(s)
+	before, err := stop(s)
 	if err != nil {
 		return err
 	}
-	if installed {
+	if before != service.StatusUnknown {
 		if err := s.Uninstall(); err != nil {
 			return err
 		}
@@ -189,18 +190,27 @@ func prepare() (folders, service.Service, error) {
 	return f, s, err
 }
 
-func stop(s service.Service) (installed bool, err error) {
-	status, err := s.Status()
+// stop returns what the service was doing before, or StatusUnknown if it isn't installed.
+func stop(s service.Service) (before service.Status, err error) {
+	before, err = s.Status()
 	if errors.Is(err, service.ErrNotInstalled) {
-		return false, nil
+		return service.StatusUnknown, nil
 	}
-	if err != nil {
-		return false, err
+	if err == nil && before == service.StatusRunning {
+		err = s.Stop()
 	}
-	if status == service.StatusRunning {
-		return true, s.Stop()
+	return before, err
+}
+
+// replaceProgram leaves the installed program as it was if it fails.
+func replaceProgram(f folders, address string) error {
+	if err := checkFree(address); err != nil {
+		return err
 	}
-	return true, nil
+	if err := copySelf(f.exe()); err != nil {
+		return fmt.Errorf("copying the server to %s: %w", f.program, err)
+	}
+	return nil
 }
 
 func checkFree(address string) error {
