@@ -1,6 +1,6 @@
 // Even steps of 1, 2, 2.5 or 5 times a power of ten that cover both ends, about `count` of them.
 export function ticksFor(least: number, most: number, count: number): number[] {
-  const rough = (most - least || Math.abs(most) || 1) / count;
+  const rough = Math.max((most - least || Math.abs(most)) / count, 1);
   const power = 10 ** Math.floor(Math.log10(rough));
   const step = ([1, 2, 2.5, 5].find((n) => n * power >= rough) ?? 10) * power;
   const first = Math.floor(least / step);

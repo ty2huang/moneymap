@@ -77,7 +77,7 @@ export interface Column<R, P> {
   editText?: (row: R) => string;
   parse: (text: string, row: R, context: ParseContext) => Parsed<P>;
   // Null if the cell can't be empty. Then required says why.
-  clear: (row: R) => P | null;
+  clear: (row: R, context: ParseContext) => P | null;
   required?: string;
   options?: (row: R) => Option<P>[];
   // Any text is allowed, and the options are only suggestions.

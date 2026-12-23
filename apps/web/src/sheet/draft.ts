@@ -100,8 +100,9 @@ export function readDraft<R extends SheetRow, P>(
   const isMatch = Boolean(text) && draft.isDirty && !column.isFree;
   if (active && (draft.picked !== null || isMatch)) return { patch: active.patch };
   if (!draft.isDirty) return { patch: null };
-  if (text) return column.parse(text, row, { signed: false, given: [] });
+  const alone = { signed: false, given: [] };
+  if (text) return column.parse(text, row, alone);
   if (row.isNew) return { patch: null };
-  const patch = column.clear(row);
+  const patch = column.clear(row, alone);
   return patch || !column.required ? { patch } : { error: column.required };
 }

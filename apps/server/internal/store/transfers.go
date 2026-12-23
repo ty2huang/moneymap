@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"slices"
 	"unicode/utf8"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
@@ -49,23 +50,22 @@ func (e *edit) checkTransfer(ctx context.Context, before, next *db.Transfer, _ [
 	}
 
 	var from, to db.Account
+	var were []*string
+	if before != nil {
+		were = []*string{before.FromAccountID, before.ToAccountID}
+	}
 	for _, side := range []struct {
 		field   string
 		id      *string
-		was     func(*db.Transfer) *string
 		account *db.Account
 	}{
-		{"from_account_id", next.FromAccountID, func(t *db.Transfer) *string { return t.FromAccountID }, &from},
-		{"to_account_id", next.ToAccountID, func(t *db.Transfer) *string { return t.ToAccountID }, &to},
+		{"from_account_id", next.FromAccountID, &from},
+		{"to_account_id", next.ToAccountID, &to},
 	} {
 		if side.id == nil {
 			continue
 		}
-		var was *string
-		if before != nil {
-			was = side.was(before)
-		}
-		account, problems, err := e.usableAccount(ctx, typeTransfer, next.ID, *side.id, was, side.field)
+		account, problems, err := e.usableAccount(ctx, typeTransfer, next.ID, *side.id, side.field, were...)
 		if len(problems) > 0 || err != nil {
 			return problems, err
 		}
@@ -82,9 +82,9 @@ func (e *edit) checkTransfer(ctx context.Context, before, next *db.Transfer, _ [
 }
 
 // usableAccount finds the account a record is being put in. A disabled one takes no new records, except those that were
-// in it before, so that undoing a delete or a move can put them back.
+// in it before, so that undoing a delete or a move can put them back. were has the accounts that it's in now, if any.
 func (e *edit) usableAccount(
-	ctx context.Context, recordType, recordID, accountID string, was *string, field string,
+	ctx context.Context, recordType, recordID, accountID, field string, were ...*string,
 ) (db.Account, []*homev1.Error, error) {
 	account, err := e.q.GetAccount(ctx, accountID)
 	if errors.Is(err, sql.ErrNoRows) {
@@ -93,7 +93,8 @@ func (e *edit) usableAccount(
 	if err != nil {
 		return account, nil, err
 	}
-	if account.DisabledOn == nil || (was != nil && *was == accountID) {
+	isInIt := slices.ContainsFunc(were, func(was *string) bool { return was != nil && *was == accountID })
+	if account.DisabledOn == nil || isInIt {
 		return account, nil, nil
 	}
 	wasInIt, err := e.q.WasInAccount(ctx, db.WasInAccountParams{RecordType: recordType, ID: recordID, AccountID: accountID})

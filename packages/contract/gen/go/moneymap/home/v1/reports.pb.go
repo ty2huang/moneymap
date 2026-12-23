@@ -142,8 +142,9 @@ func (ReportCell_Section) EnumDescriptor() ([]byte, []int) {
 
 // Sent after a save or new prices, at most once a second. Apps ask again for the reports they're showing.
 type ReportsChanged struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seq           uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The last change that was saved, or 0 if there was none since the server started.
+	Seq           uint64 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -224,7 +225,7 @@ func (*GetBalancesRequest) Descriptor() ([]byte, []int) {
 type GetBalancesResponse struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Accounts []*AccountBalance      `protobuf:"bytes,1,rep,name=accounts,proto3" json:"accounts,omitempty"`
-	// Active accounts and assets still owned. Missing until the server has exchange rates.
+	// Active accounts and assets still owned. Missing if they need exchange rates that the server doesn't have yet.
 	Totals        *Totals `protobuf:"bytes,2,opt,name=totals,proto3" json:"totals,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -588,7 +589,8 @@ type ReportCell struct {
 	Section ReportCell_Section `protobuf:"varint,2,opt,name=section,proto3,enum=moneymap.home.v1.ReportCell_Section" json:"section,omitempty"`
 	// Income and expenses: the subcategory or category. Missing is uncategorized.
 	CategoryId *string `protobuf:"bytes,3,opt,name=category_id,json=categoryId,proto3,oneof" json:"category_id,omitempty"`
-	// The other sections: the loan or investment account or, for transfer fees, the account it was sent from.
+	// The other sections: the loan or investment account or, for transfer fees, the account it was sent from. If that isn't one
+	// of the household's, the account it arrived in.
 	AccountId *string `protobuf:"bytes,4,opt,name=account_id,json=accountId,proto3,oneof" json:"account_id,omitempty"`
 	// Positive adds to its section. Only income adds to the net at the bottom.
 	AmountCents   int64 `protobuf:"varint,5,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
@@ -701,7 +703,7 @@ func (*GetNetWorthRequest) Descriptor() ([]byte, []int) {
 type GetNetWorthResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Points []*NetWorthPoint       `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`
-	// Accounts in these currencies are missing from the totals, because the server has no exchange rates yet.
+	// Accounts and transfers in these currencies are missing from the totals, because the server has no exchange rates yet.
 	LeftOut       []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -898,10 +900,11 @@ type Holding struct {
 	PriceE8        *int64 `protobuf:"varint,7,opt,name=price_e8,json=priceE8,proto3,oneof" json:"price_e8,omitempty"`
 	// Set when there's no market price and this is from the last trade.
 	PriceFromTradeOn *string `protobuf:"bytes,8,opt,name=price_from_trade_on,json=priceFromTradeOn,proto3,oneof" json:"price_from_trade_on,omitempty"`
-	ValueCents       *int64  `protobuf:"varint,9,opt,name=value_cents,json=valueCents,proto3,oneof" json:"value_cents,omitempty"`
-	GainCents        *int64  `protobuf:"varint,10,opt,name=gain_cents,json=gainCents,proto3,oneof" json:"gain_cents,omitempty"`
-	ValueHomeCents   *int64  `protobuf:"varint,11,opt,name=value_home_cents,json=valueHomeCents,proto3,oneof" json:"value_home_cents,omitempty"`
-	GainHomeCents    *int64  `protobuf:"varint,12,opt,name=gain_home_cents,json=gainHomeCents,proto3,oneof" json:"gain_home_cents,omitempty"`
+	// Missing without a price, and if missing_trades is set. Balances leave those shares out too.
+	ValueCents     *int64 `protobuf:"varint,9,opt,name=value_cents,json=valueCents,proto3,oneof" json:"value_cents,omitempty"`
+	GainCents      *int64 `protobuf:"varint,10,opt,name=gain_cents,json=gainCents,proto3,oneof" json:"gain_cents,omitempty"`
+	ValueHomeCents *int64 `protobuf:"varint,11,opt,name=value_home_cents,json=valueHomeCents,proto3,oneof" json:"value_home_cents,omitempty"`
+	GainHomeCents  *int64 `protobuf:"varint,12,opt,name=gain_home_cents,json=gainHomeCents,proto3,oneof" json:"gain_home_cents,omitempty"`
 	// More were sold than bought in an account that can't sell short, so a purchase is missing.
 	MissingTrades bool `protobuf:"varint,13,opt,name=missing_trades,json=missingTrades,proto3" json:"missing_trades,omitempty"`
 	// Set when the price was typed in: the day it's from.
@@ -1076,7 +1079,7 @@ func (*GetContributionRoomRequest) Descriptor() ([]byte, []int) {
 
 type GetContributionRoomResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One for each plan that someone has an account or a room entry for.
+	// One for each plan that someone has an active account or a room entry for.
 	People []*ContributionRoom `protobuf:"bytes,1,rep,name=people,proto3" json:"people,omitempty"`
 	// Transfers in these currencies are missing from the figures, because the server has no exchange rates yet.
 	LeftOut []Currency `protobuf:"varint,2,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`

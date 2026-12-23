@@ -1,13 +1,15 @@
 import { describe, expect, test } from "vitest";
 import type { Account } from "../data/model";
-import { type AccountFields, fieldsOf, readAccount } from "./accountFields";
+import { type AccountFields, type AccountUses, fieldsOf, readAccount } from "./accountFields";
 
 const TODAY = "2026-12-22";
+const unused = { hasTrades: false, hasAsset: false };
 const read = (patch: Partial<AccountFields>) =>
   readAccount(
     { ...fieldsOf(null, "CAD", TODAY), name: "Card", startBalance: "10", ...patch },
     TODAY,
     null,
+    unused,
   );
 
 describe("an account’s form", () => {
@@ -36,16 +38,30 @@ describe("an account’s form", () => {
       interestRate: 4890,
     };
     const { id, disabledOn, ...values } = account;
-    expect(readAccount(fieldsOf(account, "CAD", TODAY), TODAY, account)).toEqual({ values });
+    expect(readAccount(fieldsOf(account, "CAD", TODAY), TODAY, account, unused)).toEqual({
+      values,
+    });
   });
 
   test("keeps a start date that a new time zone put in the future", () => {
     const { values } = read({}) as { values: Omit<Account, "id" | "disabledOn"> };
     const opened = { ...values, id: "a", disabledOn: null, startOn: "2026-12-23" };
     const fields = fieldsOf(opened, "CAD", TODAY);
-    expect(readAccount(fields, TODAY, opened)).toHaveProperty("values");
+    expect(readAccount(fields, TODAY, opened, unused)).toHaveProperty("values");
     const moved = { ...fields, startOn: "2026-12-24" };
-    expect(readAccount(moved, TODAY, opened)).toHaveProperty("problems.startOn");
+    expect(readAccount(moved, TODAY, opened, unused)).toHaveProperty("problems.startOn");
+  });
+
+  test("keeps a type that its trades or an asset need", () => {
+    const problemFor = (type: Account["type"], uses: Partial<AccountUses>) => {
+      const fields = { ...fieldsOf(null, "CAD", TODAY), name: "A", startBalance: "0", type };
+      const answer = readAccount(fields, TODAY, null, { ...unused, ...uses });
+      return "problems" in answer ? answer.problems : null;
+    };
+    expect(problemFor("savings", { hasTrades: true })).toHaveProperty("type");
+    expect(problemFor("rrsp", { hasTrades: true })).toBeNull();
+    expect(problemFor("creditCard", { hasAsset: true })).toHaveProperty("type");
+    expect(problemFor("autoLoan", { hasAsset: true })).toBeNull();
   });
 
   test("leaves out what doesn’t apply to the type", () => {

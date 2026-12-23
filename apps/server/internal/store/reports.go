@@ -208,13 +208,24 @@ func (l *ledger) sides(t db.Transfer) (from, to db.Account) {
 	return from, to
 }
 
-// lost is what didn't arrive of a transfer between two accounts in the same currency.
+// lost is a transfer's fee or interest: what didn't arrive, if that's in the same currency.
 func (l *ledger) lost(t db.Transfer) int64 {
 	from, to := l.sides(t)
-	if from.ID == "" || to.ID == "" || from.Currency != to.Currency || t.SentCents == nil || t.ReceivedCents == nil {
+	isExchange := from.ID != "" && to.ID != "" && from.Currency != to.Currency
+	if isExchange || t.SentCents == nil || t.ReceivedCents == nil {
 		return 0
 	}
 	return *t.SentCents - *t.ReceivedCents
+}
+
+func (c *cells) addTransferFee(t db.Transfer) {
+	from, to := c.ledger.sides(t)
+	payer := from
+	if payer.ID == "" {
+		payer = to
+	}
+	key := cellKey{section: homev1.ReportCell_SECTION_TRANSFER_FEES, accountID: payer.ID}
+	c.add(t.SentOn, key, c.ledger.lost(t), payer.Currency)
 }
 
 func (l *ledger) net() *homev1.GetIncomeExpensesResponse {
@@ -226,12 +237,11 @@ func (l *ledger) net() *homev1.GetIncomeExpensesResponse {
 	}
 	c.addTransactions(reimbursed)
 	for _, t := range l.transfers {
-		from, to := l.sides(t)
-		key := cellKey{section: homev1.ReportCell_SECTION_TRANSFER_FEES, accountID: from.ID}
-		if isLoan(to.Type) {
-			key = cellKey{section: homev1.ReportCell_SECTION_LOAN_INTEREST, accountID: to.ID}
+		if _, to := l.sides(t); isLoan(to.Type) {
+			c.add(t.SentOn, cellKey{section: homev1.ReportCell_SECTION_LOAN_INTEREST, accountID: to.ID}, l.lost(t), to.Currency)
+		} else {
+			c.addTransferFee(t)
 		}
-		c.add(t.SentOn, key, l.lost(t), from.Currency)
 	}
 	for _, t := range l.trades {
 		if !isComplete(t) {
@@ -250,10 +260,14 @@ func (l *ledger) cashflow() *homev1.GetIncomeExpensesResponse {
 		from, to := l.sides(t)
 		loanPayment := homev1.ReportCell_SECTION_LOAN_PAYMENTS
 		if isLoan(to.Type) {
-			if from.ID != "" && t.SentCents != nil {
-				c.add(t.SentOn, cellKey{section: loanPayment, accountID: to.ID}, *t.SentCents, from.Currency)
-			} else if received, ok := l.received(t); ok {
-				c.add(t.SentOn, cellKey{section: loanPayment, accountID: to.ID}, received, to.Currency)
+			sentIn := from.Currency
+			if from.ID == "" {
+				sentIn = to.Currency
+			}
+			if t.SentCents != nil {
+				c.add(t.SentOn, cellKey{section: loanPayment, accountID: to.ID}, *t.SentCents, sentIn)
+			} else if t.ReceivedCents != nil {
+				c.add(t.SentOn, cellKey{section: loanPayment, accountID: to.ID}, *t.ReceivedCents, to.Currency)
 			}
 		}
 		if isLoan(from.Type) {
@@ -264,7 +278,7 @@ func (l *ledger) cashflow() *homev1.GetIncomeExpensesResponse {
 			}
 		}
 		if !isLoan(from.Type) && !isLoan(to.Type) {
-			c.add(t.SentOn, cellKey{section: homev1.ReportCell_SECTION_TRANSFER_FEES, accountID: from.ID}, l.lost(t), from.Currency)
+			c.addTransferFee(t)
 		}
 	}
 	for _, t := range l.trades {

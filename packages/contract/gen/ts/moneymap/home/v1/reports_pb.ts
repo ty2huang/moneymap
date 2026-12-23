@@ -26,6 +26,8 @@ export const file_moneymap_home_v1_reports: GenFile = /*@__PURE__*/
  */
 export type ReportsChanged = Message<"moneymap.home.v1.ReportsChanged"> & {
   /**
+   * The last change that was saved, or 0 if there was none since the server started.
+   *
    * @generated from field: uint64 seq = 1;
    */
   seq: bigint;
@@ -61,7 +63,7 @@ export type GetBalancesResponse = Message<"moneymap.home.v1.GetBalancesResponse"
   accounts: AccountBalance[];
 
   /**
-   * Active accounts and assets still owned. Missing until the server has exchange rates.
+   * Active accounts and assets still owned. Missing if they need exchange rates that the server doesn't have yet.
    *
    * @generated from field: moneymap.home.v1.Totals totals = 2;
    */
@@ -248,7 +250,8 @@ export type ReportCell = Message<"moneymap.home.v1.ReportCell"> & {
   categoryId?: string | undefined;
 
   /**
-   * The other sections: the loan or investment account or, for transfer fees, the account it was sent from.
+   * The other sections: the loan or investment account or, for transfer fees, the account it was sent from. If that isn't one
+   * of the household's, the account it arrived in.
    *
    * @generated from field: optional string account_id = 4;
    */
@@ -345,7 +348,7 @@ export type GetNetWorthResponse = Message<"moneymap.home.v1.GetNetWorthResponse"
   points: NetWorthPoint[];
 
   /**
-   * Accounts in these currencies are missing from the totals, because the server has no exchange rates yet.
+   * Accounts and transfers in these currencies are missing from the totals, because the server has no exchange rates yet.
    *
    * @generated from field: repeated moneymap.home.v1.Currency left_out = 2;
    */
@@ -466,6 +469,8 @@ export type Holding = Message<"moneymap.home.v1.Holding"> & {
   priceFromTradeOn?: string | undefined;
 
   /**
+   * Missing without a price, and if missing_trades is set. Balances leave those shares out too.
+   *
    * @generated from field: optional int64 value_cents = 9;
    */
   valueCents?: bigint | undefined;
@@ -525,7 +530,7 @@ export const GetContributionRoomRequestSchema: GenMessage<GetContributionRoomReq
  */
 export type GetContributionRoomResponse = Message<"moneymap.home.v1.GetContributionRoomResponse"> & {
   /**
-   * One for each plan that someone has an account or a room entry for.
+   * One for each plan that someone has an active account or a room entry for.
    *
    * @generated from field: repeated moneymap.home.v1.ContributionRoom people = 1;
    */

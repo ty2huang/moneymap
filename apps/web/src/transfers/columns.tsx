@@ -169,6 +169,7 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
         const cents = receivedOf(row);
         return cents === null ? "" : centsText(cents);
       },
+      editText: (row) => (row.received === null ? "" : centsText(row.received)),
       parse(text) {
         const read = parseAmount(text);
         return "error" in read ? read : { patch: { received: read.cents } };
