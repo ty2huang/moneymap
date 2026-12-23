@@ -1,4 +1,5 @@
 import { exports } from "cloudflare:workers";
+import { Code } from "@connectrpc/connect";
 import { MoveProgress, MoveState, ServerState } from "@moneymap/contract/cloud";
 import { importJWK, jwtVerify } from "jose";
 import { expect, test, vi } from "vitest";
@@ -159,7 +160,13 @@ test("deleting a household whose move got stuck at the end frees both computers"
     .mockRejectedValueOnce(new Error("the old server's object is gone for a moment"));
   await move({ withoutRecords: true });
   await expect.poll(() => releasing.mock.calls.length).toBe(1);
-  expect(await household()).toMatchObject({ server: { id: newPc.id } });
+  expect(await household()).toMatchObject({
+    server: { id: newPc.id },
+    move: { serverLabel: "Attic PC", state: MoveState.FINISHING },
+  });
+  await expect(jordan.households.cancelServerMove({ householdId })).rejects.toMatchObject({
+    code: Code.FailedPrecondition,
+  });
   await jordan.households.deleteHousehold({ householdId, confirmName: "The Lee Household" });
   for (const computer of [oldPc, newPc]) {
     await computer.next("assignment");

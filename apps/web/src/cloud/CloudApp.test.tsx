@@ -409,18 +409,23 @@ test.each([
 test("says that another owner started a move, and what to do with an old new computer", async () => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   let move: object | undefined;
+  let isReachable = true;
+  const details = () => ({
+    household: {
+      id: "h_1",
+      name: "Lee",
+      server: { label: "Office PC", state: "SERVER_STATE_ONLINE" },
+      move,
+    },
+    members: [{ user, role: "ROLE_OWNER" }],
+  });
   stubCloud({
-    GetHousehold: () => ({
-      household: {
-        id: "h_1",
-        name: "Lee",
-        server: { label: "Office PC", state: "SERVER_STATE_ONLINE" },
-        move,
-      },
-      members: [{ user, role: "ROLE_OWNER" }],
-    }),
+    GetHousehold: () => (isReachable ? details() : refusal(503, "unavailable")),
     CheckPairingCode: () => ({ computerName: "New PC" }),
-    MoveServer: () => refusal(501, "unimplemented"),
+    MoveServer() {
+      isReachable = false;
+      return refusal(501, "unimplemented");
+    },
   });
   const client = new HouseholdClient({ getAccess: () => new Promise(() => {}), appVersion: "" });
   const me = { userId: "u_1", name: user.name, role: "owner", hasLeft: false } as const;
@@ -437,6 +442,8 @@ test("says that another owner started a move, and what to do with an old new com
   fireEvent.click(screen.getAllByRole("button", { name: "Move" }).at(-1) as HTMLElement);
   expect(await screen.findByText(/^The new computer has an older MoneyMap Server/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+  await waitFor(() => expect(screen.queryByLabelText("Pairing code")).toBeNull());
+  isReachable = true;
   move = { serverLabel: "Attic PC", state: "MOVE_STATE_COPYING" };
   await vi.advanceTimersByTimeAsync(15_000);
   expect(await screen.findByText(/^Its records are moving to Attic PC/)).toBeDefined();

@@ -100,7 +100,7 @@ export interface ServerInfo {
   // An https or loopback http URL, or "" if the server has none.
   address: string;
   movingOut: MoveOut | undefined;
-  moveProgress: MoveProgress | undefined;
+  movingIn: MoveIn | undefined;
 }
 
 // Holds the WebSocket of one home server, and what the cloud knows about that server. It's named by the server's id.
@@ -525,7 +525,7 @@ export class HomeServer extends DurableObject<Env> {
       lastSeenAt: socket ? this.#lastHeard(socket) : (this.#get("lastSeenAt") ?? 0),
       address: this.#get("address") ?? "",
       movingOut: this.#get("movingOut"),
-      moveProgress: this.#get("movingIn")?.progress,
+      movingIn: this.#get("movingIn"),
     };
   }
 

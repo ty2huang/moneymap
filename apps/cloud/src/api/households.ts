@@ -23,7 +23,7 @@ type HouseholdRow = typeof households.$inferSelect;
 
 export async function householdMessage(household: HouseholdRow, role: MemberRole) {
   const { id, name, currency, serverId, serverLabel } = household;
-  const { isOnline, lastSeenAt, version, channelKey, movingOut } =
+  const { isOnline, lastSeenAt, version, channelKey, movingOut, movingIn } =
     await exports.HomeServer.getByName(serverId).info();
   return {
     id,
@@ -44,6 +44,8 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
         state: movingOut.isHandedOver ? MoveState.FINISHING : await moveState(movingOut.to),
       },
     }),
+    // The database names the new server just before it takes over.
+    ...(movingIn && { move: { serverLabel: movingIn.label, state: MoveState.FINISHING } }),
   };
 }
 
@@ -53,9 +55,9 @@ const MOVE_STATES: Partial<Record<MoveProgress, MoveState>> = {
   [MoveProgress.FAILED]: MoveState.FAILED,
 };
 async function moveState(newServerId: string): Promise<MoveState> {
-  const { isOnline, moveProgress } = await exports.HomeServer.getByName(newServerId).info();
+  const { isOnline, movingIn } = await exports.HomeServer.getByName(newServerId).info();
   if (!isOnline) return MoveState.NEW_SERVER_OFFLINE;
-  return MOVE_STATES[moveProgress ?? MoveProgress.COPYING] ?? MoveState.COPYING;
+  return MOVE_STATES[movingIn?.progress ?? MoveProgress.COPYING] ?? MoveState.COPYING;
 }
 
 // False if it's too late, because the new server is taking over.
@@ -265,7 +267,8 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
   async cancelServerMove({ householdId }, { values }) {
     const db = values.get(databaseKey)();
     await changeAsOwner(db, values.get(callerKey)().id, householdId, async (_, { serverId }) => {
-      if (!(await stopMove(serverId))) throw tooLate();
+      const { movingIn } = await exports.HomeServer.getByName(serverId).info();
+      if (movingIn || !(await stopMove(serverId))) throw tooLate();
     });
     return {};
   },

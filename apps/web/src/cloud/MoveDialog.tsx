@@ -35,7 +35,10 @@ export function MoveDialog(props: Props) {
       if (pairing.explain(error)) return;
       toast(problemOf(codeOf(error), oldComputer), "error");
     },
-    onSettled: () => queries.invalidateQueries({ queryKey: householdKey(householdId) }),
+    onSettled() {
+      // Not returned, because the dialog would stay busy for as long as the cloud can't be reached.
+      void queries.invalidateQueries({ queryKey: householdKey(householdId) });
+    },
   });
   const canMove = isOldOnline || isOldLost;
   return (
