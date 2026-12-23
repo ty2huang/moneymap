@@ -21,7 +21,7 @@ pnpm install
 pnpm dev
 ```
 
-Then open http://localhost:5173. The server listens on port 47821, on this computer only.
+Then open http://localhost:5173. The server listens on port 47822, on this computer only. An installed MoneyMap Server uses 47821, so both can run at once.
 
 ## Other commands
 
