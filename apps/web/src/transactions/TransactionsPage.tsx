@@ -1,11 +1,11 @@
-import { Link } from "@tanstack/react-router";
 import { useState, useSyncExternalStore } from "react";
 import { saveEdits, useHousehold } from "../app/household";
 import { money, sumText } from "../lib/money";
+import { AddAccountFirst } from "../sheet/AddAccountFirst";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import { Icon, iconNamed } from "../ui/Icon";
+import { iconNamed } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { Amount } from "./columns";
 import { LinkPill } from "./LinkPill";
@@ -112,18 +112,9 @@ export function TransactionsPage({ accountId }: { accountId: string | undefined 
           />
         )}
         notReady={
-          <div className="card empty">
-            <div className="empty-icon">
-              <Icon name="wallet" size={22} />
-            </div>
-            <h2>Add an account first</h2>
-            <p>
-              Every transaction belongs to an account, such as a chequing account or a credit card.
-            </p>
-            <Link to="/accounts" className="btn btn-primary">
-              Go to Accounts
-            </Link>
-          </div>
+          <AddAccountFirst>
+            Every transaction belongs to an account, such as a chequing account or a credit card.
+          </AddAccountFirst>
         }
       />
       {linkingRow && linkingRow.amount !== null && linkingRow.amount > 0 && (

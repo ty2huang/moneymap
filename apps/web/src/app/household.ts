@@ -1,8 +1,10 @@
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import type { HouseholdClient, HouseholdState } from "../data/client";
-import type { Edit, Member } from "../data/model";
+import type { SheetName } from "../data/history";
+import type { Edit, HouseholdSettings, Member } from "../data/model";
 import { refusalText } from "../data/refusals";
+import type { Currency } from "../lib/money";
 import { announce, toast } from "../ui/toast";
 import { leftText } from "./undoText";
 
@@ -23,6 +25,11 @@ export function useHousehold(): Household {
 export const useHouseholdState = <T>(select: (state: HouseholdState) => T): T =>
   useStore(useHousehold().client.store, select);
 
+export const useSettings = (): HouseholdSettings | undefined =>
+  useHouseholdState((s) => s.records.householdSettings.values().next().value);
+
+export const useHomeCurrency = (): Currency => useSettings()?.currency ?? "CAD";
+
 // The edits show before this resolves. If the server refuses any, they're taken back with a
 // message.
 export async function saveEdits(
@@ -40,14 +47,18 @@ export async function saveEdits(
   return false;
 }
 
-export async function takeStep({ client, me, people }: Household, isRedo: boolean) {
+export async function takeStep(
+  { client, me, people }: Household,
+  sheet: SheetName,
+  isRedo: boolean,
+) {
   const verb = isRedo ? "redo" : "undo";
   const done = isRedo ? "Redone" : "Undone";
   if (client.store.getState().status !== "live") {
     toast(`You can ${verb} once you’re connected to your home server again.`, "info");
     return;
   }
-  const result = await (isRedo ? client.redo() : client.undo());
+  const result = await (isRedo ? client.redo(sheet) : client.undo(sheet));
   if (!result) announce(`Nothing to ${verb}`);
   else if (!result.left.length) announce(done);
   else {

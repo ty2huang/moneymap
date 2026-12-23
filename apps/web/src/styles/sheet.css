@@ -1223,3 +1223,8 @@ hr.menu-divider {
   background: var(--warning-soft);
   color: var(--warning);
 }
+.cell-cost {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}

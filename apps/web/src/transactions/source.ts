@@ -1,8 +1,9 @@
-import { type Household, saveEdits, takeStep } from "../app/household";
+import type { Household } from "../app/household";
 import { makeBook, sortInUse } from "../categories/book";
-import type { Edit, Records, Transaction } from "../data/model";
+import type { Records, Transaction } from "../data/model";
 import { type Currency, centsText, money } from "../lib/money";
 import { remember } from "../lib/remember";
+import { recordSheet, sheetSettings, sortedAccounts } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
 import { toast } from "../ui/toast";
 import { type SheetContext, transactionColumns } from "./columns";
@@ -54,12 +55,10 @@ export function transactionSource(
   openLinks: (id: string) => void,
 ): TransactionSource {
   const { client, me } = household;
-  const recordsNow = () => client.store.getState().records;
-
   const rowsOf = remember(makeRowBuilder());
   const bookOf = remember(makeBook);
   const accountsOf = remember((account: Records["account"]) => {
-    const accounts = [...account.values()].sort((a, b) => a.name.localeCompare(b.name));
+    const accounts = sortedAccounts(account);
     return {
       accounts,
       accountName: (id: string) => account.get(id)?.name ?? "",
@@ -83,11 +82,11 @@ export function transactionSource(
       rows: TransactionRow[],
       accounts: ReturnType<typeof accountsOf>,
       sheet: ReturnType<typeof sheetOf>,
-      settings: Records["householdSettings"],
+      home: Currency,
+      startFrom: string | null,
       reimbursement: Records["reimbursement"],
       canEdit: boolean,
     ): TransactionData => {
-      const [own] = settings.values();
       return {
         rows,
         canEdit,
@@ -96,36 +95,37 @@ export function transactionSource(
         context: sheet.context,
         accountIds: accounts.accountIds,
         makeBlank: accounts.makeBlank,
-        home: own?.currency ?? "CAD",
-        startFrom: own && !own.startSkips.includes("transactions") ? own.startFrom : null,
+        home,
+        startFrom,
       };
     },
   );
 
   function read(): TransactionData {
     const { records, role } = client.store.getState();
-    const { transaction, reimbursement, account, category, householdSettings } = records;
+    const { transaction, reimbursement, account, category } = records;
+    const { home, startFrom } = sheetSettings(records, "transactions");
     const canEdit = role !== "viewer";
     const accounts = accountsOf(account);
     return dataOf(
       rowsOf(transaction, reimbursement, account),
       accounts,
       sheetOf(bookOf(category, sortInUse(records, me.userId)), accounts, canEdit),
-      householdSettings,
+      home,
+      startFrom,
       reimbursement,
       canEdit,
     );
   }
 
   return {
+    ...recordSheet(household, "transactions", "transaction", read, (row, patch, records) =>
+      planEdit(row.isNew ? null : row.id, row, patch, records),
+    ),
     noun: "transaction",
     accountColumn: "account",
-    read,
-    subscribe: client.store.subscribe,
     accountOf: (row) => row.accountId,
     copyOf,
-    undo: () => takeStep(household, false),
-    redo: () => takeStep(household, true),
 
     searchIn(row) {
       const { book, accountName } = read().context;
@@ -140,27 +140,6 @@ export function transactionSource(
         book.pathOf(row.categoryId),
         ...amounts,
       ];
-    },
-
-    edit(changes) {
-      const edits: Edit[] = [];
-      const added: string[] = [];
-      const errors: string[] = [];
-      for (const { row, patch } of changes) {
-        const plan = planEdit(row.isNew ? null : row.id, row, patch, recordsNow());
-        if ("error" in plan) errors.push(plan.error);
-        else if (plan.edit) {
-          edits.push(plan.edit);
-          if (row.isNew) added.push(plan.id);
-        }
-      }
-      void saveEdits(client, edits);
-      return { added, errors };
-    },
-
-    remove(rows) {
-      const edits = rows.map(({ id }): Edit => ({ op: "delete", kind: "transaction", id }));
-      void saveEdits(client, edits);
     },
 
     open(row, key, typed) {

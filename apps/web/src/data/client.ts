@@ -6,12 +6,21 @@ import { uuidv7 } from "../lib/uuid";
 import { whileUsed } from "../lib/whileUsed";
 import { readChangeSet, readRecord, writeEdit } from "./codec";
 import { consequencesOf } from "./consequences";
-import { isUndoable, type Left, type Step, stepOf, Touched, takeBack } from "./history";
+import {
+  type Left,
+  type SheetName,
+  type Step,
+  sheetOf,
+  stepOf,
+  Touched,
+  takeBack,
+} from "./history";
 import {
   type ChangeSet,
   type Edit,
   KINDS,
   type Kind,
+  type MemberSettings,
   noRecords,
   type Records,
   type Role,
@@ -52,8 +61,9 @@ export interface HouseholdState {
   role: Role;
   records: Records;
   unsaved: number;
-  canUndo: boolean;
-  canRedo: boolean;
+  // The sheets that have something to undo or redo.
+  canUndo: readonly SheetName[];
+  canRedo: readonly SheetName[];
   // Goes up whenever what the server works out, such as balances, may have changed.
   reportsVersion: number;
 }
@@ -116,8 +126,8 @@ export class HouseholdClient {
     role: "viewer",
     records: noRecords(),
     unsaved: 0,
-    canUndo: false,
-    canRedo: false,
+    canUndo: [],
+    canRedo: [],
     reportsVersion: 0,
   }));
   readonly store = whileUsed(this.#store, () => {
@@ -448,15 +458,8 @@ export class HouseholdClient {
     this.#store.setState((s) => ({ reportsVersion: s.reportsVersion + 1 }));
   }
 
-  // Cents by account id, in each account's currency. On cards and loans, what's owed.
-  async getBalances(): Promise<ReadonlyMap<string, number>> {
-    const value = create(pb.GetBalancesRequestSchema);
-    const answer = await this.#ask({ case: "getBalances", value });
-    if (answer.case !== "balances") throw new Error("The server couldn't work out the balances");
-    return new Map(answer.value.accounts.map((a) => [a.accountId, Number(a.balanceCents)]));
-  }
-
-  #ask(message: pb.ClientMessage["message"]): Promise<pb.ServerMessage["message"]> {
+  // For reports. data/reports.ts has a function for each.
+  ask(message: pb.ClientMessage["message"]): Promise<pb.ServerMessage["message"]> {
     if (this.#store.getState().status !== "live") {
       return Promise.reject(new Error("There's no connection"));
     }
@@ -515,7 +518,10 @@ export class HouseholdClient {
         else if (edit.op === "delete") record = undefined;
         else if (record) record = { ...record, ...edit.patch };
         // Members have no settings until they first change one.
-        else if (kind === "memberSettings") record = { id, ...edit.patch };
+        else if (kind === "memberSettings") {
+          const none: MemberSettings = { id, categorySort: null, reportHiddenIds: [] };
+          record = { ...none, ...edit.patch };
+        }
       }
     }
     return record;
@@ -554,8 +560,8 @@ export class HouseholdClient {
     this.#store.setState({
       ...(records && { records }),
       unsaved: this.#pending.length,
-      canUndo: this.#undo.length > 0 || this.#pending.some(canUndoLater),
-      canRedo: this.#redo.length > 0,
+      canUndo: sheetsOf([...this.#undo.flat(), ...this.#pending.flatMap(undoableLater)]),
+      canRedo: sheetsOf(this.#redo.flat()),
     });
   }
 
@@ -628,7 +634,8 @@ export class HouseholdClient {
     if (origin === "undo") this.#redo.push(step);
     else {
       this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
-      if (origin === "edit") this.#redo = [];
+      const sheets = sheetsOf(step);
+      if (origin === "edit") this.#redo = this.#redo.filter((s) => !isOn(s, sheets));
     }
   }
 
@@ -637,19 +644,22 @@ export class HouseholdClient {
     this.#redo = [];
   }
 
-  undo(): Promise<UndoResult | null> {
-    return this.#stepBack("undo");
+  // Takes back the last step on this sheet.
+  undo(sheet: SheetName): Promise<UndoResult | null> {
+    return this.#stepBack("undo", sheet);
   }
-  redo(): Promise<UndoResult | null> {
-    return this.#stepBack("redo");
+  redo(sheet: SheetName): Promise<UndoResult | null> {
+    return this.#stepBack("redo", sheet);
   }
 
   // Waits for earlier edits to be saved, because a step can only be taken back once the server has
   // confirmed it.
-  #stepBack(origin: "undo" | "redo"): Promise<UndoResult | null> {
+  #stepBack(origin: "undo" | "redo", sheet: SheetName): Promise<UndoResult | null> {
     const run = async (): Promise<UndoResult | null> => {
       while (this.#pending.length) await this.#whenSettled();
-      const step = (origin === "undo" ? this.#undo : this.#redo).pop();
+      const steps = origin === "undo" ? this.#undo : this.#redo;
+      const at = steps.findLastIndex((step) => isOn(step, [sheet]));
+      const [step] = at < 0 ? [] : steps.splice(at, 1);
       this.#publish();
       if (!step) return null;
       const { edits, left } = takeBack(step, this.#confirmed, this.#touched);
@@ -691,8 +701,12 @@ export class HouseholdClient {
   #has = ({ kind, id }: Edit) => this.#confirmed[kind].has(id);
 }
 
-const canUndoLater = ({ origin, edits }: Pending) =>
-  origin === "edit" && edits.some(({ kind }) => isUndoable(kind));
+const undoableLater = ({ origin, edits }: Pending) => (origin === "edit" ? edits : []);
+const sheetsOf = (changes: readonly { kind: Kind }[]) => [
+  ...new Set(changes.flatMap(({ kind }) => sheetOf(kind) ?? [])),
+];
+const isOn = (step: Step, sheets: readonly SheetName[]) =>
+  sheetsOf(step).some((sheet) => sheets.includes(sheet));
 
 // Changes a map in place, so it is only safe for maps that nothing else has seen yet.
 const writable = (records: Records, kind: Kind) =>

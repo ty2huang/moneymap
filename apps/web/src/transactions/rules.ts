@@ -1,6 +1,7 @@
-import type { Edit, Records, Transaction } from "../data/model";
+import type { Records, Transaction } from "../data/model";
 import { money } from "../lib/money";
 import { uuidv7 } from "../lib/uuid";
+import { type Plan, planOf } from "../sheet/recordSheet";
 import type { TransactionPatch } from "./rows";
 
 const spentOn = (t: Transaction) => (t.type === "expense" ? (t.amount ?? 0) : 0);
@@ -53,7 +54,7 @@ export function planEdit(
   from: Omit<Transaction, "id">,
   patch: TransactionPatch,
   records: Records,
-): { edit: Edit | null; id: string } | { error: string } {
+): Plan {
   const before: Transaction = {
     id: id ?? uuidv7(),
     date: from.date,
@@ -75,11 +76,5 @@ export function planEdit(
 
   const error = transactionError(next, before, patch, records);
   if (error) return { error };
-  if (!id)
-    return { id: next.id, edit: { op: "create", kind: "transaction", id: next.id, record: next } };
-  const fields = Object.keys(next) as (keyof Transaction)[];
-  const changed = fields.filter((field) => next[field] !== before[field]);
-  if (!changed.length) return { id, edit: null };
-  const only = Object.fromEntries(changed.map((field) => [field, next[field]])) as TransactionPatch;
-  return { id, edit: { op: "update", kind: "transaction", id, patch: only } };
+  return planOf("transaction", id === null, before, next);
 }

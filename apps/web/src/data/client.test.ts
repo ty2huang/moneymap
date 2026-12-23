@@ -3,6 +3,7 @@ import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AccessRefused, HouseholdClient } from "./client";
 import type { Account, Transaction } from "./model";
+import { fetchBalances } from "./reports";
 
 class FakeServer {
   rows = new Map<string, pb.Record>();
@@ -198,16 +199,16 @@ test("undo takes back only your own edits", async () => {
   void change(sam, { payee: "Sam’s" });
   await settle();
 
-  const undoing = jordan.undo();
+  const undoing = jordan.undo("transactions");
   await settle();
   expect(await undoing).toEqual({ done: true, left: [{ what: "cell", by: "sam" }] });
   expect(rowOf(sam)).toMatchObject({ payee: "Sam’s", amount: 500 });
 
-  const again = jordan.undo();
+  const again = jordan.undo("transactions");
   await settle();
   expect(await again).toMatchObject({ done: false, left: [{ what: "row", by: "sam" }] });
   expect(rowOf(sam)).toBeDefined();
-  expect(jordan.store.getState().canUndo).toBe(false);
+  expect(jordan.store.getState().canUndo).toEqual([]);
 });
 
 test("redo puts it back, until there’s a new edit", async () => {
@@ -216,17 +217,17 @@ test("redo puts it back, until there’s a new edit", async () => {
   await settle();
   void change(jordan, { amount: 700 });
   await settle();
-  void jordan.undo();
+  void jordan.undo("transactions");
   await settle();
   expect(rowOf(jordan)?.amount).toBe(500);
-  void jordan.redo();
+  void jordan.redo("transactions");
   await settle();
   expect(rowOf(jordan)?.amount).toBe(700);
-  void jordan.undo();
+  void jordan.undo("transactions");
   await settle();
   void change(jordan, { payee: "Tea" });
   await settle();
-  expect(jordan.store.getState().canRedo).toBe(false);
+  expect(jordan.store.getState().canRedo).toEqual([]);
 });
 
 test("edits made while it’s offline are saved once it’s back", async () => {
@@ -351,9 +352,9 @@ test("it only tries again after losing access if that could help", async () => {
 test("balances can be asked for again whenever they may have changed", async () => {
   const [jordan, sam] = [await join("jordan"), await join("sam")];
   server.balances.set("a", 1250n);
-  const asking = sam.getBalances();
+  const asking = fetchBalances(sam);
   await settle();
-  expect(await asking).toEqual(new Map([["a", 1250]]));
+  expect((await asking).accounts.get("a")?.amount).toBe(1250);
 
   const { reportsVersion } = sam.store.getState();
   void add(jordan);
@@ -364,7 +365,7 @@ test("balances can be asked for again whenever they may have changed", async () 
 test("asking for balances fails when the connection is lost", async () => {
   const jordan = await join("jordan");
   server.isLosingAnswers = true;
-  const asking = expect(jordan.getBalances()).rejects.toThrow();
+  const asking = expect(fetchBalances(jordan)).rejects.toThrow();
   await settle();
   for (const socket of [...server.sockets]) socket.drop();
   await asking;
@@ -388,7 +389,7 @@ test("setting up accounts isn’t something to undo", async () => {
     disabledOn: null,
   };
   await Promise.all([jordan.save([{ op: "create", kind: "account", id: "a", record }]), settle()]);
-  await Promise.all([jordan.undo(), settle()]);
+  await Promise.all([jordan.undo("transactions"), settle()]);
   expect(jordan.store.getState().records.account.has("a")).toBe(true);
   expect(rowOf(jordan)).toBeUndefined();
 });

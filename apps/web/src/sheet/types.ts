@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { SheetName } from "../data/history";
 import type { Currency } from "../lib/money";
 import type { IconName } from "../ui/Icon";
 import type { Months } from "./months";
@@ -105,6 +106,7 @@ export interface Edited {
 
 export interface SheetSource<R, P> {
   noun: string;
+  sheet: SheetName;
   accountColumn: string;
   // Has to return the same object until something changes, because the sheet compares it to know
   // when to redraw.

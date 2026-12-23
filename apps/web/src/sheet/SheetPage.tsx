@@ -192,9 +192,9 @@ function FilterChips<R extends SheetRow, P extends object>({ model }: PartProps<
 
 function HistoryButtons<R extends SheetRow, P extends object>({ model }: PartProps<R, P>) {
   const isLive = useHouseholdState((s) => s.status === "live");
-  const canUndo = useHouseholdState((s) => s.canUndo);
-  const canRedo = useHouseholdState((s) => s.canRedo);
-  const { undo, redo } = model.source;
+  const { sheet, undo, redo } = model.source;
+  const canUndo = useHouseholdState((s) => s.canUndo.includes(sheet));
+  const canRedo = useHouseholdState((s) => s.canRedo.includes(sheet));
   const buttonFor = (label: string, icon: "undo" | "redo", key: string, isOn: boolean) => (
     <button
       type="button"

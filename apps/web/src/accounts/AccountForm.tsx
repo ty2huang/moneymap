@@ -1,5 +1,5 @@
 import { useId, useState } from "react";
-import { useHousehold, useHouseholdState } from "../app/household";
+import { useHomeCurrency, useHousehold } from "../app/household";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
 import type { Account, AccountType } from "../data/model";
 import { todayISO } from "../lib/dates";
@@ -38,9 +38,9 @@ interface Props {
 
 export function AccountForm({ account, onSave, ...dialog }: Props) {
   const { people } = useHousehold();
-  const home = useHouseholdState((s) => [...s.records.householdSettings.values()][0]?.currency);
+  const home = useHomeCurrency();
   const today = todayISO();
-  const [fields, setFields] = useState(() => fieldsOf(account, home ?? "CAD", today));
+  const [fields, setFields] = useState(() => fieldsOf(account, home, today));
   const [problems, setProblems] = useState<AccountProblems>({});
   const institutions = useId();
   const change = (patch: Partial<AccountFields>) => setFields((now) => ({ ...now, ...patch }));

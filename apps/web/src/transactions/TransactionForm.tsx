@@ -2,6 +2,8 @@ import { useId, useState } from "react";
 import { listedCategories, listedSubs } from "../categories/book";
 import type { Flow } from "../data/model";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
+import { AccountOptions } from "../ui/AccountOptions";
+import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { setType } from "./categories";
@@ -78,19 +80,14 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
 
   if (isDeleting) {
     return (
-      <Dialog
+      <ConfirmDelete
         title="Delete this transaction?"
-        size="sm"
-        submitLabel="Delete"
-        isDanger
-        onSubmit={onRemove}
+        onDelete={onRemove}
         onClose={() => setIsDeleting(false)}
       >
-        <p className="confirm-text">
-          {row.payee || "It"} will be removed for everyone in the household.
-          {row.linked > 0 && " Its reimbursement links will be removed too."}
-        </p>
-      </Dialog>
+        {row.payee || "It"} will be removed for everyone in the household.
+        {row.linked > 0 && " Its reimbursement links will be removed too."}
+      </ConfirmDelete>
     );
   }
 
@@ -207,13 +204,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
               value={fields.accountId}
               onChange={(e) => change({ accountId: e.target.value })}
             >
-              {accounts
-                .filter((a) => !a.disabledOn || a.id === row.accountId || a === account)
-                .map((a) => (
-                  <option key={a.id} value={a.id}>
-                    {a.name}
-                  </option>
-                ))}
+              <AccountOptions accounts={accounts} keep={[row.accountId, fields.accountId]} />
             </select>
           )}
         </Field>
@@ -255,13 +246,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
             <button type="button" className="btn btn-secondary btn-sm" onClick={() => submit(true)}>
               <Icon name="link" size={14} /> Reimbursements
             </button>
-            <button
-              type="button"
-              className="btn btn-ghost btn-sm danger-text"
-              onClick={() => setIsDeleting(true)}
-            >
-              <Icon name="trash" size={14} /> Delete
-            </button>
+            <DeleteButton onClick={() => setIsDeleting(true)} />
           </div>
         )}
       </fieldset>

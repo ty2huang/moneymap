@@ -2,7 +2,15 @@ import type { ChangeSet, Edit, Kind, Records } from "./model";
 
 type Fields = Record<string, unknown>;
 
-type UndoableKind = "transaction" | "reimbursement";
+export type SheetName = "transactions" | "transfers" | "investments";
+
+const SHEETS = {
+  transaction: "transactions",
+  reimbursement: "transactions",
+  transfer: "transfers",
+  trade: "investments",
+} as const satisfies Partial<Record<Kind, SheetName>>;
+type UndoableKind = keyof typeof SHEETS;
 
 type StepChange =
   | { kind: UndoableKind; id: string; what: "fields"; was: Fields; now: Fields }
@@ -19,8 +27,10 @@ export interface Left {
   reason?: string;
 }
 
-export const isUndoable = (kind: Kind): kind is UndoableKind =>
-  kind === "transaction" || kind === "reimbursement";
+const isUndoable = (kind: Kind): kind is UndoableKind => kind in SHEETS;
+
+// The sheet that edits these records and can undo it.
+export const sheetOf = (kind: Kind): SheetName | null => (isUndoable(kind) ? SHEETS[kind] : null);
 
 export const sameFields = (a: object, b: object) =>
   Object.entries(a).every(([field, value]) => (b as Fields)[field] === value);
@@ -67,7 +77,7 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
     const row = records[kind].get(id) as Fields | undefined;
     if (!row) {
       left.push({
-        what: kind === "transaction" ? "row" : "link",
+        what: kind === "reimbursement" ? "link" : "row",
         by: touched.record(id),
         gone: true,
       });
@@ -80,14 +90,17 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
         patch[field] = was[field];
         expected[field] = now[field];
       } else {
-        left.push({ what: kind === "transaction" ? "cell" : "link", by: touched.field(id, field) });
+        left.push({
+          what: kind === "reimbursement" ? "link" : "cell",
+          by: touched.field(id, field),
+        });
       }
     }
     if (Object.keys(patch).length) add({ op: "update", kind, id, patch, expected });
   }
 
   function removeRow({ kind, id, now }: Extract<StepChange, { what: "added" }>) {
-    const what = kind === "transaction" ? "row" : "link";
+    const what = kind === "reimbursement" ? "link" : "row";
     const row = records[kind].get(id) as Fields | undefined;
     if (!row) {
       left.push({ what, by: touched.record(id), gone: true });
@@ -106,7 +119,7 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
         left.push({ what, by: touched.record(link.id) });
         return;
       }
-    } else unlinked.add(id);
+    } else if (kind === "reimbursement") unlinked.add(id);
     add({ op: "delete", kind, id, expected: now });
   }
 
@@ -119,7 +132,7 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
   const links = step.filter((x) => x.kind === "reimbursement");
   const raises = (x: StepChange) =>
     x.what === "deleted" || (x.what === "fields" && Number(x.was.amount) > Number(x.now.amount));
-  const rows = step.filter((x) => x.kind === "transaction");
+  const rows = step.filter((x) => x.kind !== "reimbursement");
   const run = (x: StepChange) => {
     if (x.what === "fields") restoreFields(x);
     else if (x.what === "added") removeRow(x);

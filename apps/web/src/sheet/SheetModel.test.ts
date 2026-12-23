@@ -52,6 +52,7 @@ function makeSource(first: Row[]) {
   };
   const source: SheetSource<Row, Patch> = {
     noun: "thing",
+    sheet: "transactions",
     accountColumn: "account",
     read: () => data,
     subscribe(onChange) {

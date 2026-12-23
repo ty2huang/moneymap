@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite --mode local",
+    "dev": "vite --mode home",
     "dev:cloud": "vite --mode cloud",
     "build": "vite build",
-    "build:local": "vite build --mode local --outDir dist-local",
+    "build:local": "vite build --mode home --outDir dist-local",
     "preview": "vite preview",
     "typecheck": "tsc",
     "test": "vitest run"

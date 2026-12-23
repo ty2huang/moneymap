@@ -1,4 +1,4 @@
-import { Link, Outlet } from "@tanstack/react-router";
+import { Link, type LinkProps, Outlet } from "@tanstack/react-router";
 import { type KeyboardEvent, useState } from "react";
 import { Icon, type IconName } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -10,7 +10,7 @@ import { useHousehold, useHouseholdState } from "./household";
 interface NavItem {
   label: string;
   icon: IconName;
-  to?: "/transactions" | "/accounts" | "/categories";
+  to?: LinkProps["to"];
 }
 
 const NAV: { label?: string; items: NavItem[] }[] = [
@@ -19,17 +19,17 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Activity",
     items: [
       { label: "Transactions", icon: "list", to: "/transactions" },
-      { label: "Transfers", icon: "transfer" },
-      { label: "Investments", icon: "trending" },
+      { label: "Transfers", icon: "transfer", to: "/transfers" },
+      { label: "Investments", icon: "trending", to: "/investments" },
     ],
   },
   {
     label: "Balances",
     items: [
       { label: "Accounts", icon: "wallet", to: "/accounts" },
-      { label: "Holdings", icon: "briefcase" },
-      { label: "Assets", icon: "home" },
-      { label: "Contribution limits", icon: "gauge" },
+      { label: "Holdings", icon: "briefcase", to: "/holdings" },
+      { label: "Assets", icon: "home", to: "/assets" },
+      { label: "Contribution limits", icon: "gauge", to: "/contribution-limits" },
     ],
   },
   {

@@ -14,6 +14,10 @@ const TEXTS: Partial<Record<Error_Code, string>> = {
   [Error_Code.ALREADY_LINKED]: "Part of it is linked to a reimbursement. Unlink that first.",
   [Error_Code.LINK_TOO_HIGH]: "More would be linked than there is.",
   [Error_Code.CURRENCY_MISMATCH]: "Its reimbursements are in another currency.",
+  [Error_Code.RECEIVED_BEFORE_SENT]: "It would arrive before it was sent.",
+  [Error_Code.RECEIVED_TOO_HIGH]: "More would arrive than was sent.",
+  [Error_Code.SAME_ACCOUNT]: "It would go from an account to itself.",
+  [Error_Code.NOT_INVESTMENT_ACCOUNT]: "Trades need an investment account.",
   [Error_Code.INTERNAL]: "The server had a problem.",
 };
 

@@ -30,10 +30,11 @@ export function dateColumn<R extends SheetRow>(): Column<R, { date?: string }> {
   };
 }
 
-export const accountOptions = (
+export const accountOptions = <P,>(
   accounts: Account[],
-  currentId: string,
-): Option<{ accountId: string }>[] =>
+  currentId: string | null,
+  patchOf: (accountId: string) => P,
+): Option<P>[] =>
   ACCOUNT_GROUPS.flatMap(({ group, label }) =>
     accounts
       .filter((a) => groupOf(a) === group && (!a.disabledOn || a.id === currentId))
@@ -41,14 +42,18 @@ export const accountOptions = (
         label: a.name,
         group: label,
         meta: a.institution,
-        patch: { accountId: a.id },
+        patch: patchOf(a.id),
         isCurrent: a.id === currentId,
       })),
   );
 
-export function parseAccount(accounts: Account[], text: string): Parsed<{ accountId: string }> {
+export function parseAccount<P>(
+  accounts: Account[],
+  text: string,
+  patchOf: (accountId: string) => P,
+): Parsed<P> {
   const account = accounts.find((a) => same(a.name, text) || (a.last4 && a.last4 === text));
   if (!account) return { error: `There’s no account called “${text}”.` };
   if (account.disabledOn) return { error: `${account.name} is disabled.` };
-  return { patch: { accountId: account.id } };
+  return { patch: patchOf(account.id) };
 }

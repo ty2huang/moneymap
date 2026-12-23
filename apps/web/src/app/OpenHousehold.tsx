@@ -7,10 +7,15 @@ import {
 } from "@tanstack/react-router";
 import { type ReactNode, useMemo, useState } from "react";
 import { AccountsPage } from "../accounts/AccountsPage";
+import { AssetsPage } from "../assets/AssetsPage";
 import { CategoriesPage } from "../categories/CategoriesPage";
+import { ContributionLimitsPage } from "../contributions/ContributionLimitsPage";
 import { type Access, HouseholdClient, type Refusal } from "../data/client";
 import type { Member } from "../data/model";
+import { HoldingsPage } from "../holdings/HoldingsPage";
+import { InvestmentsPage } from "../investments/InvestmentsPage";
 import { TransactionsPage } from "../transactions/TransactionsPage";
+import { TransfersPage } from "../transfers/TransfersPage";
 import { Brand } from "./Brand";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
 import { Shell, type UserMenu } from "./Shell";
@@ -26,12 +31,13 @@ const root = createRootRouteWithContext<RouterContext>()({
   },
   notFoundComponent: () => <Navigate to="/transactions" replace />,
 });
+// The account to show first. The filter can be changed on the page.
+const onlyAccount = ({ account }: Record<string, unknown>): { account?: string } =>
+  typeof account === "string" ? { account } : {};
 const transactions = createRoute({
   getParentRoute: () => root,
   path: "/transactions",
-  // The account to show first. The filter can be changed on the page.
-  validateSearch: ({ account }: Record<string, unknown>): { account?: string } =>
-    typeof account === "string" ? { account } : {},
+  validateSearch: onlyAccount,
   component: FilteredTransactions,
 });
 function FilteredTransactions() {
@@ -43,13 +49,55 @@ const accounts = createRoute({
   path: "/accounts",
   component: AccountsPage,
 });
+const transfers = createRoute({
+  getParentRoute: () => root,
+  path: "/transfers",
+  component: TransfersPage,
+});
+const investments = createRoute({
+  getParentRoute: () => root,
+  path: "/investments",
+  validateSearch: ({ account, symbol }: Record<string, unknown>) => ({
+    ...onlyAccount({ account }),
+    ...(typeof symbol === "string" && { symbol }),
+  }),
+  component: FilteredInvestments,
+});
+function FilteredInvestments() {
+  const { account, symbol } = investments.useSearch();
+  return <InvestmentsPage key={`${account} ${symbol}`} accountId={account} symbol={symbol} />;
+}
+const holdings = createRoute({
+  getParentRoute: () => root,
+  path: "/holdings",
+  component: HoldingsPage,
+});
+const assets = createRoute({
+  getParentRoute: () => root,
+  path: "/assets",
+  component: AssetsPage,
+});
+const contributionLimits = createRoute({
+  getParentRoute: () => root,
+  path: "/contribution-limits",
+  component: ContributionLimitsPage,
+});
 const categories = createRoute({
   getParentRoute: () => root,
   path: "/categories",
   component: CategoriesPage,
 });
 const router = createRouter({
-  routeTree: root.addChildren([transactions, accounts, categories]),
+  routeTree: root.addChildren([
+    transactions,
+    transfers,
+    investments,
+    accounts,
+    holdings,
+    assets,
+    contributionLimits,
+    categories,
+  ]),
   context: { userMenu: { label: "", entries: [] } },
 });
 

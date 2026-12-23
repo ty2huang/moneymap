@@ -4,18 +4,23 @@ import * as pb from "@moneymap/contract/home";
 import type { Currency } from "../lib/money";
 import type {
   AccountType,
+  AssetType,
   CategorySort,
   ChangeSet,
+  DatedPage,
   Edit,
-  EditableKind,
   Flow,
+  Kind,
   Patch,
+  Plan,
   SavedChange,
-  SheetName,
+  ValuationMethod,
 } from "./model";
 
-const cents = (n: bigint | undefined) => (n === undefined ? null : Number(n));
-const currency = (c: pb.Currency): Currency => (c === pb.Currency.USD ? "USD" : "CAD");
+export const readOptional = (n: bigint | undefined) => (n === undefined ? null : Number(n));
+export const readCurrency = (c: pb.Currency): Currency => (c === pb.Currency.USD ? "USD" : "CAD");
+const writeCurrency = (c: Currency | undefined) =>
+  c && (c === "USD" ? pb.Currency.USD : pb.Currency.CAD);
 const flow = (f: pb.Flow): Flow => (f === pb.Flow.INCOME ? "income" : "expense");
 
 const ACCOUNT_TYPES: Record<AccountType, pb.AccountType> = {
@@ -44,11 +49,34 @@ function keyOf<K extends string, V>(names: Record<K, V>, value: V): K | undefine
   return (Object.keys(names) as K[]).find((name) => names[name] === value);
 }
 
-const SHEETS: Partial<Record<pb.Page, SheetName>> = {
-  [pb.Page.TRANSACTIONS]: "transactions",
-  [pb.Page.TRANSFERS]: "transfers",
-  [pb.Page.INVESTMENTS]: "investments",
+const ASSET_TYPES: Record<AssetType, pb.AssetType> = {
+  realEstate: pb.AssetType.REAL_ESTATE,
+  vehicle: pb.AssetType.VEHICLE,
+  valuables: pb.AssetType.VALUABLES,
+  business: pb.AssetType.BUSINESS,
+  other: pb.AssetType.OTHER,
 };
+
+const METHODS: Record<ValuationMethod, pb.ValuationMethod> = {
+  estimate: pb.ValuationMethod.ESTIMATE,
+  appraisal: pb.ValuationMethod.APPRAISAL,
+  propertyAssessment: pb.ValuationMethod.PROPERTY_ASSESSMENT,
+  marketComparison: pb.ValuationMethod.MARKET_COMPARISON,
+  purchasePrice: pb.ValuationMethod.PURCHASE_PRICE,
+};
+
+const PLANS: Record<Plan, pb.Plan> = { tfsa: pb.Plan.TFSA, rrsp: pb.Plan.RRSP, fhsa: pb.Plan.FHSA };
+
+const PAGES: Record<DatedPage, pb.Page> = {
+  transactions: pb.Page.TRANSACTIONS,
+  transfers: pb.Page.TRANSFERS,
+  investments: pb.Page.INVESTMENTS,
+  incomeExpenses: pb.Page.INCOME_EXPENSES,
+  netWorth: pb.Page.NET_WORTH,
+};
+
+export const readPlan = (plan: pb.Plan): Plan => keyOf(PLANS, plan) ?? "tfsa";
+export const readAssetType = (type: pb.AssetType): AssetType => keyOf(ASSET_TYPES, type) ?? "other";
 
 const OPERATIONS = {
   create: pb.Operation.CREATE,
@@ -69,7 +97,7 @@ export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
           date: t.happenedOn,
           type: flow(t.type),
           accountId: t.accountId,
-          amount: cents(t.amountCents),
+          amount: readOptional(t.amountCents),
           payee: t.payee,
           categoryId: t.categoryId ?? null,
           description: t.description,
@@ -82,6 +110,105 @@ export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
       const record = { id, expenseId, depositId, amount: Number(amountCents) };
       return { kind: "reimbursement", id, record };
     }
+    case "transfer": {
+      const t = kind.value;
+      return {
+        kind: "transfer",
+        id,
+        record: {
+          id,
+          date: t.sentOn,
+          receivedOn: t.receivedOn,
+          fromId: t.fromAccountId ?? null,
+          toId: t.toAccountId ?? null,
+          sent: readOptional(t.sentCents),
+          received: readOptional(t.receivedCents),
+          description: t.description,
+        },
+      };
+    }
+    case "trade": {
+      const t = kind.value;
+      return {
+        kind: "trade",
+        id,
+        record: {
+          id,
+          date: t.tradedOn,
+          side: t.side === pb.Side.SELL ? "sell" : "buy",
+          accountId: t.accountId,
+          symbol: t.symbol,
+          exchange: t.exchange,
+          shares: readOptional(t.sharesE8),
+          price: readOptional(t.priceE8),
+          fee: Number(t.feeCents),
+          description: t.description,
+        },
+      };
+    }
+    case "sharePrice": {
+      const p = kind.value;
+      return {
+        kind: "sharePrice",
+        id,
+        record: {
+          id,
+          symbol: p.symbol,
+          exchange: p.exchange,
+          currency: readCurrency(p.currency),
+          date: p.pricedOn,
+          price: Number(p.priceE8),
+        },
+      };
+    }
+    case "asset": {
+      const a = kind.value;
+      return {
+        kind: "asset",
+        id,
+        record: {
+          id,
+          name: a.name,
+          type: readAssetType(a.type),
+          ownerId: a.ownerUserId ?? null,
+          purchasedOn: a.purchasedOn ?? null,
+          purchasePrice: readOptional(a.purchasePriceCents),
+          loanId: a.linkedAccountId ?? null,
+          soldOn: a.soldOn ?? null,
+          soldPrice: readOptional(a.soldPriceCents),
+          notes: a.notes,
+        },
+      };
+    }
+    case "assetValue": {
+      const v = kind.value;
+      return {
+        kind: "assetValue",
+        id,
+        record: {
+          id,
+          assetId: v.assetId,
+          date: v.valuedOn,
+          value: Number(v.valueCents),
+          method: keyOf(METHODS, v.method) ?? "estimate",
+        },
+      };
+    }
+    case "roomEntry": {
+      const r = kind.value;
+      return {
+        kind: "roomEntry",
+        id,
+        record: {
+          id,
+          plan: readPlan(r.plan),
+          userId: r.userId,
+          asOf: r.asOf,
+          amount: Number(r.amountCents),
+          lifetimeLeft: readOptional(r.lifetimeLeftCents),
+        },
+      };
+    }
     case "account": {
       const a = kind.value;
       return {
@@ -91,13 +218,13 @@ export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
           id,
           name: a.name,
           type: keyOf(ACCOUNT_TYPES, a.type) ?? "chequing",
-          currency: currency(a.currency),
+          currency: readCurrency(a.currency),
           institution: a.institution,
           last4: a.last4,
           ownerId: a.ownerUserId ?? null,
           startOn: a.startOn,
           startBalance: Number(a.startBalanceCents),
-          creditLimit: cents(a.creditLimitCents),
+          creditLimit: readOptional(a.creditLimitCents),
           interestRate: a.interestRateE3 ?? null,
           disabledOn: a.disabledOn ?? null,
         },
@@ -128,15 +255,20 @@ export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
         id,
         record: {
           id,
-          currency: currency(h.currency),
+          currency: readCurrency(h.currency),
           timeZone: h.timeZone,
           startFrom: h.startFrom ?? null,
-          startSkips: h.startSkips.flatMap((page) => SHEETS[page] ?? []),
+          startSkips: h.startSkips.flatMap((page) => keyOf(PAGES, page) ?? []),
         },
       };
     }
     case "memberSettings": {
-      const record = { id, categorySort: keyOf(SORTS, kind.value.categorySort) ?? null };
+      const { categorySort, reportHiddenCategoryIds } = kind.value;
+      const record = {
+        id,
+        categorySort: keyOf(SORTS, categorySort) ?? null,
+        reportHiddenIds: reportHiddenCategoryIds,
+      };
       return { kind: "memberSettings", id, record };
     }
     default:
@@ -159,7 +291,7 @@ export function readChangeSet(message: pb.ChangeSet): ChangeSet {
   return { seq: Number(message.seq), commitId: message.commitId, userId: message.userId, changes };
 }
 
-const FIELDS: { [K in EditableKind]: Record<keyof Patch<K>, string> } = {
+const FIELDS: { [K in Kind]: Record<keyof Patch<K>, string> } = {
   transaction: {
     date: "happened_on",
     type: "type",
@@ -174,6 +306,57 @@ const FIELDS: { [K in EditableKind]: Record<keyof Patch<K>, string> } = {
     expenseId: "expense_id",
     depositId: "deposit_id",
     amount: "amount_cents",
+  },
+  transfer: {
+    date: "sent_on",
+    receivedOn: "received_on",
+    fromId: "from_account_id",
+    toId: "to_account_id",
+    sent: "sent_cents",
+    received: "received_cents",
+    description: "description",
+  },
+  trade: {
+    date: "traded_on",
+    side: "side",
+    accountId: "account_id",
+    symbol: "symbol",
+    exchange: "exchange",
+    shares: "shares_e8",
+    price: "price_e8",
+    fee: "fee_cents",
+    description: "description",
+  },
+  sharePrice: {
+    symbol: "symbol",
+    exchange: "exchange",
+    currency: "currency",
+    date: "priced_on",
+    price: "price_e8",
+  },
+  asset: {
+    name: "name",
+    type: "type",
+    ownerId: "owner_user_id",
+    purchasedOn: "purchased_on",
+    purchasePrice: "purchase_price_cents",
+    loanId: "linked_account_id",
+    soldOn: "sold_on",
+    soldPrice: "sold_price_cents",
+    notes: "notes",
+  },
+  assetValue: {
+    assetId: "asset_id",
+    date: "valued_on",
+    value: "value_cents",
+    method: "method",
+  },
+  roomEntry: {
+    plan: "plan",
+    userId: "user_id",
+    asOf: "as_of",
+    amount: "amount_cents",
+    lifetimeLeft: "lifetime_left_cents",
   },
   account: {
     name: "name",
@@ -198,26 +381,35 @@ const FIELDS: { [K in EditableKind]: Record<keyof Patch<K>, string> } = {
     customPosition: "custom_position",
     hidden: "hidden",
   },
-  memberSettings: { categorySort: "category_sort" },
+  householdSettings: {
+    currency: "currency",
+    timeZone: "time_zone",
+    startFrom: "start_from",
+    startSkips: "start_skips",
+  },
+  memberSettings: {
+    categorySort: "category_sort",
+    reportHiddenIds: "report_hidden_category_ids",
+  },
 };
 
-const optionalCents = (n: number | null | undefined) => (n == null ? undefined : BigInt(n));
+const optionalBig = (n: number | null | undefined) => (n == null ? undefined : BigInt(n));
 
 const writeFlow = (type: Flow | undefined) =>
   type && (type === "income" ? pb.Flow.INCOME : pb.Flow.EXPENSE);
 
-const WRITERS: { [K in EditableKind]: (fields: Patch<K>) => pb.Record["kind"] } = {
+const WRITERS: { [K in Kind]: (fields: Patch<K>) => pb.Record["kind"] } = {
   transaction: (t) => ({
     case: "transaction",
     value: create(pb.TransactionSchema, {
       happenedOn: t.date,
       type: writeFlow(t.type),
       accountId: t.accountId,
-      amountCents: optionalCents(t.amount),
+      amountCents: optionalBig(t.amount),
       payee: t.payee,
       categoryId: t.categoryId ?? undefined,
       description: t.description,
-      reimbursableCents: optionalCents(t.reimbursable),
+      reimbursableCents: optionalBig(t.reimbursable),
     }),
   }),
   reimbursement: (r) => ({
@@ -225,7 +417,76 @@ const WRITERS: { [K in EditableKind]: (fields: Patch<K>) => pb.Record["kind"] } 
     value: create(pb.ReimbursementSchema, {
       expenseId: r.expenseId,
       depositId: r.depositId,
-      amountCents: optionalCents(r.amount),
+      amountCents: optionalBig(r.amount),
+    }),
+  }),
+  transfer: (t) => ({
+    case: "transfer",
+    value: create(pb.TransferSchema, {
+      sentOn: t.date,
+      receivedOn: t.receivedOn,
+      fromAccountId: t.fromId ?? undefined,
+      toAccountId: t.toId ?? undefined,
+      sentCents: optionalBig(t.sent),
+      receivedCents: optionalBig(t.received),
+      description: t.description,
+    }),
+  }),
+  trade: (t) => ({
+    case: "trade",
+    value: create(pb.TradeSchema, {
+      tradedOn: t.date,
+      side: t.side && (t.side === "sell" ? pb.Side.SELL : pb.Side.BUY),
+      accountId: t.accountId,
+      symbol: t.symbol,
+      exchange: t.exchange,
+      sharesE8: optionalBig(t.shares),
+      priceE8: optionalBig(t.price),
+      feeCents: optionalBig(t.fee),
+      description: t.description,
+    }),
+  }),
+  sharePrice: (p) => ({
+    case: "sharePrice",
+    value: create(pb.SharePriceSchema, {
+      symbol: p.symbol,
+      exchange: p.exchange,
+      currency: writeCurrency(p.currency),
+      pricedOn: p.date,
+      priceE8: optionalBig(p.price),
+    }),
+  }),
+  asset: (a) => ({
+    case: "asset",
+    value: create(pb.AssetSchema, {
+      name: a.name,
+      type: a.type && ASSET_TYPES[a.type],
+      ownerUserId: a.ownerId ?? undefined,
+      purchasedOn: a.purchasedOn ?? undefined,
+      purchasePriceCents: optionalBig(a.purchasePrice),
+      linkedAccountId: a.loanId ?? undefined,
+      soldOn: a.soldOn ?? undefined,
+      soldPriceCents: optionalBig(a.soldPrice),
+      notes: a.notes,
+    }),
+  }),
+  assetValue: (v) => ({
+    case: "assetValue",
+    value: create(pb.AssetValueSchema, {
+      assetId: v.assetId,
+      valuedOn: v.date,
+      valueCents: optionalBig(v.value),
+      method: v.method && METHODS[v.method],
+    }),
+  }),
+  roomEntry: (r) => ({
+    case: "roomEntry",
+    value: create(pb.RoomEntrySchema, {
+      plan: r.plan && PLANS[r.plan],
+      userId: r.userId,
+      asOf: r.asOf,
+      amountCents: optionalBig(r.amount),
+      lifetimeLeftCents: optionalBig(r.lifetimeLeft),
     }),
   }),
   account: (a) => ({
@@ -233,13 +494,13 @@ const WRITERS: { [K in EditableKind]: (fields: Patch<K>) => pb.Record["kind"] } 
     value: create(pb.AccountSchema, {
       name: a.name,
       type: a.type && ACCOUNT_TYPES[a.type],
-      currency: a.currency && (a.currency === "USD" ? pb.Currency.USD : pb.Currency.CAD),
+      currency: writeCurrency(a.currency),
       institution: a.institution,
       last4: a.last4,
       ownerUserId: a.ownerId ?? undefined,
       startOn: a.startOn,
-      startBalanceCents: optionalCents(a.startBalance),
-      creditLimitCents: optionalCents(a.creditLimit),
+      startBalanceCents: optionalBig(a.startBalance),
+      creditLimitCents: optionalBig(a.creditLimit),
       interestRateE3: a.interestRate ?? undefined,
       disabledOn: a.disabledOn ?? undefined,
     }),
@@ -257,18 +518,28 @@ const WRITERS: { [K in EditableKind]: (fields: Patch<K>) => pb.Record["kind"] } 
       hidden: c.hidden,
     }),
   }),
+  householdSettings: (h) => ({
+    case: "householdSettings",
+    value: create(pb.HouseholdSettingsSchema, {
+      currency: writeCurrency(h.currency),
+      timeZone: h.timeZone,
+      startFrom: h.startFrom ?? undefined,
+      startSkips: h.startSkips?.map((page) => PAGES[page]),
+    }),
+  }),
   memberSettings: (m) => ({
     case: "memberSettings",
     value: create(pb.MemberSettingsSchema, {
       categorySort: m.categorySort ? SORTS[m.categorySort] : undefined,
+      reportHiddenCategoryIds: m.reportHiddenIds,
     }),
   }),
 };
 
-const writeRecord = <K extends EditableKind>(kind: K, id: string, fields: Patch<K>): pb.Record =>
+const writeRecord = <K extends Kind>(kind: K, id: string, fields: Patch<K>): pb.Record =>
   create(pb.RecordSchema, { id, kind: WRITERS[kind](fields) });
 
-function fieldMask(kind: EditableKind, patch: object): FieldMask {
+function fieldMask(kind: Kind, patch: object): FieldMask {
   const names = FIELDS[kind] as Record<string, string>;
   return create(FieldMaskSchema, { paths: Object.keys(patch).flatMap((key) => names[key] ?? []) });
 }

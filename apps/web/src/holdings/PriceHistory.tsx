@@ -1,0 +1,48 @@
+import { useHouseholdState } from "../app/household";
+import type { SharePrice } from "../data/model";
+import { pricesOf, type Share } from "../data/prices";
+import { fmtDate } from "../lib/dates";
+import { priceText } from "../lib/shares";
+import { DatedList } from "../ui/DatedList";
+import { Dialog } from "../ui/Dialog";
+
+interface Props {
+  share: Share;
+  canEdit: boolean;
+  onDelete: (price: SharePrice) => void;
+  onClose: () => void;
+  returnFocus: () => HTMLElement | null;
+}
+
+export function PriceHistory({ share, canEdit, onDelete, ...dialog }: Props) {
+  const records = useHouseholdState((s) => s.records);
+  const trades = [...records.trade.values()]
+    .filter(
+      (t) =>
+        t.symbol === share.symbol &&
+        t.exchange === share.exchange &&
+        t.price &&
+        records.account.get(t.accountId)?.currency === share.currency,
+    )
+    .map((t) => ({
+      id: t.id,
+      date: t.date,
+      text: priceText(t.price ?? 0, share.currency),
+      note: t.side === "buy" ? "Bought" : "Sold",
+    }));
+  const typed = pricesOf(share, records).map((p) => ({
+    id: p.id,
+    date: p.date,
+    text: priceText(p.price, share.currency),
+    note: "Typed in",
+    ...(canEdit && {
+      onDelete: () => onDelete(p),
+      deleteLabel: `Delete the price from ${fmtDate(p.date)}`,
+    }),
+  }));
+  return (
+    <Dialog title={`Prices of ${share.symbol}`} size="sm" {...dialog}>
+      <DatedList items={[...typed, ...trades]} />
+    </Dialog>
+  );
+}

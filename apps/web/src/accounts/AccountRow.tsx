@@ -1,8 +1,9 @@
 import type { CSSProperties } from "react";
-import { Avatar, colorFor } from "../app/Avatar";
-import { useHousehold } from "../app/household";
+import { colorFor } from "../app/Avatar";
+import { Owner } from "../app/Owner";
 import { ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
 import type { Account } from "../data/model";
+import type { Balance } from "../data/reports";
 import { fmtDate, todayISO } from "../lib/dates";
 import { type Currency, money } from "../lib/money";
 import { Icon } from "../ui/Icon";
@@ -11,7 +12,7 @@ import { percentText } from "./accountFields";
 interface Props {
   account: Account;
   // Undefined until the server has worked it out.
-  balance: number | undefined;
+  balance: Balance | undefined;
   home: Currency;
   onOpenMenu: (anchor: Element) => void;
 }
@@ -57,7 +58,9 @@ export function AccountRow({ account: a, balance, home, onOpenMenu }: Props) {
         <div className="acct-sub">Added {added}</div>
       </td>
       <td className="num">
-        <div className="balance">{balance === undefined ? "…" : money(balance, a.currency)}</div>
+        <div className="balance">
+          {balance === undefined ? "…" : money(balance.amount, a.currency)}
+        </div>
         {balance !== undefined && <Details account={a} balance={balance} />}
       </td>
       <td className="col-actions">
@@ -76,9 +79,9 @@ export function AccountRow({ account: a, balance, home, onOpenMenu }: Props) {
   );
 }
 
-function Details({ account: a, balance }: { account: Account; balance: number }) {
+function Details({ account: a, balance }: { account: Account; balance: Balance }) {
   if (a.type === "creditCard" && a.creditLimit) {
-    const used = Math.max(0, balance / a.creditLimit);
+    const used = Math.max(0, balance.amount / a.creditLimit);
     return (
       <div className="util" title="Credit used">
         <span className="util-bar">
@@ -88,34 +91,19 @@ function Details({ account: a, balance }: { account: Account; balance: number })
       </div>
     );
   }
-  if (!isOwed(groupOf(a))) return null;
-  const repaid = a.startBalance - balance;
+  if (!isOwed(groupOf(a))) {
+    return balance.growth ? (
+      <div className="acct-sub" title="From share prices, since the account was added">
+        {money(balance.growth, a.currency, { signed: true })} growth
+      </div>
+    ) : null;
+  }
+  const repaid = a.startBalance - balance.amount;
   const details = [
     a.interestRate !== null ? `${percentText(a.interestRate)}%` : "",
     repaid > 0 ? `${money(repaid, a.currency, { whole: true })} paid down` : "",
   ].filter(Boolean);
   return details.length ? <div className="acct-sub acct-loan">{details.join(" · ")}</div> : null;
-}
-
-function Owner({ userId }: { userId: string | null }) {
-  const { people } = useHousehold();
-  if (!userId) {
-    return (
-      <span className="owner">
-        <span className="avatar avatar-joint" style={{ width: 22, height: 22 }}>
-          <Icon name="users" size={12} />
-        </span>
-        Joint
-      </span>
-    );
-  }
-  const person = people.find((p) => p.userId === userId);
-  return (
-    <span className="owner">
-      {person && <Avatar person={person} size={22} />}
-      {person ? person.name.split(" ")[0] : "Former member"}
-    </span>
-  );
 }
 
 function InstitutionBadge({ name }: { name: string }) {
