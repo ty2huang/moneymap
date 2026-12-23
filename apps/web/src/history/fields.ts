@@ -156,6 +156,7 @@ function sidesOf({ fromId, toId }: RecordTypes["transfer"], { records: { account
 }
 
 export interface Difference {
+  field: string;
   label: string;
   from: string;
   to: string;
@@ -172,6 +173,7 @@ export function differencesOf<K extends Kind>(
     const field = fields[name];
     if (!field || before[name] === after[name]) return [];
     return {
+      field: name as string,
       label: typeof field.label === "string" ? field.label : field.label(after),
       from: field.text(before[name], before, context),
       to: field.text(after[name], after, context),

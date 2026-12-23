@@ -259,7 +259,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
               >
                 <Icon name="link" size={14} /> Reimbursements
               </button>
-            )}{" "}
+            )}
             <HistoryButton onClick={() => setIsShowingHistory(true)} />
             {canEdit && <DeleteButton onClick={() => setIsDeleting(true)} />}
           </div>

@@ -1815,7 +1815,8 @@ type Presence struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Unspecified when they aren't looking at any, such as when the app is in the background.
 	Page Page `protobuf:"varint,1,opt,name=page,proto3,enum=moneymap.home.v1.Page" json:"page,omitempty"`
-	// The record they have selected or open. Empty for none. Ignored, along with field, if longer than 64 bytes.
+	// The record they have selected or open. Empty for none. It and field are both ignored if either is longer than 64
+	// bytes.
 	RecordId string `protobuf:"bytes,2,opt,name=record_id,json=recordId,proto3" json:"record_id,omitempty"`
 	// The selected column of a sheet, by the app's name for it, such as "amount" or "subcategory". Empty when the whole
 	// record is selected.

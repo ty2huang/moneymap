@@ -505,10 +505,10 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const edge = isFromKeyboard ? cell?.getBoundingClientRect() : undefined;
     const point = edge ? { x: edge.left, y: edge.bottom } : { x: e.clientX, y: e.clientY };
     const { r1, r2 } = rangeOf(selected);
-    // Nothing that viewers can do is for several rows.
-    if (this.#isReadOnly || at.r < r1 || at.r > r2) this.#go(at.r, at.c, { isWhole: at.c < 0 });
+    if (at.r < r1 || at.r > r2) this.#go(at.r, at.c, { isWhole: at.c < 0 });
     this.focus();
-    const chosen = rowsIn(this.#state.selected, this.#state.rows);
+    // Nothing that viewers can do is for several rows.
+    const chosen = this.#isReadOnly ? [row] : rowsIn(this.#state.selected, this.#state.rows);
     this.#model.open({ kind: "actions", rows: chosen, anchor: table, at: point });
   };
 

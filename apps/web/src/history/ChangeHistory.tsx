@@ -77,7 +77,7 @@ function Event({ event: { userId, at, what, lines } }: { event: HistoryEvent }) 
         {lines.length > 0 && (
           <dl>
             {lines.map((line) => (
-              <div key={line.label}>
+              <div key={line.id}>
                 <dt>{line.label}</dt>
                 <dd>
                   <Values {...line} />

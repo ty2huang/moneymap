@@ -6,6 +6,8 @@ import { money } from "../lib/money";
 import { type Context, differencesOf } from "./fields";
 
 export interface Line {
+  // Labels can repeat, such as for two reimbursements from the same person.
+  id: string;
   label: string;
   // Left out for something that was added, and empty for something that was blank.
   from?: string;
@@ -77,9 +79,14 @@ export function eventsOf(
     if (own && !own.last.after) what = "deleted";
     else if (own && !own.first.before) what = wasDeleted ? "restored" : "added";
     if (own) wasDeleted = !own.last.after;
-    const lines = folds.flatMap((fold) =>
-      fold === own ? ownLines(fold, context) : partLines(recordId, fold, context),
-    );
+    const lines = [
+      ...(own ? ownLines(own, context) : []),
+      ...partLines(
+        recordId,
+        folds.filter((fold) => fold !== own),
+        context,
+      ),
+    ];
     if (what === "changed" && !lines.length) return [];
     return [{ id, userId: last.userId, at: last.at, what, lines }];
   });
@@ -96,20 +103,47 @@ function ownLines({ first, last }: Fold, context: Context): Line[] {
 
 const linesBetween = (before: SavedRecord, after: SavedRecord, context: Context): Line[] =>
   before.kind === after.kind
-    ? differencesOf(after.kind, before.record as RecordTypes[Kind], after.record, context)
+    ? differencesOf(after.kind, before.record as RecordTypes[Kind], after.record, context).map(
+        ({ field, ...line }) => ({ id: field, ...line }),
+      )
     : [];
 
-// About a record that belongs to this one.
-function partLines(recordId: string, { first, last }: Fold, context: Context): Line[] {
-  const was = first.before && partText(recordId, first.before, context);
-  const is = last.after && partText(recordId, last.after, context);
-  if (was && is && was.label === is.label) {
-    return was.text === is.text ? [] : [{ label: is.label, from: was.text, to: is.text }];
+interface Part {
+  id: string;
+  label: string;
+  text: string;
+}
+
+// About the records that belong to this one.
+function partLines(recordId: string, folds: readonly Fold[], context: Context): Line[] {
+  const partOf = (id: string, saved: SavedRecord | null): Part[] => {
+    const part = saved && partText(recordId, saved, context);
+    return part ? [{ id, ...part }] : [];
+  };
+  const lines: Line[] = [];
+  const removed: Part[] = [];
+  const added: Part[] = [];
+  const pair = (was: Part, is: Part) => {
+    if (was.text !== is.text)
+      lines.push({ id: is.id, label: is.label, from: was.text, to: is.text });
+  };
+  for (const { id, first, last } of folds) {
+    const [was] = partOf(id, first.before);
+    const [is] = partOf(id, last.after);
+    if (was && is && was.label === is.label) pair(was, is);
+    else {
+      if (was) removed.push(was);
+      if (is) added.push(is);
+    }
   }
-  return [
-    ...(was ? [{ label: was.label, from: was.text }] : []),
-    ...(is ? [{ label: is.label, to: is.text }] : []),
-  ];
+  // Linking something again makes a new record for the same link.
+  for (const was of removed) {
+    const at = added.findIndex(({ label }) => label === was.label);
+    const [is] = at < 0 ? [] : added.splice(at, 1);
+    if (is) pair(was, is);
+    else lines.push({ id: `${was.id} removed`, label: was.label, from: was.text });
+  }
+  return [...lines, ...added.map(({ id, label, text }) => ({ id, label, to: text }))];
 }
 
 function partText(

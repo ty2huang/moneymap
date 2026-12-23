@@ -160,6 +160,12 @@ export function CategoriesPage() {
   }
 
   function menuOf(item: Category): MenuEntry[] {
+    const history: MenuEntry = {
+      label: "Change history",
+      icon: "history",
+      onAction: () => setOpen({ what: "history", id: item.id }),
+    };
+    if (!canEdit) return [history];
     // Moves step over what isn't on screen.
     const siblings = shown(siblingsOf(book, item));
     const index = siblings.findIndex((x) => x.id === item.id);
@@ -197,11 +203,7 @@ export function CategoriesPage() {
         icon: item.hidden ? "eye" : "eyeOff",
         onAction: () => setHidden(item, !item.hidden),
       },
-      {
-        label: "Change history",
-        icon: "history",
-        onAction: () => setOpen({ what: "history", id: item.id }),
-      },
+      history,
       ...(item.builtin ? [] : [removal]),
     ];
   }

@@ -265,7 +265,8 @@ message Error {
 message Presence {
   // Unspecified when they aren't looking at any, such as when the app is in the background.
   Page page = 1;
-  // The record they have selected or open. Empty for none. Ignored, along with field, if longer than 64 bytes.
+  // The record they have selected or open. Empty for none. It and field are both ignored if either is longer than 64
+  // bytes.
   string record_id = 2;
   // The selected column of a sheet, by the app's name for it, such as "amount" or "subcategory". Empty when the whole
   // record is selected.

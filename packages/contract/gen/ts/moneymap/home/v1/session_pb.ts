@@ -898,7 +898,8 @@ export type Presence = Message<"moneymap.home.v1.Presence"> & {
   page: Page;
 
   /**
-   * The record they have selected or open. Empty for none. Ignored, along with field, if longer than 64 bytes.
+   * The record they have selected or open. Empty for none. It and field are both ignored if either is longer than 64
+   * bytes.
    *
    * @generated from field: string record_id = 2;
    */
