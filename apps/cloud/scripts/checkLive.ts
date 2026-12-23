@@ -1,0 +1,71 @@
+import { readFile } from "node:fs/promises";
+import { setTimeout as sleep } from "node:timers/promises";
+import { parseArgs } from "node:util";
+
+// Checks that the version online is the one that was just built, and that it can sign people in.
+
+const TRY_FOR_MS = 120_000;
+const TRY_EVERY_MS = 5_000;
+
+const [address] = parseArgs({ allowPositionals: true }).positionals;
+if (!address) throw new Error("Usage: node scripts/checkLive.ts <address>");
+const { origin } = new URL(address);
+
+function expect(isTrue: unknown, problem: string): asserts isTrue {
+  if (!isTrue) throw new Error(problem);
+}
+
+const post = (path: string, body: unknown) =>
+  fetch(`${origin}${path}`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: origin },
+    body: JSON.stringify(body),
+  });
+
+async function servesThisBuild() {
+  const built = await readFile(new URL("../../web/dist/index.html", import.meta.url), "utf8");
+  const page = await fetch(origin);
+  expect(page.ok, `the page answered ${page.status}`);
+  expect((await page.text()) === built, "the page is from another build");
+  expect(page.headers.has("Content-Security-Policy"), "the security headers are missing");
+
+  const script = built.match(/<script[^>]* src="([^"]+)"/)?.[1];
+  expect(script, "the page has no script");
+  const code = await fetch(new URL(script, origin));
+  // A missing file would also answer 200, with the page.
+  const isScript = code.headers.get("Content-Type")?.includes("javascript");
+  expect(code.ok && isScript, "the page's script is missing");
+}
+
+async function keepsStrangersOut() {
+  const { status } = await post("/api/moneymap.cloud.v1.UserService/GetMe", {});
+  expect(status === 401, `GetMe answered ${status} to someone who isn't signed in`);
+}
+
+// Needs the database, and the secrets for the address and the Google client.
+async function startsSignIn() {
+  const response = await post("/api/auth/sign-in/social", { provider: "google", callbackURL: "/" });
+  expect(response.ok, `starting to sign in answered ${response.status}`);
+  const google = new URL(((await response.json()) as { url: string }).url);
+  expect(google.hostname === "accounts.google.com", "signing in doesn't go to Google");
+  expect(google.searchParams.get("client_id"), "the Google client is missing");
+  const back = google.searchParams.get("redirect_uri");
+  expect(back === `${origin}/api/auth/callback/google`, "Google would send people elsewhere");
+}
+
+// A new version takes a moment to reach all of Cloudflare.
+async function eventually(check: () => Promise<void>) {
+  const end = Date.now() + TRY_FOR_MS;
+  while (true) {
+    try {
+      await check();
+      console.log(`✓ ${check.name}`);
+      return;
+    } catch (error) {
+      if (Date.now() > end) throw new Error(`${check.name} failed`, { cause: error });
+      await sleep(TRY_EVERY_MS);
+    }
+  }
+}
+
+for (const check of [servesThisBuild, keepsStrangersOut, startsSignIn]) await eventually(check);
