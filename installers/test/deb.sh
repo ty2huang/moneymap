@@ -45,7 +45,9 @@ xvfb-run --auto-servernum moneymap-server-desktop &
 app=$!
 sleep 10
 kill -0 "$app" || fail "the desktop app closed by itself"
-kill "$app"
+# xvfb-run doesn't pass signals on, but ends by itself when the app does.
+pkill -f '^moneymap-server-desktop$' || fail "the desktop app wasn't running"
+timeout 30 tail --pid="$app" -f /dev/null || fail "the desktop app didn't close"
 
 step "Update"
 install_package "$new"
