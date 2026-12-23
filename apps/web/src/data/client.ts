@@ -140,6 +140,7 @@ export class HouseholdClient {
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
   #requestId = 0;
+  #serverKey: Uint8Array | null = null;
   #renewing: ReturnType<typeof setInterval> | undefined;
   #renewals = new Set<number>();
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>();
@@ -161,6 +162,12 @@ export class HouseholdClient {
 
   constructor(options: Options) {
     this.#options = options;
+  }
+
+  // Which home server this is connected to, or was last. Renewing the token can name another one before then. Null in
+  // local mode.
+  get serverKey(): Uint8Array | null {
+    return this.#serverKey;
   }
 
   start() {
@@ -231,6 +238,7 @@ export class HouseholdClient {
     }
     if (attempt !== this.#connecting) return;
     const { appVersion, openSocket } = this.#options;
+    this.#serverKey = access.serverKey;
     this.#connection = connect({
       url: access.url,
       serverKey: access.serverKey,

@@ -51,7 +51,7 @@ function SignedIn({ me: { user, households } }: { me: GetMeResponse }) {
 function OpenPaired({ householdId, userId }: { householdId: string; userId: string }) {
   const queries = useQueryClient();
   const [access] = useState(() => new HouseholdAccess(householdId));
-  const [isCheckingCode, setIsCheckingCode] = useState(false);
+  const [keyToCheck, setKeyToCheck] = useState<Uint8Array | null>(null);
   const people = useQuery({
     queryKey: ["people", householdId],
     async queryFn({ signal }) {
@@ -92,7 +92,7 @@ function OpenPaired({ householdId, userId }: { householdId: string; userId: stri
             {
               label: "Check your connection",
               icon: "shield",
-              onAction: () => setIsCheckingCode(true),
+              onAction: () => setKeyToCheck(client.serverKey),
             },
             {
               label: "Sign out",
@@ -106,10 +106,10 @@ function OpenPaired({ householdId, userId }: { householdId: string; userId: stri
           ],
         })}
       />
-      {isCheckingCode && access.serverKey && (
+      {keyToCheck && (
         <SecurityCodeDialog
-          serverKey={access.serverKey}
-          onClose={() => setIsCheckingCode(false)}
+          serverKey={keyToCheck}
+          onClose={() => setKeyToCheck(null)}
           returnFocus={() => document.querySelector<HTMLElement>(".user-btn")}
         />
       )}
