@@ -33,6 +33,8 @@ jobs:
     name: Build the server
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    # The token can be kept in production, which pull requests can't use. An empty name means no environment.
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
     steps:
       - name: Check the version and branch
         if: github.event_name == 'workflow_dispatch'
@@ -230,6 +232,7 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    environment: production
     permissions:
       contents: write
       id-token: write
