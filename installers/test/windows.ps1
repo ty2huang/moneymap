@@ -45,6 +45,19 @@ function Test-OnSearchPath {
   [Environment]::GetEnvironmentVariable('Path', 'Machine').Split(';') -contains "$env:ProgramFiles\MoneyMap"
 }
 
+# Runs a command the way an administrator's programs run until they accept Windows' prompt, and returns what it printed.
+function Invoke-NotElevated($command) {
+  $folder = Join-Path $env:TEMP "moneymap-$([Guid]::NewGuid())"
+  New-Item -ItemType Directory $folder | Out-Null
+  "@echo off`r`nwhoami /groups > `"$folder\groups.txt`"`r`n$command > `"$folder\said.txt`" 2>&1`r`necho done > `"$folder\done.txt`"" |
+    Set-Content -Encoding ascii "$folder\run.cmd"
+  runas.exe /trustlevel:0x20000 /machine:amd64 "$folder\run.cmd" | Out-Host
+  for ($try = 0; $try -lt 60 -and -not (Test-Path "$folder\done.txt"); $try++) { Start-Sleep -Milliseconds 500 }
+  if (-not (Test-Path "$folder\done.txt")) { Fail "Windows didn't run $command" }
+  if (-not (Select-String -Quiet 'S-1-5-32-544.*deny only' "$folder\groups.txt")) { Fail 'the command was elevated' }
+  Get-Content -Raw "$folder\said.txt"
+}
+
 Step 'Install'
 if ((Install $Old) -ne 0) { Fail "it didn't install" }
 Assert-Version $OldVersion
@@ -59,8 +72,9 @@ Step 'Choose where backups go'
 $backups = Join-Path $env:USERPROFILE 'MoneyMap backups'
 New-Item -ItemType Directory $backups | Out-Null
 if ((Get-Acl $backups).Access.IdentityReference -contains 'NT SERVICE\MoneyMap') { Fail 'the service had access already' }
-& $program backup folder $backups
-if ($LASTEXITCODE -ne 0) { Fail "it couldn't use a folder of the person's own" }
+$said = Invoke-NotElevated "`"$program`" backup folder `"$backups`""
+Write-Host $said
+if ($said -notmatch [regex]::Escape("Backup folder: $backups")) { Fail "it couldn't use a folder of the person's own" }
 if (-not (Get-Content (Join-Path $backups 'About these MoneyMap backups.txt'))) { Fail "it didn't use the folder" }
 & $program backup schedule friday 22
 if ($LASTEXITCODE -ne 0) { Fail "it couldn't change the schedule" }
