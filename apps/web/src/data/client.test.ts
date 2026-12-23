@@ -11,6 +11,7 @@ class FakeServer {
   sockets = new Set<FakeSocket>();
   isUp = true;
   isLosingAnswers = false;
+  readonly refusedTokens = new Set<string>();
   isForgetful = false;
   renewed: string[] = [];
   balances = new Map<string, bigint>();
@@ -91,6 +92,13 @@ class FakeSocket {
       if (!this.server.sockets.has(this)) return;
       if (message.case === "hello") {
         this.#userId = message.value.accessToken;
+        if (this.server.refusedTokens.has(this.#userId)) {
+          const value = create(pb.RefusedSchema, {
+            reason: pb.Refused_Reason.BAD_TOKEN,
+          });
+          this.receive(requestId, { case: "refused", value });
+          return;
+        }
         const value = create(pb.WelcomeSchema, { role: pb.Role.EDITOR, epoch: "one" });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "renewToken") {
@@ -316,6 +324,21 @@ test("the token is renewed without reconnecting, and the role can change with it
   expect(server.renewed).toEqual(["token 2", "token 3"]);
   expect([...server.sockets]).toEqual(sockets);
   expect(client.store.getState()).toMatchObject({ role: "viewer", status: "live" });
+});
+
+test("a refused token is replaced once, because a changed role ends it early", async () => {
+  let asked = 0;
+  const getAccess = vi.fn(() => ({ url: "ws://test/ws", token: `${++asked}`, serverKey: null }));
+  server.refusedTokens.add("1");
+  const client = await join("jordan", { getAccess });
+  expect(client.store.getState()).toMatchObject({ status: "live", outage: "none" });
+  expect(getAccess.mock.calls).toEqual([[{ isRefused: false }], [{ isRefused: true }]]);
+
+  for (const token of ["3", "4"]) server.refusedTokens.add(token);
+  for (const socket of server.sockets) socket.drop();
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(client.store.getState()).toMatchObject({ status: "refused", refusal: "bad-token" });
+  expect(getAccess).toHaveBeenCalledTimes(4);
 });
 
 test("another home server’s key only counts once the app connects to it", async () => {

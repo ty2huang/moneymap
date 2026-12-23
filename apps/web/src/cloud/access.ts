@@ -1,7 +1,7 @@
 import { Code } from "@connectrpc/connect";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { KEY_LENGTH } from "../channel/channel";
-import { type Access, AccessRefused } from "../data/client";
+import { type Access, AccessRefused, type GetAccess } from "../data/client";
 import { accessTokens, codeOf } from "./api";
 
 // Tokens last 10 minutes.
@@ -31,14 +31,15 @@ export class HouseholdAccess {
     return this.#last?.access.serverKey;
   }
 
-  get = async (): Promise<Access> => {
+  get: GetAccess = async ({ isRefused }) => {
     // While a home server is offline, apps try it again every few seconds. The cloud isn't asked each time for long,
     // because its free plan limits requests. A server that was just paired or started has an address within a minute.
     const now = Date.now();
     const age = this.#last ? now - this.#last.at : Number.POSITIVE_INFINITY;
     if (age > 2 * SELDOM_MS) this.#lookingSince = now;
     const wait = now - this.#lookingSince < LOOK_OFTEN_FOR_MS ? OFTEN_MS : SELDOM_MS;
-    if (!this.#last || age > wait) this.#last = { access: await this.#ask(), at: Date.now() };
+    if (!this.#last || age > wait || isRefused)
+      this.#last = { access: await this.#ask(), at: Date.now() };
     const { access } = this.#last;
     if (!access.url) throw new Error("The home server has no address yet");
     this.#checkServer(access.serverKey);

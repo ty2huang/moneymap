@@ -16,6 +16,7 @@ import (
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
@@ -72,12 +73,22 @@ func assign(t *testing.T, h *Home, a *cloudv1.Assignment) {
 
 func signInTo(t *testing.T, h *Home, url string, key ed25519.PrivateKey, household string) (channel.Conn, *homev1.ServerMessage) {
 	t.Helper()
+	return signInWith(t, h, url, issue(t, key, household, time.Now()))
+}
+
+func issue(t *testing.T, key ed25519.PrivateKey, household string, at time.Time) string {
+	t.Helper()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-		"sub": "jordan", "hid": household, "aud": "server", "role": "owner", "exp": time.Now().Add(time.Minute).Unix(),
+		"sub": "jordan", "hid": household, "aud": "server", "role": "owner", "role_at": at.UnixMilli(), "iat": at.Unix(), "exp": at.Add(time.Minute).Unix(),
 	}).SignedString(key)
 	if err != nil {
 		t.Fatal(err)
 	}
+	return token
+}
+
+func signInWith(t *testing.T, h *Home, url, token string) (channel.Conn, *homev1.ServerMessage) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 	socket, _, err := websocket.Dial(ctx, url+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
@@ -321,6 +332,25 @@ func TestAppsCantSaveOnceTheOldRecordsAreBeingKept(t *testing.T) {
 	}
 }
 
+func TestAMemberChangesWhileTheRecordsAreBeingReplaced(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	server := httptest.NewServer(h)
+	defer server.Close()
+	assign(t, h, assignment(public, oneHousehold))
+	oldToken := issue(t, private, oneHousehold, time.Now().Add(-10*time.Millisecond))
+
+	_ = h.Replace(t.Context(), "unused", func() error {
+		changed := assignment(public, oneHousehold)
+		changed.MemberChanges = []*cloudv1.MemberChange{{UserId: "jordan", ChangedAt: timestamppb.Now()}}
+		assign(t, h, changed)
+		return errors.New("stop here")
+	})
+	if _, answer := signInWith(t, h, server.URL, oldToken); answer.GetRefused().GetReason() != homev1.Refused_REASON_BAD_TOKEN {
+		t.Errorf("got %v for the old token", answer)
+	}
+}
+
 // An app that asks about backups must not wait for the household to close, because closing waits for the app.
 func TestAskingAboutBackupsWhileClosing(t *testing.T) {
 	public, private, _ := ed25519.GenerateKey(nil)
@@ -377,5 +407,44 @@ func TestAnAppWithoutEncryptionIsToldToUpdate(t *testing.T) {
 	}
 	if data, err := say(make([]byte, 48)); websocket.CloseStatus(err) != websocket.StatusPolicyViolation {
 		t.Errorf("got %x, %v", data, err)
+	}
+}
+
+func TestAChangedMemberHasToSignInAgain(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h := open(t, t.TempDir())
+	assign(t, h, assignment(public, oneHousehold))
+	server := httptest.NewServer(h)
+	defer server.Close()
+
+	oldToken := issue(t, private, oneHousehold, time.Now().Add(-10*time.Millisecond))
+	load, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+	watching, _ := signInWith(t, h, server.URL, oldToken)
+	if err := watching.Write(t.Context(), load); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := watching.Read(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	asking, _ := signInWith(t, h, server.URL, oldToken)
+
+	changed := assignment(public, oneHousehold)
+	changed.MemberChanges = []*cloudv1.MemberChange{
+		{UserId: "someone else", ChangedAt: timestamppb.New(time.Now().Add(time.Hour))},
+		{UserId: "jordan", ChangedAt: timestamppb.New(time.Now().Add(-5 * time.Millisecond))},
+	}
+	assign(t, h, changed)
+	if data, err := watching.Read(t.Context()); err == nil {
+		t.Errorf("still connected, and got %q", data)
+	}
+	_ = asking.Write(t.Context(), load)
+	if data, err := asking.Read(t.Context()); err == nil {
+		t.Errorf("still answered with %q", data)
+	}
+	if _, answer := signInWith(t, h, server.URL, oldToken); answer.GetRefused().GetReason() != homev1.Refused_REASON_BAD_TOKEN {
+		t.Errorf("got %v for the old token", answer)
+	}
+	if _, answer := signInTo(t, h, server.URL, private, oneHousehold); answer.GetWelcome() == nil {
+		t.Errorf("got %v for a new token", answer)
 	}
 }

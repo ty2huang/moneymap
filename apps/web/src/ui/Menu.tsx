@@ -11,6 +11,8 @@ import { Icon, type IconName } from "./Icon";
 
 export type MenuEntry =
   | {
+      // Needed if two entries can have the same label.
+      id?: string;
       label: string;
       icon?: IconName;
       meta?: string;
@@ -54,7 +56,7 @@ export function Menu({
       <Separator key={entry.divider} className="menu-divider" />
     ) : (
       <MenuItem
-        key={entry.label}
+        key={entry.id ?? entry.label}
         className={`menu-item ${entry.isDanger ? "is-danger" : ""}`}
         textValue={entry.label}
         isDisabled={entry.isDisabled ?? false}

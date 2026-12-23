@@ -58,6 +58,15 @@ message Assignment {
   AssignedHousehold household = 2;
   // Missing if the cloud has no domain for tunnels. The server then makes a temporary one itself.
   Tunnel tunnel = 3;
+  // People whose role changed or who were removed in the last few minutes. Refuse their older tokens, and disconnect
+  // apps that used one.
+  repeated MemberChange member_changes = 4;
+}
+
+message MemberChange {
+  string user_id = 1;
+  // By the cloud's clock, like the times in access tokens. Refuse tokens whose role_at isn't after this.
+  google.protobuf.Timestamp changed_at = 2;
 }
 
 message AssignedHousehold {

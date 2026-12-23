@@ -1,5 +1,4 @@
 import { env, exports } from "cloudflare:workers";
-import { Code, ConnectError } from "@connectrpc/connect";
 import { Role, ServerState } from "@moneymap/contract/cloud";
 import { importJWK, jwtVerify } from "jose";
 import postgres from "postgres";
@@ -7,20 +6,12 @@ import { expect, test, vi } from "vitest";
 import {
   apiFor,
   callWorker,
+  codeOf,
   connectedComputer,
   HomeComputer,
   newHousehold,
   signIn,
 } from "./helpers";
-
-const codeOf = async (call: Promise<unknown>) => {
-  try {
-    await call;
-  } catch (error) {
-    return error instanceof ConnectError ? Code[error.code] : error;
-  }
-  return "worked";
-};
 
 async function query(text: string, values: string[]) {
   const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });

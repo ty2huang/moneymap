@@ -3,7 +3,7 @@ export interface AssignedTunnel {
   hostname: string;
 }
 
-interface TunnelSettings {
+export interface TunnelSettings {
   // Each household gets a name under it, so it has to be a zone in the account.
   domain: string;
   accountId: string;
@@ -21,28 +21,38 @@ export function tunnelSettings(env: Env): TunnelSettings | null {
 export const isUnder = (hostname: string, { domain }: TunnelSettings) =>
   hostname.endsWith(`.${domain}`);
 
-// Safe to call again if an earlier try stopped halfway.
+function connectApi({ accountId, zoneId, apiToken }: TunnelSettings) {
+  return {
+    async call<T>(method: string, path: string, body?: unknown): Promise<T> {
+      const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
+        method,
+        headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
+        ...(body !== undefined && { body: JSON.stringify(body) }),
+      });
+      const answer = (await response.json()) as { success: boolean; errors: unknown; result: T };
+      if (!answer.success) {
+        const [where] = path.split("?");
+        throw new Error(`${method} ${where} failed: ${JSON.stringify(answer.errors)}`);
+      }
+      return answer.result;
+    },
+    tunnels: `/accounts/${accountId}/cfd_tunnel`,
+    records: `/zones/${zoneId}/dns_records`,
+  };
+}
+
+const nameOf = (householdId: string) => `moneymap-${householdId}`;
+const hostnameOf = (householdId: string, { domain }: TunnelSettings) =>
+  `home-${householdId}.${domain}`;
+
+// Both are safe to call again if an earlier try stopped halfway.
+
 export async function assignTunnel(
   settings: TunnelSettings,
   householdId: string,
 ): Promise<AssignedTunnel> {
-  const { domain, accountId, zoneId, apiToken } = settings;
-  const call = async <T>(method: string, path: string, body?: unknown): Promise<T> => {
-    const response = await fetch(`https://api.cloudflare.com/client/v4${path}`, {
-      method,
-      headers: { Authorization: `Bearer ${apiToken}`, "Content-Type": "application/json" },
-      ...(body !== undefined && { body: JSON.stringify(body) }),
-    });
-    const answer = (await response.json()) as { success: boolean; errors: unknown; result: T };
-    if (!answer.success) {
-      const [where] = path.split("?");
-      throw new Error(`${method} ${where} failed: ${JSON.stringify(answer.errors)}`);
-    }
-    return answer.result;
-  };
-
-  const tunnels = `/accounts/${accountId}/cfd_tunnel`;
-  const name = `moneymap-${householdId}`;
+  const { call, tunnels, records } = connectApi(settings);
+  const name = nameOf(householdId);
   const [existing] = await call<{ id: string }[]>(
     "GET",
     `${tunnels}?name=${name}&is_deleted=false`,
@@ -51,8 +61,7 @@ export async function assignTunnel(
   const { id } =
     existing ?? (await call<{ id: string }>("POST", tunnels, { name, config_src: "local" }));
 
-  const hostname = `home-${householdId}.${domain}`;
-  const records = `/zones/${zoneId}/dns_records`;
+  const hostname = hostnameOf(householdId, settings);
   const record = {
     type: "CNAME",
     name: hostname,
@@ -64,4 +73,18 @@ export async function assignTunnel(
   else await call("POST", records, record);
 
   return { hostname, token: await call<string>("GET", `${tunnels}/${id}/token`) };
+}
+
+export async function removeTunnel(settings: TunnelSettings, householdId: string): Promise<void> {
+  const { call, tunnels, records } = connectApi(settings);
+  const hostname = hostnameOf(householdId, settings);
+  for (const { id } of await call<{ id: string }[]>("GET", `${records}?name=${hostname}`)) {
+    await call("DELETE", `${records}/${id}`);
+  }
+  const found = await call<{ id: string }[]>(
+    "GET",
+    `${tunnels}?name=${nameOf(householdId)}&is_deleted=false`,
+  );
+  // cascade also closes the connections that the home computer still has open.
+  for (const { id } of found) await call("DELETE", `${tunnels}/${id}?cascade=true`);
 }

@@ -89,6 +89,15 @@ func (h *Household) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	hub.ServeHTTP(w, r)
 }
 
+// DropOutdated disconnects apps whose access no longer counts.
+func (h *Household) DropOutdated() {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.hub != nil {
+		h.hub.DropOutdated()
+	}
+}
+
 // Household always returns true. It's there for backup.Records.
 func (h *Household) Household() (store.Household, bool) { return h.options.Household, true }
 

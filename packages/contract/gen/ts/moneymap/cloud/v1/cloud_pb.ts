@@ -16,7 +16,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/cloud.proto.
  */
 export const file_moneymap_cloud_v1_cloud: GenFile = /*@__PURE__*/
-  fileDesc("Ch1tb25leW1hcC9jbG91ZC92MS9jbG91ZC5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiLwoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIpABCglIb3VzZWhvbGQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghjdXJyZW5jeRgDIAEoCRIoCgdteV9yb2xlGAQgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZRItCgZzZXJ2ZXIYBSABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Ib21lU2VydmVyIrIBCgZNZW1iZXISJQoEdXNlchgBIAEoCzIXLm1vbmV5bWFwLmNsb3VkLnYxLlVzZXISJQoEcm9sZRgCIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUSLQoJam9pbmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdsZWZ0X2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJiCgtKb2luUmVxdWVzdBIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlchIsCghhc2tlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi/gIKCkhvbWVTZXJ2ZXISCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSLQoFc3RhdGUYAyABKA4yHi5tb25leW1hcC5jbG91ZC52MS5TZXJ2ZXJTdGF0ZRIwCgxsYXN0X3NlZW5fYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3ZlcnNpb24YBSABKAkSFgoObGF0ZXN0X3ZlcnNpb24YBiABKAkSEwoLdXBkYXRlX3N0ZXAYByABKA0SFQoNYmFja3VwX3dlZWtseRgIIAEoCBIWCg5iYWNrdXBfd2Vla2RheRgJIAEoDRITCgtiYWNrdXBfaG91chgKIAEoDRIyCg5sYXN0X2JhY2t1cF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAwgASgJEhMKC2NoYW5uZWxfa2V5GA0gASgMEhYKDmJhY2t1cF9mYWlsaW5nGA4gASgIIg4KDEdldE1lUmVxdWVzdCKbAQoNR2V0TWVSZXNwb25zZRIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlchIwCgpob3VzZWhvbGRzGAIgAygLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkEjEKC3dhaXRpbmdfZm9yGAMgAygLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIh8KD1VwZGF0ZU1lUmVxdWVzdBIMCgRuYW1lGAEgASgJIjkKEFVwZGF0ZU1lUmVzcG9uc2USJQoEdXNlchgBIAEoCzIXLm1vbmV5bWFwLmNsb3VkLnYxLlVzZXIiJwoXQ2hlY2tQYWlyaW5nQ29kZVJlcXVlc3QSDAoEY29kZRgBIAEoCSIxChhDaGVja1BhaXJpbmdDb2RlUmVzcG9uc2USFQoNY29tcHV0ZXJfbmFtZRgBIAEoCSJ3ChZDcmVhdGVIb3VzZWhvbGRSZXF1ZXN0EgwKBG5hbWUYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJEhQKDHBhaXJpbmdfY29kZRgEIAEoCRIUCgxzZXJ2ZXJfbGFiZWwYBSABKAkiSgoXQ3JlYXRlSG91c2Vob2xkUmVzcG9uc2USLwoJaG91c2Vob2xkGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIisKE0dldEhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIvABChRHZXRIb3VzZWhvbGRSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQSKgoHbWVtYmVycxgCIAMoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlchI1Cg1qb2luX3JlcXVlc3RzGAMgAygLMh4ubW9uZXltYXAuY2xvdWQudjEuSm9pblJlcXVlc3QSEwoLaW52aXRlX2NvZGUYBCABKAkSLwoOc3VnZ2VzdGVkX3JvbGUYBSABKA4yFy5tb25leW1hcC5jbG91ZC52MS5Sb2xlIr8BChZVcGRhdGVIb3VzZWhvbGRSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESNAoOc3VnZ2VzdGVkX3JvbGUYAyABKA4yFy5tb25leW1hcC5jbG91ZC52MS5Sb2xlSAGIAQESGQoMc2VydmVyX2xhYmVsGAQgASgJSAKIAQFCBwoFX25hbWVCEQoPX3N1Z2dlc3RlZF9yb2xlQg8KDV9zZXJ2ZXJfbGFiZWwiSgoXVXBkYXRlSG91c2Vob2xkUmVzcG9uc2USLwoJaG91c2Vob2xkGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIkQKFkRlbGV0ZUhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEhQKDGNvbmZpcm1fbmFtZRgCIAEoCSIZChdEZWxldGVIb3VzZWhvbGRSZXNwb25zZSI6ChNMaXN0QWN0aXZpdHlSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoDSJGChRMaXN0QWN0aXZpdHlSZXNwb25zZRIuCgVpdGVtcxgBIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLkFjdGl2aXR5SXRlbSJ+CgxBY3Rpdml0eUl0ZW0SDwoHdXNlcl9pZBgBIAEoCRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGYWN0aW9uGAMgASgJEhUKDW90aGVyX3VzZXJfaWQYBCABKAkSDgoGZGV0YWlsGAUgASgJIicKEEFza1RvSm9pblJlcXVlc3QSEwoLaW52aXRlX2NvZGUYASABKAkiQQoRQXNrVG9Kb2luUmVzcG9uc2USFAoMaG91c2Vob2xkX2lkGAEgASgJEhYKDmhvdXNlaG9sZF9uYW1lGAIgASgJIjAKGENhbmNlbEpvaW5SZXF1ZXN0UmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkiGwoZQ2FuY2VsSm9pblJlcXVlc3RSZXNwb25zZSJiChJBZG1pdE1lbWJlclJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSJQoEcm9sZRgDIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUiQAoTQWRtaXRNZW1iZXJSZXNwb25zZRIpCgZtZW1iZXIYASABKAsyGS5tb25leW1hcC5jbG91ZC52MS5NZW1iZXIiQgoZRGVjbGluZUpvaW5SZXF1ZXN0UmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCSIcChpEZWNsaW5lSm9pblJlcXVlc3RSZXNwb25zZSIzChtSZWdlbmVyYXRlSW52aXRlQ29kZVJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIjMKHFJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVzcG9uc2USEwoLaW52aXRlX2NvZGUYASABKAkiZAoUU2V0TWVtYmVyUm9sZVJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkSJQoEcm9sZRgDIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUiQgoVU2V0TWVtYmVyUm9sZVJlc3BvbnNlEikKBm1lbWJlchgBIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlciI8ChNSZW1vdmVNZW1iZXJSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIhYKFFJlbW92ZU1lbWJlclJlc3BvbnNlIi0KFUxlYXZlSG91c2Vob2xkUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkiGAoWTGVhdmVIb3VzZWhvbGRSZXNwb25zZSJVChFNb3ZlU2VydmVyUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSFAoMcGFpcmluZ19jb2RlGAIgASgJEhQKDHNlcnZlcl9sYWJlbBgDIAEoCSJDChJNb3ZlU2VydmVyUmVzcG9uc2USLQoGc2VydmVyGAEgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuSG9tZVNlcnZlciIrChNVcGRhdGVTZXJ2ZXJSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIWChRVcGRhdGVTZXJ2ZXJSZXNwb25zZSIwChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIoMBChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEhQKDGFjY2Vzc190b2tlbhgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgN1cmwYAyABKAkSEwoLY2hhbm5lbF9rZXkYBCABKAwiMQoXR2V0UmVmZXJlbmNlRGF0YVJlcXVlc3QSDwoCb24YASABKAlIAIgBAUIFCgNfb24iuwEKGEdldFJlZmVyZW5jZURhdGFSZXNwb25zZRIKCgJvbhgBIAEoCRIwCgZwcmljZXMYAiADKAsyIC5tb25leW1hcC5jbG91ZC52MS5TZWN1cml0eVByaWNlEi4KBXJhdGVzGAMgAygLMh8ubW9uZXltYXAuY2xvdWQudjEuRXhjaGFuZ2VSYXRlEjEKC3Rmc2FfbGltaXRzGAQgAygLMhwubW9uZXltYXAuY2xvdWQudjEuVGZzYUxpbWl0ImMKDVNlY3VyaXR5UHJpY2USDgoGc3ltYm9sGAEgASgJEhAKCGV4Y2hhbmdlGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIY3VycmVuY3kYBCABKAkSEAoIY2xvc2VfZTgYBSABKAMiMAoMRXhjaGFuZ2VSYXRlEhAKCGN1cnJlbmN5GAEgASgJEg4KBmNhZF9lOBgCIAEoAyIvCglUZnNhTGltaXQSDAoEeWVhchgBIAEoBRIUCgxhbW91bnRfY2VudHMYAiABKAMqTgoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDwoLUk9MRV9WSUVXRVIQARIPCgtST0xFX0VESVRPUhACEg4KClJPTEVfT1dORVIQAyqzAQoLU2VydmVyU3RhdGUSHAoYU0VSVkVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTU0VSVkVSX1NUQVRFX09OTElORRABEhgKFFNFUlZFUl9TVEFURV9PRkZMSU5FEAISGQoVU0VSVkVSX1NUQVRFX1VQREFUSU5HEAMSGAoUU0VSVkVSX1NUQVRFX1RPT19PTEQQBBIeChpTRVJWRVJfU1RBVEVfVVBEQVRFX0ZBSUxFRBAFMq4BCgtVc2VyU2VydmljZRJKCgVHZXRNZRIfLm1vbmV5bWFwLmNsb3VkLnYxLkdldE1lUmVxdWVzdBogLm1vbmV5bWFwLmNsb3VkLnYxLkdldE1lUmVzcG9uc2USUwoIVXBkYXRlTWUSIi5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVNZVJlcXVlc3QaIy5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVNZVJlc3BvbnNlMvkMChBIb3VzZWhvbGRTZXJ2aWNlEmsKEENoZWNrUGFpcmluZ0NvZGUSKi5tb25leW1hcC5jbG91ZC52MS5DaGVja1BhaXJpbmdDb2RlUmVxdWVzdBorLm1vbmV5bWFwLmNsb3VkLnYxLkNoZWNrUGFpcmluZ0NvZGVSZXNwb25zZRJoCg9DcmVhdGVIb3VzZWhvbGQSKS5tb25leW1hcC5jbG91ZC52MS5DcmVhdGVIb3VzZWhvbGRSZXF1ZXN0GioubW9uZXltYXAuY2xvdWQudjEuQ3JlYXRlSG91c2Vob2xkUmVzcG9uc2USXwoMR2V0SG91c2Vob2xkEiYubW9uZXltYXAuY2xvdWQudjEuR2V0SG91c2Vob2xkUmVxdWVzdBonLm1vbmV5bWFwLmNsb3VkLnYxLkdldEhvdXNlaG9sZFJlc3BvbnNlEmgKD1VwZGF0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVIb3VzZWhvbGRSZXNwb25zZRJoCg9EZWxldGVIb3VzZWhvbGQSKS5tb25leW1hcC5jbG91ZC52MS5EZWxldGVIb3VzZWhvbGRSZXF1ZXN0GioubW9uZXltYXAuY2xvdWQudjEuRGVsZXRlSG91c2Vob2xkUmVzcG9uc2USXwoMTGlzdEFjdGl2aXR5EiYubW9uZXltYXAuY2xvdWQudjEuTGlzdEFjdGl2aXR5UmVxdWVzdBonLm1vbmV5bWFwLmNsb3VkLnYxLkxpc3RBY3Rpdml0eVJlc3BvbnNlElYKCUFza1RvSm9pbhIjLm1vbmV5bWFwLmNsb3VkLnYxLkFza1RvSm9pblJlcXVlc3QaJC5tb25leW1hcC5jbG91ZC52MS5Bc2tUb0pvaW5SZXNwb25zZRJuChFDYW5jZWxKb2luUmVxdWVzdBIrLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVxdWVzdBosLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVzcG9uc2USXAoLQWRtaXRNZW1iZXISJS5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlcXVlc3QaJi5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlc3BvbnNlEnEKEkRlY2xpbmVKb2luUmVxdWVzdBIsLm1vbmV5bWFwLmNsb3VkLnYxLkRlY2xpbmVKb2luUmVxdWVzdFJlcXVlc3QaLS5tb25leW1hcC5jbG91ZC52MS5EZWNsaW5lSm9pblJlcXVlc3RSZXNwb25zZRJ3ChRSZWdlbmVyYXRlSW52aXRlQ29kZRIuLm1vbmV5bWFwLmNsb3VkLnYxLlJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVxdWVzdBovLm1vbmV5bWFwLmNsb3VkLnYxLlJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVzcG9uc2USYgoNU2V0TWVtYmVyUm9sZRInLm1vbmV5bWFwLmNsb3VkLnYxLlNldE1lbWJlclJvbGVSZXF1ZXN0GigubW9uZXltYXAuY2xvdWQudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlEl8KDFJlbW92ZU1lbWJlchImLm1vbmV5bWFwLmNsb3VkLnYxLlJlbW92ZU1lbWJlclJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5SZW1vdmVNZW1iZXJSZXNwb25zZRJlCg5MZWF2ZUhvdXNlaG9sZBIoLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVxdWVzdBopLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVzcG9uc2USWQoKTW92ZVNlcnZlchIkLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVTZXJ2ZXJSZXF1ZXN0GiUubW9uZXltYXAuY2xvdWQudjEuTW92ZVNlcnZlclJlc3BvbnNlEl8KDFVwZGF0ZVNlcnZlchImLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZVNlcnZlclJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVTZXJ2ZXJSZXNwb25zZTKEAQoSQWNjZXNzVG9rZW5TZXJ2aWNlEm4KEUNyZWF0ZUFjY2Vzc1Rva2VuEisubW9uZXltYXAuY2xvdWQudjEuQ3JlYXRlQWNjZXNzVG9rZW5SZXF1ZXN0GiwubW9uZXltYXAuY2xvdWQudjEuQ3JlYXRlQWNjZXNzVG9rZW5SZXNwb25zZTKDAQoUUmVmZXJlbmNlRGF0YVNlcnZpY2USawoQR2V0UmVmZXJlbmNlRGF0YRIqLm1vbmV5bWFwLmNsb3VkLnYxLkdldFJlZmVyZW5jZURhdGFSZXF1ZXN0GisubW9uZXltYXAuY2xvdWQudjEuR2V0UmVmZXJlbmNlRGF0YVJlc3BvbnNlQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("Ch1tb25leW1hcC9jbG91ZC92MS9jbG91ZC5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiLwoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIpABCglIb3VzZWhvbGQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghjdXJyZW5jeRgDIAEoCRIoCgdteV9yb2xlGAQgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZRItCgZzZXJ2ZXIYBSABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Ib21lU2VydmVyIrIBCgZNZW1iZXISJQoEdXNlchgBIAEoCzIXLm1vbmV5bWFwLmNsb3VkLnYxLlVzZXISJQoEcm9sZRgCIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUSLQoJam9pbmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdsZWZ0X2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJiCgtKb2luUmVxdWVzdBIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlchIsCghhc2tlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAi/gIKCkhvbWVTZXJ2ZXISCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSLQoFc3RhdGUYAyABKA4yHi5tb25leW1hcC5jbG91ZC52MS5TZXJ2ZXJTdGF0ZRIwCgxsYXN0X3NlZW5fYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3ZlcnNpb24YBSABKAkSFgoObGF0ZXN0X3ZlcnNpb24YBiABKAkSEwoLdXBkYXRlX3N0ZXAYByABKA0SFQoNYmFja3VwX3dlZWtseRgIIAEoCBIWCg5iYWNrdXBfd2Vla2RheRgJIAEoDRITCgtiYWNrdXBfaG91chgKIAEoDRIyCg5sYXN0X2JhY2t1cF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAwgASgJEhMKC2NoYW5uZWxfa2V5GA0gASgMEhYKDmJhY2t1cF9mYWlsaW5nGA4gASgIIg4KDEdldE1lUmVxdWVzdCKbAQoNR2V0TWVSZXNwb25zZRIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlchIwCgpob3VzZWhvbGRzGAIgAygLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkEjEKC3dhaXRpbmdfZm9yGAMgAygLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIh8KD1VwZGF0ZU1lUmVxdWVzdBIMCgRuYW1lGAEgASgJIjkKEFVwZGF0ZU1lUmVzcG9uc2USJQoEdXNlchgBIAEoCzIXLm1vbmV5bWFwLmNsb3VkLnYxLlVzZXIiJwoXQ2hlY2tQYWlyaW5nQ29kZVJlcXVlc3QSDAoEY29kZRgBIAEoCSIxChhDaGVja1BhaXJpbmdDb2RlUmVzcG9uc2USFQoNY29tcHV0ZXJfbmFtZRgBIAEoCSJ3ChZDcmVhdGVIb3VzZWhvbGRSZXF1ZXN0EgwKBG5hbWUYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJEhQKDHBhaXJpbmdfY29kZRgEIAEoCRIUCgxzZXJ2ZXJfbGFiZWwYBSABKAkiSgoXQ3JlYXRlSG91c2Vob2xkUmVzcG9uc2USLwoJaG91c2Vob2xkGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIisKE0dldEhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIvABChRHZXRIb3VzZWhvbGRSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQSKgoHbWVtYmVycxgCIAMoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlchI1Cg1qb2luX3JlcXVlc3RzGAMgAygLMh4ubW9uZXltYXAuY2xvdWQudjEuSm9pblJlcXVlc3QSEwoLaW52aXRlX2NvZGUYBCABKAkSLwoOc3VnZ2VzdGVkX3JvbGUYBSABKA4yFy5tb25leW1hcC5jbG91ZC52MS5Sb2xlIr8BChZVcGRhdGVIb3VzZWhvbGRSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIRCgRuYW1lGAIgASgJSACIAQESNAoOc3VnZ2VzdGVkX3JvbGUYAyABKA4yFy5tb25leW1hcC5jbG91ZC52MS5Sb2xlSAGIAQESGQoMc2VydmVyX2xhYmVsGAQgASgJSAKIAQFCBwoFX25hbWVCEQoPX3N1Z2dlc3RlZF9yb2xlQg8KDV9zZXJ2ZXJfbGFiZWwiSgoXVXBkYXRlSG91c2Vob2xkUmVzcG9uc2USLwoJaG91c2Vob2xkGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIkQKFkRlbGV0ZUhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEhQKDGNvbmZpcm1fbmFtZRgCIAEoCSIZChdEZWxldGVIb3VzZWhvbGRSZXNwb25zZSI6ChNMaXN0QWN0aXZpdHlSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRINCgVsaW1pdBgCIAEoDSJGChRMaXN0QWN0aXZpdHlSZXNwb25zZRIuCgVpdGVtcxgBIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLkFjdGl2aXR5SXRlbSJ+CgxBY3Rpdml0eUl0ZW0SDwoHdXNlcl9pZBgBIAEoCRImCgJhdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDgoGYWN0aW9uGAMgASgJEhUKDW90aGVyX3VzZXJfaWQYBCABKAkSDgoGZGV0YWlsGAUgASgJIi0KFkNoZWNrSW52aXRlQ29kZVJlcXVlc3QSEwoLaW52aXRlX2NvZGUYASABKAkiMQoXQ2hlY2tJbnZpdGVDb2RlUmVzcG9uc2USFgoOaG91c2Vob2xkX25hbWUYASABKAkiJwoQQXNrVG9Kb2luUmVxdWVzdBITCgtpbnZpdGVfY29kZRgBIAEoCSJBChFBc2tUb0pvaW5SZXNwb25zZRIUCgxob3VzZWhvbGRfaWQYASABKAkSFgoOaG91c2Vob2xkX25hbWUYAiABKAkiMAoYQ2FuY2VsSm9pblJlcXVlc3RSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIbChlDYW5jZWxKb2luUmVxdWVzdFJlc3BvbnNlImIKEkFkbWl0TWVtYmVyUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIlCgRyb2xlGAMgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZSJAChNBZG1pdE1lbWJlclJlc3BvbnNlEikKBm1lbWJlchgBIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlciJCChlEZWNsaW5lSm9pblJlcXVlc3RSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIhwKGkRlY2xpbmVKb2luUmVxdWVzdFJlc3BvbnNlIjMKG1JlZ2VuZXJhdGVJbnZpdGVDb2RlUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkiMwocUmVnZW5lcmF0ZUludml0ZUNvZGVSZXNwb25zZRITCgtpbnZpdGVfY29kZRgBIAEoCSJkChRTZXRNZW1iZXJSb2xlUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIlCgRyb2xlGAMgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZSJCChVTZXRNZW1iZXJSb2xlUmVzcG9uc2USKQoGbWVtYmVyGAEgASgLMhkubW9uZXltYXAuY2xvdWQudjEuTWVtYmVyIjwKE1JlbW92ZU1lbWJlclJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkiFgoUUmVtb3ZlTWVtYmVyUmVzcG9uc2UiLQoVTGVhdmVIb3VzZWhvbGRSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIYChZMZWF2ZUhvdXNlaG9sZFJlc3BvbnNlIlUKEU1vdmVTZXJ2ZXJSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIUCgxwYWlyaW5nX2NvZGUYAiABKAkSFAoMc2VydmVyX2xhYmVsGAMgASgJIkMKEk1vdmVTZXJ2ZXJSZXNwb25zZRItCgZzZXJ2ZXIYASABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Ib21lU2VydmVyIisKE1VwZGF0ZVNlcnZlclJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIhYKFFVwZGF0ZVNlcnZlclJlc3BvbnNlIjAKGENyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkigwEKGUNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2USFAoMYWNjZXNzX3Rva2VuGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3VybBgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDCIxChdHZXRSZWZlcmVuY2VEYXRhUmVxdWVzdBIPCgJvbhgBIAEoCUgAiAEBQgUKA19vbiK7AQoYR2V0UmVmZXJlbmNlRGF0YVJlc3BvbnNlEgoKAm9uGAEgASgJEjAKBnByaWNlcxgCIAMoCzIgLm1vbmV5bWFwLmNsb3VkLnYxLlNlY3VyaXR5UHJpY2USLgoFcmF0ZXMYAyADKAsyHy5tb25leW1hcC5jbG91ZC52MS5FeGNoYW5nZVJhdGUSMQoLdGZzYV9saW1pdHMYBCADKAsyHC5tb25leW1hcC5jbG91ZC52MS5UZnNhTGltaXQiYwoNU2VjdXJpdHlQcmljZRIOCgZzeW1ib2wYASABKAkSEAoIZXhjaGFuZ2UYAiABKAkSDAoEbmFtZRgDIAEoCRIQCghjdXJyZW5jeRgEIAEoCRIQCghjbG9zZV9lOBgFIAEoAyIwCgxFeGNoYW5nZVJhdGUSEAoIY3VycmVuY3kYASABKAkSDgoGY2FkX2U4GAIgASgDIi8KCVRmc2FMaW1pdBIMCgR5ZWFyGAEgASgFEhQKDGFtb3VudF9jZW50cxgCIAEoAypOCgRSb2xlEhQKEFJPTEVfVU5TUEVDSUZJRUQQABIPCgtST0xFX1ZJRVdFUhABEg8KC1JPTEVfRURJVE9SEAISDgoKUk9MRV9PV05FUhADKrMBCgtTZXJ2ZXJTdGF0ZRIcChhTRVJWRVJfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNTRVJWRVJfU1RBVEVfT05MSU5FEAESGAoUU0VSVkVSX1NUQVRFX09GRkxJTkUQAhIZChVTRVJWRVJfU1RBVEVfVVBEQVRJTkcQAxIYChRTRVJWRVJfU1RBVEVfVE9PX09MRBAEEh4KGlNFUlZFUl9TVEFURV9VUERBVEVfRkFJTEVEEAUyrgEKC1VzZXJTZXJ2aWNlEkoKBUdldE1lEh8ubW9uZXltYXAuY2xvdWQudjEuR2V0TWVSZXF1ZXN0GiAubW9uZXltYXAuY2xvdWQudjEuR2V0TWVSZXNwb25zZRJTCghVcGRhdGVNZRIiLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZU1lUmVxdWVzdBojLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZU1lUmVzcG9uc2Uy4w0KEEhvdXNlaG9sZFNlcnZpY2USawoQQ2hlY2tQYWlyaW5nQ29kZRIqLm1vbmV5bWFwLmNsb3VkLnYxLkNoZWNrUGFpcmluZ0NvZGVSZXF1ZXN0GisubW9uZXltYXAuY2xvdWQudjEuQ2hlY2tQYWlyaW5nQ29kZVJlc3BvbnNlEmgKD0NyZWF0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5DcmVhdGVIb3VzZWhvbGRSZXNwb25zZRJfCgxHZXRIb3VzZWhvbGQSJi5tb25leW1hcC5jbG91ZC52MS5HZXRIb3VzZWhvbGRSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuR2V0SG91c2Vob2xkUmVzcG9uc2USaAoPVXBkYXRlSG91c2Vob2xkEikubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlSG91c2Vob2xkUmVxdWVzdBoqLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZUhvdXNlaG9sZFJlc3BvbnNlEmgKD0RlbGV0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLkRlbGV0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5EZWxldGVIb3VzZWhvbGRSZXNwb25zZRJfCgxMaXN0QWN0aXZpdHkSJi5tb25leW1hcC5jbG91ZC52MS5MaXN0QWN0aXZpdHlSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuTGlzdEFjdGl2aXR5UmVzcG9uc2USaAoPQ2hlY2tJbnZpdGVDb2RlEikubW9uZXltYXAuY2xvdWQudjEuQ2hlY2tJbnZpdGVDb2RlUmVxdWVzdBoqLm1vbmV5bWFwLmNsb3VkLnYxLkNoZWNrSW52aXRlQ29kZVJlc3BvbnNlElYKCUFza1RvSm9pbhIjLm1vbmV5bWFwLmNsb3VkLnYxLkFza1RvSm9pblJlcXVlc3QaJC5tb25leW1hcC5jbG91ZC52MS5Bc2tUb0pvaW5SZXNwb25zZRJuChFDYW5jZWxKb2luUmVxdWVzdBIrLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVxdWVzdBosLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVzcG9uc2USXAoLQWRtaXRNZW1iZXISJS5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlcXVlc3QaJi5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlc3BvbnNlEnEKEkRlY2xpbmVKb2luUmVxdWVzdBIsLm1vbmV5bWFwLmNsb3VkLnYxLkRlY2xpbmVKb2luUmVxdWVzdFJlcXVlc3QaLS5tb25leW1hcC5jbG91ZC52MS5EZWNsaW5lSm9pblJlcXVlc3RSZXNwb25zZRJ3ChRSZWdlbmVyYXRlSW52aXRlQ29kZRIuLm1vbmV5bWFwLmNsb3VkLnYxLlJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVxdWVzdBovLm1vbmV5bWFwLmNsb3VkLnYxLlJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVzcG9uc2USYgoNU2V0TWVtYmVyUm9sZRInLm1vbmV5bWFwLmNsb3VkLnYxLlNldE1lbWJlclJvbGVSZXF1ZXN0GigubW9uZXltYXAuY2xvdWQudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlEl8KDFJlbW92ZU1lbWJlchImLm1vbmV5bWFwLmNsb3VkLnYxLlJlbW92ZU1lbWJlclJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5SZW1vdmVNZW1iZXJSZXNwb25zZRJlCg5MZWF2ZUhvdXNlaG9sZBIoLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVxdWVzdBopLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVzcG9uc2USWQoKTW92ZVNlcnZlchIkLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVTZXJ2ZXJSZXF1ZXN0GiUubW9uZXltYXAuY2xvdWQudjEuTW92ZVNlcnZlclJlc3BvbnNlEl8KDFVwZGF0ZVNlcnZlchImLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZVNlcnZlclJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVTZXJ2ZXJSZXNwb25zZTKEAQoSQWNjZXNzVG9rZW5TZXJ2aWNlEm4KEUNyZWF0ZUFjY2Vzc1Rva2VuEisubW9uZXltYXAuY2xvdWQudjEuQ3JlYXRlQWNjZXNzVG9rZW5SZXF1ZXN0GiwubW9uZXltYXAuY2xvdWQudjEuQ3JlYXRlQWNjZXNzVG9rZW5SZXNwb25zZTKDAQoUUmVmZXJlbmNlRGF0YVNlcnZpY2USawoQR2V0UmVmZXJlbmNlRGF0YRIqLm1vbmV5bWFwLmNsb3VkLnYxLkdldFJlZmVyZW5jZURhdGFSZXF1ZXN0GisubW9uZXltYXAuY2xvdWQudjEuR2V0UmVmZXJlbmNlRGF0YVJlc3BvbnNlQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.User
@@ -433,11 +433,15 @@ export type GetHouseholdResponse = Message<"moneymap.cloud.v1.GetHouseholdRespon
   joinRequests: JoinRequest[];
 
   /**
+   * Eight letters and numbers, or empty if none was made yet. The link to share is <the cloud's origin>/join/<code>.
+   *
    * @generated from field: string invite_code = 4;
    */
   inviteCode: string;
 
   /**
+   * Filled in when admitting someone. Never owner.
+   *
    * @generated from field: moneymap.cloud.v1.Role suggested_role = 5;
    */
   suggestedRole: Role;
@@ -500,6 +504,8 @@ export const UpdateHouseholdResponseSchema: GenMessage<UpdateHouseholdResponse> 
   messageDesc(file_moneymap_cloud_v1_cloud, 16);
 
 /**
+ * The home computer stops serving the household, and keeps its records.
+ *
  * @generated from message moneymap.cloud.v1.DeleteHouseholdRequest
  */
 export type DeleteHouseholdRequest = Message<"moneymap.cloud.v1.DeleteHouseholdRequest"> & {
@@ -615,6 +621,40 @@ export const ActivityItemSchema: GenMessage<ActivityItem> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_cloud, 21);
 
 /**
+ * @generated from message moneymap.cloud.v1.CheckInviteCodeRequest
+ */
+export type CheckInviteCodeRequest = Message<"moneymap.cloud.v1.CheckInviteCodeRequest"> & {
+  /**
+   * @generated from field: string invite_code = 1;
+   */
+  inviteCode: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.CheckInviteCodeRequest.
+ * Use `create(CheckInviteCodeRequestSchema)` to create a new message.
+ */
+export const CheckInviteCodeRequestSchema: GenMessage<CheckInviteCodeRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 22);
+
+/**
+ * @generated from message moneymap.cloud.v1.CheckInviteCodeResponse
+ */
+export type CheckInviteCodeResponse = Message<"moneymap.cloud.v1.CheckInviteCodeResponse"> & {
+  /**
+   * @generated from field: string household_name = 1;
+   */
+  householdName: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.CheckInviteCodeResponse.
+ * Use `create(CheckInviteCodeResponseSchema)` to create a new message.
+ */
+export const CheckInviteCodeResponseSchema: GenMessage<CheckInviteCodeResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 23);
+
+/**
  * @generated from message moneymap.cloud.v1.AskToJoinRequest
  */
 export type AskToJoinRequest = Message<"moneymap.cloud.v1.AskToJoinRequest"> & {
@@ -629,7 +669,7 @@ export type AskToJoinRequest = Message<"moneymap.cloud.v1.AskToJoinRequest"> & {
  * Use `create(AskToJoinRequestSchema)` to create a new message.
  */
 export const AskToJoinRequestSchema: GenMessage<AskToJoinRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 22);
+  messageDesc(file_moneymap_cloud_v1_cloud, 24);
 
 /**
  * @generated from message moneymap.cloud.v1.AskToJoinResponse
@@ -651,7 +691,7 @@ export type AskToJoinResponse = Message<"moneymap.cloud.v1.AskToJoinResponse"> &
  * Use `create(AskToJoinResponseSchema)` to create a new message.
  */
 export const AskToJoinResponseSchema: GenMessage<AskToJoinResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 23);
+  messageDesc(file_moneymap_cloud_v1_cloud, 25);
 
 /**
  * @generated from message moneymap.cloud.v1.CancelJoinRequestRequest
@@ -668,7 +708,7 @@ export type CancelJoinRequestRequest = Message<"moneymap.cloud.v1.CancelJoinRequ
  * Use `create(CancelJoinRequestRequestSchema)` to create a new message.
  */
 export const CancelJoinRequestRequestSchema: GenMessage<CancelJoinRequestRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 24);
+  messageDesc(file_moneymap_cloud_v1_cloud, 26);
 
 /**
  * @generated from message moneymap.cloud.v1.CancelJoinRequestResponse
@@ -681,7 +721,7 @@ export type CancelJoinRequestResponse = Message<"moneymap.cloud.v1.CancelJoinReq
  * Use `create(CancelJoinRequestResponseSchema)` to create a new message.
  */
 export const CancelJoinRequestResponseSchema: GenMessage<CancelJoinRequestResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 25);
+  messageDesc(file_moneymap_cloud_v1_cloud, 27);
 
 /**
  * @generated from message moneymap.cloud.v1.AdmitMemberRequest
@@ -708,7 +748,7 @@ export type AdmitMemberRequest = Message<"moneymap.cloud.v1.AdmitMemberRequest">
  * Use `create(AdmitMemberRequestSchema)` to create a new message.
  */
 export const AdmitMemberRequestSchema: GenMessage<AdmitMemberRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 26);
+  messageDesc(file_moneymap_cloud_v1_cloud, 28);
 
 /**
  * @generated from message moneymap.cloud.v1.AdmitMemberResponse
@@ -725,7 +765,7 @@ export type AdmitMemberResponse = Message<"moneymap.cloud.v1.AdmitMemberResponse
  * Use `create(AdmitMemberResponseSchema)` to create a new message.
  */
 export const AdmitMemberResponseSchema: GenMessage<AdmitMemberResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 27);
+  messageDesc(file_moneymap_cloud_v1_cloud, 29);
 
 /**
  * @generated from message moneymap.cloud.v1.DeclineJoinRequestRequest
@@ -747,7 +787,7 @@ export type DeclineJoinRequestRequest = Message<"moneymap.cloud.v1.DeclineJoinRe
  * Use `create(DeclineJoinRequestRequestSchema)` to create a new message.
  */
 export const DeclineJoinRequestRequestSchema: GenMessage<DeclineJoinRequestRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 28);
+  messageDesc(file_moneymap_cloud_v1_cloud, 30);
 
 /**
  * @generated from message moneymap.cloud.v1.DeclineJoinRequestResponse
@@ -760,7 +800,7 @@ export type DeclineJoinRequestResponse = Message<"moneymap.cloud.v1.DeclineJoinR
  * Use `create(DeclineJoinRequestResponseSchema)` to create a new message.
  */
 export const DeclineJoinRequestResponseSchema: GenMessage<DeclineJoinRequestResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 29);
+  messageDesc(file_moneymap_cloud_v1_cloud, 31);
 
 /**
  * @generated from message moneymap.cloud.v1.RegenerateInviteCodeRequest
@@ -777,7 +817,7 @@ export type RegenerateInviteCodeRequest = Message<"moneymap.cloud.v1.RegenerateI
  * Use `create(RegenerateInviteCodeRequestSchema)` to create a new message.
  */
 export const RegenerateInviteCodeRequestSchema: GenMessage<RegenerateInviteCodeRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 30);
+  messageDesc(file_moneymap_cloud_v1_cloud, 32);
 
 /**
  * @generated from message moneymap.cloud.v1.RegenerateInviteCodeResponse
@@ -794,7 +834,7 @@ export type RegenerateInviteCodeResponse = Message<"moneymap.cloud.v1.Regenerate
  * Use `create(RegenerateInviteCodeResponseSchema)` to create a new message.
  */
 export const RegenerateInviteCodeResponseSchema: GenMessage<RegenerateInviteCodeResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 31);
+  messageDesc(file_moneymap_cloud_v1_cloud, 33);
 
 /**
  * @generated from message moneymap.cloud.v1.SetMemberRoleRequest
@@ -821,7 +861,7 @@ export type SetMemberRoleRequest = Message<"moneymap.cloud.v1.SetMemberRoleReque
  * Use `create(SetMemberRoleRequestSchema)` to create a new message.
  */
 export const SetMemberRoleRequestSchema: GenMessage<SetMemberRoleRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 32);
+  messageDesc(file_moneymap_cloud_v1_cloud, 34);
 
 /**
  * @generated from message moneymap.cloud.v1.SetMemberRoleResponse
@@ -838,7 +878,7 @@ export type SetMemberRoleResponse = Message<"moneymap.cloud.v1.SetMemberRoleResp
  * Use `create(SetMemberRoleResponseSchema)` to create a new message.
  */
 export const SetMemberRoleResponseSchema: GenMessage<SetMemberRoleResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 33);
+  messageDesc(file_moneymap_cloud_v1_cloud, 35);
 
 /**
  * @generated from message moneymap.cloud.v1.RemoveMemberRequest
@@ -860,7 +900,7 @@ export type RemoveMemberRequest = Message<"moneymap.cloud.v1.RemoveMemberRequest
  * Use `create(RemoveMemberRequestSchema)` to create a new message.
  */
 export const RemoveMemberRequestSchema: GenMessage<RemoveMemberRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 34);
+  messageDesc(file_moneymap_cloud_v1_cloud, 36);
 
 /**
  * @generated from message moneymap.cloud.v1.RemoveMemberResponse
@@ -873,7 +913,7 @@ export type RemoveMemberResponse = Message<"moneymap.cloud.v1.RemoveMemberRespon
  * Use `create(RemoveMemberResponseSchema)` to create a new message.
  */
 export const RemoveMemberResponseSchema: GenMessage<RemoveMemberResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 35);
+  messageDesc(file_moneymap_cloud_v1_cloud, 37);
 
 /**
  * @generated from message moneymap.cloud.v1.LeaveHouseholdRequest
@@ -890,7 +930,7 @@ export type LeaveHouseholdRequest = Message<"moneymap.cloud.v1.LeaveHouseholdReq
  * Use `create(LeaveHouseholdRequestSchema)` to create a new message.
  */
 export const LeaveHouseholdRequestSchema: GenMessage<LeaveHouseholdRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 36);
+  messageDesc(file_moneymap_cloud_v1_cloud, 38);
 
 /**
  * @generated from message moneymap.cloud.v1.LeaveHouseholdResponse
@@ -903,7 +943,7 @@ export type LeaveHouseholdResponse = Message<"moneymap.cloud.v1.LeaveHouseholdRe
  * Use `create(LeaveHouseholdResponseSchema)` to create a new message.
  */
 export const LeaveHouseholdResponseSchema: GenMessage<LeaveHouseholdResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 37);
+  messageDesc(file_moneymap_cloud_v1_cloud, 39);
 
 /**
  * @generated from message moneymap.cloud.v1.MoveServerRequest
@@ -930,7 +970,7 @@ export type MoveServerRequest = Message<"moneymap.cloud.v1.MoveServerRequest"> &
  * Use `create(MoveServerRequestSchema)` to create a new message.
  */
 export const MoveServerRequestSchema: GenMessage<MoveServerRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 38);
+  messageDesc(file_moneymap_cloud_v1_cloud, 40);
 
 /**
  * @generated from message moneymap.cloud.v1.MoveServerResponse
@@ -947,7 +987,7 @@ export type MoveServerResponse = Message<"moneymap.cloud.v1.MoveServerResponse">
  * Use `create(MoveServerResponseSchema)` to create a new message.
  */
 export const MoveServerResponseSchema: GenMessage<MoveServerResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 39);
+  messageDesc(file_moneymap_cloud_v1_cloud, 41);
 
 /**
  * @generated from message moneymap.cloud.v1.UpdateServerRequest
@@ -964,7 +1004,7 @@ export type UpdateServerRequest = Message<"moneymap.cloud.v1.UpdateServerRequest
  * Use `create(UpdateServerRequestSchema)` to create a new message.
  */
 export const UpdateServerRequestSchema: GenMessage<UpdateServerRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 40);
+  messageDesc(file_moneymap_cloud_v1_cloud, 42);
 
 /**
  * @generated from message moneymap.cloud.v1.UpdateServerResponse
@@ -977,7 +1017,7 @@ export type UpdateServerResponse = Message<"moneymap.cloud.v1.UpdateServerRespon
  * Use `create(UpdateServerResponseSchema)` to create a new message.
  */
 export const UpdateServerResponseSchema: GenMessage<UpdateServerResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 41);
+  messageDesc(file_moneymap_cloud_v1_cloud, 43);
 
 /**
  * @generated from message moneymap.cloud.v1.CreateAccessTokenRequest
@@ -994,11 +1034,11 @@ export type CreateAccessTokenRequest = Message<"moneymap.cloud.v1.CreateAccessTo
  * Use `create(CreateAccessTokenRequestSchema)` to create a new message.
  */
 export const CreateAccessTokenRequestSchema: GenMessage<CreateAccessTokenRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 42);
+  messageDesc(file_moneymap_cloud_v1_cloud, 44);
 
 /**
  * The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role ("viewer", "editor" or
- * "owner"), exp.
+ * "owner"), role_at (when the role was looked up, in milliseconds since 1970), iat, exp.
  *
  * @generated from message moneymap.cloud.v1.CreateAccessTokenResponse
  */
@@ -1035,7 +1075,7 @@ export type CreateAccessTokenResponse = Message<"moneymap.cloud.v1.CreateAccessT
  * Use `create(CreateAccessTokenResponseSchema)` to create a new message.
  */
 export const CreateAccessTokenResponseSchema: GenMessage<CreateAccessTokenResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 43);
+  messageDesc(file_moneymap_cloud_v1_cloud, 45);
 
 /**
  * @generated from message moneymap.cloud.v1.GetReferenceDataRequest
@@ -1054,7 +1094,7 @@ export type GetReferenceDataRequest = Message<"moneymap.cloud.v1.GetReferenceDat
  * Use `create(GetReferenceDataRequestSchema)` to create a new message.
  */
 export const GetReferenceDataRequestSchema: GenMessage<GetReferenceDataRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 44);
+  messageDesc(file_moneymap_cloud_v1_cloud, 46);
 
 /**
  * @generated from message moneymap.cloud.v1.GetReferenceDataResponse
@@ -1086,7 +1126,7 @@ export type GetReferenceDataResponse = Message<"moneymap.cloud.v1.GetReferenceDa
  * Use `create(GetReferenceDataResponseSchema)` to create a new message.
  */
 export const GetReferenceDataResponseSchema: GenMessage<GetReferenceDataResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 45);
+  messageDesc(file_moneymap_cloud_v1_cloud, 47);
 
 /**
  * @generated from message moneymap.cloud.v1.SecurityPrice
@@ -1123,7 +1163,7 @@ export type SecurityPrice = Message<"moneymap.cloud.v1.SecurityPrice"> & {
  * Use `create(SecurityPriceSchema)` to create a new message.
  */
 export const SecurityPriceSchema: GenMessage<SecurityPrice> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 46);
+  messageDesc(file_moneymap_cloud_v1_cloud, 48);
 
 /**
  * @generated from message moneymap.cloud.v1.ExchangeRate
@@ -1147,7 +1187,7 @@ export type ExchangeRate = Message<"moneymap.cloud.v1.ExchangeRate"> & {
  * Use `create(ExchangeRateSchema)` to create a new message.
  */
 export const ExchangeRateSchema: GenMessage<ExchangeRate> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 47);
+  messageDesc(file_moneymap_cloud_v1_cloud, 49);
 
 /**
  * @generated from message moneymap.cloud.v1.TfsaLimit
@@ -1169,7 +1209,7 @@ export type TfsaLimit = Message<"moneymap.cloud.v1.TfsaLimit"> & {
  * Use `create(TfsaLimitSchema)` to create a new message.
  */
 export const TfsaLimitSchema: GenMessage<TfsaLimit> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 48);
+  messageDesc(file_moneymap_cloud_v1_cloud, 50);
 
 /**
  * @generated from enum moneymap.cloud.v1.Role
@@ -1324,6 +1364,19 @@ export const HouseholdService: GenService<{
     output: typeof ListActivityResponseSchema;
   },
   /**
+   * Says whose invite a code is, before asking to join. NOT_FOUND if the code is wrong or was replaced.
+   * RESOURCE_EXHAUSTED after a few tries in a minute.
+   *
+   * @generated from rpc moneymap.cloud.v1.HouseholdService.CheckInviteCode
+   */
+  checkInviteCode: {
+    methodKind: "unary";
+    input: typeof CheckInviteCodeRequestSchema;
+    output: typeof CheckInviteCodeResponseSchema;
+  },
+  /**
+   * Fails like CheckInviteCode does. ALREADY_EXISTS if the person is in the household. An owner has to admit them.
+   *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.AskToJoin
    */
   askToJoin: {
@@ -1340,6 +1393,8 @@ export const HouseholdService: GenService<{
     output: typeof CancelJoinRequestResponseSchema;
   },
   /**
+   * The rest are for owners only, except LeaveHousehold. PERMISSION_DENIED for others.
+   *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.AdmitMember
    */
   admitMember: {
@@ -1356,6 +1411,8 @@ export const HouseholdService: GenService<{
     output: typeof DeclineJoinRequestResponseSchema;
   },
   /**
+   * Makes the first invite code, or replaces the last one, which then stops working.
+   *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.RegenerateInviteCode
    */
   regenerateInviteCode: {
@@ -1364,6 +1421,9 @@ export const HouseholdService: GenService<{
     output: typeof RegenerateInviteCodeResponseSchema;
   },
   /**
+   * These three fail with FAILED_PRECONDITION if the household would be left without an owner. The person's apps are
+   * disconnected right away, and get their new role when they connect again.
+   *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.SetMemberRole
    */
   setMemberRole: {

@@ -1,6 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { type Client, createClient } from "@connectrpc/connect";
+import { type Client, Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import {
   AccessTokenService,
@@ -174,3 +174,12 @@ export const newHousehold = (pairingCode: string) => ({
   serverLabel: "Den PC",
   pairingCode,
 });
+
+export const codeOf = async (call: Promise<unknown>) => {
+  try {
+    await call;
+  } catch (error) {
+    return error instanceof ConnectError ? Code[error.code] : error;
+  }
+  return "worked";
+};

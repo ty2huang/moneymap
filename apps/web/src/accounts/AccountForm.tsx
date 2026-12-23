@@ -47,7 +47,8 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
 
   const group = groupOf(fields);
   const owed = isOwed(group);
-  const isFormerOwner = fields.ownerId && !people.some((p) => p.userId === fields.ownerId);
+  const owners = people.filter((p) => !p.hasLeft || p.userId === account?.ownerId);
+  const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
     const read = readAccount(fields, today, account);
@@ -130,7 +131,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
               onChange={(e) => change({ ownerId: e.target.value })}
             >
               <option value="">Joint (shared)</option>
-              {people.map((p) => (
+              {owners.map((p) => (
                 <option key={p.userId} value={p.userId}>
                   {p.name}
                 </option>

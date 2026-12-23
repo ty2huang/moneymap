@@ -94,7 +94,10 @@ func (s *session) run(ctx context.Context) {
 		if err != nil {
 			return
 		}
-		access.Member = s.handle(ctx, access.Member, msg)
+		if !s.hub.signIn.StillAllows(access) {
+			return
+		}
+		access = s.handle(ctx, access, msg)
 	}
 }
 
@@ -180,14 +183,15 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	}}}, nil
 }
 
-func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.ClientMessage) member.Member {
+func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientMessage) Access {
+	m := access.Member
 	id := msg.GetRequestId()
 	var err error
 	switch request := msg.GetMessage().(type) {
 	case *homev1.ClientMessage_Load:
-		err = s.hub.load(ctx, s, m, id, request.Load)
+		err = s.hub.load(ctx, s, access, id, request.Load)
 	case *homev1.ClientMessage_Commit:
-		err = s.hub.commit(ctx, s, m, id, request.Commit)
+		err = s.hub.commit(ctx, s, access, id, request.Commit)
 	case *homev1.ClientMessage_GetBalances:
 		var balances *homev1.GetBalancesResponse
 		if balances, err = s.hub.store.Balances(ctx, m); err == nil {
@@ -200,16 +204,16 @@ func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.Clien
 			err = s.sendServerStatus(ctx, m, id)
 		}
 	case *homev1.ClientMessage_RenewToken:
-		access, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
-		renewed := access.Member
-		if signInErr != nil || renewed.UserID != m.UserID || renewed.HouseholdID != m.HouseholdID {
+		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
+		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID {
 			s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "access_token")
-			return m
+			return access
 		}
-		m = renewed
+		access = renewed
+		s.hub.renewed(s, access)
 		s.endAt(access.Ends)
 		var welcome *homev1.ServerMessage
-		if welcome, err = s.welcome(ctx, m, Protocol); err == nil {
+		if welcome, err = s.welcome(ctx, access.Member, Protocol); err == nil {
 			s.send(id, welcome)
 		}
 	case *homev1.ClientMessage_Presence:
@@ -229,7 +233,7 @@ func (s *session) handle(ctx context.Context, m member.Member, msg *homev1.Clien
 		slog.Error("answering an app", "error", err)
 		s.sendError(id, homev1.Error_CODE_INTERNAL, "")
 	}
-	return m
+	return access
 }
 
 func (s *session) read(ctx context.Context) (*homev1.ClientMessage, error) {

@@ -1,7 +1,7 @@
 import { importJWK, type JWK, SignJWT } from "jose";
 import type { MemberRole } from "./api/roles";
 
-const LASTS_SECONDS = 10 * 60;
+export const LASTS_SECONDS = 10 * 60;
 
 // ACCESS_TOKEN_KEYS is a JSON array of private Ed25519 JWKs. The first signs. To replace it without refusing anyone, put
 // the new key first, and remove the old one once its last tokens have run out. Servers are sent a changed list before
@@ -19,16 +19,20 @@ interface Access {
   householdId: string;
   serverId: string;
   role: MemberRole;
+  // Before the role was read, so that a change made meanwhile is after it. The token lasts from then on, because home
+  // servers remember changes only a little longer than tokens last.
+  roleAt: number;
 }
 
-export async function signAccessToken(env: Env, { userId, householdId, serverId, role }: Access) {
-  const now = Math.floor(Date.now() / 1000);
-  const expiresAt = now + LASTS_SECONDS;
-  const token = await new SignJWT({ hid: householdId, role })
+export async function signAccessToken(env: Env, access: Access) {
+  const { userId, householdId, serverId, role, roleAt } = access;
+  const issuedAt = Math.floor(roleAt / 1000);
+  const expiresAt = issuedAt + LASTS_SECONDS;
+  const token = await new SignJWT({ hid: householdId, role, role_at: roleAt })
     .setProtectedHeader({ alg: "EdDSA" })
     .setSubject(userId)
     .setAudience(serverId)
-    .setIssuedAt(now)
+    .setIssuedAt(issuedAt)
     .setExpirationTime(expiresAt)
     .sign(await importJWK(readKeys(env)[0], "EdDSA"));
   return { token, expiresAt: new Date(expiresAt * 1000) };
