@@ -240,6 +240,24 @@ func TestASplitChangesNoValue(t *testing.T) {
 	}
 }
 
+func TestASplitOfSharesSoldShortChangesNoValue(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(taxable, cadCurrency, "2026-01-01", 5000_00, "")
+	f.trade("2026-02-01", sell, account, 10, 100, 0)
+	f.trade("2026-04-01", sell, account, 10, 0, 0)
+	got := f.held()[0]
+	if got.GetSharesE8() != -20*e8 || got.GetPriceE8() != 50*e8 || got.GetValueCents() != -1000_00 || got.GetGainCents() != 0 {
+		t.Errorf("got %v", got)
+	}
+	if got := f.balance(account); got != 5000_00 {
+		t.Errorf("got %d", got)
+	}
+	f.trade("2026-05-01", buy, account, 15, 0, 0)
+	if got := f.held()[0]; got.GetSharesE8() != -5*e8 || got.GetPriceE8() != 200*e8 || got.GetGainCents() != 0 {
+		t.Errorf("a reverse split: got %v", got)
+	}
+}
+
 func TestHoldings(t *testing.T) {
 	f := setUpOn(t, "2026-12-22")
 	account := f.open(taxable, cadCurrency, "2026-01-01", 0, "")
@@ -354,6 +372,60 @@ func TestNetWorthByMonth(t *testing.T) {
 	f.save(assetChange(update, house, &homev1.Asset{SoldOn: proto.String("2026-04-01"), SoldPriceCents: proto.Int64(600_00)}, "sold_on", "sold_price_cents"))
 	if report, err = f.NetWorth(t.Context(), viewer); err != nil || len(report.GetPoints()[3].GetTotals().GetAssets()) != 0 {
 		t.Errorf("got %v, %v", report, err)
+	}
+}
+
+func TestAnAssetWithoutAnyDayCountsInNetWorth(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	piano, value := newID(), newID()
+	f.save(assetChange(create, piano, &homev1.Asset{
+		Name: "Piano", Type: homev1.AssetType_ASSET_TYPE_VALUABLES, PurchasePriceCents: proto.Int64(900_00),
+	}))
+	worth := func() (cents []int64) {
+		t.Helper()
+		report, err := f.NetWorth(t.Context(), viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range report.GetPoints()[len(report.GetPoints())-2:] {
+			var sum int64
+			for _, asset := range p.GetTotals().GetAssets() {
+				sum += asset.GetValueCents()
+			}
+			cents = append(cents, sum)
+		}
+		return cents
+	}
+	if got := worth(); !slices.Equal(got, []int64{900_00, 900_00}) {
+		t.Errorf("without a day: got %v", got)
+	}
+	f.save(valueChange(create, value, &homev1.AssetValue{
+		AssetId: piano, ValuedOn: "2026-04-02", ValueCents: 950_00, Method: homev1.ValuationMethod_VALUATION_METHOD_ESTIMATE,
+	}))
+	if got := worth(); !slices.Equal(got, []int64{0, 950_00}) {
+		t.Errorf("with a value: got %v", got)
+	}
+	f.save(valueChange(remove, value, &homev1.AssetValue{}))
+	if got := worth(); !slices.Equal(got, []int64{900_00, 900_00}) {
+		t.Errorf("with its only value deleted: got %v", got)
+	}
+}
+
+func TestATradeWithoutASymbolYetChangesNothing(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	account := f.open(taxable, cadCurrency, "2026-01-01", 1000_00, "")
+	unnamed := trade("2026-02-01", buy, account, 10, 10, 5_00)
+	unnamed.Symbol = ""
+	f.save(tradeChange(create, newID(), unnamed))
+	if got := f.balance(account); got != 1000_00 {
+		t.Errorf("got a balance of %d", got)
+	}
+	for _, mode := range []homev1.IncomeExpensesMode{
+		homev1.IncomeExpensesMode_INCOME_EXPENSES_MODE_NET, homev1.IncomeExpensesMode_INCOME_EXPENSES_MODE_CASHFLOW,
+	} {
+		if report, err := f.IncomeExpenses(t.Context(), viewer, mode); err != nil || len(report.GetCells()) != 0 {
+			t.Errorf("%v: got %v, %v", mode, report, err)
+		}
 	}
 }
 

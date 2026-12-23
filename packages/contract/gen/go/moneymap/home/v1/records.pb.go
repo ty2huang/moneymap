@@ -1634,7 +1634,9 @@ type Asset struct {
 	Name  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Type  AssetType              `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.AssetType" json:"type,omitempty"`
 	// Missing means joint.
-	OwnerUserId        *string `protobuf:"bytes,3,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
+	OwnerUserId *string `protobuf:"bytes,3,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
+	// The first day it counts in net worth. If missing, that's the day of its first value or, if it has none, there's no
+	// first day.
 	PurchasedOn        *string `protobuf:"bytes,4,opt,name=purchased_on,json=purchasedOn,proto3,oneof" json:"purchased_on,omitempty"`
 	PurchasePriceCents *int64  `protobuf:"varint,5,opt,name=purchase_price_cents,json=purchasePriceCents,proto3,oneof" json:"purchase_price_cents,omitempty"`
 	// The mortgage or loan on it. An account of any other type is refused.

@@ -637,6 +637,9 @@ export type Asset = Message<"moneymap.home.v1.Asset"> & {
   ownerUserId?: string | undefined;
 
   /**
+   * The first day it counts in net worth. If missing, that's the day of its first value or, if it has none, there's no
+   * first day.
+   *
    * @generated from field: optional string purchased_on = 4;
    */
   purchasedOn?: string | undefined;

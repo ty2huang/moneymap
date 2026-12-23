@@ -226,6 +226,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	}
 	served, err := home.Open(ctx, home.Options{
 		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
+		Rates: rates.BankOfCanada,
 	})
 	if err != nil {
 		return err
