@@ -209,7 +209,7 @@ func moveAway(exe string) error {
 		return err
 	}
 	moved := filepath.Join(away, filepath.Base(exe))
-	if err := os.Rename(exe, moved); err != nil {
+	if err := fileswap.Rename(context.Background(), exe, moved); err != nil {
 		return errors.Join(err, os.Remove(away))
 	}
 	for _, path := range []string{moved, away} {

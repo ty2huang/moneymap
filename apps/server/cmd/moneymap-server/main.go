@@ -147,13 +147,22 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	defer func() { _ = listener.Close() }()
-	if c.local {
-		return runLocal(ctx, c, listener)
+	if err := os.MkdirAll(c.dataDir, 0o700); err != nil {
+		return err
 	}
-	return runPaired(ctx, c, listener)
+	// Before anything else opens the data folder, because this is what fails if another server is using it.
+	controls, err := control.Listen(c.dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = controls.Close() }()
+	if c.local {
+		return runLocal(ctx, c, listener, controls)
+	}
+	return runPaired(ctx, c, listener, controls)
 }
 
-func runLocal(ctx context.Context, c config, listener net.Listener) (err error) {
+func runLocal(ctx context.Context, c config, listener, controls net.Listener) (err error) {
 	household.TimeZone = c.timeZone
 	backups, err := backup.New(ctx, c.dataDir)
 	if err != nil {
@@ -179,7 +188,7 @@ func runLocal(ctx context.Context, c config, listener net.Listener) (err error) 
 	group, ctx := errgroup.WithContext(ctx)
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
-		return serveControl(ctx, c.dataDir, service.Options{
+		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computerName(), IsPaired: func() bool { return true },
 		})
 	})
@@ -194,20 +203,13 @@ func computerName() string {
 	return name
 }
 
-func serveControl(ctx context.Context, dataDir string, options service.Options) error {
-	listener, err := control.Listen(dataDir)
-	if err != nil {
-		return err
-	}
+func serveControl(ctx context.Context, listener net.Listener, options service.Options) error {
 	return serveWith(ctx, listener, &http.Server{
 		Handler: control.CheckCallers(service.NewHandler(options)), ConnContext: control.ConnContext,
 	})
 }
 
-func runPaired(ctx context.Context, c config, listener net.Listener) (err error) {
-	if err := os.MkdirAll(c.dataDir, 0o700); err != nil {
-		return err
-	}
+func runPaired(ctx context.Context, c config, listener, controls net.Listener) (err error) {
 	identity, err := cloud.LoadIdentity(filepath.Join(c.dataDir, "server-key.pem"))
 	if err != nil {
 		return err
@@ -269,7 +271,7 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	group.Go(func() error { return link.Run(ctx) })
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
-		return serveControl(ctx, c.dataDir, service.Options{
+		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
 		})

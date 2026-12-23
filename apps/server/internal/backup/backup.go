@@ -32,8 +32,9 @@ type Records interface {
 	Describe(context.Context) (store.Description, error)
 	// Snapshot writes a copy of the records to a new file.
 	Snapshot(ctx context.Context, path string) error
-	// Replace switches to the database at path, and takes the file.
-	Replace(ctx context.Context, path string) error
+	// Replace switches to the database at path, and takes the file. It calls keep first, once nothing can change the old
+	// records anymore, and only goes on if that works.
+	Replace(ctx context.Context, path string, keep func() error) error
 }
 
 // Backups makes backups on a schedule. Its settings are this computer's own, so restoring a backup doesn't change them.
@@ -65,7 +66,8 @@ type latest struct {
 	At          time.Time `json:"at"`
 }
 
-// New keeps the settings and the recovery key in the server's data folder.
+// New keeps the settings and the recovery key in the server's data folder. No other server may be using that folder,
+// because this deletes unfinished work in it.
 func New(ctx context.Context, dataDir string) (*Backups, error) {
 	dir, err := filepath.Abs(dataDir)
 	if err != nil {
@@ -340,11 +342,15 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 		return err
 	}
 	slog.Info("backed up")
-	if err := prune(ctx, folder, household); err != nil {
-		// The backup itself is fine.
+	tidy(ctx, folder, household)
+	return nil
+}
+
+// tidy only logs problems, because what was done before it is fine without it.
+func tidy(ctx context.Context, folder, householdID string) {
+	if err := prune(ctx, folder, householdID); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
-	return nil
 }
 
 func (b *Backups) write(ctx context.Context, folder string) (householdID string, at time.Time, err error) {
@@ -448,13 +454,17 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 			return err
 		}
 	}
-	if _, _, err := b.write(ctx, b.standardFolder()); err != nil {
-		return fmt.Errorf("backing up the records that would be replaced: %w", err)
-	}
-	if err := b.records.Replace(ctx, work); err != nil {
+	var household string
+	if err := b.records.Replace(ctx, work, func() (err error) {
+		if household, _, err = b.write(ctx, b.standardFolder()); err != nil {
+			return fmt.Errorf("backing up the records that would be replaced: %w", err)
+		}
+		return nil
+	}); err != nil {
 		return err
 	}
 	slog.Info("restored a backup")
+	tidy(ctx, b.standardFolder(), household)
 	return nil
 }
 
