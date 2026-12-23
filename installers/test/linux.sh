@@ -35,6 +35,13 @@ expect_version "$old_version"
 [ "$(curl -fsS http://127.0.0.1:47821/api/setup | jq .paired)" = false ] || fail "it isn't ready to be paired"
 key=$(sha256sum "$data/server-key.pem")
 
+step "Choose where backups go"
+backups=$work/backups
+mkdir -m 700 "$backups"
+"$program" backup folder "$backups"
+[ -s "$backups/About these MoneyMap backups.txt" ] || fail "it didn't use the folder"
+"$program" backup schedule friday 22
+
 step "Restart after a crash"
 before=$(pid)
 kill -9 "$before"
@@ -54,6 +61,7 @@ step "Update"
 install_from "$new"
 expect_version "$new_version"
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "the update lost the server's key"
+grep -q "$backups" "$data/backup-settings.json" || fail "the update lost the backup folder"
 
 step "Uninstall with the installed program"
 "$program" uninstall

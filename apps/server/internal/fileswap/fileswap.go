@@ -65,6 +65,11 @@ func Remove(ctx context.Context, path string) error {
 	return nil
 }
 
+// RemoveAll deletes a folder and everything in it. It keeps trying for the same reasons as Rename.
+func RemoveAll(ctx context.Context, path string) error {
+	return retry(ctx, func() error { return os.RemoveAll(path) })
+}
+
 func retry(ctx context.Context, do func() error) error {
 	for try := 1; ; try++ {
 		err := do()

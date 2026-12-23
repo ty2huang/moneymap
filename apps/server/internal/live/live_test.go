@@ -15,6 +15,7 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -40,7 +41,11 @@ func startServer(t *testing.T, configure ...func(*Hub)) string {
 	if _, err := records.AddSample(t.Context(), jordan.Member); err != nil {
 		t.Fatal(err)
 	}
-	hub := NewHub(records, signIn, channel.Unencrypted, "test")
+	backups, err := backup.New(t.Context(), t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	hub := NewHub(records, signIn, channel.Unencrypted, backups, "test")
 	for _, change := range configure {
 		change(hub)
 	}
@@ -476,4 +481,38 @@ func TestALoadBiggerThanTheQueueArrives(t *testing.T) {
 	}
 	slow.until(sam.seq)
 	same(t, slow, sam)
+}
+
+func TestOwnersSetTheBackupSchedule(t *testing.T) {
+	url := startServer(t)
+	ask := func(token string, msg *homev1.ClientMessage) *homev1.ServerMessage {
+		a := connect(t, url)
+		a.hello(token)
+		a.send(msg)
+		return a.next()
+	}
+	set := func(schedule *homev1.BackupSchedule) *homev1.ClientMessage {
+		return &homev1.ClientMessage{Message: &homev1.ClientMessage_SetBackupSchedule{
+			SetBackupSchedule: &homev1.SetBackupScheduleRequest{Schedule: schedule},
+		}}
+	}
+	fridays := &homev1.BackupSchedule{Weekly: true, Weekday: 5, Hour: 22}
+
+	if answer := ask("local:sam", set(fridays)); answer.GetError().GetCode() != homev1.Error_CODE_NOT_ALLOWED {
+		t.Errorf("an editor got %v", answer)
+	}
+	if answer := ask("local:jordan", set(&homev1.BackupSchedule{Hour: 24})); answer.GetError().GetCode() != homev1.Error_CODE_INVALID {
+		t.Errorf("a day of 25 hours got %v", answer)
+	}
+	status := ask("local:jordan", set(fridays)).GetServerStatus()
+	if !proto.Equal(status.GetBackupSchedule(), fridays) || status.GetBackupFolder() == "" || status.GetTimeZone() != "America/Toronto" {
+		t.Errorf("the owner got %v", status)
+	}
+
+	status = ask("local:dev", &homev1.ClientMessage{Message: &homev1.ClientMessage_GetServerStatus{
+		GetServerStatus: &homev1.GetServerStatusRequest{},
+	}}).GetServerStatus()
+	if !proto.Equal(status.GetBackupSchedule(), fridays) || status.GetBackupFolder() != "" {
+		t.Errorf("a viewer got %v", status)
+	}
 }

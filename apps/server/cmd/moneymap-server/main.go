@@ -17,8 +17,11 @@ import (
 	"golang.org/x/sync/errgroup"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
+	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/control/service"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
@@ -52,7 +55,15 @@ type config struct {
 const defaultAddr = "127.0.0.1:47821"
 
 func main() {
-	if err := command(os.Args[1:]); err != nil {
+	args := os.Args[1:]
+	if len(args) > 0 && (args[0] == "status" || args[0] == "backup") {
+		if err := controlCommand(args); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
+	if err := command(args); err != nil {
 		slog.Error("moneymap-server failed", "error", err)
 		os.Exit(1)
 	}
@@ -86,6 +97,8 @@ func parse(args []string) (config, error) {
 moneymap-server install     runs it in the background, starting with the computer
 moneymap-server uninstall   stops that, and keeps the records
 moneymap-server version     prints which version this is
+moneymap-server status      shows the pairing code, or how the server is doing
+moneymap-server backup      shows the commands for backing up and restoring
 
 Options:
 `)
@@ -134,35 +147,69 @@ func run(ctx context.Context, c config) error {
 		return err
 	}
 	defer func() { _ = listener.Close() }()
-	if c.local {
-		return runLocal(ctx, c, listener)
-	}
-	return runPaired(ctx, c, listener)
-}
-
-func runLocal(ctx context.Context, c config, listener net.Listener) (err error) {
-	household.TimeZone = c.timeZone
-	records, err := store.Open(ctx, filepath.Join(c.dataDir, "household.db"), household)
-	if err != nil {
-		return err
-	}
-	defer func() { err = errors.Join(err, records.Close()) }()
-
-	slog.Warn("local mode: anyone who can reach this server can see and change its records")
-	if c.sample {
-		if err := addSample(ctx, records); err != nil {
-			return err
-		}
-	}
-	hub := live.NewHub(records, live.LocalSignIn{HouseholdID: household.ID, Members: localMembers}, channel.Unencrypted, httpapi.Version)
-	defer hub.Close()
-	return serve(ctx, listener, httpapi.New(httpapi.Options{Live: hub, LocalMembers: localMembers, WebDir: c.webDir}))
-}
-
-func runPaired(ctx context.Context, c config, listener net.Listener) (err error) {
 	if err := os.MkdirAll(c.dataDir, 0o700); err != nil {
 		return err
 	}
+	// Before anything else opens the data folder, because this is what fails if another server is using it.
+	controls, err := control.Listen(c.dataDir)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = controls.Close() }()
+	if c.local {
+		return runLocal(ctx, c, listener, controls)
+	}
+	return runPaired(ctx, c, listener, controls)
+}
+
+func runLocal(ctx context.Context, c config, listener, controls net.Listener) (err error) {
+	household.TimeZone = c.timeZone
+	backups, err := backup.New(ctx, c.dataDir)
+	if err != nil {
+		return err
+	}
+	path := filepath.Join(c.dataDir, "household.db")
+	slog.Warn("local mode: anyone who can reach this server can see and change its records")
+	if c.sample {
+		if err := addSample(ctx, path); err != nil {
+			return err
+		}
+	}
+	served, err := home.OpenHousehold(ctx, home.HouseholdOptions{
+		Path: path, Household: household, SignIn: live.LocalSignIn{HouseholdID: household.ID, Members: localMembers},
+		Channel: channel.Unencrypted, Backups: backups, Version: httpapi.Version,
+	})
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, served.Close()) }()
+	backups.Use(served)
+
+	group, ctx := errgroup.WithContext(ctx)
+	group.Go(func() error { return backups.Run(ctx) })
+	group.Go(func() error {
+		return serveControl(ctx, controls, service.Options{
+			Backups: backups, Version: httpapi.Version, ComputerName: computerName(), IsPaired: func() bool { return true },
+		})
+	})
+	group.Go(func() error {
+		return serve(ctx, listener, httpapi.New(httpapi.Options{Live: served, LocalMembers: localMembers, WebDir: c.webDir}))
+	})
+	return group.Wait()
+}
+
+func computerName() string {
+	name, _ := os.Hostname()
+	return name
+}
+
+func serveControl(ctx context.Context, listener net.Listener, options service.Options) error {
+	return serveWith(ctx, listener, &http.Server{
+		Handler: control.CheckCallers(service.NewHandler(options)), ConnContext: control.ConnContext,
+	})
+}
+
+func runPaired(ctx context.Context, c config, listener, controls net.Listener) (err error) {
 	identity, err := cloud.LoadIdentity(filepath.Join(c.dataDir, "server-key.pem"))
 	if err != nil {
 		return err
@@ -171,16 +218,21 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	if err != nil {
 		return err
 	}
+	backups, err := backup.New(ctx, c.dataDir)
+	if err != nil {
+		return err
+	}
 	served, err := home.Open(ctx, home.Options{
-		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud,
+		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
 	})
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, served.Close()) }()
+	backups.Use(served)
 
 	group, ctx := errgroup.WithContext(ctx)
-	computer, _ := os.Hostname()
+	computer, securityCode := computerName(), channel.SecurityCode(key.Public())
 	var useRoute func(tunnel.Route)
 	link := cloud.NewLink(cloud.Options{
 		Origin: c.cloud, Identity: identity, ComputerName: computer, Version: httpapi.Version,
@@ -217,9 +269,16 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 	useRoute(served.Route())
 
 	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error { return backups.Run(ctx) })
+	group.Go(func() error {
+		return serveControl(ctx, controls, service.Options{
+			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
+			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
+		})
+	})
 	group.Go(func() error {
 		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
-			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: channel.SecurityCode(key.Public()),
+			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, WatchPairing: link.WatchPairing,
 		})}))
 	})
@@ -230,7 +289,11 @@ func runPaired(ctx context.Context, c config, listener net.Listener) (err error)
 }
 
 func serve(ctx context.Context, listener net.Listener, handler http.Handler) error {
-	server := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
+	return serveWith(ctx, listener, &http.Server{Handler: handler})
+}
+
+func serveWith(ctx context.Context, listener net.Listener, server *http.Server) error {
+	server.ReadHeaderTimeout = 10 * time.Second
 	failed := make(chan error, 1)
 	go func() { failed <- server.Serve(listener) }()
 	slog.Info("listening", "addr", listener.Addr().String())
@@ -249,7 +312,12 @@ func serve(ctx context.Context, listener net.Listener, handler http.Handler) err
 	return nil
 }
 
-func addSample(ctx context.Context, records *store.Store) error {
+func addSample(ctx context.Context, path string) (err error) {
+	records, err := store.Open(ctx, path, household)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, records.Close()) }()
 	added, err := records.AddSample(ctx, member.Member{
 		UserID: localMembers[0].UserID, HouseholdID: household.ID, Role: member.RoleNamed(localMembers[0].Role),
 	})

@@ -461,12 +461,13 @@ export class HouseholdClient {
   // Cents by account id, in each account's currency. On cards and loans, what's owed.
   async getBalances(): Promise<ReadonlyMap<string, number>> {
     const value = create(pb.GetBalancesRequestSchema);
-    const answer = await this.#ask({ case: "getBalances", value });
+    const answer = await this.ask({ case: "getBalances", value });
     if (answer.case !== "balances") throw new Error("The server couldn't work out the balances");
     return new Map(answer.value.accounts.map((a) => [a.accountId, Number(a.balanceCents)]));
   }
 
-  #ask(message: pb.ClientMessage["message"]): Promise<pb.ServerMessage["message"]> {
+  // For questions. Changes to records go through save.
+  ask(message: pb.ClientMessage["message"]): Promise<pb.ServerMessage["message"]> {
     if (this.#store.getState().status !== "live") {
       return Promise.reject(new Error("There's no connection"));
     }
