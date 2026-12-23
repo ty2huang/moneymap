@@ -24,6 +24,8 @@ env:
   VERSION: ${{ inputs.version || '0.0.2' }}
   # What the tests update from.
   OLD_VERSION: 0.0.1
+  # Its server never starts.
+  BROKEN_VERSION: 99.0.0
 
 # Actions are pinned to commits, because a changed one could swap what people install as administrator.
 jobs:
@@ -50,7 +52,7 @@ jobs:
         with:
           go-version-file: apps/server/go.mod
           cache-dependency-path: "**/go.sum"
-      - run: shellcheck installers/*.sh installers/*/*.sh installers/linux/*
+      - run: shellcheck installers/*.sh installers/*/*.sh installers/linux/p*
       - name: Find the cloud's address
         id: live
         if: github.event_name == 'workflow_dispatch'
@@ -60,7 +62,17 @@ jobs:
       - run: installers/build.sh "$VERSION" "$CLOUD" new
         env:
           CLOUD: ${{ steps.live.outputs.address || 'https://moneymap.example' }}
-      - run: installers/build.sh "$OLD_VERSION" https://moneymap.example old
+      - name: Build what the tests update from, and a server that doesn't start
+        run: |
+          # Only these two trust this key.
+          mkdir key
+          openssl genpkey -algorithm ed25519 -out key/key.pem
+          UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
+          export UPDATE_KEYS
+          installers/build.sh "$OLD_VERSION" https://moneymap.example old
+          installers/build.sh "$BROKEN_VERSION" not-an-address broken
+        env:
+          UPDATE_ADDRESS: http://127.0.0.1:47950
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-new
@@ -70,6 +82,16 @@ jobs:
         with:
           name: server-old
           path: old
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: server-broken
+          path: broken
+          retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: update-test-key
+          path: key
           retention-days: 3
 
   desktop:
@@ -108,7 +130,7 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       - name: Package it with the server
         run: |
-          for build in "new $VERSION" "old $OLD_VERSION"; do
+          for build in "new $VERSION" "old $OLD_VERSION" "broken $BROKEN_VERSION"; do
             read -r which version <<<"$build"
             mkdir "$which"
             if [[ $RUNNER_OS == Windows ]]; then
@@ -136,6 +158,11 @@ jobs:
           name: desktop-old-${{ matrix.name }}
           path: old
           retention-days: 3
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: desktop-broken-${{ matrix.name }}
+          path: broken
+          retention-days: 3
 
   test-server:
     name: Test the server on ${{ matrix.os }}
@@ -144,20 +171,45 @@ jobs:
       fail-fast: false
       matrix:
         # The last is Windows 11, and also checks that ARM computers can run it.
-        os: [ubuntu-22.04, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
+        os:
+          [
+            ubuntu-22.04,
+            ubuntu-latest,
+            ubuntu-24.04-arm,
+            windows-latest,
+            windows-11-arm,
+          ]
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
+    timeout-minutes: 35
+    env:
+      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: server-*
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update-test-key
+          path: key
       - if: runner.os == 'Linux'
         run: installers/test/linux.sh server-old "$OLD_VERSION" server-new "$VERSION"
       - if: runner.os == 'Windows'
         run: installers/test/windows.ps1 -Old server-old -OldVersion $env:OLD_VERSION -New server-new -NewVersion $env:VERSION
+        shell: pwsh
+      - if: runner.os == 'Linux'
+        run: installers/test/updates.sh server-old "$OLD_VERSION" server-new "$VERSION" server-broken "$BROKEN_VERSION"
+      - if: runner.os == 'Windows'
+        run: >
+          installers/test/updates.ps1 -Old server-old -OldVersion $env:OLD_VERSION
+          -New server-new -NewVersion $env:VERSION -Broken server-broken -BrokenVersion $env:BROKEN_VERSION
         shell: pwsh
 
   test-desktop:
@@ -173,14 +225,25 @@ jobs:
           - { os: windows-latest, package: windows-amd64 }
           - { os: windows-11-arm, package: windows-amd64 }
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+    # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
+    timeout-minutes: 35
+    env:
+      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: desktop-*-${{ matrix.package }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: update-test-key
+          path: key
       - if: runner.os == 'Linux'
         run: installers/test/deb.sh "desktop-old-$PACKAGE/$FILE" "$OLD_VERSION" "desktop-new-$PACKAGE/$FILE" "$VERSION"
         env:
@@ -191,6 +254,20 @@ jobs:
           installers/test/setup.ps1
           -Old "desktop-old-$env:PACKAGE\MoneyMap-Server-Setup.exe" -OldVersion $env:OLD_VERSION
           -New "desktop-new-$env:PACKAGE\MoneyMap-Server-Setup.exe" -NewVersion $env:VERSION
+        shell: pwsh
+        env:
+          PACKAGE: ${{ matrix.package }}
+      - if: runner.os == 'Linux'
+        run: >
+          installers/test/updates.sh "desktop-old-$PACKAGE" "$OLD_VERSION" "desktop-new-$PACKAGE" "$VERSION"
+          "desktop-broken-$PACKAGE" "$BROKEN_VERSION"
+        env:
+          PACKAGE: ${{ matrix.package }}
+      - if: runner.os == 'Windows'
+        run: >
+          installers/test/updates.ps1 -Old "desktop-old-$env:PACKAGE" -OldVersion $env:OLD_VERSION
+          -New "desktop-new-$env:PACKAGE" -NewVersion $env:VERSION
+          -Broken "desktop-broken-$env:PACKAGE" -BrokenVersion $env:BROKEN_VERSION
         shell: pwsh
         env:
           PACKAGE: ${{ matrix.package }}
@@ -230,12 +307,21 @@ jobs:
     if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    environment: production
+    # It has the key that updates are signed with, and waits for someone to approve each run.
+    environment: server-release
     permissions:
       contents: write
       id-token: write
       attestations: write
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: apps/server/go.mod
+          # Other workflows could put something in the cache, and this runs with the key.
+          cache: false
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: release
@@ -243,6 +329,11 @@ jobs:
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-checksums: release/SHA256SUMS
+      # Last, so that the key never signs something that failed a check.
+      - run: go run ./cmd/sign-release "$VERSION" "$GITHUB_WORKSPACE/release"
+        working-directory: apps/server
+        env:
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
       - run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap Server $VERSION" --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

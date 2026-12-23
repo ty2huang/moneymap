@@ -1,18 +1,23 @@
 #!/usr/bin/env bash
-# Has an installed server update itself, for real. It has to be the old version, built to look for updates on port 47950:
+# Has a server update itself, for real, and uninstalls it. Releases with a package are installed with that:
 #   updates.sh <folder with the old release> <its version> <folder with the new one> <its version>
 #     <folder with one that doesn't start> <its version>
+# The old one and the one that doesn't start have to look for updates on port 47950. See publish.sh for the key.
 set -euo pipefail
 
 old=$1 old_version=$2 new=$3 new_version=$4 broken=$5 broken_version=$6
 publish=$(dirname "$0")/publish.sh
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 served=$(mktemp -d)
-program=$(systemctl --user show moneymap-server --property=ExecStart | sed -n 's/.*path=\([^ ;]*\).*/\1/p')
-case $program in
-  /usr/*) updater=(sudo systemctl) state=/var/lib/moneymap-server-updater/state.json ;;
-  *) updater=(systemctl --user) state=$HOME/.local/share/moneymap/updater/state.json ;;
-esac
+architecture=$(dpkg --print-architecture)
+package=$old/moneymap-server-linux-$architecture.deb
+if [ -e "$package" ]; then
+  program=/usr/lib/moneymap/moneymap-server
+  updater=(sudo systemctl) state=/var/lib/moneymap-server-updater/state.json
+else
+  program=$HOME/.local/bin/moneymap-server
+  updater=(systemctl --user) state=$HOME/.local/share/moneymap/updater/state.json
+fi
 
 fail() {
   echo "FAILED: $1" >&2
@@ -23,7 +28,7 @@ fail() {
 }
 step() { echo "== $1"; }
 
-running_version() { curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null | jq -r .version; }
+running_version() { curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null | jq -r .version || true; }
 expect_version() {
   [ "$(running_version)" = "$1" ] || fail "the running server is version $(running_version), not $1"
   [ "$("$program" version)" = "$1" ] || fail "the installed program isn't version $1"
@@ -36,13 +41,24 @@ wait_for_phase() {
   fail "the updater never got to \"$1\""
 }
 
+step "Install"
+if [ -e "$package" ]; then
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --allow-downgrades "$(realpath "$package")"
+  "$program" install
+else
+  tar -xzf "$old/moneymap-server-linux-$architecture.tar.gz" -C "$served"
+  "$served/moneymap-server" install
+fi
+
 "$publish" "$old" "$old_version" "$served"
 python3 -m http.server 47950 --bind 127.0.0.1 --directory "$served" >/dev/null 2>&1 &
 trap 'kill %1' EXIT
 expect_version "$old_version"
 
 step "Stay on the newest version"
-"$program" update | tee /dev/stderr | grep -q "is the newest" || fail "it found another version"
+said=$("$program" update)
+echo "$said"
+[[ $said == *"is the newest"* ]] || fail "it found another version"
 
 step "Refuse a release that was changed"
 "$publish" "$new" "$new_version" "$served"
@@ -84,4 +100,9 @@ if [ "$phase" = failed ]; then
   wait_for_phase updated
   expect_version "$new_version"
 fi
-echo "Updates passed."
+
+step "Uninstall"
+if [ -e "$package" ]; then sudo apt-get remove --yes moneymap-server; else "$program" uninstall; fi
+if "${updater[@]}" cat moneymap-server-updater >/dev/null 2>&1; then fail "the updater is still there"; fi
+[ -z "$(running_version)" ] || fail "the server is still running"
+echo "Everything passed."
