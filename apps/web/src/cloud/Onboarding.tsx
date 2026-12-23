@@ -146,7 +146,11 @@ function CreateHousehold({ placeholder }: { placeholder: string }) {
       <div className="pairing-steps">
         <strong>Where should the records be kept?</strong>
         <p>
-          On a computer at home that stays on. Install MoneyMap Server on it, then open{" "}
+          On a computer at home that stays on.{" "}
+          <a href="/download" target="_blank" rel="noopener">
+            Install MoneyMap Server
+          </a>{" "}
+          on it, then open{" "}
           <a href={SETUP_PAGE} target="_blank" rel="noopener">
             localhost:47821
           </a>{" "}

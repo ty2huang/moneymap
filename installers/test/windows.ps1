@@ -1,0 +1,89 @@
+# Installs, updates and uninstalls MoneyMap Server for real. Needs administrator rights.
+param(
+  [Parameter(Mandatory)] [string] $Old, [Parameter(Mandatory)] [string] $OldVersion,
+  [Parameter(Mandatory)] [string] $New, [Parameter(Mandatory)] [string] $NewVersion
+)
+$ErrorActionPreference = 'Stop'
+
+$program = "$env:ProgramFiles\MoneyMap\moneymap-server.exe"
+$data = "$env:ProgramData\MoneyMap"
+$key = "$data\server-key.pem"
+$port = 47900
+
+function Step($text) { Write-Host "== $text" }
+function Fail($text) {
+  if (Test-Path "$data\logs\server.log") { Get-Content "$data\logs\server.log" -Tail 50 | Write-Host }
+  throw "FAILED: $text"
+}
+
+# Windows PowerShell can't download from file:// addresses, and it's what most people have, so this serves the folder.
+function Install($folder) {
+  $server = Start-Process python -ArgumentList '-m', 'http.server', $port, '--bind', '127.0.0.1', '--directory', "`"$folder`"" -PassThru -NoNewWindow -RedirectStandardError "$env:TEMP\downloads.log"
+  try {
+    $env:MONEYMAP_DOWNLOADS = "http://127.0.0.1:$port"
+    for ($try = 0; $try -lt 40; $try++) {
+      try { Invoke-WebRequest -UseBasicParsing "$env:MONEYMAP_DOWNLOADS/SHA256SUMS" | Out-Null; break } catch { Start-Sleep -Milliseconds 250 }
+    }
+    powershell.exe -NoProfile -Command "irm $env:MONEYMAP_DOWNLOADS/install.ps1 | iex" | Out-Host
+    return $LASTEXITCODE
+  }
+  finally {
+    Stop-Process $server
+    $server.WaitForExit()
+  }
+}
+
+function Get-RunningVersion {
+  try { (Invoke-RestMethod http://127.0.0.1:47821/healthz -TimeoutSec 3).version } catch { $null }
+}
+function Assert-Version($version) {
+  $got = Get-RunningVersion
+  if ($got -ne $version) { Fail "the running server is version $got, not $version" }
+  if ((& $program version) -ne $version) { Fail "the installed program isn't version $version" }
+}
+function Test-OnSearchPath {
+  [Environment]::GetEnvironmentVariable('Path', 'Machine').Split(';') -contains "$env:ProgramFiles\MoneyMap"
+}
+
+Step 'Install'
+if ((Install $Old) -ne 0) { Fail "it didn't install" }
+Assert-Version $OldVersion
+$service = Get-CimInstance Win32_Service -Filter "Name='MoneyMap'"
+if ($service.StartMode -ne 'Auto') { Fail "it won't start with the computer" }
+if ($service.StartName -ne 'NT SERVICE\MoneyMap') { Fail "it runs as $($service.StartName)" }
+if (-not (Test-OnSearchPath)) { Fail "terminals won't find the command" }
+$before = (Get-FileHash $key).Hash
+
+Step 'Restart after a crash'
+Stop-Process -Id $service.ProcessId -Force
+for ($try = 0; $try -lt 30 -and -not (Get-RunningVersion); $try++) { Start-Sleep 1 }
+Assert-Version $OldVersion
+
+Step 'Refuse a damaged download'
+$damaged = Join-Path $env:TEMP "damaged-$([Guid]::NewGuid())"
+Copy-Item -Recurse $New $damaged
+Add-Content "$damaged\moneymap-server-windows-amd64.zip" 'damaged'
+if ((Install $damaged) -eq 0) { Fail 'it installed a damaged download' }
+Assert-Version $OldVersion
+
+Step 'Update'
+if ((Install $New) -ne 0) { Fail "it didn't update" }
+Assert-Version $NewVersion
+if ((Get-FileHash $key).Hash -ne $before) { Fail "the update lost the server's key" }
+
+Step 'Uninstall with the installed program'
+& $program uninstall
+if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
+if (Test-Path "$env:ProgramFiles\MoneyMap") { Fail 'the program is still there' }
+if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service is still there' }
+if (Get-RunningVersion) { Fail 'the server is still running' }
+if (Test-OnSearchPath) { Fail 'the command is still on the search path' }
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
+
+Step 'Install again, with the records that were kept'
+if ((Install $New) -ne 0) { Fail "it didn't install again" }
+Assert-Version $NewVersion
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
+& $program uninstall
+if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
+Write-Host 'Everything passed.'

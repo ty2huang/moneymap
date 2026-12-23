@@ -1,0 +1,18 @@
+[Unit]
+Description=MoneyMap Server
+Documentation=https://github.com/ty2huang/moneymap
+# Removing a package leaves this file, because packages can't reach into people's home folders.
+ConditionFileIsExecutable={{.}}
+# Keep restarting it, however often it fails.
+StartLimitIntervalSec=0
+
+[Service]
+ExecStart={{.}} -data %h/.local/share/moneymap
+Restart=on-failure
+RestartSec=5s
+# Only the server gets the signal, so that it can stop cloudflared itself.
+KillMode=mixed
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=default.target
