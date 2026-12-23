@@ -1,5 +1,6 @@
 import { useState } from "react";
 import type { Account } from "../data/model";
+import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
@@ -40,6 +41,7 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
   });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isShowingHistory, setIsShowingHistory] = useState(false);
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
 
   const find = (id: string | null): Account | null => accounts.find((a) => a.id === id) ?? null;
@@ -77,6 +79,15 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
     if (error) fail(/arrive/.test(error) ? "received" : "to", error);
   }
 
+  if (isShowingHistory) {
+    return (
+      <ChangeHistory
+        id={row.id}
+        name={`To ${row.to?.name ?? ELSEWHERE}`}
+        onClose={() => setIsShowingHistory(false)}
+      />
+    );
+  }
   if (isDeleting) {
     return (
       <ConfirmDelete
@@ -120,87 +131,89 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
       onSubmit={submit}
       onClose={onClose}
     >
-      <fieldset className="plain-fieldset form-stack" disabled={!canEdit}>
-        {accountField("From", "fromId")}
-        {accountField("To", "toId", errorOf("to"))}
-        <Field
-          label="Amount sent"
-          prefix={currencySymbol(sentIn(sides, home))}
-          error={errorOf("sent")}
-        >
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={sent}
-              onChange={(e) => setSent(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field
-          label={toLoan ? "Principal paid" : "Amount received"}
-          prefix={currencySymbol(receivedIn(sides, home))}
-          isOptional
-          hint={receivedHint}
-          error={errorOf("received")}
-        >
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder={isExchange(sides) ? "" : sent}
-              value={received}
-              onChange={(e) => setReceived(e.target.value)}
-            />
-          )}
-        </Field>
-        <div className="form-pair">
-          <Field label="Sent on" error={errorOf("date")}>
+      <div className="form-stack">
+        <fieldset className="plain-fieldset form-stack" disabled={!canEdit}>
+          {accountField("From", "fromId")}
+          {accountField("To", "toId", errorOf("to"))}
+          <Field
+            label="Amount sent"
+            prefix={currencySymbol(sentIn(sides, home))}
+            error={errorOf("sent")}
+          >
             {(field) => (
-              <DateInput
-                field={field}
-                value={fields.date}
-                onChange={(date) => {
-                  const isSameDay = fields.receivedOn === fields.date;
-                  change({ date, ...(isSameDay && { receivedOn: date }) });
-                }}
+              <input
+                {...field}
+                className="input"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder="0.00"
+                value={sent}
+                onChange={(e) => setSent(e.target.value)}
               />
             )}
           </Field>
-          <Field label="Received on" error={errorOf("receivedOn")}>
+          <Field
+            label={toLoan ? "Principal paid" : "Amount received"}
+            prefix={currencySymbol(receivedIn(sides, home))}
+            isOptional
+            hint={receivedHint}
+            error={errorOf("received")}
+          >
             {(field) => (
-              <DateInput
-                field={field}
-                value={fields.receivedOn}
-                onChange={(receivedOn) => change({ receivedOn })}
+              <input
+                {...field}
+                className="input"
+                inputMode="decimal"
+                autoComplete="off"
+                placeholder={isExchange(sides) ? "" : sent}
+                value={received}
+                onChange={(e) => setReceived(e.target.value)}
               />
             )}
           </Field>
-        </div>
-        <Field label="Description" isOptional>
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              autoComplete="off"
-              maxLength={5000}
-              value={fields.description}
-              onChange={(e) => change({ description: e.target.value })}
-            />
-          )}
-        </Field>
-        {canEdit && !isNew && (
+          <div className="form-pair">
+            <Field label="Sent on" error={errorOf("date")}>
+              {(field) => (
+                <DateInput
+                  field={field}
+                  value={fields.date}
+                  onChange={(date) => {
+                    const isSameDay = fields.receivedOn === fields.date;
+                    change({ date, ...(isSameDay && { receivedOn: date }) });
+                  }}
+                />
+              )}
+            </Field>
+            <Field label="Received on" error={errorOf("receivedOn")}>
+              {(field) => (
+                <DateInput
+                  field={field}
+                  value={fields.receivedOn}
+                  onChange={(receivedOn) => change({ receivedOn })}
+                />
+              )}
+            </Field>
+          </div>
+          <Field label="Description" isOptional>
+            {(field) => (
+              <input
+                {...field}
+                className="input"
+                autoComplete="off"
+                maxLength={5000}
+                value={fields.description}
+                onChange={(e) => change({ description: e.target.value })}
+              />
+            )}
+          </Field>
+        </fieldset>
+        {!isNew && (
           <div className="form-extra">
-            <span />
-            <DeleteButton onClick={() => setIsDeleting(true)} />
+            <HistoryButton onClick={() => setIsShowingHistory(true)} />
+            {canEdit && <DeleteButton onClick={() => setIsDeleting(true)} />}
           </div>
         )}
-      </fieldset>
+      </div>
     </Dialog>
   );
 }

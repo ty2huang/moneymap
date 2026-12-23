@@ -1,0 +1,58 @@
+.others-here {
+  flex: none;
+  display: flex;
+  margin: 0 0 4px auto;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  cursor: default;
+}
+.others-here .avatar {
+  box-shadow: 0 0 0 2px var(--bg);
+}
+.others-here .avatar + .avatar {
+  margin-left: -6px;
+}
+
+.sheet-other {
+  position: absolute;
+  inset: 0 -1px -1px 0;
+  z-index: 1;
+  border: 2px solid var(--av);
+  pointer-events: none;
+}
+.sheet td.is-active .sheet-other {
+  inset: 2px 1px 1px 2px;
+}
+.sheet-other-name {
+  position: absolute;
+  left: -2px;
+  bottom: 100%;
+  max-width: 160px;
+  padding: 0 6px;
+  border-radius: 4px 4px 4px 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: var(--av);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 17px;
+  white-space: nowrap;
+  animation: other-name 0.3s 3s forwards;
+}
+/* There's no room above it. */
+.sheet tr[data-index="0"] .sheet-other-name {
+  top: 100%;
+  bottom: auto;
+  border-radius: 0 4px 4px 4px;
+}
+.sheet :is(td, th):hover > .sheet-other .sheet-other-name {
+  animation: none;
+}
+@keyframes other-name {
+  to {
+    opacity: 0;
+  }
+}

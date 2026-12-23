@@ -7,6 +7,7 @@ package db
 
 import (
 	"context"
+	"strings"
 )
 
 const addBuiltinCategory = `-- name: AddBuiltinCategory :execrows
@@ -1288,6 +1289,77 @@ func (q *Queries) ListChangeSetsSince(ctx context.Context, seq int64) ([]ListCha
 	return items, nil
 }
 
+const listChangesOfRecords = `-- name: ListChangesOfRecords :many
+SELECT changes.seq, changes.position, changes.record_type, changes.record_id, changes.operation, changes."before", changes."after", commits.user_id, change_sets.saved_at
+FROM changes
+JOIN change_sets ON change_sets.seq = changes.seq
+JOIN commits ON commits.commit_id = change_sets.commit_id
+WHERE changes.record_type IN (/*SLICE:record_types*/?) AND changes.record_id IN (/*SLICE:record_ids*/?)
+ORDER BY changes.seq DESC, changes.position DESC
+`
+
+type ListChangesOfRecordsParams struct {
+	RecordTypes []string `json:"record_types"`
+	RecordIds   []string `json:"record_ids"`
+}
+
+type ListChangesOfRecordsRow struct {
+	Change  Change `json:"change"`
+	UserID  string `json:"user_id"`
+	SavedAt string `json:"saved_at"`
+}
+
+func (q *Queries) ListChangesOfRecords(ctx context.Context, arg ListChangesOfRecordsParams) ([]ListChangesOfRecordsRow, error) {
+	query := listChangesOfRecords
+	var queryParams []interface{}
+	if len(arg.RecordTypes) > 0 {
+		for _, v := range arg.RecordTypes {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:record_types*/?", strings.Repeat(",?", len(arg.RecordTypes))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:record_types*/?", "NULL", 1)
+	}
+	if len(arg.RecordIds) > 0 {
+		for _, v := range arg.RecordIds {
+			queryParams = append(queryParams, v)
+		}
+		query = strings.Replace(query, "/*SLICE:record_ids*/?", strings.Repeat(",?", len(arg.RecordIds))[1:], 1)
+	} else {
+		query = strings.Replace(query, "/*SLICE:record_ids*/?", "NULL", 1)
+	}
+	rows, err := q.db.QueryContext(ctx, query, queryParams...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListChangesOfRecordsRow{}
+	for rows.Next() {
+		var i ListChangesOfRecordsRow
+		if err := rows.Scan(
+			&i.Change.Seq,
+			&i.Change.Position,
+			&i.Change.RecordType,
+			&i.Change.RecordID,
+			&i.Change.Operation,
+			&i.Change.Before,
+			&i.Change.After,
+			&i.UserID,
+			&i.SavedAt,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listChangesSinceNewestFirst = `-- name: ListChangesSinceNewestFirst :many
 SELECT seq, position, record_type, record_id, operation, "before", "after" FROM changes WHERE seq > ? ORDER BY seq DESC, position DESC
 `
@@ -1445,6 +1517,36 @@ func (q *Queries) ListReimbursements(ctx context.Context) ([]Reimbursement, erro
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listReimbursementsEverOfTransaction = `-- name: ListReimbursementsEverOfTransaction :many
+SELECT DISTINCT record_id FROM changes
+WHERE record_type = 'reimbursement' AND operation = 'create'
+  AND (json_extract(after, '$.expense_id') = CAST(?1 AS TEXT)
+    OR json_extract(after, '$.deposit_id') = CAST(?1 AS TEXT))
+`
+
+func (q *Queries) ListReimbursementsEverOfTransaction(ctx context.Context, transactionID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listReimbursementsEverOfTransaction, transactionID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var record_id string
+		if err := rows.Scan(&record_id); err != nil {
+			return nil, err
+		}
+		items = append(items, record_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err
@@ -1828,6 +1930,34 @@ func (q *Queries) ListTransfersOfAccount(ctx context.Context, accountID *string)
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listValuesEverOfAsset = `-- name: ListValuesEverOfAsset :many
+SELECT DISTINCT record_id FROM changes
+WHERE record_type = 'asset_value' AND operation = 'create' AND json_extract(after, '$.asset_id') = CAST(?1 AS TEXT)
+`
+
+func (q *Queries) ListValuesEverOfAsset(ctx context.Context, assetID string) ([]string, error) {
+	rows, err := q.db.QueryContext(ctx, listValuesEverOfAsset, assetID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []string{}
+	for rows.Next() {
+		var record_id string
+		if err := rows.Scan(&record_id); err != nil {
+			return nil, err
+		}
+		items = append(items, record_id)
 	}
 	if err := rows.Close(); err != nil {
 		return nil, err

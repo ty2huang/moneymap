@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { listedCategories, listedSubs } from "../categories/book";
 import type { Flow } from "../data/model";
+import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
@@ -38,6 +39,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
   });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isShowingHistory, setIsShowingHistory] = useState(false);
   const payeeList = useId();
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
 
@@ -79,6 +81,15 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
     }
   }
 
+  if (isShowingHistory) {
+    return (
+      <ChangeHistory
+        id={row.id}
+        name={row.payee || "No name"}
+        onClose={() => setIsShowingHistory(false)}
+      />
+    );
+  }
   if (isDeleting) {
     return (
       <ConfirmDelete
@@ -100,129 +111,22 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
       onSubmit={() => submit()}
       onClose={onClose}
     >
-      <fieldset className="plain-fieldset form-stack" disabled={!canEdit}>
-        <div className="segmented" role="radiogroup" aria-label="Type">
-          {(["expense", "income"] satisfies Flow[]).map((type) => (
-            <label key={type}>
-              <input
-                type="radio"
-                name="type"
-                checked={fields.type === type}
-                onChange={() => change(setType(book, fields, type))}
-              />
-              <span>{TYPES[type]}</span>
-            </label>
-          ))}
-        </div>
-        <Field label="Amount" prefix={symbol} error={errorOf("amount")}>
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              inputMode="decimal"
-              autoComplete="off"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          )}
-        </Field>
-        <Field label="Paid to / from">
-          {(field) => (
-            <>
-              <input
-                {...field}
-                className="input"
-                list={payeeList}
-                autoComplete="off"
-                maxLength={500}
-                value={fields.payee}
-                onChange={(e) => change({ payee: e.target.value })}
-                onBlur={() => {
-                  if (!fields.payee.trim() || fields.payee === row.payee) return;
-                  const now = { ...fields, amount: isNew ? null : row.amount };
-                  change(usualCategory(getRows(), fields.payee, now));
-                }}
-              />
-              <datalist id={payeeList}>
-                {payeesOf(getRows()).map(({ payee }) => (
-                  <option key={payee} value={payee} />
-                ))}
-              </datalist>
-            </>
-          )}
-        </Field>
-        <Field label="Date" error={errorOf("date")}>
-          {(field) => (
-            <DateInput field={field} value={fields.date} onChange={(date) => change({ date })} />
-          )}
-        </Field>
-        <Field label="Category">
-          {(field) => (
-            <select
-              {...field}
-              className="select"
-              value={category?.id ?? ""}
-              onChange={(e) => change({ categoryId: e.target.value || null })}
-            >
-              <option value="">Uncategorized</option>
-              {listedCategories(book, fields.type, fields.categoryId).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Subcategory">
-          {(field) => (
-            <select
-              {...field}
-              className="select"
-              value={book.subOf(fields.categoryId)?.id ?? ""}
-              onChange={(e) => change({ categoryId: e.target.value || (category?.id ?? null) })}
-            >
-              <option value="">{subs.length ? "None" : "—"}</option>
-              {subs.map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.name}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
-        <Field label="Account" error={errorOf("account")}>
-          {(field) => (
-            <select
-              {...field}
-              className="select"
-              value={fields.accountId}
-              onChange={(e) => change({ accountId: e.target.value })}
-            >
-              <AccountOptions accounts={accounts} keep={[row.accountId, fields.accountId]} />
-            </select>
-          )}
-        </Field>
-        <Field label="Description" isOptional>
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              autoComplete="off"
-              maxLength={5000}
-              value={fields.description}
-              onChange={(e) => change({ description: e.target.value })}
-            />
-          )}
-        </Field>
-        {isExpense && (
-          <Field
-            label="Reimbursable"
-            prefix={symbol}
-            isOptional
-            hint="The part someone will pay you back."
-            error={errorOf("reimbursable")}
-          >
+      <div className="form-stack">
+        <fieldset className="plain-fieldset form-stack" disabled={!canEdit}>
+          <div className="segmented" role="radiogroup" aria-label="Type">
+            {(["expense", "income"] satisfies Flow[]).map((type) => (
+              <label key={type}>
+                <input
+                  type="radio"
+                  name="type"
+                  checked={fields.type === type}
+                  onChange={() => change(setType(book, fields, type))}
+                />
+                <span>{TYPES[type]}</span>
+              </label>
+            ))}
+          </div>
+          <Field label="Amount" prefix={symbol} error={errorOf("amount")}>
             {(field) => (
               <input
                 {...field}
@@ -230,21 +134,137 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
-                value={reimbursable}
-                onChange={(e) => setReimbursable(e.target.value)}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
               />
             )}
           </Field>
-        )}
-        {canEdit && !isNew && (
+          <Field label="Paid to / from">
+            {(field) => (
+              <>
+                <input
+                  {...field}
+                  className="input"
+                  list={payeeList}
+                  autoComplete="off"
+                  maxLength={500}
+                  value={fields.payee}
+                  onChange={(e) => change({ payee: e.target.value })}
+                  onBlur={() => {
+                    if (!fields.payee.trim() || fields.payee === row.payee) return;
+                    const now = { ...fields, amount: isNew ? null : row.amount };
+                    change(usualCategory(getRows(), fields.payee, now));
+                  }}
+                />
+                <datalist id={payeeList}>
+                  {payeesOf(getRows()).map(({ payee }) => (
+                    <option key={payee} value={payee} />
+                  ))}
+                </datalist>
+              </>
+            )}
+          </Field>
+          <Field label="Date" error={errorOf("date")}>
+            {(field) => (
+              <DateInput field={field} value={fields.date} onChange={(date) => change({ date })} />
+            )}
+          </Field>
+          <Field label="Category">
+            {(field) => (
+              <select
+                {...field}
+                className="select"
+                value={category?.id ?? ""}
+                onChange={(e) => change({ categoryId: e.target.value || null })}
+              >
+                <option value="">Uncategorized</option>
+                {listedCategories(book, fields.type, fields.categoryId).map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Subcategory">
+            {(field) => (
+              <select
+                {...field}
+                className="select"
+                value={book.subOf(fields.categoryId)?.id ?? ""}
+                onChange={(e) => change({ categoryId: e.target.value || (category?.id ?? null) })}
+              >
+                <option value="">{subs.length ? "None" : "—"}</option>
+                {subs.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            )}
+          </Field>
+          <Field label="Account" error={errorOf("account")}>
+            {(field) => (
+              <select
+                {...field}
+                className="select"
+                value={fields.accountId}
+                onChange={(e) => change({ accountId: e.target.value })}
+              >
+                <AccountOptions accounts={accounts} keep={[row.accountId, fields.accountId]} />
+              </select>
+            )}
+          </Field>
+          <Field label="Description" isOptional>
+            {(field) => (
+              <input
+                {...field}
+                className="input"
+                autoComplete="off"
+                maxLength={5000}
+                value={fields.description}
+                onChange={(e) => change({ description: e.target.value })}
+              />
+            )}
+          </Field>
+          {isExpense && (
+            <Field
+              label="Reimbursable"
+              prefix={symbol}
+              isOptional
+              hint="The part someone will pay you back."
+              error={errorOf("reimbursable")}
+            >
+              {(field) => (
+                <input
+                  {...field}
+                  className="input"
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0.00"
+                  value={reimbursable}
+                  onChange={(e) => setReimbursable(e.target.value)}
+                />
+              )}
+            </Field>
+          )}
+        </fieldset>
+        {!isNew && (
           <div className="form-extra">
-            <button type="button" className="btn btn-secondary btn-sm" onClick={() => submit(true)}>
-              <Icon name="link" size={14} /> Reimbursements
-            </button>
-            <DeleteButton onClick={() => setIsDeleting(true)} />
+            {canEdit && (
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => submit(true)}
+              >
+                <Icon name="link" size={14} /> Reimbursements
+              </button>
+            )}{" "}
+            <HistoryButton onClick={() => setIsShowingHistory(true)} />
+            {canEdit && <DeleteButton onClick={() => setIsDeleting(true)} />}
           </div>
         )}
-      </fieldset>
+      </div>
     </Dialog>
   );
 }

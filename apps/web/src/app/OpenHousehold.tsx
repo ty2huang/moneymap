@@ -27,6 +27,7 @@ import { TransfersPage } from "../transfers/TransfersPage";
 import { Icon } from "../ui/Icon";
 import { Brand } from "./Brand";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
+import { pageAt } from "./pages";
 import { Shell, type Switcher, type UserMenu } from "./Shell";
 
 const APP_VERSION = "0.1.0";
@@ -208,6 +209,10 @@ export function OpenHousehold(props: Props) {
       new HouseholdClient({
         getAccess,
         appVersion: APP_VERSION,
+        page: {
+          read: () => pageAt(router.history.location.pathname),
+          subscribe: (onChange) => router.history.subscribe(onChange),
+        },
         ...(renewEveryMs && { renewEveryMs }),
       }),
   );

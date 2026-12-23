@@ -9,14 +9,18 @@ const CLOCK_DIFFERENCE_MS = 10_000;
 
 // Undefined until the server first answers. After that it stays up to date by itself. The key has
 // to name the report and everything that fetchReport asks it with.
-export function useReport<T>(
+export const useReport = <T>(...report: Parameters<typeof useAnswer<T>>): T | undefined =>
+  useAnswer(...report).data;
+
+// For when it matters that the server can't answer.
+export function useAnswer<T>(
   key: readonly (string | number)[],
   fetchReport: (client: HouseholdClient) => Promise<T>,
-): T | undefined {
+): { data: T | undefined; isError: boolean } {
   const { client } = useHousehold();
   const version = useHouseholdState((s) => s.reportsVersion);
   const isLive = useHouseholdState((s) => s.status === "live");
-  const { data } = useQuery({
+  const { data, isError } = useQuery({
     queryKey: [...key, client.id, version, todayISO()],
     queryFn: () => fetchReport(client),
     enabled: isLive,
@@ -30,7 +34,7 @@ export function useReport<T>(
     // A lost connection raises the version once it's back, which asks again.
     retry: false,
   });
-  return data;
+  return { data, isError };
 }
 
 export const useBalances = () => useReport(["balances"], fetchBalances);

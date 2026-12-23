@@ -220,22 +220,31 @@ message ActivityItem {
   string detail = 7;
 }
 
+// Works for deleted records too. There are no entries for members' settings, which are private, or for an id that was
+// never used.
 message GetRecordHistoryRequest {
   string record_id = 1;
 }
 
 message GetRecordHistoryResponse {
-  // Newest first.
+  // Newest first, and at most 200. Those of an asset include its values, and those of a transaction its reimbursements,
+  // so look at each one's record to see what it's about.
   repeated HistoryEntry entries = 1;
+  // There are older ones that were left out.
+  bool has_older = 2;
 }
 
 message HistoryEntry {
+  // Entries with the same one were saved together.
   uint64 seq = 1;
+  // Who saved it, even if it followed from something else they did, such as deleting the transaction's category.
   string user_id = 2;
   google.protobuf.Timestamp at = 3;
+  // Such as "amount_cents". Empty when it was created or deleted.
   repeated string changed_fields = 4;
-  // Missing when it was created or deleted.
+  // The whole record, except for its version. Missing when it was created.
   Record before = 5;
+  // Missing when it was deleted.
   Record after = 6;
 }
 

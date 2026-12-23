@@ -1,5 +1,6 @@
 import { useId, useState } from "react";
 import type { Side } from "../data/model";
+import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { centsText, currencySymbol, money, parseMoney } from "../lib/money";
 import { e8Text, parseE8 } from "../lib/shares";
 import { AccountOptions } from "../ui/AccountOptions";
@@ -40,6 +41,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   });
   const [problem, setProblem] = useState<Problem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [isShowingHistory, setIsShowingHistory] = useState(false);
   const symbols = useId();
   const exchanges = useId();
   const stocks = stocksIn(getRows());
@@ -83,6 +85,15 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
     if (error) fail("account", error);
   }
 
+  if (isShowingHistory) {
+    return (
+      <ChangeHistory
+        id={row.id}
+        name={`${SIDES[row.side]} ${row.symbol}`}
+        onClose={() => setIsShowingHistory(false)}
+      />
+    );
+  }
   if (isDeleting) {
     return (
       <ConfirmDelete
@@ -124,119 +135,121 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
       onSubmit={submit}
       onClose={onClose}
     >
-      <fieldset className="plain-fieldset form-stack" disabled={!canEdit}>
-        <div className="segmented" role="radiogroup" aria-label="Type">
-          {(["buy", "sell"] satisfies Side[]).map((side) => (
-            <label key={side}>
+      <div className="form-stack">
+        <fieldset className="plain-fieldset form-stack" disabled={!canEdit}>
+          <div className="segmented" role="radiogroup" aria-label="Type">
+            {(["buy", "sell"] satisfies Side[]).map((side) => (
+              <label key={side}>
+                <input
+                  type="radio"
+                  name="side"
+                  checked={fields.side === side}
+                  onChange={() => change({ side })}
+                />
+                <span>{SIDES[side]}</span>
+              </label>
+            ))}
+          </div>
+          <div className="form-pair">
+            <Field label="Symbol" error={errorOf("symbol")}>
+              {(field) => (
+                <>
+                  <input
+                    {...field}
+                    className="input"
+                    list={symbols}
+                    autoComplete="off"
+                    autoCapitalize="characters"
+                    maxLength={MOST_SYMBOL}
+                    value={fields.symbol}
+                    onChange={(e) => change({ symbol: e.target.value })}
+                    onBlur={() => {
+                      if (!fields.exchange)
+                        change({ exchange: usualExchange(stocks, fields.symbol) });
+                    }}
+                  />
+                  <datalist id={symbols}>
+                    {[...new Set(stocks.map((x) => x.symbol))].map((x) => (
+                      <option key={x} value={x} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+            <Field label="Exchange" isOptional>
+              {(field) => (
+                <>
+                  <input
+                    {...field}
+                    className="input"
+                    list={exchanges}
+                    autoComplete="off"
+                    maxLength={MOST_SYMBOL}
+                    value={fields.exchange}
+                    onChange={(e) => change({ exchange: e.target.value })}
+                  />
+                  <datalist id={exchanges}>
+                    {EXCHANGES.map((x) => (
+                      <option key={x} value={x} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </Field>
+          </div>
+          <div className="form-pair">
+            {textField("Shares", "shares", "0")}
+            {textField("Share price", "price", "0.00", {
+              prefix: symbol,
+              hint: "Use 0 for shares from a split.",
+            })}
+          </div>
+          {textField("Fee", "fee", "0.00", { prefix: symbol, isOptional: true })}
+          {total !== null && (
+            <div className="form-total" role="status">
+              <span>Total</span>
+              <strong className={total > 0 ? "is-in" : ""}>
+                {money(total, currency, { signed: true })}
+              </strong>
+            </div>
+          )}
+          <Field label="Date" error={errorOf("date")}>
+            {(field) => (
+              <DateInput field={field} value={fields.date} onChange={(date) => change({ date })} />
+            )}
+          </Field>
+          <Field label="Account" error={errorOf("account")}>
+            {(field) => (
+              <select
+                {...field}
+                className="select"
+                value={fields.accountId}
+                onChange={(e) => change({ accountId: e.target.value })}
+              >
+                <AccountOptions accounts={accounts} keep={[row.accountId, fields.accountId]} />
+              </select>
+            )}
+          </Field>
+          <Field label="Description" isOptional>
+            {(field) => (
               <input
-                type="radio"
-                name="side"
-                checked={fields.side === side}
-                onChange={() => change({ side })}
+                {...field}
+                className="input"
+                autoComplete="off"
+                maxLength={5000}
+                value={fields.description}
+                onChange={(e) => change({ description: e.target.value })}
               />
-              <span>{SIDES[side]}</span>
-            </label>
-          ))}
-        </div>
-        <div className="form-pair">
-          <Field label="Symbol" error={errorOf("symbol")}>
-            {(field) => (
-              <>
-                <input
-                  {...field}
-                  className="input"
-                  list={symbols}
-                  autoComplete="off"
-                  autoCapitalize="characters"
-                  maxLength={MOST_SYMBOL}
-                  value={fields.symbol}
-                  onChange={(e) => change({ symbol: e.target.value })}
-                  onBlur={() => {
-                    if (!fields.exchange)
-                      change({ exchange: usualExchange(stocks, fields.symbol) });
-                  }}
-                />
-                <datalist id={symbols}>
-                  {[...new Set(stocks.map((x) => x.symbol))].map((x) => (
-                    <option key={x} value={x} />
-                  ))}
-                </datalist>
-              </>
             )}
           </Field>
-          <Field label="Exchange" isOptional>
-            {(field) => (
-              <>
-                <input
-                  {...field}
-                  className="input"
-                  list={exchanges}
-                  autoComplete="off"
-                  maxLength={MOST_SYMBOL}
-                  value={fields.exchange}
-                  onChange={(e) => change({ exchange: e.target.value })}
-                />
-                <datalist id={exchanges}>
-                  {EXCHANGES.map((x) => (
-                    <option key={x} value={x} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </Field>
-        </div>
-        <div className="form-pair">
-          {textField("Shares", "shares", "0")}
-          {textField("Share price", "price", "0.00", {
-            prefix: symbol,
-            hint: "Use 0 for shares from a split.",
-          })}
-        </div>
-        {textField("Fee", "fee", "0.00", { prefix: symbol, isOptional: true })}
-        {total !== null && (
-          <div className="form-total" role="status">
-            <span>Total</span>
-            <strong className={total > 0 ? "is-in" : ""}>
-              {money(total, currency, { signed: true })}
-            </strong>
-          </div>
-        )}
-        <Field label="Date" error={errorOf("date")}>
-          {(field) => (
-            <DateInput field={field} value={fields.date} onChange={(date) => change({ date })} />
-          )}
-        </Field>
-        <Field label="Account" error={errorOf("account")}>
-          {(field) => (
-            <select
-              {...field}
-              className="select"
-              value={fields.accountId}
-              onChange={(e) => change({ accountId: e.target.value })}
-            >
-              <AccountOptions accounts={accounts} keep={[row.accountId, fields.accountId]} />
-            </select>
-          )}
-        </Field>
-        <Field label="Description" isOptional>
-          {(field) => (
-            <input
-              {...field}
-              className="input"
-              autoComplete="off"
-              maxLength={5000}
-              value={fields.description}
-              onChange={(e) => change({ description: e.target.value })}
-            />
-          )}
-        </Field>
-        {canEdit && !isNew && (
+        </fieldset>
+        {!isNew && (
           <div className="form-extra">
-            <span />
-            <DeleteButton onClick={() => setIsDeleting(true)} />
+            <HistoryButton onClick={() => setIsShowingHistory(true)} />
+            {canEdit && <DeleteButton onClick={() => setIsDeleting(true)} />}
           </div>
         )}
-      </fieldset>
+      </div>
     </Dialog>
   );
 }

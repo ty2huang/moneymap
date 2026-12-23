@@ -38,7 +38,7 @@ export function recordSheet<R extends SheetRow, P, D extends SheetData<R, P>>(
   kind: Kind,
   read: () => D,
   plan: (row: R, patch: P, records: Records) => Plan,
-): Pick<SheetSource<R, P>, "sheet" | "subscribe" | "undo" | "redo" | "edit" | "remove"> & {
+): Pick<SheetSource<R, P>, "sheet" | "subscribe" | "look" | "undo" | "redo" | "edit" | "remove"> & {
   read: () => D;
 } {
   const { client } = household;
@@ -46,6 +46,7 @@ export function recordSheet<R extends SheetRow, P, D extends SheetData<R, P>>(
     sheet,
     read,
     subscribe: client.store.subscribe,
+    look: (spot) => client.presence.select(sheet, spot),
     undo: () => takeStep(household, sheet, false),
     redo: () => takeStep(household, sheet, true),
 

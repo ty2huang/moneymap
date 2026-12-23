@@ -366,9 +366,13 @@ func changedSince(now, expected proto.Message, names []string) []*homev1.Error {
 		if field == nil {
 			return problem(homev1.Error_CODE_INVALID, name)
 		}
-		if current.Has(field) != wanted.Has(field) || !current.Get(field).Equal(wanted.Get(field)) {
+		if !hasSame(field, current, wanted) {
 			problems = append(problems, problem(homev1.Error_CODE_CHANGED_SINCE, name)...)
 		}
 	}
 	return problems
+}
+
+func hasSame(field protoreflect.FieldDescriptor, a, b protoreflect.Message) bool {
+	return a.Has(field) == b.Has(field) && a.Get(field).Equal(b.Get(field))
 }

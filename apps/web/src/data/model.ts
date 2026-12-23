@@ -160,6 +160,17 @@ export interface RoomEntry {
 
 export type DatedPage =
   "transactions" | "transfers" | "investments" | "incomeExpenses" | "netWorth";
+export type Page =
+  | DatedPage
+  | "overview"
+  | "accounts"
+  | "holdings"
+  | "assets"
+  | "contributionLimits"
+  | "categories"
+  | "household"
+  | "preferences"
+  | "homeServer";
 
 export interface HouseholdSettings {
   id: string;
@@ -239,9 +250,10 @@ export type Edit = {
     | { op: "delete"; kind: K; id: string; expected?: RecordTypes[K] };
 }[Kind];
 
-export type SavedChange = {
-  [K in Kind]: { op: "create" | "update" | "delete"; kind: K; id: string; record: RecordTypes[K] };
+export type SavedRecord = {
+  [K in Kind]: { kind: K; id: string; record: RecordTypes[K] };
 }[Kind];
+export type SavedChange = SavedRecord & { op: "create" | "update" | "delete" };
 
 export interface ChangeSet {
   seq: number;

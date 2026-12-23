@@ -43,7 +43,7 @@ type Hub struct {
 	// between loading and the first live update.
 	mu sync.Mutex
 	// Apps that get live updates.
-	live map[*session]Access
+	live map[*session]*liveApp
 
 	seq          uint64 // the last change set passed on
 	reportsEvery time.Duration
@@ -55,13 +55,18 @@ type Hub struct {
 	sessions sync.WaitGroup
 }
 
+type liveApp struct {
+	access Access
+	place  *homev1.Presence // nil while they aren't on any page
+}
+
 // NewHub lets browsers in from the server's own web app, and from the web apps at origins, such as "https://example.com".
 func NewHub(s *store.Store, signIn SignIn, open channel.Opener, backups *backup.Backups, version string, origins ...string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
 		store: s, signIn: signIn, open: open, backups: backups, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
-		live: map[*session]Access{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
+		live: map[*session]*liveApp{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}
 }
 
@@ -103,8 +108,12 @@ func (h *Hub) load(ctx context.Context, s *session, access Access, requestID uin
 		return err
 	}
 	s.queueLoad(requestID, pagesOf(loaded, h.maxPage))
-	h.live[s] = access
-	return nil
+	if app, ok := h.live[s]; ok {
+		app.access = access
+		return nil
+	}
+	h.live[s] = &liveApp{access: access}
+	return h.tellAboutOthers(s)
 }
 
 func pagesOf(loaded *store.Loaded, maxPage int) []*homev1.LoadPage {
@@ -167,7 +176,7 @@ func (h *Hub) commit(ctx context.Context, s *session, access Access, requestID u
 		}
 	}
 	for other, theirs := range h.live {
-		if theirs.Member.UserID == m.UserID {
+		if theirs.access.Member.UserID == m.UserID {
 			other.queue(own)
 		} else {
 			other.queue(others)
@@ -198,6 +207,9 @@ func (h *Hub) report(ctx context.Context, m member.Member, msg *homev1.ClientMes
 	case *homev1.ClientMessage_ListActivity:
 		answer, err := h.store.Activity(ctx, m, request.ListActivity.GetLimit())
 		return &homev1.ServerMessage{Message: &homev1.ServerMessage_Activity{Activity: answer}}, err
+	case *homev1.ClientMessage_GetRecordHistory:
+		answer, err := h.store.RecordHistory(ctx, m, request.GetRecordHistory.GetRecordId())
+		return &homev1.ServerMessage{Message: &homev1.ServerMessage_RecordHistory{RecordHistory: answer}}, err
 	default:
 		return nil, fmt.Errorf("%T isn't a report", request)
 	}
@@ -240,8 +252,8 @@ func (h *Hub) reportSoon() {
 func (h *Hub) renewed(s *session, access Access) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if _, ok := h.live[s]; ok {
-		h.live[s] = access
+	if app, ok := h.live[s]; ok {
+		app.access = access
 	}
 }
 
@@ -249,9 +261,9 @@ func (h *Hub) renewed(s *session, access Access) {
 func (h *Hub) DropOutdated() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	for app, access := range h.live {
-		if !h.signIn.StillAllows(access) {
-			app.stop()
+	for s, app := range h.live {
+		if !h.signIn.StillAllows(app.access) {
+			s.stop()
 		}
 	}
 }
@@ -259,5 +271,13 @@ func (h *Hub) DropOutdated() {
 func (h *Hub) leave(s *session) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
+	app, ok := h.live[s]
+	if !ok {
+		return
+	}
 	delete(h.live, s)
+	if app.place != nil {
+		app.place = nil
+		h.tellOthers(s, app)
+	}
 }

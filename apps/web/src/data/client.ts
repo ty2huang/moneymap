@@ -23,9 +23,11 @@ import {
   type Kind,
   type MemberSettings,
   noRecords,
+  type Page,
   type Records,
   type Role,
 } from "./model";
+import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
 
 const PROTOCOL = 1;
@@ -114,6 +116,8 @@ interface Options {
   // Leave this out if tokens don't expire.
   renewEveryMs?: number;
   appVersion: string;
+  // The page on screen, to show to other members. Null on one they can't see, such as while signing in.
+  page?: { read: () => Page | null; subscribe: (onChange: () => void) => () => void };
   openSocket?: (url: string) => WebSocket;
 }
 
@@ -144,6 +148,7 @@ export class HouseholdClient {
 
   // For caching answers: reportsVersion starts over with each client.
   readonly id = uuidv7();
+  readonly presence = new Whereabouts();
   readonly #options: Options;
   #connection: Connection | null = null;
   #stopped = true;
@@ -157,6 +162,7 @@ export class HouseholdClient {
   #serverKey: Uint8Array | null = null;
   #renewing: ReturnType<typeof setInterval> | undefined;
   #renewals = new Set<number>();
+  #leavePage: (() => void) | undefined;
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>();
 
   // The server's records up to #seq, without this app's unsaved edits.
@@ -190,6 +196,8 @@ export class HouseholdClient {
     window.addEventListener("online", this.#wake);
     document.addEventListener("visibilitychange", this.#wake);
     window.addEventListener("beforeunload", this.#warnIfUnsaved);
+    this.#leavePage = this.#options.page?.subscribe(this.#followPage);
+    this.#followPage();
     this.#beginOutage();
     void this.#connect();
   }
@@ -200,6 +208,7 @@ export class HouseholdClient {
     window.removeEventListener("online", this.#wake);
     document.removeEventListener("visibilitychange", this.#wake);
     window.removeEventListener("beforeunload", this.#warnIfUnsaved);
+    this.#leavePage?.();
     this.#endOutage();
     clearTimeout(this.#retry);
     this.#drop();
@@ -232,7 +241,10 @@ export class HouseholdClient {
     if (this.#store.getState().unsaved) e.preventDefault();
   };
 
+  #followPage = () => this.presence.goTo(this.#options.page?.read() ?? null);
+
   #wake = () => {
+    this.presence.update();
     if (document.visibilityState === "hidden") return;
     if (!this.#connection) this.retry();
     else if (this.#store.getState().status === "live" && !this.#loading) this.#load();
@@ -283,6 +295,7 @@ export class HouseholdClient {
   #drop() {
     const connection = this.#connection;
     this.#connection = null;
+    this.presence.disconnected();
     this.#loading = null;
     this.#sent.clear();
     clearInterval(this.#renewing);
@@ -310,13 +323,18 @@ export class HouseholdClient {
     this.#retry = setTimeout(() => void this.#connect(), wait * (0.75 + Math.random() / 2));
   }
 
-  #request(message: pb.ClientMessage["message"]): number {
+  #tell(message: pb.ClientMessage["message"]): number {
     const requestId = ++this.#requestId;
     const bytes = toBinary(
       pb.ClientMessageSchema,
       create(pb.ClientMessageSchema, { requestId, message }),
     );
     this.#connection?.send(bytes);
+    return requestId;
+  }
+
+  #request(message: pb.ClientMessage["message"]): number {
+    const requestId = this.#tell(message);
     this.#expectAnswer(requestId);
     return requestId;
   }
@@ -360,6 +378,9 @@ export class HouseholdClient {
         break;
       case "reportsChanged":
         this.#reportsChanged();
+        break;
+      case "presence":
+        this.presence.receive(message.value);
         break;
       case "error":
         this.#failed(requestId, message.value);
@@ -475,6 +496,7 @@ export class HouseholdClient {
     this.#store.setState({ status: "live", refusal: null, loaded: true });
     this.#reportsChanged();
     this.#endOutage();
+    this.presence.connected((value) => this.#tell({ case: "presence", value }));
     this.#sendPending();
   }
 

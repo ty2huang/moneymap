@@ -3,6 +3,7 @@ import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { changesTo } from "../data/changes";
 import type { Category, CategorySort, Edit, Flow } from "../data/model";
+import { ChangeHistory } from "../history/ChangeHistory";
 import { uuidv7 } from "../lib/uuid";
 import { Dialog } from "../ui/Dialog";
 import { mainButton, menuButton, menuButtonOrMain } from "../ui/focus";
@@ -20,7 +21,7 @@ type Open =
   | { what: "menu"; id: string; anchor: Element; at?: { x: number; y: number } | undefined }
   // As it was when the form opened, because someone else can change it meanwhile.
   | { what: "edit"; id: string; opened: Category }
-  | { what: "remove"; id: string }
+  | { what: "remove" | "history"; id: string }
   // Without a move, the sort in use becomes the custom order as it is.
   | { what: "replaceOrder"; move: Move | null };
 
@@ -196,6 +197,11 @@ export function CategoriesPage() {
         icon: item.hidden ? "eye" : "eyeOff",
         onAction: () => setHidden(item, !item.hidden),
       },
+      {
+        label: "Change history",
+        icon: "history",
+        onAction: () => setOpen({ what: "history", id: item.id }),
+      },
       ...(item.builtin ? [] : [removal]),
     ];
   }
@@ -336,6 +342,9 @@ export function CategoriesPage() {
           onSave={(values) => change(open.opened, values)}
           {...fromMenu}
         />
+      )}
+      {open?.what === "history" && chosen && (
+        <ChangeHistory id={chosen.id} name={book.pathOf(chosen.id)} {...fromMenu} />
       )}
       {open?.what === "remove" && chosen && (
         <RemoveDialog

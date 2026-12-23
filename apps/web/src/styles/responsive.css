@@ -73,7 +73,7 @@
   }
   .page-header:not(.stack-actions) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto auto;
     align-items: center;
     gap: 4px 12px;
   }
@@ -84,7 +84,11 @@
     grid-area: 1 / 1;
   }
   .page-header:not(.stack-actions) .page-actions > * {
+    grid-area: 1 / 3;
+  }
+  .page-header:not(.stack-actions) .others-here {
     grid-area: 1 / 2;
+    margin: 0;
   }
   .page-header:not(.stack-actions) .page-heading p {
     grid-column: 1 / -1;

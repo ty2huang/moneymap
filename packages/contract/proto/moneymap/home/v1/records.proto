@@ -45,7 +45,7 @@ message HouseholdSettings {
   string time_zone = 2;
   // "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
   optional string start_from = 3;
-  // Pages that open with all dates anyway.
+  // Pages that open with all dates anyway. Only the first five in Page can be here.
   repeated Page start_skips = 4;
 }
 
@@ -56,6 +56,15 @@ enum Page {
   PAGE_INVESTMENTS = 3;
   PAGE_INCOME_EXPENSES = 4;
   PAGE_NET_WORTH = 5;
+  PAGE_OVERVIEW = 6;
+  PAGE_ACCOUNTS = 7;
+  PAGE_HOLDINGS = 8;
+  PAGE_ASSETS = 9;
+  PAGE_CONTRIBUTION_LIMITS = 10;
+  PAGE_CATEGORIES = 11;
+  PAGE_HOUSEHOLD = 12;
+  PAGE_PREFERENCES = 13;
+  PAGE_HOME_SERVER = 14;
 }
 
 // One member's own choices. Its id is their user id, and only they receive it. Viewers can change theirs too.

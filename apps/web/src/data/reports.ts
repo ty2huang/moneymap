@@ -3,8 +3,8 @@ import { timestampMs } from "@bufbuild/protobuf/wkt";
 import * as pb from "@moneymap/contract/home";
 import type { Currency } from "../lib/money";
 import type { HouseholdClient } from "./client";
-import { readAssetType, readCurrency, readOptional, readPlan } from "./codec";
-import type { AssetType, Plan } from "./model";
+import { readAssetType, readCurrency, readOptional, readPlan, readRecord } from "./codec";
+import type { AssetType, Plan, SavedRecord } from "./model";
 
 // Amounts are cents in the household's currency, unless they say otherwise.
 
@@ -314,4 +314,39 @@ export async function fetchActivity(
     name,
     detail,
   }));
+}
+
+export interface HistoryEntry {
+  userId: string;
+  at: Date;
+  // Null when it was created.
+  before: SavedRecord | null;
+  // Null when it was deleted.
+  after: SavedRecord | null;
+}
+
+export interface RecordHistory {
+  // The newest first. Those of an asset include its values, and those of a transaction its
+  // reimbursements.
+  entries: HistoryEntry[];
+  // There are more than the server sends.
+  hasOlder: boolean;
+}
+
+export async function fetchRecordHistory(
+  client: HouseholdClient,
+  recordId: string,
+): Promise<RecordHistory> {
+  const value = create(pb.GetRecordHistoryRequestSchema, { recordId });
+  const request = { case: "getRecordHistory", value } as const;
+  const { entries, hasOlder } = await answerTo(client, request, "recordHistory");
+  return {
+    entries: entries.map(({ userId, at, before, after }) => ({
+      userId,
+      at: new Date(at ? timestampMs(at) : 0),
+      before: before ? readRecord(before) : null,
+      after: after ? readRecord(after) : null,
+    })),
+    hasOlder,
+  };
 }

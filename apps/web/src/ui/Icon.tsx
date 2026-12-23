@@ -276,6 +276,13 @@ const ICONS = {
       <path d="M12 17h.01" />
     </>
   ),
+  history: (
+    <>
+      <path d="M3.5 12a8.5 8.5 0 1 0 2.8-6.3L3.5 8.5" />
+      <path d="M3.5 3.5v5h5" />
+      <path d="M12 7.5V12l3 2" />
+    </>
+  ),
   clock: (
     <>
       <circle cx="12" cy="12" r="9" />

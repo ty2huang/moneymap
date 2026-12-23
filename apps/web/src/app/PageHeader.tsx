@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, use } from "react";
 import { Icon } from "../ui/Icon";
-import { useHousehold } from "./household";
+import { HouseholdContext, useHousehold } from "./household";
+import { OthersHere } from "./OthersHere";
 
 interface Props {
   title: string;
@@ -13,6 +14,8 @@ interface Props {
 }
 
 export function PageHeader({ title, subtitle, canEdit, stackActions, children }: Props) {
+  // The Household page also shows while the household itself isn't open.
+  const isOpen = use(HouseholdContext) !== null;
   return (
     <>
       <header className={`page-header ${stackActions ? "stack-actions" : ""}`}>
@@ -20,6 +23,7 @@ export function PageHeader({ title, subtitle, canEdit, stackActions, children }:
           <h1>{title}</h1>
           <p>{subtitle}</p>
         </div>
+        {isOpen && <OthersHere />}
         {canEdit && children && <div className="page-actions">{children}</div>}
       </header>
       {!canEdit && <ViewOnly />}

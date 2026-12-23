@@ -19,6 +19,8 @@ export function pickColor(colors: readonly string[], text: string) {
   return colors[hash % colors.length];
 }
 
+export const colorOf = ({ userId }: Member) => pickColor(COLORS, userId);
+
 function initials(name: string) {
   const words = name.trim().split(/\s+/);
   const last = words.length > 1 ? words.at(-1) : "";
@@ -27,7 +29,7 @@ function initials(name: string) {
 
 export function Avatar({ person, size = 32 }: { person: Member; size?: number }) {
   const style = {
-    "--av": pickColor(COLORS, person.userId),
+    "--av": colorOf(person),
     width: size,
     height: size,
     fontSize: Math.round(size * 0.38),

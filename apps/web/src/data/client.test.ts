@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AccessRefused, HouseholdClient } from "./client";
-import type { Account, Transaction } from "./model";
+import type { Account, Page, Transaction } from "./model";
 import { fetchBalances } from "./reports";
 
 class FakeServer {
@@ -16,6 +16,7 @@ class FakeServer {
   isForgetful = false;
   renewed: string[] = [];
   balances = new Map<string, bigint>();
+  places: pb.Presence[] = [];
 
   broadcast(set: pb.ChangeSet, except?: FakeSocket) {
     for (const socket of this.sockets) {
@@ -121,6 +122,8 @@ class FakeSocket {
       } else if (message.case === "commit") {
         const value = this.server.commit(this.#userId, message.value, this);
         if (!this.server.isLosingAnswers) this.receive(requestId, { case: "commit", value });
+      } else if (message.case === "presence") {
+        this.server.places.push(message.value);
       } else if (message.case === "getBalances" && !this.server.isLosingAnswers) {
         const accounts = [...this.server.balances].map(([accountId, balanceCents]) =>
           create(pb.AccountBalanceSchema, { accountId, balanceCents }),
@@ -434,4 +437,19 @@ test("setting up accounts isn’t something to undo", async () => {
   await Promise.all([jordan.undo("transactions"), settle()]);
   expect(jordan.store.getState().records.account.has("a")).toBe(true);
   expect(rowOf(jordan)).toBeUndefined();
+});
+
+test("tells the server which page is on screen", async () => {
+  let page: Page | null = "transactions";
+  let onChange = () => {};
+  const subscribe = (listener: () => void) => {
+    onChange = listener;
+    return () => {};
+  };
+  await join("jordan", { page: { read: () => page, subscribe } });
+  expect(server.places).toMatchObject([{ page: pb.Page.TRANSACTIONS }]);
+  page = "accounts";
+  onChange();
+  await vi.advanceTimersByTimeAsync(1000);
+  expect(server.places.at(-1)).toMatchObject({ page: pb.Page.ACCOUNTS });
 });

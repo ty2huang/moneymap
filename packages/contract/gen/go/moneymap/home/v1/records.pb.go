@@ -78,31 +78,58 @@ func (Currency) EnumDescriptor() ([]byte, []int) {
 type Page int32
 
 const (
-	Page_PAGE_UNSPECIFIED     Page = 0
-	Page_PAGE_TRANSACTIONS    Page = 1
-	Page_PAGE_TRANSFERS       Page = 2
-	Page_PAGE_INVESTMENTS     Page = 3
-	Page_PAGE_INCOME_EXPENSES Page = 4
-	Page_PAGE_NET_WORTH       Page = 5
+	Page_PAGE_UNSPECIFIED         Page = 0
+	Page_PAGE_TRANSACTIONS        Page = 1
+	Page_PAGE_TRANSFERS           Page = 2
+	Page_PAGE_INVESTMENTS         Page = 3
+	Page_PAGE_INCOME_EXPENSES     Page = 4
+	Page_PAGE_NET_WORTH           Page = 5
+	Page_PAGE_OVERVIEW            Page = 6
+	Page_PAGE_ACCOUNTS            Page = 7
+	Page_PAGE_HOLDINGS            Page = 8
+	Page_PAGE_ASSETS              Page = 9
+	Page_PAGE_CONTRIBUTION_LIMITS Page = 10
+	Page_PAGE_CATEGORIES          Page = 11
+	Page_PAGE_HOUSEHOLD           Page = 12
+	Page_PAGE_PREFERENCES         Page = 13
+	Page_PAGE_HOME_SERVER         Page = 14
 )
 
 // Enum value maps for Page.
 var (
 	Page_name = map[int32]string{
-		0: "PAGE_UNSPECIFIED",
-		1: "PAGE_TRANSACTIONS",
-		2: "PAGE_TRANSFERS",
-		3: "PAGE_INVESTMENTS",
-		4: "PAGE_INCOME_EXPENSES",
-		5: "PAGE_NET_WORTH",
+		0:  "PAGE_UNSPECIFIED",
+		1:  "PAGE_TRANSACTIONS",
+		2:  "PAGE_TRANSFERS",
+		3:  "PAGE_INVESTMENTS",
+		4:  "PAGE_INCOME_EXPENSES",
+		5:  "PAGE_NET_WORTH",
+		6:  "PAGE_OVERVIEW",
+		7:  "PAGE_ACCOUNTS",
+		8:  "PAGE_HOLDINGS",
+		9:  "PAGE_ASSETS",
+		10: "PAGE_CONTRIBUTION_LIMITS",
+		11: "PAGE_CATEGORIES",
+		12: "PAGE_HOUSEHOLD",
+		13: "PAGE_PREFERENCES",
+		14: "PAGE_HOME_SERVER",
 	}
 	Page_value = map[string]int32{
-		"PAGE_UNSPECIFIED":     0,
-		"PAGE_TRANSACTIONS":    1,
-		"PAGE_TRANSFERS":       2,
-		"PAGE_INVESTMENTS":     3,
-		"PAGE_INCOME_EXPENSES": 4,
-		"PAGE_NET_WORTH":       5,
+		"PAGE_UNSPECIFIED":         0,
+		"PAGE_TRANSACTIONS":        1,
+		"PAGE_TRANSFERS":           2,
+		"PAGE_INVESTMENTS":         3,
+		"PAGE_INCOME_EXPENSES":     4,
+		"PAGE_NET_WORTH":           5,
+		"PAGE_OVERVIEW":            6,
+		"PAGE_ACCOUNTS":            7,
+		"PAGE_HOLDINGS":            8,
+		"PAGE_ASSETS":              9,
+		"PAGE_CONTRIBUTION_LIMITS": 10,
+		"PAGE_CATEGORIES":          11,
+		"PAGE_HOUSEHOLD":           12,
+		"PAGE_PREFERENCES":         13,
+		"PAGE_HOME_SERVER":         14,
 	}
 )
 
@@ -802,7 +829,7 @@ type HouseholdSettings struct {
 	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
 	StartFrom *string `protobuf:"bytes,3,opt,name=start_from,json=startFrom,proto3,oneof" json:"start_from,omitempty"`
-	// Pages that open with all dates anyway.
+	// Pages that open with all dates anyway. Only the first five in Page can be here.
 	StartSkips    []Page `protobuf:"varint,4,rep,packed,name=start_skips,json=startSkips,proto3,enum=moneymap.home.v1.Page" json:"start_skips,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2067,14 +2094,24 @@ const file_moneymap_home_v1_records_proto_rawDesc = "" +
 	"\bCurrency\x12\x18\n" +
 	"\x14CURRENCY_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fCURRENCY_CAD\x10\x01\x12\x10\n" +
-	"\fCURRENCY_USD\x10\x02*\x8b\x01\n" +
+	"\fCURRENCY_USD\x10\x02*\xc8\x02\n" +
 	"\x04Page\x12\x14\n" +
 	"\x10PAGE_UNSPECIFIED\x10\x00\x12\x15\n" +
 	"\x11PAGE_TRANSACTIONS\x10\x01\x12\x12\n" +
 	"\x0ePAGE_TRANSFERS\x10\x02\x12\x14\n" +
 	"\x10PAGE_INVESTMENTS\x10\x03\x12\x18\n" +
 	"\x14PAGE_INCOME_EXPENSES\x10\x04\x12\x12\n" +
-	"\x0ePAGE_NET_WORTH\x10\x05*z\n" +
+	"\x0ePAGE_NET_WORTH\x10\x05\x12\x11\n" +
+	"\rPAGE_OVERVIEW\x10\x06\x12\x11\n" +
+	"\rPAGE_ACCOUNTS\x10\a\x12\x11\n" +
+	"\rPAGE_HOLDINGS\x10\b\x12\x0f\n" +
+	"\vPAGE_ASSETS\x10\t\x12\x1c\n" +
+	"\x18PAGE_CONTRIBUTION_LIMITS\x10\n" +
+	"\x12\x13\n" +
+	"\x0fPAGE_CATEGORIES\x10\v\x12\x12\n" +
+	"\x0ePAGE_HOUSEHOLD\x10\f\x12\x14\n" +
+	"\x10PAGE_PREFERENCES\x10\r\x12\x14\n" +
+	"\x10PAGE_HOME_SERVER\x10\x0e*z\n" +
 	"\fCategorySort\x12\x1d\n" +
 	"\x19CATEGORY_SORT_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CATEGORY_SORT_DEFAULT\x10\x01\x12\x16\n" +

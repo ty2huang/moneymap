@@ -120,7 +120,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const view = box.getBoundingClientRect();
     const cell = heading.getBoundingClientRect();
     const left = view.left + EDGE_WIDTH + (headings?.[1]?.offsetWidth ?? 0);
-    const right = view.left + box.clientWidth - (this.#isReadOnly ? 0 : EDGE_WIDTH);
+    const right = view.left + box.clientWidth - EDGE_WIDTH;
     if (cell.left < left) box.scrollLeft -= left - cell.left;
     else if (cell.right > right) box.scrollLeft += cell.right - right;
   }
@@ -494,7 +494,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
   readonly onContextMenu = (e: MouseEvent) => {
     const { editing, rows, selected } = this.#state;
     const table = this.#table;
-    if (editing || this.#isReadOnly || !table) return;
+    if (editing || !table) return;
     const { cur } = selected;
     const isFromKeyboard = e.target === table;
     const at = isFromKeyboard ? cur : this.#locate(e.target as Element);
@@ -505,7 +505,8 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const edge = isFromKeyboard ? cell?.getBoundingClientRect() : undefined;
     const point = edge ? { x: edge.left, y: edge.bottom } : { x: e.clientX, y: e.clientY };
     const { r1, r2 } = rangeOf(selected);
-    if (at.r < r1 || at.r > r2) this.#go(at.r, at.c, { isWhole: at.c < 0 });
+    // Nothing that viewers can do is for several rows.
+    if (this.#isReadOnly || at.r < r1 || at.r > r2) this.#go(at.r, at.c, { isWhole: at.c < 0 });
     this.focus();
     const chosen = rowsIn(this.#state.selected, this.#state.rows);
     this.#model.open({ kind: "actions", rows: chosen, anchor: table, at: point });

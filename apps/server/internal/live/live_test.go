@@ -395,6 +395,12 @@ func TestViewersCanSeeEveryReport(t *testing.T) {
 			&homev1.ClientMessage{Message: &homev1.ClientMessage_ListActivity{ListActivity: &homev1.ListActivityRequest{Limit: 5}}},
 			func(m *homev1.ServerMessage) int { return len(m.GetActivity().GetItems()) },
 		},
+		"history": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetRecordHistory{
+				GetRecordHistory: &homev1.GetRecordHistoryRequest{RecordId: a.anyTransaction().GetId()},
+			}},
+			func(m *homev1.ServerMessage) int { return len(m.GetRecordHistory().GetEntries()) },
+		},
 	} {
 		id := a.send(test.request)
 		if msg := a.next(); msg.GetRequestId() != id || test.size(msg) == 0 {

@@ -297,6 +297,24 @@ JOIN changes ON changes.record_type = touched.record_type AND changes.record_id 
 WHERE changes.seq >= sqlc.arg(seq)
 ORDER BY changes.seq DESC, changes.position DESC;
 
+-- name: ListChangesOfRecords :many
+SELECT sqlc.embed(changes), commits.user_id, change_sets.saved_at
+FROM changes
+JOIN change_sets ON change_sets.seq = changes.seq
+JOIN commits ON commits.commit_id = change_sets.commit_id
+WHERE changes.record_type IN (sqlc.slice(record_types)) AND changes.record_id IN (sqlc.slice(record_ids))
+ORDER BY changes.seq DESC, changes.position DESC;
+
+-- name: ListValuesEverOfAsset :many
+SELECT DISTINCT record_id FROM changes
+WHERE record_type = 'asset_value' AND operation = 'create' AND json_extract(after, '$.asset_id') = CAST(sqlc.arg(asset_id) AS TEXT);
+
+-- name: ListReimbursementsEverOfTransaction :many
+SELECT DISTINCT record_id FROM changes
+WHERE record_type = 'reimbursement' AND operation = 'create'
+  AND (json_extract(after, '$.expense_id') = CAST(sqlc.arg(transaction_id) AS TEXT)
+    OR json_extract(after, '$.deposit_id') = CAST(sqlc.arg(transaction_id) AS TEXT));
+
 -- name: GetLatestActivity :one
 SELECT * FROM activity ORDER BY id DESC LIMIT 1;
 

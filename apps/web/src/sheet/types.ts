@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import type { SheetName } from "../data/history";
+import type { RecordSpot } from "../data/presence";
 import type { Currency } from "../lib/money";
 import type { IconName } from "../ui/Icon";
 import type { Months } from "./months";
@@ -130,6 +131,8 @@ export interface SheetSource<R, P> {
   edit: (changes: Change<R, P>[]) => Edited;
   remove: (rows: R[]) => void;
   open: (row: R, key: string, typed: string | undefined) => boolean;
+  // Shows the others in the household what's selected here. Null is nothing.
+  look: (spot: RecordSpot | null) => void;
   undo: () => Promise<void>;
   redo: () => Promise<void>;
 }

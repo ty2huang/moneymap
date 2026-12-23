@@ -555,7 +555,8 @@ type ClientMessage_Commit struct {
 }
 
 type ClientMessage_Presence struct {
-	// Which cells this person has selected. Not answered or stored.
+	// Where this person is now. Send it once loaded, and again whenever it changes, at most a few times a second. Not
+	// answered or stored, and forgotten when the connection closes.
 	Presence *Presence `protobuf:"bytes,14,opt,name=presence,proto3,oneof"`
 }
 
@@ -1812,9 +1813,12 @@ func (x *Error) GetRelatedId() string {
 
 type Presence struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	Page  Page                   `protobuf:"varint,1,opt,name=page,proto3,enum=moneymap.home.v1.Page" json:"page,omitempty"`
-	// Empty when nothing is selected.
-	RecordId      string `protobuf:"bytes,2,opt,name=record_id,json=recordId,proto3" json:"record_id,omitempty"`
+	// Unspecified when they aren't looking at any, such as when the app is in the background.
+	Page Page `protobuf:"varint,1,opt,name=page,proto3,enum=moneymap.home.v1.Page" json:"page,omitempty"`
+	// The record they have selected or open. Empty for none. Ignored, along with field, if longer than 64 bytes.
+	RecordId string `protobuf:"bytes,2,opt,name=record_id,json=recordId,proto3" json:"record_id,omitempty"`
+	// The selected column of a sheet, by the app's name for it, such as "amount" or "subcategory". Empty when the whole
+	// record is selected.
 	Field         string `protobuf:"bytes,3,opt,name=field,proto3" json:"field,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1871,9 +1875,10 @@ func (x *Presence) GetField() string {
 	return ""
 }
 
+// Sent for each other app when loading, and then whenever one of them moves. An app doesn't get its own.
 type PresenceUpdate struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// One for each open app, so the same person can be in two places.
+	// One for each connection, so the same person can be in two places. A new one after reconnecting.
 	SessionId string `protobuf:"bytes,1,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	UserId    string `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// Missing once they've gone.
