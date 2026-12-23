@@ -58,23 +58,24 @@ go run ./cmd/moneymap-server -cloud https://example.com
 
 The data folder then has `server-key.pem`, which is how the cloud recognises this server, and `assignment.json`, the household it was given. Both are secret. The records are in `household-<id>.db`.
 
-## Run it in the background on Windows
+## Run it in the background
 
-The background service takes no options, so the cloud's address is set when building it. In `apps/server`:
+People get it from [installers](../../installers/README.md). To install a build of your own, set the cloud's address when building it, because the background service takes no options. In `apps/server`:
 
 ```
 go build -ldflags "-X main.defaultCloud=https://example.com" -o bin/ ./cmd/moneymap-server
+bin/moneymap-server install
 ```
 
-Then run this in a terminal opened with "Run as administrator":
+It starts with the computer, before anyone signs in. Run the same commands with newer code to update it. `moneymap-server uninstall` removes it and keeps the records. It never runs in local mode, and its setup page is at http://localhost:47821.
 
-```
-bin\moneymap-server.exe install
-```
-
-It copies itself to `C:\Program Files\MoneyMap` and starts with the computer, before anyone signs in. Run the same command with a newer build to update it. `bin\moneymap-server.exe uninstall` removes it and keeps the records.
-
-The records and logs are in `C:\ProgramData\MoneyMap`, which only administrators and the service can open. The service has its own Windows account, `NT SERVICE\MoneyMap`, with few other rights. It never runs in local mode. Its setup page is at http://localhost:47821.
+|            | Windows                                                                       | Linux, with systemd                                             |
+| ---------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Install it | In a terminal opened with "Run as administrator"                              | As yourself, without sudo                                       |
+| Runs as    | Its own Windows account, `NT SERVICE\MoneyMap`, with few other rights         | You, so that it can write backups to any folder you can         |
+| Program    | `C:\Program Files\MoneyMap`                                                   | `~/.local/bin`, or where it is if a package put it under `/usr` |
+| Records    | `C:\ProgramData\MoneyMap`, which only administrators and the service can open | `~/.local/share/moneymap`, which only you can open              |
+| Logs       | `logs` in the same folder                                                     | `journalctl --user -u moneymap-server`                          |
 
 ## Reach it from other networks
 
@@ -96,7 +97,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/setup`      | The page that shows the pairing code                                          |
 | `internal/member`     | Who a request comes from. Everything that touches records needs one           |
 | `internal/tunnel`     | The Cloudflare Tunnel                                                         |
-| `internal/background` | The Windows service                                                           |
+| `internal/background` | Installing it as a Windows or systemd service                                 |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                 |
 
 So far it saves transactions, reimbursements, accounts, categories and settings, and works out what each account has now. Other reports aren't answered yet. Transfers and trades aren't saved yet either. Once they are, deleting an account has to delete them too, and they have to count towards balances.

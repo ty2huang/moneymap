@@ -37,6 +37,10 @@
     if ($LASTEXITCODE -ne 0) { throw "MoneyMap Server wasn't installed. The reason is above." }
   }
   finally {
-    Remove-Item -Recurse -Force $folder
+    # Windows can keep a program's file open for a moment after it ends.
+    for ($try = 0; (Test-Path $folder) -and $try -lt 20; $try++) {
+      if ($try) { Start-Sleep -Milliseconds 500 }
+      Remove-Item -Recurse -Force $folder -ErrorAction SilentlyContinue
+    }
   }
 }

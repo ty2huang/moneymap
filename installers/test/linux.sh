@@ -32,7 +32,7 @@ expect_version "$old_version"
 [ "$(stat -c %a "$data")" = 700 ] || fail "other accounts can open the records"
 [ "$(systemctl --user is-enabled moneymap-server)" = enabled ] || fail "it won't start with the computer"
 [ "$(loginctl show-user "$(id -u)" --property=Linger --value)" = yes ] || fail "it won't run while nobody is signed in"
-curl -fsS http://127.0.0.1:47821/ | grep -q "pairing code" || fail "the setup page isn't there"
+[ "$(curl -fsS http://127.0.0.1:47821/api/setup | jq .paired)" = false ] || fail "it isn't ready to be paired"
 key=$(sha256sum "$data/server-key.pem")
 
 step "Restart after a crash"
