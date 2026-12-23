@@ -1,4 +1,4 @@
-import type { GetMeResponse, User } from "@moneymap/contract/cloud";
+import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -10,10 +10,11 @@ import { Toasts } from "../ui/toast";
 import { HouseholdAccess } from "./access";
 import { fetchMe } from "./api";
 import { CloudApp } from "./CloudApp";
-import { CreateHousehold } from "./CreateHousehold";
+import { CreateHousehold, CreateHouseholdDialog } from "./CreateHousehold";
 import { HouseholdPage } from "./HouseholdPage";
 import { inviteCodeIn } from "./invite";
 import { OutsideActions } from "./OutsideActions";
+import { RequestDialog } from "./RequestDialog";
 import { useMe } from "./useMe";
 
 type Answer = (request: Record<string, unknown>) => unknown;
@@ -155,6 +156,9 @@ test("says when no computer shows the code", async () => {
     target: { value: "ABC234" },
   });
   expect(await screen.findByText(/No computer shows this code/)).toBeDefined();
+  fireEvent.click(screen.getByRole("button", { name: "Create household" }));
+  expect(screen.getByText(/No computer shows this code/)).toBeDefined();
+  expect(screen.queryByLabelText("Computer name")).toBeNull();
 });
 
 test("access is asked for again when it’s old, or to look for an offline home server", async () => {
@@ -340,26 +344,105 @@ test("an owner lets someone in with the suggested role", async () => {
 });
 
 test("a new role shows while it’s being saved, and is taken back if it can’t be", async () => {
+  let isReachable = true;
   let refuse = () => {};
   const refused = new Promise<Response>((resolve) => {
     refuse = () => resolve(refusal(503, "unavailable"));
   });
   stubCloud({
-    GetHousehold: () => ({
-      household: { id: "h_1", name: "The Lee Household" },
-      members: [
-        { user, role: "ROLE_OWNER" },
-        { user: sam, role: "ROLE_VIEWER" },
-      ],
-    }),
+    GetHousehold: () =>
+      isReachable
+        ? {
+            household: { id: "h_1", name: "The Lee Household" },
+            members: [
+              { user, role: "ROLE_OWNER" },
+              { user: sam, role: "ROLE_VIEWER" },
+            ],
+          }
+        : refusal(503, "unavailable"),
     SetMemberRole: () => refused,
   });
   renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
   const role = await screen.findByRole("combobox", { name: "Role for Sam Park" });
   fireEvent.change(role, { target: { value: "editor" } });
   await waitFor(() => expect(role).toHaveProperty("value", "editor"));
+  isReachable = false;
   refuse();
   await waitFor(() => expect(role).toHaveProperty("value", "viewer"));
+});
+
+test("changes to one person’s role are saved one after the other", async () => {
+  let role = "ROLE_VIEWER";
+  const finish: (() => void)[] = [];
+  const saved = vi.fn(async (request: Record<string, unknown>) => {
+    await new Promise<void>((resolve) => finish.push(resolve));
+    role = String(request.role);
+    return {};
+  });
+  stubCloud({
+    GetHousehold: () => ({
+      household: { id: "h_1", name: "The Lee Household" },
+      members: [
+        { user, role: "ROLE_OWNER" },
+        { user: sam, role },
+      ],
+    }),
+    SetMemberRole: saved,
+  });
+  renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
+  const select = await screen.findByRole("combobox", { name: "Role for Sam Park" });
+  fireEvent.change(select, { target: { value: "editor" } });
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(1));
+  fireEvent.change(select, { target: { value: "owner" } });
+  await waitFor(() => expect(select).toHaveProperty("value", "owner"));
+  expect(saved).toHaveBeenCalledTimes(1);
+  finish[0]?.();
+  await waitFor(() => expect(saved).toHaveBeenCalledTimes(2));
+  expect(select).toHaveProperty("value", "owner");
+  finish[1]?.();
+  await waitFor(() => expect(role).toBe("ROLE_OWNER"));
+  expect(select).toHaveProperty("value", "owner");
+});
+
+test("the dialogs of the switcher can be closed when the cloud can’t be reached", async () => {
+  let isReachable = true;
+  const down = () => refusal(503, "unavailable");
+  stubCloud({
+    GetMe: () => (isReachable ? { user, households: [] } : down()),
+    CheckPairingCode: () => ({ computerName: "DEN-PC" }),
+    CreateHousehold: down,
+    CancelJoinRequest: down,
+  });
+  const onClose = vi.fn();
+  const dialog = { onClose, returnFocus: () => null };
+  const close = async () => {
+    const button = screen.getByRole("button", { name: "Close" });
+    await waitFor(() => expect(button).toHaveProperty("disabled", false));
+    fireEvent.click(button);
+  };
+  const { unmount } = renderApp(
+    <WithMe>
+      <RequestDialog household={{ id: "h_2", name: "Cottage" } as Household} {...dialog} />
+    </WithMe>,
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Cancel request" }));
+  isReachable = false;
+  await close();
+  expect(onClose).toHaveBeenCalledTimes(1);
+  unmount();
+  isReachable = true;
+  renderApp(
+    <WithMe>
+      <CreateHouseholdDialog user={user as User} onCreated={() => {}} {...dialog} />
+    </WithMe>,
+  );
+  fireEvent.change(await screen.findByLabelText("Household name"), { target: { value: "Den" } });
+  fireEvent.change(screen.getByLabelText("Server pairing code"), { target: { value: "ABC234" } });
+  await screen.findByDisplayValue("DEN-PC");
+  isReachable = false;
+  fireEvent.click(screen.getByRole("button", { name: "Create household" }));
+  await close();
+  expect(onClose).toHaveBeenCalledTimes(2);
 });
 
 test("people who aren’t owners only see who’s in the household", async () => {

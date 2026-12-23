@@ -61,7 +61,7 @@ export function ContributionLimitsPage() {
         subtitle={`As of ${fmtDate(todayISO())}`}
         canEdit={canEdit}
       >
-        {plans.length > 0 && (
+        {rooms && (
           <button
             type="button"
             className="btn btn-secondary"

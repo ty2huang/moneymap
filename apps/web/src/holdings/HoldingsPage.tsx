@@ -51,6 +51,11 @@ export function HoldingsPage() {
   const chosen = holding.some(({ id }) => id === accountId) ? accountId : ALL;
   const shown = positions.filter((h) => chosen === ALL || h.accountId === chosen);
   const isForeign = shown.some(({ currency }) => currency !== home);
+  const unpriced = new Set(shown.filter((h) => h.price === null).map(stockKey)).size;
+  const notes = [
+    isForeign && `Values and gains in ${home}`,
+    unpriced > 0 && `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`,
+  ].filter(Boolean);
   const unconverted = shown.filter((h) => h.value !== null && h.valueHome === null);
 
   const priced: PricedShare[] = [
@@ -158,7 +163,7 @@ export function HoldingsPage() {
             </select>
           )}
           <span className="spacer" />
-          {isForeign && <span className="hold-note">Values and gains in {home}</span>}
+          {notes.length > 0 && <span className="hold-note">{notes.join(" · ")}</span>}
         </div>
       )}
       <section className="card sheet-card pivot-card" aria-label="Holdings">

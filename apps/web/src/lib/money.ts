@@ -20,14 +20,16 @@ export function money(
   currency: Currency,
   { signed = false, whole = false } = {},
 ): string {
-  const text = formatOf(currency, whole).format(Math.abs(cents) / 100);
+  // Rounded first, because $0 has no sign.
+  const size = whole ? Math.round(Math.abs(cents) / 100) : Math.abs(cents) / 100;
+  const text = formatOf(currency, whole).format(size);
+  if (!size) return text;
   if (cents < 0) return `−${text}`;
-  return signed && cents > 0 ? `+${text}` : text;
+  return signed ? `+${text}` : text;
 }
 
-// In whole dollars, and less than half a dollar is $0 without a sign.
 export const wholeChange = (cents: number, currency: Currency) =>
-  money(Math.round(cents / 100) * 100, currency, { whole: true, signed: true });
+  money(cents, currency, { whole: true, signed: true });
 
 const compactFormats = new Map<string, Intl.NumberFormat>();
 

@@ -1,3 +1,6 @@
+.nw-since {
+  white-space: nowrap;
+}
 .nw-stats {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }

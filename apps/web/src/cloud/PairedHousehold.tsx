@@ -74,12 +74,14 @@ export function PairedHousehold(props: Props) {
   function switcherOf(client: HouseholdClient): Switcher {
     return {
       current: household.name,
+      onOpen: () => void queries.invalidateQueries({ queryKey: ["me"] }),
       entries: [
         ...households.map(({ id, name, myRole, server }) => ({
           id,
           label: name,
           meta:
-            server?.state === ServerState.OFFLINE ? (
+            // This one is open, whatever the cloud last said.
+            id !== householdId && server?.state === ServerState.OFFLINE ? (
               <span className="state is-off">Offline</span>
             ) : (
               ROLES[roleOf(myRole)]
@@ -137,6 +139,7 @@ export function PairedHousehold(props: Props) {
         server={
           server && {
             label: server.label,
+            isOnline: server.state === ServerState.ONLINE,
             ...(server.lastSeenAt && { lastSeen: timestampDate(server.lastSeenAt) }),
           }
         }

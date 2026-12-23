@@ -28,9 +28,10 @@ interface DialogProps {
   onSave: (loanId: string | null) => void;
   onAddLoan: () => void;
   onClose: () => void;
+  returnFocus: () => HTMLElement | null;
 }
 
-export function LoanDialog({ asset, onSave, onAddLoan, onClose }: DialogProps) {
+export function LoanDialog({ asset, onSave, onAddLoan, onClose, returnFocus }: DialogProps) {
   const [loanId, setLoanId] = useState(asset.loanId ?? "");
   const hasLoans = useHouseholdState((s) =>
     [...s.records.account.values()].some((a) => groupOf(a) === "loan" && !a.disabledOn),
@@ -43,6 +44,7 @@ export function LoanDialog({ asset, onSave, onAddLoan, onClose }: DialogProps) {
       submitLabel={hasLoans ? "Link loan" : "Go to Accounts"}
       onSubmit={() => (hasLoans ? onSave(loanId || null) : onAddLoan())}
       onClose={onClose}
+      returnFocus={returnFocus}
     >
       {hasLoans ? (
         <Field

@@ -41,6 +41,8 @@ export interface HouseholdPage {
 // The computer that keeps the household's records.
 export interface ServerPlace {
   label: string;
+  // Whether the cloud can reach it, even if this browser can't.
+  isOnline: boolean;
   lastSeen?: Date;
 }
 
@@ -278,6 +280,23 @@ export function Finding({ isLate, footer, household }: FindingProps) {
     );
   }
   const computer = household ? <strong>{household.server.label}</strong> : "its computer";
+  if (household?.server.isOnline) {
+    return (
+      <Outside footer={footer}>
+        <ServerIcon isOff />
+        <h2 role="status">Can’t reach {household.name}’s server</h2>
+        <p>
+          {computer} is online, but this browser can’t connect to it. This page opens as soon as it
+          can.
+        </p>
+        <ol>
+          <li>Check this device’s own internet connection.</li>
+          <li>Try another network. Some, such as at work, block connections like this one.</li>
+          <li>If {computer} was just paired or turned on, give it a few minutes.</li>
+        </ol>
+      </Outside>
+    );
+  }
   const lastSeen = household?.server.lastSeen;
   return (
     <Outside footer={footer}>
@@ -291,7 +310,7 @@ export function Finding({ isLate, footer, household }: FindingProps) {
         as it’s back.
       </p>
       {household && !household.isOwner ? (
-        <p className="outside-ask">
+        <p>
           Ask {ownersOf(household.people) || "an owner"} to check that it’s on and connected to the
           internet.
         </p>

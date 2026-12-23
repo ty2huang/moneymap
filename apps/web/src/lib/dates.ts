@@ -93,9 +93,10 @@ export function ago(then: Date, now = new Date()): string {
   if (minutes < 1) return "just now";
   if (minutes < 60) return `${minutes} min ago`;
   const hours = Math.floor(minutes / 60);
-  if (hours < 24) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
   const date = todayISO(then);
   const days = daysSince(date, todayISO(now));
+  // A day with a clock change can have 25 hours.
+  if (hours < 24 || days < 1) return hours === 1 ? "1 hour ago" : `${hours} hours ago`;
   if (days >= DAYS_AGO) return `on ${fmtDate(date)}`;
   return days === 1 ? "yesterday" : `${days} days ago`;
 }

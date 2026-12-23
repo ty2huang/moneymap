@@ -24,7 +24,10 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
   const today = todayISO();
   const [text, setText] = useState("");
   const [date, setDate] = useState(today);
-  const [method, setMethod] = useState<ValuationMethod>(worth?.method ?? "estimate");
+  const [method, setMethod] = useState<ValuationMethod>(
+    // What it was bought for says nothing of how it's valued now.
+    worth && worth.method !== "purchasePrice" ? worth.method : "estimate",
+  );
   const [isChecked, setIsChecked] = useState(false);
   const cents = parseMoney(text)?.cents;
   const textError = cents === undefined || cents < 0 ? "Enter what it’s worth." : undefined;

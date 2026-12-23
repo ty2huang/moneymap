@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
-import { money, parseMoney, sumText } from "./money";
+import { money, parseMoney, sumText, wholeChange } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -43,9 +43,22 @@ test("says how long ago", () => {
     "3 days ago",
     "on Nov 13, 2026",
   ]);
+  // The clocks went back that night.
+  expect(ago(new Date("2026-11-01T04:05:00Z"), new Date("2026-11-02T04:30:00Z"))).toBe(
+    "24 hours ago",
+  );
 });
 
 describe("money", () => {
+  test("less than half a dollar has no sign in whole dollars", () => {
+    expect([-30, 30, -50, 0].map((cents) => wholeChange(cents, "CAD"))).toEqual([
+      "$0",
+      "$0",
+      "−$1",
+      "$0",
+    ]);
+    expect(money(-30, "CAD", { whole: true })).toBe("$0");
+  });
   test.each([
     ["$1,234.50", 123450, false],
     ["-45", -4500, true],

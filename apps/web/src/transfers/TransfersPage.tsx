@@ -19,7 +19,8 @@ export function TransfersPage({ filters }: { filters: Filters | undefined }) {
   const [model] = useState(() => new SheetModel(source, filters));
   const { context } = useSyncExternalStore(source.subscribe, source.read);
   const { home } = context;
-  const [ownId] = useStore(model.store, (s) => s.view.filters.account?.keys) ?? [];
+  const accountIds = useStore(model.store, (s) => s.view.filters.account?.keys);
+  const ownId = accountIds?.length === 1 ? accountIds[0] : undefined;
 
   return (
     <SheetPage
@@ -82,9 +83,9 @@ export function TransfersPage({ filters }: { filters: Filters | undefined }) {
         />
       )}
       needs={{
-        accounts: 2,
-        title: "Add two accounts first",
-        text: "A transfer moves money between two of your accounts, such as paying a credit card from a chequing account.",
+        accounts: 1,
+        title: "Add an account first",
+        text: "A transfer moves money into or out of an account, such as paying a credit card from a chequing account.",
       }}
     />
   );

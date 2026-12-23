@@ -271,7 +271,9 @@ export function AccountsPage() {
             })}
             {visible.length === 0 && (
               <div className="card empty-inline">
-                No accounts match your filters.{" "}
+                {text || owner !== ALL
+                  ? "No accounts match your filters. "
+                  : "All accounts here are disabled."}
                 {(text || owner !== ALL) && (
                   <button
                     type="button"

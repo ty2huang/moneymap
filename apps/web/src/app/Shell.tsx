@@ -63,6 +63,8 @@ export interface UserMenu {
 
 export interface Switcher {
   current: string;
+  // Called when its menu opens.
+  onOpen: () => void;
   entries: MenuEntry[];
 }
 
@@ -122,7 +124,10 @@ export function Shell({ userMenu, switcher, waitingInHousehold }: Props) {
             className="hh-switcher"
             aria-haspopup="menu"
             aria-label={`Switch household. Current: ${switcher.current}${isOffline ? ", its server is offline" : ""}`}
-            onClick={(e) => setMenu({ of: "switcher", anchor: e.currentTarget })}
+            onClick={(e) => {
+              switcher.onOpen();
+              setMenu({ of: "switcher", anchor: e.currentTarget });
+            }}
             onKeyDown={closeOnEscape}
           >
             <span className="hh-avatar">

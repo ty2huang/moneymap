@@ -55,6 +55,8 @@ test.each([
   ["tsx:xeqt", { symbol: "XEQT", exchange: "TSX" }],
   ["XEQT.TO", { symbol: "XEQT", exchange: "TSX" }],
   [" brk.b ", { symbol: "BRK.B" }],
+  ["TSX-V: abc", { symbol: "ABC", exchange: "TSX-V" }],
+  ["CBOE.CA:ABC", { symbol: "ABC", exchange: "CBOE.CA" }],
 ])("reads the stock in %j", (text, stock) => {
   expect(readStock(text)).toEqual(stock);
 });

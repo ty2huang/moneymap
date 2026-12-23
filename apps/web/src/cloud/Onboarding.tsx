@@ -93,7 +93,10 @@ export function useCancelRequest(householdId: string) {
   return useMutation({
     mutationFn: () => households.cancelJoinRequest({ householdId }),
     onError: () => toast("That couldn’t be cancelled. Try again.", "error"),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["me"] }),
+    onSettled() {
+      // Not returned, because it would stay busy for as long as the cloud can't be reached.
+      void queries.invalidateQueries({ queryKey: ["me"] });
+    },
   });
 }
 
@@ -115,7 +118,7 @@ function Waiting({ household: { id, name } }: { household: Household }) {
           type="button"
           className="btn btn-ghost btn-sm"
           aria-label={`Cancel your request to join ${name}`}
-          disabled={cancel.isPending}
+          disabled={cancel.isPending || cancel.isSuccess}
           onClick={() => cancel.mutate()}
         >
           Cancel request

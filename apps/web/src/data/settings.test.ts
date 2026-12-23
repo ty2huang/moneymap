@@ -28,8 +28,9 @@ test("says what a start date is", () => {
   ]);
 });
 
-test("RRSP room counts from the 61st day of the year, and the others’ from January", () => {
+test("RRSP room counts from the 61st day of the year once the notices have come, and the others’ from January", () => {
   expect(roomDay("tfsa", "2026-12-23")).toBe("2026-01-01");
   expect(roomDay("rrsp", "2026-12-23")).toBe("2026-03-02");
-  expect(roomDay("rrsp", "2026-02-10")).toBe("2025-03-02");
+  expect(roomDay("rrsp", "2026-05-31")).toBe("2025-03-02");
+  expect(roomDay("rrsp", "2026-06-01")).toBe("2026-03-02");
 });

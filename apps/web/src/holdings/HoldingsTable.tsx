@@ -49,7 +49,7 @@ export function HoldingsTable({ positions, home, ...rows }: Props) {
             <th
               scope="col"
               className="hide-sm"
-              title="What each share was bought for, or sold for if short, with fees"
+              title="What each share was bought for, or sold for if short, before fees"
             >
               Average price
             </th>

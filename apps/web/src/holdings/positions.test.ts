@@ -47,4 +47,5 @@ test("a stock without a price has no value, but doesn’t hide the others’", (
   const unknown = position({ symbol: "ACME", valueHome: null, gainHome: null });
   expect(byStock([unknown])[0]).toMatchObject({ value: null, gain: null, cost: null });
   expect(knownSums([unknown, position()])).toEqual({ value: 400, gain: 100, cost: 300 });
+  expect(knownSums([unknown])).toEqual({ value: null, gain: null, cost: null });
 });

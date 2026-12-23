@@ -78,13 +78,14 @@ export const FHSA_YEARLY = 8_000_00;
 export const FHSA_LIFETIME = 40_000_00;
 
 const RRSP_DAYS_FOR_LAST_YEAR = 60;
+// Notices of assessment have come by then for everyone who filed on time. The server expects them then too.
+const NOTICE_MONTH = 6;
 
 // The day that the latest room someone can look up counts from.
 export function roomDay(plan: Plan, today: string): string {
-  const [year] = dateParts(today);
+  const [year, month] = dateParts(today);
   if (plan !== "rrsp") return dateOn(year, 1, 1);
-  const day = dateOn(year, 1, RRSP_DAYS_FOR_LAST_YEAR + 1);
-  return today >= day ? day : dateOn(year - 1, 1, RRSP_DAYS_FOR_LAST_YEAR + 1);
+  return dateOn(month < NOTICE_MONTH ? year - 1 : year, 1, RRSP_DAYS_FOR_LAST_YEAR + 1);
 }
 
 // Room is always in CAD, whatever the household's currency is. Cents only show if there are some.

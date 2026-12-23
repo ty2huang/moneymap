@@ -36,17 +36,14 @@ export const sumsOf = ({ valueHome: value, gainHome: gain }: Holding): Sums => (
   cost: value === null || gain === null ? null : Math.abs(value - gain),
 });
 
-type Known = { [K in keyof Sums]: number };
-
-// Without the ones that aren't known.
-export function knownSums(list: readonly Holding[]): Known {
-  const total: Known = { value: 0, gain: 0, cost: 0 };
-  for (const { value, gain, cost } of list.map(sumsOf)) {
-    total.value += value ?? 0;
-    total.gain += gain ?? 0;
-    total.cost += cost ?? 0;
-  }
-  return total;
+// Without the ones that aren't known. Null if none are.
+export function knownSums(list: readonly Holding[]): Sums {
+  const all = list.map(sumsOf);
+  const total = (key: keyof Sums) => {
+    const known = all.flatMap((sums) => sums[key] ?? []);
+    return known.length ? known.reduce((sum, cents) => sum + cents, 0) : null;
+  };
+  return { value: total("value"), gain: total("gain"), cost: total("cost") };
 }
 
 const isKnown = (of: (h: Holding) => number | null, list: readonly Holding[]) =>

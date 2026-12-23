@@ -50,7 +50,7 @@ export const isSameStock = (a: Stock, b: Stock) =>
 // Reads "TSX:XEQT" and "XEQT.TO". Without an exchange if the text doesn't say which.
 export function readStock(text: string): { symbol: string; exchange?: string } {
   const plain = text.trim().toUpperCase();
-  const [, exchange, symbol] = /^([A-Z][A-Z ]*):\s*(.+)$/.exec(plain) ?? [];
+  const [, exchange, symbol] = /^([^:]+):\s*(.+)$/.exec(plain) ?? [];
   if (exchange && symbol) return { symbol: symbol.replace(/\.TO$/, ""), exchange };
   if (/.\.TO$/.test(plain)) return { symbol: plain.slice(0, -3), exchange: "TSX" };
   return { symbol: plain };

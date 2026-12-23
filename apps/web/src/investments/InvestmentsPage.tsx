@@ -51,11 +51,13 @@ export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
           );
         const traded = (side: TradeRow["side"]) => (row: TradeRow) =>
           row.side === side ? Math.abs(cashChange(row) ?? 0) : 0;
-        return [
+        const totals: [label: string, value: string][] = [
           ...sharesLeft(shown),
           ["Bought", sum(traded("buy"))],
           ["Sold", sum(traded("sell"))],
         ];
+        if (shown.some(({ fee }) => fee)) totals.push(["Fees", sum(({ fee }) => fee)]);
+        return totals;
       }}
       rowMenu={() => []}
       itemOf={(row) => ({

@@ -33,6 +33,11 @@ export function NetWorthPage() {
         canEdit
       />
       {report && <LeftOut currencies={report.leftOut} what="Accounts" />}
+      {!report && (
+        <p className="card empty-inline" role="status">
+          Adding it up…
+        </p>
+      )}
       {report && all.length < 2 && (
         <div className="card empty">
           <div className="empty-icon">
@@ -91,7 +96,7 @@ function Figures({ from, to, home }: { from: Point | null; to: Point; home: Curr
           <>
             {wholeChange(of(to.totals) - of(from.totals), home)}
             <br />
-            since <span className="nowrap">{inSentence(from)}</span>
+            since <span className="nw-since">{inSentence(from)}</span>
           </>
         )
       }

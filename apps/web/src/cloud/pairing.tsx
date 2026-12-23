@@ -28,7 +28,10 @@ export function usePairing() {
   }
   const check = useMutation({
     mutationFn: (typed: string) => households.checkPairingCode({ code: typed }),
-    onSuccess: ({ computerName }) => setLabel((now) => now || computerName),
+    onSuccess({ computerName }) {
+      setErrors({});
+      setLabel((now) => now || computerName);
+    },
     onError: explain,
   });
 
@@ -53,6 +56,10 @@ export function usePairing() {
     },
     // Shows what's missing.
     isComplete(): boolean {
+      if (code.length === CODE_LENGTH && errors.code) {
+        if (!check.isPending) check.mutate(code);
+        return false;
+      }
       const found: Errors = {
         ...(code.length !== CODE_LENGTH && {
           code: "Enter the 6-character code MoneyMap Server shows.",

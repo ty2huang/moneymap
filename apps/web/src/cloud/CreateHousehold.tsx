@@ -1,6 +1,6 @@
 import type { GetMeResponse, User } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type SubmitEvent, useState } from "react";
+import { type SubmitEvent, useRef, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
 import { toast } from "../ui/toast";
 import { households, MAX_NAME } from "./api";
@@ -14,6 +14,7 @@ function useNewHousehold(onCreated: OnCreated) {
   const [currency, setCurrency] = useState("CAD");
   const [isNameMissing, setIsNameMissing] = useState(false);
   const pairing = usePairing();
+  const isClosed = useRef(false);
   const me = () => queries.getQueryData<GetMeResponse>(["me"]);
   const make = useMutation({
     onMutate: () => new Set(me()?.households.map(({ id }) => id)),
@@ -34,15 +35,17 @@ function useNewHousehold(onCreated: OnCreated) {
       onCreated(household.id);
       void queries.invalidateQueries({ queryKey: ["me"] });
     },
-    async onError(error, _, before) {
+    onError(error, _, before) {
       if (!pairing.explain(error))
         toast("The household couldn’t be created. Check your connection and try again.", "error");
-      // It may have been created before the error.
-      await queries.invalidateQueries({ queryKey: ["me"] });
-      const created = me()?.households.find(
-        (household) => !before?.has(household.id) && household.name === name.trim(),
-      );
-      if (created) onCreated(created.id);
+      // It may have been created before the error. Not returned, because the form would stay busy for as long as the cloud
+      // can't be reached.
+      void queries.invalidateQueries({ queryKey: ["me"] }).then(() => {
+        const created = me()?.households.find(
+          (household) => !before?.has(household.id) && household.name === name.trim(),
+        );
+        if (created && !isClosed.current) onCreated(created.id);
+      });
     },
   });
 
@@ -54,6 +57,10 @@ function useNewHousehold(onCreated: OnCreated) {
     setCurrency,
     isNameMissing,
     isBusy: make.isPending || make.isSuccess,
+    // From then on, nothing opens by itself.
+    close() {
+      isClosed.current = true;
+    },
     submit() {
       setIsNameMissing(!name.trim());
       if (pairing.isComplete() && name.trim()) make.mutate();
@@ -133,7 +140,10 @@ export function CreateHouseholdDialog({ user, onCreated, onClose, returnFocus }:
       submitLabel={made.isBusy ? "Creating…" : "Create household"}
       isBusy={made.isBusy}
       onSubmit={made.submit}
-      onClose={onClose}
+      onClose={() => {
+        made.close();
+        onClose();
+      }}
       returnFocus={returnFocus}
     >
       <div className="form-stack">

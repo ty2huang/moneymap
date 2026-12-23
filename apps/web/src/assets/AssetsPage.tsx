@@ -277,7 +277,7 @@ export function AssetsPage() {
             update(chosen, { loanId }, loanId ? `Linked a loan to ${chosen.name}` : "Saved")
           }
           onAddLoan={() => void navigate({ to: "/accounts" })}
-          onClose={close}
+          {...fromMenu}
         />
       )}
       {open?.what === "sold" && chosen && (
