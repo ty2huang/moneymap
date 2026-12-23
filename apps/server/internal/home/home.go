@@ -133,7 +133,7 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 	}
 	h.assignment.Store(assignment)
 	if h.household != nil {
-		h.household.SetMovingOut(assignment.GetMovingOut())
+		h.household.SetMovingOut(assignment.GetMovingOut().GetMoveId())
 		h.household.DropOutdated()
 	}
 	select {
@@ -201,7 +201,7 @@ func (s signIn) CheckMove(request *homev1.DownloadDatabaseRequest, binding []byt
 	if !s.home.isSaved.Load() {
 		return errors.New("apps could change the records again after a restart")
 	}
-	return cloud.CheckMove(request, binding, s.home.assignment.Load().GetTokenKeys(), s.home.options.ServerID, s.household)
+	return cloud.CheckMove(request, binding, s.home.assignment.Load(), s.home.options.ServerID)
 }
 
 func (h *Home) current() *Household {

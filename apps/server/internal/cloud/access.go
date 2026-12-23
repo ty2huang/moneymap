@@ -10,6 +10,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
@@ -43,18 +44,21 @@ func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) erro
 type moveClaims struct {
 	jwt.RegisteredClaims
 	HouseholdID string `json:"hid"`
+	MoveID      string `json:"mid"`
 	Use         string `json:"use"`
 }
 
-// CheckMove checks that the cloud lets another server copy the household's records, and that it's the one asking.
+// CheckMove checks that the cloud lets another server copy the household's records for the move that's on now, and that
+// it's the one asking.
 // binding is the connection's channel.Conn.Binding.
-func CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte, keys [][]byte, serverID, householdID string) error {
+func CheckMove(request *homev1.DownloadDatabaseRequest, binding []byte, assignment *cloudv1.Assignment, serverID string) error {
 	var claims moveClaims
-	if err := parse(request.GetToken(), &claims, keys, serverID); err != nil {
+	if err := parse(request.GetToken(), &claims, assignment.GetTokenKeys(), serverID); err != nil {
 		return err
 	}
-	if claims.Use != "move" || claims.HouseholdID != householdID {
-		return errors.New("token that isn't for moving this household")
+	moveID := assignment.GetMovingOut().GetMoveId()
+	if claims.Use != "move" || claims.HouseholdID != assignment.GetHousehold().GetId() || moveID == "" || claims.MoveID != moveID {
+		return errors.New("token that isn't for this move")
 	}
 	if !isMoveSigned(claims.Subject, binding, request.GetSignature()) {
 		return errors.New("a token for moving that was given to another server")

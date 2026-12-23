@@ -27,10 +27,19 @@ interface Access {
 const sign = async (env: Env, token: SignJWT) =>
   token.setProtectedHeader({ alg: "EdDSA" }).sign(await importJWK(readKeys(env)[0], "EdDSA"));
 
+interface Move {
+  id: string;
+  householdId: string;
+  // The servers' ids.
+  from: string;
+  to: string;
+}
+
 // Lets a new server copy a household's records from the old one.
-export async function signMoveToken(env: Env, householdId: string, from: string, to: string) {
+export async function signMoveToken(env: Env, move: Move) {
+  const { id, householdId, from, to } = move;
   const now = Math.floor(Date.now() / 1000);
-  const claims = new SignJWT({ hid: householdId, use: "move" })
+  const claims = new SignJWT({ hid: householdId, mid: id, use: "move" })
     .setSubject(to)
     .setAudience(from)
     .setIssuedAt(now)

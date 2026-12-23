@@ -70,13 +70,18 @@ message Assignment {
   repeated MemberChange member_changes = 4;
   // The household is moving to another computer. Before anything else, stop apps from changing its records, and answer
   // them with Refused.REASON_BUSY. Then let the new computer download the records. Serve apps again if this goes away.
-  bool moving_out = 5;
+  MovingOut moving_out = 5;
   // A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
   // send a MoveReport, and only use them once household is this one. Delete the copy if this goes away without that.
   AssignedHousehold moving_in = 6;
   // A UUID for the move that moving_in is about, or that brought household here. Empty if there was none. Only use
   // records that were copied for this move.
   string move_id = 7;
+}
+
+message MovingOut {
+  // A UUID. Refuse tokens for another move, which may have been cancelled.
+  string move_id = 1;
 }
 
 message MemberChange {
@@ -123,8 +128,8 @@ message MoveSource {
   string url = 1;
   // The old server's key, to encrypt to.
   bytes channel_key = 2;
-  // For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), aud (the
-  // old server's id), use ("move"), iat, exp.
+  // For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), mid
+  // (move_id), aud (the old server's id), use ("move"), iat, exp.
   string token = 3;
   // Assignment.move_id. Ignore an answer about another move.
   string move_id = 4;

@@ -56,10 +56,10 @@ func newIdentity(t *testing.T) cloud.Identity {
 	return identity
 }
 
-func moveToken(t *testing.T, key ed25519.PrivateKey, newServerID, use string) string {
+func moveToken(t *testing.T, key ed25519.PrivateKey, newServerID, moveID, use string) string {
 	t.Helper()
 	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-		"sub": newServerID, "hid": oneHousehold, "aud": "server", "use": use,
+		"sub": newServerID, "hid": oneHousehold, "mid": moveID, "aud": "server", "use": use,
 		"iat": time.Now().Unix(), "exp": time.Now().Add(time.Minute).Unix(),
 	}).SignedString(key)
 	if err != nil {
@@ -83,7 +83,7 @@ func startMove(t *testing.T, newDir string) *move {
 	addAccount(t, conn, "Moved")
 
 	leaving := assignment(public, oneHousehold)
-	leaving.MovingOut = true
+	leaving.MovingOut = &cloudv1.MovingOut{MoveId: oneMove}
 	disconnected := make(chan error)
 	go func() {
 		_, err := conn.Read(t.Context())
@@ -97,7 +97,7 @@ func startMove(t *testing.T, newDir string) *move {
 	m.cloud = moveCloud{
 		Identity: identity,
 		source: &cloudv1.MoveSource{
-			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, private, identity.ID(), "move"),
+			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, private, identity.ID(), oneMove, "move"),
 		},
 		reports: make(chan cloudv1.MoveProgress, 1),
 	}
@@ -252,7 +252,7 @@ func TestRecordsCantBeCopiedUntilTheMoveIsSaved(t *testing.T) {
 		t.Fatal(err)
 	}
 	leaving := assignment(m.public, oneHousehold)
-	leaving.MovingOut = true
+	leaving.MovingOut = &cloudv1.MovingOut{MoveId: oneMove}
 	ctx, cancel := context.WithTimeout(t.Context(), 100*time.Millisecond)
 	defer cancel()
 	if err := m.from.Assign(ctx, leaving); err == nil {
@@ -274,11 +274,16 @@ func TestOnlyTheNewServerCanCopyTheRecords(t *testing.T) {
 	t.Parallel()
 	for name, change := range map[string]func(*testing.T, *move){
 		"another token": func(t *testing.T, m *move) {
-			m.cloud.source.Token = moveToken(t, m.key, m.cloud.ID(), "something else")
+			m.cloud.source.Token = moveToken(t, m.key, m.cloud.ID(), oneMove, "something else")
 		},
 		"another computer has the token": func(t *testing.T, m *move) { m.cloud.Identity = newIdentity(t) },
 		"the token is for nobody's key": func(t *testing.T, m *move) {
-			m.cloud.source.Token = moveToken(t, m.key, "new server", "move")
+			m.cloud.source.Token = moveToken(t, m.key, "new server", oneMove, "move")
+		},
+		"another move started meanwhile": func(t *testing.T, m *move) {
+			next := assignment(m.public, oneHousehold)
+			next.MovingOut = &cloudv1.MovingOut{MoveId: anotherMove}
+			assign(t, m.from, next)
 		},
 		"a member's token": func(t *testing.T, m *move) {
 			m.cloud.source.Token = issue(t, m.key, oneHousehold, time.Now())
@@ -332,7 +337,7 @@ func TestABackupCantBeRestoredDuringAMove(t *testing.T) {
 	assign(t, m.from, assignment(m.public, oneHousehold))
 	err := m.from.Replace(t.Context(), "unused", func() error {
 		leaving := assignment(m.public, oneHousehold)
-		leaving.MovingOut = true
+		leaving.MovingOut = &cloudv1.MovingOut{MoveId: oneMove}
 		assign(t, m.from, leaving)
 		return nil
 	})

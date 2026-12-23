@@ -34,11 +34,10 @@ test("a household moves once the new computer has its records", async () => {
     server: { id: oldPc.id },
     move: { serverLabel: "Attic PC", state: MoveState.COPYING },
   });
-  expect(await oldPc.next("assignment")).toMatchObject({
-    household: { id: householdId },
-    movingOut: true,
-  });
+  const leaving = await oldPc.next("assignment");
+  expect(leaving.household?.id).toBe(householdId);
   const { movingIn, household: served, tokenKeys, moveId } = await newPc.next("assignment");
+  expect(leaving.movingOut?.moveId).toBe(moveId);
   expect(movingIn).toMatchObject({ id: householdId, currency: "CAD" });
   expect(served).toBeUndefined();
   expect((await exports.HomeServer.getByName(newPc.id).info()).isPaired).toBe(true);
@@ -50,7 +49,7 @@ test("a household moves once the new computer has its records", async () => {
   const x = tokenKeys[0]?.toBase64({ alphabet: "base64url", omitPadding: true }) ?? "";
   const key = await importJWK({ kty: "OKP", crv: "Ed25519", x }, "EdDSA");
   const { payload } = await jwtVerify(token, key, { audience: oldPc.id });
-  expect(payload).toMatchObject({ sub: newPc.id, hid: householdId, use: "move" });
+  expect(payload).toMatchObject({ sub: newPc.id, hid: householdId, mid: moveId, use: "move" });
   expect(payload.role).toBeUndefined();
 
   const report = (progress: MoveProgress) =>
@@ -65,7 +64,8 @@ test("a household moves once the new computer has its records", async () => {
   expect(finished).toMatchObject({ household: { id: householdId }, moveId });
   expect(finished.movingIn).toBeUndefined();
   const released = await oldPc.next("assignment");
-  expect(released).toMatchObject({ movingOut: false, moveId: "" });
+  expect(released.movingOut).toBeUndefined();
+  expect(released.moveId).toBe("");
   expect(released.household).toBeUndefined();
   expect(await household()).toMatchObject({ server: { id: newPc.id, label: "Attic PC" } });
   expect((await household())?.move).toBeUndefined();
@@ -83,10 +83,9 @@ test("a cancelled move leaves everything as it was", async () => {
   expect(await codeOf(jordan.households.moveServer(another))).toBe("FailedPrecondition");
   await jordan.households.cancelServerMove({ householdId });
   await oldPc.next("assignment");
-  expect(await oldPc.next("assignment")).toMatchObject({
-    household: { id: householdId },
-    movingOut: false,
-  });
+  const { household: kept, movingOut } = await oldPc.next("assignment");
+  expect(kept?.id).toBe(householdId);
+  expect(movingOut).toBeUndefined();
   const { moveId } = await newPc.next("assignment");
   expect((await newPc.next("assignment")).movingIn).toBeUndefined();
   const late = { case: "moveReport", value: { moveId, progress: MoveProgress.READY } } as const;
@@ -211,7 +210,7 @@ test("a move that can't start on the new computer leaves the old one as it was",
   starting.mockRestore();
   expect((await household())?.move).toBeUndefined();
   await oldPc.next("assignment");
-  expect((await oldPc.next("assignment")).movingOut).toBe(false);
+  expect((await oldPc.next("assignment")).movingOut).toBeUndefined();
 });
 
 test("a replacement isn't undone by the new computer still asking for the records", async () => {

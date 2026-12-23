@@ -30,7 +30,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiuQIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIAEIJCgdtZXNzYWdlIusBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSAASNAoLbW92ZV9zb3VyY2UYBCABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU291cmNlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiaQoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDBIQCghjYW5fbW92ZRgFIAEoCCKbAgoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZRISCgptb3Zpbmdfb3V0GAUgASgIEjcKCW1vdmluZ19pbhgGIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEg8KB21vdmVfaWQYByABKAkiTwoMTWVtYmVyQ2hhbmdlEg8KB3VzZXJfaWQYASABKAkSLgoKY2hhbmdlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiRAoRQXNzaWduZWRIb3VzZWhvbGQSCgoCaWQYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJIikKBlR1bm5lbBINCgV0b2tlbhgBIAEoCRIQCghob3N0bmFtZRgCIAEoCSIcCg1BZGRyZXNzUmVwb3J0EgsKA3VybBgBIAEoCSIUChJQYWlyaW5nQ29kZVJlcXVlc3QiSwoLUGFpcmluZ0NvZGUSDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFNb3ZlU291cmNlUmVxdWVzdCJOCgpNb3ZlU291cmNlEgsKA3VybBgBIAEoCRITCgtjaGFubmVsX2tleRgCIAEoDBINCgV0b2tlbhgDIAEoCRIPCgdtb3ZlX2lkGAQgASgJIlAKCk1vdmVSZXBvcnQSDwoHbW92ZV9pZBgBIAEoCRIxCghwcm9ncmVzcxgCIAEoDjIfLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVQcm9ncmVzcyrEAQoMTW92ZVByb2dyZXNzEh0KGU1PVkVfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIZChVNT1ZFX1BST0dSRVNTX0NPUFlJTkcQARIXChNNT1ZFX1BST0dSRVNTX1JFQURZEAISJAogTU9WRV9QUk9HUkVTU19TT1VSQ0VfVU5SRUFDSEFCTEUQAxIhCh1NT1ZFX1BST0dSRVNTX1JFQ09SRFNfVE9PX05FVxAEEhgKFE1PVkVfUFJPR1JFU1NfRkFJTEVEEAVCUVpPZ2l0aHViLmNvbS90eTJodWFuZy9tb25leW1hcC9wYWNrYWdlcy9jb250cmFjdC9nZW4vZ28vbW9uZXltYXAvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiuQIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIAEIJCgdtZXNzYWdlIusBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSAASNAoLbW92ZV9zb3VyY2UYBCABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU291cmNlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiaQoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDBIQCghjYW5fbW92ZRgFIAEoCCK5AgoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZRIwCgptb3Zpbmdfb3V0GAUgASgLMhwubW9uZXltYXAuY2xvdWQudjEuTW92aW5nT3V0EjcKCW1vdmluZ19pbhgGIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEg8KB21vdmVfaWQYByABKAkiHAoJTW92aW5nT3V0Eg8KB21vdmVfaWQYASABKAkiTwoMTWVtYmVyQ2hhbmdlEg8KB3VzZXJfaWQYASABKAkSLgoKY2hhbmdlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiRAoRQXNzaWduZWRIb3VzZWhvbGQSCgoCaWQYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJIikKBlR1bm5lbBINCgV0b2tlbhgBIAEoCRIQCghob3N0bmFtZRgCIAEoCSIcCg1BZGRyZXNzUmVwb3J0EgsKA3VybBgBIAEoCSIUChJQYWlyaW5nQ29kZVJlcXVlc3QiSwoLUGFpcmluZ0NvZGUSDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFNb3ZlU291cmNlUmVxdWVzdCJOCgpNb3ZlU291cmNlEgsKA3VybBgBIAEoCRITCgtjaGFubmVsX2tleRgCIAEoDBINCgV0b2tlbhgDIAEoCRIPCgdtb3ZlX2lkGAQgASgJIlAKCk1vdmVSZXBvcnQSDwoHbW92ZV9pZBgBIAEoCRIxCghwcm9ncmVzcxgCIAEoDjIfLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVQcm9ncmVzcyrEAQoMTW92ZVByb2dyZXNzEh0KGU1PVkVfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIZChVNT1ZFX1BST0dSRVNTX0NPUFlJTkcQARIXChNNT1ZFX1BST0dSRVNTX1JFQURZEAISJAogTU9WRV9QUk9HUkVTU19TT1VSQ0VfVU5SRUFDSEFCTEUQAxIhCh1NT1ZFX1BST0dSRVNTX1JFQ09SRFNfVE9PX05FVxAEEhgKFE1PVkVfUFJPR1JFU1NfRkFJTEVEEAVCUVpPZ2l0aHViLmNvbS90eTJodWFuZy9tb25leW1hcC9wYWNrYWdlcy9jb250cmFjdC9nZW4vZ28vbW9uZXltYXAvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -218,9 +218,9 @@ export type Assignment = Message<"moneymap.cloud.v1.Assignment"> & {
    * The household is moving to another computer. Before anything else, stop apps from changing its records, and answer
    * them with Refused.REASON_BUSY. Then let the new computer download the records. Serve apps again if this goes away.
    *
-   * @generated from field: bool moving_out = 5;
+   * @generated from field: moneymap.cloud.v1.MovingOut moving_out = 5;
    */
-  movingOut: boolean;
+  movingOut?: MovingOut | undefined;
 
   /**
    * A household that is moving to this server, which serves none until that's done. Copy its records and keep them apart,
@@ -247,6 +247,25 @@ export const AssignmentSchema: GenMessage<Assignment> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 4);
 
 /**
+ * @generated from message moneymap.cloud.v1.MovingOut
+ */
+export type MovingOut = Message<"moneymap.cloud.v1.MovingOut"> & {
+  /**
+   * A UUID. Refuse tokens for another move, which may have been cancelled.
+   *
+   * @generated from field: string move_id = 1;
+   */
+  moveId: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.MovingOut.
+ * Use `create(MovingOutSchema)` to create a new message.
+ */
+export const MovingOutSchema: GenMessage<MovingOut> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 5);
+
+/**
  * @generated from message moneymap.cloud.v1.MemberChange
  */
 export type MemberChange = Message<"moneymap.cloud.v1.MemberChange"> & {
@@ -268,7 +287,7 @@ export type MemberChange = Message<"moneymap.cloud.v1.MemberChange"> & {
  * Use `create(MemberChangeSchema)` to create a new message.
  */
 export const MemberChangeSchema: GenMessage<MemberChange> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 5);
+  messageDesc(file_moneymap_cloud_v1_home_server, 6);
 
 /**
  * @generated from message moneymap.cloud.v1.AssignedHousehold
@@ -299,7 +318,7 @@ export type AssignedHousehold = Message<"moneymap.cloud.v1.AssignedHousehold"> &
  * Use `create(AssignedHouseholdSchema)` to create a new message.
  */
 export const AssignedHouseholdSchema: GenMessage<AssignedHousehold> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 6);
+  messageDesc(file_moneymap_cloud_v1_home_server, 7);
 
 /**
  * @generated from message moneymap.cloud.v1.Tunnel
@@ -323,7 +342,7 @@ export type Tunnel = Message<"moneymap.cloud.v1.Tunnel"> & {
  * Use `create(TunnelSchema)` to create a new message.
  */
 export const TunnelSchema: GenMessage<Tunnel> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 7);
+  messageDesc(file_moneymap_cloud_v1_home_server, 8);
 
 /**
  * Where apps reach the server, such as "https://example.trycloudflare.com". Empty when they can't.
@@ -342,7 +361,7 @@ export type AddressReport = Message<"moneymap.cloud.v1.AddressReport"> & {
  * Use `create(AddressReportSchema)` to create a new message.
  */
 export const AddressReportSchema: GenMessage<AddressReport> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 8);
+  messageDesc(file_moneymap_cloud_v1_home_server, 9);
 
 /**
  * A code to show, which can be used for at least 5 more minutes. While a code is on the screen, ask again every few
@@ -359,7 +378,7 @@ export type PairingCodeRequest = Message<"moneymap.cloud.v1.PairingCodeRequest">
  * Use `create(PairingCodeRequestSchema)` to create a new message.
  */
 export const PairingCodeRequestSchema: GenMessage<PairingCodeRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 9);
+  messageDesc(file_moneymap_cloud_v1_home_server, 10);
 
 /**
  * @generated from message moneymap.cloud.v1.PairingCode
@@ -383,7 +402,7 @@ export type PairingCode = Message<"moneymap.cloud.v1.PairingCode"> & {
  * Use `create(PairingCodeSchema)` to create a new message.
  */
 export const PairingCodeSchema: GenMessage<PairingCode> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 10);
+  messageDesc(file_moneymap_cloud_v1_home_server, 11);
 
 /**
  * Where to copy the records of Assignment.moving_in from. Ask again for each try, because the answer changes.
@@ -398,7 +417,7 @@ export type MoveSourceRequest = Message<"moneymap.cloud.v1.MoveSourceRequest"> &
  * Use `create(MoveSourceRequestSchema)` to create a new message.
  */
 export const MoveSourceRequestSchema: GenMessage<MoveSourceRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 11);
+  messageDesc(file_moneymap_cloud_v1_home_server, 12);
 
 /**
  * @generated from message moneymap.cloud.v1.MoveSource
@@ -419,8 +438,8 @@ export type MoveSource = Message<"moneymap.cloud.v1.MoveSource"> & {
   channelKey: Uint8Array;
 
   /**
-   * For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), aud (the
-   * old server's id), use ("move"), iat, exp.
+   * For DownloadDatabaseRequest. A JWT signed like access tokens: sub (the new server's id), hid (household), mid
+   * (move_id), aud (the old server's id), use ("move"), iat, exp.
    *
    * @generated from field: string token = 3;
    */
@@ -439,7 +458,7 @@ export type MoveSource = Message<"moneymap.cloud.v1.MoveSource"> & {
  * Use `create(MoveSourceSchema)` to create a new message.
  */
 export const MoveSourceSchema: GenMessage<MoveSource> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 12);
+  messageDesc(file_moneymap_cloud_v1_home_server, 13);
 
 /**
  * How copying Assignment.moving_in goes. Once the records are ready, send it again every few seconds until the
@@ -466,7 +485,7 @@ export type MoveReport = Message<"moneymap.cloud.v1.MoveReport"> & {
  * Use `create(MoveReportSchema)` to create a new message.
  */
 export const MoveReportSchema: GenMessage<MoveReport> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 13);
+  messageDesc(file_moneymap_cloud_v1_home_server, 14);
 
 /**
  * @generated from enum moneymap.cloud.v1.MoveProgress

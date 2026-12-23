@@ -196,6 +196,7 @@ export class HomeServer extends DurableObject<Env> {
   #sendAssignment() {
     const household = this.#get("household");
     const movingIn = this.#get("movingIn");
+    const movingOut = this.#get("movingOut");
     const tunnel = this.#get("tunnel");
     const settings = tunnelSettings(this.env);
     this.#broadcast({
@@ -207,7 +208,7 @@ export class HomeServer extends DurableObject<Env> {
           userId,
           changedAt: timestampFromMs(changedAt),
         })),
-        movingOut: !!this.#get("movingOut"),
+        ...(movingOut && { movingOut: { moveId: movingOut.id } }),
         ...(movingIn && { movingIn: movingIn.household }),
         moveId: movingIn?.id ?? this.#get("moveId") ?? "",
         ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
@@ -484,7 +485,7 @@ export class HomeServer extends DurableObject<Env> {
       value: {
         url: source.address,
         channelKey: source.channelKey,
-        token: await signMoveToken(this.env, household.id, from, serverId),
+        token: await signMoveToken(this.env, { id, householdId: household.id, from, to: serverId }),
         moveId: id,
       },
     });
