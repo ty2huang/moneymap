@@ -42,8 +42,9 @@ type Status struct {
 
 type Options struct {
 	Version string
-	// Package is the file of a release to install.
-	Package string
+	// Package is the file of a release to install. It's asked for each update, because the setup program for Windows starts
+	// the server before it has installed everything that this depends on.
+	Package func() (string, error)
 	Source  release.Source
 	// Dir is the server's data folder, and Inbox a folder in it that's only used for updates.
 	Dir, Inbox string
@@ -332,8 +333,12 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 	if err != nil {
 		return "", fmt.Errorf("finding this version, to go back to if the new one doesn't work: %w", err)
 	}
+	file, err := u.options.Package()
+	if err != nil {
+		return "", err
+	}
 	for folder, r := range map[string]release.Release{updater.NewFolder: u.latest, updater.OldFolder: current} {
-		if err := r.Download(ctx, u.options.Package, filepath.Join(u.options.Inbox, folder)); err != nil {
+		if err := r.Download(ctx, file, filepath.Join(u.options.Inbox, folder)); err != nil {
 			return "", err
 		}
 	}

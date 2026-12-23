@@ -34,7 +34,7 @@ func newFake(t *testing.T) *fake {
 	dir := t.TempDir()
 	f := &fake{releases: releasetest.New(t), started: make(chan struct{}, 10)}
 	f.options = Options{
-		Version: "1.0.0", Package: testPackage, Source: f.releases.Source, Dir: dir, Inbox: filepath.Join(dir, "update"),
+		Version: "1.0.0", Package: func() (string, error) { return testPackage, nil }, Source: f.releases.Source, Dir: dir, Inbox: filepath.Join(dir, "update"),
 		BackUp:   func(context.Context) error { return f.noBackup },
 		IsInUse:  func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.inUse },
 		IsMoving: func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.moving },

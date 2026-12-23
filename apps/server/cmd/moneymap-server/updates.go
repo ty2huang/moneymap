@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"log/slog"
 	"path/filepath"
 	"time"
@@ -19,8 +20,7 @@ import (
 // newUpdates returns nil unless this is the installed server, in its usual setup. Updating replaces it with a release,
 // which uses the usual cloud, address and data folder.
 func newUpdates(c config, served *home.Home, backups *backup.Backups, onChange func(update.Status)) (*update.Updates, error) {
-	file, isInstalled := background.UpdatePackage()
-	if !isInstalled || !release.IsVersion(httpapi.Version) || c.cloud != defaultCloud || c.addr != defaultAddr || c.noTunnel {
+	if _, isInstalled := background.UpdatePackage(); !isInstalled || !release.IsVersion(httpapi.Version) || c.cloud != defaultCloud || c.addr != defaultAddr || c.noTunnel {
 		return nil, nil
 	}
 	data, err := background.DataFolder()
@@ -39,11 +39,19 @@ func newUpdates(c config, served *home.Home, backups *backup.Backups, onChange f
 		return nil, err
 	}
 	return update.New(update.Options{
-		Version: httpapi.Version, Package: file, Source: source, Dir: data, Inbox: background.UpdateInbox(data),
+		Version: httpapi.Version, Package: updatePackage, Source: source, Dir: data, Inbox: background.UpdateInbox(data),
 		BackUp: backups.BackUpHere, IsInUse: served.IsInUse, IsMoving: served.IsMoving,
 		Start: background.StartUpdater, LastUpdate: func() (updater.State, error) { return updater.ReadState(folder) },
 		OnChange: onChange,
 	}), nil
+}
+
+func updatePackage() (string, error) {
+	file, isInstalled := background.UpdatePackage()
+	if !isInstalled {
+		return "", errors.New("the server isn't installed anymore")
+	}
+	return file, nil
 }
 
 func updateReport(s update.Status) *cloudv1.UpdateReport {
