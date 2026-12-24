@@ -1,15 +1,19 @@
 package main
 
 import (
+	"os"
 	"path/filepath"
 	"testing"
 )
 
 func TestDialogsStartInTheBackupFolderIfItOpens(t *testing.T) {
 	home, backups := t.TempDir(), t.TempDir()
-	missing := filepath.Join(backups, "missing")
+	missing, file := filepath.Join(backups, "missing"), filepath.Join(backups, "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	for _, test := range []struct{ backups, home, want string }{
-		{backups, home, backups}, {missing, home, home}, {missing, missing, ""}, {missing, "", ""},
+		{backups, home, backups}, {missing, home, home}, {file, home, home}, {missing, missing, ""}, {missing, "", ""},
 	} {
 		t.Setenv("HOME", test.home)
 		t.Setenv("USERPROFILE", test.home)

@@ -146,6 +146,16 @@ func useFolder(ctx context.Context, folder string) error {
 	return folderError(fileswap.Write(ctx, filepath.Join(folder, noteName), []byte(strings.ReplaceAll(note, "\n", "\r\n"))))
 }
 
+// isSameFolder also recognises another spelling, such as other capitals on Windows.
+func isSameFolder(a, b string) bool {
+	if a == b {
+		return true
+	}
+	infoA, errA := os.Stat(a)
+	infoB, errB := os.Stat(b)
+	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+}
+
 // recogniseFolder stops backups from filling the computer's own drive when the drive they belong on isn't connected but
 // its empty folder is still there.
 func recogniseFolder(folder string) error {

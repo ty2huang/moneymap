@@ -94,7 +94,7 @@ function Summary({ status }: { status: GetStatusResponse }) {
 }
 
 function FailedBackup({ status }: { status: BackupStatus }) {
-  const { problem, isWorking, backUp, chooseFolder } = useBackupActions(status);
+  const { problem, isWorking, isChoosing, backUp, chooseFolder } = useBackupActions(status);
   return (
     <div className="summary">
       <Hero mood="bad" title="The last backup failed" isAlert>
@@ -107,7 +107,7 @@ function FailedBackup({ status }: { status: BackupStatus }) {
         <button
           type="button"
           className="btn btn-secondary"
-          disabled={isWorking}
+          disabled={isWorking || isChoosing}
           onClick={chooseFolder}
         >
           Choose folder…

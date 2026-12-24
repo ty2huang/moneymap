@@ -337,11 +337,38 @@ func TestChoosingTheStandardFolderChangesNothing(t *testing.T) {
 	f := setUp(t)
 	f.backUpAndList()
 	before := f.status()
-	if err := f.SetFolder(t.Context(), before.Folder); err != nil {
+	choose := func(folder string) {
+		t.Helper()
+		if err := f.SetFolder(t.Context(), folder); err != nil {
+			t.Fatal(err)
+		}
+		if after := f.status(); !after.IsStandardFolder || after.LatestAt.IsZero() || !after.LatestAt.Equal(before.LatestAt) {
+			t.Errorf("%s: got %+v", folder, after)
+		}
+	}
+	choose(before.Folder)
+	// As version 0.3.0 saves it.
+	if err := f.change(t.Context(), func(s *settings) { s.Folder = before.Folder }); err != nil {
 		t.Fatal(err)
 	}
-	if after := f.status(); !after.IsStandardFolder || after.LatestAt.IsZero() || !after.LatestAt.Equal(before.LatestAt) {
-		t.Errorf("got %+v", after)
+	choose(before.Folder)
+	if runtime.GOOS == "windows" {
+		choose(strings.ToUpper(before.Folder))
+	}
+}
+
+func TestTheStandardFolderHasToWorkToBeChosen(t *testing.T) {
+	f := setUp(t)
+	standard, chosen := f.status().Folder, t.TempDir()
+	if err := f.SetFolder(t.Context(), chosen); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(standard); err != nil {
+		t.Fatal(err)
+	}
+	wantProblem(t, f.SetFolder(t.Context(), standard), FolderMissing)
+	if got := f.status().Folder; got != chosen {
+		t.Errorf("backups go to %s", got)
 	}
 }
 

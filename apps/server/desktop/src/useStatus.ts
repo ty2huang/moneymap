@@ -65,6 +65,14 @@ export function useBackupChange<Input>(
 export function useBackupActions(status: BackupStatus) {
   const setFolder = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
   const backUp = useBackupChange(() => server.backUpNow({}));
+  const choose = useMutation({
+    mutationFn: () => pickFolder(status.folder),
+    onSuccess: (folder) => {
+      if (!folder) return;
+      backUp.reset();
+      setFolder.mutate(folder);
+    },
+  });
   const failed = setFolder.error ?? backUp.error;
   return {
     problem: failed ? errorText(failed) : status.problem && problemText(status.problem.kind),
@@ -73,12 +81,8 @@ export function useBackupActions(status: BackupStatus) {
       setFolder.reset();
       backUp.mutate(undefined);
     },
-    chooseFolder: async () => {
-      const folder = await pickFolder(status.folder);
-      if (!folder) return;
-      backUp.reset();
-      setFolder.mutate(folder);
-    },
+    isChoosing: choose.isPending,
+    chooseFolder: () => choose.mutate(),
     resetFolder: () => {
       backUp.reset();
       setFolder.mutate("");

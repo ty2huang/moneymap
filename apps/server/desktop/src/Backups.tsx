@@ -10,7 +10,8 @@ import { useBackupActions, useBackupChange } from "./useStatus";
 
 export function Backups({ status, onBack }: { status: BackupStatus; onBack: () => void }) {
   const [isRestoring, setIsRestoring] = useState(false);
-  const { problem, isWorking, backUp, chooseFolder, resetFolder } = useBackupActions(status);
+  const { problem, isWorking, isChoosing, backUp, chooseFolder, resetFolder } =
+    useBackupActions(status);
   const { lastBackupAt, nextBackupAt, timeZone } = status;
   return (
     <Screen title="Backups" onBack={onBack}>
@@ -46,7 +47,7 @@ export function Backups({ status, onBack }: { status: BackupStatus; onBack: () =
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={isWorking}
+            disabled={isWorking || isChoosing}
             onClick={chooseFolder}
           >
             Choose…

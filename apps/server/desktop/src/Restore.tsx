@@ -16,6 +16,10 @@ interface Props {
 export function Restore({ folder, timeZone, onClose }: Props) {
   const [path, setPath] = useState("");
   const [recoveryKey, setRecoveryKey] = useState("");
+  const pick = useMutation({
+    mutationFn: () => pickBackup(folder),
+    onSuccess: (file) => file && choose(file),
+  });
   const inspect = useMutation({
     mutationFn: (backup: { path: string; recoveryKey: string }) => server.inspectBackup(backup),
   });
@@ -96,11 +100,8 @@ export function Restore({ folder, timeZone, onClose }: Props) {
       <button
         type="button"
         className="btn btn-secondary btn-sm"
-        disabled={inspect.isPending}
-        onClick={async () => {
-          const file = await pickBackup(folder);
-          if (file) choose(file);
-        }}
+        disabled={inspect.isPending || pick.isPending}
+        onClick={() => pick.mutate()}
       >
         Choose a file…
       </button>

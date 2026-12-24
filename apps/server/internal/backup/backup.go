@@ -200,15 +200,18 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) error {
 			return &Error{FolderMissing, fmt.Errorf("%q isn't a full path", folder)}
 		}
 		folder = filepath.Clean(folder)
-		if folder == b.standardFolder() {
-			folder = ""
-		} else if err := useFolder(ctx, folder); err != nil {
+		if err := useFolder(ctx, folder); err != nil {
 			return err
+		}
+		if isSameFolder(folder, b.standardFolder()) {
+			folder = ""
 		}
 	}
 	err := b.change(ctx, func(s *settings) {
-		if s.Folder != folder {
-			s.Folder, s.Latest = folder, nil
+		before := b.folder(*s)
+		s.Folder = folder
+		if !isSameFolder(b.folder(*s), before) {
+			s.Latest = nil
 		}
 	})
 	if err != nil {

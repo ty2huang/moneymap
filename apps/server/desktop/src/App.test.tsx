@@ -232,6 +232,17 @@ test("changes the folder, and says why one doesn’t work", async () => {
   expect(screen.queryByText(/same drive/)).toBeNull();
 });
 
+test("opens one dialog at a time", async () => {
+  let answer = (_: string) => {};
+  vi.mocked(pickFolder).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await open("Backups");
+  const choose = await screen.findByRole<HTMLButtonElement>("button", { name: "Choose…" });
+  fireEvent.click(choose);
+  await waitFor(() => expect(choose.disabled).toBe(true));
+  answer("");
+  await waitFor(() => expect(choose.disabled).toBe(false));
+});
+
 test("doesn’t change the folder when the person cancels", async () => {
   vi.mocked(pickFolder).mockResolvedValue("");
   await open("Backups");
