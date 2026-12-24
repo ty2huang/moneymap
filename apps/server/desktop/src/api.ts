@@ -1,11 +1,20 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { ControlService, Problem_Kind, ProblemSchema } from "@moneymap/contract/control";
+import type { InstalledState } from "./desktop";
 import { appName } from "./edition";
 
 export const server = createClient(ControlService, createConnectTransport({ baseUrl: "/" }));
 
 export const isNotRunning = (error: unknown) => ConnectError.from(error).code === Code.Unavailable;
+export class NotRunning extends Error {
+  readonly installed: InstalledState;
+  constructor(installed: InstalledState) {
+    super(`${appName} isn’t running`);
+    this.installed = installed;
+  }
+}
+
 export const isNotAllowed = (error: unknown) =>
   ConnectError.from(error).code === Code.PermissionDenied;
 
@@ -17,6 +26,7 @@ const PROBLEMS: Record<Problem_Kind, string> = {
   [Problem_Kind.NOT_PAIRED]: "Pair this computer first.",
   [Problem_Kind.MOVING_OUT]:
     "Your household is moving to another computer. Restore the backup there once that’s done.",
+  [Problem_Kind.BUSY]: "A backup, a restore or an update is running. Try again once it’s done.",
   [Problem_Kind.FOLDER_MISSING]:
     "The backup folder isn’t there. If it’s on a USB or network drive, connect that.",
   [Problem_Kind.FOLDER_NOT_ALLOWED]: `${appName} isn’t allowed to write to that folder.`,

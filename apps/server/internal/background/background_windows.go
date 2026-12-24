@@ -59,7 +59,7 @@ func (p *program) Start(service.Service) error {
 	p.stop, p.stopped = cancel, make(chan struct{})
 	go func() {
 		defer close(p.stopped)
-		err := p.run(ctx)
+		err := p.run(ctx, stopThisService)
 		if err != nil {
 			slog.Error("server stopped", "error", err)
 		}
@@ -142,7 +142,10 @@ func Install(address string) error {
 		}
 		return err
 	}
-	if err := s.Start(); err != nil {
+	if err := letPeopleStart(edition.Current.Service); err != nil {
+		return err
+	}
+	if err := Start(); err != nil {
 		return err
 	}
 	if err := waitUntilUp(address); err != nil {

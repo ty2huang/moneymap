@@ -15,11 +15,24 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { App } from "./App";
 import { server } from "./api";
-import { install, pickBackup, pickFolder, saveRecoveryKey } from "./desktop";
+import {
+  install,
+  installedState,
+  isTrayHidden,
+  pickBackup,
+  pickFolder,
+  saveRecoveryKey,
+  showTray,
+  start,
+} from "./desktop";
 import { moment } from "./moment";
 
 vi.mock("./desktop", () => ({
   install: vi.fn(),
+  start: vi.fn(),
+  installedState: vi.fn(async () => "down"),
+  isTrayHidden: vi.fn(async () => false),
+  showTray: vi.fn(),
   openInBrowser: vi.fn(),
   copy: vi.fn(),
   pickFolder: vi.fn(),
@@ -146,6 +159,56 @@ test("offers to set the server up when it isn’t running", async () => {
   renderApp();
   await click("Set up MoneyMap Server");
   expect((await screen.findByRole("alert")).textContent).toContain("lingering is off");
+});
+
+test("starts a server that was stopped", async () => {
+  stub.getStatus?.mockImplementation(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    throw new ConnectError("not running", Code.Unavailable);
+  });
+  vi.mocked(installedState).mockResolvedValue("stopped");
+  vi.mocked(start).mockRejectedValueOnce(new Error("no access"));
+  vi.mocked(start).mockImplementationOnce(async () => {
+    stub.getStatus?.mockImplementation(async () => paired());
+  });
+  renderApp();
+  expect(await screen.findByText("MoneyMap Server is stopped")).toBeDefined();
+  await click("Start server");
+  expect((await screen.findByRole("alert")).textContent).toContain("no access");
+  const asked = stub.getStatus?.mock.calls.length ?? 0;
+  await waitFor(() => expect(stub.getStatus?.mock.calls.length).toBeGreaterThan(asked + 1), {
+    timeout: 10_000,
+  });
+  expect(screen.getByRole("alert").textContent).toContain("no access");
+  await click("Start server");
+  expect(await screen.findByText("Your records are online")).toBeDefined();
+}, 15_000);
+
+test("says that it’s updating, even if it was opened during the update", async () => {
+  stub.getStatus?.mockRejectedValue(new ConnectError("not running", Code.Unavailable));
+  vi.mocked(installedState).mockResolvedValue("updating");
+  renderApp();
+  expect(await screen.findByText("Back in about a minute")).toBeDefined();
+});
+
+test.each([
+  ["online", async () => paired()],
+  ["not paired", async () => ({ ...paired(), paired: false })],
+  [
+    "stopped",
+    async () => {
+      throw new ConnectError("not running", Code.Unavailable);
+    },
+  ],
+])("brings back the tray icon while the server is %s", async (_, answer) => {
+  stub.getStatus?.mockImplementation(answer);
+  vi.mocked(installedState).mockResolvedValue("stopped");
+  vi.mocked(isTrayHidden).mockResolvedValue(true);
+  vi.mocked(showTray).mockImplementation(async () => {
+    vi.mocked(isTrayHidden).mockResolvedValue(false);
+  });
+  await open("Show the tray icon");
+  await waitFor(() => expect(screen.queryByText("Show the tray icon")).toBeNull());
 });
 
 test("tells people who aren’t administrators that they can’t change it", async () => {

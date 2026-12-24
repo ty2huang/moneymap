@@ -22,6 +22,12 @@ func (noRecords) Household() (store.Household, bool) { return store.Household{},
 
 func startUnpaired(t *testing.T) (dataDir string, c control.Client) {
 	t.Helper()
+	dataDir, _, c = startStoppable(t, func() error { return errors.New("this test's server can't stop") })
+	return dataDir, c
+}
+
+func startStoppable(t *testing.T, stop func() error) (dataDir string, backups *backup.Backups, c control.Client) {
+	t.Helper()
 	dataDir = t.TempDir()
 	backups, err := backup.New(t.Context(), dataDir)
 	if err != nil {
@@ -37,10 +43,12 @@ func startUnpaired(t *testing.T) (dataDir string, c control.Client) {
 		IsPaired:     func() bool { return false },
 		IsMovingIn:   func() bool { return false },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
+		IsConnected:  func() bool { return true },
+		Stop:         stop,
 	}))}
 	go func() { _ = server.Serve(listener) }()
 	t.Cleanup(func() { _ = server.Close() })
-	return dataDir, newClient(t, dataDir)
+	return dataDir, backups, newClient(t, dataDir)
 }
 
 func newClient(t *testing.T, dataDir string) control.Client {
@@ -60,6 +68,69 @@ func TestThePairingCodeIsShown(t *testing.T) {
 	}
 	if status.GetPairingCode() != "ABC234" || status.GetPaired() || status.GetBackup().GetNextBackupAt() != nil {
 		t.Errorf("got %v", status)
+	}
+}
+
+func TestNoPairingCodeForProgramsThatShowNone(t *testing.T) {
+	_, c := startUnpaired(t)
+	status, err := c.GetStatus(t.Context(), &controlv1.GetStatusRequest{WithoutPairingCode: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if status.GetPairingCode() != "" || !status.GetConnected() {
+		t.Errorf("got %v", status)
+	}
+}
+
+// slowRecords make a backup wait until the test lets it go on.
+type slowRecords struct {
+	noRecords
+	asked, goOn chan struct{}
+}
+
+func (r slowRecords) Household() (store.Household, bool) {
+	select {
+	case r.asked <- struct{}{}:
+		<-r.goOn
+	default:
+	}
+	return store.Household{}, false
+}
+
+func TestStoppingWaitsForBackups(t *testing.T) {
+	stopped := make(chan struct{}, 1)
+	_, backups, c := startStoppable(t, func() error {
+		stopped <- struct{}{}
+		return nil
+	})
+	records := slowRecords{asked: make(chan struct{}), goOn: make(chan struct{})}
+	backups.Use(records)
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		_ = backups.BackUp(t.Context())
+	}()
+	<-records.asked
+	if _, err := c.Stop(t.Context(), &controlv1.StopRequest{}); control.ProblemOf(err) != controlv1.Problem_KIND_BUSY || len(stopped) > 0 {
+		t.Errorf("during a backup: got %v", err)
+	}
+	close(records.goOn)
+	<-done
+	if _, err := c.Stop(t.Context(), &controlv1.StopRequest{}); err != nil || len(stopped) != 1 {
+		t.Errorf("got %v", err)
+	}
+	if backups.Hold() {
+		t.Error("a backup could start while the server stops")
+	}
+}
+
+func TestBackupsGoOnIfTheServerCannotStop(t *testing.T) {
+	_, backups, c := startStoppable(t, func() error { return errors.New("no access") })
+	if _, err := c.Stop(t.Context(), &controlv1.StopRequest{}); connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("got %v", err)
+	}
+	if !backups.Hold() {
+		t.Error("no backup can start anymore")
 	}
 }
 

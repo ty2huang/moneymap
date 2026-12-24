@@ -12,9 +12,11 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 
 	"connectrpc.com/connect"
 	"github.com/wailsapp/wails/v3/pkg/application"
+	"github.com/wailsapp/wails/v3/pkg/events"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
@@ -45,15 +47,30 @@ func main() {
 }
 
 func run() error {
-	if err := checkPlatform(); err != nil {
-		return err
-	}
+	isInBackground := flag.Bool("tray", false, "only show the icon in the Windows taskbar, without opening the window")
+	afterProcess := flag.Uint("after", 0, "ID of a process of this app to wait for, so that this one can take its place")
 	installed, err := background.DataFolder()
 	if err != nil {
 		return err
 	}
 	dataDir := flag.String("data", installed, "data folder of the server to control")
 	flag.Parse()
+	if *afterProcess != 0 {
+		waitForEnd(uint32(*afterProcess))
+	}
+	if *isInBackground && isTrayHidden() {
+		return nil
+	}
+	if err := checkPlatform(); err != nil {
+		if *isInBackground {
+			// Windows started it, so nobody asked for the window that can't be shown.
+			return nil
+		}
+		return err
+	}
+	if !*isInBackground {
+		letOthersTakeFocus()
+	}
 	client, err := control.NewClient(*dataDir)
 	if err != nil {
 		return err
@@ -62,47 +79,55 @@ func run() error {
 	if err != nil {
 		return err
 	}
-
 	cache, err := os.UserCacheDir()
 	if err != nil {
 		return err
 	}
-	windowsOptions := application.WindowsOptions{WebviewUserDataPath: filepath.Join(cache, name)}
+	windowsOptions := application.WindowsOptions{
+		WebviewUserDataPath: filepath.Join(cache, name),
+		// The icon in the taskbar stays. See desktopWindow.
+		DisableQuitOnLastWindowClosed: true,
+	}
 	if debuggingPort != "" {
 		windowsOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + debuggingPort}
 	}
 
-	icon, address := realIcon, "/"
-	if edition.Current.IsStaging {
-		// src/edition.ts reads the address.
-		icon, address = stagingIcon, "/?staging"
-	}
-
-	var window *application.WebviewWindow
+	desktop := &Desktop{server: client, isInstalledServer: *dataDir == installed}
+	window := &desktopWindow{}
+	started := make(chan struct{})
 	app := application.New(application.Options{
 		Name:     name,
-		Icon:     icon,
+		Icon:     icon(),
 		LogLevel: slog.LevelWarn,
 		Assets:   application.AssetOptions{Handler: handler(client, page), DisableLogging: true},
-		Services: []application.Service{application.NewService(&Desktop{server: client})},
+		Services: []application.Service{application.NewService(desktop)},
 		Windows:  windowsOptions,
 		Linux:    application.LinuxOptions{ApplicationID: edition.Current.AppID},
 		SingleInstance: &application.SingleInstanceOptions{
 			UniqueID: edition.Current.AppID,
-			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
-				window.Restore()
-				window.Focus()
+			OnSecondInstanceLaunch: func(second application.SecondInstanceData) {
+				<-started
+				if !slices.Contains(second.Args, "-tray") {
+					window.open()
+				}
 			},
 		},
 	})
-	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: name, Width: 416, Height: 610, MinWidth: 360, MinHeight: 480,
-		URL:              address,
-		BackgroundColour: application.NewRGB(255, 255, 255),
-		Linux:            application.LinuxWindow{Icon: icon},
-		Windows:          lightWindow(),
-	})
+	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { close(started) })
+	window.app = app
+	desktop.tray = newTray(app, desktop, window)
+	window.onClosed = desktop.tray.onWindowClosed
+	if !*isInBackground {
+		window.open()
+	}
 	return app.Run()
+}
+
+func icon() []byte {
+	if edition.Current.IsStaging {
+		return stagingIcon
+	}
+	return realIcon
 }
 
 // lightWindow gives the window a white title bar, like its page, which has no dark version.

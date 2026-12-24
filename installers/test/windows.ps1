@@ -90,12 +90,26 @@ try {
   Get-Content $said, "$said.out" | Write-Host
   if ($try.ExitCode -eq 0) { Fail 'a visitor got the recovery key' }
   if (-not (Select-String -Quiet 'only administrators' $said)) { Fail 'the visitor was not told why' }
+  # Everyone may do this one.
+  $try = Start-Process $program -ArgumentList 'start' -Credential $visitor -WorkingDirectory $env:SystemRoot -RedirectStandardError $said -RedirectStandardOutput "$said.out" -LoadUserProfile -PassThru -Wait
+  Get-Content $said, "$said.out" | Write-Host
+  if ($try.ExitCode -ne 0) { Fail "a visitor couldn't start the server" }
 }
 finally { Remove-LocalUser mm-visitor }
 
 Step 'Restart after a crash'
 Stop-Process -Id $service.ProcessId -Force
 for ($try = 0; $try -lt 30 -and -not (Get-RunningVersion); $try++) { Start-Sleep 1 }
+Assert-Version $OldVersion
+
+Step 'Stop and start'
+Write-Host (Invoke-NotElevated "`"$program`" stop")
+# Longer than Windows waits before it restarts a server that crashed.
+Start-Sleep 8
+if ((Get-Service MoneyMap).Status -ne 'Stopped' -or (Get-RunningVersion)) { Fail "it didn't stay stopped" }
+$said = Invoke-NotElevated "`"$program`" status"
+if ($said -notmatch 'moneymap-server start') { Fail "it didn't say how to start it: $said" }
+Write-Host (Invoke-NotElevated "`"$program`" start")
 Assert-Version $OldVersion
 
 Step 'Refuse a damaged download'

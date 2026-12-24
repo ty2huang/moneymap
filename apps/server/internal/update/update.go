@@ -79,6 +79,7 @@ type Updates struct {
 
 	mu     sync.Mutex
 	status Status
+	isHeld bool
 	// Held from reading the status until it's reported, so that an older one can't be reported last.
 	reporting sync.Mutex
 
@@ -157,6 +158,37 @@ func (u *Updates) Status() Status {
 	u.mu.Lock()
 	defer u.mu.Unlock()
 	return u.status
+}
+
+// isUpdating is whether an update is being prepared or installed, or was installed and may still be undone.
+func (s Status) isUpdating() bool { return s.State != Idle && s.State != Failed }
+
+// Hold keeps updates from starting until Release. It does nothing and returns false during an update.
+func (u *Updates) Hold() bool {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	if u.status.isUpdating() {
+		return false
+	}
+	u.isHeld = true
+	return true
+}
+
+func (u *Updates) Release() {
+	u.mu.Lock()
+	defer u.mu.Unlock()
+	u.isHeld = false
+}
+
+// begin returns false if no update may start now.
+func (u *Updates) begin() bool {
+	canStart := false
+	u.change(func(s *Status) {
+		if canStart = !u.isHeld; canStart {
+			s.State, s.Problem = BackingUp, ""
+		}
+	})
+	return canStart
 }
 
 func (u *Updates) change(do func(*Status)) {
@@ -238,7 +270,7 @@ func (u *Updates) waitForUpdater(ctx context.Context, isDone func() bool) error 
 
 // Now looks for a newer release and installs it. It returns once it has looked, and Status says how the rest goes.
 func (u *Updates) Now(ctx context.Context) error {
-	if state := u.Status().State; state != Idle && state != Failed {
+	if u.Status().isUpdating() {
 		return nil
 	}
 	looked := make(chan error, 1)
@@ -283,13 +315,11 @@ func (u *Updates) Run(ctx context.Context) error {
 			if err == nil && u.options.IsMoving() {
 				err = errMoving
 			}
-			willInstall := err == nil && u.hasNewer()
 			if err != nil {
 				u.failed(err)
-			} else if willInstall {
-				// Before answering, so that whoever asked doesn't see how the last one ended.
-				u.enter(BackingUp)
 			}
+			// Before answering, so that whoever asked doesn't see how the last one ended.
+			willInstall := err == nil && u.hasNewer() && u.begin()
 			looked <- err
 			if willInstall {
 				u.install(ctx, true)
@@ -303,7 +333,7 @@ func (u *Updates) Run(ctx context.Context) error {
 				slog.Warn("looking for a newer version", "error", err)
 			}
 		}
-		if u.isDue(now) {
+		if u.isDue(now) && u.begin() {
 			u.install(ctx, false)
 		}
 	}
@@ -348,6 +378,7 @@ func (u *Updates) enter(state State) {
 	u.change(func(s *Status) { s.State, s.Problem = state, "" })
 }
 
+// install is for after begin.
 func (u *Updates) install(ctx context.Context, isAsked bool) {
 	slog.Info("updating", "to", u.latest.Version)
 	id, err := u.prepare(ctx)
@@ -397,7 +428,6 @@ func (u *Updates) cleanInbox(ctx context.Context) error {
 
 // prepare fills the inbox.
 func (u *Updates) prepare(ctx context.Context) (id string, err error) {
-	u.enter(BackingUp)
 	if err := u.options.BackUp(ctx); err != nil {
 		return "", fmt.Errorf("backing up the records: %w", err)
 	}

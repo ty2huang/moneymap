@@ -27,6 +27,9 @@ var controlUsage = inEdition(`moneymap-server status                          sh
 
 moneymap-server update                          installs the newest version now
 
+moneymap-server stop                            stops the server until you start it or the computer restarts
+moneymap-server start                           starts the installed server again
+
 moneymap-server backup now                      makes a backup
 moneymap-server backup list                     lists the backups
 moneymap-server backup folder FOLDER            backs up to a folder, such as one on a USB drive
@@ -56,6 +59,9 @@ type terminal struct {
 }
 
 func controlCommand(args []string) error {
+	if len(args) == 1 && args[0] == "start" {
+		return startInstalled()
+	}
 	args, dataDir, err := takeDataDir(args)
 	if err != nil {
 		return err
@@ -72,6 +78,9 @@ func controlCommand(args []string) error {
 	defer stop()
 	err = terminal{client, bufio.NewReader(os.Stdin)}.run(ctx, args)
 	if errors.Is(err, control.ErrNotRunning) {
+		if installed, folderErr := background.DataFolder(); folderErr == nil && dataDir == installed && background.InstalledState() == background.Stopped {
+			return fmt.Errorf("%s is stopped; \"%s start\" starts it", edition.Current.Title, edition.Current.Command)
+		}
 		return fmt.Errorf("no %s is running with the data folder %s; \"%s install\" starts one", edition.Current.Title, dataDir, edition.Current.Command)
 	}
 	if text := problemTexts[control.ProblemOf(err)]; text != "" {
@@ -86,6 +95,7 @@ func controlCommand(args []string) error {
 var problemTexts = map[controlv1.Problem_Kind]string{
 	controlv1.Problem_KIND_NOT_PAIRED:         "This server isn't paired with a household yet. See \"moneymap-server status\".",
 	controlv1.Problem_KIND_MOVING_OUT:         "The household is moving to another computer. Restore the backup there once that's done.",
+	controlv1.Problem_KIND_BUSY:               "A backup, a restore or an update is running. Try again once it's done.",
 	controlv1.Problem_KIND_FOLDER_MISSING:     "That folder isn't there. If it's on a USB or network drive, is that connected?",
 	controlv1.Problem_KIND_FOLDER_NOT_ALLOWED: "The server isn't allowed to write to that folder.",
 	controlv1.Problem_KIND_FOLDER_UNRECOGNISED: "The backup folder is there, but not the note that the server left in it. Its drive may not be connected.\n" +
@@ -120,6 +130,9 @@ func (t terminal) run(ctx context.Context, args []string) error {
 	}
 	if len(args) == 1 && args[0] == "update" {
 		return t.update(ctx)
+	}
+	if len(args) == 1 && args[0] == "stop" {
+		return t.stop(ctx)
 	}
 	if args[0] != "backup" {
 		return errUsage
@@ -176,6 +189,33 @@ func (t terminal) status(ctx context.Context) error {
 	}
 	printBackupStatus(status.GetBackup())
 	printVersion(status)
+	return nil
+}
+
+func (t terminal) stop(ctx context.Context) error {
+	if _, err := t.Stop(ctx, &controlv1.StopRequest{}); err != nil {
+		return err
+	}
+	if err := t.WaitUntilStopped(ctx); err != nil {
+		return err
+	}
+	fmt.Println(edition.Current.Title, "is stopped, so nobody can open the household's records until it's started again.")
+	return nil
+}
+
+func startInstalled() error {
+	folder, err := background.DataFolder()
+	if err != nil {
+		return err
+	}
+	client, err := control.NewClient(folder)
+	if err != nil {
+		return err
+	}
+	if err := client.StartInstalled(context.Background()); err != nil {
+		return err
+	}
+	fmt.Println(edition.Current.Title, "is running.")
 	return nil
 }
 

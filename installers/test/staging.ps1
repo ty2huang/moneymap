@@ -58,6 +58,7 @@ function Get-Everything($server) {
     $files | ForEach-Object { "$($_.Name) $((Get-FileHash $_).Hash)" }
     "key $((Get-FileHash "$($server.Data)\server-key.pem").Hash)"
     "shortcut $((Get-FileHash $server.Shortcut).Hash)"
+    "at sign-in $((Get-ItemProperty 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run').((Get-Item $server.Shortcut).BaseName))"
     "version $(Get-RunningVersion $server)"
   ) -join "`n"
 }

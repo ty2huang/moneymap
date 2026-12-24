@@ -8,6 +8,7 @@ on:
       - apps/server/cmd/**
       - apps/server/desktop/*.go
       - apps/server/desktop/packaging/**
+      - apps/server/desktop/tray/**
       - apps/server/internal/background/**
       - apps/server/internal/control/**
       - apps/server/internal/edition/**

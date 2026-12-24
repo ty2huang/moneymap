@@ -322,6 +322,12 @@ func (l *Link) WatchPairing() Status {
 	return status
 }
 
+func (l *Link) IsConnected() bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.conn != nil
+}
+
 var errNotConnected = errors.New("not connected to the cloud")
 
 func (l *Link) say(ctx context.Context, message *cloudv1.FromServer) error {

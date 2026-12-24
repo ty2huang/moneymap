@@ -4,6 +4,7 @@ import { isStaging } from "./edition";
 import { Hero } from "./Hero";
 import { moment } from "./moment";
 import { Row, type ScreenName, takeFocus } from "./Screen";
+import { ShowTray } from "./ShowTray";
 import { isUpdating, UpdateRow, Updating } from "./Update";
 import { useBackupActions } from "./useStatus";
 
@@ -50,6 +51,7 @@ export function Home({ status, lastOpen, onOpen }: Props) {
             Show security code
           </button>
         )}
+        <ShowTray />
       </div>
     </>
   );

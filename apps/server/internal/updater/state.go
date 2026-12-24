@@ -12,6 +12,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
@@ -38,6 +39,8 @@ type State struct {
 	Starts int `json:"starts"`
 	// Problem is why it didn't work.
 	Problem string `json:"problem,omitempty"`
+	// SavedAt is zero in states from versions without it.
+	SavedAt time.Time `json:"savedAt,omitzero"`
 }
 
 func statePath(dir string) string { return filepath.Join(dir, "state.json") }
@@ -56,6 +59,7 @@ func ReadState(dir string) (State, error) {
 }
 
 func (s State) save(ctx context.Context, dir string) error {
+	s.SavedAt = time.Now()
 	data, err := json.Marshal(s)
 	if err != nil {
 		return err

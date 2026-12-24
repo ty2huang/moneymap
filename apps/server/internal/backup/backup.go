@@ -307,6 +307,18 @@ func (b *Backups) start(ctx context.Context) error {
 
 func (b *Backups) finish() { <-b.running }
 
+// Hold keeps backups and restores from starting until Release. It does nothing and returns false if one is running.
+func (b *Backups) Hold() bool {
+	select {
+	case b.running <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (b *Backups) Release() { b.finish() }
+
 // BackUp makes a backup now, after any that's already running.
 func (b *Backups) BackUp(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {
