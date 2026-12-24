@@ -333,6 +333,18 @@ func TestAFolderHasToBeTheOneThatWasChosen(t *testing.T) {
 	}
 }
 
+func TestChoosingTheStandardFolderChangesNothing(t *testing.T) {
+	f := setUp(t)
+	f.backUpAndList()
+	before := f.status()
+	if err := f.SetFolder(t.Context(), before.Folder); err != nil {
+		t.Fatal(err)
+	}
+	if after := f.status(); !after.IsStandardFolder || after.LatestAt.IsZero() || !after.LatestAt.Equal(before.LatestAt) {
+		t.Errorf("got %+v", after)
+	}
+}
+
 func TestAFolderThatCantBeWrittenTo(t *testing.T) {
 	if runtime.GOOS == "windows" || os.Geteuid() == 0 {
 		t.Skip("needs an account that file permissions apply to")

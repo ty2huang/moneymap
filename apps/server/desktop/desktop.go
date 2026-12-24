@@ -60,13 +60,16 @@ func (d *Desktop) stop(ctx context.Context) error {
 
 // StartFolder is where the dialogs for backups open: in the server's folder, if this person can open it, and otherwise in
 // their own. Windows would open the last folder that was chosen in any app made with Wails, so the staging app could
-// start in the real server's backups.
-func (d *Desktop) StartFolder(backups string) (string, error) {
-	folder, err := os.Open(backups)
-	if err != nil {
-		return os.UserHomeDir()
+// start in the real server's backups. It's empty if neither opens, because Wails shows no dialog for a missing folder.
+func (d *Desktop) StartFolder(backups string) string {
+	home, _ := os.UserHomeDir()
+	for _, path := range []string{backups, home} {
+		if folder, err := os.Open(path); err == nil {
+			_ = folder.Close()
+			return path
+		}
 	}
-	return backups, folder.Close()
+	return ""
 }
 
 func (d *Desktop) IsTrayHidden() bool { return isTrayHidden() }

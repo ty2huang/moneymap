@@ -7,11 +7,14 @@ import (
 
 func TestDialogsStartInTheBackupFolderIfItOpens(t *testing.T) {
 	home, backups := t.TempDir(), t.TempDir()
-	t.Setenv("HOME", home)
-	t.Setenv("USERPROFILE", home)
-	for folder, want := range map[string]string{backups: backups, filepath.Join(backups, "unplugged"): home} {
-		if got, err := (&Desktop{}).StartFolder(folder); err != nil || got != want {
-			t.Errorf("StartFolder(%q) = %q, %v; want %q", folder, got, err, want)
+	missing := filepath.Join(backups, "missing")
+	for _, test := range []struct{ backups, home, want string }{
+		{backups, home, backups}, {missing, home, home}, {missing, missing, ""}, {missing, "", ""},
+	} {
+		t.Setenv("HOME", test.home)
+		t.Setenv("USERPROFILE", test.home)
+		if got := (&Desktop{}).StartFolder(test.backups); got != test.want {
+			t.Errorf("StartFolder(%q) with the home folder %q = %q; want %q", test.backups, test.home, got, test.want)
 		}
 	}
 }

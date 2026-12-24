@@ -200,7 +200,9 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) error {
 			return &Error{FolderMissing, fmt.Errorf("%q isn't a full path", folder)}
 		}
 		folder = filepath.Clean(folder)
-		if err := useFolder(ctx, folder); err != nil {
+		if folder == b.standardFolder() {
+			folder = ""
+		} else if err := useFolder(ctx, folder); err != nil {
 			return err
 		}
 	}
