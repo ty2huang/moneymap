@@ -371,6 +371,13 @@ const ICONS = {
       <circle cx="12" cy="17.5" r="1.4" fill="currentColor" stroke="none" />
     </>
   ),
+  drive: (
+    <>
+      <rect x="3" y="13" width="18" height="7" rx="2" />
+      <path d="M4 13.5 6.4 5.6a2 2 0 0 1 1.9-1.4h7.4a2 2 0 0 1 1.9 1.4L20 13.5" />
+      <path d="M7 16.5h.01M10.5 16.5h.01" strokeWidth="2.6" />
+    </>
+  ),
   server: (
     <>
       <rect x="3" y="3.5" width="18" height="7.5" rx="1.8" />

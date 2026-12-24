@@ -2,6 +2,7 @@ package backup
 
 import (
 	"errors"
+	"unsafe"
 
 	"golang.org/x/sys/windows"
 )
@@ -35,13 +36,7 @@ func sameDrive(a, b string) (bool, error) {
 }
 
 func volumeOf(path string) (serial uint32, err error) {
-	name, err := windows.UTF16PtrFromString(path)
-	if err != nil {
-		return 0, err
-	}
-	folder, err := windows.CreateFile(name, windows.FILE_READ_ATTRIBUTES,
-		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
-		windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
+	folder, err := openFolder(path)
 	if err != nil {
 		return 0, err
 	}
@@ -51,4 +46,33 @@ func volumeOf(path string) (serial uint32, err error) {
 		return 0, err
 	}
 	return info.VolumeSerialNumber, nil
+}
+
+var getSyncRootInfo = windows.NewLazySystemDLL("cldapi.dll").NewProc("CfGetSyncRootInfoByHandle")
+
+// isKnownToSync asks Windows if a cloud storage app, such as OneDrive or Dropbox, keeps the folder in sync. Some don't
+// tell Windows, such as Google Drive when it mirrors files.
+// https://learn.microsoft.com/windows/win32/api/cfapi/nf-cfapi-cfgetsyncrootinfobyhandle
+func isKnownToSync(path string) bool {
+	folder, err := openFolder(path)
+	if err != nil || getSyncRootInfo.Find() != nil {
+		return false
+	}
+	defer func() { _ = windows.CloseHandle(folder) }()
+	const basicInfo = 0
+	var syncRootID int64
+	// It fails for a folder that isn't in a synced one.
+	result, _, _ := getSyncRootInfo.Call(uintptr(folder), basicInfo, uintptr(unsafe.Pointer(&syncRootID)),
+		unsafe.Sizeof(syncRootID), 0)
+	return result == 0
+}
+
+func openFolder(path string) (windows.Handle, error) {
+	name, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		return 0, err
+	}
+	return windows.CreateFile(name, windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE, nil, windows.OPEN_EXISTING,
+		windows.FILE_FLAG_BACKUP_SEMANTICS, 0)
 }

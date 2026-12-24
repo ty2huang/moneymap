@@ -16,7 +16,8 @@ export const ServerChanged = ({ serverKey, onTrust, footer }: Props) => (
       about it, ask them before you go on.
     </p>
     <p>
-      To be sure, open MoneyMap Server on that computer. It should show this security code:
+      To be sure, open MoneyMap Server on that computer and find its security code. It should be
+      this one:
       <code className="security-code">{securityCode(serverKey)}</code>
     </p>
     <button type="button" className="btn btn-primary" onClick={onTrust}>

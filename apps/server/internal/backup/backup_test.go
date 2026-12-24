@@ -278,6 +278,25 @@ func TestOnlyAWholeBackupOfTheSameHouseholdRestores(t *testing.T) {
 	wantProblem(t, f.BackUp(t.Context()), NotPaired)
 }
 
+func TestASyncedFolderIsSafeOnTheSameDrive(t *testing.T) {
+	f := setUp(t)
+	synced := t.TempDir()
+	folder := filepath.Join(synced, "Apps", "MoneyMap")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetFolder(t.Context(), folder); err != nil {
+		t.Fatal(err)
+	}
+	if !f.status().OnSameDrive {
+		t.Error("an ordinary folder isn't on the same drive")
+	}
+	syncFolder(t, synced)
+	if f.status().OnSameDrive {
+		t.Error("a synced folder counts as on the same drive")
+	}
+}
+
 func TestAFolderHasToBeTheOneThatWasChosen(t *testing.T) {
 	f := setUp(t)
 	drive := filepath.Join(t.TempDir(), "USB drive")

@@ -118,7 +118,8 @@ message BackupStatus {
   string folder = 1;
   // Whether that's the folder the server uses until someone chooses one, which is beside the records.
   bool is_standard_folder = 2;
-  // The backups are on the same drive as the records, so they would be lost together.
+  // The backups are on the same drive as the records, so they would be lost together unless their folder syncs to another
+  // place. False if the server knows that it does, but it can't tell for every app that syncs.
   bool on_same_drive = 3;
   BackupSchedule schedule = 4;
   // The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.

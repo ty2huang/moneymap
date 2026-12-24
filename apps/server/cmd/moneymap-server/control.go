@@ -258,8 +258,8 @@ func printBackupStatus(b *controlv1.BackupStatus) {
 		fmt.Println("\nThe latest backup didn't work.", problemTexts[b.GetProblem().GetKind()])
 	}
 	if b.GetOnSameDrive() {
-		fmt.Println("\nThe backups are on the same drive as the records, so losing it loses both. Choose a folder on another drive, or one\n" +
-			"that's synced to another place, with \"moneymap-server backup folder\".")
+		fmt.Println("\nThe backups are on the same drive as the records. Unless their folder syncs to another place, losing the drive loses\n" +
+			"both. Choose a folder on another drive, or one that syncs, with \"moneymap-server backup folder\".")
 	}
 	if !b.GetRecoveryKeyConfirmed() {
 		fmt.Println("\nYou haven't saved your recovery key yet. Without it, the backups can't be opened on another computer. Run\n" +

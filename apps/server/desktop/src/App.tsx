@@ -1,9 +1,16 @@
 import type { GetStatusResponse } from "@moneymap/contract/control";
 import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
 import { errorText, isNotAllowed, isNotRunning } from "./api";
 import { Backups } from "./Backups";
 import { install, openInBrowser } from "./desktop";
-import { isRestarting, Restarting, Update } from "./Update";
+import { appName } from "./edition";
+import { Hero } from "./Hero";
+import { Home } from "./Home";
+import { RecoveryKey } from "./RecoveryKey";
+import type { ScreenName } from "./Screen";
+import { SecurityCode } from "./SecurityCode";
+import { isRestarting, needsUpdate, Restarting, Update, UpdateRow } from "./Update";
 import { useStatus } from "./useStatus";
 
 export function App() {
@@ -14,124 +21,105 @@ export function App() {
   if (error && isNotRunning(error)) return <NotRunning />;
   if (error) return <Failed error={error} />;
   if (!status) return null;
-  return (
-    <>
-      <p className="computer">{status.computerName}</p>
-      {status.paired ? (
-        <Paired status={status} />
-      ) : status.movingIn ? (
-        <MovingIn />
-      ) : (
-        <Unpaired status={status} />
-      )}
-      {status.backup && <Backups status={status.backup} isPaired={status.paired} />}
-      <Update version={status.version} update={status.update} />
-    </>
-  );
+  return <Running status={status} />;
 }
 
-function Failed({ error }: { error: Error }) {
-  return (
-    <section className="card">
-      <h1>{isNotAllowed(error) ? "You can’t change this" : "Something went wrong"}</h1>
-      <p role="alert">
-        {isNotAllowed(error)
-          ? "Only an administrator of this computer can see or change MoneyMap Server."
-          : errorText(error)}
-      </p>
-    </section>
-  );
+function Running({ status }: { status: GetStatusResponse }) {
+  const [open, setOpen] = useState<ScreenName | null>(null);
+  const [lastOpen, setLastOpen] = useState<ScreenName | null>(null);
+  const show = (name: ScreenName) => {
+    setOpen(name);
+    setLastOpen(name);
+  };
+  const back = () => setOpen(null);
+
+  if (open === "update" && needsUpdate(status)) return <Update status={status} onBack={back} />;
+  if (!status.paired) {
+    return (
+      <>
+        {status.movingIn ? <MovingIn /> : <Unpaired status={status} />}
+        {needsUpdate(status) && (
+          <div className="rows">
+            <UpdateRow status={status} isFocused={lastOpen === "update"} onOpen={show} />
+          </div>
+        )}
+      </>
+    );
+  }
+  if (open === "backups" && status.backup) return <Backups status={status.backup} onBack={back} />;
+  if (open === "recovery-key" && status.backup) {
+    return <RecoveryKey isSaved={status.backup.recoveryKeyConfirmed} onBack={back} />;
+  }
+  if (open === "security-code") return <SecurityCode code={status.securityCode} onBack={back} />;
+  return <Home status={status} lastOpen={lastOpen} onOpen={show} />;
 }
+
+const Failed = ({ error }: { error: Error }) => (
+  <Hero
+    mood="bad"
+    title={isNotAllowed(error) ? "You can’t change this" : "Something went wrong"}
+    isAlert
+  >
+    {isNotAllowed(error)
+      ? `Only an administrator of this computer can see or change ${appName}.`
+      : errorText(error)}
+  </Hero>
+);
 
 function NotRunning() {
   const start = useMutation({ mutationFn: install });
   return (
-    <section className="card">
-      <h1>MoneyMap Server isn’t running</h1>
-      <p>
-        It keeps your household’s records on this computer, and starts with it. If you just started
-        the computer, give it a minute.
-      </p>
+    <>
+      <Hero mood="bad" title={`${appName} isn’t running`}>
+        If you just started this computer, give it a minute.
+      </Hero>
       <button
         type="button"
-        className="btn btn-primary"
+        className="btn btn-primary btn-block"
         disabled={start.isPending}
         onClick={() => start.mutate()}
       >
-        {start.isPending ? "Setting up…" : "Set up MoneyMap Server"}
+        {start.isPending ? "Setting up…" : `Set up ${appName}`}
       </button>
       {start.error && (
         <p className="problem" role="alert">
           {errorText(start.error)}
         </p>
       )}
-    </section>
+    </>
   );
 }
 
 const MovingIn = () => (
-  <section className="card">
-    <h1>Your household is moving here</h1>
-    <p>
-      This computer is copying the records from your old one. Leave both on until that’s done.
-      Usually it only takes a few minutes.
-    </p>
-  </section>
+  <Hero mood="busy" title="Your household is moving here">
+    Leave both computers on until it’s done. Usually that takes a few minutes.
+  </Hero>
 );
 
 function Unpaired({ status: { pairingCode, webOrigin } }: { status: GetStatusResponse }) {
-  if (!pairingCode)
+  if (!pairingCode) {
     return (
-      <section className="card">
-        <h1>Connecting…</h1>
-        <p>If this doesn’t change in a minute, check that this computer is online.</p>
-      </section>
+      <Hero mood="busy" title="Connecting…">
+        If this takes more than a minute, check this computer’s internet.
+      </Hero>
     );
+  }
   return (
-    <section className="card">
-      <h1>Pair this computer</h1>
-      <p>
-        Your household’s records will be kept here. Open{" "}
+    <>
+      <Hero title="Pair this computer">
+        Sign in at{" "}
         <button type="button" className="link" onClick={() => openInBrowser(webOrigin)}>
           {new URL(webOrigin).host}
-        </button>{" "}
-        on any device, sign in, choose <b>Create a household</b> and type this code. To move a
-        household here from another computer, type it on the Household page there instead:
-      </p>
-      <output className="code">{pairingCode}</output>
-      <p className="muted">
-        Only use the code yourself. Whoever types it owns the household on this computer.
-      </p>
-    </section>
-  );
-}
-
-function Paired({ status: { connected, webOrigin, securityCode } }: { status: GetStatusResponse }) {
-  // Local mode has no cloud.
-  const isOnline = connected || !webOrigin;
-  return (
-    <section className="card">
-      <h1>{isOnline ? "This computer is paired" : "Can’t reach MoneyMap’s cloud"}</h1>
-      <p>
-        {isOnline
-          ? "It keeps your household’s records. Leave it on so that everyone can reach them."
-          : "People may not be able to connect right now. Check that this computer is online. MoneyMap Server keeps trying."}
-      </p>
-      {securityCode && (
-        <p className="muted">
-          If MoneyMap asks you to check this computer’s security code, it’s{" "}
-          <code>{securityCode}</code>
-        </p>
-      )}
-      {webOrigin && (
-        <button
-          type="button"
-          className="btn btn-secondary"
-          onClick={() => openInBrowser(webOrigin)}
-        >
-          Open MoneyMap
         </button>
-      )}
-    </section>
+        , create a household and type this code
+      </Hero>
+      <output className="pairing-code" aria-label="Pairing code">
+        {pairingCode}
+      </output>
+      <div className="notes">
+        <p>Whoever types it owns the household, so keep it to yourself.</p>
+        <p>Moving from another computer? Type it on the Household page there.</p>
+      </div>
+    </>
   );
 }

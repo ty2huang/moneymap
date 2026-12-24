@@ -1,6 +1,7 @@
 import type { BackupStatus, GetStatusResponse } from "@moneymap/contract/control";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { server } from "./api";
+import { errorText, problemText, server } from "./api";
+import { pickFolder } from "./desktop";
 
 const STATUS = ["status"];
 // A pairing code is replaced once it's used or about to run out, which this has to notice.
@@ -31,6 +32,30 @@ export function useBackupChange<Input>(
     },
     onError: () => queries.invalidateQueries({ queryKey: STATUS }),
   });
+}
+
+export function useBackupActions(status: BackupStatus) {
+  const setFolder = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
+  const backUp = useBackupChange(() => server.backUpNow({}));
+  const failed = setFolder.error ?? backUp.error;
+  return {
+    problem: failed ? errorText(failed) : status.problem && problemText(status.problem.kind),
+    isWorking: status.busy || setFolder.isPending || backUp.isPending,
+    backUp: () => {
+      setFolder.reset();
+      backUp.mutate(undefined);
+    },
+    chooseFolder: async () => {
+      const folder = await pickFolder();
+      if (!folder) return;
+      backUp.reset();
+      setFolder.mutate(folder);
+    },
+    resetFolder: () => {
+      backUp.reset();
+      setFolder.mutate("");
+    },
+  };
 }
 
 export function useUpdateNow() {

@@ -84,6 +84,10 @@ const renderApp = () =>
       <App />
     </QueryClientProvider>,
   );
+const open = async (row: string) => {
+  renderApp();
+  await click(new RegExp(row));
+};
 const click = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 
@@ -109,14 +113,26 @@ test("shows the pairing code until the computer is paired", async () => {
     }),
   );
   renderApp();
-  expect(await screen.findByText("ABC234")).toBeDefined();
-  expect(screen.getByRole("button", { name: "Back up now" })).toHaveProperty("disabled", true);
+  expect((await screen.findByLabelText("Pairing code")).textContent).toBe("ABC234");
+  expect(screen.queryByText("Show security code")).toBeNull();
+  expect(screen.queryByText("Backups")).toBeNull();
 });
 
-test("shows the security code once it’s paired", async () => {
+test("shows the security code only when asked", async () => {
   stub.getStatus?.mockResolvedValue({ ...paired(), securityCode: "7KQF-29XN" });
   renderApp();
-  expect(await screen.findByText("7KQF-29XN")).toBeDefined();
+  const button = await screen.findByRole("button", { name: "Show security code" });
+  expect(screen.queryByText("7KQF-29XN")).toBeNull();
+  fireEvent.click(button);
+  expect(screen.getByText("7KQF-29XN")).toBeDefined();
+  await click("Back");
+  expect(document.activeElement?.textContent).toBe("Show security code");
+});
+
+test("says when the cloud can’t be reached", async () => {
+  stub.getStatus?.mockResolvedValue({ ...paired(), connected: false });
+  renderApp();
+  expect(await screen.findByText("Can’t reach MoneyMap")).toBeDefined();
 });
 
 test("offers to set the server up when it isn’t running", async () => {
@@ -139,7 +155,7 @@ test("changes the folder, and says why one doesn’t work", async () => {
   stub.setBackupFolder?.mockImplementation(async ({ folder }) =>
     change({ folder, isStandardFolder: false, onSameDrive: false }),
   );
-  renderApp();
+  await open("Backups");
   await click("Choose…");
   expect((await screen.findByRole("alert")).textContent).toContain("isn’t allowed to write");
   await click("Choose…");
@@ -150,7 +166,7 @@ test("changes the folder, and says why one doesn’t work", async () => {
 
 test("doesn’t change the folder when the person cancels", async () => {
   vi.mocked(pickFolder).mockResolvedValue("");
-  renderApp();
+  await open("Backups");
   await click("Choose…");
   await waitFor(() => expect(pickFolder).toHaveBeenCalled());
   expect(stub.setBackupFolder).not.toHaveBeenCalled();
@@ -158,7 +174,7 @@ test("doesn’t change the folder when the person cancels", async () => {
 
 test("changes the schedule", async () => {
   stub.setBackupSchedule?.mockImplementation(async ({ schedule }) => change({ schedule }));
-  renderApp();
+  await open("Backups");
   fireEvent.change(await screen.findByLabelText("Day"), { target: { value: "5" } });
   await waitFor(() => expect(backup.schedule?.weekday).toBe(5));
   fireEvent.change(screen.getByLabelText("Time"), { target: { value: "22" } });
@@ -173,14 +189,13 @@ test("asks to save the recovery key until the person says they have", async () =
   stub.getRecoveryKey?.mockResolvedValue({ recoveryKey: "AGE-SECRET-KEY-PQ-1TEST" });
   stub.confirmRecoveryKey?.mockImplementation(async () => change({ recoveryKeyConfirmed: true }));
   vi.mocked(saveRecoveryKey).mockResolvedValue(true);
-  renderApp();
-  await click("Save it…");
+  await open("Not saved yet");
   expect(await screen.findByText("AGE-SECRET-KEY-PQ-1TEST")).toBeDefined();
   await click("Save to a file…");
   expect(await screen.findByRole("button", { name: "Saved" })).toBeDefined();
   await click("I’ve saved it");
-  expect(await screen.findByRole("button", { name: "Show…" })).toBeDefined();
-  expect(screen.queryByRole("dialog")).toBeNull();
+  await click(/Recovery key/);
+  expect(screen.queryByRole("button", { name: "I’ve saved it" })).toBeNull();
 });
 
 test("restores a backup from another computer with its recovery key", async () => {
@@ -191,7 +206,7 @@ test("restores a backup from another computer with its recovery key", async () =
     throw problem(Problem_Kind.WRONG_KEY);
   });
   stub.restoreBackup?.mockImplementation(async () => change({}));
-  renderApp();
+  await open("Backups");
   await click("Restore a backup…");
   await click("Choose a file…");
   const key = await screen.findByLabelText("Recovery key");
@@ -211,8 +226,14 @@ test("restores a backup from another computer with its recovery key", async () =
 
 test("says when backups are failing", async () => {
   change({ problem: create(ProblemSchema, { kind: Problem_Kind.FOLDER_MISSING }) });
+  vi.mocked(pickFolder).mockResolvedValue("/usb");
+  stub.setBackupFolder?.mockImplementation(async ({ folder }) =>
+    change({ folder, problem: undefined }),
+  );
   renderApp();
   expect((await screen.findByRole("alert")).textContent).toContain("USB or network drive");
+  await click("Choose folder…");
+  expect(await screen.findByText("Your records are online")).toBeDefined();
 });
 
 test("updates when asked, and waits while the server restarts", async () => {
@@ -224,14 +245,14 @@ test("updates when asked, and waits while the server restarts", async () => {
   });
   vi.useFakeTimers({ shouldAdvanceTime: true });
   renderApp();
-  expect(await screen.findByText("Version 1.1.0 is available.")).toBeDefined();
+  await click(/1.1.0 is available/);
   await click("Update now");
-  expect(await screen.findByText(/Updating to 1.1.0/)).toBeDefined();
+  expect(await screen.findByText("Updating to 1.1.0")).toBeDefined();
   stub.getStatus?.mockImplementation(async () => {
     throw new ConnectError("not running", Code.Unavailable);
   });
   await vi.advanceTimersByTimeAsync(3000);
-  expect(await screen.findByText("Updating to version 1.1.0")).toBeDefined();
+  expect(await screen.findByText("Back in about a minute")).toBeDefined();
   await vi.advanceTimersByTimeAsync(15 * 60_000);
   expect(await screen.findByText("MoneyMap Server isn’t running")).toBeDefined();
   vi.useRealTimers();
@@ -245,7 +266,8 @@ test("a new version isn’t called up to date while it can still be replaced", a
   });
   stub.getStatus?.mockImplementation(async () => ({ ...paired(), version: "1.1.0", update }));
   renderApp();
-  expect(await screen.findByText("Version 1.1.0 · Checking that it works…")).toBeDefined();
+  expect(await screen.findByText("Checking that version 1.1.0 works")).toBeDefined();
+  expect(screen.queryByText("Up to date")).toBeNull();
 });
 
 test("says why an update didn’t work", async () => {
@@ -256,7 +278,7 @@ test("says why an update didn’t work", async () => {
     problem: "it crashed",
   });
   stub.getStatus?.mockResolvedValue({ ...paired(), update });
-  renderApp();
+  await open("The update didn’t work");
   expect((await screen.findByRole("alert")).textContent).toBe("it crashed");
   expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
 });

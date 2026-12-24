@@ -1,10 +1,10 @@
-import { Dialog } from "@moneymap/web/ui/Dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { errorText, server } from "./api";
 import { copy, saveRecoveryKey } from "./desktop";
+import { Screen } from "./Screen";
 import { useBackupChange } from "./useStatus";
 
-export function RecoveryKey({ onClose }: { onClose: () => void }) {
+export function RecoveryKey({ isSaved, onBack }: { isSaved: boolean; onBack: () => void }) {
   const { data, error } = useQuery({
     queryKey: ["recovery-key"],
     queryFn: () => server.getRecoveryKey({}),
@@ -16,22 +16,16 @@ export function RecoveryKey({ onClose }: { onClose: () => void }) {
   const confirm = useBackupChange(() => server.confirmRecoveryKey({}));
   const failed = error ?? copyKey.error ?? save.error ?? confirm.error;
   return (
-    <Dialog
-      title="Your recovery key"
-      submitLabel="I’ve saved it"
-      onSubmit={() => confirm.mutate(undefined, { onSuccess: onClose })}
-      onClose={onClose}
-    >
+    <Screen title="Recovery key" onBack={onBack}>
       <p>
-        Your backups are encrypted, and a new computer needs this key to open them. Keep it in a
-        password manager, or print it. Don’t keep it next to the backups: whoever has both can read
-        your records.
+        If this computer is lost, only this key opens your backups. Keep it in a password manager or
+        on paper, away from the backups.
       </p>
       <output className="recovery-key">{data?.recoveryKey}</output>
       <div className="actions">
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary"
           disabled={!data}
           onClick={() => data && copyKey.mutate(data.recoveryKey)}
         >
@@ -39,7 +33,7 @@ export function RecoveryKey({ onClose }: { onClose: () => void }) {
         </button>
         <button
           type="button"
-          className="btn btn-secondary btn-sm"
+          className="btn btn-secondary"
           disabled={!data || save.isPending}
           onClick={() => save.mutate()}
         >
@@ -51,6 +45,18 @@ export function RecoveryKey({ onClose }: { onClose: () => void }) {
           {errorText(failed)}
         </p>
       )}
-    </Dialog>
+      {!isSaved && (
+        <div className="screen-end">
+          <button
+            type="button"
+            className="btn btn-primary btn-block"
+            disabled={!data || confirm.isPending}
+            onClick={() => confirm.mutate(undefined, { onSuccess: onBack })}
+          >
+            I’ve saved it
+          </button>
+        </div>
+      )}
+    </Screen>
   );
 }

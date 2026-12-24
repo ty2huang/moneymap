@@ -1013,7 +1013,8 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
   backupFolder: string;
 
   /**
-   * The backups are on the same drive as the records, so they would be lost together.
+   * The backups are on the same drive as the records, so they would be lost together unless their folder syncs to another
+   * place. False if the server knows that it does, but it can't tell for every app that syncs.
    *
    * @generated from field: bool backup_on_same_drive = 6;
    */

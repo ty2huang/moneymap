@@ -1,6 +1,7 @@
 import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { ControlService, Problem_Kind, ProblemSchema } from "@moneymap/contract/control";
+import { appName } from "./edition";
 
 export const server = createClient(ControlService, createConnectTransport({ baseUrl: "/" }));
 
@@ -18,12 +19,12 @@ const PROBLEMS: Record<Problem_Kind, string> = {
     "Your household is moving to another computer. Restore the backup there once that’s done.",
   [Problem_Kind.FOLDER_MISSING]:
     "The backup folder isn’t there. If it’s on a USB or network drive, connect that.",
-  [Problem_Kind.FOLDER_NOT_ALLOWED]: "MoneyMap Server isn’t allowed to write to that folder.",
+  [Problem_Kind.FOLDER_NOT_ALLOWED]: `${appName} isn’t allowed to write to that folder.`,
   [Problem_Kind.FOLDER_UNRECOGNISED]:
     "The backup folder is there, but not the note that MoneyMap left in it. Its drive may not be connected. If it’s the right folder, choose it again.",
   [Problem_Kind.DISK_FULL]: "There isn’t enough space left on the drive.",
   [Problem_Kind.BACKUP_MISSING]: "That backup isn’t there anymore.",
-  [Problem_Kind.BACKUP_NOT_ALLOWED]: "MoneyMap Server isn’t allowed to read that file.",
+  [Problem_Kind.BACKUP_NOT_ALLOWED]: `${appName} isn’t allowed to read that file.`,
   [Problem_Kind.BACKUP_DAMAGED]: "That file isn’t a MoneyMap backup, or it’s damaged.",
   [Problem_Kind.WRONG_KEY]: "That recovery key doesn’t open this backup.",
   [Problem_Kind.BAD_KEY]: "That isn’t a whole recovery key. It starts with AGE-SECRET-KEY-PQ-1.",

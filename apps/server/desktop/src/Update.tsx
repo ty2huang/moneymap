@@ -1,5 +1,8 @@
 import { type GetStatusResponse, UpdateState, type UpdateStatus } from "@moneymap/contract/control";
 import { errorText } from "./api";
+import { appName } from "./edition";
+import { Hero } from "./Hero";
+import { Row, Screen, type ScreenName } from "./Screen";
 import { useUpdateNow } from "./useStatus";
 
 // How long the server can be gone: it gets 5 minutes to start, and as long again if it goes back to the old version.
@@ -11,63 +14,74 @@ export const isUpdating = ({ state }: UpdateStatus) =>
 export const isRestarting = (last: GetStatusResponse | undefined, heardAt: number) =>
   !!last?.update && isUpdating(last.update) && Date.now() - heardAt < MOST_RESTART_MS;
 
+const hasFailed = ({ update }: GetStatusResponse) => update?.state === UpdateState.FAILED;
+
+// Whether a person can do something about an update.
+export const needsUpdate = (status: GetStatusResponse) => {
+  const { update, version } = status;
+  if (!update?.canUpdate || isUpdating(update)) return false;
+  return hasFailed(status) || (!!update.latestVersion && update.latestVersion !== version);
+};
+
 export const Restarting = ({ version }: { version: string }) => (
-  <section className="card">
-    <h1 role="status">Updating to version {version}</h1>
-    <p>MoneyMap Server is restarting. This takes about a minute.</p>
-  </section>
+  <Hero mood="busy" title={`Updating to ${version}`}>
+    Back in about a minute
+  </Hero>
 );
 
-export function Update({ version, update }: { version: string; update: UpdateStatus | undefined }) {
-  const start = useUpdateNow();
-  if (!update?.canUpdate) return <p className="version">Version {version}</p>;
-  const { latestVersion, state, problem } = update;
-  if (isUpdating(update)) {
-    return (
-      <p className="version" role="status">
-        Version {version} ·{" "}
-        {latestVersion === version ? "Checking that it works…" : `Updating to ${latestVersion}…`}
-      </p>
-    );
-  }
-  const hasFailed = state === UpdateState.FAILED;
-  const button = (
-    <button
-      type="button"
-      className="btn btn-secondary btn-sm"
-      disabled={start.isPending}
-      onClick={() => start.mutate()}
-    >
-      {hasFailed ? "Try again" : "Update now"}
-    </button>
-  );
-  if (hasFailed || start.error) {
-    return (
-      <section className="card">
-        <h2>The update didn’t work</h2>
-        <p>MoneyMap Server still has version {version}, and your records are safe.</p>
-        <p className="problem" role="alert">
-          {start.error ? errorText(start.error) : problem}
-        </p>
-        {button}
-      </section>
-    );
-  }
-  if (!latestVersion || latestVersion === version) {
-    return (
-      <p className="version">
-        Version {version}
-        {latestVersion && " · up to date"}
-      </p>
-    );
-  }
+interface RowProps {
+  status: GetStatusResponse;
+  isFocused: boolean;
+  onOpen: (name: ScreenName) => void;
+}
+
+export function UpdateRow({ status, isFocused, onOpen }: RowProps) {
+  const { update, version } = status;
+  const isUpToDate = update?.canUpdate && update.latestVersion === version && !isUpdating(update);
+  const canOpen = needsUpdate(status);
   return (
-    <section className="card update">
+    <Row
+      icon="refresh"
+      title={`Version ${version}`}
+      tone={canOpen && hasFailed(status) ? "danger" : undefined}
+      isFocused={isFocused}
+      onOpen={canOpen ? () => onOpen("update") : undefined}
+    >
+      {canOpen
+        ? hasFailed(status)
+          ? "The update didn’t work"
+          : `${update?.latestVersion} is available`
+        : isUpToDate && "Up to date"}
+    </Row>
+  );
+}
+
+export function Update({ status, onBack }: { status: GetStatusResponse; onBack: () => void }) {
+  const { update, version } = status;
+  const start = useUpdateNow();
+  const problem = start.error ? errorText(start.error) : update?.problem;
+  return (
+    <Screen title={hasFailed(status) ? "The update didn’t work" : "Update"} onBack={onBack}>
       <p>
-        <b>Version {latestVersion} is available.</b> It installs by itself once nobody is using
-        MoneyMap.
+        {hasFailed(status)
+          ? `${appName} still has version ${version}, and your records are safe.`
+          : `Version ${update?.latestVersion} installs by itself once nobody is using MoneyMap.`}
       </p>
-      {button}
-    </section>
+      {problem && (
+        <p className="problem" role="alert">
+          {problem}
+        </p>
+      )}
+      <div className="screen-end">
+        <button
+          type="button"
+          className="btn btn-primary btn-block"
+          disabled={start.isPending}
+          onClick={() => start.mutate(undefined, { onSuccess: onBack })}
+        >
+          {hasFailed(status) ? "Try again" : "Update now"}
+        </button>
+      </div>
+    </Screen>
   );
 }

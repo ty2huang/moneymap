@@ -1992,7 +1992,8 @@ type ServerStatus struct {
 	// Owners only, and never sent to the cloud. It's chosen on the computer itself, which is the only place that can
 	// browse its folders and check it can write to them.
 	BackupFolder string `protobuf:"bytes,5,opt,name=backup_folder,json=backupFolder,proto3" json:"backup_folder,omitempty"`
-	// The backups are on the same drive as the records, so they would be lost together.
+	// The backups are on the same drive as the records, so they would be lost together unless their folder syncs to another
+	// place. False if the server knows that it does, but it can't tell for every app that syncs.
 	BackupOnSameDrive bool `protobuf:"varint,6,opt,name=backup_on_same_drive,json=backupOnSameDrive,proto3" json:"backup_on_same_drive,omitempty"`
 	// The latest try failed, such as when a USB drive is unplugged.
 	BackupFailing bool `protobuf:"varint,7,opt,name=backup_failing,json=backupFailing,proto3" json:"backup_failing,omitempty"`
