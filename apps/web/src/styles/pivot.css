@@ -1,10 +1,17 @@
+/* Never too short to read the rows between the header and the total: the page scrolls instead. The gap below the table is in
+   here, not in .main, so that it's still there then. */
+.pivot-area {
+  flex: 1 0 264px;
+  min-height: 0;
+  padding-bottom: 24px;
+}
 /*
  * Each level of total has its own look. Down the side: the header and the last row are solid, sections are tinted, open
  * categories lightly tinted, and subcategories plain, with no lines between them. Across: year totals, then the grand
  * total, are shaded over whatever the row has.
  */
 .sheet-page .pivot-card {
-  flex: 0 1 auto;
+  max-height: 100%;
   border-color: color-mix(in srgb, var(--accent) 30%, var(--border));
 }
 /* A solid background lets Chrome scroll it on the graphics card, so the frozen rows and columns move in step with the rest

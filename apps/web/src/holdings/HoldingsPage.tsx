@@ -172,35 +172,37 @@ export function HoldingsPage() {
           {notes.length > 0 && <span className="hold-note">{notes.join(" · ")}</span>}
         </div>
       )}
-      <section className="card sheet-card pivot-card" aria-label="Holdings">
-        {holdings ? (
-          <HoldingsTable
-            positions={shown}
-            accounts={accounts}
-            home={home}
-            canEdit={canEdit}
-            closed={closed}
-            onToggle={toggle}
-            onOpenStock={(stock, accountIds, anchor) => {
-              // The price isn't there to press.
-              if (isNarrow) setOpen({ what: "menu", stock, accountIds, anchor });
-              else openTrades(stock, accountIds);
-            }}
-            onOpenPrice={(stock, anchor) =>
-              setOpen({
-                what: "menu",
-                stock,
-                accountIds: stock.parts.map((h) => h.accountId),
-                anchor,
-              })
-            }
-          />
-        ) : (
-          <p className="empty-inline" role="status">
-            Adding it up…
-          </p>
-        )}
-      </section>
+      <div className="pivot-area">
+        <section className="card sheet-card pivot-card" aria-label="Holdings">
+          {holdings ? (
+            <HoldingsTable
+              positions={shown}
+              accounts={accounts}
+              home={home}
+              canEdit={canEdit}
+              closed={closed}
+              onToggle={toggle}
+              onOpenStock={(stock, accountIds, anchor) => {
+                // The price isn't there to press.
+                if (isNarrow) setOpen({ what: "menu", stock, accountIds, anchor });
+                else openTrades(stock, accountIds);
+              }}
+              onOpenPrice={(stock, anchor) =>
+                setOpen({
+                  what: "menu",
+                  stock,
+                  accountIds: stock.parts.map((h) => h.accountId),
+                  anchor,
+                })
+              }
+            />
+          ) : (
+            <p className="empty-inline" role="status">
+              Adding it up…
+            </p>
+          )}
+        </section>
+      </div>
       {open?.what === "menu" && (
         <Menu
           label={`Actions for ${open.stock.symbol}`}

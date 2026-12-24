@@ -121,45 +121,47 @@ export function IncomeExpensesPage() {
           <Timeline {...timeline} />
         </section>
       )}
-      <section className="card sheet-card pivot-card" aria-label="Amounts by category and month">
-        {!report && (
-          <p className="empty-inline" role="status">
-            Adding it up…
-          </p>
-        )}
-        {report &&
-          (pivot.sections.length ? (
-            <PivotTable
-              pivot={pivot}
-              months={months}
-              home={home}
-              caption={`${shownMode === "net" ? "Net" : "Cashflow"} by category and month`}
-              folds={folds}
-              onFold={setFolds}
-              onOpen={(row, column) => {
-                if (!row.drill) return;
-                void navigate({
-                  to: row.drill.page,
-                  state: { filters: filtersBehind(row, column) },
-                });
-              }}
-            />
-          ) : (
-            <div className="empty-inline">
-              Nothing in these months and categories.{" "}
-              <button
-                type="button"
-                className="link"
-                onClick={() => {
-                  timeline.onChoose(null);
-                  if (hidden.length) saveHidden([]);
+      <div className="pivot-area">
+        <section className="card sheet-card pivot-card" aria-label="Amounts by category and month">
+          {!report && (
+            <p className="empty-inline" role="status">
+              Adding it up…
+            </p>
+          )}
+          {report &&
+            (pivot.sections.length ? (
+              <PivotTable
+                pivot={pivot}
+                months={months}
+                home={home}
+                caption={`${shownMode === "net" ? "Net" : "Cashflow"} by category and month`}
+                folds={folds}
+                onFold={setFolds}
+                onOpen={(row, column) => {
+                  if (!row.drill) return;
+                  void navigate({
+                    to: row.drill.page,
+                    state: { filters: filtersBehind(row, column) },
+                  });
                 }}
-              >
-                Clear filters
-              </button>
-            </div>
-          ))}
-      </section>
+              />
+            ) : (
+              <div className="empty-inline">
+                Nothing in these months and categories.{" "}
+                <button
+                  type="button"
+                  className="link"
+                  onClick={() => {
+                    timeline.onChoose(null);
+                    if (hidden.length) saveHidden([]);
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+            ))}
+        </section>
+      </div>
     </div>
   );
 }

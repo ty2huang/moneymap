@@ -25,10 +25,10 @@
 .sheet-page .search {
   min-width: 130px;
 }
-@media (min-width: 961px) {
+@media (width > 960px) {
   .main:has(.sheet-page.is-page-width) {
     max-width: 1180px;
-    padding: 32px 40px 24px;
+    padding: 32px 40px 0;
   }
   .sheet-page.is-page-width .page-header {
     margin-bottom: 24px;

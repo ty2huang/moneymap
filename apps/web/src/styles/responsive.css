@@ -65,6 +65,12 @@
     min-height: 0;
     padding: 24px 18px 18px;
   }
+  .main:has(.sheet-page.is-page-width) {
+    padding-bottom: 0;
+  }
+  .pivot-area {
+    padding-bottom: 18px;
+  }
 }
 
 @media (max-width: 720px) {
