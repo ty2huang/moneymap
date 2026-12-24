@@ -26,7 +26,9 @@ There are two of everything online, a Worker and a database: staging and product
 
 **Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, start one with `-cloud <staging's address>` and a data folder of its own. Installed servers only connect to production.
 
-**Production** only changes when someone starts the workflow [Release the web app](../../.github/workflows/release-web.yml) on `main` and it's approved. It releases the newest commit, or the one you name, if that was on staging. Before it asks for approval, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version). To undo a release, release the commit before it on [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app).
+**Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far, with the workflow [Release the web app](../../.github/workflows/release-web.yml). Once the commit has been on staging, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it.
+
+To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too.
 
 Both workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
 

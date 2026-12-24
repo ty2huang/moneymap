@@ -2,10 +2,14 @@ name: Release the web app
 
 # With the cloud, because one Worker has both.
 on:
+  push:
+    branches: [main]
+    paths: [apps/web/VERSION]
   workflow_dispatch:
     inputs:
       commit:
-        description: What to release, such as a commit that was on staging, or one to go back to. The newest if empty.
+        description: What to go back to, from the list of what was online
+        required: true
 
 permissions:
   contents: read
@@ -19,8 +23,10 @@ jobs:
   test:
     name: Test it with the released server
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # It first waits for staging, which can have earlier commits to do first.
+    timeout-minutes: 80
     permissions:
+      actions: read
       contents: read
       deployments: read
     outputs:

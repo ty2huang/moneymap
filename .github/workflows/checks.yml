@@ -107,6 +107,33 @@ jobs:
           path: apps/server/desktop/bin/screenshot.png
           retention-days: 7
 
+  versions:
+    name: Versions change on their own
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # Merging one starts a release. Staging runs this too, so what fails it can't be released.
+      - name: Check that a new version is the only change
+        run: |
+          changed=$(git diff --no-renames --name-only HEAD^ HEAD)
+          file=$(grep --line-regexp --extended-regexp 'apps/(server|web)/VERSION' <<<"$changed") || exit 0
+          if [[ $changed != "$file" || $file == *$'\n'* ]]; then
+            echo "::error::A pull request that changes a VERSION file starts a release, so it can't change anything else."
+            exit 1
+          fi
+          new=$(<"$file")
+          [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$new isn't a version like 1.2.3"; exit 1; }
+          if git cat-file -e "HEAD^:$file"; then
+            old=$(git show "HEAD^:$file")
+            printf '%s\n' "$old" "$new" | sort --check=silent --unique --version-sort ||
+              { echo "::error::$new isn't newer than $old"; exit 1; }
+          fi
+        shell: bash
+
   tidy:
     name: Formatting and generated code
     runs-on: ubuntu-latest

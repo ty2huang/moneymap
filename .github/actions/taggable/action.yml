@@ -16,7 +16,7 @@ runs:
         released=$(workflows "$COMMIT")
         newest=$(workflows main)
         if [[ $released != "$newest" ]]; then
-          echo "::error::GitHub can't release $COMMIT, because the workflows on main have changed since. Release a newer commit."
+          echo "::error::GitHub can't release $COMMIT, because the workflows on main have changed since. Merge another release pull request, with the next version."
           exit 1
         fi
       env:
