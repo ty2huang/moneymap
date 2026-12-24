@@ -59,6 +59,10 @@
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
+  /* Or using the bar would scroll the page up, to get what's in it out from under itself. */
+  .topbar > * {
+    scroll-margin-top: calc(-1 * (var(--topbar) + 8px));
+  }
   .main {
     padding: 24px 18px 56px;
   }
