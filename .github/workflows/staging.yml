@@ -49,3 +49,123 @@ jobs:
         working-directory: apps/cloud
         env:
           ADDRESS: ${{ steps.deploy.outputs.address }}
+
+  server-version:
+    name: Check if the server changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.next.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: next
+        run: |
+          version=$(installers/staging/next-version.sh)
+          echo "version=$version" >>"$GITHUB_OUTPUT"
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  server-build:
+    name: Build the staging server
+    needs: server-version
+    if: needs.server-version.outputs.version != ''
+    runs-on: windows-latest
+    timeout-minutes: 20
+    # For the token. A deployment would look like the web app's to releases.
+    environment:
+      name: staging
+      deployment: false
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - id: find
+        run: node apps/cloud/scripts/findAddress.ts staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+      - run: installers/windows/build.sh "$VERSION" "$CLOUD" setup
+        env:
+          VERSION: ${{ needs.server-version.outputs.version }}
+          CLOUD: ${{ steps.find.outputs.address }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: staging-server
+          path: setup
+          retention-days: 3
+
+  server-publish:
+    name: Publish the staging server
+    needs: [checks, server-version, server-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # It has the key that staging servers' updates are signed with.
+    environment:
+      name: server-staging
+      deployment: false
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      # If it can't be tagged, main has moved on, and the run for the newest commit publishes this change too.
+      - id: tag
+        uses: ./.github/actions/taggable
+        with:
+          commit: ${{ github.sha }}
+          required: "false"
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+        with:
+          go-version-file: apps/server/go.mod
+          # Other workflows could put something in the cache, and this runs with the key.
+          cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: staging-server
+          path: setup
+      - if: steps.tag.outputs.taggable == 'true'
+        run: installers/staging/publish.sh "$VERSION" setup
+        env:
+          VERSION: ${{ needs.server-version.outputs.version }}
+          UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  server-newest:
+    name: Have staging servers update
+    needs: server-publish
+    # Also if there's no new build, so that this repairs itself after a run that was cut off.
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: installers/staging/point.sh
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - run: installers/staging/clean-up.sh
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

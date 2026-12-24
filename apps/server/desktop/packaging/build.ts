@@ -1,4 +1,5 @@
 // Builds the desktop app for the system it runs on: node packaging/build.ts [version]
+// A version like 1.2.3-staging.4 makes it the one for MoneyMap Server (Staging).
 import { execFileSync } from "node:child_process";
 import { platform } from "node:os";
 import { dirname } from "node:path";
@@ -13,6 +14,11 @@ const run = (command: string, ...args: string[]) =>
 
 run("pnpm", "build");
 const linkerFlags = ["-s", "-w"];
+if (version.includes("-staging.")) {
+  linkerFlags.push("-X", "github.com/ty2huang/moneymap/apps/server/internal/edition.name=staging");
+}
+// Windows only has numbers in a file's version.
+const fileVersion = version.replace("-staging.", ".");
 if (isWindows) {
   // Go adds the icon and manifest from the .syso file it finds next to the code.
   run(
@@ -25,9 +31,9 @@ if (isWindows) {
     "--arch",
     "amd64",
     "--product-version",
-    version,
+    fileVersion,
     "--file-version",
-    version,
+    fileVersion,
   );
   linkerFlags.push("-H", "windowsgui");
 }

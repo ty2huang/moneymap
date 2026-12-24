@@ -18,6 +18,8 @@ import (
 	"strings"
 
 	"golang.org/x/mod/semver"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 )
 
 // ManifestName is the signed file in each release that lists the others.
@@ -127,15 +129,18 @@ func (k Keys) Read(signed []byte) (Manifest, error) {
 	return Manifest{}, ErrNotGenuine
 }
 
+const number = `(0|[1-9]\d{0,8})`
+
 var (
-	versionPattern = regexp.MustCompile(`^(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})\.(0|[1-9]\d{0,8})$`)
+	versionPattern        = regexp.MustCompile(`^` + number + `\.` + number + `\.` + number + `$`)
+	stagingVersionPattern = regexp.MustCompile(`^` + number + `\.` + number + `\.` + number + `-staging\.` + number + `$`)
 	// Names become part of paths and addresses.
 	namePattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$`)
 )
 
 func (m Manifest) check() error {
 	if !IsVersion(m.Version) {
-		return fmt.Errorf("%q isn't a version like 1.2.3", m.Version)
+		return fmt.Errorf("%q isn't a version of %s", m.Version, edition.Current.Title)
 	}
 	for _, f := range m.Files {
 		if !namePattern.MatchString(f.Name) || f.Size < 0 || f.Size > MaxFile || len(f.SHA256) != 2*sha256.Size {
@@ -154,8 +159,14 @@ func (m Manifest) File(name string) (File, error) {
 	return File{}, fmt.Errorf("version %s has no %s", m.Version, name)
 }
 
-// IsVersion is false for builds that were never released, such as "dev".
-func IsVersion(version string) bool { return versionPattern.MatchString(version) }
+// IsVersion is whether this edition can have a release with the version. It's false for builds that were never released,
+// such as "dev".
+func IsVersion(version string) bool {
+	if edition.Current.IsStaging {
+		return stagingVersionPattern.MatchString(version)
+	}
+	return versionPattern.MatchString(version)
+}
 
 // IsNewer needs both to be versions.
 func IsNewer(version, than string) bool { return semver.Compare("v"+version, "v"+than) > 0 }

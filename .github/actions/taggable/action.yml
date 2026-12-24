@@ -1,25 +1,38 @@
 name: Check that a commit can be tagged
-description: Fails if the commit's workflows differ from main's.
+description: Finds out if the commit's workflows are the same as main's.
 inputs:
   commit:
     description: Its full id.
     required: true
+  required:
+    description: Whether to fail if they aren't.
+    default: "true"
+outputs:
+  taggable:
+    description: Whether they are.
+    value: ${{ steps.compare.outputs.taggable }}
 runs:
   using: composite
   steps:
     # GitHub doesn't let a workflow's token tag such a commit: https://docs.github.com/en/rest/releases/releases#create-a-release
-    - shell: bash
+    - id: compare
+      shell: bash
       run: |
         workflows() {
           gh api "repos/$GH_REPO/contents/.github?ref=$1" --jq '.[] | select(.name == "workflows").sha'
         }
         released=$(workflows "$COMMIT")
         newest=$(workflows main)
-        if [[ $released != "$newest" ]]; then
+        if [[ $released == "$newest" ]]; then
+          echo "taggable=true" >>"$GITHUB_OUTPUT"
+        elif [[ $REQUIRED != true ]]; then
+          echo "taggable=false" >>"$GITHUB_OUTPUT"
+        else
           echo "::error::GitHub can't release $COMMIT, because the workflows on main have changed since. Merge another release pull request, with the next version."
           exit 1
         fi
       env:
         COMMIT: ${{ inputs.commit }}
+        REQUIRED: ${{ inputs.required }}
         GH_REPO: ${{ github.repository }}
         GH_TOKEN: ${{ github.token }}

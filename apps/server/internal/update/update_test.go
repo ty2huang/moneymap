@@ -386,3 +386,11 @@ func TestWaitingUntilTheUpdaterIsSure(t *testing.T) {
 		})
 	}
 }
+
+func TestAStagingServerUpdatesWithinMinutes(t *testing.T) {
+	f := newFake(t)
+	f.options.IsStaging = true
+	if got := New(f.options).timing; got.look+got.mostDelay > 15*time.Minute || got.retry != defaultTiming.retry {
+		t.Fatalf("got %+v", got)
+	}
+}

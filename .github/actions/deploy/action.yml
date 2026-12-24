@@ -29,6 +29,7 @@ runs:
         pnpm --filter @moneymap/cloud exec cf build --mode "$TO"
       env:
         TO: ${{ inputs.to }}
+        VITE_STAGING: ${{ inputs.to == 'staging' }}
     - id: find
       shell: bash
       working-directory: apps/cloud

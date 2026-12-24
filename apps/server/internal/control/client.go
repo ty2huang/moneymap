@@ -9,12 +9,13 @@ import (
 
 	"connectrpc.com/connect"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 	"github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1/controlv1connect"
 )
 
 // ErrNotRunning is what a Client's calls return when no server is using the data folder.
-var ErrNotRunning = errors.New("MoneyMap Server isn't running")
+var ErrNotRunning = errors.New(edition.Current.Title + " isn't running")
 
 type client = controlv1connect.ControlServiceClient
 

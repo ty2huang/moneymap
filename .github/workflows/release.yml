@@ -165,10 +165,8 @@ jobs:
             mkdir "$which"
             if [[ $RUNNER_OS == Windows ]]; then
               7z x "server-$which/moneymap-server-$PLATFORM.zip" "-o$which-server"
-              # Git Bash would turn options that start with one slash into paths.
-              "/c/Program Files (x86)/Inno Setup 6/ISCC.exe" //Qp "//DVersion=$version" "//O$(cygpath -aw "$which")" \
-                "//DServer=$(cygpath -aw "$which-server/moneymap-server.exe")" \
-                "//DDesktop=$(cygpath -aw apps/server/desktop/bin/moneymap-server-desktop.exe)" installers/windows/setup.iss
+              installers/windows/build-setup.sh "$version" "$which-server/moneymap-server.exe" \
+                apps/server/desktop/bin/moneymap-server-desktop.exe "$which"
             else
               mkdir "$which-server"
               tar -xzf "server-$which/moneymap-server-$PLATFORM.tar.gz" -C "$which-server"
@@ -421,7 +419,11 @@ jobs:
         working-directory: apps/server
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-      - run: gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap Server $VERSION" --generate-notes
+      - run: |
+          # Otherwise GitHub could list only what's new since a staging build.
+          previous=$(gh release view --json tagName --jq .tagName)
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap Server $VERSION" \
+            --generate-notes --notes-start-tag "$previous"
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}

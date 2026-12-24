@@ -22,6 +22,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/control/service"
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
@@ -54,9 +55,6 @@ type config struct {
 	webDir, timeZone        string
 }
 
-// defaultAddr is only reachable from this computer.
-const defaultAddr = "127.0.0.1:47821"
-
 func main() {
 	args := os.Args[1:]
 	if len(args) > 0 && (args[0] == "status" || args[0] == "update" || args[0] == "backup") {
@@ -78,11 +76,11 @@ func command(args []string) error {
 		if defaultCloud == "" {
 			return errors.New("this build can't be installed, because it wasn't given a cloud to connect to; see apps/server/README.md")
 		}
-		return background.Install(defaultAddr)
+		return background.Install(edition.Current.Address)
 	case "uninstall":
 		return background.Uninstall()
 	case "updater":
-		return background.RunUpdater(httpapi.Version, defaultAddr)
+		return background.RunUpdater(httpapi.Version, edition.Current.Address)
 	case "version":
 		fmt.Println(httpapi.Version)
 		return nil
@@ -98,7 +96,7 @@ func parse(args []string) (config, error) {
 	var c config
 	flags := flag.NewFlagSet("moneymap-server", flag.ExitOnError)
 	flags.Usage = func() {
-		fmt.Fprint(flags.Output(), `moneymap-server [options]   runs the server until you close it
+		fmt.Fprint(flags.Output(), inEdition(`moneymap-server [options]   runs the server until you close it
 moneymap-server install     runs it in the background, starting with the computer
 moneymap-server uninstall   stops that, and keeps the records
 moneymap-server version     prints which version this is
@@ -107,10 +105,10 @@ moneymap-server update      installs the newest version now, instead of when nob
 moneymap-server backup      shows the commands for backing up and restoring
 
 Options:
-`)
+`))
 		flags.PrintDefaults()
 	}
-	flags.StringVar(&c.addr, "addr", defaultAddr, "address to listen on; with -local, :47821 lets other devices on the network connect")
+	flags.StringVar(&c.addr, "addr", edition.Current.Address, "address to listen on; with -local, :47821 lets other devices on the network connect")
 	flags.StringVar(&c.dataDir, "data", "data", "folder for the household's records")
 	flags.StringVar(&c.cloud, "cloud", defaultCloud, "address of the MoneyMap web app that people sign in to, such as https://example.com")
 	flags.BoolVar(&c.noTunnel, "no-tunnel", false, "only let this computer's own browsers reach the records; for development")
@@ -316,7 +314,8 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	})
 	group.Go(func() error {
 		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
-			WebOrigin: c.cloud, ComputerName: computer, SecurityCode: securityCode,
+			ServerName: edition.Current.Title,
+			WebOrigin:  c.cloud, ComputerName: computer, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing,
 		})}))
 	})
