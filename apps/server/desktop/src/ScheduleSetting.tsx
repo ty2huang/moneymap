@@ -16,18 +16,10 @@ export function ScheduleSetting({ schedule, error, onChange }: Props) {
   const { weekly, weekday, hour } = schedule;
   return (
     <div className="setting">
-      <div className="setting-text">
-        <h3>Schedule</h3>
-        <p>If the computer is off then, it backs up once it’s on again.</p>
-        {error && (
-          <p className="problem" role="alert">
-            {error}
-          </p>
-        )}
-      </div>
+      <h2>Schedule</h2>
       <div className="schedule">
         <select
-          className="select select-sm"
+          className="select"
           aria-label="Day"
           value={weekly ? weekday : "daily"}
           onChange={({ target: { value } }) =>
@@ -46,7 +38,7 @@ export function ScheduleSetting({ schedule, error, onChange }: Props) {
           ))}
         </select>
         <select
-          className="select select-sm"
+          className="select"
           aria-label="Time"
           value={hour}
           onChange={({ target }) => onChange({ weekly, weekday, hour: Number(target.value) })}
@@ -58,6 +50,11 @@ export function ScheduleSetting({ schedule, error, onChange }: Props) {
           ))}
         </select>
       </div>
+      {error && (
+        <p className="problem" role="alert">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

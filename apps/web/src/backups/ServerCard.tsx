@@ -178,7 +178,8 @@ const BackupFolder = ({ status, computer }: FactProps) => (
     </div>
     {status.backupOnSameDrive && (
       <p className="fact-note">
-        On the same drive as the records. If that drive fails, both are lost.
+        On the same drive as the records. Unless the folder syncs to the cloud, losing that drive
+        loses both.
       </p>
     )}
   </div>

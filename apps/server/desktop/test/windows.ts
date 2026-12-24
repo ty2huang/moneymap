@@ -59,15 +59,17 @@ try {
   if (!context) throw new Error("The web view has no context");
   const page = context.pages()[0] ?? (await context.waitForEvent("page"));
   try {
-    await page.getByText("This computer is paired").waitFor();
+    await page.getByRole("button", { name: "Backups" }).click();
     await page.getByLabel("Day").selectOption("Fridays");
     await page.getByRole("button", { name: "Back up now" }).click();
-    await page.getByText("Backed up today").waitFor();
+    await page.getByText("Last one today").waitFor();
     await page.getByRole("button", { name: "Restore a backup…" }).click();
     await page.getByRole("dialog").getByRole("button", { name: /MB$/ }).first().click();
     await page.getByRole("button", { name: "Replace and restore" }).click();
     await page.getByRole("heading", { name: "Restored" }).waitFor();
     await page.getByRole("button", { name: "Close" }).last().click();
+    await page.getByRole("button", { name: "Back", exact: true }).click();
+    await page.getByRole("heading", { name: "Your records are online" }).waitFor();
     if (readdirSync(join(data, "backups")).length === 0) throw new Error("There’s no backup");
   } finally {
     await page.screenshot({ path: screenshot });

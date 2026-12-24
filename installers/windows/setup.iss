@@ -10,6 +10,7 @@
   #define ServerExe "moneymap-server-staging.exe"
   #define DesktopExe "moneymap-server-staging-desktop.exe"
   #define SetupName "MoneyMap-Server-Staging-Setup"
+  #define Icon "staging\icon.ico"
 #else
   #define Name "MoneyMap Server"
   #define AppId "{{6C0E3B52-1B0A-4B7C-9A5E-3D1C5B0F7A44}"
@@ -17,6 +18,7 @@
   #define ServerExe "moneymap-server.exe"
   #define DesktopExe "moneymap-server-desktop.exe"
   #define SetupName "MoneyMap-Server-Setup"
+  #define Icon "icon.ico"
 #endif
 
 [Setup]
@@ -27,7 +29,7 @@ AppPublisher=MoneyMap
 AppPublisherURL=https://github.com/ty2huang/moneymap
 ; Windows only has numbers here.
 VersionInfoVersion={#StringChange(Version, "-staging.", ".")}
-SetupIconFile=..\..\apps\server\desktop\packaging\icon.ico
+SetupIconFile=..\..\apps\server\desktop\packaging\{#Icon}
 UninstallDisplayIcon={app}\{#DesktopExe}
 UninstallDisplayName={#Name}
 ; moneymap-server install always uses this folder.

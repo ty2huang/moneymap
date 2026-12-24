@@ -130,6 +130,7 @@ func (b *Backups) change(ctx context.Context, do func(*settings)) error {
 type Status struct {
 	Folder           string
 	IsStandardFolder bool
+	// OnSameDrive is false for a folder that's known to sync to another place.
 	OnSameDrive      bool
 	Schedule         Schedule
 	TimeZone         string // empty while the server isn't paired
@@ -173,7 +174,8 @@ func (b *Backups) statusNow() Status {
 		Busy: len(b.running) > 0, Problem: problem, KeyConfirmed: current.KeyConfirmed,
 	}
 	// An error means that the folder's drive isn't there, so it's another one.
-	status.OnSameDrive, _ = sameDrive(b.dir, status.Folder)
+	isSame, _ := sameDrive(b.dir, status.Folder)
+	status.OnSameDrive = isSame && !isKnownToSync(status.Folder)
 	return status
 }
 

@@ -1,30 +1,29 @@
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
 import type { Schedule as ScheduleChoice } from "@moneymap/web/backups/times";
 import { useState } from "react";
-import { errorText, problemText, server } from "./api";
-import { pickFolder } from "./desktop";
+import { errorText, server } from "./api";
 import { moment } from "./moment";
-import { RecoveryKey } from "./RecoveryKey";
 import { Restore } from "./Restore";
 import { ScheduleSetting } from "./ScheduleSetting";
-import { useBackupChange } from "./useStatus";
+import { Screen } from "./Screen";
+import { useBackupActions, useBackupChange } from "./useStatus";
 
-export function Backups({ status, isPaired }: { status: BackupStatus; isPaired: boolean }) {
-  const [opened, setOpened] = useState<"key" | "restore" | null>(null);
-  const setFolder = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
-  const backUp = useBackupChange(() => server.backUpNow({}));
-
-  const choose = async () => {
-    const folder = await pickFolder();
-    if (folder) setFolder.mutate(folder);
-  };
-  const failed = setFolder.error ?? backUp.error;
-  const problem = failed ? errorText(failed) : status.problem && problemText(status.problem.kind);
+export function Backups({ status, onBack }: { status: BackupStatus; onBack: () => void }) {
+  const [isRestoring, setIsRestoring] = useState(false);
+  const { problem, isWorking, backUp, chooseFolder, resetFolder } = useBackupActions(status);
+  const { lastBackupAt, nextBackupAt, timeZone } = status;
   return (
-    <section className="card" aria-labelledby="backups">
-      <h2 id="backups">Backups</h2>
+    <Screen title="Backups" onBack={onBack}>
       <p>
-        <LastBackup status={status} isPaired={isPaired} />
+        {lastBackupAt
+          ? `Last one ${moment(lastBackupAt, timeZone)}`
+          : "Nothing is backed up here yet"}
+        {nextBackupAt && (
+          <>
+            <br />
+            Next one {moment(nextBackupAt, timeZone)}
+          </>
+        )}
       </p>
       {problem && (
         <p className="problem" role="alert">
@@ -33,25 +32,22 @@ export function Backups({ status, isPaired }: { status: BackupStatus; isPaired: 
       )}
 
       <div className="setting">
-        <div className="setting-text">
-          <h3>Folder</h3>
-          <p className="path">
-            {status.isStandardFolder && "On this computer: "}
-            {status.folder}
+        <h2>Folder</h2>
+        <p className="path">{status.folder}</p>
+        {status.onSameDrive && (
+          <p className="warning">
+            Same drive as your records.{" "}
+            {status.isStandardFolder
+              ? "Pick a USB or synced folder."
+              : "Unless it syncs to the cloud, pick another."}
           </p>
-          {status.onSameDrive && (
-            <p className="warning">
-              This is on the same drive as your records, so losing the drive could lose both. Choose
-              a USB drive, or a folder that syncs to the cloud.
-            </p>
-          )}
-        </div>
-        <div className="setting-buttons">
+        )}
+        <div className="setting-controls">
           <button
             type="button"
-            className="btn btn-secondary btn-sm"
-            disabled={setFolder.isPending}
-            onClick={choose}
+            className="btn btn-secondary"
+            disabled={isWorking}
+            onClick={chooseFolder}
           >
             Choose…
           </button>
@@ -59,8 +55,8 @@ export function Backups({ status, isPaired }: { status: BackupStatus; isPaired: 
             <button
               type="button"
               className="link-subtle"
-              disabled={setFolder.isPending}
-              onClick={() => setFolder.mutate("")}
+              disabled={isWorking}
+              onClick={resetFolder}
             >
               Use the standard folder
             </button>
@@ -70,61 +66,27 @@ export function Backups({ status, isPaired }: { status: BackupStatus; isPaired: 
 
       <Schedule schedule={status.schedule} />
 
-      <div className="setting">
-        <div className="setting-text">
-          <h3>Recovery key</h3>
-          {status.recoveryKeyConfirmed ? (
-            <p>Opens your backups on a new computer.</p>
-          ) : (
-            <p className="warning">
-              Save it somewhere other than this computer. Without it, nobody can open your backups
-              if this computer is lost.
-            </p>
-          )}
-        </div>
+      <div className="screen-end">
         <button
           type="button"
-          className={`btn btn-sm ${status.recoveryKeyConfirmed ? "btn-secondary" : "btn-primary"}`}
-          onClick={() => setOpened("key")}
+          className="btn btn-primary btn-block"
+          disabled={isWorking}
+          onClick={backUp}
         >
-          {status.recoveryKeyConfirmed ? "Show…" : "Save it…"}
-        </button>
-      </div>
-
-      <div className="actions">
-        <button
-          type="button"
-          className="btn btn-secondary"
-          disabled={!isPaired || status.busy || backUp.isPending}
-          onClick={() => backUp.mutate(undefined)}
-        >
-          {status.busy || backUp.isPending ? "Working…" : "Back up now"}
+          {isWorking ? "Working…" : "Back up now"}
         </button>
         <button
           type="button"
-          className="btn btn-ghost"
-          disabled={!isPaired || status.busy}
-          onClick={() => setOpened("restore")}
+          className="btn btn-ghost btn-block"
+          disabled={isWorking}
+          onClick={() => setIsRestoring(true)}
         >
           Restore a backup…
         </button>
       </div>
-
-      {opened === "key" && <RecoveryKey onClose={() => setOpened(null)} />}
-      {opened === "restore" && (
-        <Restore timeZone={status.timeZone} onClose={() => setOpened(null)} />
-      )}
-    </section>
+      {isRestoring && <Restore timeZone={timeZone} onClose={() => setIsRestoring(false)} />}
+    </Screen>
   );
-}
-
-function LastBackup({ status, isPaired }: { status: BackupStatus; isPaired: boolean }) {
-  if (!isPaired) return "Backups start once this computer is paired and has records.";
-  const next =
-    status.nextBackupAt && `The next one is ${moment(status.nextBackupAt, status.timeZone)}.`;
-  return status.lastBackupAt
-    ? `Backed up ${moment(status.lastBackupAt, status.timeZone)}. ${next}`
-    : `Nothing is backed up here yet. ${next}`;
 }
 
 function Schedule({ schedule }: { schedule: BackupSchedule | undefined }) {

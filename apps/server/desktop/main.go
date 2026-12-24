@@ -32,7 +32,10 @@ var debuggingPort string
 var dist embed.FS
 
 //go:embed packaging/icon.png
-var icon []byte
+var realIcon []byte
+
+//go:embed packaging/staging/icon.png
+var stagingIcon []byte
 
 func main() {
 	if err := run(); err != nil {
@@ -69,6 +72,12 @@ func run() error {
 		windowsOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + debuggingPort}
 	}
 
+	icon, address := realIcon, "/"
+	if edition.Current.IsStaging {
+		// src/edition.ts reads the address.
+		icon, address = stagingIcon, "/?staging"
+	}
+
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:     name,
@@ -87,11 +96,23 @@ func run() error {
 		},
 	})
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
-		Title: name, Width: 620, Height: 780, MinWidth: 440, MinHeight: 480,
-		BackgroundColour: application.NewRGB(245, 246, 248),
+		Title: name, Width: 416, Height: 610, MinWidth: 360, MinHeight: 480,
+		URL:              address,
+		BackgroundColour: application.NewRGB(255, 255, 255),
 		Linux:            application.LinuxWindow{Icon: icon},
+		Windows:          lightWindow(),
 	})
 	return app.Run()
+}
+
+// lightWindow gives the window a white title bar, like its page, which has no dark version.
+func lightWindow() application.WindowsWindow {
+	white := uint32(0xFFFFFF)
+	theme := &application.WindowTheme{TitleBarColour: &white}
+	return application.WindowsWindow{
+		Theme:       application.Light,
+		CustomTheme: application.ThemeSettings{LightModeActive: theme, LightModeInactive: theme},
+	}
 }
 
 // handler answers the window. No other program can reach it, because it isn't on the network.

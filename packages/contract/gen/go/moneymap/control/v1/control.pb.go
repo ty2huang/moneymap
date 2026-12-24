@@ -458,7 +458,8 @@ type BackupStatus struct {
 	Folder string `protobuf:"bytes,1,opt,name=folder,proto3" json:"folder,omitempty"`
 	// Whether that's the folder the server uses until someone chooses one, which is beside the records.
 	IsStandardFolder bool `protobuf:"varint,2,opt,name=is_standard_folder,json=isStandardFolder,proto3" json:"is_standard_folder,omitempty"`
-	// The backups are on the same drive as the records, so they would be lost together.
+	// The backups are on the same drive as the records, so they would be lost together unless their folder syncs to another
+	// place. False if the server knows that it does, but it can't tell for every app that syncs.
 	OnSameDrive bool            `protobuf:"varint,3,opt,name=on_same_drive,json=onSameDrive,proto3" json:"on_same_drive,omitempty"`
 	Schedule    *BackupSchedule `protobuf:"bytes,4,opt,name=schedule,proto3" json:"schedule,omitempty"`
 	// The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.

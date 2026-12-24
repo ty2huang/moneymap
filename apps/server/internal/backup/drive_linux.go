@@ -2,6 +2,8 @@ package backup
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
 
 	"golang.org/x/sys/unix"
 )
@@ -29,4 +31,24 @@ func sameDrive(a, b string) (bool, error) {
 		return false, err
 	}
 	return first.Dev == second.Dev, nil
+}
+
+// isKnownToSync looks for the hidden folder that Dropbox keeps in the root of the one it syncs. Linux has no way to ask
+// about others.
+// https://help.dropbox.com/delete-restore/cache-folder
+func isKnownToSync(path string) bool {
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
+	for {
+		if info, err := os.Stat(filepath.Join(path, ".dropbox.cache")); err == nil && info.IsDir() {
+			return true
+		}
+		parent := filepath.Dir(path)
+		if parent == path {
+			return false
+		}
+		path = parent
+	}
 }
