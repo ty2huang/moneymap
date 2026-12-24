@@ -38,6 +38,10 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - if: github.event_name == 'push'
+        uses: ./.github/actions/only-version
+        with:
+          before: ${{ github.event.before }}
       - id: staged
         uses: ./.github/actions/staged
         with:

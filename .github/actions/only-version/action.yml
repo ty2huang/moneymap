@@ -1,0 +1,30 @@
+name: Check that a new version is the only change
+description: >
+  Fails if apps/server/VERSION or apps/web/VERSION changed together with anything else, or to something that isn't a newer
+  version. Needs the git history back to the commit to compare with.
+inputs:
+  before:
+    description: The commit that the checked out one is compared with.
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        changed=$(git diff --no-renames --name-only "$BEFORE" HEAD)
+        file=$(grep --line-regexp --extended-regexp 'apps/(server|web)/VERSION' <<<"$changed") || exit 0
+        if [[ $changed != "$file" || $file == *$'\n'* ]]; then
+          echo "::error::A change to a VERSION file starts a release, so nothing else can change with it."
+          exit 1
+        fi
+        new=$(<"$file")
+        # The same as IsVersion in apps/server/internal/release, or servers wouldn't install it.
+        number='(0|[1-9][0-9]{0,8})'
+        [[ $new =~ ^$number\.$number\.$number$ ]] || { echo "::error::$new isn't a version like 1.2.3"; exit 1; }
+        if git cat-file -e "$BEFORE:$file"; then
+          old=$(git show "$BEFORE:$file")
+          printf '%s\n' "$old" "$new" | sort --check=silent --unique --version-sort ||
+            { echo "::error::$new isn't newer than $old"; exit 1; }
+        fi
+      env:
+        BEFORE: ${{ inputs.before }}
