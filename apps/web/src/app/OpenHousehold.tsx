@@ -157,6 +157,8 @@ const homeServer = createRoute({
   },
 });
 const router = createRouter({
+  // It scrolls on the pages with a report table. The router always does the window.
+  scrollToTopSelectors: [".main-wrap"],
   routeTree: root.addChildren([
     overview,
     transactions,
