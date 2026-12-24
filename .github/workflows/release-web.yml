@@ -2,10 +2,14 @@ name: Release the web app
 
 # With the cloud, because one Worker has both.
 on:
+  push:
+    branches: [main]
+    paths: [apps/web/VERSION]
   workflow_dispatch:
     inputs:
       commit:
-        description: What to release, such as a commit that was on staging, or one to go back to. The newest if empty.
+        description: What to go back to, from the list of what was online
+        required: true
 
 permissions:
   contents: read
@@ -19,8 +23,10 @@ jobs:
   test:
     name: Test it with the released server
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    # It first waits for staging, which can have earlier commits to do first.
+    timeout-minutes: 80
     permissions:
+      actions: read
       contents: read
       deployments: read
     outputs:
@@ -32,12 +38,27 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - if: github.event_name == 'push'
+        uses: ./.github/actions/only-version
+        with:
+          before: ${{ github.event.before }}
+          file: apps/web/VERSION
       - id: staged
         uses: ./.github/actions/staged
         with:
           commit: ${{ inputs.commit || github.sha }}
       - id: online
         uses: ./.github/actions/online
+      - name: Check that this isn't an earlier release that was started again
+        if: github.event_name == 'push' && steps.online.outputs.commit != ''
+        run: |
+          if [[ $COMMIT != "$ONLINE" ]] && git merge-base --is-ancestor "$COMMIT" "$ONLINE"; then
+            echo "::error::A newer version is online. To go back to this one, start the workflow by hand."
+            exit 1
+          fi
+        env:
+          COMMIT: ${{ steps.staged.outputs.commit }}
+          ONLINE: ${{ steps.online.outputs.commit }}
       - name: List what changes
         run: |
           if [[ -z $ONLINE ]]; then

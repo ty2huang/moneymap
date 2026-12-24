@@ -107,6 +107,26 @@ jobs:
           path: apps/server/desktop/bin/screenshot.png
           retention-days: 7
 
+  versions:
+    name: Versions change on their own
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # The first parent is what the pull request merges into. Releases check their own push.
+      - id: new
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/only-version
+        with:
+          before: HEAD^
+      - if: steps.new.outputs.file == 'apps/server/VERSION'
+        uses: ./.github/actions/newer
+        with:
+          version: ${{ steps.new.outputs.version }}
+
   tidy:
     name: Formatting and generated code
     runs-on: ubuntu-latest

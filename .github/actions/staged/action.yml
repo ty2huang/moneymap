@@ -1,5 +1,7 @@
 name: Check that a commit was on staging
-description: Fails unless the commit was put on staging and passed the checks there. The job needs the permission "deployments".
+description: >
+  Fails unless the commit was put on staging and passed the checks there. Waits if that's still going on. The job needs
+  the permissions "actions" and "deployments".
 inputs:
   commit:
     description: A commit or tag. A short id is enough.
@@ -15,15 +17,30 @@ runs:
       shell: bash
       run: |
         commit=$(gh api "repos/$GH_REPO/commits/$COMMIT" --jq .sha)
-        for id in $(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$commit" --jq '.[].id'); do
-          # The latest status isn't enough, because it turns "inactive" when the next commit is put on staging.
-          if [[ $(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq 'any(.state == "success")') == true ]]; then
-            echo "commit=$commit" >>"$GITHUB_OUTPUT"
-            exit
+        on_staging() {
+          local id
+          for id in $(gh api "repos/$GH_REPO/deployments?environment=staging&sha=$commit" --jq '.[].id'); do
+            # The latest status isn't enough, because it turns "inactive" when the next commit is put on staging.
+            if [[ $(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq 'any(.state == "success")') == true ]]; then
+              return
+            fi
+          done
+          return 1
+        }
+        # The Staging workflow may not be listed yet, or its deployment not marked as done yet, so one look isn't enough.
+        looks_left=6
+        until on_staging; do
+          running=$(gh api "repos/$GH_REPO/actions/workflows/staging.yml/runs?head_sha=$commit" \
+            --jq 'any(.workflow_runs[]; .status != "completed")')
+          if [[ $running == true ]]; then
+            looks_left=6
+          elif ((--looks_left == 0)); then
+            echo "::error::$commit hasn't been on staging. Re-run the Staging workflow and then this, or merge the next version if main has moved on."
+            exit 1
           fi
+          sleep 20
         done
-        echo "::error::$commit hasn't been on staging. Wait until the Staging workflow is done with it, or choose another commit."
-        exit 1
+        echo "commit=$commit" >>"$GITHUB_OUTPUT"
       env:
         COMMIT: ${{ inputs.commit }}
         GH_REPO: ${{ github.repository }}

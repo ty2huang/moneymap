@@ -1,0 +1,43 @@
+name: Check that a new version is the only change
+description: >
+  Fails if apps/server/VERSION or apps/web/VERSION changed together with anything else, or to something that isn't a
+  version. Needs the git history back to the commit to compare with.
+inputs:
+  before:
+    description: The commit that the checked out one is compared with.
+    required: true
+  file:
+    description: The one that has to have changed. If empty, either or neither can have.
+    default: ""
+outputs:
+  file:
+    description: The one that changed. Empty if neither did.
+    value: ${{ steps.find.outputs.file }}
+  version:
+    description: The new version.
+    value: ${{ steps.find.outputs.version }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      run: |
+        changed=$(git diff --no-renames --name-only "$BEFORE" HEAD)
+        file=$(grep --line-regexp --extended-regexp 'apps/(server|web)/VERSION' <<<"$changed" || true)
+        if [[ -n $REQUIRED && $file != "$REQUIRED" ]]; then
+          echo "::error::$REQUIRED has to change, and no other version with it."
+          exit 1
+        fi
+        [[ -n $file ]] || exit 0
+        if [[ $changed != "$file" || $file == *$'\n'* ]]; then
+          echo "::error::A change to a VERSION file starts a release, so nothing else can change with it."
+          exit 1
+        fi
+        version=$(<"$file")
+        # The same as IsVersion in apps/server/internal/release, or servers wouldn't install it.
+        number='(0|[1-9][0-9]{0,8})'
+        [[ $version =~ ^$number\.$number\.$number$ ]] || { echo "::error::$version isn't a version like 1.2.3"; exit 1; }
+        printf 'file=%s\nversion=%s\n' "$file" "$version" >>"$GITHUB_OUTPUT"
+      env:
+        BEFORE: ${{ inputs.before }}
+        REQUIRED: ${{ inputs.file }}
