@@ -235,16 +235,20 @@ func next[T any](t *testing.T, from <-chan T) T {
 	}
 }
 
-func startLink(t *testing.T, cloud *fakeCloud, onAssignment func(*cloudv1.Assignment) error) (*Link, <-chan error) {
+func startLink(t *testing.T, cloud *fakeCloud, onAssignment func(*cloudv1.Assignment) error, change ...func(*Options)) (*Link, <-chan error) {
 	t.Helper()
 	identity, err := LoadIdentity(filepath.Join(t.TempDir(), "key.pem"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	link := NewLink(Options{
+	options := Options{
 		Origin: cloud.origin, Identity: identity, ComputerName: "Den PC", Version: "test", ChannelKey: []byte("the public key that apps encrypt")[:32],
 		OnAssignment: func(_ context.Context, a *cloudv1.Assignment) error { return onAssignment(a) },
-	})
+	}
+	for _, do := range change {
+		do(&options)
+	}
+	link := NewLink(options)
 	link.timing = timing{
 		answer: 5 * time.Second, ping: 50 * time.Millisecond, silence: 5 * time.Second,
 		firstRetry: 10 * time.Millisecond, maxRetry: 50 * time.Millisecond, askAgain: 0,
@@ -359,5 +363,42 @@ func TestAnAssignmentThatFailsEndsRun(t *testing.T) {
 	next(t, cloud.conns).assign(&cloudv1.Assignment{})
 	if err := next(t, ended); !errors.Is(err, broken) {
 		t.Errorf("got %v", err)
+	}
+}
+
+func TestUpdates(t *testing.T) {
+	cloud := startCloud(t)
+	asked := make(chan struct{}, 10)
+	link, _ := startLink(t, cloud, func(*cloudv1.Assignment) error { return nil }, func(o *Options) {
+		o.Protocol = 7
+		o.OnUpdateRequest = func() { asked <- struct{}{} }
+	})
+	report := func(conn *cloudConn) *cloudv1.UpdateReport {
+		t.Helper()
+		for {
+			if update := next(t, conn.inbox).GetUpdateReport(); update != nil {
+				return update
+			}
+		}
+	}
+
+	first := next(t, cloud.conns)
+	if !first.proof.GetCanUpdate() || first.proof.GetProtocol() != 7 {
+		t.Errorf("got %v", first.proof)
+	}
+	first.assign(&cloudv1.Assignment{})
+	report(first)
+	first.send(&cloudv1.ToServer{Message: &cloudv1.ToServer_UpdateRequest{UpdateRequest: &cloudv1.UpdateRequest{}}})
+	next(t, asked)
+	link.SetUpdate(&cloudv1.UpdateReport{LatestVersion: "1.1.0", State: cloudv1.UpdateState_UPDATE_STATE_FAILED})
+	if got := report(first); got.GetLatestVersion() != "1.1.0" {
+		t.Errorf("got %v", got)
+	}
+
+	_ = first.conn.CloseNow()
+	second := next(t, cloud.conns)
+	second.assign(&cloudv1.Assignment{})
+	if got := report(second); got.GetState() != cloudv1.UpdateState_UPDATE_STATE_FAILED {
+		t.Errorf("got %v", got)
 	}
 }

@@ -22,6 +22,18 @@ p {
 .version {
   text-align: center;
 }
+.update {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+.update p {
+  margin: 0;
+}
+.update .btn {
+  flex: none;
+}
 .card {
   padding: 24px;
   background: var(--surface);

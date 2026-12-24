@@ -18,7 +18,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/control/v1/control.proto.
  */
 export const file_moneymap_control_v1_control: GenFile = /*@__PURE__*/
-  fileDesc("CiFtb25leW1hcC9jb250cm9sL3YxL2NvbnRyb2wucHJvdG8SE21vbmV5bWFwLmNvbnRyb2wudjEikgMKB1Byb2JsZW0SLwoEa2luZBgBIAEoDjIhLm1vbmV5bWFwLmNvbnRyb2wudjEuUHJvYmxlbS5LaW5kItUCCgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJRUQQABITCg9LSU5EX05PVF9QQUlSRUQQARITCg9LSU5EX01PVklOR19PVVQQAhIXChNLSU5EX0ZPTERFUl9NSVNTSU5HEAoSGwoXS0lORF9GT0xERVJfTk9UX0FMTE9XRUQQCxIcChhLSU5EX0ZPTERFUl9VTlJFQ09HTklTRUQQDBISCg5LSU5EX0RJU0tfRlVMTBANEhcKE0tJTkRfQkFDS1VQX01JU1NJTkcQFBIbChdLSU5EX0JBQ0tVUF9OT1RfQUxMT1dFRBAVEhcKE0tJTkRfQkFDS1VQX0RBTUFHRUQQFhISCg5LSU5EX1dST05HX0tFWRAXEhAKDEtJTkRfQkFEX0tFWRAYEhgKFEtJTkRfT1RIRVJfSE9VU0VIT0xEEBkSFgoSS0lORF9ORVdFUl9WRVJTSU9OEBoiEgoQR2V0U3RhdHVzUmVxdWVzdCLlAQoRR2V0U3RhdHVzUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoCRIVCg1jb21wdXRlcl9uYW1lGAIgASgJEhIKCndlYl9vcmlnaW4YAyABKAkSEQoJY29ubmVjdGVkGAQgASgIEg4KBnBhaXJlZBgFIAEoCBIUCgxwYWlyaW5nX2NvZGUYBiABKAkSMQoGYmFja3VwGAcgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMSFQoNc2VjdXJpdHlfY29kZRgIIAEoCRIRCgltb3ZpbmdfaW4YCSABKAgi4AIKDEJhY2t1cFN0YXR1cxIOCgZmb2xkZXIYASABKAkSGgoSaXNfc3RhbmRhcmRfZm9sZGVyGAIgASgIEhUKDW9uX3NhbWVfZHJpdmUYAyABKAgSNQoIc2NoZWR1bGUYBCABKAsyIy5tb25leW1hcC5jb250cm9sLnYxLkJhY2t1cFNjaGVkdWxlEhEKCXRpbWVfem9uZRgFIAEoCRIyCg5sYXN0X2JhY2t1cF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoObmV4dF9iYWNrdXBfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGJ1c3kYCCABKAgSLQoHcHJvYmxlbRgJIAEoCzIcLm1vbmV5bWFwLmNvbnRyb2wudjEuUHJvYmxlbRIeChZyZWNvdmVyeV9rZXlfY29uZmlybWVkGAogASgIIj8KDkJhY2t1cFNjaGVkdWxlEg4KBndlZWtseRgBIAEoCBIPCgd3ZWVrZGF5GAIgASgNEgwKBGhvdXIYAyABKA0iKAoWU2V0QmFja3VwRm9sZGVyUmVxdWVzdBIOCgZmb2xkZXIYASABKAkiTAoXU2V0QmFja3VwRm9sZGVyUmVzcG9uc2USMQoGYmFja3VwGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMiUQoYU2V0QmFja3VwU2NoZWR1bGVSZXF1ZXN0EjUKCHNjaGVkdWxlGAEgASgLMiMubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTY2hlZHVsZSJOChlTZXRCYWNrdXBTY2hlZHVsZVJlc3BvbnNlEjEKBmJhY2t1cBgBIAEoCzIhLm1vbmV5bWFwLmNvbnRyb2wudjEuQmFja3VwU3RhdHVzIhIKEEJhY2tVcE5vd1JlcXVlc3QiRgoRQmFja1VwTm93UmVzcG9uc2USMQoGYmFja3VwGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMiFwoVR2V0UmVjb3ZlcnlLZXlSZXF1ZXN0Ii4KFkdldFJlY292ZXJ5S2V5UmVzcG9uc2USFAoMcmVjb3Zlcnlfa2V5GAEgASgJIhsKGUNvbmZpcm1SZWNvdmVyeUtleVJlcXVlc3QiTwoaQ29uZmlybVJlY292ZXJ5S2V5UmVzcG9uc2USMQoGYmFja3VwGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMiFAoSTGlzdEJhY2t1cHNSZXF1ZXN0IkMKE0xpc3RCYWNrdXBzUmVzcG9uc2USLAoHYmFja3VwcxgBIAMoCzIbLm1vbmV5bWFwLmNvbnRyb2wudjEuQmFja3VwIlcKBkJhY2t1cBIMCgRwYXRoGAEgASgJEisKB21hZGVfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNpemVfYnl0ZXMYAyABKAQiOgoUSW5zcGVjdEJhY2t1cFJlcXVlc3QSDAoEcGF0aBgBIAEoCRIUCgxyZWNvdmVyeV9rZXkYAiABKAkicwoVSW5zcGVjdEJhY2t1cFJlc3BvbnNlEjIKDmxhc3RfY2hhbmdlX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhY2NvdW50cxgCIAEoBBIUCgx0cmFuc2FjdGlvbnMYAyABKAQiOgoUUmVzdG9yZUJhY2t1cFJlcXVlc3QSDAoEcGF0aBgBIAEoCRIUCgxyZWNvdmVyeV9rZXkYAiABKAkiSgoVUmVzdG9yZUJhY2t1cFJlc3BvbnNlEjEKBmJhY2t1cBgBIAEoCzIhLm1vbmV5bWFwLmNvbnRyb2wudjEuQmFja3VwU3RhdHVzMr4HCg5Db250cm9sU2VydmljZRJaCglHZXRTdGF0dXMSJS5tb25leW1hcC5jb250cm9sLnYxLkdldFN0YXR1c1JlcXVlc3QaJi5tb25leW1hcC5jb250cm9sLnYxLkdldFN0YXR1c1Jlc3BvbnNlEmwKD1NldEJhY2t1cEZvbGRlchIrLm1vbmV5bWFwLmNvbnRyb2wudjEuU2V0QmFja3VwRm9sZGVyUmVxdWVzdBosLm1vbmV5bWFwLmNvbnRyb2wudjEuU2V0QmFja3VwRm9sZGVyUmVzcG9uc2UScgoRU2V0QmFja3VwU2NoZWR1bGUSLS5tb25leW1hcC5jb250cm9sLnYxLlNldEJhY2t1cFNjaGVkdWxlUmVxdWVzdBouLm1vbmV5bWFwLmNvbnRyb2wudjEuU2V0QmFja3VwU2NoZWR1bGVSZXNwb25zZRJaCglCYWNrVXBOb3cSJS5tb25leW1hcC5jb250cm9sLnYxLkJhY2tVcE5vd1JlcXVlc3QaJi5tb25leW1hcC5jb250cm9sLnYxLkJhY2tVcE5vd1Jlc3BvbnNlEmkKDkdldFJlY292ZXJ5S2V5EioubW9uZXltYXAuY29udHJvbC52MS5HZXRSZWNvdmVyeUtleVJlcXVlc3QaKy5tb25leW1hcC5jb250cm9sLnYxLkdldFJlY292ZXJ5S2V5UmVzcG9uc2USdQoSQ29uZmlybVJlY292ZXJ5S2V5Ei4ubW9uZXltYXAuY29udHJvbC52MS5Db25maXJtUmVjb3ZlcnlLZXlSZXF1ZXN0Gi8ubW9uZXltYXAuY29udHJvbC52MS5Db25maXJtUmVjb3ZlcnlLZXlSZXNwb25zZRJgCgtMaXN0QmFja3VwcxInLm1vbmV5bWFwLmNvbnRyb2wudjEuTGlzdEJhY2t1cHNSZXF1ZXN0GigubW9uZXltYXAuY29udHJvbC52MS5MaXN0QmFja3Vwc1Jlc3BvbnNlEmYKDUluc3BlY3RCYWNrdXASKS5tb25leW1hcC5jb250cm9sLnYxLkluc3BlY3RCYWNrdXBSZXF1ZXN0GioubW9uZXltYXAuY29udHJvbC52MS5JbnNwZWN0QmFja3VwUmVzcG9uc2USZgoNUmVzdG9yZUJhY2t1cBIpLm1vbmV5bWFwLmNvbnRyb2wudjEuUmVzdG9yZUJhY2t1cFJlcXVlc3QaKi5tb25leW1hcC5jb250cm9sLnYxLlJlc3RvcmVCYWNrdXBSZXNwb25zZUJVWlNnaXRodWIuY29tL3R5Mmh1YW5nL21vbmV5bWFwL3BhY2thZ2VzL2NvbnRyYWN0L2dlbi9nby9tb25leW1hcC9jb250cm9sL3YxO2NvbnRyb2x2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiFtb25leW1hcC9jb250cm9sL3YxL2NvbnRyb2wucHJvdG8SE21vbmV5bWFwLmNvbnRyb2wudjEikgMKB1Byb2JsZW0SLwoEa2luZBgBIAEoDjIhLm1vbmV5bWFwLmNvbnRyb2wudjEuUHJvYmxlbS5LaW5kItUCCgRLaW5kEhQKEEtJTkRfVU5TUEVDSUZJRUQQABITCg9LSU5EX05PVF9QQUlSRUQQARITCg9LSU5EX01PVklOR19PVVQQAhIXChNLSU5EX0ZPTERFUl9NSVNTSU5HEAoSGwoXS0lORF9GT0xERVJfTk9UX0FMTE9XRUQQCxIcChhLSU5EX0ZPTERFUl9VTlJFQ09HTklTRUQQDBISCg5LSU5EX0RJU0tfRlVMTBANEhcKE0tJTkRfQkFDS1VQX01JU1NJTkcQFBIbChdLSU5EX0JBQ0tVUF9OT1RfQUxMT1dFRBAVEhcKE0tJTkRfQkFDS1VQX0RBTUFHRUQQFhISCg5LSU5EX1dST05HX0tFWRAXEhAKDEtJTkRfQkFEX0tFWRAYEhgKFEtJTkRfT1RIRVJfSE9VU0VIT0xEEBkSFgoSS0lORF9ORVdFUl9WRVJTSU9OEBoiEgoQR2V0U3RhdHVzUmVxdWVzdCKYAgoRR2V0U3RhdHVzUmVzcG9uc2USDwoHdmVyc2lvbhgBIAEoCRIVCg1jb21wdXRlcl9uYW1lGAIgASgJEhIKCndlYl9vcmlnaW4YAyABKAkSEQoJY29ubmVjdGVkGAQgASgIEg4KBnBhaXJlZBgFIAEoCBIUCgxwYWlyaW5nX2NvZGUYBiABKAkSMQoGYmFja3VwGAcgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMSFQoNc2VjdXJpdHlfY29kZRgIIAEoCRIRCgltb3ZpbmdfaW4YCSABKAgSMQoGdXBkYXRlGAogASgLMiEubW9uZXltYXAuY29udHJvbC52MS5VcGRhdGVTdGF0dXMifAoMVXBkYXRlU3RhdHVzEhIKCmNhbl91cGRhdGUYASABKAgSFgoObGF0ZXN0X3ZlcnNpb24YAiABKAkSLwoFc3RhdGUYAyABKA4yIC5tb25leW1hcC5jb250cm9sLnYxLlVwZGF0ZVN0YXRlEg8KB3Byb2JsZW0YBCABKAki4AIKDEJhY2t1cFN0YXR1cxIOCgZmb2xkZXIYASABKAkSGgoSaXNfc3RhbmRhcmRfZm9sZGVyGAIgASgIEhUKDW9uX3NhbWVfZHJpdmUYAyABKAgSNQoIc2NoZWR1bGUYBCABKAsyIy5tb25leW1hcC5jb250cm9sLnYxLkJhY2t1cFNjaGVkdWxlEhEKCXRpbWVfem9uZRgFIAEoCRIyCg5sYXN0X2JhY2t1cF9hdBgGIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASMgoObmV4dF9iYWNrdXBfYXQYByABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgwKBGJ1c3kYCCABKAgSLQoHcHJvYmxlbRgJIAEoCzIcLm1vbmV5bWFwLmNvbnRyb2wudjEuUHJvYmxlbRIeChZyZWNvdmVyeV9rZXlfY29uZmlybWVkGAogASgIIj8KDkJhY2t1cFNjaGVkdWxlEg4KBndlZWtseRgBIAEoCBIPCgd3ZWVrZGF5GAIgASgNEgwKBGhvdXIYAyABKA0iKAoWU2V0QmFja3VwRm9sZGVyUmVxdWVzdBIOCgZmb2xkZXIYASABKAkiTAoXU2V0QmFja3VwRm9sZGVyUmVzcG9uc2USMQoGYmFja3VwGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMiUQoYU2V0QmFja3VwU2NoZWR1bGVSZXF1ZXN0EjUKCHNjaGVkdWxlGAEgASgLMiMubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTY2hlZHVsZSJOChlTZXRCYWNrdXBTY2hlZHVsZVJlc3BvbnNlEjEKBmJhY2t1cBgBIAEoCzIhLm1vbmV5bWFwLmNvbnRyb2wudjEuQmFja3VwU3RhdHVzIhIKEEJhY2tVcE5vd1JlcXVlc3QiRgoRQmFja1VwTm93UmVzcG9uc2USMQoGYmFja3VwGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMiFwoVR2V0UmVjb3ZlcnlLZXlSZXF1ZXN0Ii4KFkdldFJlY292ZXJ5S2V5UmVzcG9uc2USFAoMcmVjb3Zlcnlfa2V5GAEgASgJIhsKGUNvbmZpcm1SZWNvdmVyeUtleVJlcXVlc3QiTwoaQ29uZmlybVJlY292ZXJ5S2V5UmVzcG9uc2USMQoGYmFja3VwGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5CYWNrdXBTdGF0dXMiFAoSTGlzdEJhY2t1cHNSZXF1ZXN0IkMKE0xpc3RCYWNrdXBzUmVzcG9uc2USLAoHYmFja3VwcxgBIAMoCzIbLm1vbmV5bWFwLmNvbnRyb2wudjEuQmFja3VwIlcKBkJhY2t1cBIMCgRwYXRoGAEgASgJEisKB21hZGVfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhIKCnNpemVfYnl0ZXMYAyABKAQiOgoUSW5zcGVjdEJhY2t1cFJlcXVlc3QSDAoEcGF0aBgBIAEoCRIUCgxyZWNvdmVyeV9rZXkYAiABKAkicwoVSW5zcGVjdEJhY2t1cFJlc3BvbnNlEjIKDmxhc3RfY2hhbmdlX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIQCghhY2NvdW50cxgCIAEoBBIUCgx0cmFuc2FjdGlvbnMYAyABKAQiOgoUUmVzdG9yZUJhY2t1cFJlcXVlc3QSDAoEcGF0aBgBIAEoCRIUCgxyZWNvdmVyeV9rZXkYAiABKAkiSgoVUmVzdG9yZUJhY2t1cFJlc3BvbnNlEjEKBmJhY2t1cBgBIAEoCzIhLm1vbmV5bWFwLmNvbnRyb2wudjEuQmFja3VwU3RhdHVzIhIKEFVwZGF0ZU5vd1JlcXVlc3QiRgoRVXBkYXRlTm93UmVzcG9uc2USMQoGdXBkYXRlGAEgASgLMiEubW9uZXltYXAuY29udHJvbC52MS5VcGRhdGVTdGF0dXMqmwEKC1VwZGF0ZVN0YXRlEhwKGFVQREFURV9TVEFURV9VTlNQRUNJRklFRBAAEhsKF1VQREFURV9TVEFURV9CQUNLSU5HX1VQEAESGwoXVVBEQVRFX1NUQVRFX0lOU1RBTExJTkcQAhIbChdVUERBVEVfU1RBVEVfUkVTVEFSVElORxADEhcKE1VQREFURV9TVEFURV9GQUlMRUQQBDKaCAoOQ29udHJvbFNlcnZpY2USWgoJR2V0U3RhdHVzEiUubW9uZXltYXAuY29udHJvbC52MS5HZXRTdGF0dXNSZXF1ZXN0GiYubW9uZXltYXAuY29udHJvbC52MS5HZXRTdGF0dXNSZXNwb25zZRJsCg9TZXRCYWNrdXBGb2xkZXISKy5tb25leW1hcC5jb250cm9sLnYxLlNldEJhY2t1cEZvbGRlclJlcXVlc3QaLC5tb25leW1hcC5jb250cm9sLnYxLlNldEJhY2t1cEZvbGRlclJlc3BvbnNlEnIKEVNldEJhY2t1cFNjaGVkdWxlEi0ubW9uZXltYXAuY29udHJvbC52MS5TZXRCYWNrdXBTY2hlZHVsZVJlcXVlc3QaLi5tb25leW1hcC5jb250cm9sLnYxLlNldEJhY2t1cFNjaGVkdWxlUmVzcG9uc2USWgoJQmFja1VwTm93EiUubW9uZXltYXAuY29udHJvbC52MS5CYWNrVXBOb3dSZXF1ZXN0GiYubW9uZXltYXAuY29udHJvbC52MS5CYWNrVXBOb3dSZXNwb25zZRJpCg5HZXRSZWNvdmVyeUtleRIqLm1vbmV5bWFwLmNvbnRyb2wudjEuR2V0UmVjb3ZlcnlLZXlSZXF1ZXN0GisubW9uZXltYXAuY29udHJvbC52MS5HZXRSZWNvdmVyeUtleVJlc3BvbnNlEnUKEkNvbmZpcm1SZWNvdmVyeUtleRIuLm1vbmV5bWFwLmNvbnRyb2wudjEuQ29uZmlybVJlY292ZXJ5S2V5UmVxdWVzdBovLm1vbmV5bWFwLmNvbnRyb2wudjEuQ29uZmlybVJlY292ZXJ5S2V5UmVzcG9uc2USYAoLTGlzdEJhY2t1cHMSJy5tb25leW1hcC5jb250cm9sLnYxLkxpc3RCYWNrdXBzUmVxdWVzdBooLm1vbmV5bWFwLmNvbnRyb2wudjEuTGlzdEJhY2t1cHNSZXNwb25zZRJmCg1JbnNwZWN0QmFja3VwEikubW9uZXltYXAuY29udHJvbC52MS5JbnNwZWN0QmFja3VwUmVxdWVzdBoqLm1vbmV5bWFwLmNvbnRyb2wudjEuSW5zcGVjdEJhY2t1cFJlc3BvbnNlEmYKDVJlc3RvcmVCYWNrdXASKS5tb25leW1hcC5jb250cm9sLnYxLlJlc3RvcmVCYWNrdXBSZXF1ZXN0GioubW9uZXltYXAuY29udHJvbC52MS5SZXN0b3JlQmFja3VwUmVzcG9uc2USWgoJVXBkYXRlTm93EiUubW9uZXltYXAuY29udHJvbC52MS5VcGRhdGVOb3dSZXF1ZXN0GiYubW9uZXltYXAuY29udHJvbC52MS5VcGRhdGVOb3dSZXNwb25zZUJVWlNnaXRodWIuY29tL3R5Mmh1YW5nL21vbmV5bWFwL3BhY2thZ2VzL2NvbnRyYWN0L2dlbi9nby9tb25leW1hcC9jb250cm9sL3YxO2NvbnRyb2x2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.control.v1.Problem
@@ -211,6 +211,11 @@ export type GetStatusResponse = Message<"moneymap.control.v1.GetStatusResponse">
    * @generated from field: bool moving_in = 9;
    */
   movingIn: boolean;
+
+  /**
+   * @generated from field: moneymap.control.v1.UpdateStatus update = 10;
+   */
+  update?: UpdateStatus | undefined;
 };
 
 /**
@@ -219,6 +224,44 @@ export type GetStatusResponse = Message<"moneymap.control.v1.GetStatusResponse">
  */
 export const GetStatusResponseSchema: GenMessage<GetStatusResponse> = /*@__PURE__*/
   messageDesc(file_moneymap_control_v1_control, 2);
+
+/**
+ * @generated from message moneymap.control.v1.UpdateStatus
+ */
+export type UpdateStatus = Message<"moneymap.control.v1.UpdateStatus"> & {
+  /**
+   * False for a server that wasn't installed from a release.
+   *
+   * @generated from field: bool can_update = 1;
+   */
+  canUpdate: boolean;
+
+  /**
+   * The newest release that the server knows about. Empty until it has looked.
+   *
+   * @generated from field: string latest_version = 2;
+   */
+  latestVersion: string;
+
+  /**
+   * @generated from field: moneymap.control.v1.UpdateState state = 3;
+   */
+  state: UpdateState;
+
+  /**
+   * Why the latest update didn't work, in English and for people who can look into it. Empty if it did.
+   *
+   * @generated from field: string problem = 4;
+   */
+  problem: string;
+};
+
+/**
+ * Describes the message moneymap.control.v1.UpdateStatus.
+ * Use `create(UpdateStatusSchema)` to create a new message.
+ */
+export const UpdateStatusSchema: GenMessage<UpdateStatus> = /*@__PURE__*/
+  messageDesc(file_moneymap_control_v1_control, 3);
 
 /**
  * @generated from message moneymap.control.v1.BackupStatus
@@ -296,7 +339,7 @@ export type BackupStatus = Message<"moneymap.control.v1.BackupStatus"> & {
  * Use `create(BackupStatusSchema)` to create a new message.
  */
 export const BackupStatusSchema: GenMessage<BackupStatus> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 3);
+  messageDesc(file_moneymap_control_v1_control, 4);
 
 /**
  * In the household's time zone.
@@ -329,7 +372,7 @@ export type BackupSchedule = Message<"moneymap.control.v1.BackupSchedule"> & {
  * Use `create(BackupScheduleSchema)` to create a new message.
  */
 export const BackupScheduleSchema: GenMessage<BackupSchedule> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 4);
+  messageDesc(file_moneymap_control_v1_control, 5);
 
 /**
  * @generated from message moneymap.control.v1.SetBackupFolderRequest
@@ -348,7 +391,7 @@ export type SetBackupFolderRequest = Message<"moneymap.control.v1.SetBackupFolde
  * Use `create(SetBackupFolderRequestSchema)` to create a new message.
  */
 export const SetBackupFolderRequestSchema: GenMessage<SetBackupFolderRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 5);
+  messageDesc(file_moneymap_control_v1_control, 6);
 
 /**
  * @generated from message moneymap.control.v1.SetBackupFolderResponse
@@ -365,7 +408,7 @@ export type SetBackupFolderResponse = Message<"moneymap.control.v1.SetBackupFold
  * Use `create(SetBackupFolderResponseSchema)` to create a new message.
  */
 export const SetBackupFolderResponseSchema: GenMessage<SetBackupFolderResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 6);
+  messageDesc(file_moneymap_control_v1_control, 7);
 
 /**
  * @generated from message moneymap.control.v1.SetBackupScheduleRequest
@@ -382,7 +425,7 @@ export type SetBackupScheduleRequest = Message<"moneymap.control.v1.SetBackupSch
  * Use `create(SetBackupScheduleRequestSchema)` to create a new message.
  */
 export const SetBackupScheduleRequestSchema: GenMessage<SetBackupScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 7);
+  messageDesc(file_moneymap_control_v1_control, 8);
 
 /**
  * @generated from message moneymap.control.v1.SetBackupScheduleResponse
@@ -399,7 +442,7 @@ export type SetBackupScheduleResponse = Message<"moneymap.control.v1.SetBackupSc
  * Use `create(SetBackupScheduleResponseSchema)` to create a new message.
  */
 export const SetBackupScheduleResponseSchema: GenMessage<SetBackupScheduleResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 8);
+  messageDesc(file_moneymap_control_v1_control, 9);
 
 /**
  * @generated from message moneymap.control.v1.BackUpNowRequest
@@ -412,7 +455,7 @@ export type BackUpNowRequest = Message<"moneymap.control.v1.BackUpNowRequest"> &
  * Use `create(BackUpNowRequestSchema)` to create a new message.
  */
 export const BackUpNowRequestSchema: GenMessage<BackUpNowRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 9);
+  messageDesc(file_moneymap_control_v1_control, 10);
 
 /**
  * @generated from message moneymap.control.v1.BackUpNowResponse
@@ -429,7 +472,7 @@ export type BackUpNowResponse = Message<"moneymap.control.v1.BackUpNowResponse">
  * Use `create(BackUpNowResponseSchema)` to create a new message.
  */
 export const BackUpNowResponseSchema: GenMessage<BackUpNowResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 10);
+  messageDesc(file_moneymap_control_v1_control, 11);
 
 /**
  * @generated from message moneymap.control.v1.GetRecoveryKeyRequest
@@ -442,7 +485,7 @@ export type GetRecoveryKeyRequest = Message<"moneymap.control.v1.GetRecoveryKeyR
  * Use `create(GetRecoveryKeyRequestSchema)` to create a new message.
  */
 export const GetRecoveryKeyRequestSchema: GenMessage<GetRecoveryKeyRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 11);
+  messageDesc(file_moneymap_control_v1_control, 12);
 
 /**
  * @generated from message moneymap.control.v1.GetRecoveryKeyResponse
@@ -461,7 +504,7 @@ export type GetRecoveryKeyResponse = Message<"moneymap.control.v1.GetRecoveryKey
  * Use `create(GetRecoveryKeyResponseSchema)` to create a new message.
  */
 export const GetRecoveryKeyResponseSchema: GenMessage<GetRecoveryKeyResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 12);
+  messageDesc(file_moneymap_control_v1_control, 13);
 
 /**
  * @generated from message moneymap.control.v1.ConfirmRecoveryKeyRequest
@@ -474,7 +517,7 @@ export type ConfirmRecoveryKeyRequest = Message<"moneymap.control.v1.ConfirmReco
  * Use `create(ConfirmRecoveryKeyRequestSchema)` to create a new message.
  */
 export const ConfirmRecoveryKeyRequestSchema: GenMessage<ConfirmRecoveryKeyRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 13);
+  messageDesc(file_moneymap_control_v1_control, 14);
 
 /**
  * @generated from message moneymap.control.v1.ConfirmRecoveryKeyResponse
@@ -491,7 +534,7 @@ export type ConfirmRecoveryKeyResponse = Message<"moneymap.control.v1.ConfirmRec
  * Use `create(ConfirmRecoveryKeyResponseSchema)` to create a new message.
  */
 export const ConfirmRecoveryKeyResponseSchema: GenMessage<ConfirmRecoveryKeyResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 14);
+  messageDesc(file_moneymap_control_v1_control, 15);
 
 /**
  * @generated from message moneymap.control.v1.ListBackupsRequest
@@ -504,7 +547,7 @@ export type ListBackupsRequest = Message<"moneymap.control.v1.ListBackupsRequest
  * Use `create(ListBackupsRequestSchema)` to create a new message.
  */
 export const ListBackupsRequestSchema: GenMessage<ListBackupsRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 15);
+  messageDesc(file_moneymap_control_v1_control, 16);
 
 /**
  * @generated from message moneymap.control.v1.ListBackupsResponse
@@ -523,7 +566,7 @@ export type ListBackupsResponse = Message<"moneymap.control.v1.ListBackupsRespon
  * Use `create(ListBackupsResponseSchema)` to create a new message.
  */
 export const ListBackupsResponseSchema: GenMessage<ListBackupsResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 16);
+  messageDesc(file_moneymap_control_v1_control, 17);
 
 /**
  * @generated from message moneymap.control.v1.Backup
@@ -550,7 +593,7 @@ export type Backup = Message<"moneymap.control.v1.Backup"> & {
  * Use `create(BackupSchema)` to create a new message.
  */
 export const BackupSchema: GenMessage<Backup> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 17);
+  messageDesc(file_moneymap_control_v1_control, 18);
 
 /**
  * @generated from message moneymap.control.v1.InspectBackupRequest
@@ -576,7 +619,7 @@ export type InspectBackupRequest = Message<"moneymap.control.v1.InspectBackupReq
  * Use `create(InspectBackupRequestSchema)` to create a new message.
  */
 export const InspectBackupRequestSchema: GenMessage<InspectBackupRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 18);
+  messageDesc(file_moneymap_control_v1_control, 19);
 
 /**
  * @generated from message moneymap.control.v1.InspectBackupResponse
@@ -605,7 +648,7 @@ export type InspectBackupResponse = Message<"moneymap.control.v1.InspectBackupRe
  * Use `create(InspectBackupResponseSchema)` to create a new message.
  */
 export const InspectBackupResponseSchema: GenMessage<InspectBackupResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 19);
+  messageDesc(file_moneymap_control_v1_control, 20);
 
 /**
  * @generated from message moneymap.control.v1.RestoreBackupRequest
@@ -630,7 +673,7 @@ export type RestoreBackupRequest = Message<"moneymap.control.v1.RestoreBackupReq
  * Use `create(RestoreBackupRequestSchema)` to create a new message.
  */
 export const RestoreBackupRequestSchema: GenMessage<RestoreBackupRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 20);
+  messageDesc(file_moneymap_control_v1_control, 21);
 
 /**
  * @generated from message moneymap.control.v1.RestoreBackupResponse
@@ -647,7 +690,77 @@ export type RestoreBackupResponse = Message<"moneymap.control.v1.RestoreBackupRe
  * Use `create(RestoreBackupResponseSchema)` to create a new message.
  */
 export const RestoreBackupResponseSchema: GenMessage<RestoreBackupResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_control_v1_control, 21);
+  messageDesc(file_moneymap_control_v1_control, 22);
+
+/**
+ * @generated from message moneymap.control.v1.UpdateNowRequest
+ */
+export type UpdateNowRequest = Message<"moneymap.control.v1.UpdateNowRequest"> & {
+};
+
+/**
+ * Describes the message moneymap.control.v1.UpdateNowRequest.
+ * Use `create(UpdateNowRequestSchema)` to create a new message.
+ */
+export const UpdateNowRequestSchema: GenMessage<UpdateNowRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_control_v1_control, 23);
+
+/**
+ * @generated from message moneymap.control.v1.UpdateNowResponse
+ */
+export type UpdateNowResponse = Message<"moneymap.control.v1.UpdateNowResponse"> & {
+  /**
+   * @generated from field: moneymap.control.v1.UpdateStatus update = 1;
+   */
+  update?: UpdateStatus | undefined;
+};
+
+/**
+ * Describes the message moneymap.control.v1.UpdateNowResponse.
+ * Use `create(UpdateNowResponseSchema)` to create a new message.
+ */
+export const UpdateNowResponseSchema: GenMessage<UpdateNowResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_control_v1_control, 24);
+
+/**
+ * @generated from enum moneymap.control.v1.UpdateState
+ */
+export enum UpdateState {
+  /**
+   * @generated from enum value: UPDATE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: UPDATE_STATE_BACKING_UP = 1;
+   */
+  BACKING_UP = 1,
+
+  /**
+   * @generated from enum value: UPDATE_STATE_INSTALLING = 2;
+   */
+  INSTALLING = 2,
+
+  /**
+   * The new version is being installed, or was and still has to show that it works. The server is gone for a while, and
+   * can already have the new version. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old
+   * version is back.
+   *
+   * @generated from enum value: UPDATE_STATE_RESTARTING = 3;
+   */
+  RESTARTING = 3,
+
+  /**
+   * @generated from enum value: UPDATE_STATE_FAILED = 4;
+   */
+  FAILED = 4,
+}
+
+/**
+ * Describes the enum moneymap.control.v1.UpdateState.
+ */
+export const UpdateStateSchema: GenEnum<UpdateState> = /*@__PURE__*/
+  enumDesc(file_moneymap_control_v1_control, 0);
 
 /**
  * @generated from service moneymap.control.v1.ControlService
@@ -738,6 +851,17 @@ export const ControlService: GenService<{
     methodKind: "unary";
     input: typeof RestoreBackupRequestSchema;
     output: typeof RestoreBackupResponseSchema;
+  },
+  /**
+   * Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
+   * goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
+   *
+   * @generated from rpc moneymap.control.v1.ControlService.UpdateNow
+   */
+  updateNow: {
+    methodKind: "unary";
+    input: typeof UpdateNowRequestSchema;
+    output: typeof UpdateNowResponseSchema;
   },
 }> = /*@__PURE__*/
   serviceDesc(file_moneymap_control_v1_control, 0);

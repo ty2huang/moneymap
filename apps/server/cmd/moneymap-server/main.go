@@ -30,6 +30,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/setup"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
+	"github.com/ty2huang/moneymap/apps/server/internal/update"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 )
 
@@ -57,7 +58,7 @@ const defaultAddr = "127.0.0.1:47821"
 
 func main() {
 	args := os.Args[1:]
-	if len(args) > 0 && (args[0] == "status" || args[0] == "backup") {
+	if len(args) > 0 && (args[0] == "status" || args[0] == "update" || args[0] == "backup") {
 		if err := controlCommand(args); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -79,6 +80,8 @@ func command(args []string) error {
 		return background.Install(defaultAddr)
 	case "uninstall":
 		return background.Uninstall()
+	case "updater":
+		return background.RunUpdater(httpapi.Version, defaultAddr)
 	case "version":
 		fmt.Println(httpapi.Version)
 		return nil
@@ -99,6 +102,7 @@ moneymap-server install     runs it in the background, starting with the compute
 moneymap-server uninstall   stops that, and keeps the records
 moneymap-server version     prints which version this is
 moneymap-server status      shows the pairing code, or how the server is doing
+moneymap-server update      installs the newest version now, instead of when nobody is using the server
 moneymap-server backup      shows the commands for backing up and restoring
 
 Options:
@@ -237,9 +241,25 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	group, ctx := errgroup.WithContext(ctx)
 	computer, securityCode := computerName(), channel.SecurityCode(key.Public())
 	var useRoute func(tunnel.Route)
-	link := cloud.NewLink(cloud.Options{
+	var link *cloud.Link
+	updates, err := newUpdates(c, served, backups, func(s update.Status) { link.SetUpdate(updateReport(s)) })
+	if err != nil {
+		return err
+	}
+	var onUpdateRequest func()
+	if updates != nil {
+		onUpdateRequest = func() {
+			go func() {
+				// The status says what went wrong.
+				_ = updates.Now(ctx)
+				// Even if nothing changed, because the cloud waits for an answer.
+				updates.Report()
+			}()
+		}
+	}
+	link = cloud.NewLink(cloud.Options{
 		Origin: c.cloud, Identity: identity, ComputerName: computer, Version: httpapi.Version,
-		ChannelKey: key.Public(),
+		ChannelKey: key.Public(), Protocol: live.Protocol, OnUpdateRequest: onUpdateRequest,
 		OnAssignment: func(ctx context.Context, assignment *cloudv1.Assignment) error {
 			if err := served.Assign(ctx, assignment); err != nil {
 				return err
@@ -248,6 +268,10 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 			return nil
 		},
 	})
+	if updates != nil {
+		updates.Report()
+		group.Go(func() error { return updates.Run(ctx) })
+	}
 	if c.noTunnel {
 		direct, err := net.Listen("tcp", "127.0.0.1:0")
 		if err != nil {
@@ -271,13 +295,21 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	}
 	useRoute(served.Route())
 
-	group.Go(func() error { return link.Run(ctx) })
+	group.Go(func() error {
+		if err := settle(ctx, served, updates); err != nil {
+			if ctx.Err() != nil {
+				return nil
+			}
+			return err
+		}
+		return link.Run(ctx)
+	})
 	group.Go(func() error { return served.RunMoves(ctx, link) })
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
-			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing,
+			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing, Updates: updates,
 		})
 	})
 	group.Go(func() error {

@@ -1,0 +1,13 @@
+[Unit]
+Description=MoneyMap Server updater
+Documentation=https://github.com/ty2huang/moneymap
+ConditionFileIsExecutable={{.}}
+After=moneymap-server.service
+
+[Service]
+# Not oneshot, because it also starts with the computer, and the rest of that shouldn't wait for an update.
+Type=exec
+ExecStart={{.}} updater
+
+[Install]
+WantedBy=default.target

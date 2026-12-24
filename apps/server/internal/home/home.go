@@ -53,6 +53,10 @@ type Home struct {
 	household *Household // nil while the server isn't paired
 	copying   copying
 
+	// The path of the database that an update of this server changed. Until Settle, no app can connect, because a crash before then
+	// takes back what they would save. Nil otherwise.
+	unsettled atomic.Pointer[string]
+
 	// Has a value once there may be a household to move here.
 	mayMove chan struct{}
 }
@@ -75,7 +79,37 @@ func Open(ctx context.Context, options Options) (*Home, error) {
 		return h, nil
 	}
 	h.isSaved.Store(true)
+	if household := saved.GetHousehold(); household != nil {
+		path, err := h.recordsPath(household.GetId())
+		if err != nil {
+			return nil, err
+		}
+		isGuarding, err := store.Guard(ctx, path)
+		if err != nil {
+			return nil, fmt.Errorf("keeping a copy of the records before updating them: %w", err)
+		}
+		if isGuarding {
+			h.unsettled.Store(&path)
+		}
+	}
 	return h, h.serve(ctx, saved)
+}
+
+// IsSettled is false if this version changed the database when it started, until Settle. Until then, going back to the
+// version before it also undoes everything else that happens to the database, so don't let the cloud assign anything.
+func (h *Home) IsSettled() bool { return h.unsettled.Load() == nil }
+
+// Settle keeps what this version did to the database, and lets the apps in. Call it once nothing can go back anymore.
+func (h *Home) Settle(ctx context.Context) error {
+	path := h.unsettled.Load()
+	if path == nil {
+		return nil
+	}
+	if err := store.EndGuard(ctx, *path); err != nil {
+		return err
+	}
+	h.unsettled.Store(nil)
+	return nil
 }
 
 func (h *Home) path() string { return filepath.Join(h.options.Dir, "assignment.json") }
@@ -219,7 +253,17 @@ func (h *Home) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
+	if !h.IsSettled() {
+		http.Error(w, "still updating", http.StatusServiceUnavailable)
+		return
+	}
 	household.ServeHTTP(w, r)
+}
+
+// IsInUse is whether any app has the household's records open.
+func (h *Home) IsInUse() bool {
+	household := h.current()
+	return household != nil && household.IsInUse()
 }
 
 func (h *Home) IsPaired() bool { return h.current() != nil }
@@ -252,6 +296,9 @@ func (h *Home) Replace(ctx context.Context, path string, keep func() error) erro
 	household := h.current()
 	if household == nil {
 		return errClosed
+	}
+	if !h.IsSettled() {
+		return errors.New("an update is finishing, so try again in a minute")
 	}
 	return household.Replace(ctx, path, keep)
 }

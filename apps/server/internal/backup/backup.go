@@ -323,6 +323,22 @@ func (b *Backups) BackUp(ctx context.Context) error {
 	return err
 }
 
+// BackUpHere makes a backup in the standard folder, which is always there, for before something risky. It does nothing if
+// there's nothing to lose yet.
+func (b *Backups) BackUpHere(ctx context.Context) error {
+	if err := b.start(ctx); err != nil {
+		return err
+	}
+	defer b.finish()
+	if _, paired := b.records.Household(); !paired {
+		return nil
+	}
+	if records, err := b.records.Describe(ctx); err != nil || records.IsUntouched {
+		return err
+	}
+	return b.backUpTo(ctx, "")
+}
+
 func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 	folder := chosen
 	if chosen == "" {

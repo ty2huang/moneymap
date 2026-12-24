@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
-import { MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
+import { type HomeServer, MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { useState } from "react";
 import { OnlineState } from "../backups/OnlineState";
 import { Fact, ServerCard } from "../backups/ServerCard";
@@ -10,22 +10,35 @@ import type { CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
 import { MoveDialog } from "./MoveDialog";
 import { RenameDialog } from "./RenameDialog";
+import { hasNewer, isServerOnline, needsUpdate } from "./serverStates";
+import { useServerUpdate } from "./useServerUpdate";
 
 export function HomeComputer({ householdId, details, isOwner }: CardProps) {
   const { change } = useHouseholdChange(householdId);
+  const { update } = useServerUpdate(householdId);
   const [open, setOpen] = useState<"rename" | "move" | null>(null);
   const close = () => setOpen(null);
   const { server, move } = details.household ?? {};
   if (!server) return null;
-  const { label, state, lastSeenAt, version } = server;
-  const isOnline = state === ServerState.ONLINE;
+  const { label, state, lastSeenAt } = server;
+  const isOnline = isServerOnline(server);
+  const isUpdating = state === ServerState.UPDATING;
+  const hasFailed = state === ServerState.UPDATE_FAILED;
+  const canUpdate =
+    isOnline && server.canUpdate && !move && (hasFailed || needsUpdate(server) || hasNewer(server));
   const facts = (
     <>
       <Fact label="Status">
-        <OnlineState
-          isOnline={isOnline}
-          {...(lastSeenAt && { lastSeen: timestampDate(lastSeenAt) })}
-        />
+        {isUpdating ? (
+          <span className="state is-busy">Updating</span>
+        ) : isOnline && needsUpdate(server) ? (
+          <span className="state is-off">Needs an update</span>
+        ) : (
+          <OnlineState
+            isOnline={isOnline}
+            {...(lastSeenAt && { lastSeen: timestampDate(lastSeenAt) })}
+          />
+        )}
       </Fact>
       <Fact label="Computer">
         <span className="server-name">{label}</span>
@@ -47,18 +60,27 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
     <ServerCard
       computer={<strong>{label}</strong>}
       isOwner={isOwner}
-      version={version}
+      version={server.version && <Version server={server} />}
       facts={facts}
       actions={
-        !move && (
-          <button
-            type="button"
-            className="btn btn-secondary btn-sm"
-            onClick={() => setOpen("move")}
-          >
-            Move to another computer
-          </button>
-        )
+        <>
+          {!move && (
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              disabled={isUpdating}
+              title={isUpdating ? "Can’t be moved while the server is updating" : undefined}
+              onClick={() => setOpen("move")}
+            >
+              Move to another computer
+            </button>
+          )}
+          {canUpdate && (
+            <button type="button" className="btn btn-primary btn-sm" onClick={update}>
+              {hasFailed ? "Try again" : "Update now"}
+            </button>
+          )}
+        </>
       }
     >
       {move && (
@@ -104,6 +126,29 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
         />
       )}
     </ServerCard>
+  );
+}
+
+function Version({ server }: { server: HomeServer }) {
+  const { state, version, latestVersion } = server;
+  const late = (text: string) => <span className="is-late">{text}</span>;
+  const status =
+    state === ServerState.UPDATING
+      ? hasNewer(server) && `updating to ${latestVersion}`
+      : state === ServerState.UPDATE_FAILED
+        ? late("update failed")
+        : !isServerOnline(server)
+          ? null
+          : needsUpdate(server)
+            ? late("update required")
+            : hasNewer(server)
+              ? `${latestVersion} is available`
+              : latestVersion && "up to date";
+  return (
+    <>
+      {version}
+      {status && <> · {status}</>}
+    </>
   );
 }
 

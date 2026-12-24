@@ -142,6 +142,9 @@
 .state.is-ok {
   color: var(--success);
 }
+.state.is-busy::before {
+  background: var(--accent);
+}
 .state.is-off {
   color: var(--warning);
 }
@@ -217,6 +220,14 @@
 .server-version {
   font-size: 12.5px;
   color: var(--text-3);
+}
+.server-version .is-late {
+  color: var(--warning);
+}
+.server-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .server-card .card-foot .btn-secondary {
   background: var(--surface);

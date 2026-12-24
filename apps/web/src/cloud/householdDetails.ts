@@ -3,15 +3,18 @@ import {
   type GetHouseholdResponse,
   type Member as MemberMessage,
   Role as RoleMessage,
+  ServerState,
 } from "@moneymap/contract/cloud";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import type { Member, Role } from "../data/model";
 import { toast } from "../ui/toast";
 import { codeOf, households, kept } from "./api";
+import { needsUpdate } from "./serverStates";
 
 const LOOK_EVERY_MS = 15_000;
 const LOOK_EVERY_MS_IN_A_MOVE = 5000;
+const LOOK_EVERY_MS_IN_AN_UPDATE = 3000;
 
 export const roleOf = (role: RoleMessage): Role =>
   role === RoleMessage.OWNER ? "owner" : role === RoleMessage.EDITOR ? "editor" : "viewer";
@@ -53,7 +56,10 @@ export function useHouseholdDetails(householdId: string, { isWatched = false } =
     queryKey: householdKey(householdId),
     async queryFn({ signal }): Promise<HouseholdDetails> {
       try {
-        return withPeople(await households.getHousehold({ householdId }, { signal }));
+        const before = queries.getQueryData<HouseholdDetails>(householdKey(householdId));
+        const now = withPeople(await households.getHousehold({ householdId }, { signal }));
+        if (before) sayIfUpdated(before, now);
+        return now;
       } catch (error) {
         // Signed out or removed since the app opened, so it has to look again at who's here.
         if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) {
@@ -64,14 +70,29 @@ export function useHouseholdDetails(householdId: string, { isWatched = false } =
     },
     ...kept,
     refetchInterval({ state }) {
-      if (state.data?.household?.move) return LOOK_EVERY_MS_IN_A_MOVE;
-      return isWatched && LOOK_EVERY_MS;
+      const { move, server } = state.data?.household ?? {};
+      if (server?.state === ServerState.UPDATING) return LOOK_EVERY_MS_IN_AN_UPDATE;
+      if (move) return LOOK_EVERY_MS_IN_A_MOVE;
+      return (isWatched || (server && needsUpdate(server))) && LOOK_EVERY_MS;
     },
   });
   // Shown on top rather than put in the cache, so that a change that fails leaves nothing behind.
   const data =
     saved && expected.reduce((now, expect) => (expect ? withPeople(expect(now)) : now), saved);
   return { data, failureCount };
+}
+
+const RESTARTING = 2;
+
+function sayIfUpdated(
+  { household: before }: HouseholdDetails,
+  { household: now }: HouseholdDetails,
+) {
+  const last = before?.server;
+  if (last?.state !== ServerState.UPDATING || now?.server?.state !== ServerState.ONLINE) return;
+  // It can already have the new version while it's restarting. If it stays online after that, the update worked.
+  if (last.updateStep !== RESTARTING && last.version === now.server.version) return;
+  toast(`Updated ${now.name}’s server to ${now.server.version}`);
 }
 
 const PROBLEMS: Partial<Record<Code, string>> = {

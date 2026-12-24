@@ -73,8 +73,9 @@ message HomeServer {
   ServerState state = 3;
   google.protobuf.Timestamp last_seen_at = 4;
   string version = 5;
+  // The newest one that the server knows about. Empty if it can't say.
   string latest_version = 6;
-  // Steps finished while updating.
+  // Steps finished while updating: 1 once the records are backed up, 2 once the new version is ready to start.
   uint32 update_step = 7;
   // Copies of what it last reported, to show while it's offline.
   bool backup_weekly = 8;
@@ -85,6 +86,10 @@ message HomeServer {
   // Apps encrypt to this X25519 key. Empty if the server is too old to have one.
   bytes channel_key = 13;
   bool backup_failing = 14;
+  // Whether UpdateServer works. If it's too old for that, someone has to install the new version on the computer itself.
+  bool can_update = 15;
+  // The newest version of the home contract that the server knows, as in Welcome.protocol. 0 is the same as 1.
+  uint32 protocol = 16;
 }
 
 enum ServerState {
@@ -92,7 +97,9 @@ enum ServerState {
   SERVER_STATE_ONLINE = 1;
   SERVER_STATE_OFFLINE = 2;
   SERVER_STATE_UPDATING = 3;
+  // Never sent, because only the app knows what it needs. It compares HomeServer.protocol.
   SERVER_STATE_TOO_OLD = 4;
+  // Online, but the last update didn't work, so it's still the old version.
   SERVER_STATE_UPDATE_FAILED = 5;
 }
 
@@ -147,10 +154,13 @@ service HouseholdService {
   // Moves the household to another computer, which copies the records from the old one first. The old one keeps its
   // copy. Nobody can use the records meanwhile, and Household.move says how it goes. Fails like CheckPairingCode does, and
   // with FAILED_PRECONDITION if the household is moving already, or if the old computer is offline or too old to copy
-  // from, and with UNIMPLEMENTED if the new one is too old.
+  // from, with UNIMPLEMENTED if the new one is too old, and with UNAVAILABLE while either is updating. The
+  // old one doesn't matter with without_records, because it may have broken down during an update.
   rpc MoveServer(MoveServerRequest) returns (MoveServerResponse);
   // Does nothing if the household isn't moving. FAILED_PRECONDITION if it's too late.
   rpc CancelServerMove(CancelServerMoveRequest) returns (CancelServerMoveResponse);
+  // Asks the server to install the newest version now. HomeServer.state says how it goes. Does nothing if it's updating
+  // already. FAILED_PRECONDITION if it's offline, can't update itself, or the household is moving to another computer.
   rpc UpdateServer(UpdateServerRequest) returns (UpdateServerResponse);
 }
 

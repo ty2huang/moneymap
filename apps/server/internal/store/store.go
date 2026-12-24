@@ -75,14 +75,27 @@ func connect(path string) (*sql.DB, error) {
 
 func (s *Store) Close() error { return s.sql.Close() }
 
-func (s *Store) prepare(ctx context.Context, household Household) error {
+func (s *Store) migrations() (*goose.Provider, error) {
 	files, err := fs.Sub(migrations, "migrations")
+	if err != nil {
+		return nil, err
+	}
+	return goose.NewProvider(goose.DialectSQLite3, s.sql, files)
+}
+
+func (s *Store) prepare(ctx context.Context, household Household) error {
+	provider, err := s.migrations()
 	if err != nil {
 		return err
 	}
-	provider, err := goose.NewProvider(goose.DialectSQLite3, s.sql, files)
+	version, err := provider.GetDBVersion(ctx)
 	if err != nil {
 		return err
+	}
+	if newest, err := newestMigration(); err != nil {
+		return err
+	} else if version > newest {
+		return ErrNewerVersion
 	}
 	if _, err := provider.Up(ctx); err != nil {
 		return fmt.Errorf("updating the database: %w", err)

@@ -52,7 +52,7 @@ done
 expect_version "$old_version"
 
 step "Refuse a damaged download"
-cp -r "$new" "$work/damaged"
+cp -R "$new" "$work/damaged"
 for file in "$work"/damaged/*.tar.gz; do echo damaged >>"$file"; done
 if install_from "$work/damaged"; then fail "it installed a damaged download"; fi
 expect_version "$old_version"

@@ -1,0 +1,122 @@
+package release
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
+)
+
+// Set when building the servers that the installers' tests update. Anyone who could change them could also change the
+// rest of the program.
+var (
+	// The private half is the secret UPDATE_SIGNING_KEY of the repository's server-release environment.
+	publicKeys = "DLFyfjMg2HCJneC/t0Rsk4hicRUINH+0C0w8qOtT9fU="
+	address    = "https://github.com/ty2huang/moneymap/releases"
+)
+
+const (
+	maxManifest = 1 << 20
+	fileLimit   = time.Hour
+	askLimit    = time.Minute
+)
+
+// Source is where releases are published.
+type Source struct {
+	// Address has the releases at /latest/download/ and /download/v1.2.3/, as on GitHub.
+	Address string
+	Keys    Keys
+}
+
+// Published is where this server's releases are.
+func Published() (Source, error) {
+	keys, err := ParseKeys(publicKeys)
+	return Source{Address: address, Keys: keys}, err
+}
+
+// Release is a genuine manifest, and where its files are.
+type Release struct {
+	Manifest
+	signed []byte
+	folder string
+}
+
+func (s Source) Latest(ctx context.Context) (Release, error) {
+	latest, err := s.read(ctx, s.Address+"/latest/download/")
+	if err != nil {
+		return Release{}, err
+	}
+	// Another release can become the latest before its files are downloaded.
+	latest.folder = s.folderOf(latest.Version)
+	return latest, nil
+}
+
+func (s Source) Version(ctx context.Context, version string) (Release, error) {
+	found, err := s.read(ctx, s.folderOf(version))
+	if err == nil && found.Version != version {
+		err = fmt.Errorf("the release of version %s says it's %s", version, found.Version)
+	}
+	return found, err
+}
+
+func (s Source) folderOf(version string) string { return s.Address + "/download/v" + version + "/" }
+
+func (s Source) read(ctx context.Context, folder string) (Release, error) {
+	ctx, cancel := context.WithTimeout(ctx, askLimit)
+	defer cancel()
+	body, err := get(ctx, folder+ManifestName)
+	if err != nil {
+		return Release{}, err
+	}
+	defer func() { _ = body.Close() }()
+	signed, err := io.ReadAll(io.LimitReader(body, maxManifest))
+	if err != nil {
+		return Release{}, err
+	}
+	m, err := s.Keys.Read(signed)
+	return Release{Manifest: m, signed: signed, folder: folder}, err
+}
+
+// Download puts the manifest and one of the files in dir, which it empties first.
+func (r Release) Download(ctx context.Context, name, dir string) error {
+	file, err := r.File(name)
+	if err != nil {
+		return err
+	}
+	if err := errors.Join(fileswap.RemoveAll(ctx, dir), os.MkdirAll(dir, 0o700)); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, fileLimit)
+	defer cancel()
+	body, err := get(ctx, r.folder+name)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = body.Close() }()
+	if err := file.CopyTo(filepath.Join(dir, name), body); err != nil {
+		return err
+	}
+	return os.WriteFile(filepath.Join(dir, ManifestName), r.signed, 0o600)
+}
+
+func get(ctx context.Context, url string) (io.ReadCloser, error) {
+	request, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return nil, err
+	}
+	response, err := http.DefaultClient.Do(request)
+	if err != nil {
+		return nil, err
+	}
+	if response.StatusCode != http.StatusOK {
+		_ = response.Body.Close()
+		return nil, fmt.Errorf("downloading %s: %s", url, response.Status)
+	}
+	return response.Body, nil
+}

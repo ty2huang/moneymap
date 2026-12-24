@@ -29,6 +29,9 @@ type folders struct {
 func (f folders) exe() string { return filepath.Join(f.program, "moneymap-server.exe") }
 func (f folders) log() string { return filepath.Join(f.data, "logs", "server.log") }
 
+// updater is in Program Files, so that only administrators can change what's in it.
+func (f folders) updater() string { return filepath.Join(f.program, "updater") }
+
 func findFolders() (folders, error) {
 	programs, err := windows.KnownFolderPath(windows.FOLDERID_ProgramFiles, 0)
 	if err != nil {
@@ -147,6 +150,9 @@ func Install(address string) error {
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see %s: %w", f.log(), err)
 	}
+	if err := putUpdater(f); err != nil {
+		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+	}
 	if err := addToSearchPath(f.program); err != nil {
 		return fmt.Errorf("the server is running, but terminals won't find the moneymap-server command: %w", err)
 	}
@@ -160,6 +166,10 @@ func Uninstall() error {
 	if err != nil {
 		return err
 	}
+	// Windows won't delete it while it's running.
+	if err := fileswap.Remove(context.Background(), f.updaterCopy()); err != nil {
+		return fmt.Errorf("the server is being updated, so try again in a few minutes: %w", err)
+	}
 	before, err := stop(s)
 	if err != nil {
 		return err
@@ -168,6 +178,9 @@ func Uninstall() error {
 		if err := s.Uninstall(); err != nil {
 			return err
 		}
+	}
+	if err := removeUpdater(f); err != nil {
+		return err
 	}
 	if err := removeProgram(f.exe()); err != nil {
 		return err
@@ -187,7 +200,7 @@ func removeProgram(exe string) error {
 		return err
 	}
 	if running {
-		err = moveAway(exe)
+		_, err = moveAway(exe)
 	} else {
 		err = fileswap.Remove(context.Background(), exe)
 	}
@@ -199,29 +212,48 @@ func removeProgram(exe string) error {
 	return nil
 }
 
-func moveAway(exe string) error {
+// replaceRunning is for when the old program may be running, such as for "moneymap-server update", which waits until this
+// is done.
+func replaceRunning(ctx context.Context, from, to string) error {
+	if os.Rename(from, to) == nil {
+		return nil
+	}
+	moved, awayErr := moveAway(to)
+	err := fileswap.Rename(ctx, from, to)
+	if err == nil {
+		return nil
+	}
+	if moved != "" {
+		err = errors.Join(err, fileswap.Rename(context.Background(), moved, to))
+	}
+	return errors.Join(awayErr, err)
+}
+
+// moveAway returns where the program is now, or "" if it wasn't moved. Windows deletes it from there when the computer
+// restarts, unless there's an error.
+func moveAway(exe string) (moved string, err error) {
 	system, err := windows.GetSystemWindowsDirectory()
 	if err != nil {
-		return err
+		return "", err
 	}
 	away, err := os.MkdirTemp(filepath.Join(system, "Temp"), "moneymap-*")
 	if err != nil {
-		return err
+		return "", err
 	}
-	moved := filepath.Join(away, filepath.Base(exe))
+	moved = filepath.Join(away, filepath.Base(exe))
 	if err := fileswap.Rename(context.Background(), exe, moved); err != nil {
-		return errors.Join(err, os.Remove(away))
+		return "", errors.Join(err, os.Remove(away))
 	}
 	for _, path := range []string{moved, away} {
 		name, err := windows.UTF16PtrFromString(path)
 		if err != nil {
-			return err
+			return moved, err
 		}
 		if err := windows.MoveFileEx(name, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT); err != nil {
-			return err
+			return moved, err
 		}
 	}
-	return nil
+	return moved, nil
 }
 
 func prepare() (folders, service.Service, error) {
