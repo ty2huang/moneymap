@@ -8,14 +8,7 @@ import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { EXCHANGES, inOrder, notASymbol, type SheetContext, SIDES, stocksIn } from "./columns";
-import {
-  cashChange,
-  readStock,
-  type Stock,
-  stockKey,
-  type TradePatch,
-  type TradeRow,
-} from "./rows";
+import { cashChange, type Stock, stockKey, type TradePatch, type TradeRow } from "./rows";
 import { MOST_SYMBOL } from "./rules";
 
 interface Props {
@@ -89,16 +82,17 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   function changeSymbol(text: string, inputType: string | undefined) {
     // Typing TSX:TD goes past TSX:T, which can be a suggestion.
     const isChosen = !inputType || inputType === "insertReplacementText";
-    const chosen = isChosen && suggested.get(text);
-    if (chosen) {
-      change({ symbol: chosen.symbol, exchange: chosen.exchange, isExchangeTyped: false });
-    } else change({ symbol: text, ...(!fields.isExchangeTyped && { exchange: "" }) });
+    const chosen = isChosen ? suggested.get(text) : undefined;
+    const symbol = chosen ? chosen.symbol : text;
+    if (chosen?.exchange) {
+      change({ symbol, exchange: chosen.exchange, isExchangeTyped: false });
+    } else change({ symbol, ...(!fields.isExchangeTyped && { exchange: "" }) });
   }
   function finishSymbol() {
     const stock = readFields();
     if (!stock) return;
-    const isExchangeTyped = fields.isExchangeTyped || Boolean(readStock(fields.symbol).exchange);
-    change({ ...stock, isExchangeTyped });
+    const isSame = stock.exchange === fields.exchange.trim().toUpperCase();
+    change({ ...stock, isExchangeTyped: fields.isExchangeTyped && isSame });
   }
   // An exchange that's typed in the symbol field counts before one in its own field.
   function readFields(): Stock | null {

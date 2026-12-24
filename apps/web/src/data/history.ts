@@ -58,14 +58,18 @@ export function stepOf({ changes }: ChangeSet, before: Records): Step {
 }
 
 // Adds later changes to the steps that changed the given field of the same records. Those that have no such step are left
-// out.
+// out, as are those made after someone else's change: undoing the step would take that back too.
 export function joinStep(steps: readonly Step[], later: Step, field: string): Step[] {
   const joined = [...steps];
   for (const change of later) {
     if (change.what !== "fields") continue;
     const { kind, id, was, now } = change;
     const isCause = (x: StepChange) =>
-      x.kind === kind && x.id === id && x.what !== "deleted" && field in x.now;
+      x.kind === kind &&
+      x.id === id &&
+      x.what !== "deleted" &&
+      field in x.now &&
+      Object.keys(was).every((shared) => !(shared in x.now) || x.now[shared] === was[shared]);
     const at = joined.findLastIndex((step) => step.some(isCause));
     joined[at] &&= joined[at].map((x) => {
       if (!isCause(x) || x.what === "deleted") return x;

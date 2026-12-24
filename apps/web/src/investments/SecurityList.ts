@@ -88,8 +88,10 @@ export class SecurityList {
     const best = named.find((x) => isAtHome(x, currency)) ?? named[0];
     if (best && best.symbol !== symbol) {
       // A search for a name doesn't have to find every listing.
-      const listings = this.listingsOf(best.symbol).filter((x) => named.includes(x));
-      return { symbol: best.symbol, exchange: (listings.length === 1 && best.exchange) || "" };
+      const listings = this.listingsOf(best.symbol);
+      const isOnlyOne = listings.filter((x) => named.includes(x)).length === 1;
+      const isClear = isOnlyOne && (isAtHome(best, currency) || listings.length === 1);
+      return { symbol: best.symbol, exchange: isClear ? best.exchange : "" };
     }
     // The home server takes any text, so there can be older trades with others.
     const isSymbol = SYMBOL.test(symbol) || traded.some((x) => x.symbol === symbol);

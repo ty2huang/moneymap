@@ -27,7 +27,7 @@ const held: TradeRow = {
   isUnclear: false,
 };
 
-function openForm() {
+function openForm(rows = [held]) {
   const client = {
     store: createStore(() => ({ status: "live", reportsVersion: 1 })),
     ask: async () => ({ case: "error", value: {} }),
@@ -35,7 +35,7 @@ function openForm() {
   const context: SheetContext = {
     accounts: [account("tfsa", { type: "tfsa" })],
     accountName: (id: string) => id,
-    getRows: () => [held],
+    getRows: () => rows,
     securities: new SecurityList(client),
     home: "CAD",
     canEdit: true,
@@ -69,6 +69,8 @@ test("typing goes past a suggestion that’s the start of it", () => {
   expect(symbol.value).toBe("TSX:TD");
   fireEvent.blur(symbol);
   expect([symbol.value, exchange.value]).toEqual(["TD", "TSX"]);
+  type(symbol, "AAPL");
+  expect(exchange.value).toBe("");
 });
 
 test("choosing a suggestion fills in its exchange, and another symbol takes it away", () => {
@@ -84,4 +86,11 @@ test("an exchange that someone typed stays when the symbol changes", () => {
   type(exchange, "NYSE");
   type(symbol, "TD");
   expect(exchange.value).toBe("NYSE");
+});
+
+test("a suggestion without an exchange doesn’t take away the one that someone typed", () => {
+  const { symbol, exchange, put, type } = openForm([{ ...held, exchange: "" }]);
+  type(exchange, "NYSE");
+  put(symbol, "T", "insertReplacementText");
+  expect([symbol.value, exchange.value]).toEqual(["T", "NYSE"]);
 });

@@ -163,13 +163,15 @@ func TestSymbolsOnYahoo(t *testing.T) {
 }
 
 func TestNames(t *testing.T) {
-	for _, test := range []struct{ long, short, want string }{
-		{"Shopify Inc.", "SHOPIFY INC", "Shopify Inc."},
-		{"Apple Inc.", "APPLE CDR (CAD HEDGED)", "APPLE CDR (CAD HEDGED)"},
-		{"Enbridge Inc.", "ENBRIDGE INC PREF SERIES 9", "ENBRIDGE INC PREF SERIES 9"},
-		{"", " Short ", "Short"},
+	for _, test := range []struct{ kind, long, short, want string }{
+		{"EQUITY", "Shopify Inc.", "SHOPIFY INC", "Shopify Inc."},
+		{"EQUITY", "Apple Inc.", "APPLE CDR (CAD HEDGED)", "APPLE CDR (CAD HEDGED)"},
+		{"EQUITY", "BCE Inc.", "BCE FIRST PR SHARES SERIES AA", "BCE FIRST PR SHARES SERIES AA"},
+		{"ETF", "A Preferred Share Fund", "A PREF SHR FUND", "A Preferred Share Fund"},
+		{"EQUITY", "Enbridge Inc.", "ENBRIDGE INC PREF SERIES 9", "ENBRIDGE INC PREF SERIES 9"},
+		{"ETF", "", " Short ", "Short"},
 	} {
-		if got := nameOf(test.long, test.short); got != test.want {
+		if got := nameOf(test.kind, test.long, test.short); got != test.want {
 			t.Errorf("got %q for %q and %q", got, test.long, test.short)
 		}
 	}

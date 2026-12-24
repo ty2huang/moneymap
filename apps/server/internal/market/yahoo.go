@@ -148,16 +148,16 @@ func (y *Yahoo) Closes(ctx context.Context, of store.Listing, from time.Time) (s
 	if kind := result.Meta.InstrumentType; !isSupported(kind) {
 		return store.Security{}, nil, errUnknown
 	}
-	return store.Security{Listing: of, Name: nameOf(result.Meta.LongName, result.Meta.ShortName), Currency: result.Meta.Currency}, closes, nil
+	return store.Security{Listing: of, Name: nameOf(result.Meta.InstrumentType, result.Meta.LongName, result.Meta.ShortName), Currency: result.Meta.Currency}, closes, nil
 }
 
 func isSupported(kind string) bool { return kind == "EQUITY" || kind == "ETF" }
 
 // The long name of a preferred share, or of a Canadian receipt of a US company, is just the company's.
-var needsShortName = regexp.MustCompile(`(?i)\b(PREF|CDR)\b`)
+var needsShortName = regexp.MustCompile(`(?i)\b(PREF|PR|CDR)\b`)
 
-func nameOf(long, short string) string {
-	if long == "" || needsShortName.MatchString(short) {
+func nameOf(kind, long, short string) string {
+	if long == "" || (kind == "EQUITY" && needsShortName.MatchString(short)) {
 		return strings.TrimSpace(short)
 	}
 	return strings.TrimSpace(long)
@@ -297,7 +297,7 @@ func (y *Yahoo) search(ctx context.Context, text string) ([]store.Security, erro
 		if !ok {
 			continue
 		}
-		list = append(list, store.Security{Listing: listing, Name: nameOf(quote.LongName, quote.ShortName)})
+		list = append(list, store.Security{Listing: listing, Name: nameOf(quote.QuoteType, quote.LongName, quote.ShortName)})
 	}
 	return list, nil
 }

@@ -184,6 +184,14 @@ test("reads a whole name that a search found", async () => {
   await list.search("shopify");
   expect(list.read("telus corporation", "CAD", [])).toEqual({ symbol: "T", exchange: "TSX" });
   expect(list.read("telus corp", "CAD", [])).toBeNull();
+  // Its receipts in Canada have another name, and someone in a CAD account can mean those.
+  await list.lookUp("AAPL");
+  expect(list.read("Apple Inc.", "CAD", [])).toEqual({ symbol: "AAPL", exchange: "" });
+  expect(list.read("Apple Inc.", "USD", [])).toEqual({ symbol: "AAPL", exchange: "NASDAQ" });
+  expect(list.read("Apple CDR (CAD hedged)", "CAD", [])).toEqual({
+    symbol: "AAPL",
+    exchange: "TSX",
+  });
   // This search didn't have to find every listing.
   await list.search("microsoft");
   expect(list.read("Microsoft Corporation", "CAD", [])).toEqual({ symbol: "MSFT", exchange: "" });

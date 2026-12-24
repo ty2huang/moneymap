@@ -46,3 +46,17 @@ test("redoing a symbol takes off the exchange that the one before it got meanwhi
     { patch: { symbol: "XEQT", exchange: "" } },
   ]);
 });
+
+test("what follows someone else’s change isn’t part of the step", () => {
+  const found = stepFrom({ symbol: "T" }, { symbol: "T", exchange: "NYSE" });
+  const now = recordsWith({ symbol: "T", exchange: "NYSE" });
+  const creation = { changes: [{ kind: "trade", id: "t", op: "create", record: trade }] };
+  const added = stepOf(creation as unknown as ChangeSet, noRecords());
+  const edited = stepFrom({ symbol: "XEQT" }, { symbol: "K" });
+  for (const step of [added, edited]) {
+    const [joined] = joinStep([step], found, "symbol");
+    const back = takeBack(joined ?? [], now, new Touched());
+    expect(back.edits).toEqual([]);
+    expect(back.left).not.toEqual([]);
+  }
+});
