@@ -78,9 +78,7 @@ const shownSubs = ({ book, category, isShowingHidden }: ContentsProps) =>
 function PillContents(props: ContentsProps) {
   const { category, canEdit, actions } = props;
   const subs = shownSubs(props);
-  // Those of a hidden category can't be changed until it's shown again.
-  const haveMenus = !category.hidden;
-  const areEditable = canEdit && haveMenus;
+  const areEditable = canEdit && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
     hasGrips: false,
@@ -111,13 +109,6 @@ function PillContents(props: ContentsProps) {
                 {sub.hidden && <span className="sr-only">, hidden</span>}
               </>
             );
-            if (!haveMenus) {
-              return (
-                <li key={id} className={chip}>
-                  {label}
-                </li>
-              );
-            }
             return (
               <li
                 key={id}
@@ -150,8 +141,7 @@ function PillContents(props: ContentsProps) {
 function ListContents(props: ContentsProps) {
   const { category, canEdit, isOpen, actions } = props;
   const subs = shownSubs(props);
-  const haveMenus = !category.hidden;
-  const areEditable = canEdit && haveMenus;
+  const areEditable = canEdit && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
     hasGrips: true,
@@ -196,14 +186,12 @@ function ListContents(props: ContentsProps) {
                 key={id}
                 className={`sub-row ${classes}`}
                 data-item={id}
-                {...(haveMenus && {
-                  onContextMenu: (e: MouseEvent) => openAtPointer(e, id, actions),
-                })}
+                onContextMenu={(e) => openAtPointer(e, id, actions)}
               >
                 {areEditable && <Grip />}
                 <span className="sub-name">{sub.name}</span>
                 <Badges item={sub} />
-                {haveMenus && <MenuButton item={sub} actions={actions} />}
+                <MenuButton item={sub} actions={actions} />
               </li>
             );
           })}

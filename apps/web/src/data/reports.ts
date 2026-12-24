@@ -4,7 +4,7 @@ import * as pb from "@moneymap/contract/home";
 import type { Currency } from "../lib/money";
 import type { HouseholdClient } from "./client";
 import { readAssetType, readCurrency, readOptional, readPlan, readRecord } from "./codec";
-import type { AssetType, Plan, SavedRecord } from "./model";
+import type { Account, AssetType, Plan, SavedRecord } from "./model";
 
 // Amounts are cents in the household's currency, unless they say otherwise.
 
@@ -349,12 +349,43 @@ export interface RecordHistory {
   entries: HistoryEntry[];
   // There are more than the server sends.
   hasOlder: boolean;
+  // The accounts in it that the household no longer has, as they last were.
+  deletedAccounts: ReadonlyMap<string, Account>;
 }
+
+const accountsIn = (saved: SavedRecord | null): (string | null)[] => {
+  switch (saved?.kind) {
+    case "transaction":
+    case "trade":
+      return [saved.record.accountId];
+    case "transfer":
+      return [saved.record.fromId, saved.record.toId];
+    case "asset":
+      return [saved.record.loanId];
+    default:
+      return [];
+  }
+};
 
 export async function fetchRecordHistory(
   client: HouseholdClient,
   recordId: string,
 ): Promise<RecordHistory> {
+  const history = await askForHistory(client, recordId);
+  const known = client.store.getState().records.account;
+  const ids = history.entries.flatMap(({ before, after }) => [before, after].flatMap(accountsIn));
+  const deletedAccounts = new Map<string, Account>();
+  await Promise.all(
+    [...new Set(ids)].map(async (id) => {
+      if (!id || known.has(id)) return;
+      const [last] = (await askForHistory(client, id)).entries;
+      if (last?.before?.kind === "account") deletedAccounts.set(id, last.before.record);
+    }),
+  );
+  return { ...history, deletedAccounts };
+}
+
+async function askForHistory(client: HouseholdClient, recordId: string) {
   const value = create(pb.GetRecordHistoryRequestSchema, { recordId });
   const request = { case: "getRecordHistory", value } as const;
   const { entries, hasOlder } = await answerTo(client, request, "recordHistory");

@@ -2,7 +2,7 @@ import { METHODS } from "../data/assets";
 import type { Kind, RecordTypes, SavedRecord } from "../data/model";
 import type { HistoryEntry, RecordHistory } from "../data/reports";
 import { fmtDate } from "../lib/dates";
-import { money } from "../lib/money";
+import { type Currency, money } from "../lib/money";
 import { type Context, differencesOf } from "./fields";
 
 export interface Line {
@@ -61,16 +61,41 @@ function folded(entries: readonly HistoryEntry[]): Fold[] {
   return [...folds.values()];
 }
 
+// The currency of the account that a transaction was in at each entry of its history, the oldest first. It's also that of
+// the reimbursements it had then, because both sides of one are always in the same currency.
+function currenciesAt(
+  recordId: string,
+  entries: readonly HistoryEntry[],
+  { records, home }: Context,
+): ReadonlyMap<HistoryEntry, Currency> {
+  const accountIn = (saved: SavedRecord | null) =>
+    saved?.kind === "transaction" && saved.id === recordId ? saved.record.accountId : undefined;
+  const oldest = entries.find((entry) => idOf(entry) === recordId);
+  let accountId =
+    accountIn(oldest?.before ?? oldest?.after ?? null) ??
+    records.transaction.get(recordId)?.accountId;
+  return new Map(
+    entries.map((entry) => {
+      accountId = accountIn(entry.after ?? entry.before) ?? accountId;
+      return [entry, records.account.get(accountId ?? "")?.currency ?? home];
+    }),
+  );
+}
+
 // The newest first, like the entries.
 export function eventsOf(
   recordId: string,
-  { entries, hasOlder }: RecordHistory,
-  context: Context,
+  { entries, hasOlder, deletedAccounts }: RecordHistory,
+  { records, ...others }: Context,
 ): HistoryEvent[] {
+  const account = new Map([...deletedAccounts, ...records.account]);
+  const context = { ...others, records: { ...records, account } };
+  const oldestFirst = [...entries].reverse();
+  const currencies = currenciesAt(recordId, oldestFirst, context);
   // The first entry of all is the one that added the record. Without it, one that seems to do that
   // came after a deletion.
   let wasDeleted = hasOlder;
-  const events = inEvents([...entries].reverse()).flatMap((event, id): HistoryEvent[] => {
+  const events = inEvents(oldestFirst).flatMap((event, id): HistoryEvent[] => {
     const last = event.at(-1);
     if (!last) return [];
     const folds = folded(event);
@@ -84,6 +109,7 @@ export function eventsOf(
       ...partLines(
         recordId,
         folds.filter((fold) => fold !== own),
+        currencies,
         context,
       ),
     ];
@@ -110,14 +136,22 @@ const linesBetween = (before: SavedRecord, after: SavedRecord, context: Context)
 
 interface Part {
   id: string;
+  // The same for records about the same thing.
+  key: string;
   label: string;
   text: string;
 }
 
 // About the records that belong to this one.
-function partLines(recordId: string, folds: readonly Fold[], context: Context): Line[] {
-  const partOf = (id: string, saved: SavedRecord | null): Part[] => {
-    const part = saved && partText(recordId, saved, context);
+function partLines(
+  recordId: string,
+  folds: readonly Fold[],
+  currencies: ReadonlyMap<HistoryEntry, Currency>,
+  context: Context,
+): Line[] {
+  const partOf = (id: string, saved: SavedRecord | null, entry: HistoryEntry): Part[] => {
+    const currency = currencies.get(entry) ?? context.home;
+    const part = saved && partText(recordId, saved, currency, context);
     return part ? [{ id, ...part }] : [];
   };
   const lines: Line[] = [];
@@ -128,9 +162,9 @@ function partLines(recordId: string, folds: readonly Fold[], context: Context): 
       lines.push({ id: is.id, label: is.label, from: was.text, to: is.text });
   };
   for (const { id, first, last } of folds) {
-    const [was] = partOf(id, first.before);
-    const [is] = partOf(id, last.after);
-    if (was && is && was.label === is.label) pair(was, is);
+    const [was] = partOf(id, first.before, first);
+    const [is] = partOf(id, last.after, last);
+    if (was && is && was.key === is.key) pair(was, is);
     else {
       if (was) removed.push(was);
       if (is) added.push(is);
@@ -138,7 +172,7 @@ function partLines(recordId: string, folds: readonly Fold[], context: Context): 
   }
   // Linking something again makes a new record for the same link.
   for (const was of removed) {
-    const at = added.findIndex(({ label }) => label === was.label);
+    const at = added.findIndex(({ key }) => key === was.key);
     const [is] = at < 0 ? [] : added.splice(at, 1);
     if (is) pair(was, is);
     else lines.push({ id: `${was.id} removed`, label: was.label, from: was.text });
@@ -149,11 +183,13 @@ function partLines(recordId: string, folds: readonly Fold[], context: Context): 
 function partText(
   recordId: string,
   saved: SavedRecord,
+  currency: Currency,
   { records, home }: Context,
-): { label: string; text: string } | null {
+): Omit<Part, "id"> | null {
   if (saved.kind === "assetValue") {
     const { date, value, method } = saved.record;
     return {
+      key: date,
       label: `Value on ${fmtDate(date)}`,
       text: `${money(value, home)}, ${METHODS[method].toLowerCase()}`,
     };
@@ -161,11 +197,11 @@ function partText(
   if (saved.kind === "reimbursement") {
     const { expenseId, depositId, amount } = saved.record;
     const isExpense = expenseId === recordId;
-    const own = records.transaction.get(recordId);
-    const other = records.transaction.get(isExpense ? depositId : expenseId);
+    const otherId = isExpense ? depositId : expenseId;
+    const other = records.transaction.get(otherId);
     const name = other ? other.payee || "a transaction without a name" : "a deleted transaction";
-    const currency = records.account.get((own ?? other)?.accountId ?? "")?.currency ?? home;
     return {
+      key: otherId,
       label: `Reimbursement ${isExpense ? "from" : "for"} ${name}`,
       text: money(amount, currency),
     };

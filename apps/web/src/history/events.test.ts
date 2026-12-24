@@ -1,6 +1,12 @@
 import { describe, expect, test } from "vitest";
 import { makeBook } from "../categories/book";
-import { noRecords, type Records, type SavedRecord, type Transaction } from "../data/model";
+import {
+  type Account,
+  noRecords,
+  type Records,
+  type SavedRecord,
+  type Transaction,
+} from "../data/model";
 import type { HistoryEntry } from "../data/reports";
 import { account, byId } from "../data/testRecords";
 import { eventsOf } from "./events";
@@ -34,17 +40,27 @@ function contextOf(patch: Partial<Records> = {}): Context {
   const records: Records = {
     ...noRecords(),
     account: byId([account("Chequing"), account("US", { currency: "USD" })]),
-    transaction: byId([coffee, { ...coffee, id: "back", payee: "Sam" }]),
+    transaction: byId([
+      coffee,
+      { ...coffee, id: "back", payee: "Sam" },
+      { ...coffee, id: "another", payee: "Sam" },
+    ]),
     ...patch,
   };
   return { records, book: makeBook(records.category, "default"), people: [], home: "CAD" };
 }
 
 // Takes them the way they happened.
-const read = (entries: HistoryEntry[], hasOlder = false) =>
-  eventsOf("coffee", { entries: entries.toReversed(), hasOlder }, contextOf()).map(
-    ({ userId, what, lines }) => ({ userId, what, lines: lines.map(({ id, ...line }) => line) }),
-  );
+const read = (entries: HistoryEntry[], { hasOlder = false, deleted = [] as Account[] } = {}) =>
+  eventsOf(
+    "coffee",
+    { entries: entries.toReversed(), hasOlder, deletedAccounts: byId(deleted) },
+    contextOf(),
+  ).map(({ userId, what, lines }) => ({
+    userId,
+    what,
+    lines: lines.map(({ id, ...line }) => line),
+  }));
 
 const link = (id: string, depositId: string, amount: number): SavedRecord => ({
   kind: "reimbursement",
@@ -117,7 +133,7 @@ describe("a record’s history", () => {
   test("tells restoring apart from adding, also without the oldest entries", () => {
     const events = [entry(0, "sam", saved(), null), entry(1, "jordan", null, saved())];
     expect(read(events).map(({ what }) => what)).toEqual(["restored", "deleted"]);
-    expect(read(events.slice(1), true).map(({ what }) => what)).toEqual(["restored"]);
+    expect(read(events.slice(1), { hasOlder: true }).map(({ what }) => what)).toEqual(["restored"]);
   });
 
   test("names what’s linked to a transaction, and what’s deleted", () => {
@@ -154,12 +170,54 @@ describe("a record’s history", () => {
     ]);
   });
 
+  test("shows a link that moved to another transaction from the same person", () => {
+    const events = read([
+      entry(0, "sam", link("one", "back", 200), null),
+      entry(1, "sam", null, link("two", "another", 200)),
+    ]);
+    expect(events[0]?.lines).toEqual([
+      { label: "Reimbursement from Sam", from: "$2.00" },
+      { label: "Reimbursement from Sam", to: "$2.00" },
+    ]);
+  });
+
+  test("shows a reimbursement in the currency that the transaction had then", () => {
+    const events = read([
+      entry(0, "sam", null, link("one", "back", 200)),
+      entry(20, "sam", link("one", "back", 200), null),
+      entry(21, "sam", saved(), saved({ accountId: "US" })),
+      entry(40, "sam", null, link("two", "back", 300)),
+    ]);
+    expect(events.map(({ lines }) => lines)).toEqual([
+      [{ label: "Reimbursement from Sam", to: "US$3.00" }],
+      [
+        { label: "Account", from: "Chequing", to: "US" },
+        { label: "Reimbursement from Sam", from: "$2.00" },
+      ],
+      [{ label: "Reimbursement from Sam", to: "$2.00" }],
+    ]);
+  });
+
+  test("knows the name and currency of an account that was deleted later", () => {
+    const events = read([entry(0, "sam", saved({ accountId: "Old", amount: 700 }), saved())], {
+      deleted: [account("Old", { currency: "USD" })],
+    });
+    expect(events[0]?.lines).toEqual([
+      { label: "Amount", from: "US$7.00", to: "$5.00" },
+      { label: "Account", from: "Old", to: "Chequing" },
+    ]);
+  });
+
   test("tells lines about the same person apart", () => {
     const entries = [
       entry(0, "sam", null, link("one", "back", 200)),
       entry(1, "sam", null, link("two", "back", 300)),
     ];
-    const [event] = eventsOf("coffee", { entries, hasOlder: false }, contextOf());
+    const [event] = eventsOf(
+      "coffee",
+      { entries, hasOlder: false, deletedAccounts: new Map() },
+      contextOf(),
+    );
     expect(event?.lines).toHaveLength(2);
     expect(new Set(event?.lines.map(({ id }) => id)).size).toBe(2);
   });

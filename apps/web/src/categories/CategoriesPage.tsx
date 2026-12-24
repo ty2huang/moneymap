@@ -165,7 +165,9 @@ export function CategoriesPage() {
       icon: "history",
       onAction: () => setOpen({ what: "history", id: item.id }),
     };
-    if (!canEdit) return [history];
+    // Subcategories of a hidden category can't be changed until it's shown again.
+    const isParentHidden = item.parentId !== null && book.get(item.parentId)?.hidden;
+    if (!canEdit || isParentHidden) return [history];
     // Moves step over what isn't on screen.
     const siblings = shown(siblingsOf(book, item));
     const index = siblings.findIndex((x) => x.id === item.id);
