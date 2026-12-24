@@ -1,0 +1,52 @@
+name: Deploy the cloud
+description: Builds the web app and the cloud from the checked out commit, updates the database's tables and puts them online.
+inputs:
+  to:
+    description: staging or production
+    required: true
+  cloudflare-token:
+    description: What it needs is in apps/cloud/README.md.
+    required: true
+  database-url:
+    description: Where the tables are.
+    required: true
+outputs:
+  address:
+    description: Where it's online. Logs hide it.
+    value: ${{ steps.find.outputs.address }}
+runs:
+  using: composite
+  # Pinned to commits, because whoever could move an action's tag could read the token.
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version-file: .node-version
+    - shell: bash
+      run: |
+        pnpm install --frozen-lockfile
+        pnpm turbo run build --filter=@moneymap/cloud^...
+        pnpm --filter @moneymap/cloud exec cf build --mode "$TO"
+      env:
+        TO: ${{ inputs.to }}
+    - id: find
+      shell: bash
+      working-directory: apps/cloud
+      run: node scripts/findAddress.ts "$TO"
+      env:
+        TO: ${{ inputs.to }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
+    # Before the deploy, so the version that's still online has to work with the new tables for a moment.
+    - shell: bash
+      working-directory: apps/cloud
+      run: pnpm run migrate
+      env:
+        DATABASE_URL: ${{ inputs.database-url }}
+    # Keeps the Worker's secrets, and fails if one is missing.
+    - shell: bash
+      working-directory: apps/cloud
+      run: pnpm exec cf deploy --prebuilt --no-provision
+      env:
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ steps.find.outputs.account }}
+        CF_SEND_TELEMETRY: "false"

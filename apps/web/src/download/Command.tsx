@@ -1,7 +1,7 @@
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 
-export function Command({ text }: { text: string }) {
+export function Command({ label, text }: { label: string; text: string }) {
   async function copy() {
     try {
       await navigator.clipboard.writeText(text);
@@ -12,10 +12,18 @@ export function Command({ text }: { text: string }) {
   }
   return (
     <div className="command">
-      <code>{text}</code>
-      <button type="button" className="icon-btn" aria-label="Copy the command" onClick={copy}>
-        <Icon name="copy" size={16} />
-      </button>
+      <h3>{label}</h3>
+      <div className="command-line">
+        <code>{text}</code>
+        <button
+          type="button"
+          className="icon-btn"
+          aria-label={`Copy the command for ${label}`}
+          onClick={copy}
+        >
+          <Icon name="copy" size={16} />
+        </button>
+      </div>
     </div>
   );
 }

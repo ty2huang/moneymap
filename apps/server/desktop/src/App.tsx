@@ -3,10 +3,14 @@ import { useMutation } from "@tanstack/react-query";
 import { errorText, isNotAllowed, isNotRunning } from "./api";
 import { Backups } from "./Backups";
 import { install, openInBrowser } from "./desktop";
+import { isRestarting, Restarting, Update } from "./Update";
 import { useStatus } from "./useStatus";
 
 export function App() {
-  const { data: status, error } = useStatus();
+  const { data: status, dataUpdatedAt, error } = useStatus();
+  if (error && status?.update && isRestarting(status, dataUpdatedAt)) {
+    return <Restarting version={status.update.latestVersion} />;
+  }
   if (error && isNotRunning(error)) return <NotRunning />;
   if (error) return <Failed error={error} />;
   if (!status) return null;
@@ -21,7 +25,7 @@ export function App() {
         <Unpaired status={status} />
       )}
       {status.backup && <Backups status={status.backup} isPaired={status.paired} />}
-      <p className="version">Version {status.version}</p>
+      <Update version={status.version} update={status.update} />
     </>
   );
 }

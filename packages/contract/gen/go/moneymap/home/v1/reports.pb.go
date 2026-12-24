@@ -1215,7 +1215,8 @@ type ContributionRoom struct {
 	From          string      `protobuf:"bytes,4,opt,name=from,proto3" json:"from,omitempty"`
 	StartCents    int64       `protobuf:"varint,5,opt,name=start_cents,json=startCents,proto3" json:"start_cents,omitempty"`
 	Contributions []*RoomFlow `protobuf:"bytes,6,rep,name=contributions,proto3" json:"contributions,omitempty"`
-	// This year's. They don't add to the room left. In a TFSA they come back next January 1.
+	// This year's. In a TFSA, a withdrawal first takes off any excess there is that day, and the rest comes back next
+	// January 1. In other plans they don't change the figures here.
 	Withdrawals []*RoomFlow `protobuf:"bytes,7,rep,name=withdrawals,proto3" json:"withdrawals,omitempty"`
 	// Below zero when over.
 	LeftCents int64 `protobuf:"varint,8,opt,name=left_cents,json=leftCents,proto3" json:"left_cents,omitempty"`
@@ -1406,10 +1407,11 @@ func (x *RoomFlow) GetAmountCents() int64 {
 }
 
 type NextRoom struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	On            string                 `protobuf:"bytes,1,opt,name=on,proto3" json:"on,omitempty"`
-	AmountCents   int64                  `protobuf:"varint,2,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
-	NewLimitCents int64                  `protobuf:"varint,3,opt,name=new_limit_cents,json=newLimitCents,proto3" json:"new_limit_cents,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	On    string                 `protobuf:"bytes,1,opt,name=on,proto3" json:"on,omitempty"`
+	// In a TFSA, this is left_cents, new_limit_cents and the withdrawals that come back.
+	AmountCents   int64 `protobuf:"varint,2,opt,name=amount_cents,json=amountCents,proto3" json:"amount_cents,omitempty"`
+	NewLimitCents int64 `protobuf:"varint,3,opt,name=new_limit_cents,json=newLimitCents,proto3" json:"new_limit_cents,omitempty"`
 	// FHSA only.
 	CarriedOverCents int64 `protobuf:"varint,4,opt,name=carried_over_cents,json=carriedOverCents,proto3" json:"carried_over_cents,omitempty"`
 	CappedByLifetime bool  `protobuf:"varint,5,opt,name=capped_by_lifetime,json=cappedByLifetime,proto3" json:"capped_by_lifetime,omitempty"`

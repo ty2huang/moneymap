@@ -28,6 +28,64 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type UpdateState int32
+
+const (
+	UpdateState_UPDATE_STATE_UNSPECIFIED UpdateState = 0
+	UpdateState_UPDATE_STATE_BACKING_UP  UpdateState = 1
+	UpdateState_UPDATE_STATE_INSTALLING  UpdateState = 2
+	// The new version is being installed, or was and still has to show that it works. The server is gone for a while, and
+	// can already have the new version. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old
+	// version is back.
+	UpdateState_UPDATE_STATE_RESTARTING UpdateState = 3
+	UpdateState_UPDATE_STATE_FAILED     UpdateState = 4
+)
+
+// Enum value maps for UpdateState.
+var (
+	UpdateState_name = map[int32]string{
+		0: "UPDATE_STATE_UNSPECIFIED",
+		1: "UPDATE_STATE_BACKING_UP",
+		2: "UPDATE_STATE_INSTALLING",
+		3: "UPDATE_STATE_RESTARTING",
+		4: "UPDATE_STATE_FAILED",
+	}
+	UpdateState_value = map[string]int32{
+		"UPDATE_STATE_UNSPECIFIED": 0,
+		"UPDATE_STATE_BACKING_UP":  1,
+		"UPDATE_STATE_INSTALLING":  2,
+		"UPDATE_STATE_RESTARTING":  3,
+		"UPDATE_STATE_FAILED":      4,
+	}
+)
+
+func (x UpdateState) Enum() *UpdateState {
+	p := new(UpdateState)
+	*p = x
+	return p
+}
+
+func (x UpdateState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateState) Descriptor() protoreflect.EnumDescriptor {
+	return file_moneymap_control_v1_control_proto_enumTypes[0].Descriptor()
+}
+
+func (UpdateState) Type() protoreflect.EnumType {
+	return &file_moneymap_control_v1_control_proto_enumTypes[0]
+}
+
+func (x UpdateState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateState.Descriptor instead.
+func (UpdateState) EnumDescriptor() ([]byte, []int) {
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{0}
+}
+
 type Problem_Kind int32
 
 const (
@@ -105,11 +163,11 @@ func (x Problem_Kind) String() string {
 }
 
 func (Problem_Kind) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_control_v1_control_proto_enumTypes[0].Descriptor()
+	return file_moneymap_control_v1_control_proto_enumTypes[1].Descriptor()
 }
 
 func (Problem_Kind) Type() protoreflect.EnumType {
-	return &file_moneymap_control_v1_control_proto_enumTypes[0]
+	return &file_moneymap_control_v1_control_proto_enumTypes[1]
 }
 
 func (x Problem_Kind) Number() protoreflect.EnumNumber {
@@ -217,7 +275,8 @@ type GetStatusResponse struct {
 	// local mode.
 	SecurityCode string `protobuf:"bytes,8,opt,name=security_code,json=securityCode,proto3" json:"security_code,omitempty"`
 	// A household is moving here from another computer. The server is paired once its records are copied.
-	MovingIn      bool `protobuf:"varint,9,opt,name=moving_in,json=movingIn,proto3" json:"moving_in,omitempty"`
+	MovingIn      bool          `protobuf:"varint,9,opt,name=moving_in,json=movingIn,proto3" json:"moving_in,omitempty"`
+	Update        *UpdateStatus `protobuf:"bytes,10,opt,name=update,proto3" json:"update,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -315,6 +374,84 @@ func (x *GetStatusResponse) GetMovingIn() bool {
 	return false
 }
 
+func (x *GetStatusResponse) GetUpdate() *UpdateStatus {
+	if x != nil {
+		return x.Update
+	}
+	return nil
+}
+
+type UpdateStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// False for a server that wasn't installed from a release.
+	CanUpdate bool `protobuf:"varint,1,opt,name=can_update,json=canUpdate,proto3" json:"can_update,omitempty"`
+	// The newest release that the server knows about. Empty until it has looked.
+	LatestVersion string      `protobuf:"bytes,2,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
+	State         UpdateState `protobuf:"varint,3,opt,name=state,proto3,enum=moneymap.control.v1.UpdateState" json:"state,omitempty"`
+	// Why the latest update didn't work, in English and for people who can look into it. Empty if it did.
+	Problem       string `protobuf:"bytes,4,opt,name=problem,proto3" json:"problem,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateStatus) Reset() {
+	*x = UpdateStatus{}
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateStatus) ProtoMessage() {}
+
+func (x *UpdateStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateStatus.ProtoReflect.Descriptor instead.
+func (*UpdateStatus) Descriptor() ([]byte, []int) {
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *UpdateStatus) GetCanUpdate() bool {
+	if x != nil {
+		return x.CanUpdate
+	}
+	return false
+}
+
+func (x *UpdateStatus) GetLatestVersion() string {
+	if x != nil {
+		return x.LatestVersion
+	}
+	return ""
+}
+
+func (x *UpdateStatus) GetState() UpdateState {
+	if x != nil {
+		return x.State
+	}
+	return UpdateState_UPDATE_STATE_UNSPECIFIED
+}
+
+func (x *UpdateStatus) GetProblem() string {
+	if x != nil {
+		return x.Problem
+	}
+	return ""
+}
+
 type BackupStatus struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Always an absolute path.
@@ -341,7 +478,7 @@ type BackupStatus struct {
 
 func (x *BackupStatus) Reset() {
 	*x = BackupStatus{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[3]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -353,7 +490,7 @@ func (x *BackupStatus) String() string {
 func (*BackupStatus) ProtoMessage() {}
 
 func (x *BackupStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[3]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -366,7 +503,7 @@ func (x *BackupStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupStatus.ProtoReflect.Descriptor instead.
 func (*BackupStatus) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{3}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *BackupStatus) GetFolder() string {
@@ -453,7 +590,7 @@ type BackupSchedule struct {
 
 func (x *BackupSchedule) Reset() {
 	*x = BackupSchedule{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[4]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -465,7 +602,7 @@ func (x *BackupSchedule) String() string {
 func (*BackupSchedule) ProtoMessage() {}
 
 func (x *BackupSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[4]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -478,7 +615,7 @@ func (x *BackupSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupSchedule.ProtoReflect.Descriptor instead.
 func (*BackupSchedule) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{4}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *BackupSchedule) GetWeekly() bool {
@@ -512,7 +649,7 @@ type SetBackupFolderRequest struct {
 
 func (x *SetBackupFolderRequest) Reset() {
 	*x = SetBackupFolderRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[5]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -524,7 +661,7 @@ func (x *SetBackupFolderRequest) String() string {
 func (*SetBackupFolderRequest) ProtoMessage() {}
 
 func (x *SetBackupFolderRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[5]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -537,7 +674,7 @@ func (x *SetBackupFolderRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupFolderRequest.ProtoReflect.Descriptor instead.
 func (*SetBackupFolderRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{5}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *SetBackupFolderRequest) GetFolder() string {
@@ -556,7 +693,7 @@ type SetBackupFolderResponse struct {
 
 func (x *SetBackupFolderResponse) Reset() {
 	*x = SetBackupFolderResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[6]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -568,7 +705,7 @@ func (x *SetBackupFolderResponse) String() string {
 func (*SetBackupFolderResponse) ProtoMessage() {}
 
 func (x *SetBackupFolderResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[6]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -581,7 +718,7 @@ func (x *SetBackupFolderResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupFolderResponse.ProtoReflect.Descriptor instead.
 func (*SetBackupFolderResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{6}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *SetBackupFolderResponse) GetBackup() *BackupStatus {
@@ -600,7 +737,7 @@ type SetBackupScheduleRequest struct {
 
 func (x *SetBackupScheduleRequest) Reset() {
 	*x = SetBackupScheduleRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[7]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -612,7 +749,7 @@ func (x *SetBackupScheduleRequest) String() string {
 func (*SetBackupScheduleRequest) ProtoMessage() {}
 
 func (x *SetBackupScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[7]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -625,7 +762,7 @@ func (x *SetBackupScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupScheduleRequest.ProtoReflect.Descriptor instead.
 func (*SetBackupScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{7}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SetBackupScheduleRequest) GetSchedule() *BackupSchedule {
@@ -644,7 +781,7 @@ type SetBackupScheduleResponse struct {
 
 func (x *SetBackupScheduleResponse) Reset() {
 	*x = SetBackupScheduleResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[8]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -656,7 +793,7 @@ func (x *SetBackupScheduleResponse) String() string {
 func (*SetBackupScheduleResponse) ProtoMessage() {}
 
 func (x *SetBackupScheduleResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[8]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -669,7 +806,7 @@ func (x *SetBackupScheduleResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupScheduleResponse.ProtoReflect.Descriptor instead.
 func (*SetBackupScheduleResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{8}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SetBackupScheduleResponse) GetBackup() *BackupStatus {
@@ -687,7 +824,7 @@ type BackUpNowRequest struct {
 
 func (x *BackUpNowRequest) Reset() {
 	*x = BackUpNowRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[9]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -699,7 +836,7 @@ func (x *BackUpNowRequest) String() string {
 func (*BackUpNowRequest) ProtoMessage() {}
 
 func (x *BackUpNowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[9]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -712,7 +849,7 @@ func (x *BackUpNowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackUpNowRequest.ProtoReflect.Descriptor instead.
 func (*BackUpNowRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{9}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{10}
 }
 
 type BackUpNowResponse struct {
@@ -724,7 +861,7 @@ type BackUpNowResponse struct {
 
 func (x *BackUpNowResponse) Reset() {
 	*x = BackUpNowResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[10]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -736,7 +873,7 @@ func (x *BackUpNowResponse) String() string {
 func (*BackUpNowResponse) ProtoMessage() {}
 
 func (x *BackUpNowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[10]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -749,7 +886,7 @@ func (x *BackUpNowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackUpNowResponse.ProtoReflect.Descriptor instead.
 func (*BackUpNowResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{10}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *BackUpNowResponse) GetBackup() *BackupStatus {
@@ -767,7 +904,7 @@ type GetRecoveryKeyRequest struct {
 
 func (x *GetRecoveryKeyRequest) Reset() {
 	*x = GetRecoveryKeyRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[11]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -779,7 +916,7 @@ func (x *GetRecoveryKeyRequest) String() string {
 func (*GetRecoveryKeyRequest) ProtoMessage() {}
 
 func (x *GetRecoveryKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[11]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -792,7 +929,7 @@ func (x *GetRecoveryKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecoveryKeyRequest.ProtoReflect.Descriptor instead.
 func (*GetRecoveryKeyRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{11}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{12}
 }
 
 type GetRecoveryKeyResponse struct {
@@ -805,7 +942,7 @@ type GetRecoveryKeyResponse struct {
 
 func (x *GetRecoveryKeyResponse) Reset() {
 	*x = GetRecoveryKeyResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[12]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +954,7 @@ func (x *GetRecoveryKeyResponse) String() string {
 func (*GetRecoveryKeyResponse) ProtoMessage() {}
 
 func (x *GetRecoveryKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[12]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,7 +967,7 @@ func (x *GetRecoveryKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetRecoveryKeyResponse.ProtoReflect.Descriptor instead.
 func (*GetRecoveryKeyResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{12}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *GetRecoveryKeyResponse) GetRecoveryKey() string {
@@ -848,7 +985,7 @@ type ConfirmRecoveryKeyRequest struct {
 
 func (x *ConfirmRecoveryKeyRequest) Reset() {
 	*x = ConfirmRecoveryKeyRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[13]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -860,7 +997,7 @@ func (x *ConfirmRecoveryKeyRequest) String() string {
 func (*ConfirmRecoveryKeyRequest) ProtoMessage() {}
 
 func (x *ConfirmRecoveryKeyRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[13]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -873,7 +1010,7 @@ func (x *ConfirmRecoveryKeyRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRecoveryKeyRequest.ProtoReflect.Descriptor instead.
 func (*ConfirmRecoveryKeyRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{13}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{14}
 }
 
 type ConfirmRecoveryKeyResponse struct {
@@ -885,7 +1022,7 @@ type ConfirmRecoveryKeyResponse struct {
 
 func (x *ConfirmRecoveryKeyResponse) Reset() {
 	*x = ConfirmRecoveryKeyResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[14]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -897,7 +1034,7 @@ func (x *ConfirmRecoveryKeyResponse) String() string {
 func (*ConfirmRecoveryKeyResponse) ProtoMessage() {}
 
 func (x *ConfirmRecoveryKeyResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[14]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -910,7 +1047,7 @@ func (x *ConfirmRecoveryKeyResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmRecoveryKeyResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmRecoveryKeyResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{14}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *ConfirmRecoveryKeyResponse) GetBackup() *BackupStatus {
@@ -928,7 +1065,7 @@ type ListBackupsRequest struct {
 
 func (x *ListBackupsRequest) Reset() {
 	*x = ListBackupsRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[15]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -940,7 +1077,7 @@ func (x *ListBackupsRequest) String() string {
 func (*ListBackupsRequest) ProtoMessage() {}
 
 func (x *ListBackupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[15]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -953,7 +1090,7 @@ func (x *ListBackupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupsRequest.ProtoReflect.Descriptor instead.
 func (*ListBackupsRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{15}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{16}
 }
 
 type ListBackupsResponse struct {
@@ -966,7 +1103,7 @@ type ListBackupsResponse struct {
 
 func (x *ListBackupsResponse) Reset() {
 	*x = ListBackupsResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[16]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -978,7 +1115,7 @@ func (x *ListBackupsResponse) String() string {
 func (*ListBackupsResponse) ProtoMessage() {}
 
 func (x *ListBackupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[16]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -991,7 +1128,7 @@ func (x *ListBackupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupsResponse.ProtoReflect.Descriptor instead.
 func (*ListBackupsResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{16}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListBackupsResponse) GetBackups() []*Backup {
@@ -1012,7 +1149,7 @@ type Backup struct {
 
 func (x *Backup) Reset() {
 	*x = Backup{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[17]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1024,7 +1161,7 @@ func (x *Backup) String() string {
 func (*Backup) ProtoMessage() {}
 
 func (x *Backup) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[17]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1037,7 +1174,7 @@ func (x *Backup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Backup.ProtoReflect.Descriptor instead.
 func (*Backup) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{17}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *Backup) GetPath() string {
@@ -1073,7 +1210,7 @@ type InspectBackupRequest struct {
 
 func (x *InspectBackupRequest) Reset() {
 	*x = InspectBackupRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[18]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1085,7 +1222,7 @@ func (x *InspectBackupRequest) String() string {
 func (*InspectBackupRequest) ProtoMessage() {}
 
 func (x *InspectBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[18]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1098,7 +1235,7 @@ func (x *InspectBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectBackupRequest.ProtoReflect.Descriptor instead.
 func (*InspectBackupRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{18}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *InspectBackupRequest) GetPath() string {
@@ -1127,7 +1264,7 @@ type InspectBackupResponse struct {
 
 func (x *InspectBackupResponse) Reset() {
 	*x = InspectBackupResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[19]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1139,7 +1276,7 @@ func (x *InspectBackupResponse) String() string {
 func (*InspectBackupResponse) ProtoMessage() {}
 
 func (x *InspectBackupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[19]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1152,7 +1289,7 @@ func (x *InspectBackupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use InspectBackupResponse.ProtoReflect.Descriptor instead.
 func (*InspectBackupResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{19}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *InspectBackupResponse) GetLastChangeAt() *timestamppb.Timestamp {
@@ -1188,7 +1325,7 @@ type RestoreBackupRequest struct {
 
 func (x *RestoreBackupRequest) Reset() {
 	*x = RestoreBackupRequest{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[20]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1200,7 +1337,7 @@ func (x *RestoreBackupRequest) String() string {
 func (*RestoreBackupRequest) ProtoMessage() {}
 
 func (x *RestoreBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[20]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1213,7 +1350,7 @@ func (x *RestoreBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreBackupRequest.ProtoReflect.Descriptor instead.
 func (*RestoreBackupRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{20}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *RestoreBackupRequest) GetPath() string {
@@ -1239,7 +1376,7 @@ type RestoreBackupResponse struct {
 
 func (x *RestoreBackupResponse) Reset() {
 	*x = RestoreBackupResponse{}
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[21]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1251,7 +1388,7 @@ func (x *RestoreBackupResponse) String() string {
 func (*RestoreBackupResponse) ProtoMessage() {}
 
 func (x *RestoreBackupResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_control_v1_control_proto_msgTypes[21]
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1264,12 +1401,92 @@ func (x *RestoreBackupResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RestoreBackupResponse.ProtoReflect.Descriptor instead.
 func (*RestoreBackupResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{21}
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *RestoreBackupResponse) GetBackup() *BackupStatus {
 	if x != nil {
 		return x.Backup
+	}
+	return nil
+}
+
+type UpdateNowRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateNowRequest) Reset() {
+	*x = UpdateNowRequest{}
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateNowRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateNowRequest) ProtoMessage() {}
+
+func (x *UpdateNowRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateNowRequest.ProtoReflect.Descriptor instead.
+func (*UpdateNowRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{23}
+}
+
+type UpdateNowResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Update        *UpdateStatus          `protobuf:"bytes,1,opt,name=update,proto3" json:"update,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateNowResponse) Reset() {
+	*x = UpdateNowResponse{}
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateNowResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateNowResponse) ProtoMessage() {}
+
+func (x *UpdateNowResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateNowResponse.ProtoReflect.Descriptor instead.
+func (*UpdateNowResponse) Descriptor() ([]byte, []int) {
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *UpdateNowResponse) GetUpdate() *UpdateStatus {
+	if x != nil {
+		return x.Update
 	}
 	return nil
 }
@@ -1297,7 +1514,7 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\fKIND_BAD_KEY\x10\x18\x12\x18\n" +
 	"\x14KIND_OTHER_HOUSEHOLD\x10\x19\x12\x16\n" +
 	"\x12KIND_NEWER_VERSION\x10\x1a\"\x12\n" +
-	"\x10GetStatusRequest\"\xc7\x02\n" +
+	"\x10GetStatusRequest\"\x82\x03\n" +
 	"\x11GetStatusResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x1d\n" +
@@ -1308,7 +1525,15 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\fpairing_code\x18\x06 \x01(\tR\vpairingCode\x129\n" +
 	"\x06backup\x18\a \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\x12#\n" +
 	"\rsecurity_code\x18\b \x01(\tR\fsecurityCode\x12\x1b\n" +
-	"\tmoving_in\x18\t \x01(\bR\bmovingIn\"\xdc\x03\n" +
+	"\tmoving_in\x18\t \x01(\bR\bmovingIn\x129\n" +
+	"\x06update\x18\n" +
+	" \x01(\v2!.moneymap.control.v1.UpdateStatusR\x06update\"\xa6\x01\n" +
+	"\fUpdateStatus\x12\x1d\n" +
+	"\n" +
+	"can_update\x18\x01 \x01(\bR\tcanUpdate\x12%\n" +
+	"\x0elatest_version\x18\x02 \x01(\tR\rlatestVersion\x126\n" +
+	"\x05state\x18\x03 \x01(\x0e2 .moneymap.control.v1.UpdateStateR\x05state\x12\x18\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"\xdc\x03\n" +
 	"\fBackupStatus\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12,\n" +
 	"\x12is_standard_folder\x18\x02 \x01(\bR\x10isStandardFolder\x12\"\n" +
@@ -1361,7 +1586,16 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\frecovery_key\x18\x02 \x01(\tR\vrecoveryKey\"R\n" +
 	"\x15RestoreBackupResponse\x129\n" +
-	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup2\xbe\a\n" +
+	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"\x12\n" +
+	"\x10UpdateNowRequest\"N\n" +
+	"\x11UpdateNowResponse\x129\n" +
+	"\x06update\x18\x01 \x01(\v2!.moneymap.control.v1.UpdateStatusR\x06update*\x9b\x01\n" +
+	"\vUpdateState\x12\x1c\n" +
+	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17UPDATE_STATE_BACKING_UP\x10\x01\x12\x1b\n" +
+	"\x17UPDATE_STATE_INSTALLING\x10\x02\x12\x1b\n" +
+	"\x17UPDATE_STATE_RESTARTING\x10\x03\x12\x17\n" +
+	"\x13UPDATE_STATE_FAILED\x10\x042\x9a\b\n" +
 	"\x0eControlService\x12Z\n" +
 	"\tGetStatus\x12%.moneymap.control.v1.GetStatusRequest\x1a&.moneymap.control.v1.GetStatusResponse\x12l\n" +
 	"\x0fSetBackupFolder\x12+.moneymap.control.v1.SetBackupFolderRequest\x1a,.moneymap.control.v1.SetBackupFolderResponse\x12r\n" +
@@ -1371,7 +1605,8 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x12ConfirmRecoveryKey\x12..moneymap.control.v1.ConfirmRecoveryKeyRequest\x1a/.moneymap.control.v1.ConfirmRecoveryKeyResponse\x12`\n" +
 	"\vListBackups\x12'.moneymap.control.v1.ListBackupsRequest\x1a(.moneymap.control.v1.ListBackupsResponse\x12f\n" +
 	"\rInspectBackup\x12).moneymap.control.v1.InspectBackupRequest\x1a*.moneymap.control.v1.InspectBackupResponse\x12f\n" +
-	"\rRestoreBackup\x12).moneymap.control.v1.RestoreBackupRequest\x1a*.moneymap.control.v1.RestoreBackupResponseBUZSgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1;controlv1b\x06proto3"
+	"\rRestoreBackup\x12).moneymap.control.v1.RestoreBackupRequest\x1a*.moneymap.control.v1.RestoreBackupResponse\x12Z\n" +
+	"\tUpdateNow\x12%.moneymap.control.v1.UpdateNowRequest\x1a&.moneymap.control.v1.UpdateNowResponseBUZSgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1;controlv1b\x06proto3"
 
 var (
 	file_moneymap_control_v1_control_proto_rawDescOnce sync.Once
@@ -1385,73 +1620,82 @@ func file_moneymap_control_v1_control_proto_rawDescGZIP() []byte {
 	return file_moneymap_control_v1_control_proto_rawDescData
 }
 
-var file_moneymap_control_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_moneymap_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
+var file_moneymap_control_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_moneymap_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_moneymap_control_v1_control_proto_goTypes = []any{
-	(Problem_Kind)(0),                  // 0: moneymap.control.v1.Problem.Kind
-	(*Problem)(nil),                    // 1: moneymap.control.v1.Problem
-	(*GetStatusRequest)(nil),           // 2: moneymap.control.v1.GetStatusRequest
-	(*GetStatusResponse)(nil),          // 3: moneymap.control.v1.GetStatusResponse
-	(*BackupStatus)(nil),               // 4: moneymap.control.v1.BackupStatus
-	(*BackupSchedule)(nil),             // 5: moneymap.control.v1.BackupSchedule
-	(*SetBackupFolderRequest)(nil),     // 6: moneymap.control.v1.SetBackupFolderRequest
-	(*SetBackupFolderResponse)(nil),    // 7: moneymap.control.v1.SetBackupFolderResponse
-	(*SetBackupScheduleRequest)(nil),   // 8: moneymap.control.v1.SetBackupScheduleRequest
-	(*SetBackupScheduleResponse)(nil),  // 9: moneymap.control.v1.SetBackupScheduleResponse
-	(*BackUpNowRequest)(nil),           // 10: moneymap.control.v1.BackUpNowRequest
-	(*BackUpNowResponse)(nil),          // 11: moneymap.control.v1.BackUpNowResponse
-	(*GetRecoveryKeyRequest)(nil),      // 12: moneymap.control.v1.GetRecoveryKeyRequest
-	(*GetRecoveryKeyResponse)(nil),     // 13: moneymap.control.v1.GetRecoveryKeyResponse
-	(*ConfirmRecoveryKeyRequest)(nil),  // 14: moneymap.control.v1.ConfirmRecoveryKeyRequest
-	(*ConfirmRecoveryKeyResponse)(nil), // 15: moneymap.control.v1.ConfirmRecoveryKeyResponse
-	(*ListBackupsRequest)(nil),         // 16: moneymap.control.v1.ListBackupsRequest
-	(*ListBackupsResponse)(nil),        // 17: moneymap.control.v1.ListBackupsResponse
-	(*Backup)(nil),                     // 18: moneymap.control.v1.Backup
-	(*InspectBackupRequest)(nil),       // 19: moneymap.control.v1.InspectBackupRequest
-	(*InspectBackupResponse)(nil),      // 20: moneymap.control.v1.InspectBackupResponse
-	(*RestoreBackupRequest)(nil),       // 21: moneymap.control.v1.RestoreBackupRequest
-	(*RestoreBackupResponse)(nil),      // 22: moneymap.control.v1.RestoreBackupResponse
-	(*timestamppb.Timestamp)(nil),      // 23: google.protobuf.Timestamp
+	(UpdateState)(0),                   // 0: moneymap.control.v1.UpdateState
+	(Problem_Kind)(0),                  // 1: moneymap.control.v1.Problem.Kind
+	(*Problem)(nil),                    // 2: moneymap.control.v1.Problem
+	(*GetStatusRequest)(nil),           // 3: moneymap.control.v1.GetStatusRequest
+	(*GetStatusResponse)(nil),          // 4: moneymap.control.v1.GetStatusResponse
+	(*UpdateStatus)(nil),               // 5: moneymap.control.v1.UpdateStatus
+	(*BackupStatus)(nil),               // 6: moneymap.control.v1.BackupStatus
+	(*BackupSchedule)(nil),             // 7: moneymap.control.v1.BackupSchedule
+	(*SetBackupFolderRequest)(nil),     // 8: moneymap.control.v1.SetBackupFolderRequest
+	(*SetBackupFolderResponse)(nil),    // 9: moneymap.control.v1.SetBackupFolderResponse
+	(*SetBackupScheduleRequest)(nil),   // 10: moneymap.control.v1.SetBackupScheduleRequest
+	(*SetBackupScheduleResponse)(nil),  // 11: moneymap.control.v1.SetBackupScheduleResponse
+	(*BackUpNowRequest)(nil),           // 12: moneymap.control.v1.BackUpNowRequest
+	(*BackUpNowResponse)(nil),          // 13: moneymap.control.v1.BackUpNowResponse
+	(*GetRecoveryKeyRequest)(nil),      // 14: moneymap.control.v1.GetRecoveryKeyRequest
+	(*GetRecoveryKeyResponse)(nil),     // 15: moneymap.control.v1.GetRecoveryKeyResponse
+	(*ConfirmRecoveryKeyRequest)(nil),  // 16: moneymap.control.v1.ConfirmRecoveryKeyRequest
+	(*ConfirmRecoveryKeyResponse)(nil), // 17: moneymap.control.v1.ConfirmRecoveryKeyResponse
+	(*ListBackupsRequest)(nil),         // 18: moneymap.control.v1.ListBackupsRequest
+	(*ListBackupsResponse)(nil),        // 19: moneymap.control.v1.ListBackupsResponse
+	(*Backup)(nil),                     // 20: moneymap.control.v1.Backup
+	(*InspectBackupRequest)(nil),       // 21: moneymap.control.v1.InspectBackupRequest
+	(*InspectBackupResponse)(nil),      // 22: moneymap.control.v1.InspectBackupResponse
+	(*RestoreBackupRequest)(nil),       // 23: moneymap.control.v1.RestoreBackupRequest
+	(*RestoreBackupResponse)(nil),      // 24: moneymap.control.v1.RestoreBackupResponse
+	(*UpdateNowRequest)(nil),           // 25: moneymap.control.v1.UpdateNowRequest
+	(*UpdateNowResponse)(nil),          // 26: moneymap.control.v1.UpdateNowResponse
+	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
 }
 var file_moneymap_control_v1_control_proto_depIdxs = []int32{
-	0,  // 0: moneymap.control.v1.Problem.kind:type_name -> moneymap.control.v1.Problem.Kind
-	4,  // 1: moneymap.control.v1.GetStatusResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	5,  // 2: moneymap.control.v1.BackupStatus.schedule:type_name -> moneymap.control.v1.BackupSchedule
-	23, // 3: moneymap.control.v1.BackupStatus.last_backup_at:type_name -> google.protobuf.Timestamp
-	23, // 4: moneymap.control.v1.BackupStatus.next_backup_at:type_name -> google.protobuf.Timestamp
-	1,  // 5: moneymap.control.v1.BackupStatus.problem:type_name -> moneymap.control.v1.Problem
-	4,  // 6: moneymap.control.v1.SetBackupFolderResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	5,  // 7: moneymap.control.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.control.v1.BackupSchedule
-	4,  // 8: moneymap.control.v1.SetBackupScheduleResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	4,  // 9: moneymap.control.v1.BackUpNowResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	4,  // 10: moneymap.control.v1.ConfirmRecoveryKeyResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	18, // 11: moneymap.control.v1.ListBackupsResponse.backups:type_name -> moneymap.control.v1.Backup
-	23, // 12: moneymap.control.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
-	23, // 13: moneymap.control.v1.InspectBackupResponse.last_change_at:type_name -> google.protobuf.Timestamp
-	4,  // 14: moneymap.control.v1.RestoreBackupResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	2,  // 15: moneymap.control.v1.ControlService.GetStatus:input_type -> moneymap.control.v1.GetStatusRequest
-	6,  // 16: moneymap.control.v1.ControlService.SetBackupFolder:input_type -> moneymap.control.v1.SetBackupFolderRequest
-	8,  // 17: moneymap.control.v1.ControlService.SetBackupSchedule:input_type -> moneymap.control.v1.SetBackupScheduleRequest
-	10, // 18: moneymap.control.v1.ControlService.BackUpNow:input_type -> moneymap.control.v1.BackUpNowRequest
-	12, // 19: moneymap.control.v1.ControlService.GetRecoveryKey:input_type -> moneymap.control.v1.GetRecoveryKeyRequest
-	14, // 20: moneymap.control.v1.ControlService.ConfirmRecoveryKey:input_type -> moneymap.control.v1.ConfirmRecoveryKeyRequest
-	16, // 21: moneymap.control.v1.ControlService.ListBackups:input_type -> moneymap.control.v1.ListBackupsRequest
-	19, // 22: moneymap.control.v1.ControlService.InspectBackup:input_type -> moneymap.control.v1.InspectBackupRequest
-	21, // 23: moneymap.control.v1.ControlService.RestoreBackup:input_type -> moneymap.control.v1.RestoreBackupRequest
-	3,  // 24: moneymap.control.v1.ControlService.GetStatus:output_type -> moneymap.control.v1.GetStatusResponse
-	7,  // 25: moneymap.control.v1.ControlService.SetBackupFolder:output_type -> moneymap.control.v1.SetBackupFolderResponse
-	9,  // 26: moneymap.control.v1.ControlService.SetBackupSchedule:output_type -> moneymap.control.v1.SetBackupScheduleResponse
-	11, // 27: moneymap.control.v1.ControlService.BackUpNow:output_type -> moneymap.control.v1.BackUpNowResponse
-	13, // 28: moneymap.control.v1.ControlService.GetRecoveryKey:output_type -> moneymap.control.v1.GetRecoveryKeyResponse
-	15, // 29: moneymap.control.v1.ControlService.ConfirmRecoveryKey:output_type -> moneymap.control.v1.ConfirmRecoveryKeyResponse
-	17, // 30: moneymap.control.v1.ControlService.ListBackups:output_type -> moneymap.control.v1.ListBackupsResponse
-	20, // 31: moneymap.control.v1.ControlService.InspectBackup:output_type -> moneymap.control.v1.InspectBackupResponse
-	22, // 32: moneymap.control.v1.ControlService.RestoreBackup:output_type -> moneymap.control.v1.RestoreBackupResponse
-	24, // [24:33] is the sub-list for method output_type
-	15, // [15:24] is the sub-list for method input_type
-	15, // [15:15] is the sub-list for extension type_name
-	15, // [15:15] is the sub-list for extension extendee
-	0,  // [0:15] is the sub-list for field type_name
+	1,  // 0: moneymap.control.v1.Problem.kind:type_name -> moneymap.control.v1.Problem.Kind
+	6,  // 1: moneymap.control.v1.GetStatusResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	5,  // 2: moneymap.control.v1.GetStatusResponse.update:type_name -> moneymap.control.v1.UpdateStatus
+	0,  // 3: moneymap.control.v1.UpdateStatus.state:type_name -> moneymap.control.v1.UpdateState
+	7,  // 4: moneymap.control.v1.BackupStatus.schedule:type_name -> moneymap.control.v1.BackupSchedule
+	27, // 5: moneymap.control.v1.BackupStatus.last_backup_at:type_name -> google.protobuf.Timestamp
+	27, // 6: moneymap.control.v1.BackupStatus.next_backup_at:type_name -> google.protobuf.Timestamp
+	2,  // 7: moneymap.control.v1.BackupStatus.problem:type_name -> moneymap.control.v1.Problem
+	6,  // 8: moneymap.control.v1.SetBackupFolderResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	7,  // 9: moneymap.control.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.control.v1.BackupSchedule
+	6,  // 10: moneymap.control.v1.SetBackupScheduleResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	6,  // 11: moneymap.control.v1.BackUpNowResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	6,  // 12: moneymap.control.v1.ConfirmRecoveryKeyResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	20, // 13: moneymap.control.v1.ListBackupsResponse.backups:type_name -> moneymap.control.v1.Backup
+	27, // 14: moneymap.control.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
+	27, // 15: moneymap.control.v1.InspectBackupResponse.last_change_at:type_name -> google.protobuf.Timestamp
+	6,  // 16: moneymap.control.v1.RestoreBackupResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	5,  // 17: moneymap.control.v1.UpdateNowResponse.update:type_name -> moneymap.control.v1.UpdateStatus
+	3,  // 18: moneymap.control.v1.ControlService.GetStatus:input_type -> moneymap.control.v1.GetStatusRequest
+	8,  // 19: moneymap.control.v1.ControlService.SetBackupFolder:input_type -> moneymap.control.v1.SetBackupFolderRequest
+	10, // 20: moneymap.control.v1.ControlService.SetBackupSchedule:input_type -> moneymap.control.v1.SetBackupScheduleRequest
+	12, // 21: moneymap.control.v1.ControlService.BackUpNow:input_type -> moneymap.control.v1.BackUpNowRequest
+	14, // 22: moneymap.control.v1.ControlService.GetRecoveryKey:input_type -> moneymap.control.v1.GetRecoveryKeyRequest
+	16, // 23: moneymap.control.v1.ControlService.ConfirmRecoveryKey:input_type -> moneymap.control.v1.ConfirmRecoveryKeyRequest
+	18, // 24: moneymap.control.v1.ControlService.ListBackups:input_type -> moneymap.control.v1.ListBackupsRequest
+	21, // 25: moneymap.control.v1.ControlService.InspectBackup:input_type -> moneymap.control.v1.InspectBackupRequest
+	23, // 26: moneymap.control.v1.ControlService.RestoreBackup:input_type -> moneymap.control.v1.RestoreBackupRequest
+	25, // 27: moneymap.control.v1.ControlService.UpdateNow:input_type -> moneymap.control.v1.UpdateNowRequest
+	4,  // 28: moneymap.control.v1.ControlService.GetStatus:output_type -> moneymap.control.v1.GetStatusResponse
+	9,  // 29: moneymap.control.v1.ControlService.SetBackupFolder:output_type -> moneymap.control.v1.SetBackupFolderResponse
+	11, // 30: moneymap.control.v1.ControlService.SetBackupSchedule:output_type -> moneymap.control.v1.SetBackupScheduleResponse
+	13, // 31: moneymap.control.v1.ControlService.BackUpNow:output_type -> moneymap.control.v1.BackUpNowResponse
+	15, // 32: moneymap.control.v1.ControlService.GetRecoveryKey:output_type -> moneymap.control.v1.GetRecoveryKeyResponse
+	17, // 33: moneymap.control.v1.ControlService.ConfirmRecoveryKey:output_type -> moneymap.control.v1.ConfirmRecoveryKeyResponse
+	19, // 34: moneymap.control.v1.ControlService.ListBackups:output_type -> moneymap.control.v1.ListBackupsResponse
+	22, // 35: moneymap.control.v1.ControlService.InspectBackup:output_type -> moneymap.control.v1.InspectBackupResponse
+	24, // 36: moneymap.control.v1.ControlService.RestoreBackup:output_type -> moneymap.control.v1.RestoreBackupResponse
+	26, // 37: moneymap.control.v1.ControlService.UpdateNow:output_type -> moneymap.control.v1.UpdateNowResponse
+	28, // [28:38] is the sub-list for method output_type
+	18, // [18:28] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_control_v1_control_proto_init() }
@@ -1464,8 +1708,8 @@ func file_moneymap_control_v1_control_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_control_v1_control_proto_rawDesc), len(file_moneymap_control_v1_control_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   22,
+			NumEnums:      2,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

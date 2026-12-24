@@ -15,6 +15,7 @@ require (
 	github.com/kardianos/service v1.3.0
 	github.com/pressly/goose/v3 v3.30.2
 	github.com/ty2huang/moneymap/packages/contract v0.0.0
+	golang.org/x/mod v0.44.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/sys v0.51.0
 	golang.org/x/time v0.16.0

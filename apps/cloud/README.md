@@ -22,20 +22,37 @@ It starts the Worker, a local database, the web app and MoneyMap Server. Open ht
 
 ## Put it online
 
-Every merge into `main` goes online once the GitHub checks pass (`.github/workflows/deploy.yml`). The workflow then checks that the new web app is being served and that signing in starts. It keeps the Worker's secrets, and stops if one is missing. To undo a merge, revert it.
+There are two of everything online, a Worker and a database: staging and production. `deployments.ts` lists them.
 
-It doesn't change the database's tables. If a pull request adds a migration, run it with `DATABASE_URL=<its address> pnpm migrate` before merging, so write migrations that the version online can work with too.
+**Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, start one with `-cloud <staging's address>` and a data folder of its own. Installed servers only connect to production.
 
-The workflow needs a Cloudflare API token as the GitHub secret `CLOUDFLARE_API_TOKEN`. Start from the template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account. Put it in an environment named `production` that only `main` can use, under Settings > Environments. A repository secret works too, but then a workflow on any branch of this repository can read it. Pull requests from forks never can.
+**Production** only changes when someone starts the workflow [Release the web app](../../.github/workflows/release-web.yml) on `main` and it's approved. It releases the newest commit, or the one you name, if that was on staging. Before it asks for approval, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version). To undo a release, release the commit before it on [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app).
+
+Both workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
+
+### What GitHub needs
+
+These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`.
+
+| Environment      | What it's for                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------- |
+| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                      |
+| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                    |
+| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers              |
+| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests |
+
+The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
+
+`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release workflow makes two more environments, and only keeps lists in them: `web-app` has what was online, and `web-app-tables` whose migrations were applied.
 
 ### The first time
 
-It fits Cloudflare's and Neon's free plans.
+Do this for staging and for production. Both fit Cloudflare's and Neon's free plans.
 
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
-2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `cloudflare.config.ts`, and the database's region under `placement`.
-3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. The workflow expects the Worker's `workers.dev` address; for a domain, change `scripts/findAddress.ts`.
-4. Run `pnpm build` at the root, then `pnpm run deploy --secrets-file <the .env>` here. Do the same to change a secret later.
+2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `deployments.ts`, and the database's region under `placement` in `cloudflare.config.ts`.
+3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. The workflows expect the Worker's `workers.dev` address; for a domain, change `scripts/findAddress.ts`.
+4. Run `pnpm build` at the root. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 

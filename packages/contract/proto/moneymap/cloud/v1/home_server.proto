@@ -14,6 +14,8 @@ syntax = "proto3";
 //   server -> PairingCodeRequest   cloud -> PairingCode
 //   server -> MoveSourceRequest    cloud -> MoveSource
 //   server -> MoveReport
+//   server -> UpdateReport
+//   cloud  -> UpdateRequest
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -30,6 +32,7 @@ message FromServer {
     PairingCodeRequest pairing_code_request = 3;
     MoveSourceRequest move_source_request = 4;
     MoveReport move_report = 5;
+    UpdateReport update_report = 6;
   }
 }
 
@@ -39,6 +42,7 @@ message ToServer {
     Assignment assignment = 2;
     PairingCode pairing_code = 3;
     MoveSource move_source = 4;
+    UpdateRequest update_request = 5;
   }
 }
 
@@ -56,6 +60,10 @@ message Proof {
   bytes channel_key = 4;
   // Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
   bool can_move = 5;
+  // The newest version of the home contract it knows, as in Welcome.protocol. Older versions, which know 1, leave it out.
+  uint32 protocol = 6;
+  // Whether it answers UpdateRequest. False for older versions, and for servers that weren't installed from a release.
+  bool can_update = 7;
 }
 
 message Assignment {
@@ -152,3 +160,25 @@ enum MoveProgress {
   MOVE_PROGRESS_RECORDS_TOO_NEW = 4;
   MOVE_PROGRESS_FAILED = 5;
 }
+
+// Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.
+message UpdateReport {
+  // The newest release that the server knows about, such as "1.2.3". Empty until it has looked.
+  string latest_version = 1;
+  UpdateState state = 2;
+}
+
+enum UpdateState {
+  // No update is going on, and the last one didn't fail.
+  UPDATE_STATE_UNSPECIFIED = 0;
+  UPDATE_STATE_BACKING_UP = 1;
+  UPDATE_STATE_INSTALLING = 2;
+  // The new version is being installed, or was and still has to show that it works. The server disconnects and connects
+  // again meanwhile. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old version is back.
+  UPDATE_STATE_RESTARTING = 3;
+  UPDATE_STATE_FAILED = 4;
+}
+
+// Asks the server to look for the newest release and install it now, instead of when nobody is using it. The server
+// decides by itself what to install and whether it's genuine. Ignored while an update is going on.
+message UpdateRequest {}

@@ -184,11 +184,12 @@ test("still lets in a home server from before there was encryption", async () =>
 test("limits guesses at pairing codes", async () => {
   const jordan = apiFor((await signIn("Jordan Lee")).cookie);
   const answers = [];
-  for (let i = 0; i < 7; i++) {
+  // Counting starts again at each full minute, so the tries can be split over two of them. This is one more than both allow.
+  for (let i = 0; i < 2 * 6 + 1; i++) {
     answers.push(await codeOf(jordan.households.checkPairingCode({ code: "222222" })));
   }
   expect(answers.at(0)).toBe("NotFound");
-  expect(answers.at(-1)).toBe("ResourceExhausted");
+  expect(answers).toContain("ResourceExhausted");
 });
 
 test("refuses a household it can't use, and leaves the code for another try", async () => {

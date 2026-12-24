@@ -15,6 +15,11 @@
     "build": { "dependsOn": ["^build"], "outputs": ["dist/**", "bin/**", ".cloudflare/output/**"] },
     "typecheck": { "dependsOn": ["^typecheck"] },
     "test": { "dependsOn": ["^test"] },
+    "e2e": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": ["CI", "MONEYMAP_SERVER", "MONEYMAP_MIGRATIONS"]
+    },
     "lint": { "dependsOn": ["^lint"] },
     "format": { "cache": false },
     "generate": { "cache": false },

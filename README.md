@@ -13,9 +13,10 @@ MoneyMap is at an early stage and isn't ready to use yet.
 | `apps/server`         | MoneyMap Server, which runs on the home computer: Go                                                               |
 | `apps/server/desktop` | Its desktop app for Windows and Linux: Wails (Go) and React                                                        |
 | `packages/contract`   | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
+| `e2e`                 | A test of the web app, cloud and server together, which can be of different versions                               |
 | `installers`          | What people download to install MoneyMap Server, and how it's released                                             |
 
-How the records are encrypted on the way, and what that does and doesn't protect against, is in [docs/encryption.md](docs/encryption.md).
+To install MoneyMap Server, see [docs/install.md](docs/install.md). How the records are encrypted on the way, and what that does and doesn't protect against, is in [docs/encryption.md](docs/encryption.md).
 
 ## Run it
 
@@ -32,10 +33,11 @@ This picks who you are from a list instead of signing in. To try signing in and 
 
 ## Other commands
 
-| Command         | What it does                                                                  |
-| --------------- | ----------------------------------------------------------------------------- |
-| `pnpm check`    | Everything the GitHub checks run on each system: lint, types, tests and build |
-| `pnpm format`   | Formats all the code                                                          |
-| `pnpm generate` | Regenerates the Go and TypeScript after a change to the contract              |
+| Command         | What it does                                                                      |
+| --------------- | --------------------------------------------------------------------------------- |
+| `pnpm check`    | Everything the GitHub checks run on each system: lint, types, tests and build     |
+| `pnpm e2e`      | Tests the web app, cloud and server together in Chrome, which has to be installed |
+| `pnpm format`   | Formats all the code                                                              |
+| `pnpm generate` | Regenerates the Go and TypeScript after a change to the contract                  |
 
 This repository is public. Never commit real financial records, not even as sample data or in a screenshot.

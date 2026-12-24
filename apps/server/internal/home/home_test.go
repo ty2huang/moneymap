@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"crypto/ed25519"
+	"database/sql"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -15,6 +16,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	"github.com/pressly/goose/v3"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
@@ -446,5 +448,75 @@ func TestAChangedMemberHasToSignInAgain(t *testing.T) {
 	}
 	if _, answer := signInTo(t, h, server.URL, private, oneHousehold); answer.GetWelcome() == nil {
 		t.Errorf("got %v for a new token", answer)
+	}
+}
+
+// putOldDatabase puts an empty database from before the newest migration at path.
+func putOldDatabase(t *testing.T, path string) {
+	t.Helper()
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	provider, err := goose.NewProvider(goose.DialectSQLite3, conn, os.DirFS("../store/migrations"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := provider.ListSources()
+	if _, err := provider.UpTo(t.Context(), all[len(all)-2].Version); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestNoAppGetsInUntilAnUpdateHasSettled(t *testing.T) {
+	public, _, _ := ed25519.GenerateKey(nil)
+	dir := t.TempDir()
+	h := open(t, dir)
+	assign(t, h, assignment(public, oneHousehold))
+	path, err := h.recordsPath(oneHousehold)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Close(); err != nil {
+		t.Fatal(err)
+	}
+	putOldDatabase(t, path)
+	h = open(t, dir)
+	kept := path + ".before-update"
+	if _, err := os.Stat(kept); err != nil {
+		t.Fatal("there's no copy to go back to:", err)
+	}
+	if err := h.Replace(t.Context(), "unused", func() error { return nil }); err == nil {
+		t.Fatal("a backup was restored, which going back would undo")
+	}
+	server := httptest.NewServer(h)
+	t.Cleanup(server.Close)
+	connect := func() int {
+		t.Helper()
+		socket, response, err := websocket.Dial(t.Context(), server.URL+"/ws", &websocket.DialOptions{HTTPHeader: http.Header{"Origin": {"https://app.example"}}})
+		if err == nil {
+			_ = socket.CloseNow()
+		}
+		if response == nil {
+			t.Fatal(err)
+		}
+		return response.StatusCode
+	}
+
+	if got := connect(); got != http.StatusServiceUnavailable {
+		t.Fatalf("got %d", got)
+	}
+	if err := h.Settle(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if got := connect(); got != http.StatusSwitchingProtocols {
+		t.Fatalf("got %d", got)
+	}
+	if _, err := os.Stat(kept); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the copy is still there")
 	}
 }

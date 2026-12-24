@@ -1,9 +1,14 @@
 import { useMutation } from "@tanstack/react-query";
 import { Avatar } from "../app/Avatar";
 import { Brand } from "../app/Brand";
+import { Contours, type Hill } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
 import { signInWithGoogle } from "./api";
-import { Contours } from "./Contours";
+
+const HILLS: Hill[] = [
+  { x: 560, y: 120, rings: 10, innermost: 26, gap: 34, seed: 0.4 },
+  { x: 40, y: 860, rings: 9, innermost: 36, gap: 36, seed: 2.1 },
+];
 
 export function SignIn({ isInvited }: { isInvited: boolean }) {
   const signIn = useMutation({ mutationFn: signInWithGoogle, networkMode: "always" });
@@ -12,8 +17,8 @@ export function SignIn({ isInvited }: { isInvited: boolean }) {
   const isLeaving = signIn.isPending || signIn.isSuccess;
   return (
     <div className="auth">
-      <aside className="auth-brand">
-        <Contours />
+      <aside className="auth-brand brand-panel">
+        <Contours width={600} height={900} hills={HILLS} />
         <Brand isLight />
         <Preview />
         <div className="auth-copy">

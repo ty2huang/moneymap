@@ -1,6 +1,7 @@
 packages:
   - apps/*
   - apps/server/desktop
+  - e2e
   - packages/*
 
 # None of these are needed: their install scripts only check the download or swap in a faster launcher.

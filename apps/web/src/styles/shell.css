@@ -334,3 +334,96 @@
   padding: 0;
   list-style: none;
 }
+.unreach {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 44px 24px 28px;
+  text-align: center;
+}
+.unreach h2 {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.unreach p {
+  max-width: 460px;
+  margin: 0;
+  color: var(--text-2);
+}
+.unreach strong {
+  white-space: nowrap;
+}
+.unreach-steps {
+  max-width: 440px;
+  margin: 16px 0 0;
+  padding-left: 20px;
+  text-align: left;
+  color: var(--text-2);
+}
+.unreach-steps li + li {
+  margin-top: 6px;
+}
+.unreach-actions {
+  margin-top: 22px;
+}
+.unreach .unreach-ask {
+  margin-top: 12px;
+}
+.unreach .unreach-foot {
+  align-self: stretch;
+  max-width: none;
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 13px;
+  color: var(--text-3);
+}
+.update-steps {
+  display: grid;
+  gap: 12px;
+  margin: 22px 0 16px;
+  padding: 0;
+  list-style: none;
+  text-align: left;
+  color: var(--text-2);
+}
+.update-steps li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.update-steps .is-now {
+  color: var(--text);
+  font-weight: 550;
+}
+.update-steps .is-next {
+  color: var(--text-3);
+}
+.update-mark {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border: 2px solid var(--border);
+  border-radius: 50%;
+}
+.is-done .update-mark {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: #fff;
+}
+.is-now .update-mark {
+  border-top-color: var(--accent);
+  animation: update-spin 0.9s linear infinite;
+}
+@keyframes update-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .is-now .update-mark {
+    border-color: var(--accent);
+    animation: none;
+  }
+}

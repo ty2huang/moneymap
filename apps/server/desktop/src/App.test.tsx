@@ -7,6 +7,8 @@ import {
   GetStatusResponseSchema,
   Problem_Kind,
   ProblemSchema,
+  UpdateState,
+  UpdateStatusSchema,
 } from "@moneymap/contract/control";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
@@ -36,6 +38,7 @@ vi.mock("./api", async (original) => ({
     listBackups: vi.fn(),
     inspectBackup: vi.fn(),
     restoreBackup: vi.fn(),
+    updateNow: vi.fn(),
   },
 }));
 
@@ -210,6 +213,52 @@ test("says when backups are failing", async () => {
   change({ problem: create(ProblemSchema, { kind: Problem_Kind.FOLDER_MISSING }) });
   renderApp();
   expect((await screen.findByRole("alert")).textContent).toContain("USB or network drive");
+});
+
+test("updates when asked, and waits while the server restarts", async () => {
+  let update = create(UpdateStatusSchema, { canUpdate: true, latestVersion: "1.1.0" });
+  stub.getStatus?.mockImplementation(async () => ({ ...paired(), version: "1.0.0", update }));
+  stub.updateNow?.mockImplementation(async () => {
+    update = { ...update, state: UpdateState.INSTALLING };
+    return { update };
+  });
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderApp();
+  expect(await screen.findByText("Version 1.1.0 is available.")).toBeDefined();
+  await click("Update now");
+  expect(await screen.findByText(/Updating to 1.1.0/)).toBeDefined();
+  stub.getStatus?.mockImplementation(async () => {
+    throw new ConnectError("not running", Code.Unavailable);
+  });
+  await vi.advanceTimersByTimeAsync(3000);
+  expect(await screen.findByText("Updating to version 1.1.0")).toBeDefined();
+  await vi.advanceTimersByTimeAsync(15 * 60_000);
+  expect(await screen.findByText("MoneyMap Server isn’t running")).toBeDefined();
+  vi.useRealTimers();
+});
+
+test("a new version isn’t called up to date while it can still be replaced", async () => {
+  const update = create(UpdateStatusSchema, {
+    canUpdate: true,
+    latestVersion: "1.1.0",
+    state: UpdateState.RESTARTING,
+  });
+  stub.getStatus?.mockImplementation(async () => ({ ...paired(), version: "1.1.0", update }));
+  renderApp();
+  expect(await screen.findByText("Version 1.1.0 · Checking that it works…")).toBeDefined();
+});
+
+test("says why an update didn’t work", async () => {
+  const update = create(UpdateStatusSchema, {
+    canUpdate: true,
+    latestVersion: "1.1.0",
+    state: UpdateState.FAILED,
+    problem: "it crashed",
+  });
+  stub.getStatus?.mockResolvedValue({ ...paired(), update });
+  renderApp();
+  expect((await screen.findByRole("alert")).textContent).toBe("it crashed");
+  expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
 });
 
 test("times are in the household’s time zone", () => {

@@ -1,4 +1,4 @@
-import { Link, type LinkProps, Outlet } from "@tanstack/react-router";
+import { Link, type LinkProps, Outlet, useLocation } from "@tanstack/react-router";
 import { type ComponentType, type KeyboardEvent, type ReactNode, useState } from "react";
 import { BackupAlert } from "../backups/BackupAlert";
 import { Icon, type IconName } from "../ui/Icon";
@@ -6,6 +6,7 @@ import { Menu, type MenuEntry } from "../ui/Menu";
 import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";
 import { useHousehold, useHouseholdState } from "./household";
+import { PageHeader } from "./PageHeader";
 
 interface NavItem {
   label: string;
@@ -51,6 +52,9 @@ const NAV: { label?: string; items: NavItem[] }[] = [
   },
 ];
 
+// Pages that open without the household's records.
+const NO_RECORDS = ["/household", "/home-server"];
+
 export const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 export interface UserMenu {
@@ -63,6 +67,8 @@ export interface UserMenu {
 
 export interface Switcher {
   current: string;
+  // What's wrong with its server, such as "its server is updating".
+  issue?: string | undefined;
   // Called when its menu opens.
   onOpen: () => void;
   entries: MenuEntry[];
@@ -74,11 +80,19 @@ interface Props {
   switcher?: Switcher | undefined;
   // Null without a household page, as in local mode.
   waitingInHousehold: number | null;
+  // Shown in place of each page that needs the household's records.
+  insteadOfRecords?: ReactNode;
 }
 
-export function Shell({ userMenu, switcher, waitingInHousehold }: Props) {
+const titleOf = (path: string) =>
+  NAV.flatMap(({ items }) => items).find(({ to }) => to === path)?.label ?? "";
+
+export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords }: Props) {
+  const path = useLocation({ select: ({ pathname }) => pathname });
+  const title = titleOf(path);
   const { me } = useHousehold();
   const isOffline = useHouseholdState((s) => s.outage === "long");
+  const issue = switcher?.issue ?? (isOffline ? "its server is offline" : null);
   const [isNavOpen, setIsNavOpen] = useState(false);
   const [menu, setMenu] = useState<{ of: "user" | "switcher"; anchor: Element } | null>(null);
 
@@ -123,7 +137,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold }: Props) {
             type="button"
             className="hh-switcher"
             aria-haspopup="menu"
-            aria-label={`Switch household. Current: ${switcher.current}${isOffline ? ", its server is offline" : ""}`}
+            aria-label={`Switch household. Current: ${switcher.current}${issue ? `, ${issue}` : ""}`}
             onClick={(e) => {
               switcher.onOpen();
               setMenu({ of: "switcher", anchor: e.currentTarget });
@@ -132,7 +146,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold }: Props) {
           >
             <span className="hh-avatar">
               {switcher.current.charAt(0).toUpperCase()}
-              {isOffline && <span className="hh-off" />}
+              {issue && <span className="hh-off" />}
             </span>
             <span className="hh-text">
               <span className="hh-label">Household</span>
@@ -198,7 +212,14 @@ export function Shell({ userMenu, switcher, waitingInHousehold }: Props) {
           <Brand />
         </header>
         <main className="main" id="main">
-          <Outlet />
+          {insteadOfRecords && title && !NO_RECORDS.includes(path) ? (
+            <>
+              <PageHeader title={title} canEdit />
+              {insteadOfRecords}
+            </>
+          ) : (
+            <Outlet />
+          )}
         </main>
       </div>
       {menu?.of === "user" && (

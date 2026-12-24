@@ -29,7 +29,12 @@ import {
 } from "./model";
 import { refusalText } from "./refusals";
 
-const PROTOCOL = 1;
+const PROTOCOL = 2;
+// The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
+// that knows a newer one, and give people a few days to get it, before releasing an app that needs it.
+const OLDEST_SERVER_PROTOCOL = 2;
+// Servers from before there were numbers say 0.
+export const isTooOld = (protocol: number) => Math.max(protocol, 1) < OLDEST_SERVER_PROTOCOL;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
 // A connection can die without either side being told, such as when a laptop sleeps.
 const ANSWER_MS = 15_000;
@@ -347,6 +352,10 @@ export class HouseholdClient {
     }
     switch (message.case) {
       case "welcome":
+        if (isTooOld(message.value.protocol)) {
+          this.#refuse("server-too-old");
+          break;
+        }
         this.#welcome(message.value);
         if (this.#renewals.delete(requestId)) break;
         this.#load();

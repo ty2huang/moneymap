@@ -1,0 +1,25 @@
+name: Check that a commit can be tagged
+description: Fails if the commit's workflows differ from main's.
+inputs:
+  commit:
+    description: Its full id.
+    required: true
+runs:
+  using: composite
+  steps:
+    # GitHub doesn't let a workflow's token tag such a commit: https://docs.github.com/en/rest/releases/releases#create-a-release
+    - shell: bash
+      run: |
+        workflows() {
+          gh api "repos/$GH_REPO/contents/.github?ref=$1" --jq '.[] | select(.name == "workflows").sha'
+        }
+        released=$(workflows "$COMMIT")
+        newest=$(workflows main)
+        if [[ $released != "$newest" ]]; then
+          echo "::error::GitHub can't release $COMMIT, because the workflows on main have changed since. Release a newer commit."
+          exit 1
+        fi
+      env:
+        COMMIT: ${{ inputs.commit }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}

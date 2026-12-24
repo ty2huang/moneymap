@@ -17,6 +17,7 @@ install -D "$server" "$root/usr/lib/moneymap/moneymap-server"
 install -D "$desktop" "$root/usr/lib/moneymap/moneymap-server-desktop"
 mkdir -p "$root/usr/bin"
 ln -s ../lib/moneymap/moneymap-server ../lib/moneymap/moneymap-server-desktop "$root/usr/bin/"
+install -Dm644 "$here/moneymap-server-updater.service" "$here/moneymap-server-updater.socket" -t "$root/usr/lib/systemd/system"
 install -Dm644 "$packaging/$app.desktop" -t "$root/usr/share/applications"
 install -Dm644 "$packaging/icon.svg" "$root/usr/share/icons/hicolor/scalable/apps/$app.svg"
 install -Dm644 "$packaging/icon.png" "$root/usr/share/icons/hicolor/512x512/apps/$app.png"
@@ -27,7 +28,7 @@ printf 'Source: moneymap-server\n\nPackage: moneymap-server\nArchitecture: any\n
 libraries=$(cd "$work" && dpkg-shlibdeps -O "$root/usr/lib/moneymap/moneymap-server-desktop" | sed -n 's/^shlibs:Depends=//p')
 [ -n "$libraries" ] || { echo "The desktop app's libraries weren't found" >&2; exit 1; }
 
-install -D "$here/postinst" "$here/prerm" -t "$root/DEBIAN"
+install -D "$here/postinst" "$here/prerm" "$here/postrm" -t "$root/DEBIAN"
 cat >"$root/DEBIAN/control" <<EOF
 Package: moneymap-server
 Version: $version

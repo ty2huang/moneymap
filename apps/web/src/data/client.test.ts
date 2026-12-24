@@ -12,6 +12,7 @@ class FakeServer {
   sockets = new Set<FakeSocket>();
   isUp = true;
   isLosingAnswers = false;
+  protocol = 2;
   readonly refusedTokens = new Set<string>();
   isForgetful = false;
   renewed: string[] = [];
@@ -100,11 +101,13 @@ class FakeSocket {
           this.receive(requestId, { case: "refused", value });
           return;
         }
-        const value = create(pb.WelcomeSchema, { role: pb.Role.EDITOR, epoch: "one" });
+        const { protocol } = this.server;
+        const value = create(pb.WelcomeSchema, { role: pb.Role.EDITOR, epoch: "one", protocol });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "renewToken") {
         this.server.renewed.push(message.value.accessToken);
-        const value = create(pb.WelcomeSchema, { role: pb.Role.VIEWER, epoch: "one" });
+        const { protocol } = this.server;
+        const value = create(pb.WelcomeSchema, { role: pb.Role.VIEWER, epoch: "one", protocol });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "load") {
         const { log, rows } = this.server;
@@ -365,6 +368,17 @@ test("a refused token is replaced once, because a changed role ends it early", a
   await vi.advanceTimersByTimeAsync(60_000);
   expect(client.store.getState()).toMatchObject({ status: "refused", refusal: "bad-token" });
   expect(getAccess).toHaveBeenCalledTimes(4);
+});
+
+test("says when the server is too old, before asking it for anything", async () => {
+  server.protocol = 0;
+  const client = await join("jordan");
+  expect(client.store.getState()).toMatchObject({ status: "refused", refusal: "server-too-old" });
+  expect(server.sockets.size).toBe(0);
+  server.protocol = 2;
+  client.retry();
+  await settle();
+  expect(client.store.getState()).toMatchObject({ status: "live", refusal: null });
 });
 
 test("another home server’s key only counts once the app connects to it", async () => {

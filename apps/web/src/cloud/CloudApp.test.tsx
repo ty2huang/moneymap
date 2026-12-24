@@ -15,31 +15,13 @@ import { HouseholdPage } from "./HouseholdPage";
 import { inviteCodeIn } from "./invite";
 import { OutsideActions } from "./OutsideActions";
 import { RequestDialog } from "./RequestDialog";
+import { refusal, renderWithQueries, stubCloud } from "./testCloud";
 import { useMe } from "./useMe";
 
-type Answer = (request: Record<string, unknown>) => unknown;
-
-const refusal = (status: number, code: string) => Response.json({ code }, { status });
 const keyOf = (n: number) => new Uint8Array(32).fill(n);
 const channelKey = btoa(String.fromCharCode(...keyOf(1)));
 const signedOut = () => refusal(401, "unauthenticated");
-
-function stubCloud(answers: Record<string, Answer>) {
-  const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
-    const path = new URL(String(input), "http://test").pathname;
-    const answer = answers[path.split("/").slice(-1)[0] ?? ""];
-    if (!answer) throw new Error(`No answer for ${path}`);
-    const { body } = init ?? {};
-    const text = ArrayBuffer.isView(body) ? new TextDecoder().decode(body) : String(body ?? "{}");
-    const answered = await answer(JSON.parse(text));
-    return answered instanceof Response ? answered : Response.json(answered);
-  });
-  vi.stubGlobal("fetch", fetch);
-  return fetch;
-}
-
-const renderApp = (page = <CloudApp />) =>
-  render(<QueryClientProvider client={new QueryClient()}>{page}</QueryClientProvider>);
+const renderApp = (page = <CloudApp />) => renderWithQueries(page);
 
 function WithMe({ children }: { children: ReactNode }) {
   useMe();
@@ -164,7 +146,9 @@ test("says when no computer shows the code", async () => {
 test("access is asked for again when it’s old, or to look for an offline home server", async () => {
   vi.useFakeTimers();
   let url = "";
-  const fetch = stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url, channelKey }) });
+  // The cloud doesn't know the key of a server from before encryption, until that's updated.
+  let key: { channelKey?: string } = {};
+  const fetch = stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url, ...key }) });
   const { get: getAccess } = new HouseholdAccess("h_1");
   const retryFor = async (ms: number) => {
     const before = fetch.mock.calls.length;
@@ -182,6 +166,10 @@ test("access is asked for again when it’s old, or to look for an offline home 
 
   url = "wss://home.example/ws";
   vi.advanceTimersByTime(65_000);
+  await expect(getAccess({ isRefused: false })).rejects.toMatchObject({
+    refusal: "server-too-old",
+  });
+  key = { channelKey };
   const asked = fetch.mock.calls.length;
   expect(await getAccess({ isRefused: false })).toEqual({
     url,

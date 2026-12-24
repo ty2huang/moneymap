@@ -63,6 +63,13 @@ func TestThePairingCodeIsShown(t *testing.T) {
 	}
 }
 
+func TestAServerThatCannotUpdateSaysSo(t *testing.T) {
+	_, c := startUnpaired(t)
+	if _, err := c.UpdateNow(t.Context(), &controlv1.UpdateNowRequest{}); connect.CodeOf(err) != connect.CodeUnimplemented {
+		t.Errorf("got %v", err)
+	}
+}
+
 func TestSettingsAreKept(t *testing.T) {
 	_, c := startUnpaired(t)
 	folder := t.TempDir()

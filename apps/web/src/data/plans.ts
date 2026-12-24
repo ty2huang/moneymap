@@ -25,7 +25,7 @@ export const PLANS: Record<Plan, PlanInfo> = {
       },
       {
         title: "Going over",
-        text: "CRA taxes the excess 1% a month until it’s withdrawn.",
+        text: "CRA taxes the excess 1% a month until it’s withdrawn. A withdrawal takes off the excess first, and only the rest comes back in January.",
       },
     ],
   },

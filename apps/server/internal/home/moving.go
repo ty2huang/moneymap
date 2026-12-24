@@ -282,3 +282,6 @@ func removeDatabase(ctx context.Context, path string) error {
 
 // IsMovingIn says if a household is on its way to this server.
 func (h *Home) IsMovingIn() bool { return h.assignment.Load().GetMovingIn() != nil }
+
+// IsMoving says if a household is on its way to this server or from it.
+func (h *Home) IsMoving() bool { return h.IsMovingIn() || h.assignment.Load().GetMovingOut() != nil }
