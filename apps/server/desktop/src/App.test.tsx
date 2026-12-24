@@ -383,6 +383,23 @@ test("says when a dialog of the system doesn’t open", async () => {
   expect(await screen.findByText("no file dialog")).toBeDefined();
 });
 
+test("shows the last thing that went wrong with a backup to restore", async () => {
+  vi.mocked(pickBackup)
+    .mockResolvedValueOnce("/usb/broken.age")
+    .mockRejectedValueOnce(new Error("no file dialog"))
+    .mockResolvedValueOnce("/usb/broken.age");
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  stub.inspectBackup?.mockRejectedValue(problem(Problem_Kind.BACKUP_DAMAGED));
+  await open("Backups");
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  expect(await screen.findByText(/or it’s damaged/)).toBeDefined();
+  await click("Choose a file…");
+  expect(await screen.findByText("no file dialog")).toBeDefined();
+  await click("Choose a file…");
+  expect(await screen.findByText(/or it’s damaged/)).toBeDefined();
+});
+
 test("changes the schedule", async () => {
   stub.setBackupSchedule?.mockImplementation(async ({ schedule }) => change({ schedule }));
   await open("Backups");

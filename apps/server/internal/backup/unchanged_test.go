@@ -210,6 +210,16 @@ func TestAChangeWhileABackupWaitsCounts(t *testing.T) {
 	}
 }
 
+func TestQuickBackupsStopOnceNothingChanges(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	for range 5 {
+		f.wantNew(true, "after a change in the same second")
+		f.wantNew(false, "in the same second")
+		f.edit()
+	}
+}
+
 func TestTheLimitAlsoAppliesWhenNothingChanged(t *testing.T) {
 	f := setUp(t)
 	f.addSample()

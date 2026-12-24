@@ -673,6 +673,17 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	if got := f.status(); !got.LatestAt.IsZero() {
 		t.Fatal("it counted as a backup to the chosen folder")
 	}
+	for _, want := range []int{1, 2} {
+		for range 2 {
+			if err := f.BackUpHere(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.countIn(f.standardFolder()); got != want {
+				t.Errorf("got %d backups, not %d", got, want)
+			}
+		}
+		f.edit()
+	}
 
 	f.records.household = nil
 	if err := f.BackUpHere(t.Context()); err != nil {

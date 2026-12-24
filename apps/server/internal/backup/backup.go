@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -64,6 +65,10 @@ type settings struct {
 	// Since is when someone last chose the folder or the schedule, or when StartedFor first had something to back up.
 	// Scheduled times before it don't count, so that none of these makes a backup by itself.
 	Since time.Time `json:"since,omitzero"`
+	// HadBackups is whether the household's backups were in the folder when it was chosen, even if none of them opened.
+	HadBackups bool `json:"hadBackups,omitempty"`
+	// LatestHere is the newest one that BackUpHere made while backups went to another folder.
+	LatestHere *latest `json:"latestHere,omitempty"`
 	// StartedFor is a household's id.
 	StartedFor string `json:"startedFor,omitempty"`
 	// Failed is whether the latest backup failed, so that a restart doesn't stop it from being tried again.
@@ -209,6 +214,14 @@ func (b *Backups) folder(s settings) string {
 	return s.Folder
 }
 
+// latestFor is what's known about the newest backup in the chosen folder, or in the standard one if chosen is empty.
+func (s *settings) latestFor(chosen string) **latest {
+	if s.Folder == chosen {
+		return &s.Latest
+	}
+	return &s.LatestHere
+}
+
 // latestOf is when the household's records were last known to be in a backup.
 func (s settings) latestOf(householdID string) (at time.Time, ok bool) {
 	if s.Latest == nil || s.Latest.HouseholdID != householdID {
@@ -252,13 +265,13 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 	// Someone who closes the app meanwhile shouldn't end up with some of them in each folder.
 	ctx = context.WithoutCancel(ctx)
 	copied, leftIn := b.copyBackups(ctx, current, path)
-	found := b.latestIn(ctx, path)
+	found, hasBackups := b.latestIn(ctx, path)
 	if err := b.change(ctx, func(s *settings) {
 		// What's known about the newest one stays, if that's still the newest.
 		if found == nil || s.Latest == nil || found.File != s.Latest.File || !bytes.Equal(found.Sum, s.Latest.Sum) {
 			s.Latest = found
 		}
-		s.Folder, s.Since, s.Failed = folder, b.now().UTC(), false
+		s.Folder, s.HadBackups, s.Since, s.Failed = folder, hasBackups, b.now().UTC(), false
 	}); err != nil {
 		return "", err
 	}
@@ -270,12 +283,14 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 	return leftIn, nil
 }
 
-// latestIn finds the household's newest backup in a folder that opens, or nil.
-func (b *Backups) latestIn(ctx context.Context, folder string) *latest {
+// latestIn finds the household's newest backup in a folder that opens, or nil. hasAny is also true if none of them opens.
+func (b *Backups) latestIn(ctx context.Context, folder string) (found *latest, hasAny bool) {
 	household, paired := b.records.Household()
 	if !paired {
-		return nil
+		return nil, false
 	}
+	ctx, stop := context.WithTimeout(ctx, findLimit)
+	defer stop()
 	now := b.now()
 	backups, err := list(folder, household.ID, now)
 	if err != nil {
@@ -285,7 +300,7 @@ func (b *Backups) latestIn(ctx context.Context, folder string) *latest {
 	keys := b.keys.identities()
 	b.mu.Unlock()
 	for _, backup := range backups {
-		if backup.MadeAt.After(now) {
+		if backup.MadeAt.After(now) || ctx.Err() != nil {
 			break
 		}
 		sum, err := sumOf(ctx, backup.Path, keys...)
@@ -293,9 +308,9 @@ func (b *Backups) latestIn(ctx context.Context, folder string) *latest {
 			slog.Warn("looking for the newest backup", "error", err)
 			continue
 		}
-		return &latest{HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path), Sum: sum}
+		return &latest{HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path), Sum: sum}, true
 	}
-	return nil
+	return nil, len(backups) > 0
 }
 
 // SetSchedule doesn't make a backup, even if the new time was earlier today. Like StatusFor, it doesn't ask Records.
@@ -481,14 +496,14 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 	b.mu.Lock()
 	current := b.settings
 	b.mu.Unlock()
-	last, folder := current.Latest, b.folder(current)
-	if current.Folder != chosen || last == nil || last.HouseholdID != household.ID || last.Records != records.Version ||
+	last, folder := *current.latestFor(chosen), b.folder(settings{Folder: chosen})
+	if last == nil || last.HouseholdID != household.ID || last.Records != records.Version ||
 		!b.isNewestAndWhole(ctx, folder, last) {
 		return true, b.backUpTo(ctx, chosen)
 	}
 	checked := *last
 	checked.CheckedAt = b.now().UTC()
-	if err := b.change(ctx, func(s *settings) { s.Latest = &checked }); err != nil {
+	if err := b.change(ctx, func(s *settings) { *s.latestFor(chosen) = &checked }); err != nil {
 		return false, err
 	}
 	b.tidy(ctx, folder, last)
@@ -500,13 +515,18 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 func (b *Backups) isNewestAndWhole(ctx context.Context, folder string, last *latest) bool {
 	now := b.now()
 	backups, err := list(folder, last.HouseholdID, now)
-	if err != nil || len(backups) == 0 || filepath.Base(backups[0].Path) != last.File || last.At.After(now) {
+	if err != nil || last.At.After(now) {
+		return false
+	}
+	at := slices.IndexFunc(backups, func(backup Backup) bool { return filepath.Base(backup.Path) == last.File })
+	// Ones from the same second are in no particular order.
+	if at < 0 || backups[0].MadeAt.After(backups[at].MadeAt) {
 		return false
 	}
 	b.mu.Lock()
 	key := b.keys.current()
 	b.mu.Unlock()
-	sum, err := sumOf(ctx, backups[0].Path, key)
+	sum, err := sumOf(ctx, backups[at].Path, key)
 	if err != nil {
 		slog.Warn("checking the newest backup", "error", err)
 		return false
@@ -528,7 +548,7 @@ func sumOf(ctx context.Context, path string, keys ...age.Identity) ([]byte, erro
 }
 
 // BackUpHere makes a backup in the standard folder, which is always there, for before something risky. It does nothing if
-// there's nothing to lose yet, or if backups go to that folder and the newest one has the same records.
+// there's nothing to lose yet, or if the newest one there has the same records.
 func (b *Backups) BackUpHere(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {
 		return err
@@ -550,11 +570,7 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 	if err != nil {
 		return err
 	}
-	remember := func(s *settings) {
-		if s.Folder == chosen {
-			s.Latest = made
-		}
-	}
+	remember := func(s *settings) { *s.latestFor(chosen) = made }
 	if err := b.change(ctx, remember); err != nil {
 		// Without this, each new try would make another file.
 		b.mu.Lock()

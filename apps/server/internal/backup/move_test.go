@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -193,6 +194,18 @@ func TestLeavingAFolderThatIsGone(t *testing.T) {
 		t.Errorf("some left in %q, which never had any", leftIn)
 	}
 
+	if err := os.MkdirAll(drive, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.addOldFiles(drive, 1) // which this server can't open
+	choose()
+	if err := os.RemoveAll(drive); err != nil {
+		t.Fatal(err)
+	}
+	if leftIn := f.setFolder(""); leftIn != drive {
+		t.Errorf("some left in %q", leftIn)
+	}
+
 	for _, hasEmptyFolder := range []bool{false, true} {
 		choose()
 		f.edit()
@@ -208,6 +221,21 @@ func TestLeavingAFolderThatIsGone(t *testing.T) {
 		if leftIn := f.setFolder(""); leftIn != drive {
 			t.Errorf("some left in %q", leftIn)
 		}
+	}
+}
+
+func TestDeletingStopsAtTheLimit(t *testing.T) {
+	f := setUp(t)
+	folder := t.TempDir()
+	f.addOldFiles(folder, 2)
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	backups, err := list(folder, household.ID, f.clock)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if deleteAll(ctx, []string{backups[0].Path, backups[1].Path}) || f.countIn(folder) != 2 {
+		t.Errorf("%d are left", f.countIn(folder))
 	}
 }
 

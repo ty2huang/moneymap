@@ -19,6 +19,7 @@ import (
 // Long enough for a slow drive. Moving holds up backups, restores and stopping the server.
 const (
 	copyLimit   = 10 * time.Minute
+	findLimit   = 2 * time.Minute
 	deleteLimit = time.Minute
 )
 
@@ -37,7 +38,7 @@ func (b *Backups) copyBackups(ctx context.Context, current settings, to string) 
 	}
 	if err != nil {
 		slog.Warn("looking for backups to move", "error", err)
-		if _, hasSome := current.latestOf(household.ID); hasSome {
+		if _, hasSome := current.latestOf(household.ID); hasSome || current.HadBackups {
 			return nil, from
 		}
 		return nil, ""
@@ -71,6 +72,9 @@ func deleteAll(ctx context.Context, paths []string) (isDone bool) {
 	defer stop()
 	isDone = true
 	for _, path := range paths {
+		if ctx.Err() != nil {
+			return false
+		}
 		if err := fileswap.Remove(ctx, path); err != nil {
 			slog.Warn("deleting a backup that was copied to the new folder", "error", err)
 			isDone = false
