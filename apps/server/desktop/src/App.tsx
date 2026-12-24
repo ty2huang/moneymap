@@ -10,6 +10,7 @@ import { Home } from "./Home";
 import { RecoveryKey } from "./RecoveryKey";
 import type { ScreenName } from "./Screen";
 import { SecurityCode } from "./SecurityCode";
+import { ShowTray } from "./ShowTray";
 import {
   isRestarting,
   isUpdating,
@@ -29,13 +30,23 @@ export function App() {
   if (error instanceof NotRunning) {
     switch (error.installed) {
       case "stopped":
-        return <Stopped />;
+        return (
+          <>
+            <Stopped />
+            <ShowTray />
+          </>
+        );
       case "stopping":
         return <Hero mood="busy" title="Stopping…" />;
       case "updating":
         return <Restarting />;
       default:
-        return <Down />;
+        return (
+          <>
+            <Down />
+            <ShowTray />
+          </>
+        );
     }
   }
   if (error) return <Failed error={error} />;
@@ -63,6 +74,7 @@ function Running({ status }: { status: GetStatusResponse }) {
             <UpdateRow status={status} isFocused={lastOpen === "update"} onOpen={show} />
           </div>
         )}
+        <ShowTray />
       </>
     );
   }

@@ -338,3 +338,7 @@ button.row:focus-visible {
 .backup-list button:focus-visible {
   outline-offset: -2px;
 }
+
+.show-tray {
+  align-self: center;
+}

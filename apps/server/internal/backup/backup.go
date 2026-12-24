@@ -165,16 +165,13 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	return status
 }
 
-// IsBusy is whether a backup or restore is running.
-func (b *Backups) IsBusy() bool { return len(b.running) > 0 }
-
 func (b *Backups) statusNow() Status {
 	b.mu.Lock()
 	current, problem := b.settings, b.problem
 	b.mu.Unlock()
 	status := Status{
 		Folder: b.folder(current), IsStandardFolder: current.Folder == "", Schedule: current.Schedule,
-		Busy: b.IsBusy(), Problem: problem, KeyConfirmed: current.KeyConfirmed,
+		Busy: len(b.running) > 0, Problem: problem, KeyConfirmed: current.KeyConfirmed,
 	}
 	// An error means that the folder's drive isn't there, so it's another one.
 	isSame, _ := sameDrive(b.dir, status.Folder)
@@ -309,6 +306,18 @@ func (b *Backups) start(ctx context.Context) error {
 }
 
 func (b *Backups) finish() { <-b.running }
+
+// Hold keeps backups and restores from starting until Release. It does nothing and returns false if one is running.
+func (b *Backups) Hold() bool {
+	select {
+	case b.running <- struct{}{}:
+		return true
+	default:
+		return false
+	}
+}
+
+func (b *Backups) Release() { b.finish() }
 
 // BackUp makes a backup now, after any that's already running.
 func (b *Backups) BackUp(ctx context.Context) error {

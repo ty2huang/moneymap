@@ -191,7 +191,18 @@ test("says that it’s updating, even if it was opened during the update", async
   expect(await screen.findByText("Back in about a minute")).toBeDefined();
 });
 
-test("brings back the tray icon", async () => {
+test.each([
+  ["online", async () => paired()],
+  ["not paired", async () => ({ ...paired(), paired: false })],
+  [
+    "stopped",
+    async () => {
+      throw new ConnectError("not running", Code.Unavailable);
+    },
+  ],
+])("brings back the tray icon while the server is %s", async (_, answer) => {
+  stub.getStatus?.mockImplementation(answer);
+  vi.mocked(installedState).mockResolvedValue("stopped");
   vi.mocked(isTrayHidden).mockResolvedValue(true);
   vi.mocked(showTray).mockImplementation(async () => {
     vi.mocked(isTrayHidden).mockResolvedValue(false);

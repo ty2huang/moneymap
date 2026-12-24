@@ -121,11 +121,28 @@ func (s service) UpdateNow(ctx context.Context, _ *controlv1.UpdateNowRequest) (
 }
 
 func (s service) Stop(context.Context, *controlv1.StopRequest) (*controlv1.StopResponse, error) {
-	if s.options.Backups.IsBusy() || s.options.Updates != nil && s.options.Updates.IsUpdating() {
-		return nil, withProblem(errors.New("a backup, a restore or an update is running"), controlv1.Problem_KIND_BUSY)
+	busy := withProblem(errors.New("a backup, a restore or an update is running"), controlv1.Problem_KIND_BUSY)
+	updates, backups := s.options.Updates, s.options.Backups
+	if updates != nil && !updates.Hold() {
+		return nil, busy
+	}
+	releaseUpdates := func() {
+		if updates != nil {
+			updates.Release()
+		}
+	}
+	if !backups.Hold() {
+		releaseUpdates()
+		return nil, busy
 	}
 	slog.Info("stopping, because a person asked")
-	return &controlv1.StopResponse{}, s.options.Stop()
+	// Both stay held, so that nothing starts in the meantime that stopping would cut off.
+	if err := s.options.Stop(); err != nil {
+		backups.Release()
+		releaseUpdates()
+		return nil, err
+	}
+	return &controlv1.StopResponse{}, nil
 }
 
 func (s service) backupStatus(ctx context.Context) (*controlv1.BackupStatus, error) {

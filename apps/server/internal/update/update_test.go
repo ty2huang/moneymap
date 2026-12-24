@@ -148,6 +148,24 @@ func TestUpdatingByItself(t *testing.T) {
 	}
 }
 
+func TestNoUpdateStartsWhileTheServerStops(t *testing.T) {
+	f := newFake(t)
+	if !f.Hold() {
+		t.Fatal("it's updating")
+	}
+	f.run(t)
+	f.expectStart(t, false)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.expectStart(t, false)
+	f.Release()
+	f.expectStart(t, true)
+	if f.Hold() {
+		t.Error("the server could stop during an update")
+	}
+}
+
 func TestWaitingUntilNobodyUsesTheServer(t *testing.T) {
 	f := newFake(t)
 	f.timing.quiet = 50 * time.Millisecond

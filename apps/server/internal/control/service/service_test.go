@@ -119,6 +119,19 @@ func TestStoppingWaitsForBackups(t *testing.T) {
 	if _, err := c.Stop(t.Context(), &controlv1.StopRequest{}); err != nil || len(stopped) != 1 {
 		t.Errorf("got %v", err)
 	}
+	if backups.Hold() {
+		t.Error("a backup could start while the server stops")
+	}
+}
+
+func TestBackupsGoOnIfTheServerCannotStop(t *testing.T) {
+	_, backups, c := startStoppable(t, func() error { return errors.New("no access") })
+	if _, err := c.Stop(t.Context(), &controlv1.StopRequest{}); connect.CodeOf(err) != connect.CodeInternal {
+		t.Errorf("got %v", err)
+	}
+	if !backups.Hold() {
+		t.Error("no backup can start anymore")
+	}
 }
 
 func TestAServerThatCannotUpdateSaysSo(t *testing.T) {
