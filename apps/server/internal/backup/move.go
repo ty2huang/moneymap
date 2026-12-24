@@ -141,10 +141,7 @@ func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
 		if err := hasSum(ctx, to, sum.Sum(nil)); err != nil {
 			return err
 		}
-		if err := syncFile(to); err != nil {
-			return err
-		}
-		return fileswap.SyncFolder(filepath.Dir(to))
+		return fileswap.Sync(ctx, to)
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -173,16 +170,6 @@ func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
 		return err
 	}
 	return fileswap.RenameDurably(ctx, partial, to)
-}
-
-// syncFile makes what's in a file survive a power cut.
-func syncFile(path string) error {
-	// Windows only does this for a file that's open for writing.
-	file, err := os.OpenFile(path, os.O_RDWR|dontWait, 0)
-	if err != nil {
-		return err
-	}
-	return errors.Join(file.Sync(), file.Close())
 }
 
 func hasSum(ctx context.Context, path string, want []byte) error {

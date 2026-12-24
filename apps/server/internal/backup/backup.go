@@ -163,10 +163,9 @@ func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 		return err
 	}
 	err = fileswap.Write(ctx, b.settingsPath(), data)
-	// After any error the file can have either folder.
-	b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
 		// The file has the new ones, so a restart would use them too.
+		b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 		b.settings = next
 	}
 	return err
@@ -174,12 +173,15 @@ func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 
 func (b *Backups) makeFolderDurable(ctx context.Context) error {
 	b.mu.Lock()
-	isDone := b.isFolderDurable
-	b.mu.Unlock()
-	if isDone {
+	defer b.mu.Unlock()
+	if b.isFolderDurable {
 		return nil
 	}
-	return b.changeDurably(ctx, func(*settings) {})
+	if err := fileswap.Sync(ctx, b.settingsPath()); err != nil {
+		return err
+	}
+	b.isFolderDurable = true
+	return nil
 }
 
 type Status struct {

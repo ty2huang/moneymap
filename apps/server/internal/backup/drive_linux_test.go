@@ -100,3 +100,37 @@ func TestANewFolderThatAPowerCutCouldUndo(t *testing.T) {
 		t.Error(status.Problem)
 	}
 }
+
+func TestAFolderWhoseChoiceCantBeSavedAgainGetsBackups(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	folder := t.TempDir()
+	f.setFolder(folder)
+	f.reopen()
+	if err := os.Chmod(f.dataDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(f.dataDir, 0o700) }()
+	if _, err := f.BackUp(t.Context()); err == nil || f.countIn(folder) != 1 {
+		t.Errorf("%d are there, %v", f.countIn(folder), err)
+	}
+}
+
+func TestAReadOnlyCopyThatIsAlreadyThere(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	original, folder := f.backUpAndList()[0].Path, t.TempDir()
+	data, err := os.ReadFile(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, filepath.Base(original)), data, 0o400); err != nil {
+		t.Fatal(err)
+	}
+	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(f.standardFolder()) != 0 {
+		t.Errorf("some are left in %q", leftIn)
+	}
+}

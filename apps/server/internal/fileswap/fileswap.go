@@ -30,6 +30,9 @@ func RenameDurably(ctx context.Context, from, to string) error {
 	return renameDurably(ctx, from, to)
 }
 
+// Sync makes a file that's there already, and its name, survive a power cut, as far as the drive allows.
+func Sync(ctx context.Context, path string) error { return syncFile(ctx, path) }
+
 // Write replaces a file with data, and only the server's own account can read it. After a power cut there is the whole
 // new one, or the old one if this hadn't returned yet, as far as the drive allows. After ErrNotDurable the
 // new one is there, but a power cut can bring back the old one. After another error it can be either, as in RenameDurably.
