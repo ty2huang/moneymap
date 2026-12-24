@@ -233,6 +233,7 @@ func (s service) InspectBackup(ctx context.Context, request *controlv1.InspectBa
 	}
 	return &controlv1.InspectBackupResponse{
 		LastChangeAt: timestamp(contents.LastChange), Accounts: uint64(contents.Accounts), Transactions: uint64(contents.Transactions),
+		OtherHousehold: contents.WasOtherHousehold, Currency: contents.Currency,
 	}, nil
 }
 

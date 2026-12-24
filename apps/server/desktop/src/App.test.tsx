@@ -426,6 +426,35 @@ test("asks to save the recovery key until the person says they have", async () =
   expect(screen.queryByRole("button", { name: "I’ve saved it" })).toBeNull();
 });
 
+test("asks for the recovery key of another household’s backup", async () => {
+  vi.mocked(pickBackup).mockResolvedValue("/usb/deleted.db.gz.age");
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  stub.inspectBackup?.mockImplementation(async ({ recoveryKey }) => {
+    if (!recoveryKey) throw problem(Problem_Kind.OTHER_HOUSEHOLD);
+    if (recoveryKey !== "AGE-OLD") throw problem(Problem_Kind.WRONG_KEY);
+    return { accounts: 1n, transactions: 2n, otherHousehold: true, currency: "USD" };
+  });
+  stub.restoreBackup?.mockImplementation(async () => change({}));
+  await open("Backups");
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  const key = await screen.findByLabelText("Recovery key");
+  expect(screen.getByText(/from another household/)).toBeDefined();
+  expect(screen.queryByText("That recovery key doesn’t open this backup.")).toBeNull();
+  fireEvent.change(key, { target: { value: "AGE-WRONG" } });
+  await click("Open backup");
+  expect(await screen.findByText("That recovery key doesn’t open this backup.")).toBeDefined();
+  fireEvent.change(key, { target: { value: "AGE-OLD" } });
+  await click("Open backup");
+  expect(await screen.findByText(/main currency \(USD\)/)).toBeDefined();
+  await click("Replace and restore");
+  expect(await screen.findByText(/now has the records/)).toBeDefined();
+  expect(stub.restoreBackup).toHaveBeenCalledWith({
+    path: "/usb/deleted.db.gz.age",
+    recoveryKey: "AGE-OLD",
+  });
+});
+
 test("restores a backup from another computer with its recovery key", async () => {
   vi.mocked(pickBackup).mockResolvedValue("/usb/old.age");
   stub.listBackups?.mockResolvedValue({ backups: [] });

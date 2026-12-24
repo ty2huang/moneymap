@@ -434,8 +434,12 @@ func (t terminal) restore(ctx context.Context, file string) error {
 	}
 	key := ""
 	found, err := t.InspectBackup(ctx, &controlv1.InspectBackupRequest{Path: path})
-	if control.ProblemOf(err) == controlv1.Problem_KIND_WRONG_KEY {
-		if key, err = t.ask("This backup was made with another recovery key. Type or paste that key: "); err != nil {
+	why := map[controlv1.Problem_Kind]string{
+		controlv1.Problem_KIND_WRONG_KEY:       "This backup was made with another recovery key.",
+		controlv1.Problem_KIND_OTHER_HOUSEHOLD: "This backup has another household's records. To use them here, you need its recovery key.",
+	}[control.ProblemOf(err)]
+	if why != "" {
+		if key, err = t.ask(why + " Type or paste that key: "); err != nil {
 			return err
 		}
 		found, err = t.InspectBackup(ctx, &controlv1.InspectBackupRequest{Path: path, RecoveryKey: key})
@@ -446,6 +450,9 @@ func (t terminal) restore(ctx context.Context, file string) error {
 	fmt.Printf("This backup has %d accounts and %d transactions.\n", found.GetAccounts(), found.GetTransactions())
 	if found.GetLastChangeAt() != nil {
 		fmt.Printf("The last change in it is from %s.\n", moment(found.GetLastChangeAt()))
+	}
+	if found.GetOtherHousehold() {
+		fmt.Printf("They're another household's. Yours keeps its members, roles and recovery key, but gets the backup's time zone and main currency (%s).\n", found.GetCurrency())
 	}
 	sure, err := t.confirm("Replace the household's records with these? The server first backs up any that it has now.")
 	if err != nil || !sure {

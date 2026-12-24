@@ -16,6 +16,7 @@ interface Props {
 export function Restore({ folder, timeZone, onClose }: Props) {
   const [path, setPath] = useState("");
   const [recoveryKey, setRecoveryKey] = useState("");
+  const [isOtherHousehold, setIsOtherHousehold] = useState(false);
   const inspect = useMutation({
     mutationFn: (backup: { path: string; recoveryKey: string }) => server.inspectBackup(backup),
   });
@@ -26,15 +27,22 @@ export function Restore({ folder, timeZone, onClose }: Props) {
   const choose = (chosen: string) => {
     setPath(chosen);
     setRecoveryKey("");
-    inspect.mutate({ path: chosen, recoveryKey: "" });
+    inspect.mutate(
+      { path: chosen, recoveryKey: "" },
+      {
+        onError: (error) => setIsOtherHousehold(problemOf(error) === Problem_Kind.OTHER_HOUSEHOLD),
+      },
+    );
   };
 
   if (restore.isSuccess)
     return (
       <Dialog title="Restored" size="sm" onClose={onClose}>
         <p>
-          Your household’s records are back to how they were in the backup. Open apps load them by
-          themselves.
+          {inspect.data?.otherHousehold
+            ? "Your household now has the records from the backup."
+            : "Your household’s records are back to how they were in the backup."}{" "}
+          Open apps load them by themselves.
         </p>
       </Dialog>
     );
@@ -61,7 +69,11 @@ export function Restore({ folder, timeZone, onClose }: Props) {
     );
 
   const kind = inspect.error ? problemOf(inspect.error) : undefined;
-  if (kind === Problem_Kind.WRONG_KEY || kind === Problem_Kind.BAD_KEY || recoveryKey)
+  const isKeyNeeded =
+    kind === Problem_Kind.WRONG_KEY ||
+    kind === Problem_Kind.BAD_KEY ||
+    kind === Problem_Kind.OTHER_HOUSEHOLD;
+  if (isKeyNeeded || recoveryKey)
     return (
       <Dialog
         title="Recovery key needed"
@@ -71,7 +83,11 @@ export function Restore({ folder, timeZone, onClose }: Props) {
       >
         <Field
           label="Recovery key"
-          hint="This backup was made with another key, such as the one from your old computer."
+          hint={
+            isOtherHousehold
+              ? "This backup is from another household. To use its records in this one, enter its recovery key."
+              : "This backup was made with another key, such as the one from your old computer."
+          }
           error={
             inspect.error && inspect.variables.recoveryKey ? errorText(inspect.error) : undefined
           }
@@ -112,6 +128,8 @@ function Contents({ backup, timeZone }: { backup: InspectBackupResponse; timeZon
       <b>{count(backup.transactions, "transaction")}</b>.
       {backup.lastChangeAt &&
         ` The last change in it was ${moment(backup.lastChangeAt, timeZone)}.`}
+      {backup.otherHousehold &&
+        ` It’s from another household. Yours keeps its members, roles and recovery key, but gets the backup’s time zone and main currency (${backup.currency}).`}
     </p>
   );
 }

@@ -807,7 +807,8 @@ func (b *Backups) listSoon(ctx context.Context, folder, householdID string, now 
 	})
 }
 
-// Inspect opens a backup and checks it. key is only needed if it was made with a recovery key that this server never had.
+// Inspect opens a backup and checks it. key is only needed if it was made with a recovery key that this server never had,
+// or if it has another household's records. Then it shows that they belong to whoever is asking.
 func (b *Backups) Inspect(ctx context.Context, path, key string) (store.Contents, error) {
 	if err := b.start(ctx); err != nil {
 		return store.Contents{}, err
@@ -886,7 +887,8 @@ func (b *Backups) restore(ctx context.Context, path, key string) (replaced *Back
 	return replaced, nil
 }
 
-// prepare returns the typed key if that's the one that opened the backup.
+// prepare returns the typed key if it's one of this household's that the server didn't have. Another household's isn't kept:
+// people who know it shouldn't be able to open this one's backups.
 func (b *Backups) prepare(ctx context.Context, path, key, work string) (store.Contents, *age.HybridIdentity, error) {
 	household, paired := b.records.Household()
 	if !paired {
@@ -899,20 +901,29 @@ func (b *Backups) prepare(ctx context.Context, path, key, work string) (store.Co
 	own := b.keys.identities()
 	b.mu.Unlock()
 
-	var typed *age.HybridIdentity
 	err := Open(ctx, path, work, own...)
-	if ProblemOf(err) == WrongKey && key != "" {
-		if typed, err = parseKey(key); err != nil {
-			return store.Contents{}, nil, err
-		}
-		if err := os.Remove(work); err != nil {
-			return store.Contents{}, nil, err
-		}
-		err = Open(ctx, path, work, typed)
+	var contents store.Contents
+	if err == nil {
+		contents, err = store.PrepareRestored(ctx, work, household, false)
+		err = contentsError(err)
 	}
+	if problem := ProblemOf(err); key == "" || problem != WrongKey && problem != OtherHousehold {
+		return contents, nil, folderError(err)
+	}
+
+	typed, err := parseKey(key)
 	if err != nil {
+		return store.Contents{}, nil, err
+	}
+	if err := os.Remove(work); err != nil {
+		return store.Contents{}, nil, err
+	}
+	if err := Open(ctx, path, work, typed); err != nil {
 		return store.Contents{}, nil, folderError(err)
 	}
-	contents, err := store.PrepareRestored(ctx, work, household)
+	contents, err = store.PrepareRestored(ctx, work, household, true)
+	if contents.WasOtherHousehold {
+		typed = nil
+	}
 	return contents, typed, contentsError(err)
 }
