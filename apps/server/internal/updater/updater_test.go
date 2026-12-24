@@ -238,6 +238,17 @@ func TestFinishingAnUpdateThatWasCutOff(t *testing.T) {
 	})
 }
 
+func TestAStateThatCannotBeRead(t *testing.T) {
+	c := newComputer(t)
+	if err := errors.Join(os.MkdirAll(c.Dir, 0o755), os.WriteFile(statePath(c.Dir), []byte("{"), 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(t, oldVersion, "")
+}
+
 func TestARequestDuringAnUpdate(t *testing.T) {
 	const newest = "1.2.0"
 	c := newComputer(t)

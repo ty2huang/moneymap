@@ -237,6 +237,17 @@ test("updates when asked, and waits while the server restarts", async () => {
   vi.useRealTimers();
 });
 
+test("a new version isn’t called up to date while it can still be replaced", async () => {
+  const update = create(UpdateStatusSchema, {
+    canUpdate: true,
+    latestVersion: "1.1.0",
+    state: UpdateState.RESTARTING,
+  });
+  stub.getStatus?.mockImplementation(async () => ({ ...paired(), version: "1.1.0", update }));
+  renderApp();
+  expect(await screen.findByText("Version 1.1.0 · Checking that it works…")).toBeDefined();
+});
+
 test("says why an update didn’t work", async () => {
   const update = create(UpdateStatusSchema, {
     canUpdate: true,

@@ -134,7 +134,7 @@ function Version({ server }: { server: HomeServer }) {
   const late = (text: string) => <span className="is-late">{text}</span>;
   const status =
     state === ServerState.UPDATING
-      ? latestVersion && `updating to ${latestVersion}`
+      ? hasNewer(server) && `updating to ${latestVersion}`
       : state === ServerState.UPDATE_FAILED
         ? late("update failed")
         : !isServerOnline(server)

@@ -108,6 +108,23 @@ func StartUpdater(ctx context.Context, inbox string) error {
 	return err
 }
 
+// ResumeUpdater has the updater finish an update that was cut off. It changes nothing if the updater is still at it.
+func ResumeUpdater(ctx context.Context) error {
+	self, err := os.Executable()
+	if err != nil {
+		return err
+	}
+	if !isPackaged(self) {
+		return systemctl("start", "--no-block", updaterUnit)
+	}
+	// Connecting starts it, and it finishes the last update whatever it receives.
+	conn, err := (&net.Dialer{}).DialContext(ctx, "unix", updaterSocket)
+	if err != nil {
+		return err
+	}
+	return conn.Close()
+}
+
 // RunUpdater is what the updater's service runs.
 func RunUpdater(version, address string) error {
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)

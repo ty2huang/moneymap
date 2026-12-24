@@ -622,7 +622,8 @@ export enum UpdateState {
   INSTALLING = 2,
 
   /**
-   * The server is about to disconnect. It connects again as the new version, or with UPDATE_STATE_FAILED as the old one.
+   * The new version is being installed, or was and still has to show that it works. The server disconnects and connects
+   * again meanwhile. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old version is back.
    *
    * @generated from enum value: UPDATE_STATE_RESTARTING = 3;
    */

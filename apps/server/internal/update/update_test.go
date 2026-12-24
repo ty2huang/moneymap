@@ -20,6 +20,7 @@ type fake struct {
 	releases *releasetest.Releases
 	options  Options
 	started  chan struct{}
+	resumed  chan struct{}
 
 	mu       sync.Mutex
 	inUse    bool
@@ -32,7 +33,7 @@ type fake struct {
 func newFake(t *testing.T) *fake {
 	t.Helper()
 	dir := t.TempDir()
-	f := &fake{releases: releasetest.New(t), started: make(chan struct{}, 10)}
+	f := &fake{releases: releasetest.New(t), started: make(chan struct{}, 10), resumed: make(chan struct{}, 1)}
 	f.options = Options{
 		Version: "1.0.0", Package: func() (string, error) { return testPackage, nil }, Source: f.releases.Source, Dir: dir, Inbox: filepath.Join(dir, "update"),
 		BackUp:   func(context.Context) error { return f.noBackup },
@@ -40,6 +41,13 @@ func newFake(t *testing.T) *fake {
 		IsMoving: func() bool { f.mu.Lock(); defer f.mu.Unlock(); return f.moving },
 		Start: func(context.Context, string) error {
 			f.started <- struct{}{}
+			return nil
+		},
+		Resume: func(context.Context) error {
+			select {
+			case f.resumed <- struct{}{}:
+			default:
+			}
 			return nil
 		},
 		LastUpdate: func() (updater.State, error) { f.mu.Lock(); defer f.mu.Unlock(); return f.last, nil },
@@ -59,7 +67,7 @@ func (f *fake) restart() {
 	f.Updates = New(f.options)
 	f.timing = timing{
 		tick: 5 * time.Millisecond, look: 10 * time.Millisecond, mostDelay: time.Hour,
-		retryDownload: time.Millisecond, retry: time.Hour, poll: 5 * time.Millisecond, answer: time.Minute,
+		retryDownload: time.Millisecond, retry: time.Hour, poll: 5 * time.Millisecond, answer: time.Minute, resume: 20 * time.Millisecond,
 	}
 }
 
@@ -147,7 +155,8 @@ func TestWaitingUntilNobodyUsesTheServer(t *testing.T) {
 	f.expectStart(t, false)
 	stop()
 
-	f.timing.mostDelay = 0
+	f.restart()
+	f.timing.quiet, f.timing.mostDelay = 50*time.Millisecond, 0
 	f.run(t)
 	f.expectStart(t, true)
 }
@@ -287,4 +296,55 @@ func TestAnUpdateThatFailed(t *testing.T) {
 	f.restart()
 	f.run(t)
 	f.expectStart(t, true)
+}
+
+func TestWaitingUntilTheUpdaterIsSure(t *testing.T) {
+	for name, test := range map[string]struct {
+		version string
+		phase   updater.Phase
+		want    Status
+	}{
+		"the new version stays":   {version: "1.1.0", phase: updater.Updated},
+		"the old version is back": {version: "1.0.0", phase: updater.Failed, want: Status{Latest: "1.1.0", State: Failed, Problem: "it broke"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFake(t)
+			f.options.Version = test.version
+			f.last = updater.State{From: "1.0.0", To: "1.1.0", Phase: updater.Installing}
+			f.restart()
+			f.timing.tick = time.Hour
+			f.run(t)
+			// Not once, because the updater can be stopped again.
+			for range 2 {
+				select {
+				case <-f.resumed:
+				case <-time.After(10 * time.Second):
+					t.Fatal("the updater wasn't started again")
+				}
+			}
+			if status := f.Status(); status != (Status{Latest: "1.1.0", State: Restarting}) {
+				t.Fatalf("got %+v", status)
+			}
+			waiting, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+			defer cancel()
+			if err := f.WaitUntilDecided(waiting); err == nil {
+				t.Fatal("it didn't wait")
+			}
+
+			f.mu.Lock()
+			f.last.Phase = test.phase
+			if test.phase == updater.Failed {
+				f.last.Problem = "it broke"
+			}
+			f.mu.Unlock()
+			decided, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+			defer cancel()
+			if err := f.WaitUntilDecided(decided); err != nil {
+				t.Fatal(err)
+			}
+			if status := f.Status(); status != test.want {
+				t.Fatalf("got %+v", status)
+			}
+		})
+	}
 }

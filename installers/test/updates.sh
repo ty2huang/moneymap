@@ -41,6 +41,12 @@ wait_for_phase() {
   fail "the updater never got to \"$1\""
 }
 
+kill_updater() {
+  "${updater[@]}" kill --signal=KILL moneymap-server-updater
+  # systemd ignores a start until it has noticed that the updater is gone.
+  while "${updater[@]}" is-active --quiet moneymap-server-updater; do sleep 0.1; done
+}
+
 step "Install"
 if [ -e "$package" ]; then
   sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes --allow-downgrades "$(realpath "$package")"
@@ -83,10 +89,18 @@ step "Recover from a power cut during an update"
 "$program" update &
 asking=$!
 wait_for_phase installing
-"${updater[@]}" kill --signal=KILL moneymap-server-updater
+kill_updater
 kill "$asking" 2>/dev/null || true
-# systemd ignores a start until it has noticed that the updater is gone.
-while "${updater[@]}" is-active --quiet moneymap-server-updater; do sleep 0.1; done
+if [ -e "$package" ]; then
+  # The way the server starts it again, if it's still gone after 10 minutes.
+  python3 -c 'import socket; socket.socket(socket.AF_UNIX).connect("/run/moneymap-server-updater.sock")'
+  for _ in $(seq 60); do
+    [ "$(jq -r .starts "$state")" = 2 ] && break
+    sleep 0.5
+  done
+  [ "$(jq -r .starts "$state")" = 2 ] || fail "the updater didn't go on with the update"
+  kill_updater
+fi
 # The way it starts with the computer.
 "${updater[@]}" start moneymap-server-updater
 wait_for_phase updated

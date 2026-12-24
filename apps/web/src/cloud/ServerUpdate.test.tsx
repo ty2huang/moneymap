@@ -78,6 +78,9 @@ beforeEach(() => {
 });
 afterEach(() => {
   cleanup();
+  // Toasts would still be there in the next test.
+  vi.runOnlyPendingTimers();
+  vi.runOnlyPendingTimers();
   vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
@@ -104,6 +107,16 @@ test("an owner updates a server that’s too old, and sees how it goes", async (
   expect(await screen.findByText(/Updated The Lee Household’s server to 0.4.0/)).toBeDefined();
   expect(await screen.findByText("Connecting to your home server…")).toBeDefined();
   await waitFor(() => expect(connected.mock.calls.length).toBeGreaterThan(before));
+});
+
+test("an update is only done once the new version stays", async () => {
+  const { become } = open({ ...OLD, state: "SERVER_STATE_UPDATING", updateStep: 2 });
+  await screen.findByText("Updating The Lee Household’s server");
+  await become({ ...NEW, state: "SERVER_STATE_UPDATING", updateStep: 2 }, 3000);
+  expect(screen.getByText("Updating The Lee Household’s server")).toBeDefined();
+  expect(screen.queryByText(/^Updated /)).toBeNull();
+  await become(NEW, 3000);
+  expect(await screen.findByText(/Updated The Lee Household’s server to 0.4.0/)).toBeDefined();
 });
 
 test("an owner sees what to try when an update fails", async () => {

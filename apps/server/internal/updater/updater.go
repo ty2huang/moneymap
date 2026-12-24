@@ -89,6 +89,10 @@ func (u *Updater) Run(ctx context.Context) error {
 		// Without it, nothing says that an update was going on.
 		slog.Error("ignoring the state of the last update", "error", err)
 		state = State{}
+		// The server waits until it can read it.
+		if err := state.save(ctx, u.Dir); err != nil {
+			return err
+		}
 	}
 	switch state.Phase {
 	case Installing:

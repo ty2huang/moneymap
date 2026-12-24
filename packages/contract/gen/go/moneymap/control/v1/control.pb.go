@@ -34,8 +34,11 @@ const (
 	UpdateState_UPDATE_STATE_UNSPECIFIED UpdateState = 0
 	UpdateState_UPDATE_STATE_BACKING_UP  UpdateState = 1
 	UpdateState_UPDATE_STATE_INSTALLING  UpdateState = 2
-	UpdateState_UPDATE_STATE_RESTARTING  UpdateState = 3
-	UpdateState_UPDATE_STATE_FAILED      UpdateState = 4
+	// The new version is being installed, or was and still has to show that it works. The server is gone for a while, and
+	// can already have the new version. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old
+	// version is back.
+	UpdateState_UPDATE_STATE_RESTARTING UpdateState = 3
+	UpdateState_UPDATE_STATE_FAILED     UpdateState = 4
 )
 
 // Enum value maps for UpdateState.

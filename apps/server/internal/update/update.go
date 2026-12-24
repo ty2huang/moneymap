@@ -27,7 +27,8 @@ const (
 	Idle State = iota
 	BackingUp
 	Installing
-	// Restarting is once the updater has the new version. If that works, this server is stopped before anything else.
+	// Restarting is once the updater has the new version, until it has decided if that one stays. So both the old server and
+	// the one after it can be in this state.
 	Restarting
 	Failed
 )
@@ -58,6 +59,8 @@ type Options struct {
 
 	// Start has the updater install what's in the inbox.
 	Start func(ctx context.Context, inbox string) error
+	// Resume has the updater finish an update that was cut off. It changes nothing if the updater is still at it.
+	Resume func(context.Context) error
 	// LastUpdate is what the updater did last.
 	LastUpdate func() (updater.State, error)
 
@@ -69,6 +72,8 @@ type Updates struct {
 	options Options
 	timing  timing
 	asked   chan chan<- error
+	// Closed once the updater has finished the update that this server was started by, if any.
+	decided chan struct{}
 
 	mu     sync.Mutex
 	status Status
@@ -85,13 +90,14 @@ type timing struct {
 	mostDelay             time.Duration // before an update no longer waits for that
 	retryDownload, retry  time.Duration
 	poll, answer          time.Duration // of the updater
+	resume                time.Duration // before an updater that hasn't finished counts as stopped
 }
 
 var defaultTiming = timing{
 	tick: time.Minute, firstLook: 2 * time.Minute, look: 6 * time.Hour,
 	quiet: 10 * time.Minute, mostDelay: 24 * time.Hour,
 	retryDownload: time.Hour, retry: 24 * time.Hour,
-	poll: 2 * time.Second, answer: 45 * time.Minute,
+	poll: 2 * time.Second, answer: 45 * time.Minute, resume: 10 * time.Minute,
 }
 
 // After this many tries, a version is only installed if someone asks.
@@ -110,7 +116,7 @@ type plan struct {
 var errMoving = errors.New("the household is moving to another computer")
 
 func New(options Options) *Updates {
-	u := &Updates{options: options, timing: defaultTiming, asked: make(chan chan<- error), lastUsed: time.Now()}
+	u := &Updates{options: options, timing: defaultTiming, asked: make(chan chan<- error), decided: make(chan struct{}), lastUsed: time.Now()}
 	data, err := os.ReadFile(u.planPath())
 	if err == nil {
 		err = json.Unmarshal(data, &u.plan)
@@ -119,13 +125,7 @@ func New(options Options) *Updates {
 		slog.Warn("forgetting which updates were tried", "error", err)
 		u.plan = plan{}
 	}
-	last, err := options.LastUpdate()
-	if err != nil {
-		slog.Warn("reading what the updater did last", "error", err)
-	}
-	if last.Phase != updater.Updated && last.From == options.Version {
-		u.status = Status{Latest: last.To, State: Failed, Problem: last.Problem}
-	}
+	u.status, _ = u.lastUpdate()
 	return u
 }
 
@@ -156,11 +156,53 @@ func (u *Updates) change(do func(*Status)) {
 	}
 }
 
-// MayGoBack is whether the updater is still deciding if this version stays.
-func (u *Updates) MayGoBack() bool {
+func (u *Updates) lastUpdate() (status Status, isDecided bool) {
 	last, err := u.options.LastUpdate()
-	// The updater may be writing it.
-	return err != nil || last.Phase == updater.Installing || last.Phase == updater.GoingBack
+	switch {
+	case err != nil:
+		// The updater may be writing it.
+		return Status{State: Restarting}, false
+	case last.Phase == updater.Installing, last.Phase == updater.GoingBack:
+		return Status{Latest: last.To, State: Restarting}, false
+	case last.Phase == updater.Failed && last.From == u.options.Version:
+		return Status{Latest: last.To, State: Failed, Problem: last.Problem}, true
+	default:
+		return Status{}, true
+	}
+}
+
+// WaitUntilDecided returns once the updater can't replace this version with the one before it anymore. Run has to run
+// meanwhile. There's no limit, because the updater goes on with an update even if it was stopped for days.
+func (u *Updates) WaitUntilDecided(ctx context.Context) error {
+	select {
+	case <-u.decided:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+func (u *Updates) finishLast(ctx context.Context) error {
+	poll, resume := time.NewTicker(u.timing.poll), time.NewTicker(u.timing.resume)
+	defer poll.Stop()
+	defer resume.Stop()
+	for {
+		if status, isDecided := u.lastUpdate(); isDecided {
+			u.change(func(s *Status) { *s = status })
+			close(u.decided)
+			return nil
+		}
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-poll.C:
+		case <-resume.C:
+			slog.Warn("the updater hasn't finished, so starting it again")
+			if err := u.options.Resume(ctx); err != nil {
+				slog.Error("starting the updater again", "error", err)
+			}
+		}
+	}
 }
 
 // Now looks for a newer release and installs it. It returns once it has looked, and Status says how the rest goes.
@@ -182,8 +224,11 @@ func (u *Updates) Now(ctx context.Context) error {
 	}
 }
 
-// Run never fails, because the server is useful without updates too.
+// Run is called once. It never fails, because the server is useful without updates too.
 func (u *Updates) Run(ctx context.Context) error {
+	if err := u.finishLast(ctx); err != nil {
+		return nil
+	}
 	if err := u.cleanInbox(ctx); err != nil {
 		slog.Error("deleting the last update's files", "error", err)
 	}

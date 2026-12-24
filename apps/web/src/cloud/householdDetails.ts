@@ -82,12 +82,16 @@ export function useHouseholdDetails(householdId: string, { isWatched = false } =
   return { data, failureCount };
 }
 
+const RESTARTING = 2;
+
 function sayIfUpdated(
   { household: before }: HouseholdDetails,
   { household: now }: HouseholdDetails,
 ) {
-  const wasUpdating = before?.server?.state === ServerState.UPDATING;
-  if (!wasUpdating || !now?.server || now.server.version === before.server?.version) return;
+  const last = before?.server;
+  if (last?.state !== ServerState.UPDATING || now?.server?.state !== ServerState.ONLINE) return;
+  // It can already have the new version while it's restarting. If it stays online after that, the update worked.
+  if (last.updateStep !== RESTARTING && last.version === now.server.version) return;
   toast(`Updated ${now.name}’s server to ${now.server.version}`);
 }
 

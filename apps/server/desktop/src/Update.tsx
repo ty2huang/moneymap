@@ -25,7 +25,8 @@ export function Update({ version, update }: { version: string; update: UpdateSta
   if (isUpdating(update)) {
     return (
       <p className="version" role="status">
-        Version {version} · Updating to {latestVersion}…
+        Version {version} ·{" "}
+        {latestVersion === version ? "Checking that it works…" : `Updating to ${latestVersion}…`}
       </p>
     );
   }

@@ -108,7 +108,8 @@ const (
 	UpdateState_UPDATE_STATE_UNSPECIFIED UpdateState = 0
 	UpdateState_UPDATE_STATE_BACKING_UP  UpdateState = 1
 	UpdateState_UPDATE_STATE_INSTALLING  UpdateState = 2
-	// The server is about to disconnect. It connects again as the new version, or with UPDATE_STATE_FAILED as the old one.
+	// The new version is being installed, or was and still has to show that it works. The server disconnects and connects
+	// again meanwhile. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old version is back.
 	UpdateState_UPDATE_STATE_RESTARTING UpdateState = 3
 	UpdateState_UPDATE_STATE_FAILED     UpdateState = 4
 )

@@ -41,7 +41,7 @@ func newUpdates(c config, served *home.Home, backups *backup.Backups, onChange f
 	return update.New(update.Options{
 		Version: httpapi.Version, Package: updatePackage, Source: source, Dir: data, Inbox: background.UpdateInbox(data),
 		BackUp: backups.BackUpHere, IsInUse: served.IsInUse, IsMoving: served.IsMoving,
-		Start: background.StartUpdater, LastUpdate: func() (updater.State, error) { return updater.ReadState(folder) },
+		Start: background.StartUpdater, Resume: background.ResumeUpdater, LastUpdate: func() (updater.State, error) { return updater.ReadState(folder) },
 		OnChange: onChange,
 	}), nil
 }
@@ -63,27 +63,22 @@ func updateReport(s update.Status) *cloudv1.UpdateReport {
 	}[s.State]}
 }
 
-const (
-	// A version that can't run usually crashes well within this.
-	settleAfter = 15 * time.Second
-	// An updater that takes longer than this for the rest of an update was stopped.
-	settleLimit = 10 * time.Minute
-)
+// A version that can't run usually crashes well within this.
+const settleAfter = 15 * time.Second
 
 // settle waits until this version stays. updates is nil if nothing updates this server.
 func settle(ctx context.Context, served *home.Home, updates *update.Updates) error {
 	if served.IsSettled() {
 		return nil
 	}
-	start := time.Now()
-	for wait := settleAfter; ; wait = time.Second {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(wait):
-		}
-		if updates == nil || !updates.MayGoBack() || time.Since(start) > settleLimit {
-			break
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-time.After(settleAfter):
+	}
+	if updates != nil {
+		if err := updates.WaitUntilDecided(ctx); err != nil {
+			return err
 		}
 	}
 	if err := served.Settle(ctx); err != nil {

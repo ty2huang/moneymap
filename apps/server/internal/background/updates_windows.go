@@ -75,6 +75,9 @@ func StartUpdater(context.Context, string) error {
 	return windows.StartService(service, 0, nil)
 }
 
+// ResumeUpdater has the updater finish an update that was cut off. It changes nothing if the updater is still at it.
+func ResumeUpdater(ctx context.Context) error { return StartUpdater(ctx, "") }
+
 // RunUpdater is what the updater's service runs.
 //
 // Windows can't replace a program that's running, so the service only starts a copy of itself, which does the work.

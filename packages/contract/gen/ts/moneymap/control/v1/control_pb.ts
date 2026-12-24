@@ -742,6 +742,10 @@ export enum UpdateState {
   INSTALLING = 2,
 
   /**
+   * The new version is being installed, or was and still has to show that it works. The server is gone for a while, and
+   * can already have the new version. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old
+   * version is back.
+   *
    * @generated from enum value: UPDATE_STATE_RESTARTING = 3;
    */
   RESTARTING = 3,

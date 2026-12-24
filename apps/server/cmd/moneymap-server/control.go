@@ -179,7 +179,9 @@ func printVersion(status *controlv1.GetStatusResponse) {
 	switch latest := update.GetLatestVersion(); {
 	case update.GetState() == controlv1.UpdateState_UPDATE_STATE_FAILED:
 		fmt.Printf(". Updating to %s didn't work: %s\nTo try again, run \"moneymap-server update\".\n", latest, update.GetProblem())
-	case update.GetState() != controlv1.UpdateState_UPDATE_STATE_UNSPECIFIED:
+	case isUpdating(update) && latest == status.GetVersion():
+		fmt.Println(", just installed, and still being checked")
+	case isUpdating(update):
 		fmt.Printf(", updating to %s now\n", latest)
 	case latest == "":
 		fmt.Println()
@@ -188,6 +190,11 @@ func printVersion(status *controlv1.GetStatusResponse) {
 	default:
 		fmt.Printf(". It updates to %s by itself once nobody is using it. To do that now, run \"moneymap-server update\".\n", latest)
 	}
+}
+
+func isUpdating(update *controlv1.UpdateStatus) bool {
+	state := update.GetState()
+	return state != controlv1.UpdateState_UPDATE_STATE_UNSPECIFIED && state != controlv1.UpdateState_UPDATE_STATE_FAILED
 }
 
 // An update has to finish downloading and starting, and going back takes as long again.
@@ -202,17 +209,21 @@ func (t terminal) update(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	now := response.GetUpdate()
-	if now.GetState() != controlv1.UpdateState_UPDATE_STATE_FAILED && now.GetLatestVersion() == before.GetVersion() {
-		fmt.Printf("Version %s is the newest.\n", before.GetVersion())
+	now, version := response.GetUpdate(), before.GetVersion()
+	target := now.GetLatestVersion()
+	switch {
+	case now.GetState() == controlv1.UpdateState_UPDATE_STATE_FAILED:
+	case target != version:
+		fmt.Printf("Updating from %s to %s. This takes about a minute, and goes on if you close this.\n", version, target)
+	case isUpdating(now):
+		fmt.Printf("Version %s was just installed. Checking that it works.\n", version)
+	default:
+		fmt.Printf("Version %s is the newest.\n", version)
 		return nil
-	}
-	if now.GetState() != controlv1.UpdateState_UPDATE_STATE_FAILED {
-		fmt.Printf("Updating from %s to %s. This takes about a minute, and goes on if you close this.\n", before.GetVersion(), now.GetLatestVersion())
 	}
 	for deadline := time.Now().Add(updateLimit); time.Now().Before(deadline); {
 		if now.GetState() == controlv1.UpdateState_UPDATE_STATE_FAILED {
-			return fmt.Errorf("the update didn't work, so this is still version %s: %s", before.GetVersion(), now.GetProblem())
+			return fmt.Errorf("the update didn't work, so this is still version %s: %s", version, now.GetProblem())
 		}
 		select {
 		case <-ctx.Done():
@@ -224,11 +235,15 @@ func (t terminal) update(ctx context.Context) error {
 		if err != nil {
 			continue
 		}
-		if status.GetVersion() != before.GetVersion() {
-			fmt.Printf("Updated to %s.\n", status.GetVersion())
-			return nil
+		now, version = status.GetUpdate(), status.GetVersion()
+		if now.GetState() != controlv1.UpdateState_UPDATE_STATE_UNSPECIFIED {
+			continue
 		}
-		now = status.GetUpdate()
+		if version == before.GetVersion() && version != target {
+			return errors.New("the update couldn't be prepared; to try again, run \"moneymap-server update\"")
+		}
+		fmt.Printf("Updated to %s.\n", version)
+		return nil
 	}
 	return errors.New("the update hasn't finished; see \"moneymap-server status\"")
 }

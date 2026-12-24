@@ -123,7 +123,7 @@ A server that was installed from a release keeps itself up to date. It looks for
 
 - **Only genuine releases:** each release has a signed list of its files. Only an approved [release](../../installers/README.md#release-a-new-version) can use the key. The public half is in `internal/release`. The updater checks the signature itself and never installs an older release, so not even someone who controls the server or the downloads can have it install something else.
 - **The updater runs apart from the server**, because it has to outlive it. It saves each step first, so after a power cut it starts again when the computer does.
-- **The records:** before a new version changes the database's tables, it keeps a copy of the file. If the new version doesn't work, the old one gets that copy back. Until the updater is sure, the new version doesn't let apps connect, so nothing they save is lost that way.
+- **The records:** before a new version changes the database's tables, it keeps a copy of the file. If the new version doesn't work, the old one gets that copy back. Until the updater is sure, the new version doesn't let apps connect, so nothing they save is lost that way. If the updater was stopped, the server starts it again after 10 minutes.
 
 |                 | Windows                                              | Linux, installed by yourself                      | Linux, from the `.deb`                             |
 | --------------- | ---------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------- |
