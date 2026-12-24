@@ -113,11 +113,15 @@ export function IncomeExpensesPage() {
     );
   }
   return (
-    <div className="sheet-page">
+    <div className="sheet-page is-page-width">
       {header}
       {report && <LeftOut currencies={report.leftOut} what="Some amounts" />}
+      {monthsOf(dates).length > 1 && (
+        <section className="card time-card" aria-label="Months shown">
+          <Timeline {...timeline} />
+        </section>
+      )}
       <section className="card sheet-card pivot-card" aria-label="Amounts by category and month">
-        {monthsOf(dates).length > 1 && <Timeline {...timeline} />}
         {!report && (
           <p className="empty-inline" role="status">
             Adding it up…

@@ -144,7 +144,7 @@ export function HoldingsPage() {
     );
   }
   return (
-    <div className="sheet-page">
+    <div className="sheet-page is-page-width">
       {header}
       <LeftOut
         currencies={[...new Set(unconverted.map(({ currency }) => currency))]}
