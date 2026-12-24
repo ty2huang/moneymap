@@ -25,6 +25,17 @@
 .sheet-page .search {
   min-width: 130px;
 }
+.main-wrap:has(.sheet-page.is-page-width) {
+  /* Or the hidden text and inputs in here would make the whole window scroll too. */
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.main:has(.sheet-page.is-page-width) {
+  min-height: 0;
+}
 @media (width > 960px) {
   .main:has(.sheet-page.is-page-width) {
     max-width: 1180px;

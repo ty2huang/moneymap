@@ -1,8 +1,9 @@
-/* Never too short to read the rows between the header and the total: the page scrolls instead. The gap below the table is in
-   here, not in .main, so that it's still there then. */
+/* Fills what's left of the window. In a flex column, the height is only the least it can shrink to, or its content if that's
+   shorter, so some rows always show between the header and the total. The page scrolls when that doesn't fit, and the gap
+   below the table is in here, not in .main, so that it's still there then. */
 .pivot-area {
-  flex: 1 0 264px;
-  min-height: 0;
+  flex: 1 1 0;
+  height: 264px;
   padding-bottom: 24px;
 }
 /*
@@ -23,7 +24,7 @@
   min-height: 0;
   overflow: auto;
   background: var(--surface);
-  overscroll-behavior: contain;
+  overscroll-behavior-x: contain;
   scroll-padding: calc(2 * var(--head)) 0 38px var(--first);
 }
 .pivot {
