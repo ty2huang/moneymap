@@ -181,6 +181,22 @@ describe("a record’s history", () => {
     ]);
   });
 
+  test("shows a link that changed direction", () => {
+    const reversed: SavedRecord = {
+      kind: "reimbursement",
+      id: "two",
+      record: { id: "two", expenseId: "back", depositId: "coffee", amount: 200 },
+    };
+    const events = read([
+      entry(0, "sam", link("one", "back", 200), null),
+      entry(1, "sam", null, reversed),
+    ]);
+    expect(events[0]?.lines).toEqual([
+      { label: "Reimbursement from Sam", from: "$2.00" },
+      { label: "Reimbursement for Sam", to: "$2.00" },
+    ]);
+  });
+
   test("shows a reimbursement in the currency that the transaction had then", () => {
     const events = read([
       entry(0, "sam", null, link("one", "back", 200)),

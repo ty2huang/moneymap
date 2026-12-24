@@ -197,12 +197,12 @@ function partText(
   if (saved.kind === "reimbursement") {
     const { expenseId, depositId, amount } = saved.record;
     const isExpense = expenseId === recordId;
-    const otherId = isExpense ? depositId : expenseId;
+    const [direction, otherId] = isExpense ? ["from", depositId] : ["for", expenseId];
     const other = records.transaction.get(otherId);
     const name = other ? other.payee || "a transaction without a name" : "a deleted transaction";
     return {
-      key: otherId,
-      label: `Reimbursement ${isExpense ? "from" : "for"} ${name}`,
+      key: `${direction} ${otherId}`,
+      label: `Reimbursement ${direction} ${name}`,
       text: money(amount, currency),
     };
   }
