@@ -36,7 +36,9 @@ type Options struct {
 	// WebOrigin is the address of the web app that may connect, such as "https://example.com".
 	WebOrigin string
 	// Rates is where to download exchange rates, such as rates.BankOfCanada. Empty is nowhere.
-	Rates   string
+	Rates string
+	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
+	Prices  string
 	Backups *backup.Backups
 }
 
@@ -187,7 +189,7 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 	return OpenHousehold(ctx, HouseholdOptions{
 		Path: path, Household: describe(assigned),
 		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups,
-		Rates: h.options.Rates, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
+		Rates: h.options.Rates, Prices: h.options.Prices, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
 }
 

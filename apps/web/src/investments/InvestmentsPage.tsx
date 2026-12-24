@@ -6,7 +6,7 @@ import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
 import type { Filters } from "../sheet/types";
-import { Amount } from "./columns";
+import { Amount, stockLabel } from "./columns";
 import { cashChange, isSameStock, isSplit, type TradeRow } from "./rows";
 import { tradeSource } from "./source";
 import { TradeForm } from "./TradeForm";
@@ -27,7 +27,7 @@ function sharesLeft([first, ...others]: TradeRow[]): [label: string, value: stri
     (sum, { side, shares }) => sum + (side === "buy" ? 1 : -1) * (shares ?? 0),
     0,
   );
-  return [[`${first.symbol} shares`, sharesText(left)]];
+  return [[`${stockLabel(first)} shares`, sharesText(left)]];
 }
 
 export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
@@ -62,7 +62,7 @@ export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
       rowMenu={() => []}
       itemOf={(row) => ({
         icon: "trending",
-        title: `${row.side === "buy" ? "Bought" : "Sold"} ${row.symbol || "…"}`,
+        title: `${row.side === "buy" ? "Bought" : "Sold"} ${row.symbol ? stockLabel(row) : "…"}`,
         detail: quantityText(row, accountName(row.accountId)),
         amount: cashChange(row) === null ? <Need text="Not complete" /> : <Amount row={row} />,
         extra: null,

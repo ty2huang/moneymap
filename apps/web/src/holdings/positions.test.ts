@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import { byStock, knownSums, type Position } from "./positions";
+import { todayISO } from "../lib/dates";
+import { byStock, isDownloaded, knownSums, type Position } from "./positions";
 
 const position = (patch: Partial<Position> = {}): Position => ({
   accountId: "tfsa",
@@ -16,6 +17,7 @@ const position = (patch: Partial<Position> = {}): Position => ({
   valueHome: 400,
   gainHome: 100,
   isMissingTrades: false,
+  isUnclear: false,
   ...patch,
 });
 
@@ -48,4 +50,11 @@ test("a stock without a price has no value, but doesn’t hide the others’", (
   expect(byStock([unknown])[0]).toMatchObject({ value: null, gain: null, cost: null });
   expect(knownSums([unknown, position()])).toEqual({ value: 400, gain: 100, cost: 300 });
   expect(knownSums([unknown])).toEqual({ value: null, gain: null, cost: null });
+});
+
+test("a price has to be typed in once none has been downloaded for over a week", () => {
+  const daysAgo = (days: number) => todayISO(new Date(Date.now() - days * 86_400_000));
+  expect(isDownloaded({ priceFrom: { what: "market", date: daysAgo(7), quoted: 40 } })).toBe(true);
+  expect(isDownloaded({ priceFrom: { what: "market", date: daysAgo(8), quoted: 40 } })).toBe(false);
+  expect(isDownloaded({ priceFrom: null })).toBe(false);
 });

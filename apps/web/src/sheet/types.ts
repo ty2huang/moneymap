@@ -18,6 +18,8 @@ export interface Option<P> {
   patch: P;
   group?: string | undefined;
   meta?: string | undefined;
+  // Typing any of this finds it too.
+  also?: string | undefined;
   icon?: IconName | undefined;
   isCurrent?: boolean;
   isSearchOnly?: boolean;
@@ -81,6 +83,8 @@ export interface Column<R, P> {
   clear: (row: R, context: ParseContext) => P | null;
   required?: string;
   options?: (row: R) => Option<P>[];
+  // Finds more options for what someone has typed so far, to list after those. If it fails, there just aren't any more.
+  search?: (text: string, row: R) => Promise<Option<P>[]>;
   // Any text is allowed, and the options are only suggestions.
   isFree?: boolean;
   none?: string;

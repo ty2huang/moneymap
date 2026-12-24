@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -26,10 +27,18 @@ const (
 	defaultReportsEvery = time.Second
 )
 
+// Market is where the server looks up shares. market.Keeper is one.
+type Market interface {
+	Search(ctx context.Context, text string) ([]store.Security, error)
+	// TradesChanged must not block.
+	TradesChanged()
+}
+
 type Hub struct {
 	store   *store.Store
 	signIn  SignIn
 	backups *backup.Backups
+	market  Market
 	open    channel.Opener
 	version string
 	origins []string
@@ -61,10 +70,10 @@ type liveApp struct {
 }
 
 // NewHub lets browsers in from the server's own web app, and from the web apps at origins, such as "https://example.com".
-func NewHub(s *store.Store, signIn SignIn, open channel.Opener, backups *backup.Backups, version string, origins ...string) *Hub {
+func NewHub(s *store.Store, signIn SignIn, open channel.Opener, backups *backup.Backups, market Market, version string, origins ...string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
-		store: s, signIn: signIn, open: open, backups: backups, version: version, origins: origins,
+		store: s, signIn: signIn, open: open, backups: backups, market: market, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
 		live: map[*session]*liveApp{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}
@@ -184,6 +193,9 @@ func (h *Hub) commit(ctx context.Context, s *session, access Access, requestID u
 	}
 	h.seq = set.GetSeq()
 	h.reportSoon()
+	if slices.ContainsFunc(set.GetChanges(), func(c *homev1.RecordChange) bool { return c.GetRecord().GetTrade() != nil }) {
+		h.market.TradesChanged()
+	}
 	return nil
 }
 
@@ -215,8 +227,8 @@ func (h *Hub) report(ctx context.Context, m member.Member, msg *homev1.ClientMes
 	}
 }
 
-// RatesChanged is for exchange rates, which change reports without an edit.
-func (h *Hub) RatesChanged() {
+// ReportsChanged is for exchange rates and share prices, which change reports without an edit.
+func (h *Hub) ReportsChanged() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	h.reportSoon()

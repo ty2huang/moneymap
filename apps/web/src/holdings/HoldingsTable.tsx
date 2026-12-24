@@ -5,7 +5,15 @@ import { type Currency, money } from "../lib/money";
 import { priceText, roundedPrice, sharesText } from "../lib/shares";
 import { Delta } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
-import { byStock, type HeldStock, knownSums, type Position, type Sums, sumsOf } from "./positions";
+import {
+  byStock,
+  type HeldStock,
+  isDownloaded,
+  knownSums,
+  type Position,
+  type Sums,
+  sumsOf,
+} from "./positions";
 
 interface Props {
   positions: readonly Position[];
@@ -110,12 +118,12 @@ type StockRowsProps = Omit<Props, "positions"> & { stock: HeldStock };
 
 function StockRows(props: StockRowsProps) {
   const { stock, accounts, home, canEdit, closed, onToggle, onOpenStock, onOpenPrice } = props;
-  const { symbol, exchange, name, currency, parts } = stock;
+  const { symbol, exchange, name, currency, parts, isUnclear } = stock;
   const nameOf = ({ accountId }: Holding) => accounts.get(accountId)?.name ?? "";
   const isSplit = parts.length > 1;
   const isOpen = isSplit && !closed.has(stock.id);
   const idsOf = (list: readonly Holding[]) => list.map((h) => h.accountId);
-  const openTitle = `${[symbol, exchange, name].filter(Boolean).join(" · ")}. See its trades`;
+  const openTitle = `${[symbol, exchange || "exchange unknown", name].filter(Boolean).join(" · ")}. See its trades`;
   const average = (price: number | null) =>
     price === null ? "—" : priceText(roundedPrice(price), currency);
   const onPhone = (shares: number) => (
@@ -147,7 +155,7 @@ function StockRows(props: StockRowsProps) {
               onClick={(e) => onOpenStock(stock, idsOf(parts), e.currentTarget)}
             >
               <strong>{symbol}</strong>{" "}
-              {exchange && <span className="stock-exchange">{exchange}</span>}
+              {isUnclear && <span className="stock-exchange">{exchange || "exchange?"}</span>}
               <StockNote stock={stock} nameOf={nameOf} />
               {onPhone(stock.shares)}
             </button>
@@ -223,6 +231,7 @@ function StockNote({ stock, nameOf }: { stock: HeldStock; nameOf: (h: Holding) =
 
 function CurrentPrice({ stock, canEdit }: { stock: HeldStock; canEdit: boolean }) {
   const { price, priceFrom, currency } = stock;
+  const isOld = priceFrom?.what === "market" && !isDownloaded(stock);
   if (price === null) {
     return canEdit ? (
       <span className="cell-need">Add price</span>
@@ -231,13 +240,18 @@ function CurrentPrice({ stock, canEdit }: { stock: HeldStock; canEdit: boolean }
     );
   }
   const text = priceText(price, currency);
-  return priceFrom?.what === "trade" ? <span className="muted">{text}</span> : text;
+  return priceFrom?.what === "trade" || isOld ? <span className="muted">{text}</span> : text;
 }
 
-function priceTitle({ priceFrom }: HeldStock): string {
+function priceTitle(stock: HeldStock): string {
+  const { priceFrom } = stock;
   if (!priceFrom) return "There’s no price yet.";
   const day = fmtDate(priceFrom.date);
-  return priceFrom.what === "trade"
-    ? `No current price. This is from the last trade, on ${day}.`
-    : `Typed in for ${day}.`;
+  if (priceFrom.what === "typed") return `Typed in for ${day}.`;
+  if (priceFrom.what === "trade") {
+    return `No current price. This is from the last trade, on ${day}.`;
+  }
+  return isDownloaded(stock)
+    ? `From Yahoo Finance, for ${day}.`
+    : `No current price. This is from Yahoo Finance, for ${day}.`;
 }

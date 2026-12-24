@@ -29,6 +29,7 @@ export const EDGE_WIDTH = 36;
 export const ROW_HEIGHT = 34;
 const DRAG_SCROLL = 18;
 const FAR = 1e6;
+const SEARCH_AFTER_MS = 250;
 
 type Move = "stay" | "next" | "previous" | "up" | "down";
 
@@ -39,6 +40,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
   readonly #model: SheetModel<R, P>;
   #box: HTMLDivElement | null = null;
   #table: HTMLTableElement | null = null;
+  #searching: ReturnType<typeof setTimeout> | undefined;
   // Tab moves between cells, so Escape and then Tab is how keyboard users leave the grid.
   #isLeaving = false;
 
@@ -161,6 +163,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
       editing: { id: row.id, c: cur.c, draft: openDraft(column, row, typed) },
     });
     this.#reveal(cur.r, cur.c);
+    if (typed) this.#searchSoon(typed);
   }
 
   #edited(): { row: R; column: Column<R, P>; draft: Draft<P> } | null {
@@ -218,9 +221,29 @@ export class GridController<R extends SheetRow, P extends object> implements She
   }
 
   readonly onEditorType = (text: string) => {
-    const draft = this.#edited()?.draft;
-    if (draft) this.#setDraft(typeText(draft, text));
+    const edited = this.#edited();
+    if (!edited) return;
+    this.#setDraft(typeText(edited.draft, text));
+    this.#searchSoon(text);
   };
+
+  #searchSoon(text: string) {
+    clearTimeout(this.#searching);
+    if (!this.#edited()?.column.search || !text.trim()) return;
+    this.#searching = setTimeout(() => void this.#search(text), SEARCH_AFTER_MS);
+  }
+
+  async #search(text: string) {
+    const edited = this.#edited();
+    if (!edited?.column.search || edited.draft.text !== text) return;
+    const { row, column } = edited;
+    const found = await edited.column.search(text, row).catch(() => null);
+    const now = this.#edited();
+    if (!found || now?.row.id !== row.id || now.column.key !== column.key) return;
+    // Once someone moves through the list, it has to stay as it is.
+    if (now.draft.text === text && now.draft.picked === null)
+      this.#setDraft({ ...now.draft, found });
+  }
 
   readonly onEditorBlur = (e: FocusEvent) => {
     // The box stays the active element when only the window loses focus, and then editing goes on.

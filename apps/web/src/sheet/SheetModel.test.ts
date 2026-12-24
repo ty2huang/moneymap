@@ -150,6 +150,7 @@ describe("a sheet", () => {
       isTypedOver: false,
       isDirty: false,
       options: [],
+      found: [],
       picked: null,
       error: null,
       calendar: null,

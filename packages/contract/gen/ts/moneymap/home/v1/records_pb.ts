@@ -531,7 +531,8 @@ export type Trade = Message<"moneymap.home.v1.Trade"> & {
   symbol: string;
 
   /**
-   * Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
+   * Such as "TSX" or "NYSE". Empty if not known, and then it gets no downloaded prices. T is Telus on one and AT&T on the
+   * other.
    *
    * @generated from field: string exchange = 5;
    */
@@ -570,8 +571,9 @@ export const TradeSchema: GenMessage<Trade> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_records, 8);
 
 /**
- * What a share was worth at the end of a day, typed in by someone. The latest of these and the trades in the same share
- * is its price now. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
+ * What a share was worth at the end of a day, typed in by someone. The server also downloads prices for shares whose
+ * exchange it knows. The latest of those, these and the trades in the same share is its price now, and a typed-in one
+ * counts before a downloaded one of the same day. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
  * currency and day, and only its price can change.
  *
  * @generated from message moneymap.home.v1.SharePrice

@@ -1467,6 +1467,78 @@ func (q *Queries) ListLinksOf(ctx context.Context, transactionID string) ([]Reim
 	return items, nil
 }
 
+const listPricedDays = `-- name: ListPricedDays :many
+SELECT symbol, exchange, CAST(min(priced_on) AS TEXT) AS first_on, CAST(max(priced_on) AS TEXT) AS last_on
+FROM prices GROUP BY symbol, exchange
+`
+
+type ListPricedDaysRow struct {
+	Symbol   string `json:"symbol"`
+	Exchange string `json:"exchange"`
+	FirstOn  string `json:"first_on"`
+	LastOn   string `json:"last_on"`
+}
+
+func (q *Queries) ListPricedDays(ctx context.Context) ([]ListPricedDaysRow, error) {
+	rows, err := q.db.QueryContext(ctx, listPricedDays)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []ListPricedDaysRow{}
+	for rows.Next() {
+		var i ListPricedDaysRow
+		if err := rows.Scan(
+			&i.Symbol,
+			&i.Exchange,
+			&i.FirstOn,
+			&i.LastOn,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPrices = `-- name: ListPrices :many
+SELECT symbol, exchange, priced_on, close_e8 FROM prices ORDER BY symbol, exchange, priced_on
+`
+
+func (q *Queries) ListPrices(ctx context.Context) ([]Price, error) {
+	rows, err := q.db.QueryContext(ctx, listPrices)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Price{}
+	for rows.Next() {
+		var i Price
+		if err := rows.Scan(
+			&i.Symbol,
+			&i.Exchange,
+			&i.PricedOn,
+			&i.CloseE8,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listRates = `-- name: ListRates :many
 SELECT currency, rate_on, cad_e8 FROM fx_rates ORDER BY currency, rate_on
 `
@@ -1580,6 +1652,38 @@ func (q *Queries) ListRoomEntries(ctx context.Context) ([]RoomEntry, error) {
 			&i.EnteredByUserID,
 			&i.EnteredAt,
 			&i.Version,
+		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listSecurities = `-- name: ListSecurities :many
+SELECT symbol, exchange, name, currency FROM securities ORDER BY symbol, exchange
+`
+
+func (q *Queries) ListSecurities(ctx context.Context) ([]Security, error) {
+	rows, err := q.db.QueryContext(ctx, listSecurities)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Security{}
+	for rows.Next() {
+		var i Security
+		if err := rows.Scan(
+			&i.Symbol,
+			&i.Exchange,
+			&i.Name,
+			&i.Currency,
 		); err != nil {
 			return nil, err
 		}
@@ -2025,6 +2129,32 @@ func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsPa
 	return err
 }
 
+const putPrice = `-- name: PutPrice :execrows
+INSERT INTO prices (symbol, exchange, priced_on, close_e8) VALUES (?, ?, ?, ?)
+ON CONFLICT (symbol, exchange, priced_on) DO UPDATE SET close_e8 = excluded.close_e8
+WHERE close_e8 <> excluded.close_e8
+`
+
+type PutPriceParams struct {
+	Symbol   string `json:"symbol"`
+	Exchange string `json:"exchange"`
+	PricedOn string `json:"priced_on"`
+	CloseE8  int64  `json:"close_e8"`
+}
+
+func (q *Queries) PutPrice(ctx context.Context, arg PutPriceParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, putPrice,
+		arg.Symbol,
+		arg.Exchange,
+		arg.PricedOn,
+		arg.CloseE8,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
+}
+
 const putRate = `-- name: PutRate :exec
 INSERT INTO fx_rates (currency, rate_on, cad_e8) VALUES (?, ?, ?)
 ON CONFLICT (currency, rate_on) DO UPDATE SET cad_e8 = excluded.cad_e8
@@ -2039,6 +2169,32 @@ type PutRateParams struct {
 func (q *Queries) PutRate(ctx context.Context, arg PutRateParams) error {
 	_, err := q.db.ExecContext(ctx, putRate, arg.Currency, arg.RateOn, arg.CadE8)
 	return err
+}
+
+const putSecurity = `-- name: PutSecurity :execrows
+INSERT INTO securities (symbol, exchange, name, currency) VALUES (?, ?, ?, ?)
+ON CONFLICT (symbol, exchange) DO UPDATE SET name = excluded.name, currency = excluded.currency
+WHERE name <> excluded.name OR currency <> excluded.currency
+`
+
+type PutSecurityParams struct {
+	Symbol   string `json:"symbol"`
+	Exchange string `json:"exchange"`
+	Name     string `json:"name"`
+	Currency string `json:"currency"`
+}
+
+func (q *Queries) PutSecurity(ctx context.Context, arg PutSecurityParams) (int64, error) {
+	result, err := q.db.ExecContext(ctx, putSecurity,
+		arg.Symbol,
+		arg.Exchange,
+		arg.Name,
+		arg.Currency,
+	)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected()
 }
 
 const setEpoch = `-- name: SetEpoch :exec

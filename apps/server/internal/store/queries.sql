@@ -262,6 +262,26 @@ SELECT rate_on FROM fx_rates WHERE currency = ? ORDER BY rate_on DESC LIMIT 1;
 INSERT INTO fx_rates (currency, rate_on, cad_e8) VALUES (?, ?, ?)
 ON CONFLICT (currency, rate_on) DO UPDATE SET cad_e8 = excluded.cad_e8;
 
+-- name: ListSecurities :many
+SELECT * FROM securities ORDER BY symbol, exchange;
+
+-- name: PutSecurity :execrows
+INSERT INTO securities (symbol, exchange, name, currency) VALUES (?, ?, ?, ?)
+ON CONFLICT (symbol, exchange) DO UPDATE SET name = excluded.name, currency = excluded.currency
+WHERE name <> excluded.name OR currency <> excluded.currency;
+
+-- name: ListPrices :many
+SELECT * FROM prices ORDER BY symbol, exchange, priced_on;
+
+-- name: ListPricedDays :many
+SELECT symbol, exchange, CAST(min(priced_on) AS TEXT) AS first_on, CAST(max(priced_on) AS TEXT) AS last_on
+FROM prices GROUP BY symbol, exchange;
+
+-- name: PutPrice :execrows
+INSERT INTO prices (symbol, exchange, priced_on, close_e8) VALUES (?, ?, ?, ?)
+ON CONFLICT (symbol, exchange, priced_on) DO UPDATE SET close_e8 = excluded.close_e8
+WHERE close_e8 <> excluded.close_e8;
+
 -- name: InsertChangeSet :exec
 INSERT INTO change_sets (seq, commit_id, saved_at) VALUES (?, ?, ?);
 

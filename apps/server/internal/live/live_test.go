@@ -47,7 +47,7 @@ func startServer(t *testing.T, configure ...func(*Hub)) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hub := NewHub(records, signIn, channel.Unencrypted, backups, "test")
+	hub := NewHub(records, signIn, channel.Unencrypted, backups, &fakeMarket{}, "test")
 	for _, change := range configure {
 		change(hub)
 	}
@@ -357,9 +357,9 @@ func TestViewersSeeButDontChange(t *testing.T) {
 	}
 }
 
-func TestRequestsThatArentBuiltYetAreAnswered(t *testing.T) {
+func TestUnknownRequestsAreAnswered(t *testing.T) {
 	a := connect(t, startServer(t)).signInAndLoad("dev")
-	id := a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_SearchSecurities{SearchSecurities: &homev1.SearchSecuritiesRequest{}}})
+	id := a.send(&homev1.ClientMessage{})
 	if msg := a.next(); msg.GetRequestId() != id || msg.GetError() == nil {
 		t.Errorf("got %v", msg)
 	}

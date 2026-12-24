@@ -24,6 +24,8 @@ There is no way around it. Apps never connect to a home computer without encrypt
 
 The cloud still knows people's names and email addresses, the household's name and members, and when its home computer is online. It never gets accounts, transactions or anything else from the records.
 
+To get share prices, the home computer asks Yahoo Finance about each share that the household has traded, and about what people type when they search for one. Yahoo therefore sees those symbols and the home's internet address, but not how many shares there are or whose they are. The cloud sees none of it.
+
 Two later steps would close most of the first gap: an installed app, which doesn't load its code from the cloud each time, and having the home computer ask an owner before it lets a new person or device in.
 
 ## The keys
