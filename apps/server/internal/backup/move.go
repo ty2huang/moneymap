@@ -132,13 +132,28 @@ func openBackup(path string) (*os.File, error) {
 	return file, nil
 }
 
-func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
+func copyBackup(ctx context.Context, source io.ReadSeeker, to string) (err error) {
 	if _, err := os.Lstat(to); err == nil {
 		sum := sha256.New()
 		if _, err := io.Copy(sum, reader{ctx, source}); err != nil {
 			return err
 		}
-		return hasSum(ctx, to, sum.Sum(nil))
+		if err := hasSum(ctx, to, sum.Sum(nil)); err != nil {
+			return err
+		}
+		err := fileswap.Sync(ctx, to)
+		if errors.Is(err, fs.ErrPermission) && os.Chmod(to, 0o600) == nil {
+			err = fileswap.Sync(ctx, to)
+		}
+		if !errors.Is(err, fs.ErrPermission) {
+			return err
+		}
+		// It's someone else's. The server can still replace it if the folder allows that.
+		if _, err := source.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return err
 	}
 	partial := to + partialExtension
 	if err := fileswap.Remove(ctx, partial); err != nil {

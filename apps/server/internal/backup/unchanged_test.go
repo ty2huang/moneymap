@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -152,7 +153,7 @@ func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
 	asked := 0
 	f.now = func() time.Time {
 		// It's put back while the backup is being written.
-		if asked++; asked <= 2 {
+		if asked++; asked == 1 {
 			return ahead
 		}
 		return f.clock
@@ -161,6 +162,63 @@ func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
 	made := f.settings.Latest
 	if _, err := os.Stat(filepath.Join(f.standardFolder(), made.File)); err != nil || !made.At.Equal(ahead) {
 		t.Errorf("got %+v, %v", made, err)
+	}
+}
+
+func TestTheNewBackupStaysAmongOnesFromTheSameTime(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	for range 3 * keep {
+		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock, ""))
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made := f.backUpAndList()
+	if _, err := os.Stat(filepath.Join(f.standardFolder(), f.settings.Latest.File)); err != nil || len(made) != keep {
+		t.Errorf("%d are left, %v", len(made), err)
+	}
+}
+
+func TestANewerBackupThatArrivesMeanwhileStays(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.addOldFiles(f.standardFolder(), keep)
+	f.clock = f.clock.Add(time.Hour)
+	arrived := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute), ""))
+	asked := 0
+	f.now = func() time.Time {
+		if asked++; asked == 1 {
+			return f.clock
+		}
+		if asked == 2 {
+			if err := os.WriteFile(arrived, nil, 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+		return f.clock.Add(2 * time.Minute)
+	}
+	made := f.backUpAndList()
+	if len(made) != keep || made[0].Path != arrived || !f.settings.Latest.isAt(made[1].Path) {
+		t.Errorf("got %+v", made)
+	}
+}
+
+func TestAnotherHouseholdDuringABackup(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.records.onDescribe = func() {
+		f.records.household = &store.Household{ID: "another", Currency: "CAD", TimeZone: "America/Toronto"}
+	}
+	if _, err := f.BackUp(t.Context()); err == nil {
+		t.Error("it says that it worked")
+	}
+	if status := f.status(); status.Problem != nil || len(f.list()) != 0 {
+		t.Errorf("the other household got %+v", status)
+	}
+	f.records.household = &household
+	if status := f.status(); status.Problem == nil || len(f.list()) != 0 {
+		t.Errorf("got %+v", status)
 	}
 }
 
@@ -253,13 +311,58 @@ func TestACopyFromBeforeAnUpdateCountsAfterGoingBack(t *testing.T) {
 	}
 }
 
+func TestAnEditDuringTheCheckIsBackedUp(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(time.Hour)
+	f.records.onDescribe = f.edit
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	made := f.list()
+	if len(made) != 2 || f.inspect(made[0].Path, "").Accounts != f.inspect(made[1].Path, "").Accounts+1 {
+		t.Errorf("the edit isn't in %v", made)
+	}
+}
+
+func TestTheNewestIsStillKnownIfThereIsNoTimeToReadIt(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.backUpAndList()
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	want := f.settings.Latest
+	if got, _ := f.latestIn(ctx, f.standardFolder(), []known{{nil, true}, {want, true}}); got != want {
+		t.Errorf("got %+v", got)
+	}
+	if got, of := f.latestIn(ctx, f.standardFolder(), []known{{want, false}}); got != nil || of != household.ID {
+		t.Errorf("got %+v of %q, which may be another file", got, of)
+	}
+}
+
+func TestBackupsWithoutFractionsInTheirNames(t *testing.T) {
+	want := time.Date(2026, 6, 10, 16, 0, 0, 0, time.UTC)
+	at, ok := madeAt("moneymap-"+household.ID+"-20260610T160000Z-UN3U5HKUJ5GHJVLZUTBVVVHTFT.db.gz.age", household.ID)
+	if !ok || !at.Equal(want) {
+		t.Errorf("got %v, %v", at, ok)
+	}
+	want = want.Add(1500 * time.Microsecond)
+	if at, ok := madeAt(fileName(household.ID, want, ""), household.ID); !ok || !at.Equal(want) {
+		t.Errorf("got %v, %v", at, ok)
+	}
+}
+
 func TestQuickBackupsStopOnceNothingChanges(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
 	for range 5 {
 		for _, want := range []bool{true, false} {
+			f.clock = f.clock.Add(time.Millisecond)
 			if isNew, err := f.BackUp(t.Context()); err != nil || isNew != want {
-				t.Errorf("got %v, %v in the same second, not %v", isNew, err, want)
+				t.Errorf("got %v, %v right after the last one, not %v", isNew, err, want)
 			}
 		}
 		f.edit()

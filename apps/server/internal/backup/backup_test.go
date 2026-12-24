@@ -31,6 +31,19 @@ type oneStore struct {
 	*store.Store
 	path      string
 	household *store.Household
+	// onDescribe runs after the next Describe.
+	onDescribe func()
+	// replaceError is why Replace fails once it has called keep.
+	replaceError error
+}
+
+func (r *oneStore) Describe(ctx context.Context) (store.Description, error) {
+	records, err := r.Store.Describe(ctx)
+	if do := r.onDescribe; do != nil {
+		r.onDescribe = nil
+		do()
+	}
+	return records, err
 }
 
 func (r *oneStore) Household() (store.Household, bool) {
@@ -41,7 +54,7 @@ func (r *oneStore) Household() (store.Household, bool) {
 }
 
 func (r *oneStore) Replace(ctx context.Context, path string, keep func() error) (err error) {
-	if err := keep(); err != nil {
+	if err := errors.Join(keep(), r.replaceError); err != nil {
 		return err
 	}
 	if err := r.Close(); err != nil {
@@ -226,7 +239,7 @@ func TestRestoringFirstBacksUpWhatItReplaces(t *testing.T) {
 	}
 }
 
-func TestBackupsInTheSameSecondDontReplaceEachOther(t *testing.T) {
+func TestBackupsAtTheSameTimeDontReplaceEachOther(t *testing.T) {
 	f := setUp(t)
 	f.edit()
 	before := f.backUpAndList()[0]
@@ -243,6 +256,49 @@ func TestBackupsInTheSameSecondDontReplaceEachOther(t *testing.T) {
 	}
 	if len(made) != 3 || withRecords != 1 {
 		t.Errorf("%d of %d have the replaced records", withRecords, len(made))
+	}
+}
+
+func TestFailedRestoresDontPileUpBackups(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	old := f.backUpAndList()[0]
+	f.edit()
+	f.addOldFiles(f.standardFolder(), keep)
+	f.records.replaceError = errors.New("it's moving")
+	for range 3 {
+		f.clock = f.clock.Add(time.Hour)
+		if err := f.Restore(t.Context(), old.Path, ""); !errors.Is(err, f.records.replaceError) {
+			t.Fatal(err)
+		}
+	}
+	if made := f.list(); len(made) != keep+2 {
+		t.Errorf("got %d, or the one to restore is gone", len(made))
+	}
+	f.wantNew(false, "after the restores")
+}
+
+func TestTheStandardFolderIsMadeAgain(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	standard, chosen := f.standardFolder(), t.TempDir()
+	remove := func() {
+		if err := os.RemoveAll(standard); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.setFolder(chosen)
+	remove()
+	if made := f.backUpAndList(); len(made) != 1 {
+		t.Errorf("got %v", made)
+	}
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Error(err)
+	}
+	remove()
+	f.setFolder("")
+	if made := f.list(); len(made) != 1 || filepath.Dir(made[0].Path) != standard {
+		t.Errorf("got %v", made)
 	}
 }
 
@@ -453,6 +509,9 @@ func TestTheStandardFolderHasToWorkToBeChosen(t *testing.T) {
 		t.Fatal(err)
 	}
 	if err := os.RemoveAll(standard); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(standard, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	wantFolderProblem(t, f, standard, FolderMissing)
@@ -675,6 +734,7 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	}
 	for _, want := range []int{1, 2} {
 		for range 2 {
+			f.clock = f.clock.Add(time.Hour)
 			if err := f.BackUpHere(t.Context()); err != nil {
 				t.Fatal(err)
 			}

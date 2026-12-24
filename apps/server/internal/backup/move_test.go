@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -131,6 +132,9 @@ func TestBackupsStayIfTheNewFolderCantBeSaved(t *testing.T) {
 		}
 		if status := f.status(); status.Folder != standard || f.countIn(standard) != 1 {
 			t.Errorf("%d are left, with %+v", f.countIn(standard), status)
+		}
+		if f.isFolderDurable {
+			t.Error("it doesn't look at the file again")
 		}
 	})
 }
@@ -265,5 +269,51 @@ func TestAFolderReachedInTwoWaysIsTheSame(t *testing.T) {
 	}
 	if left, err := os.ReadDir(folder); err != nil || len(left) > 0 {
 		t.Errorf("it left %v, %v", left, err)
+	}
+}
+
+func TestACopyThatIsAlreadyThereIsUsed(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	original, folder := f.backUpAndList()[0].Path, t.TempDir()
+	data, err := os.ReadFile(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(folder, filepath.Base(original))
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	before, err := os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(f.standardFolder()) != 0 {
+		t.Errorf("some are left in %q", leftIn)
+	}
+	// Writing it again would need space for another one.
+	if after, err := os.Stat(path); err != nil || !os.SameFile(before, after) {
+		t.Errorf("it's another file, %v", err)
+	}
+	f.wantNew(false, "after moving")
+}
+
+func TestAReadOnlyCopyThatIsAlreadyThere(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	original, folder := f.backUpAndList()[0].Path, t.TempDir()
+	data, err := os.ReadFile(original)
+	if err != nil {
+		t.Fatal(err)
+	}
+	path, written := filepath.Join(folder, filepath.Base(original)), f.clock.AddDate(0, -1, 0)
+	if err := errors.Join(os.WriteFile(path, data, 0o600), os.Chtimes(path, written, written), os.Chmod(path, 0o400)); err != nil {
+		t.Fatal(err)
+	}
+	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(f.standardFolder()) != 0 {
+		t.Errorf("some are left in %q", leftIn)
+	}
+	if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(written) {
+		t.Errorf("it was written again, %v", err)
 	}
 }

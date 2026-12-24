@@ -30,8 +30,11 @@ func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (sum []
 		err = fileswap.RenameDurably(ctx, partial, to)
 	}
 	if err != nil {
-		if removeErr := os.Remove(partial); !errors.Is(removeErr, os.ErrNotExist) {
-			err = errors.Join(err, removeErr)
+		// Also the finished file, which can be there after a failed RenameDurably. Each try would leave another one.
+		for _, path := range []string{partial, to} {
+			if removeErr := os.Remove(path); !errors.Is(removeErr, os.ErrNotExist) {
+				err = errors.Join(err, removeErr)
+			}
 		}
 	}
 	return sum, err

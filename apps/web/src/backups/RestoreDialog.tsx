@@ -22,8 +22,8 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
     return (
       <Dialog title="Backup restored" size="sm" onClose={onClose}>
         <p className="confirm-text">
-          Everyone’s records are back to how they were at {when}. To undo this, restore the backup
-          marked “{BEFORE_RESTORE}”.
+          Everyone’s records are back to how they were at {when}. To undo this, restore the latest
+          backup.
         </p>
       </Dialog>
     );
@@ -65,8 +65,6 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
   );
 }
 
-const BEFORE_RESTORE = "Before a restore";
-
 // The server always sends it.
 const madeAt = ({ madeAt }: Backup) => (madeAt ? timestampDate(madeAt) : new Date(0));
 
@@ -105,7 +103,7 @@ function Choices({ list: { backups, folderMissing }, chosen, timeZone, onChoose 
                 <small>
                   {[
                     i === 0 && "Latest",
-                    backup.beforeRestore && BEFORE_RESTORE,
+                    backup.beforeRestore && "Before a restore",
                     ago(madeAt(backup)),
                   ]
                     .filter(Boolean)

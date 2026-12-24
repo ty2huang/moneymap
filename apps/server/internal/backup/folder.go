@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -18,7 +19,9 @@ import (
 const (
 	extension        = ".db.gz.age"
 	partialExtension = ".partial"
-	timeInName       = "20060102T150405Z"
+	timeInName       = "20060102T150405.000000Z"
+	// Servers up to 0.3.0 wrote no fractions. Parse takes those with this layout too.
+	timeWithSeconds = "20060102T150405Z"
 	// beforeRestore marks a backup of the records that a restore replaced.
 	beforeRestore = "before-restore-"
 
@@ -43,8 +46,8 @@ type Backup struct {
 	IsBeforeRestore bool
 }
 
-// fileName has the household's id, because several households can back up to the same folder. It's different each time,
-// even within the same second, so that no backup can replace another. mark is beforeRestore or empty.
+// fileName has the household's id, because several households can back up to the same folder. It's different each time, so
+// that no backup can replace another. mark is beforeRestore or empty.
 func fileName(householdID string, at time.Time, mark string) string {
 	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + mark + rand.Text() + extension
 }
@@ -60,7 +63,7 @@ func parseName(name, householdID string) (at time.Time, isBeforeRestore, ok bool
 	rest, ours := strings.CutPrefix(name, prefix(householdID))
 	rest, whole := strings.CutSuffix(rest, extension)
 	timestamp, ending, unique := strings.Cut(rest, "-")
-	at, err := time.Parse(timeInName, timestamp)
+	at, err := time.Parse(timeWithSeconds, timestamp)
 	return at, strings.HasPrefix(ending, beforeRestore), ours && whole && unique && err == nil
 }
 
@@ -100,22 +103,24 @@ func newestFirst(backups []Backup, now time.Time) {
 			}
 			return -1
 		}
-		return b.MadeAt.Compare(a.MadeAt)
+		return cmp.Or(b.MadeAt.Compare(a.MadeAt), strings.Compare(b.Path, a.Path))
 	})
 }
 
-// prune deletes all but the newest ones.
-func prune(ctx context.Context, folder, householdID string, now time.Time) error {
-	backups, err := list(folder, householdID, now)
+// prune keeps made, the last one this server made, and the newest of the others. made isn't always the newest of all:
+// another computer can have added one meanwhile, or the clock was just put back.
+func prune(ctx context.Context, folder string, made *latest, now time.Time) error {
+	backups, err := list(folder, made.HouseholdID, now)
 	if err != nil {
 		return err
 	}
-	for _, backup := range backups[min(keep, len(backups)):] {
+	others := slices.DeleteFunc(backups, func(backup Backup) bool { return made.isAt(backup.Path) })
+	for _, backup := range others[min(keep-1, len(others)):] {
 		if err := fileswap.Remove(ctx, backup.Path); err != nil {
 			return err
 		}
 	}
-	return removePartial(ctx, folder, householdID)
+	return removePartial(ctx, folder, made.HouseholdID)
 }
 
 // removePartial deletes what a power cut left behind. Only one backup runs at a time, so none of these is being written.
