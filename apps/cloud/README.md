@@ -24,7 +24,7 @@ It starts the Worker, a local database, the web app and MoneyMap Server. Open ht
 
 There are two of everything online, a Worker and a database: staging and production. `deployments.ts` lists them.
 
-**Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, start one with `-cloud <staging's address>` and a data folder of its own. Installed servers only connect to production.
+**Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, install [MoneyMap Server (Staging)](../../installers/README.md#the-staging-server), or start one with `-cloud <staging's address>` and a data folder of its own. Other installed servers only connect to production.
 
 **Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far, with the workflow [Release the web app](../../.github/workflows/release-web.yml). Once the commit has been on staging, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it.
 
@@ -36,12 +36,13 @@ Both workflows update the database's tables, deploy, and check that the new web 
 
 These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`.
 
-| Environment      | What it's for                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                      |
-| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                    |
-| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers              |
-| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests |
+| Environment      | What it's for                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                        |
+| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                      |
+| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers                |
+| `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server). No reviewers |
+| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests   |
 
 The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
 

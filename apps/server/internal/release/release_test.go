@@ -6,9 +6,11 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/release"
 	"github.com/ty2huang/moneymap/apps/server/internal/release/releasetest"
 )
@@ -141,9 +143,55 @@ func TestVersionsAreComparedAsNumbers(t *testing.T) {
 	}
 }
 
-func TestTheBuiltInKeyCanBeRead(t *testing.T) {
-	source, err := release.Published()
-	if err != nil || len(source.Keys) == 0 {
-		t.Fatalf("got %v, %v", source.Keys, err)
+func use(t *testing.T, e edition.Edition) {
+	t.Helper()
+	before := edition.Current
+	edition.Current = e
+	t.Cleanup(func() { edition.Current = before })
+}
+
+func TestStagingVersions(t *testing.T) {
+	for _, version := range []string{"0.3.1-staging.4", "0.3.1-staging.10"} {
+		if release.IsVersion(version) {
+			t.Errorf("the real server took %q", version)
+		}
+	}
+	use(t, edition.Staging)
+	for _, version := range []string{"0.3.1-staging.4", "0.3.1-staging.10"} {
+		if !release.IsVersion(version) {
+			t.Errorf("%q wasn't taken for a version", version)
+		}
+	}
+	for _, version := range []string{"0.3.1", "0.3.1-staging", "0.3.1-staging.04", "0.3.1-staging.4.1", "0.3.1-beta.4"} {
+		if release.IsVersion(version) {
+			t.Errorf("%q was taken for a version", version)
+		}
+	}
+	for _, order := range [][2]string{
+		{"0.3.1-staging.9", "0.3.1-staging.10"}, {"0.3.1-staging.10", "0.4.1-staging.11"},
+	} {
+		if !release.IsNewer(order[1], order[0]) || release.IsNewer(order[0], order[1]) {
+			t.Errorf("%s isn't newer than %s", order[1], order[0])
+		}
+	}
+}
+
+func TestTheEditionsRefuseEachOthersReleases(t *testing.T) {
+	real, err := release.Published()
+	if err != nil || len(real.Keys) == 0 {
+		t.Fatalf("got %v, %v", real.Keys, err)
+	}
+	use(t, edition.Staging)
+	staging, err := release.Published()
+	if err != nil || len(staging.Keys) == 0 {
+		t.Fatalf("got %v, %v", staging.Keys, err)
+	}
+	for _, key := range staging.Keys {
+		if slices.ContainsFunc(real.Keys, func(k ed25519.PublicKey) bool { return k.Equal(key) }) {
+			t.Fatal("they trust the same key")
+		}
+	}
+	if real.Newest == staging.Newest {
+		t.Fatal("they look in the same place")
 	}
 }

@@ -4,7 +4,8 @@ import { useState } from "react";
 import { Field } from "../ui/Dialog";
 import { codeOf, households, MAX_NAME } from "./api";
 
-const SETUP_PAGE = "http://localhost:47821";
+// Staging has a server of its own, which can be on the same computer as the real one.
+const SETUP_PAGE = import.meta.env.VITE_SETUP_PAGE || "http://localhost:47821";
 const CODE_LENGTH = 6;
 
 const CODE_ERRORS: Partial<Record<Code, string>> = {
@@ -79,7 +80,7 @@ const HOW_TO_PAIR = (
     </a>{" "}
     on the computer that will keep this household’s records, open{" "}
     <a href={SETUP_PAGE} target="_blank" rel="noopener">
-      localhost:47821
+      {new URL(SETUP_PAGE).host}
     </a>{" "}
     there, and enter the code it shows.
   </>

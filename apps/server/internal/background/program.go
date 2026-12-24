@@ -10,6 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 )
 
 // A new version can take a while to change a large database before it answers.
@@ -102,11 +104,11 @@ func waitUntilUp(address string) error {
 }
 
 func printInstalled(address, data string) {
-	fmt.Printf("MoneyMap Server is running, and will start with this computer.\n"+
+	fmt.Printf("%s is running, and will start with this computer.\n"+
 		"To pair it with your household, open http://%s on this computer.\n"+
-		"Its records are in %s\n", address, data)
+		"Its records are in %s\n", edition.Current.Title, address, data)
 }
 
 func printUninstalled(data string) {
-	fmt.Printf("MoneyMap Server is uninstalled. Its records are still in %s\n", data)
+	fmt.Printf("%s is uninstalled. Its records are still in %s\n", edition.Current.Title, data)
 }

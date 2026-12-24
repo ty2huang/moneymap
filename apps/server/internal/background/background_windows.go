@@ -12,15 +12,13 @@ import (
 	"golang.org/x/sys/windows"
 	"gopkg.in/natefinch/lumberjack.v2"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-const (
-	name = "MoneyMap"
-	// Windows makes this account for the service and gives it no other rights, so that no other service can read the
-	// household's records.
-	account = `NT SERVICE\` + name
-)
+// Windows makes this account for the service and gives it no other rights, so that no other service can read the
+// household's records.
+var account = `NT SERVICE\` + edition.Current.Service
 
 type folders struct {
 	program, data string
@@ -41,7 +39,7 @@ func findFolders() (folders, error) {
 	if err != nil {
 		return folders{}, err
 	}
-	return folders{program: filepath.Join(programs, name), data: filepath.Join(data, name)}, nil
+	return folders{program: filepath.Join(programs, edition.Current.Folder), data: filepath.Join(data, edition.Current.Folder)}, nil
 }
 
 // DataFolder is where the installed server keeps its records.
@@ -81,8 +79,8 @@ func (p *program) Stop(service.Service) error {
 
 func newService(f folders, p *program) (service.Service, error) {
 	return service.New(p, &service.Config{
-		Name:        name,
-		DisplayName: "MoneyMap Server",
+		Name:        edition.Current.Service,
+		DisplayName: edition.Current.Title,
 		Description: "Keeps your household's MoneyMap records on this computer, and lets your apps reach them.",
 		Executable:  f.exe(),
 		Arguments:   []string{"-data", f.data},
@@ -153,8 +151,11 @@ func Install(address string) error {
 	if err := putUpdater(f); err != nil {
 		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
 	}
-	if err := addToSearchPath(f.program); err != nil {
-		return fmt.Errorf("the server is running, but terminals won't find the moneymap-server command: %w", err)
+	// Otherwise the moneymap-server command could be either one's.
+	if !edition.Current.IsStaging {
+		if err := addToSearchPath(f.program); err != nil {
+			return fmt.Errorf("the server is running, but terminals won't find the moneymap-server command: %w", err)
+		}
 	}
 	printInstalled(address, f.data)
 	return nil

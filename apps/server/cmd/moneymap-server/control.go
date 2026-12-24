@@ -19,6 +19,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
 
@@ -66,7 +67,7 @@ func controlCommand(args []string) error {
 	defer stop()
 	err = terminal{client, bufio.NewReader(os.Stdin)}.run(ctx, args)
 	if errors.Is(err, control.ErrNotRunning) {
-		return fmt.Errorf("no MoneyMap Server is running with the data folder %s; \"moneymap-server install\" starts one", dataDir)
+		return fmt.Errorf("no %s is running with the data folder %s; \"moneymap-server install\" starts one", edition.Current.Title, dataDir)
 	}
 	if text := problemTexts[control.ProblemOf(err)]; text != "" {
 		return errors.New(text)
@@ -150,9 +151,9 @@ func (t terminal) status(ctx context.Context) error {
 	}
 	switch {
 	case status.GetPaired() && (status.GetConnected() || status.GetWebOrigin() == ""):
-		fmt.Println("MoneyMap Server is running and paired.")
+		fmt.Println(edition.Current.Title, "is running and paired.")
 	case status.GetPaired():
-		fmt.Println("MoneyMap Server is paired, but can't reach MoneyMap's cloud right now, so people may not be able to connect.")
+		fmt.Println(edition.Current.Title, "is paired, but can't reach MoneyMap's cloud right now, so people may not be able to connect.")
 	case status.GetMovingIn():
 		fmt.Println("A household is moving to this computer. Leave this one and the old one on until that's done.")
 		return nil

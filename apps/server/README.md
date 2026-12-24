@@ -131,6 +131,8 @@ A server that was installed from a release keeps itself up to date. It looks for
 | Its state, logs | `C:\Program Files\MoneyMap\updater`                  | `updater` in the data folder, `journalctl --user` | `/var/lib/moneymap-server-updater`, `journalctl`   |
 | It installs     | The setup program, or the `.zip` if that wasn't used | The `.tar.gz`                                     | The `.deb`                                         |
 
+MoneyMap Server (Staging) does the same with [builds of its own](../../installers/README.md#the-staging-server), but within minutes.
+
 A server that you built yourself, that runs with other options, or that isn't installed never updates itself.
 
 ## Reach it from other networks
@@ -162,6 +164,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/release`    | Finding, checking and downloading releases                                      |
 | `internal/update`     | When to update, and preparing for it                                            |
 | `internal/updater`    | Installing an update, and going back if it doesn't work                         |
+| `internal/edition`    | What differs between this server and the staging one that can be beside it      |
 | `internal/keyfile`    | Private keys on disk                                                            |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 

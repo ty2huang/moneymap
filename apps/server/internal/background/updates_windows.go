@@ -17,15 +17,12 @@ import (
 	"golang.org/x/sys/windows/svc/mgr"
 	"gopkg.in/natefinch/lumberjack.v2"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/updater"
 )
 
-const (
-	updaterName = name + "Updater"
-	// installers/windows/setup.iss puts it beside the server.
-	desktopExe = "moneymap-server-desktop.exe"
-)
+var updaterName = edition.Current.Service + "Updater"
 
 // UpdatePackage is the file of a release that installs this server the way that it's installed now. ok is false for a
 // server that isn't installed.
@@ -38,8 +35,8 @@ func UpdatePackage() (name string, ok bool) {
 	if err != nil || !(strings.EqualFold(self, f.exe()) || strings.EqualFold(self, f.updaterCopy())) {
 		return "", false
 	}
-	if _, err := os.Stat(filepath.Join(f.program, desktopExe)); err == nil {
-		return "MoneyMap-Server-Setup.exe", true
+	if _, err := os.Stat(filepath.Join(f.program, edition.Current.DesktopFile)); err == nil {
+		return edition.Current.SetupFile, true
 	}
 	return "moneymap-server-windows-amd64.zip", true
 }
@@ -173,8 +170,8 @@ func putUpdater(f folders) error {
 	}
 	defer func() { _ = manager.Disconnect() }()
 	config := mgr.Config{
-		DisplayName: "MoneyMap Server Updater",
-		Description: "Installs new versions of MoneyMap Server, and finishes updates that were cut off.",
+		DisplayName: edition.Current.Title + " Updater",
+		Description: "Installs new versions of " + edition.Current.Title + ", and finishes updates that were cut off.",
 		// It ends right away when there's nothing to finish.
 		StartType: mgr.StartAutomatic,
 	}

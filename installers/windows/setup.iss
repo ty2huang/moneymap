@@ -1,21 +1,35 @@
 ; The setup program for Windows, with the server and its desktop app. Built with Inno Setup:
 ;   ISCC /DVersion=1.2.3 /DServer=<moneymap-server.exe> /DDesktop=<moneymap-server-desktop.exe> /O<folder> setup.iss
-#define Name "MoneyMap Server"
-#define DesktopExe "moneymap-server-desktop.exe"
+; A version like 1.2.3-staging.4 makes it the one for MoneyMap Server (Staging), which can be installed beside the real one.
+; Most of these are also in apps/server/internal/edition. Windows recognises an installed copy by its AppId, so that must
+; never change.
+#if Pos("-staging.", Version)
+  #define Name "MoneyMap Server (Staging)"
+  #define AppId "{{1C47E9D9-EAC1-4D1E-BA69-36EC191B046A}"
+  #define Folder "MoneyMap Staging"
+  #define DesktopExe "moneymap-server-staging-desktop.exe"
+  #define SetupName "MoneyMap-Server-Staging-Setup"
+#else
+  #define Name "MoneyMap Server"
+  #define AppId "{{6C0E3B52-1B0A-4B7C-9A5E-3D1C5B0F7A44}"
+  #define Folder "MoneyMap"
+  #define DesktopExe "moneymap-server-desktop.exe"
+  #define SetupName "MoneyMap-Server-Setup"
+#endif
 
 [Setup]
-; Windows recognises an installed copy by this, so it must never change.
-AppId={{6C0E3B52-1B0A-4B7C-9A5E-3D1C5B0F7A44}
+AppId={#AppId}
 AppName={#Name}
 AppVersion={#Version}
 AppPublisher=MoneyMap
 AppPublisherURL=https://github.com/ty2huang/moneymap
-VersionInfoVersion={#Version}
+; Windows only has numbers here.
+VersionInfoVersion={#StringChange(Version, "-staging.", ".")}
 SetupIconFile=..\..\apps\server\desktop\packaging\icon.ico
 UninstallDisplayIcon={app}\{#DesktopExe}
 UninstallDisplayName={#Name}
 ; moneymap-server install always uses this folder.
-DefaultDirName={autopf}\MoneyMap
+DefaultDirName={autopf}\{#Folder}
 DisableDirPage=yes
 DisableProgramGroupPage=yes
 PrivilegesRequired=admin
@@ -23,7 +37,7 @@ MinVersion=10.0
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
-OutputBaseFilename=MoneyMap-Server-Setup
+OutputBaseFilename={#SetupName}
 
 [Dirs]
 ; The server makes it first, and Setup only removes folders that it made itself, unless told to.

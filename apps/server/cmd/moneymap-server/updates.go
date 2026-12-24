@@ -9,6 +9,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/release"
@@ -20,7 +21,7 @@ import (
 // newUpdates returns nil unless this is the installed server, in its usual setup. Updating replaces it with a release,
 // which uses the usual cloud, address and data folder.
 func newUpdates(c config, served *home.Home, backups *backup.Backups, onChange func(update.Status)) (*update.Updates, error) {
-	if _, isInstalled := background.UpdatePackage(); !isInstalled || !release.IsVersion(httpapi.Version) || c.cloud != defaultCloud || c.addr != defaultAddr || c.noTunnel {
+	if _, isInstalled := background.UpdatePackage(); !isInstalled || !release.IsVersion(httpapi.Version) || c.cloud != defaultCloud || c.addr != edition.Current.Address || c.noTunnel {
 		return nil, nil
 	}
 	data, err := background.DataFolder()
@@ -42,7 +43,7 @@ func newUpdates(c config, served *home.Home, backups *backup.Backups, onChange f
 		Version: httpapi.Version, Package: updatePackage, Source: source, Dir: data, Inbox: background.UpdateInbox(data),
 		BackUp: backups.BackUpHere, IsInUse: served.IsInUse, IsMoving: served.IsMoving,
 		Start: background.StartUpdater, Resume: background.ResumeUpdater, LastUpdate: func() (updater.State, error) { return updater.ReadState(folder) },
-		OnChange: onChange,
+		OnChange: onChange, IsStaging: edition.Current.IsStaging,
 	}), nil
 }
 
