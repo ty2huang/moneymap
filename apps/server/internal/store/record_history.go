@@ -53,10 +53,11 @@ func (s *Store) RecordHistory(ctx context.Context, m member.Member, recordID str
 	return answer, nil
 }
 
-// changesOf lists the newest first, with those of the records that belong to this one.
+// changesOf lists the newest first, with those of the records that belong to this one. If there are more than
+// maxHistoryEntries, it has at least one more than that.
 func changesOf(ctx context.Context, q *db.Queries, recordID string) ([]db.ListChangesOfRecordsRow, error) {
 	changes, err := q.ListChangesOfRecords(ctx, db.ListChangesOfRecordsParams{
-		RecordTypes: typesWithHistory, RecordIds: []string{recordID},
+		RecordTypes: typesWithHistory, RecordIds: []string{recordID}, Limit: maxHistoryEntries + 1,
 	})
 	if err != nil || len(changes) == 0 {
 		return nil, err
@@ -75,7 +76,7 @@ func changesOf(ctx context.Context, q *db.Queries, recordID string) ([]db.ListCh
 		return changes, err
 	}
 	others, err := q.ListChangesOfRecords(ctx, db.ListChangesOfRecordsParams{
-		RecordTypes: []string{recordType}, RecordIds: ids,
+		RecordTypes: []string{recordType}, RecordIds: ids, Limit: maxHistoryEntries + 1,
 	})
 	if err != nil {
 		return nil, err

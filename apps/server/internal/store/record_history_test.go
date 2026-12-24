@@ -123,3 +123,34 @@ func TestLongHistoryIsCut(t *testing.T) {
 		t.Errorf("the oldest is %q", got)
 	}
 }
+
+func TestLongHistoryIsCutAcrossRecordsThatBelongTogether(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	house := newID()
+	f.save(assetChange(create, house, &homev1.Asset{Name: "House", Type: homev1.AssetType_ASSET_TYPE_REAL_ESTATE}))
+	values := []string{newID(), newID()}
+	for i, value := range values {
+		f.save(valueChange(create, value, &homev1.AssetValue{
+			AssetId: house, ValuedOn: fmt.Sprintf("2026-12-0%d", i+1), Method: homev1.ValuationMethod_VALUATION_METHOD_ESTIMATE,
+		}))
+	}
+	for n := range maxHistoryEntries {
+		if n%2 == 0 {
+			f.save(assetChange(update, house, &homev1.Asset{Name: fmt.Sprint(n)}, "name"))
+		} else {
+			f.save(valueChange(update, values[n/2%2], &homev1.AssetValue{ValueCents: int64(n)}, "value_cents"))
+		}
+	}
+	answer := f.historyOf(owner, house)
+	entries := answer.GetEntries()
+	if len(entries) != maxHistoryEntries || !answer.GetHasOlder() {
+		t.Fatalf("got %d entries, older: %v", len(entries), answer.GetHasOlder())
+	}
+	for i, entry := range entries {
+		n := maxHistoryEntries - 1 - i
+		after := entry.GetAfter()
+		if n%2 == 0 && after.GetAsset().GetName() != fmt.Sprint(n) || n%2 == 1 && after.GetAssetValue().GetValueCents() != int64(n) {
+			t.Fatalf("entry %d is %v, want change %d", i, after, n)
+		}
+	}
+}

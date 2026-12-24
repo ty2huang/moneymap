@@ -1296,11 +1296,13 @@ JOIN change_sets ON change_sets.seq = changes.seq
 JOIN commits ON commits.commit_id = change_sets.commit_id
 WHERE changes.record_type IN (/*SLICE:record_types*/?) AND changes.record_id IN (/*SLICE:record_ids*/?)
 ORDER BY changes.seq DESC, changes.position DESC
+LIMIT ?
 `
 
 type ListChangesOfRecordsParams struct {
 	RecordTypes []string `json:"record_types"`
 	RecordIds   []string `json:"record_ids"`
+	Limit       int64    `json:"limit"`
 }
 
 type ListChangesOfRecordsRow struct {
@@ -1328,6 +1330,7 @@ func (q *Queries) ListChangesOfRecords(ctx context.Context, arg ListChangesOfRec
 	} else {
 		query = strings.Replace(query, "/*SLICE:record_ids*/?", "NULL", 1)
 	}
+	queryParams = append(queryParams, arg.Limit)
 	rows, err := q.db.QueryContext(ctx, query, queryParams...)
 	if err != nil {
 		return nil, err

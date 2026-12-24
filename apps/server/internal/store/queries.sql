@@ -323,7 +323,8 @@ FROM changes
 JOIN change_sets ON change_sets.seq = changes.seq
 JOIN commits ON commits.commit_id = change_sets.commit_id
 WHERE changes.record_type IN (sqlc.slice(record_types)) AND changes.record_id IN (sqlc.slice(record_ids))
-ORDER BY changes.seq DESC, changes.position DESC;
+ORDER BY changes.seq DESC, changes.position DESC
+LIMIT ?;
 
 -- name: ListValuesEverOfAsset :many
 SELECT DISTINCT record_id FROM changes
