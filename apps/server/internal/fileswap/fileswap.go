@@ -21,7 +21,7 @@ func Rename(ctx context.Context, from, to string) error {
 }
 
 // RenameDurably is like Rename, but the new name also survives a power cut right after, as far as the drive allows. Use it
-// before deleting the only other copy.
+// before deleting the only other copy. After an error the file can have either name.
 func RenameDurably(ctx context.Context, from, to string) error {
 	return renameDurably(ctx, from, to)
 }

@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"errors"
@@ -18,7 +19,9 @@ import (
 const (
 	extension        = ".db.gz.age"
 	partialExtension = ".partial"
-	timeInName       = "20060102T150405Z"
+	timeInName       = "20060102T150405.000000Z"
+	// Servers up to 0.3.0 wrote no fractions. Parse takes those with this layout too.
+	timeWithSeconds = "20060102T150405Z"
 
 	keep = 10
 
@@ -39,8 +42,8 @@ type Backup struct {
 	Size   int64
 }
 
-// fileName has the household's id, because several households can back up to the same folder. It's different each time,
-// even within the same second, so that no backup can replace another.
+// fileName has the household's id, because several households can back up to the same folder. It's different each time, so
+// that no backup can replace another.
 func fileName(householdID string, at time.Time) string {
 	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + rand.Text() + extension
 }
@@ -51,7 +54,7 @@ func madeAt(name, householdID string) (time.Time, bool) {
 	rest, ours := strings.CutPrefix(name, prefix(householdID))
 	rest, whole := strings.CutSuffix(rest, extension)
 	timestamp, _, unique := strings.Cut(rest, "-")
-	at, err := time.Parse(timeInName, timestamp)
+	at, err := time.Parse(timeWithSeconds, timestamp)
 	return at, ours && whole && unique && err == nil
 }
 
@@ -89,7 +92,7 @@ func newestFirst(backups []Backup, now time.Time) {
 			}
 			return -1
 		}
-		return b.MadeAt.Compare(a.MadeAt)
+		return cmp.Or(b.MadeAt.Compare(a.MadeAt), strings.Compare(b.Path, a.Path))
 	})
 }
 

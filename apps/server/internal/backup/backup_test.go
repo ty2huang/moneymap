@@ -31,6 +31,17 @@ type oneStore struct {
 	*store.Store
 	path      string
 	household *store.Household
+	// onDescribe runs after the next Describe.
+	onDescribe func()
+}
+
+func (r *oneStore) Describe(ctx context.Context) (store.Description, error) {
+	records, err := r.Store.Describe(ctx)
+	if do := r.onDescribe; do != nil {
+		r.onDescribe = nil
+		do()
+	}
+	return records, err
 }
 
 func (r *oneStore) Household() (store.Household, bool) {
@@ -226,7 +237,7 @@ func TestRestoringFirstBacksUpWhatItReplaces(t *testing.T) {
 	}
 }
 
-func TestBackupsInTheSameSecondDontReplaceEachOther(t *testing.T) {
+func TestBackupsAtTheSameTimeDontReplaceEachOther(t *testing.T) {
 	f := setUp(t)
 	f.edit()
 	before := f.backUpAndList()[0]
@@ -675,6 +686,7 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	}
 	for _, want := range []int{1, 2} {
 		for range 2 {
+			f.clock = f.clock.Add(time.Hour)
 			if err := f.BackUpHere(t.Context()); err != nil {
 				t.Fatal(err)
 			}

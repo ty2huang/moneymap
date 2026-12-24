@@ -1,6 +1,7 @@
 package backup
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"testing"
@@ -253,13 +254,58 @@ func TestACopyFromBeforeAnUpdateCountsAfterGoingBack(t *testing.T) {
 	}
 }
 
+func TestAnEditDuringTheCheckIsBackedUp(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.clock = f.clock.Add(time.Hour)
+	f.records.onDescribe = f.edit
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	made := f.list()
+	if len(made) != 2 || f.inspect(made[0].Path, "").Accounts != f.inspect(made[1].Path, "").Accounts+1 {
+		t.Errorf("the edit isn't in %v", made)
+	}
+}
+
+func TestTheNewestIsStillKnownIfThereIsNoTimeToReadIt(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.backUpAndList()
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	want := f.settings.Latest
+	if got, _ := f.latestIn(ctx, f.standardFolder(), []known{{nil, true}, {want, true}}); got != want {
+		t.Errorf("got %+v", got)
+	}
+	if got, of := f.latestIn(ctx, f.standardFolder(), []known{{want, false}}); got != nil || of != household.ID {
+		t.Errorf("got %+v of %q, which may be another file", got, of)
+	}
+}
+
+func TestBackupsWithoutFractionsInTheirNames(t *testing.T) {
+	want := time.Date(2026, 6, 10, 16, 0, 0, 0, time.UTC)
+	at, ok := madeAt("moneymap-"+household.ID+"-20260610T160000Z-UN3U5HKUJ5GHJVLZUTBVVVHTFT.db.gz.age", household.ID)
+	if !ok || !at.Equal(want) {
+		t.Errorf("got %v, %v", at, ok)
+	}
+	want = want.Add(1500 * time.Microsecond)
+	if at, ok := madeAt(fileName(household.ID, want), household.ID); !ok || !at.Equal(want) {
+		t.Errorf("got %v, %v", at, ok)
+	}
+}
+
 func TestQuickBackupsStopOnceNothingChanges(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
 	for range 5 {
 		for _, want := range []bool{true, false} {
+			f.clock = f.clock.Add(time.Millisecond)
 			if isNew, err := f.BackUp(t.Context()); err != nil || isNew != want {
-				t.Errorf("got %v, %v in the same second, not %v", isNew, err, want)
+				t.Errorf("got %v, %v right after the last one, not %v", isNew, err, want)
 			}
 		}
 		f.edit()
