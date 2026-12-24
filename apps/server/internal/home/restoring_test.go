@@ -1,0 +1,71 @@
+package home
+
+import (
+	"crypto/ed25519"
+	"net/http/httptest"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+func TestAnOwnerRestoresABackupFromAnApp(t *testing.T) {
+	public, private, _ := ed25519.GenerateKey(nil)
+	h, backups := openWithBackups(t, t.TempDir())
+	server := httptest.NewServer(h)
+	defer server.Close()
+	assign(t, h, assignment(public, oneHousehold))
+	go func() { _ = backups.Run(t.Context()) }()
+
+	conn, _ := signInTo(t, h, server.URL, private, oneHousehold)
+	status := func() *homev1.BackupTask {
+		t.Helper()
+		return ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_GetServerStatus{}}).GetServerStatus().GetBackupTask()
+	}
+	finish := func(id string) {
+		t.Helper()
+		for deadline := time.Now().Add(10 * time.Second); status().GetState() == homev1.BackupTask_STATE_RUNNING; time.Sleep(5 * time.Millisecond) {
+			if time.Now().After(deadline) {
+				t.Fatal("still running")
+			}
+		}
+		if task := status(); task.GetId() != id || task.GetState() != homev1.BackupTask_STATE_DONE {
+			t.Fatalf("got %v", task)
+		}
+	}
+
+	addAccount(t, conn, "Backed up")
+	backup := uuid.NewString()
+	ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_StartBackup{StartBackup: &homev1.StartBackupRequest{TaskId: backup}}})
+	finish(backup)
+	addAccount(t, conn, "Added later")
+	made := ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_ListBackups{}}).GetBackups().GetBackups()
+	if len(made) == 0 {
+		t.Fatal("no backups")
+	}
+
+	other, _ := signInTo(t, h, server.URL, private, oneHousehold)
+	restore := uuid.NewString()
+	answer := ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_StartRestore{StartRestore: &homev1.StartRestoreRequest{
+		TaskId: restore, BackupId: made[len(made)-1].GetId(),
+	}}})
+	if answer.GetServerStatus().GetBackupTask().GetId() != restore {
+		t.Fatalf("got %v", answer)
+	}
+	if _, err := other.Read(t.Context()); err == nil {
+		t.Error("another app is still connected")
+	}
+	for deadline := time.Now().Add(10 * time.Second); backups.LatestTask(oneHousehold) == nil || !backups.LatestTask(oneHousehold).IsDone; time.Sleep(5 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("still restoring")
+		}
+	}
+	conn, _ = signInTo(t, h, server.URL, private, oneHousehold)
+	finish(restore)
+	if names := accountNames(t, conn); !slices.Equal(names, []string{"Backed up"}) {
+		t.Errorf("got accounts %v", names)
+	}
+}

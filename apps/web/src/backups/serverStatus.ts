@@ -13,18 +13,17 @@ async function askStatus(client: HouseholdClient, message: pb.ClientMessage["mes
   return answer.value;
 }
 
-const keyOf = (clientId: string) => ["serverStatus", clientId];
+export const fetchStatus = (client: HouseholdClient) =>
+  askStatus(client, { case: "getServerStatus", value: create(pb.GetServerStatusRequestSchema) });
+
+export const statusKey = (clientId: string) => ["serverStatus", clientId];
 
 export function useServerStatus() {
   const { client } = useHousehold();
   const isLive = useHouseholdState((s) => s.status === "live");
   return useQuery({
-    queryKey: keyOf(client.id),
-    queryFn: () =>
-      askStatus(client, {
-        case: "getServerStatus",
-        value: create(pb.GetServerStatusRequestSchema),
-      }),
+    queryKey: statusKey(client.id),
+    queryFn: () => fetchStatus(client),
     enabled: isLive,
     placeholderData: keepPreviousData,
     refetchInterval: POLL_MS,
@@ -36,7 +35,7 @@ export function useServerStatus() {
 export function useScheduleChange() {
   const { client } = useHousehold();
   const queries = useQueryClient();
-  const queryKey = keyOf(client.id);
+  const queryKey = statusKey(client.id);
   return useMutation({
     mutationFn: (schedule: Schedule) =>
       askStatus(client, {

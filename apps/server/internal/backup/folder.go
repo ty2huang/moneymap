@@ -19,6 +19,8 @@ const (
 	extension        = ".db.gz.age"
 	partialExtension = ".partial"
 	timeInName       = "20060102T150405Z"
+	// beforeRestore marks a backup of the records that a restore replaced.
+	beforeRestore = "before-restore-"
 
 	keepNewest = 30
 	keepMonths = 12
@@ -38,22 +40,29 @@ type Backup struct {
 	Path   string
 	MadeAt time.Time
 	Size   int64
+	// IsBeforeRestore is whether it has the records that a restore replaced.
+	IsBeforeRestore bool
 }
 
 // fileName has the household's id, because several households can back up to the same folder. It's different each time,
-// even within the same second, so that no backup can replace another.
-func fileName(householdID string, at time.Time) string {
-	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + rand.Text() + extension
+// even within the same second, so that no backup can replace another. mark is beforeRestore or empty.
+func fileName(householdID string, at time.Time, mark string) string {
+	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + mark + rand.Text() + extension
 }
 
 func prefix(householdID string) string { return "moneymap-" + householdID + "-" }
 
-func madeAt(name, householdID string) (time.Time, bool) {
+func madeAt(name, householdID string) (at time.Time, ok bool) {
+	at, _, ok = parseName(name, householdID)
+	return at, ok
+}
+
+func parseName(name, householdID string) (at time.Time, isBeforeRestore, ok bool) {
 	rest, ours := strings.CutPrefix(name, prefix(householdID))
 	rest, whole := strings.CutSuffix(rest, extension)
-	timestamp, _, unique := strings.Cut(rest, "-")
+	timestamp, ending, unique := strings.Cut(rest, "-")
 	at, err := time.Parse(timeInName, timestamp)
-	return at, ours && whole && unique && err == nil
+	return at, strings.HasPrefix(ending, beforeRestore), ours && whole && unique && err == nil
 }
 
 // list returns the household's backups, newest first.
@@ -64,7 +73,7 @@ func list(folder, householdID string) ([]Backup, error) {
 	}
 	var backups []Backup
 	for _, entry := range entries {
-		at, ok := madeAt(entry.Name(), householdID)
+		at, isBeforeRestore, ok := parseName(entry.Name(), householdID)
 		if !ok {
 			continue
 		}
@@ -75,7 +84,9 @@ func list(folder, householdID string) ([]Backup, error) {
 		if err != nil {
 			return nil, err
 		}
-		backups = append(backups, Backup{Path: filepath.Join(folder, entry.Name()), MadeAt: at, Size: info.Size()})
+		backups = append(backups, Backup{
+			Path: filepath.Join(folder, entry.Name()), MadeAt: at, Size: info.Size(), IsBeforeRestore: isBeforeRestore,
+		})
 	}
 	newestFirst(backups)
 	return backups, nil

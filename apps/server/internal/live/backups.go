@@ -3,8 +3,10 @@ package live
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"time"
 
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
@@ -12,7 +14,13 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-var errOwnersOnly = errors.New("only owners can do this")
+// Apps give up on the whole connection when an answer takes 15 seconds.
+const listTimeout = 8 * time.Second
+
+var (
+	errOwnersOnly = errors.New("only owners can do this")
+	errBadTaskID  = errors.New("the task's id isn't a UUID")
+)
 
 func (h *Hub) setBackupSchedule(ctx context.Context, m member.Member, schedule *homev1.BackupSchedule) error {
 	if m.Role != homev1.Role_ROLE_OWNER {
@@ -43,7 +51,72 @@ func (s *session) sendServerStatus(ctx context.Context, m member.Member, request
 	}
 	if m.Role == homev1.Role_ROLE_OWNER {
 		status.BackupFolder = backups.Folder
+		status.CanManageBackups = true
+		status.BackupTask = describeTask(s.hub.backups.LatestTask(m.HouseholdID))
 	}
 	s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_ServerStatus{ServerStatus: status}})
+	return nil
+}
+
+var taskProblems = map[backup.Problem]homev1.BackupTask_Problem{
+	backup.FolderMissing:    homev1.BackupTask_PROBLEM_FOLDER_MISSING,
+	backup.FolderNotAllowed: homev1.BackupTask_PROBLEM_FOLDER_NOT_ALLOWED,
+	backup.FolderUnknown:    homev1.BackupTask_PROBLEM_FOLDER_UNRECOGNISED,
+	backup.DiskFull:         homev1.BackupTask_PROBLEM_DISK_FULL,
+	backup.BackupMissing:    homev1.BackupTask_PROBLEM_BACKUP_MISSING,
+	backup.BackupNotAllowed: homev1.BackupTask_PROBLEM_BACKUP_NOT_ALLOWED,
+	backup.Damaged:          homev1.BackupTask_PROBLEM_BACKUP_DAMAGED,
+	backup.WrongKey:         homev1.BackupTask_PROBLEM_WRONG_KEY,
+	backup.NewerVersion:     homev1.BackupTask_PROBLEM_NEWER_VERSION,
+	backup.MovingOut:        homev1.BackupTask_PROBLEM_MOVING_OUT,
+}
+
+func describeTask(task *backup.Task) *homev1.BackupTask {
+	switch {
+	case task == nil:
+		return nil
+	case !task.IsDone:
+		return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_RUNNING}
+	case task.Err != nil:
+		return &homev1.BackupTask{
+			Id: task.ID, State: homev1.BackupTask_STATE_FAILED, Problem: taskProblems[backup.ProblemOf(task.Err)],
+		}
+	}
+	return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_DONE}
+}
+
+// startTask starts a restore, or a backup if backupID is empty.
+func (h *Hub) startTask(m member.Member, taskID, backupID string) error {
+	if m.Role != homev1.Role_ROLE_OWNER {
+		return errOwnersOnly
+	}
+	if uuid.Validate(taskID) != nil {
+		return errBadTaskID
+	}
+	slog.Info("a member asked for a backup or a restore", "member", m.UserID, "restoring", backupID)
+	return h.backups.Start(backup.Task{ID: taskID, HouseholdID: m.HouseholdID, Restore: backupID})
+}
+
+func (s *session) listBackups(ctx context.Context, m member.Member, requestID uint32) error {
+	if m.Role != homev1.Role_ROLE_OWNER {
+		return errOwnersOnly
+	}
+	s.answers.Go(func() {
+		ctx, stop := context.WithTimeout(ctx, listTimeout)
+		defer stop()
+		backups, isWhole, err := s.hub.backups.ListFor(ctx, m.HouseholdID)
+		if err != nil {
+			slog.Error("listing backups for an app", "error", err)
+			s.sendError(requestID, homev1.Error_CODE_INTERNAL, "")
+			return
+		}
+		response := &homev1.ListBackupsResponse{FolderMissing: !isWhole}
+		for _, one := range backups {
+			response.Backups = append(response.Backups, &homev1.Backup{
+				Id: one.ID(), MadeAt: timestamppb.New(one.MadeAt), BeforeRestore: one.IsBeforeRestore,
+			})
+		}
+		s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Backups{Backups: response}})
+	})
 	return nil
 }

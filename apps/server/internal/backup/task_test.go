@@ -1,0 +1,161 @@
+package backup
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/google/uuid"
+)
+
+func (f *fixture) run() {
+	f.t.Helper()
+	ctx, stop := context.WithCancel(f.t.Context())
+	ended := make(chan error, 1)
+	go func() { ended <- f.Run(ctx) }()
+	f.t.Cleanup(func() {
+		stop()
+		if err := <-ended; err != nil {
+			f.t.Error(err)
+		}
+	})
+}
+
+func (f *fixture) start(restore string) Task {
+	f.t.Helper()
+	task := Task{ID: uuid.NewString(), HouseholdID: household.ID, Restore: restore}
+	if err := f.Start(task); err != nil {
+		f.t.Fatal(err)
+	}
+	return task
+}
+
+func (f *fixture) result() error {
+	f.t.Helper()
+	for deadline := time.Now().Add(10 * time.Second); time.Now().Before(deadline); time.Sleep(5 * time.Millisecond) {
+		if task := f.LatestTask(household.ID); task.IsDone {
+			return task.Err
+		}
+	}
+	f.t.Fatal("it's still running")
+	return nil
+}
+
+func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
+	f := setUp(t)
+	f.run()
+	f.start("")
+	if err := f.result(); err != nil {
+		t.Fatal(err)
+	}
+	empty := f.list()[0]
+	f.addSample()
+	f.clock = f.clock.Add(time.Hour)
+
+	f.start(empty.ID())
+	if err := f.result(); err != nil {
+		t.Fatal(err)
+	}
+	if records, err := f.records.Describe(t.Context()); err != nil || !records.IsUntouched {
+		t.Errorf("got %v and %v, want the empty records", records, err)
+	}
+	replaced := f.list()[0]
+	if !replaced.IsBeforeRestore || empty.IsBeforeRestore {
+		t.Errorf("the backup of what was replaced can't be told apart: %v", f.list())
+	}
+	f.start(replaced.ID())
+	if err := f.result(); err != nil {
+		t.Fatal(err)
+	}
+	if records, err := f.records.Describe(t.Context()); err != nil || records.IsUntouched {
+		t.Errorf("got %v and %v, want the records from before the restore", records, err)
+	}
+}
+
+func TestATaskOnlyRestoresBackupsInTheBackupFolders(t *testing.T) {
+	f := setUp(t)
+	made := f.backUpAndList()[0]
+	outside := filepath.Join(t.TempDir(), "elsewhere"+extension)
+	data, err := os.ReadFile(made.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(outside, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.run()
+	for _, id := range []string{outside, made.Path, "../backups/" + made.ID(), ".", "missing"} {
+		f.start(id)
+		wantProblem(t, f.result(), BackupMissing)
+	}
+}
+
+func TestOneTaskRunsAtATime(t *testing.T) {
+	f := setUp(t)
+	first := f.start("")
+	if err := f.Start(first); err != nil {
+		t.Errorf("starting the same one again: %v", err)
+	}
+	another := Task{ID: uuid.NewString(), HouseholdID: household.ID}
+	if err := f.Start(another); !errors.Is(err, ErrBusy) {
+		t.Errorf("got %v for a second one", err)
+	}
+	f.run()
+	if err := f.result(); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.Start(first); err != nil {
+		t.Fatal(err)
+	}
+	if made := f.list(); len(made) != 1 {
+		t.Errorf("made %d backups, want 1", len(made))
+	}
+	if err := f.Start(another); err != nil {
+		t.Error(err)
+	}
+}
+
+func TestATaskIsOnlyForItsHousehold(t *testing.T) {
+	f := setUp(t)
+	f.run()
+	const other = "7c1d2c1c-3f0b-4d55-8a0a-2f1b8f1e9a22"
+	if err := f.Start(Task{ID: uuid.NewString(), HouseholdID: other}); err != nil {
+		t.Fatal(err)
+	}
+	if task := f.LatestTask(household.ID); task != nil {
+		t.Errorf("another household can see %v", task)
+	}
+	for f.LatestTask(other) != nil && !f.LatestTask(other).IsDone {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if made := f.list(); len(made) != 0 {
+		t.Errorf("backed up %v", made)
+	}
+}
+
+func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
+	f := setUp(t)
+	folder := filepath.Join(t.TempDir(), "usb")
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetFolder(t.Context(), folder); err != nil {
+		t.Fatal(err)
+	}
+	f.backUpAndList()
+	if _, isWhole, err := f.ListFor(t.Context(), household.ID); err != nil || !isWhole {
+		t.Errorf("got whole = %v, %v", isWhole, err)
+	}
+	if err := os.RemoveAll(folder); err != nil {
+		t.Fatal(err)
+	}
+	if made, isWhole, err := f.ListFor(t.Context(), household.ID); err != nil || isWhole || len(made) != 0 {
+		t.Errorf("without the folder, got %v, whole = %v, %v", made, isWhole, err)
+	}
+}

@@ -43,7 +43,7 @@ func (s *session) searchSecurities(ctx context.Context, m member.Member, request
 	s.stopSearch()
 	ctx, s.stopSearch = context.WithTimeout(ctx, searchTimeout)
 	stop := s.stopSearch
-	s.searches.Go(func() {
+	s.answers.Go(func() {
 		defer stop()
 		found, err := s.hub.market.Search(ctx, query)
 		if err != nil {

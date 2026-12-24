@@ -207,7 +207,7 @@ func TestRestoringThinsOutWhatEarlierRestoresKept(t *testing.T) {
 	}
 	made := f.backUpAndList()[0]
 	for i := range keepNewest + 5 {
-		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(-time.Duration(i)*time.Minute)))
+		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(-time.Duration(i)*time.Minute), ""))
 		if err := os.WriteFile(name, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -434,9 +434,9 @@ func TestOldBackupsAreThinnedOut(t *testing.T) {
 func TestOnlyTheHouseholdsOwnOldBackupsAreDeleted(t *testing.T) {
 	f := setUp(t)
 	folder := f.standardFolder()
-	mine := func(at time.Time) string { return fileName(household.ID, at) }
+	mine := func(at time.Time) string { return fileName(household.ID, at, "") }
 	old := f.clock.AddDate(-5, 0, 0)
-	keep := []string{fileName("another", old), "holiday.jpg", mine(old) + ".txt"}
+	keep := []string{fileName("another", old, ""), "holiday.jpg", mine(old) + ".txt"}
 	gone := []string{mine(old) + partialExtension, mine(old)}
 	for _, name := range append(append([]string{}, keep...), gone...) {
 		if err := os.WriteFile(filepath.Join(folder, name), nil, 0o600); err != nil {

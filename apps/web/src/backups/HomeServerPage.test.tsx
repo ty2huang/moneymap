@@ -1,6 +1,10 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import {
+  BackupTask_Problem,
+  BackupTask_State,
   type ClientMessage,
+  Error_Code,
+  ListBackupsResponseSchema,
   ServerStatusSchema,
   SetBackupScheduleRequestSchema,
 } from "@moneymap/contract/home";
@@ -17,20 +21,7 @@ import { HomeServerPage } from "./HomeServerPage";
 
 afterEach(cleanup);
 
-function renderPage(role: Role, status: MessageInitShape<typeof ServerStatusSchema>) {
-  const now = create(ServerStatusSchema, {
-    version: "1.2.3",
-    timeZone: "America/Toronto",
-    backupSchedule: { hour: 3 },
-    ...status,
-  } as MessageInitShape<typeof ServerStatusSchema>);
-  const ask = vi.fn(async (message: ClientMessage["message"]) => ({
-    case: "serverStatus",
-    value:
-      message.case === "setBackupSchedule"
-        ? { ...now, backupSchedule: message.value.schedule }
-        : now,
-  }));
+function renderClient(role: Role, ask: (message: ClientMessage["message"]) => Promise<unknown>) {
   const client = {
     id: role,
     store: createStore(() => ({ status: "live", role })),
@@ -46,6 +37,23 @@ function renderPage(role: Role, status: MessageInitShape<typeof ServerStatusSche
       </HouseholdContext>
     </QueryClientProvider>,
   );
+}
+
+function renderPage(role: Role, status: MessageInitShape<typeof ServerStatusSchema>) {
+  const now = create(ServerStatusSchema, {
+    version: "1.2.3",
+    timeZone: "America/Toronto",
+    backupSchedule: { hour: 3 },
+    ...status,
+  } as MessageInitShape<typeof ServerStatusSchema>);
+  const ask = vi.fn(async (message: ClientMessage["message"]) => ({
+    case: "serverStatus",
+    value:
+      message.case === "setBackupSchedule"
+        ? { ...now, backupSchedule: message.value.schedule }
+        : now,
+  }));
+  renderClient(role, ask);
   return ask;
 }
 
@@ -80,4 +88,108 @@ test("others can only see it", async () => {
 test("the sidebar warns owners when backups fail", async () => {
   renderPage("owner", { backupFailing: true });
   expect(await screen.findByRole("img", { name: "Backups aren’t working" })).toBeDefined();
+});
+
+type Result = MessageInitShape<typeof ServerStatusSchema>["backupTask"];
+
+// A server that takes one more question to finish a backup or restore. With isCutOff, the app loses the connection
+// after it asks for one, as it does when restoring.
+function serve(result: Result, { isCutOff = false, startError = 0 } = {}) {
+  const started: ClientMessage["message"][] = [];
+  let left = 0;
+  let isDown = false;
+  renderClient("owner", async (message) => {
+    if (message.case === "startBackup" || message.case === "startRestore") {
+      if (startError) return { case: "error", value: { code: startError } };
+      started.push(message);
+      left = 2;
+      isDown = isCutOff;
+    } else if (isDown) {
+      isDown = false;
+      throw new Error("The connection was lost");
+    }
+    if (message.case === "listBackups") {
+      const at = (day: number) => ({ seconds: BigInt(Date.UTC(2026, 11, day, 8) / 1000) });
+      const backups = [
+        { id: "new", madeAt: at(24) },
+        { id: "replaced", madeAt: at(23), beforeRestore: true },
+        { id: "old", madeAt: at(22) },
+      ];
+      return { case: "backups", value: create(ListBackupsResponseSchema, { backups }) };
+    }
+    const id = started.at(-1)?.value;
+    const backupTask = id &&
+      "taskId" in id && {
+        id: id.taskId,
+        ...(--left > 0 ? { state: BackupTask_State.RUNNING } : result),
+      };
+    return {
+      case: "serverStatus",
+      value: create(ServerStatusSchema, {
+        timeZone: "America/Toronto",
+        backupSchedule: { hour: 3 },
+        canManageBackups: true,
+        ...(backupTask && { backupTask }),
+      }),
+    };
+  });
+  return started;
+}
+
+const press = async (name: string) => fireEvent.click(await screen.findByRole("button", { name }));
+const SOON = { timeout: 5000 };
+
+test("an owner backs up now and is told that it worked", async () => {
+  serve({ state: BackupTask_State.DONE });
+  await press("Back up now");
+  expect(await screen.findByRole("button", { name: "Backing up…" })).toBeDefined();
+  expect(await screen.findByRole("dialog", { name: "Backup complete" }, SOON)).toBeDefined();
+});
+
+test("an owner is told why a backup didn’t work", async () => {
+  serve({ state: BackupTask_State.FAILED, problem: BackupTask_Problem.DISK_FULL });
+  await press("Back up now");
+  const dialog = await screen.findByRole("dialog", { name: "The backup didn’t work" }, SOON);
+  expect(dialog.textContent).toContain("isn’t enough space");
+});
+
+test("says when another backup is running", async () => {
+  serve({}, { startError: Error_Code.BUSY });
+  await press("Back up now");
+  const dialog = await screen.findByRole("dialog", { name: "The backup didn’t work" });
+  expect(dialog.textContent).toContain("is running");
+});
+
+test("doesn’t claim that a backup worked if the server forgot about it", async () => {
+  serve({ id: "another", state: BackupTask_State.DONE });
+  await press("Back up now");
+  const dialog = await screen.findByRole("dialog", { name: "The backup didn’t work" }, SOON);
+  expect(dialog.textContent).toContain("isn’t clear");
+});
+
+test("an owner restores the latest backup, which cuts the connection", async () => {
+  const started = serve({ state: BackupTask_State.DONE }, { isCutOff: true });
+  await press("Restore a backup");
+  expect(await screen.findAllByRole("radio")).toHaveLength(1);
+  await press("Replace and restore");
+  const dialog = await screen.findByRole("dialog", { name: "Backup restored" }, SOON);
+  expect(dialog.textContent).toContain("3:00am on Dec 24, 2026");
+  expect(started).toMatchObject([{ case: "startRestore", value: { backupId: "new" } }]);
+});
+
+test("an owner restores an older backup", async () => {
+  const started = serve({ state: BackupTask_State.FAILED, problem: BackupTask_Problem.WRONG_KEY });
+  await press("Restore a backup");
+  await press("Choose an older one");
+  expect(screen.getByRole("radio", { name: /Dec 23.*Before a restore/ })).toBeDefined();
+  fireEvent.click(screen.getByRole("radio", { name: /Dec 22/ }));
+  await press("Replace and restore");
+  expect((await screen.findByRole("alert", undefined, SOON)).textContent).toContain("recovery key");
+  expect(started).toMatchObject([{ value: { backupId: "old" } }]);
+});
+
+test("isn’t offered by a server that can’t do it, or to others", async () => {
+  renderPage("owner", {});
+  expect(await screen.findByText("Every day at 3:00am")).toBeDefined();
+  expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();
 });

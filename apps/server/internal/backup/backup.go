@@ -46,11 +46,13 @@ type Backups struct {
 	// Held while a backup or restore runs, and before mu if both are.
 	running chan struct{}
 	wake    chan struct{}
+	started chan Task
 
 	mu       sync.Mutex
 	settings settings
 	keys     *keys
 	problem  error // why the latest backup failed
+	task     *Task // the latest one, or nil
 }
 
 type settings struct {
@@ -75,7 +77,7 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	}
 	b := &Backups{
 		dir: dir, now: time.Now, running: make(chan struct{}, 1), wake: make(chan struct{}, 1),
-		settings: settings{Schedule: defaultSchedule},
+		started: make(chan Task, 1), settings: settings{Schedule: defaultSchedule},
 	}
 	// A power cut can leave some behind.
 	if err := fileswap.RemoveAll(ctx, b.workFolder()); err != nil {
@@ -247,7 +249,7 @@ func (b *Backups) checkSoon() {
 	}
 }
 
-// Run makes the scheduled backups until ctx is done. If the computer was off at the time, it makes one once it's back on.
+// Run makes the scheduled backups, and does what apps start, until ctx is done. If the computer was off at the time, it makes one once it's back on.
 func (b *Backups) Run(ctx context.Context) error {
 	// Looking at the clock every minute, instead of waiting until the time, also works when the computer sleeps.
 	ticker := time.NewTicker(checkEvery)
@@ -268,6 +270,8 @@ func (b *Backups) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
+		case task := <-b.started:
+			b.do(ctx, task)
 		case <-b.wake:
 			retryAt, retry = time.Time{}, firstRetry
 		}
@@ -360,7 +364,7 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 	} else if err := recogniseFolder(chosen); err != nil {
 		return err
 	}
-	household, at, err := b.write(ctx, folder)
+	household, at, err := b.write(ctx, folder, "")
 	if err != nil {
 		return err
 	}
@@ -383,7 +387,7 @@ func tidy(ctx context.Context, folder, householdID string) {
 	}
 }
 
-func (b *Backups) write(ctx context.Context, folder string) (householdID string, at time.Time, err error) {
+func (b *Backups) write(ctx context.Context, folder, mark string) (householdID string, at time.Time, err error) {
 	household, paired := b.records.Household()
 	if !paired {
 		return "", time.Time{}, errNotPaired
@@ -401,7 +405,7 @@ func (b *Backups) write(ctx context.Context, folder string) (householdID string,
 	if err := b.records.Snapshot(ctx, work); err != nil {
 		return "", time.Time{}, folderError(fmt.Errorf("copying the records: %w", err))
 	}
-	return household.ID, at, folderError(seal(ctx, work, filepath.Join(folder, fileName(household.ID, at)), key))
+	return household.ID, at, folderError(seal(ctx, work, filepath.Join(folder, fileName(household.ID, at, mark)), key))
 }
 
 // workspace gives a path for an unencrypted copy. Call done to delete it.
@@ -424,22 +428,49 @@ func (b *Backups) List() ([]Backup, error) {
 	if !paired {
 		return nil, errNotPaired
 	}
+	backups, _, err := b.ListFor(context.Background(), household.ID)
+	return backups, err
+}
+
+// ListFor is List for a caller that has the records open, like StatusFor. isWhole is false if it left out the chosen
+// folder, because it couldn't be opened before ctx was done.
+func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Backup, isWhole bool, err error) {
 	b.mu.Lock()
 	chosen := b.settings.Folder
 	b.mu.Unlock()
-	backups, err := list(b.standardFolder(), household.ID)
+	if backups, err = list(b.standardFolder(), householdID); err != nil {
+		return nil, false, err
+	}
+	if chosen == "" || chosen == b.standardFolder() {
+		return backups, true, nil
+	}
+	more, err := listWithin(ctx, chosen, householdID)
 	if err != nil {
-		return nil, err
+		slog.Warn("listing backups", "error", err)
+		return backups, false, nil
 	}
-	if chosen != "" && chosen != b.standardFolder() {
-		more, err := list(chosen, household.ID)
-		if err != nil {
-			slog.Warn("listing backups", "error", err)
-		}
-		backups = append(backups, more...)
-		newestFirst(backups)
+	backups = append(backups, more...)
+	newestFirst(backups)
+	return backups, true, nil
+}
+
+// listWithin is for folders on drives that may not answer, because reading a folder can't be cancelled.
+func listWithin(ctx context.Context, folder, householdID string) ([]Backup, error) {
+	type result struct {
+		backups []Backup
+		err     error
 	}
-	return backups, nil
+	listed := make(chan result, 1)
+	go func() {
+		backups, err := list(folder, householdID)
+		listed <- result{backups, err}
+	}()
+	select {
+	case found := <-listed:
+		return found.backups, found.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }
 
 // Inspect opens a backup and checks it. key is only needed if it was made with a recovery key that this server never had.
@@ -486,7 +517,7 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 	}
 	var household string
 	if err := b.records.Replace(ctx, work, func() (err error) {
-		if household, _, err = b.write(ctx, b.standardFolder()); err != nil {
+		if household, _, err = b.write(ctx, b.standardFolder(), beforeRestore); err != nil {
 			return fmt.Errorf("backing up the records that would be replaced: %w", err)
 		}
 		return nil
