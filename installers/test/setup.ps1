@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 $folder = "$env:ProgramFiles\MoneyMap"
 $shortcut = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\MoneyMap Server.lnk"
 $key = "$env:ProgramData\MoneyMap\server-key.pem"
+$run = 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Run'
 $log = "$env:TEMP\moneymap-setup.log"
 
 function Step($text) { Write-Host "== $text" }
@@ -29,9 +30,11 @@ function Assert-Installed($version) {
   foreach ($file in "$folder\moneymap-server.exe", "$folder\moneymap-server-desktop.exe", $shortcut) {
     if (-not (Test-Path $file)) { Fail "$file is missing" }
   }
+  $command = (Get-ItemProperty $run).'MoneyMap Server'
+  if ($command -ne "`"$folder\moneymap-server-desktop.exe`" -tray") { Fail "Windows runs this when someone signs in: $command" }
 }
-function Open-DesktopApp {
-  $app = Start-Process "$folder\moneymap-server-desktop.exe" -PassThru
+function Open-DesktopApp([string[]] $options = @()) {
+  $app = [Diagnostics.Process]::Start("$folder\moneymap-server-desktop.exe", $options)
   Start-Sleep 10
   if ($app.HasExited) { Fail 'the desktop app closed by itself' }
   return $app
@@ -41,6 +44,18 @@ Step 'Install'
 Invoke-Silently $Old
 Assert-Installed $OldVersion
 $before = (Get-FileHash $key).Hash
+
+Step 'Update while only the icon in the taskbar is there'
+$app = Open-DesktopApp '-tray'
+if ($app.MainWindowHandle -ne 0) { Fail 'it opened a window' }
+Invoke-Silently $New
+if (-not $app.WaitForExit(60000)) { Fail 'the old desktop app is still running' }
+for ($try = 0; $try -lt 30 -and -not ($next = Get-Process moneymap-server-desktop -ErrorAction SilentlyContinue); $try++) { Start-Sleep 1 }
+Start-Sleep 5
+if (-not $next -or $next.HasExited) { Fail "the new desktop app didn't take its place" }
+Stop-Process $next
+Invoke-Silently $Old
+Assert-Installed $OldVersion
 
 Step 'Update while the desktop app is open'
 $app = Open-DesktopApp
@@ -69,6 +84,7 @@ Invoke-Silently "$folder\unins000.exe"
 for ($try = 0; $try -lt 30 -and (Test-Path $folder); $try++) { Start-Sleep 1 }
 if (Test-Path $folder) { Fail "$folder still has $(Get-ChildItem $folder)" }
 if (Test-Path $shortcut) { Fail 'the shortcut is still there' }
+if ((Get-ItemProperty $run).'MoneyMap Server') { Fail 'Windows still runs it when someone signs in' }
 if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service is still there' }
 if (Get-RunningVersion) { Fail 'the server is still running' }
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }

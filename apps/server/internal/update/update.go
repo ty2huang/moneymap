@@ -159,6 +159,12 @@ func (u *Updates) Status() Status {
 	return u.status
 }
 
+// IsUpdating is whether an update is being prepared or installed, or was installed and may still be undone.
+func (u *Updates) IsUpdating() bool {
+	state := u.Status().State
+	return state != Idle && state != Failed
+}
+
 func (u *Updates) change(do func(*Status)) {
 	u.mu.Lock()
 	before := u.status
@@ -238,7 +244,7 @@ func (u *Updates) waitForUpdater(ctx context.Context, isDone func() bool) error 
 
 // Now looks for a newer release and installs it. It returns once it has looked, and Status says how the rest goes.
 func (u *Updates) Now(ctx context.Context) error {
-	if state := u.Status().State; state != Idle && state != Failed {
+	if u.IsUpdating() {
 		return nil
 	}
 	looked := make(chan error, 1)

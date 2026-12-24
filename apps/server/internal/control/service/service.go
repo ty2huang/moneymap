@@ -26,10 +26,13 @@ type Options struct {
 	SecurityCode string // empty in local mode
 	IsPaired     func() bool
 	IsMovingIn   func() bool
-	// WatchPairing is nil in local mode, which has no cloud.
+	// These are nil in local mode, which has no cloud.
 	WatchPairing func() cloud.Status
+	IsConnected  func() bool
 	// Updates is nil if this server can't update itself.
 	Updates *update.Updates
+	// Stop has the server stop soon, and stay stopped.
+	Stop func() error
 }
 
 func NewHandler(o Options) http.Handler {
@@ -56,19 +59,23 @@ func explain(next connect.UnaryFunc) connect.UnaryFunc {
 			slog.Error("answering a program on this computer", "error", err)
 			return nil, connect.NewError(connect.CodeInternal, err)
 		}
-		explained := connect.NewError(connect.CodeFailedPrecondition, err)
-		detail, detailErr := connect.NewErrorDetail(&controlv1.Problem{Kind: kind})
-		if detailErr != nil {
-			return nil, detailErr
-		}
-		explained.AddDetail(detail)
-		return nil, explained
+		return nil, withProblem(err, kind)
 	}
+}
+
+func withProblem(err error, kind controlv1.Problem_Kind) error {
+	explained := connect.NewError(connect.CodeFailedPrecondition, err)
+	detail, detailErr := connect.NewErrorDetail(&controlv1.Problem{Kind: kind})
+	if detailErr != nil {
+		return detailErr
+	}
+	explained.AddDetail(detail)
+	return explained
 }
 
 type service struct{ options Options }
 
-func (s service) GetStatus(ctx context.Context, _ *controlv1.GetStatusRequest) (*controlv1.GetStatusResponse, error) {
+func (s service) GetStatus(ctx context.Context, request *controlv1.GetStatusRequest) (*controlv1.GetStatusResponse, error) {
 	backups, err := s.backupStatus(ctx)
 	if err != nil {
 		return nil, err
@@ -79,10 +86,9 @@ func (s service) GetStatus(ctx context.Context, _ *controlv1.GetStatusRequest) (
 		Backup: backups, Update: s.updateStatus(),
 	}
 	if s.options.WatchPairing != nil {
-		link := s.options.WatchPairing()
-		status.Connected = link.Connected
-		if !status.Paired && !status.MovingIn {
-			status.PairingCode = link.PairingCode
+		status.Connected = s.options.IsConnected()
+		if !status.Paired && !status.MovingIn && !request.GetWithoutPairingCode() {
+			status.PairingCode = s.options.WatchPairing().PairingCode
 		}
 	}
 	return status, nil
@@ -112,6 +118,14 @@ func (s service) UpdateNow(ctx context.Context, _ *controlv1.UpdateNowRequest) (
 		slog.Warn("updating", "error", err)
 	}
 	return &controlv1.UpdateNowResponse{Update: s.updateStatus()}, nil
+}
+
+func (s service) Stop(context.Context, *controlv1.StopRequest) (*controlv1.StopResponse, error) {
+	if s.options.Backups.IsBusy() || s.options.Updates != nil && s.options.Updates.IsUpdating() {
+		return nil, withProblem(errors.New("a backup, a restore or an update is running"), controlv1.Problem_KIND_BUSY)
+	}
+	slog.Info("stopping, because a person asked")
+	return &controlv1.StopResponse{}, s.options.Stop()
 }
 
 func (s service) backupStatus(ctx context.Context) (*controlv1.BackupStatus, error) {

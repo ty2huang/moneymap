@@ -3,6 +3,17 @@ import { Browser, Call, Clipboard, Dialogs } from "@wailsio/runtime";
 // What the window can do besides calling the server. The names are Go methods in desktop.go.
 export const install = (): Promise<void> => Call.ByName("main.Desktop.Install");
 
+// Starts a server that was stopped, and resolves once it answers.
+export const start = (): Promise<void> => Call.ByName("main.Desktop.Start");
+
+export type InstalledState = "down" | "not-installed" | "stopping" | "stopped" | "updating";
+export const installedState = (): Promise<InstalledState> =>
+  Call.ByName("main.Desktop.InstalledState");
+
+// The icon in the Windows taskbar. It's never hidden on other systems, which have none.
+export const isTrayHidden = (): Promise<boolean> => Call.ByName("main.Desktop.IsTrayHidden");
+export const showTray = (): Promise<void> => Call.ByName("main.Desktop.ShowTray");
+
 export const openInBrowser = (url: string) => Browser.OpenURL(url);
 
 export const copy = (text: string) => Clipboard.SetText(text);

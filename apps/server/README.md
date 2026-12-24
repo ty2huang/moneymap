@@ -85,6 +85,8 @@ The server has no window of its own. [Its desktop app](desktop/README.md) and it
 | -------------------------------------------------------------- | --------------------------------------------------------- |
 | `moneymap-server status`                                       | Shows the pairing code, or how the server is doing        |
 | `moneymap-server update`                                       | Installs the newest release now                           |
+| `moneymap-server stop`                                         | Stops it until you start it or the computer restarts      |
+| `moneymap-server start`                                        | Starts it again                                           |
 | `moneymap-server backup`                                       | Lists the commands for backups                            |
 | `moneymap-server backup folder "E:\MoneyMap backups"`          | Backs up to a folder, such as one on a USB drive          |
 | `moneymap-server backup schedule daily 3`                      | Backs up every day at 3 AM. `friday 22` does so weekly    |
@@ -92,7 +94,9 @@ The server has no window of its own. [Its desktop app](desktop/README.md) and it
 
 They look for the installed server. For another one, end the command with `-data` and its data folder.
 
-They reach it through a named pipe on Windows and a socket in the data folder on Linux, never the network. The messages are in `control.proto` in the contract. Only administrators of the computer can use it on Windows, elevated or not, and only the person the server runs as (or root) on Linux.
+They reach it through a named pipe on Windows and a socket in the data folder on Linux, never the network. The messages are in `control.proto` in the contract. Only administrators of the computer can use it on Windows, elevated or not, and only the person the server runs as (or root) on Linux. The exception is `start`, which asks the system instead of the server, and on Windows works for everyone who is signed in at the computer.
+
+It can't be stopped during a backup, a restore or an update.
 
 ## Backups
 

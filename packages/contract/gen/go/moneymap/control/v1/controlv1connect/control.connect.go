@@ -68,6 +68,8 @@ const (
 	// ControlServiceUpdateNowProcedure is the fully-qualified name of the ControlService's UpdateNow
 	// RPC.
 	ControlServiceUpdateNowProcedure = "/moneymap.control.v1.ControlService/UpdateNow"
+	// ControlServiceStopProcedure is the fully-qualified name of the ControlService's Stop RPC.
+	ControlServiceStopProcedure = "/moneymap.control.v1.ControlService/Stop"
 )
 
 // ControlServiceClient is a client for the moneymap.control.v1.ControlService service.
@@ -92,6 +94,9 @@ type ControlServiceClient interface {
 	// Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
 	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
 	UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error)
+	// Stops the server until a person starts it or the computer restarts. Fails with KIND_BUSY during a backup, a restore or
+	// an update. The answer comes just before the server stops.
+	Stop(context.Context, *v1.StopRequest) (*v1.StopResponse, error)
 }
 
 // NewControlServiceClient constructs a client for the moneymap.control.v1.ControlService service.
@@ -165,6 +170,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("UpdateNow")),
 			connect.WithClientOptions(opts...),
 		),
+		stop: connect.NewClient[v1.StopRequest, v1.StopResponse](
+			httpClient,
+			baseURL+ControlServiceStopProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("Stop")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -180,6 +191,7 @@ type controlServiceClient struct {
 	inspectBackup      *connect.Client[v1.InspectBackupRequest, v1.InspectBackupResponse]
 	restoreBackup      *connect.Client[v1.RestoreBackupRequest, v1.RestoreBackupResponse]
 	updateNow          *connect.Client[v1.UpdateNowRequest, v1.UpdateNowResponse]
+	stop               *connect.Client[v1.StopRequest, v1.StopResponse]
 }
 
 // GetStatus calls moneymap.control.v1.ControlService.GetStatus.
@@ -272,6 +284,15 @@ func (c *controlServiceClient) UpdateNow(ctx context.Context, req *v1.UpdateNowR
 	return nil, err
 }
 
+// Stop calls moneymap.control.v1.ControlService.Stop.
+func (c *controlServiceClient) Stop(ctx context.Context, req *v1.StopRequest) (*v1.StopResponse, error) {
+	response, err := c.stop.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ControlServiceHandler is an implementation of the moneymap.control.v1.ControlService service.
 type ControlServiceHandler interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
@@ -294,6 +315,9 @@ type ControlServiceHandler interface {
 	// Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
 	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
 	UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error)
+	// Stops the server until a person starts it or the computer restarts. Fails with KIND_BUSY during a backup, a restore or
+	// an update. The answer comes just before the server stops.
+	Stop(context.Context, *v1.StopRequest) (*v1.StopResponse, error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -363,6 +387,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("UpdateNow")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceStopHandler := connect.NewUnaryHandlerSimple(
+		ControlServiceStopProcedure,
+		svc.Stop,
+		connect.WithSchema(controlServiceMethods.ByName("Stop")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/moneymap.control.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceGetStatusProcedure:
@@ -385,6 +415,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceRestoreBackupHandler.ServeHTTP(w, r)
 		case ControlServiceUpdateNowProcedure:
 			controlServiceUpdateNowHandler.ServeHTTP(w, r)
+		case ControlServiceStopProcedure:
+			controlServiceStopHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -432,4 +464,8 @@ func (UnimplementedControlServiceHandler) RestoreBackup(context.Context, *v1.Res
 
 func (UnimplementedControlServiceHandler) UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.UpdateNow is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) Stop(context.Context, *v1.StopRequest) (*v1.StopResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.Stop is not implemented"))
 }

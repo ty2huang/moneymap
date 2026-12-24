@@ -76,6 +76,20 @@ p {
 .emblem.is-bad .mark {
   background: var(--danger);
 }
+.emblem.is-stopped {
+  color: var(--text-3);
+  background: var(--surface-3);
+}
+.emblem.is-stopped .mark {
+  background: var(--text-2);
+}
+.emblem.is-stopped .mark::after {
+  width: 9px;
+  height: 9px;
+  content: "";
+  background: #fff;
+  border-radius: 1px;
+}
 .emblem.is-busy::after {
   position: absolute;
   inset: -6px;

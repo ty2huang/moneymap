@@ -59,7 +59,12 @@ Type: files; Name: "{app}\{#DesktopExe}.old*"
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#DesktopExe}"
 
+[Registry]
+; The app's icon in the taskbar, for everyone who signs in. Each person can hide it.
+Root: HKLM64; Subkey: "Software\Microsoft\Windows\CurrentVersion\Run"; ValueType: string; ValueName: "{#Name}"; ValueData: """{app}\{#DesktopExe}"" -tray"; Flags: uninsdeletevalue
+
 [Run]
+Filename: "{app}\{#DesktopExe}"; Parameters: "-tray"; Flags: nowait skipifsilent runasoriginaluser
 Filename: "{app}\{#DesktopExe}"; Description: "Open {#Name} and connect it to your household"; Flags: postinstall nowait skipifsilent runasoriginaluser
 
 [Code]

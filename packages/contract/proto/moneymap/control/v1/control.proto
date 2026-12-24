@@ -36,6 +36,10 @@ service ControlService {
   // Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
   // goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
   rpc UpdateNow(UpdateNowRequest) returns (UpdateNowResponse);
+
+  // Stops the server until a person starts it or the computer restarts. Fails with KIND_BUSY during a backup, a restore or
+  // an update. The answer comes just before the server stops.
+  rpc Stop(StopRequest) returns (StopResponse);
 }
 
 message Problem {
@@ -47,6 +51,8 @@ message Problem {
     KIND_NOT_PAIRED = 1;
     // The household is moving to another computer, which is copying the records.
     KIND_MOVING_OUT = 2;
+    // A backup, a restore or an update is running. Try again once it's done.
+    KIND_BUSY = 3;
 
     // The folder isn't there, such as when a USB drive is unplugged.
     KIND_FOLDER_MISSING = 10;
@@ -72,7 +78,10 @@ message Problem {
   }
 }
 
-message GetStatusRequest {}
+message GetStatusRequest {
+  // For a program that shows no pairing code. The server then doesn't ask the cloud for one, and leaves it out.
+  bool without_pairing_code = 1;
+}
 message GetStatusResponse {
   string version = 1;
   string computer_name = 2;
@@ -213,3 +222,6 @@ message UpdateNowRequest {}
 message UpdateNowResponse {
   UpdateStatus update = 1;
 }
+
+message StopRequest {}
+message StopResponse {}

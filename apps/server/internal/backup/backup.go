@@ -165,13 +165,16 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	return status
 }
 
+// IsBusy is whether a backup or restore is running.
+func (b *Backups) IsBusy() bool { return len(b.running) > 0 }
+
 func (b *Backups) statusNow() Status {
 	b.mu.Lock()
 	current, problem := b.settings, b.problem
 	b.mu.Unlock()
 	status := Status{
 		Folder: b.folder(current), IsStandardFolder: current.Folder == "", Schedule: current.Schedule,
-		Busy: len(b.running) > 0, Problem: problem, KeyConfirmed: current.KeyConfirmed,
+		Busy: b.IsBusy(), Problem: problem, KeyConfirmed: current.KeyConfirmed,
 	}
 	// An error means that the folder's drive isn't there, so it's another one.
 	isSame, _ := sameDrive(b.dir, status.Folder)

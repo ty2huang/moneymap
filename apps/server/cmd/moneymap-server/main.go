@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -57,7 +58,7 @@ type config struct {
 
 func main() {
 	args := os.Args[1:]
-	if len(args) > 0 && (args[0] == "status" || args[0] == "update" || args[0] == "backup") {
+	if len(args) > 0 && slices.Contains([]string{"status", "update", "backup", "stop", "start"}, args[0]) {
 		if err := controlCommand(args); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -89,7 +90,7 @@ func command(args []string) error {
 	if err != nil {
 		return err
 	}
-	return background.Run(func(ctx context.Context) error { return run(ctx, c) })
+	return background.Run(func(ctx context.Context, stop func() error) error { return run(ctx, c, stop) })
 }
 
 func parse(args []string) (config, error) {
@@ -100,6 +101,8 @@ func parse(args []string) (config, error) {
 moneymap-server install     runs it in the background, starting with the computer
 moneymap-server uninstall   stops that, and keeps the records
 moneymap-server version     prints which version this is
+moneymap-server stop        stops it until you start it or the computer restarts
+moneymap-server start       starts it again
 moneymap-server status      shows the pairing code, or how the server is doing
 moneymap-server update      installs the newest version now, instead of when nobody is using the server
 moneymap-server backup      shows the commands for backing up and restoring
@@ -145,7 +148,7 @@ func (c config) check() error {
 	return cloud.CheckOrigin(c.cloud)
 }
 
-func run(ctx context.Context, c config) error {
+func run(ctx context.Context, c config, stop func() error) error {
 	listener, err := net.Listen("tcp", c.addr)
 	if err != nil {
 		return err
@@ -161,12 +164,12 @@ func run(ctx context.Context, c config) error {
 	}
 	defer func() { _ = controls.Close() }()
 	if c.local {
-		return runLocal(ctx, c, listener, controls)
+		return runLocal(ctx, c, listener, controls, stop)
 	}
-	return runPaired(ctx, c, listener, controls)
+	return runPaired(ctx, c, listener, controls, stop)
 }
 
-func runLocal(ctx context.Context, c config, listener, controls net.Listener) (err error) {
+func runLocal(ctx context.Context, c config, listener, controls net.Listener, stop func() error) (err error) {
 	household.TimeZone = c.timeZone
 	backups, err := backup.New(ctx, c.dataDir)
 	if err != nil {
@@ -195,7 +198,7 @@ func runLocal(ctx context.Context, c config, listener, controls net.Listener) (e
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computerName(), IsPaired: func() bool { return true },
-			IsMovingIn: func() bool { return false },
+			IsMovingIn: func() bool { return false }, Stop: stop,
 		})
 	})
 	group.Go(func() error {
@@ -215,7 +218,7 @@ func serveControl(ctx context.Context, listener net.Listener, options service.Op
 	})
 }
 
-func runPaired(ctx context.Context, c config, listener, controls net.Listener) (err error) {
+func runPaired(ctx context.Context, c config, listener, controls net.Listener, stop func() error) (err error) {
 	identity, err := cloud.LoadIdentity(filepath.Join(c.dataDir, "server-key.pem"))
 	if err != nil {
 		return err
@@ -309,7 +312,8 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
-			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing, Updates: updates,
+			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing, IsConnected: link.IsConnected,
+			Updates: updates, Stop: stop,
 		})
 	})
 	group.Go(func() error {

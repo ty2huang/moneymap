@@ -35,8 +35,8 @@ export const Updating = ({ status: { update, version } }: { status: GetStatusRes
     </Hero>
   );
 
-export const Restarting = ({ version }: { version: string }) => (
-  <Hero mood="busy" title={`Updating to ${version}`}>
+export const Restarting = ({ version }: { version?: string }) => (
+  <Hero mood="busy" title={version ? `Updating to ${version}` : "Updating"}>
     Back in about a minute
   </Hero>
 );

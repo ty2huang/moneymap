@@ -54,22 +54,9 @@ func UpdaterFolder() (string, error) {
 
 // StartUpdater has the updater install what's in the inbox, which stops this server. It returns before that.
 func StartUpdater(context.Context, string) error {
-	// Not with mgr, which asks for more rights than the server has.
-	manager, err := windows.OpenSCManager(nil, nil, windows.SC_MANAGER_CONNECT)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = windows.CloseServiceHandle(manager) }()
-	name, err := windows.UTF16PtrFromString(updaterName)
-	if err != nil {
-		return err
-	}
-	service, err := windows.OpenService(manager, name, windows.SERVICE_START)
-	if err != nil {
-		return err
-	}
-	defer func() { _ = windows.CloseServiceHandle(service) }()
-	return windows.StartService(service, 0, nil)
+	return withService(updaterName, windows.SERVICE_START, func(updater windows.Handle) error {
+		return windows.StartService(updater, 0, nil)
+	})
 }
 
 // ResumeUpdater has the updater finish an update that was cut off. It changes nothing if the updater is still at it.
@@ -183,26 +170,11 @@ func putUpdater(f folders) error {
 		return err
 	}
 	defer func() { _ = service.Close() }()
-	return letServerStart(service)
-}
-
-func letServerStart(updater *mgr.Service) error {
 	server, err := ServiceAccount()
 	if err != nil {
 		return err
 	}
-	// What Windows gives every service, and then only starting it for the server.
-	// The format: https://learn.microsoft.com/windows/win32/secauthz/security-descriptor-string-format
-	rights, err := windows.SecurityDescriptorFromString("D:(A;;CCLCSWRPWPDTLOCRRC;;;SY)" +
-		"(A;;CCDCLCSWRPWPDTLOCRSDRCWDWO;;;BA)(A;;CCLCSWLOCRRC;;;IU)(A;;CCLCSWLOCRRC;;;SU)(A;;RP;;;" + server.String() + ")")
-	if err != nil {
-		return err
-	}
-	list, _, err := rights.DACL()
-	if err != nil {
-		return err
-	}
-	return windows.SetSecurityInfo(updater.Handle, windows.SE_SERVICE, windows.DACL_SECURITY_INFORMATION, nil, nil, list, nil)
+	return giveRights(service.Handle, "(A;;RP;;;"+server.String()+")")
 }
 
 func removeUpdater(f folders) error {

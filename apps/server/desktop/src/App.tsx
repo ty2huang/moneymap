@@ -1,7 +1,7 @@
 import type { GetStatusResponse } from "@moneymap/contract/control";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { errorText, isNotAllowed, isNotRunning } from "./api";
+import { errorText, isNotAllowed, NotRunning } from "./api";
 import { Backups } from "./Backups";
 import { install, openInBrowser } from "./desktop";
 import { appName } from "./edition";
@@ -19,14 +19,25 @@ import {
   UpdateRow,
   Updating,
 } from "./Update";
-import { useStatus } from "./useStatus";
+import { useStart, useStatus } from "./useStatus";
 
 export function App() {
   const { data: status, dataUpdatedAt, error } = useStatus();
   if (error && status?.update && isRestarting(status, dataUpdatedAt)) {
     return <Restarting version={status.update.latestVersion} />;
   }
-  if (error && isNotRunning(error)) return <NotRunning />;
+  if (error instanceof NotRunning) {
+    switch (error.installed) {
+      case "stopped":
+        return <Stopped />;
+      case "stopping":
+        return <Hero mood="busy" title="Stopping…" />;
+      case "updating":
+        return <Restarting />;
+      default:
+        return <Down />;
+    }
+  }
   if (error) return <Failed error={error} />;
   if (!status) return null;
   return <Running status={status} />;
@@ -75,7 +86,31 @@ const Failed = ({ error }: { error: Error }) => (
   </Hero>
 );
 
-function NotRunning() {
+function Stopped() {
+  const start = useStart();
+  return (
+    <>
+      <Hero mood="stopped" title={`${appName} is stopped`}>
+        Nobody can open your records until you start it. It also starts with this computer.
+      </Hero>
+      <button
+        type="button"
+        className="btn btn-primary btn-block"
+        disabled={start.isPending}
+        onClick={() => start.mutate()}
+      >
+        {start.isPending ? "Starting…" : "Start server"}
+      </button>
+      {start.error && (
+        <p className="problem" role="alert">
+          {errorText(start.error)}
+        </p>
+      )}
+    </>
+  );
+}
+
+function Down() {
   const start = useMutation({ mutationFn: install });
   return (
     <>

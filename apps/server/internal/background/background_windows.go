@@ -59,7 +59,7 @@ func (p *program) Start(service.Service) error {
 	p.stop, p.stopped = cancel, make(chan struct{})
 	go func() {
 		defer close(p.stopped)
-		err := p.run(ctx)
+		err := p.run(ctx, stopThisService)
 		if err != nil {
 			slog.Error("server stopped", "error", err)
 		}
@@ -140,6 +140,9 @@ func Install(address string) error {
 			// Otherwise Windows would start it with the computer, and it would use the folder as it is.
 			err = errors.Join(err, s.Uninstall(), removeProgram(f.exe()))
 		}
+		return err
+	}
+	if err := letPeopleStart(edition.Current.Service); err != nil {
 		return err
 	}
 	if err := s.Start(); err != nil {

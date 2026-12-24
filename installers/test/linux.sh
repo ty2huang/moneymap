@@ -51,6 +51,16 @@ for _ in $(seq 30); do
 done
 expect_version "$old_version"
 
+step "Stop and start"
+"$program" stop
+# Longer than systemd waits before it restarts a server that crashed.
+sleep 8
+if curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null; then fail "it didn't stay stopped"; fi
+if said=$("$program" status 2>&1); then fail "a stopped server has a status"; fi
+[[ $said == *"moneymap-server start"* ]] || fail "it didn't say how to start it: $said"
+"$program" start
+expect_version "$old_version"
+
 step "Refuse a damaged download"
 cp -R "$new" "$work/damaged"
 for file in "$work"/damaged/*.tar.gz; do echo damaged >>"$file"; done

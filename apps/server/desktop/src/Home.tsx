@@ -5,7 +5,7 @@ import { Hero } from "./Hero";
 import { moment } from "./moment";
 import { Row, type ScreenName, takeFocus } from "./Screen";
 import { isUpdating, UpdateRow, Updating } from "./Update";
-import { useBackupActions } from "./useStatus";
+import { useBackupActions, useTray } from "./useStatus";
 
 interface Props {
   status: GetStatusResponse;
@@ -15,6 +15,7 @@ interface Props {
 
 export function Home({ status, lastOpen, onOpen }: Props) {
   const { backup, webOrigin, securityCode } = status;
+  const tray = useTray();
   return (
     <>
       <Summary status={status} />
@@ -48,6 +49,11 @@ export function Home({ status, lastOpen, onOpen }: Props) {
             onClick={() => onOpen("security-code")}
           >
             Show security code
+          </button>
+        )}
+        {tray.isHidden && (
+          <button type="button" className="link-subtle" onClick={tray.show}>
+            Show the tray icon
           </button>
         )}
       </div>

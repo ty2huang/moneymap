@@ -2,6 +2,8 @@
 
 A window onto the [MoneyMap Server](../README.md) that runs in the background on the same computer. It shows the pairing code, sets where and when backups are made, and restores them. If there's no server yet, it installs the `moneymap-server` next to it.
 
+On Windows it also has an icon in the taskbar, from when someone signs in, which shows if the server is running, stopped or needs attention. Its menu stops and starts the server. Closing the window or hiding the icon doesn't stop anything. After an update, the app replaces itself with the new one once its window is closed.
+
 It never runs a server itself, and the server doesn't need it: the command line does the same.
 
 It's made with [Wails](https://v3.wails.io), which shows a web page in the system's own web view. That lets it share the server's Go code for reaching it, and the web app's components and styles, in a program of about 15 MB.
@@ -30,10 +32,10 @@ desktop/bin/moneymap-server-desktop -data /tmp/try
 
 ## Test it
 
-| Command             | What it does                                                               |
-| ------------------- | -------------------------------------------------------------------------- |
-| `pnpm test`         | Tests the page                                                             |
-| `pnpm check:app`    | Checks the Go code. It needs what building needs, so `pnpm check` skips it |
-| `pnpm test:windows` | On Windows, uses the app with a real server and made-up records            |
+| Command             | What it does                                                                         |
+| ------------------- | ------------------------------------------------------------------------------------ |
+| `pnpm test`         | Tests the page                                                                       |
+| `pnpm check:app`    | Checks and tests the Go code. It needs what building needs, so `pnpm check` skips it |
+| `pnpm test:windows` | On Windows, uses the app with a real server and made-up records                      |
 
 `packaging` has the icons, the Linux menu entry and what Windows shows about the program. The staging app has icons of its own, so that nobody mistakes it for the real one.

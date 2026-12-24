@@ -94,6 +94,8 @@ const (
 	Problem_KIND_NOT_PAIRED Problem_Kind = 1
 	// The household is moving to another computer, which is copying the records.
 	Problem_KIND_MOVING_OUT Problem_Kind = 2
+	// A backup, a restore or an update is running. Try again once it's done.
+	Problem_KIND_BUSY Problem_Kind = 3
 	// The folder isn't there, such as when a USB drive is unplugged.
 	Problem_KIND_FOLDER_MISSING Problem_Kind = 10
 	// The server's account isn't allowed to write to the folder.
@@ -122,6 +124,7 @@ var (
 		0:  "KIND_UNSPECIFIED",
 		1:  "KIND_NOT_PAIRED",
 		2:  "KIND_MOVING_OUT",
+		3:  "KIND_BUSY",
 		10: "KIND_FOLDER_MISSING",
 		11: "KIND_FOLDER_NOT_ALLOWED",
 		12: "KIND_FOLDER_UNRECOGNISED",
@@ -138,6 +141,7 @@ var (
 		"KIND_UNSPECIFIED":         0,
 		"KIND_NOT_PAIRED":          1,
 		"KIND_MOVING_OUT":          2,
+		"KIND_BUSY":                3,
 		"KIND_FOLDER_MISSING":      10,
 		"KIND_FOLDER_NOT_ALLOWED":  11,
 		"KIND_FOLDER_UNRECOGNISED": 12,
@@ -224,9 +228,11 @@ func (x *Problem) GetKind() Problem_Kind {
 }
 
 type GetStatusRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// For a program that shows no pairing code. The server then doesn't ask the cloud for one, and leaves it out.
+	WithoutPairingCode bool `protobuf:"varint,1,opt,name=without_pairing_code,json=withoutPairingCode,proto3" json:"without_pairing_code,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *GetStatusRequest) Reset() {
@@ -257,6 +263,13 @@ func (x *GetStatusRequest) ProtoReflect() protoreflect.Message {
 // Deprecated: Use GetStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetStatusRequest) Descriptor() ([]byte, []int) {
 	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *GetStatusRequest) GetWithoutPairingCode() bool {
+	if x != nil {
+		return x.WithoutPairingCode
+	}
+	return false
 }
 
 type GetStatusResponse struct {
@@ -1492,17 +1505,90 @@ func (x *UpdateNowResponse) GetUpdate() *UpdateStatus {
 	return nil
 }
 
+type StopRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopRequest) Reset() {
+	*x = StopRequest{}
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[25]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopRequest) ProtoMessage() {}
+
+func (x *StopRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[25]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopRequest.ProtoReflect.Descriptor instead.
+func (*StopRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{25}
+}
+
+type StopResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *StopResponse) Reset() {
+	*x = StopResponse{}
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[26]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *StopResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*StopResponse) ProtoMessage() {}
+
+func (x *StopResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_control_v1_control_proto_msgTypes[26]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use StopResponse.ProtoReflect.Descriptor instead.
+func (*StopResponse) Descriptor() ([]byte, []int) {
+	return file_moneymap_control_v1_control_proto_rawDescGZIP(), []int{26}
+}
+
 var File_moneymap_control_v1_control_proto protoreflect.FileDescriptor
 
 const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x98\x03\n" +
+	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa7\x03\n" +
 	"\aProblem\x125\n" +
-	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xd5\x02\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xe4\x02\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fKIND_NOT_PAIRED\x10\x01\x12\x13\n" +
-	"\x0fKIND_MOVING_OUT\x10\x02\x12\x17\n" +
+	"\x0fKIND_MOVING_OUT\x10\x02\x12\r\n" +
+	"\tKIND_BUSY\x10\x03\x12\x17\n" +
 	"\x13KIND_FOLDER_MISSING\x10\n" +
 	"\x12\x1b\n" +
 	"\x17KIND_FOLDER_NOT_ALLOWED\x10\v\x12\x1c\n" +
@@ -1514,8 +1600,9 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x0eKIND_WRONG_KEY\x10\x17\x12\x10\n" +
 	"\fKIND_BAD_KEY\x10\x18\x12\x18\n" +
 	"\x14KIND_OTHER_HOUSEHOLD\x10\x19\x12\x16\n" +
-	"\x12KIND_NEWER_VERSION\x10\x1a\"\x12\n" +
-	"\x10GetStatusRequest\"\x82\x03\n" +
+	"\x12KIND_NEWER_VERSION\x10\x1a\"D\n" +
+	"\x10GetStatusRequest\x120\n" +
+	"\x14without_pairing_code\x18\x01 \x01(\bR\x12withoutPairingCode\"\x82\x03\n" +
 	"\x11GetStatusResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x1d\n" +
@@ -1590,13 +1677,15 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"\x12\n" +
 	"\x10UpdateNowRequest\"N\n" +
 	"\x11UpdateNowResponse\x129\n" +
-	"\x06update\x18\x01 \x01(\v2!.moneymap.control.v1.UpdateStatusR\x06update*\x9b\x01\n" +
+	"\x06update\x18\x01 \x01(\v2!.moneymap.control.v1.UpdateStatusR\x06update\"\r\n" +
+	"\vStopRequest\"\x0e\n" +
+	"\fStopResponse*\x9b\x01\n" +
 	"\vUpdateState\x12\x1c\n" +
 	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17UPDATE_STATE_BACKING_UP\x10\x01\x12\x1b\n" +
 	"\x17UPDATE_STATE_INSTALLING\x10\x02\x12\x1b\n" +
 	"\x17UPDATE_STATE_RESTARTING\x10\x03\x12\x17\n" +
-	"\x13UPDATE_STATE_FAILED\x10\x042\x9a\b\n" +
+	"\x13UPDATE_STATE_FAILED\x10\x042\xe7\b\n" +
 	"\x0eControlService\x12Z\n" +
 	"\tGetStatus\x12%.moneymap.control.v1.GetStatusRequest\x1a&.moneymap.control.v1.GetStatusResponse\x12l\n" +
 	"\x0fSetBackupFolder\x12+.moneymap.control.v1.SetBackupFolderRequest\x1a,.moneymap.control.v1.SetBackupFolderResponse\x12r\n" +
@@ -1607,7 +1696,8 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\vListBackups\x12'.moneymap.control.v1.ListBackupsRequest\x1a(.moneymap.control.v1.ListBackupsResponse\x12f\n" +
 	"\rInspectBackup\x12).moneymap.control.v1.InspectBackupRequest\x1a*.moneymap.control.v1.InspectBackupResponse\x12f\n" +
 	"\rRestoreBackup\x12).moneymap.control.v1.RestoreBackupRequest\x1a*.moneymap.control.v1.RestoreBackupResponse\x12Z\n" +
-	"\tUpdateNow\x12%.moneymap.control.v1.UpdateNowRequest\x1a&.moneymap.control.v1.UpdateNowResponseBUZSgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1;controlv1b\x06proto3"
+	"\tUpdateNow\x12%.moneymap.control.v1.UpdateNowRequest\x1a&.moneymap.control.v1.UpdateNowResponse\x12K\n" +
+	"\x04Stop\x12 .moneymap.control.v1.StopRequest\x1a!.moneymap.control.v1.StopResponseBUZSgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1;controlv1b\x06proto3"
 
 var (
 	file_moneymap_control_v1_control_proto_rawDescOnce sync.Once
@@ -1622,7 +1712,7 @@ func file_moneymap_control_v1_control_proto_rawDescGZIP() []byte {
 }
 
 var file_moneymap_control_v1_control_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_moneymap_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
+var file_moneymap_control_v1_control_proto_msgTypes = make([]protoimpl.MessageInfo, 27)
 var file_moneymap_control_v1_control_proto_goTypes = []any{
 	(UpdateState)(0),                   // 0: moneymap.control.v1.UpdateState
 	(Problem_Kind)(0),                  // 1: moneymap.control.v1.Problem.Kind
@@ -1651,7 +1741,9 @@ var file_moneymap_control_v1_control_proto_goTypes = []any{
 	(*RestoreBackupResponse)(nil),      // 24: moneymap.control.v1.RestoreBackupResponse
 	(*UpdateNowRequest)(nil),           // 25: moneymap.control.v1.UpdateNowRequest
 	(*UpdateNowResponse)(nil),          // 26: moneymap.control.v1.UpdateNowResponse
-	(*timestamppb.Timestamp)(nil),      // 27: google.protobuf.Timestamp
+	(*StopRequest)(nil),                // 27: moneymap.control.v1.StopRequest
+	(*StopResponse)(nil),               // 28: moneymap.control.v1.StopResponse
+	(*timestamppb.Timestamp)(nil),      // 29: google.protobuf.Timestamp
 }
 var file_moneymap_control_v1_control_proto_depIdxs = []int32{
 	1,  // 0: moneymap.control.v1.Problem.kind:type_name -> moneymap.control.v1.Problem.Kind
@@ -1659,8 +1751,8 @@ var file_moneymap_control_v1_control_proto_depIdxs = []int32{
 	5,  // 2: moneymap.control.v1.GetStatusResponse.update:type_name -> moneymap.control.v1.UpdateStatus
 	0,  // 3: moneymap.control.v1.UpdateStatus.state:type_name -> moneymap.control.v1.UpdateState
 	7,  // 4: moneymap.control.v1.BackupStatus.schedule:type_name -> moneymap.control.v1.BackupSchedule
-	27, // 5: moneymap.control.v1.BackupStatus.last_backup_at:type_name -> google.protobuf.Timestamp
-	27, // 6: moneymap.control.v1.BackupStatus.next_backup_at:type_name -> google.protobuf.Timestamp
+	29, // 5: moneymap.control.v1.BackupStatus.last_backup_at:type_name -> google.protobuf.Timestamp
+	29, // 6: moneymap.control.v1.BackupStatus.next_backup_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: moneymap.control.v1.BackupStatus.problem:type_name -> moneymap.control.v1.Problem
 	6,  // 8: moneymap.control.v1.SetBackupFolderResponse.backup:type_name -> moneymap.control.v1.BackupStatus
 	7,  // 9: moneymap.control.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.control.v1.BackupSchedule
@@ -1668,8 +1760,8 @@ var file_moneymap_control_v1_control_proto_depIdxs = []int32{
 	6,  // 11: moneymap.control.v1.BackUpNowResponse.backup:type_name -> moneymap.control.v1.BackupStatus
 	6,  // 12: moneymap.control.v1.ConfirmRecoveryKeyResponse.backup:type_name -> moneymap.control.v1.BackupStatus
 	20, // 13: moneymap.control.v1.ListBackupsResponse.backups:type_name -> moneymap.control.v1.Backup
-	27, // 14: moneymap.control.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
-	27, // 15: moneymap.control.v1.InspectBackupResponse.last_change_at:type_name -> google.protobuf.Timestamp
+	29, // 14: moneymap.control.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
+	29, // 15: moneymap.control.v1.InspectBackupResponse.last_change_at:type_name -> google.protobuf.Timestamp
 	6,  // 16: moneymap.control.v1.RestoreBackupResponse.backup:type_name -> moneymap.control.v1.BackupStatus
 	5,  // 17: moneymap.control.v1.UpdateNowResponse.update:type_name -> moneymap.control.v1.UpdateStatus
 	3,  // 18: moneymap.control.v1.ControlService.GetStatus:input_type -> moneymap.control.v1.GetStatusRequest
@@ -1682,18 +1774,20 @@ var file_moneymap_control_v1_control_proto_depIdxs = []int32{
 	21, // 25: moneymap.control.v1.ControlService.InspectBackup:input_type -> moneymap.control.v1.InspectBackupRequest
 	23, // 26: moneymap.control.v1.ControlService.RestoreBackup:input_type -> moneymap.control.v1.RestoreBackupRequest
 	25, // 27: moneymap.control.v1.ControlService.UpdateNow:input_type -> moneymap.control.v1.UpdateNowRequest
-	4,  // 28: moneymap.control.v1.ControlService.GetStatus:output_type -> moneymap.control.v1.GetStatusResponse
-	9,  // 29: moneymap.control.v1.ControlService.SetBackupFolder:output_type -> moneymap.control.v1.SetBackupFolderResponse
-	11, // 30: moneymap.control.v1.ControlService.SetBackupSchedule:output_type -> moneymap.control.v1.SetBackupScheduleResponse
-	13, // 31: moneymap.control.v1.ControlService.BackUpNow:output_type -> moneymap.control.v1.BackUpNowResponse
-	15, // 32: moneymap.control.v1.ControlService.GetRecoveryKey:output_type -> moneymap.control.v1.GetRecoveryKeyResponse
-	17, // 33: moneymap.control.v1.ControlService.ConfirmRecoveryKey:output_type -> moneymap.control.v1.ConfirmRecoveryKeyResponse
-	19, // 34: moneymap.control.v1.ControlService.ListBackups:output_type -> moneymap.control.v1.ListBackupsResponse
-	22, // 35: moneymap.control.v1.ControlService.InspectBackup:output_type -> moneymap.control.v1.InspectBackupResponse
-	24, // 36: moneymap.control.v1.ControlService.RestoreBackup:output_type -> moneymap.control.v1.RestoreBackupResponse
-	26, // 37: moneymap.control.v1.ControlService.UpdateNow:output_type -> moneymap.control.v1.UpdateNowResponse
-	28, // [28:38] is the sub-list for method output_type
-	18, // [18:28] is the sub-list for method input_type
+	27, // 28: moneymap.control.v1.ControlService.Stop:input_type -> moneymap.control.v1.StopRequest
+	4,  // 29: moneymap.control.v1.ControlService.GetStatus:output_type -> moneymap.control.v1.GetStatusResponse
+	9,  // 30: moneymap.control.v1.ControlService.SetBackupFolder:output_type -> moneymap.control.v1.SetBackupFolderResponse
+	11, // 31: moneymap.control.v1.ControlService.SetBackupSchedule:output_type -> moneymap.control.v1.SetBackupScheduleResponse
+	13, // 32: moneymap.control.v1.ControlService.BackUpNow:output_type -> moneymap.control.v1.BackUpNowResponse
+	15, // 33: moneymap.control.v1.ControlService.GetRecoveryKey:output_type -> moneymap.control.v1.GetRecoveryKeyResponse
+	17, // 34: moneymap.control.v1.ControlService.ConfirmRecoveryKey:output_type -> moneymap.control.v1.ConfirmRecoveryKeyResponse
+	19, // 35: moneymap.control.v1.ControlService.ListBackups:output_type -> moneymap.control.v1.ListBackupsResponse
+	22, // 36: moneymap.control.v1.ControlService.InspectBackup:output_type -> moneymap.control.v1.InspectBackupResponse
+	24, // 37: moneymap.control.v1.ControlService.RestoreBackup:output_type -> moneymap.control.v1.RestoreBackupResponse
+	26, // 38: moneymap.control.v1.ControlService.UpdateNow:output_type -> moneymap.control.v1.UpdateNowResponse
+	28, // 39: moneymap.control.v1.ControlService.Stop:output_type -> moneymap.control.v1.StopResponse
+	29, // [29:40] is the sub-list for method output_type
+	18, // [18:29] is the sub-list for method input_type
 	18, // [18:18] is the sub-list for extension type_name
 	18, // [18:18] is the sub-list for extension extendee
 	0,  // [0:18] is the sub-list for field type_name
@@ -1710,7 +1804,7 @@ func file_moneymap_control_v1_control_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_control_v1_control_proto_rawDesc), len(file_moneymap_control_v1_control_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   25,
+			NumMessages:   27,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

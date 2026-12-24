@@ -4,6 +4,7 @@ import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { mkdtempSync, readdirSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { setTimeout } from "node:timers/promises";
 import { type Browser, chromium } from "playwright-core";
 
 const DEBUGGING_PORT = 9333;
@@ -22,7 +23,7 @@ async function connect(): Promise<Browser> {
       return await chromium.connectOverCDP(`http://127.0.0.1:${DEBUGGING_PORT}`);
     } catch (error) {
       if (Date.now() > deadline) throw error;
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await setTimeout(500);
     }
   }
 }
@@ -51,8 +52,11 @@ try {
     spawn(server, ["-local", "-sample", "-data", data, "-addr", "127.0.0.1:47890"], {
       stdio: "inherit",
     }),
-    spawn(app, ["-data", data], { stdio: "inherit" }),
+    spawn(app, ["-tray", "-data", data], { stdio: "inherit" }),
   );
+  // The first one only shows its icon, and opens its window for the second.
+  await setTimeout(5000);
+  execFileSync(app, ["-data", data], { stdio: "inherit" });
 
   const browser = await connect();
   const [context] = browser.contexts();
@@ -71,6 +75,8 @@ try {
     await page.getByRole("button", { name: "Back", exact: true }).click();
     await page.getByRole("heading", { name: "Your records are online" }).waitFor();
     if (readdirSync(join(data, "backups")).length === 0) throw new Error("There’s no backup");
+    execFileSync(server, ["stop", "-data", data], { stdio: "inherit" });
+    await page.getByRole("heading", { name: "MoneyMap Server isn’t running" }).waitFor();
   } finally {
     await page.screenshot({ path: screenshot });
   }

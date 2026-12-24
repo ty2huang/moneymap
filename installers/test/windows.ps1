@@ -98,6 +98,16 @@ Stop-Process -Id $service.ProcessId -Force
 for ($try = 0; $try -lt 30 -and -not (Get-RunningVersion); $try++) { Start-Sleep 1 }
 Assert-Version $OldVersion
 
+Step 'Stop and start'
+Write-Host (Invoke-NotElevated "`"$program`" stop")
+# Longer than Windows waits before it restarts a server that crashed.
+Start-Sleep 8
+if ((Get-Service MoneyMap).Status -ne 'Stopped' -or (Get-RunningVersion)) { Fail "it didn't stay stopped" }
+$said = Invoke-NotElevated "`"$program`" status"
+if ($said -notmatch 'moneymap-server start') { Fail "it didn't say how to start it: $said" }
+Write-Host (Invoke-NotElevated "`"$program`" start")
+Assert-Version $OldVersion
+
 Step 'Refuse a damaged download'
 $damaged = Join-Path $env:TEMP "damaged-$([Guid]::NewGuid())"
 Copy-Item -Recurse $New $damaged
