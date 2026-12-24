@@ -236,7 +236,7 @@ test("doesn’t change the folder when the person cancels", async () => {
   vi.mocked(pickFolder).mockResolvedValue("");
   await open("Backups");
   await click("Choose…");
-  await waitFor(() => expect(pickFolder).toHaveBeenCalled());
+  await waitFor(() => expect(pickFolder).toHaveBeenCalledWith("/data/backups"));
   expect(stub.setBackupFolder).not.toHaveBeenCalled();
 });
 

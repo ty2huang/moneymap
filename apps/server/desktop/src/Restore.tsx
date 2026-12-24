@@ -8,11 +8,12 @@ import { moment } from "./moment";
 import { useBackupChange } from "./useStatus";
 
 interface Props {
+  folder: string;
   timeZone: string;
   onClose: () => void;
 }
 
-export function Restore({ timeZone, onClose }: Props) {
+export function Restore({ folder, timeZone, onClose }: Props) {
   const [path, setPath] = useState("");
   const [recoveryKey, setRecoveryKey] = useState("");
   const inspect = useMutation({
@@ -97,7 +98,7 @@ export function Restore({ timeZone, onClose }: Props) {
         className="btn btn-secondary btn-sm"
         disabled={inspect.isPending}
         onClick={async () => {
-          const file = await pickBackup();
+          const file = await pickBackup(folder);
           if (file) choose(file);
         }}
       >

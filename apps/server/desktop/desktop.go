@@ -58,6 +58,17 @@ func (d *Desktop) stop(ctx context.Context) error {
 	return d.server.WaitUntilStopped(ctx)
 }
 
+// StartFolder is where the dialogs for backups open: in the server's folder, if this person can open it, and otherwise in
+// their own. Windows would open the last folder that was chosen in any app made with Wails, so the staging app could
+// start in the real server's backups.
+func (d *Desktop) StartFolder(backups string) (string, error) {
+	folder, err := os.Open(backups)
+	if err != nil {
+		return os.UserHomeDir()
+	}
+	return backups, folder.Close()
+}
+
 func (d *Desktop) IsTrayHidden() bool { return isTrayHidden() }
 
 func (d *Desktop) ShowTray() error { return d.tray.show() }

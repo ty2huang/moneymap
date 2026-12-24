@@ -101,7 +101,7 @@ func TestEverySizeOfTheIconGetsTheMark(t *testing.T) {
 			t.Fatal(err)
 		}
 		count := int(binary.LittleEndian.Uint16(marked[4:]))
-		if count != 7 {
+		if count != 11 {
 			t.Errorf("%s has %d sizes", path, count)
 		}
 		for i := range count {

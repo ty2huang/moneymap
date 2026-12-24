@@ -84,7 +84,9 @@ export function Backups({ status, onBack }: { status: BackupStatus; onBack: () =
           Restore a backup…
         </button>
       </div>
-      {isRestoring && <Restore timeZone={timeZone} onClose={() => setIsRestoring(false)} />}
+      {isRestoring && (
+        <Restore folder={status.folder} timeZone={timeZone} onClose={() => setIsRestoring(false)} />
+      )}
     </Screen>
   );
 }

@@ -74,7 +74,7 @@ export function useBackupActions(status: BackupStatus) {
       backUp.mutate(undefined);
     },
     chooseFolder: async () => {
-      const folder = await pickFolder();
+      const folder = await pickFolder(status.folder);
       if (!folder) return;
       backUp.reset();
       setFolder.mutate(folder);
