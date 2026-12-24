@@ -29,6 +29,13 @@ func checkPlatform() error {
 		"The server itself doesn't need it, and may already be running.")
 }
 
+// letOthersTakeFocus lets the app that already runs put its window in front, if this one only tells it to. Windows only
+// allows that to a program that the person just used, which is this one.
+func letOthersTakeFocus() {
+	const anyProcess = 0xFFFFFFFF
+	_, _, _ = windows.NewLazySystemDLL("user32.dll").NewProc("AllowSetForegroundWindow").Call(anyProcess)
+}
+
 func installedVersion(root registry.Key, path string) string {
 	key, err := registry.OpenKey(root, path, registry.QUERY_VALUE)
 	if err != nil {

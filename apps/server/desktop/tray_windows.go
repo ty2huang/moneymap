@@ -41,13 +41,10 @@ type tray struct {
 	app     *application.App
 	desktop *Desktop
 	window  *desktopWindow
-	// startedAlone is whether Windows started the app, so nobody is waiting for it to say anything.
-	startedAlone bool
-	wake         chan struct{}
-	program      string
+	wake    chan struct{}
+	program string
 	// file is what the program was when it started. An update puts another in its place, and leaves this one running.
-	file        fs.FileInfo
-	isReplacing bool // only read after the app has ended
+	file fs.FileInfo
 
 	mu        sync.Mutex
 	icon      *application.SystemTray // nil while it's hidden
@@ -59,8 +56,8 @@ type tray struct {
 	webOrigin string
 }
 
-func newTray(app *application.App, desktop *Desktop, window *desktopWindow, startedAlone bool) *tray {
-	t := &tray{app: app, desktop: desktop, window: window, startedAlone: startedAlone, wake: make(chan struct{}, 1)}
+func newTray(app *application.App, desktop *Desktop, window *desktopWindow) *tray {
+	t := &tray{app: app, desktop: desktop, window: window, wake: make(chan struct{}, 1)}
 	var err error
 	if t.program, err = os.Executable(); err == nil {
 		t.file, err = os.Stat(t.program)
@@ -151,7 +148,7 @@ func (t *tray) watch(ctx context.Context) {
 	var watcher traylook.Watcher
 	for {
 		status, err := t.ask(ctx)
-		if t.startedAlone && !t.window.isOpen() && connect.CodeOf(err) == connect.CodePermissionDenied {
+		if !t.window.isOpen() && connect.CodeOf(err) == connect.CodePermissionDenied {
 			// This person may not control the server, so the icon would be of no use to them.
 			t.app.Quit()
 			return
@@ -162,9 +159,13 @@ func (t *tray) watch(ctx context.Context) {
 		}
 		t.update(watcher.Look(time.Now(), status, err, installed), status.GetWebOrigin())
 		if t.wasReplaced() && !t.window.isOpen() {
-			t.isReplacing = true
-			t.app.Quit()
-			return
+			// The new one waits until this one has ended.
+			if err := exec.Command(t.program, "-tray", "-after", strconv.Itoa(os.Getpid())).Start(); err != nil {
+				slog.Error("starting the new version of this app", "error", err)
+			} else {
+				t.app.Quit()
+				return
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -198,14 +199,6 @@ func (t *tray) update(health traylook.Health, webOrigin string) {
 func (t *tray) wasReplaced() bool {
 	now, err := os.Stat(t.program)
 	return err == nil && t.file != nil && !os.SameFile(now, t.file)
-}
-
-// replaceThisProcess starts the program that an update put in this one's place, if that's why the app ended.
-func (t *tray) replaceThisProcess() error {
-	if !t.isReplacing {
-		return nil
-	}
-	return exec.Command(t.program, "-tray", "-after", strconv.Itoa(os.Getpid())).Start()
 }
 
 func (t *tray) onWindowClosed() {

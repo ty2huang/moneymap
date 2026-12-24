@@ -43,8 +43,9 @@ func giveRights(service windows.Handle, more string) error {
 	return windows.SetSecurityInfo(service, windows.SE_SERVICE, windows.DACL_SECURITY_INFORMATION, nil, nil, list, nil)
 }
 
-// letPeopleStart lets everyone who is signed in at this computer start the server, which can't do harm, so that Windows
-// doesn't ask them for an administrator. The server may stop itself, for the people that it lets do that.
+// letPeopleStart lets everyone who is signed in at this computer start the server, so that Windows doesn't ask them for an
+// administrator. The worst they can do with it is to get in the way of an installation, for which taking the server's port
+// would be enough. The server may stop itself, for the people that it lets do that.
 func letPeopleStart(name string) error {
 	server, err := ServiceAccount()
 	if err != nil {

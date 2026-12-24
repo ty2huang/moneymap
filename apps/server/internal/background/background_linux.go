@@ -131,12 +131,6 @@ func prepare() (files, error) {
 	if os.Geteuid() == 0 {
 		return files{}, errors.New("run this as yourself, without sudo: the server runs as the person who installs it")
 	}
-	// Terminals that didn't sign in, such as ones opened with su, don't have it, and systemctl needs it.
-	if os.Getenv("XDG_RUNTIME_DIR") == "" {
-		if err := os.Setenv("XDG_RUNTIME_DIR", "/run/user/"+strconv.Itoa(os.Getuid())); err != nil {
-			return files{}, err
-		}
-	}
 	return findFiles()
 }
 
@@ -198,13 +192,29 @@ func writeUnit(unit *template.Template, path, programInUnit string) error {
 }
 
 func systemctl(args ...string) error {
-	return command("systemctl", append([]string{"--user"}, args...)...)
+	_, err := askSystemd(args...)
+	return err
+}
+
+func askSystemd(args ...string) (string, error) {
+	// Terminals that didn't sign in, such as ones opened with su, don't have it, and systemctl needs it.
+	if os.Getenv("XDG_RUNTIME_DIR") == "" {
+		if err := os.Setenv("XDG_RUNTIME_DIR", "/run/user/"+strconv.Itoa(os.Getuid())); err != nil {
+			return "", err
+		}
+	}
+	return output("systemctl", append([]string{"--user"}, args...)...)
 }
 
 func command(name string, args ...string) error {
+	_, err := output(name, args...)
+	return err
+}
+
+func output(name string, args ...string) (string, error) {
 	out, err := exec.Command(name, args...).CombinedOutput()
 	if err != nil {
-		return fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
+		return "", fmt.Errorf("%s %s: %w: %s", name, strings.Join(args, " "), err, strings.TrimSpace(string(out)))
 	}
-	return nil
+	return string(out), nil
 }

@@ -145,7 +145,7 @@ func Install(address string) error {
 	if err := letPeopleStart(edition.Current.Service); err != nil {
 		return err
 	}
-	if err := s.Start(); err != nil {
+	if err := Start(); err != nil {
 		return err
 	}
 	if err := waitUntilUp(address); err != nil {

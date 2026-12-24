@@ -62,7 +62,14 @@ func run() error {
 		return nil
 	}
 	if err := checkPlatform(); err != nil {
+		if *isInBackground {
+			// Windows started it, so nobody asked for the window that can't be shown.
+			return nil
+		}
 		return err
+	}
+	if !*isInBackground {
+		letOthersTakeFocus()
 	}
 	client, err := control.NewClient(*dataDir)
 	if err != nil {
@@ -108,15 +115,12 @@ func run() error {
 	})
 	app.Event.OnApplicationEvent(events.Common.ApplicationStarted, func(*application.ApplicationEvent) { close(started) })
 	window.app = app
-	desktop.tray = newTray(app, desktop, window, *isInBackground)
+	desktop.tray = newTray(app, desktop, window)
 	window.onClosed = desktop.tray.onWindowClosed
 	if !*isInBackground {
 		window.open()
 	}
-	if err := app.Run(); err != nil {
-		return err
-	}
-	return desktop.tray.replaceThisProcess()
+	return app.Run()
 }
 
 func icon() []byte {

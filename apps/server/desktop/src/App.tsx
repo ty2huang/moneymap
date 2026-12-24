@@ -91,7 +91,7 @@ function Stopped() {
   return (
     <>
       <Hero mood="stopped" title={`${appName} is stopped`}>
-        Nobody can open your records until you start it. It also starts with this computer.
+        Nobody can open your records until you start it or restart this computer.
       </Hero>
       <button
         type="button"

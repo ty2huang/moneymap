@@ -90,6 +90,10 @@ try {
   Get-Content $said, "$said.out" | Write-Host
   if ($try.ExitCode -eq 0) { Fail 'a visitor got the recovery key' }
   if (-not (Select-String -Quiet 'only administrators' $said)) { Fail 'the visitor was not told why' }
+  # Everyone may do this one.
+  $try = Start-Process $program -ArgumentList 'start' -Credential $visitor -WorkingDirectory $env:SystemRoot -RedirectStandardError $said -RedirectStandardOutput "$said.out" -LoadUserProfile -PassThru -Wait
+  Get-Content $said, "$said.out" | Write-Host
+  if ($try.ExitCode -ne 0) { Fail "a visitor couldn't start the server" }
 }
 finally { Remove-LocalUser mm-visitor }
 

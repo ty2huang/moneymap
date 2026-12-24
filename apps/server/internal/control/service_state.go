@@ -6,6 +6,8 @@ import (
 	"fmt"
 	"time"
 
+	"connectrpc.com/connect"
+
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
@@ -25,7 +27,10 @@ func (c Client) StartInstalled(ctx context.Context) error {
 	}
 	ctx, cancel := context.WithTimeout(ctx, startLimit)
 	defer cancel()
-	return c.waitFor(ctx, "it was started but doesn't answer", func(err error) bool { return err == nil })
+	return c.waitFor(ctx, "it was started but doesn't answer", func(err error) bool {
+		// The server also runs if it turns this person away, who may start it all the same.
+		return err == nil || connect.CodeOf(err) == connect.CodePermissionDenied
+	})
 }
 
 // WaitUntilStopped is for after Stop, which answers before the server has stopped.

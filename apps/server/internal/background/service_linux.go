@@ -1,20 +1,17 @@
 package background
 
-import (
-	"os/exec"
-	"strings"
-)
+import "strings"
 
 // Start starts the installed server, and returns before it answers.
 func Start() error { return systemctl("start", unit) }
 
 // InstalledState is for when the installed server doesn't answer.
 func InstalledState() State {
-	out, err := exec.Command("systemctl", "--user", "show", "--property=LoadState,ActiveState,Result", unit).Output()
+	out, err := askSystemd("show", "--property=LoadState,ActiveState,Result", unit)
 	if err != nil {
 		return Down
 	}
-	return stateFrom(string(out), isUpdating())
+	return stateFrom(out, isUpdating())
 }
 
 func stateFrom(shown string, isUpdating bool) State {
