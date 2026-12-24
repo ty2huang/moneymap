@@ -405,7 +405,7 @@ func (u *Updates) install(ctx context.Context, isAsked bool) {
 	}
 }
 
-// stumble waits longer each time, because every try makes a backup, and new backups replace old ones.
+// stumble waits longer each time, because a try can make a backup, and new backups replace old ones.
 func (u *Updates) stumble(ctx context.Context) {
 	wait := u.timing.retryDownload
 	for range u.plan.Stumbles {

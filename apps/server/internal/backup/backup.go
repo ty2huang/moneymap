@@ -259,6 +259,11 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 		return "", &Error{FolderMissing, fmt.Errorf("%q isn't a full path", path)}
 	}
 	path = filepath.Clean(path)
+	if path == b.standardFolder() {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			return "", &Error{FolderMissing, err}
+		}
+	}
 	if err := useFolder(ctx, path); err != nil {
 		return "", err
 	}
@@ -503,7 +508,10 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 	isNew, err = b.backUpUnlessSame(ctx, folder)
 	switch {
 	case ctx.Err() != nil || errors.Is(err, errNotPaired):
-	case err == nil || errors.Is(err, errNothingSaved):
+	case err == nil:
+		b.tidy(ctx, folder)
+		b.setResult(ctx, failure{})
+	case errors.Is(err, errNothingSaved):
 		b.setResult(ctx, failure{})
 	default:
 		b.setResult(ctx, failure{household.ID, err})
@@ -511,6 +519,7 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 	return isNew, err
 }
 
+// backUpUnlessSame needs a tidy after it, once nobody needs an older backup anymore.
 func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bool, err error) {
 	household, paired := b.records.Household()
 	if !paired {
@@ -547,7 +556,6 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 	if err := b.change(ctx, func(s *settings) { *s.latestFor(chosen) = &checked }); err != nil {
 		return false, err
 	}
-	b.tidy(ctx, folder, last)
 	return false, nil
 }
 
@@ -594,15 +602,19 @@ func (b *Backups) BackUpHere(ctx context.Context) error {
 	if errors.Is(err, errNotPaired) || errors.Is(err, errNothingSaved) {
 		return nil
 	}
+	if err == nil {
+		b.tidy(ctx, "")
+	}
 	return err
 }
 
 func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
-	folder := chosen
 	if chosen == "" {
-		folder = b.standardFolder()
+		if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
+			return folderError(err)
+		}
 	}
-	made, err := b.write(ctx, folder)
+	made, err := b.write(ctx, b.folder(settings{Folder: chosen}))
 	if err != nil {
 		return err
 	}
@@ -615,15 +627,17 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 		return err
 	}
 	slog.Info("backed up")
-	b.tidy(ctx, folder, made)
 	return nil
 }
 
-// tidy deletes old backups from the folder that made was just written to. It only logs problems, because that one is fine
-// without it.
-func (b *Backups) tidy(ctx context.Context, folder string, made *latest) {
+// tidy deletes old backups from the chosen folder, or from the standard one if chosen is empty. Call it after
+// backUpUnlessSame. It only logs problems, because the newest backup is fine without it.
+func (b *Backups) tidy(ctx context.Context, chosen string) {
+	b.mu.Lock()
+	newest := *b.settings.latestFor(chosen)
+	b.mu.Unlock()
 	// Not with the time now: if the clock was just put back, the new backup would count as one from the future, which go first.
-	if err := prune(ctx, folder, made.HouseholdID, made.At); err != nil {
+	if err := prune(ctx, b.folder(settings{Folder: chosen}), newest.HouseholdID, newest.At); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
 }
@@ -674,8 +688,8 @@ func (b *Backups) workspace(ctx context.Context) (path string, done func(), err 
 	}, nil
 }
 
-// List returns this household's backups in the chosen folder and the standard one, newest first. It leaves out a folder
-// that it can't open.
+// List returns this household's backups in the chosen folder and the standard one, newest first. It leaves out a
+// chosen folder that it can't open.
 func (b *Backups) List() ([]Backup, error) {
 	household, paired := b.records.Household()
 	if !paired {
@@ -686,7 +700,7 @@ func (b *Backups) List() ([]Backup, error) {
 	b.mu.Unlock()
 	now := b.now()
 	backups, err := list(b.standardFolder(), household.ID, now)
-	if err != nil {
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	if chosen != "" && chosen != b.standardFolder() {
@@ -742,22 +756,23 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 			return err
 		}
 	}
-	var replaced *latest
+	hasCopy := false
 	if err := b.records.Replace(ctx, work, func() error {
-		records, err := b.records.Describe(ctx)
-		if err == nil && !records.IsUntouched {
-			replaced, err = b.write(ctx, b.standardFolder())
+		_, err := b.backUpUnlessSame(ctx, "")
+		if errors.Is(err, errNothingSaved) {
+			return nil
 		}
 		if err != nil {
 			return fmt.Errorf("backing up the records that would be replaced: %w", err)
 		}
+		hasCopy = true
 		return nil
 	}); err != nil {
 		return err
 	}
 	slog.Info("restored a backup")
-	if replaced != nil {
-		b.tidy(ctx, b.standardFolder(), replaced)
+	if hasCopy {
+		b.tidy(ctx, "")
 	}
 	return nil
 }
