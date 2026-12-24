@@ -8,6 +8,7 @@ import { whileUsed } from "../lib/whileUsed";
 import { readChangeSet, readRecord, writeEdit } from "./codec";
 import { consequencesOf } from "./consequences";
 import {
+  joinStep,
   type Left,
   type SheetName,
   type Step,
@@ -92,7 +93,8 @@ export interface UndoResult {
   left: Left[];
 }
 
-type Origin = "edit" | "undo" | "redo";
+// partOf: see save.
+type Origin = "edit" | "undo" | "redo" | { partOf: string };
 type AnyRecord = { id: string };
 
 interface Pending {
@@ -105,6 +107,11 @@ interface Pending {
   landed: boolean;
   answer: Outcome | null;
   resolve: (outcome: Outcome) => void;
+}
+
+interface SaveOptions {
+  allOrNothing?: boolean;
+  partOf?: string;
 }
 
 interface Asked {
@@ -208,6 +215,15 @@ export class HouseholdClient {
     this.#endOutage();
     clearTimeout(this.#retry);
     this.#drop();
+    this.#store.setState({ status: "connecting" });
+  }
+
+  // Calls back each time the records are up to date after connecting. Unlike a subscription to the store, it doesn't keep
+  // the household open.
+  onLive(listener: () => void): () => void {
+    return this.#store.subscribe((now, before) => {
+      if (now.status === "live" && before.status !== "live") listener();
+    });
   }
 
   retry() {
@@ -598,8 +614,10 @@ export class HouseholdClient {
     });
   }
 
-  save(edits: Edit[], { allOrNothing = false } = {}): Promise<Outcome> {
-    return this.#commit(edits, "edit", allOrNothing);
+  // Edits that the app makes by itself name the field whose change led to them in partOf. Undoing that change takes them
+  // back too, and they never are a step of their own.
+  save(edits: Edit[], { allOrNothing = false, partOf }: SaveOptions = {}): Promise<Outcome> {
+    return this.#commit(edits, partOf ? { partOf } : "edit", allOrNothing);
   }
 
   #commit(edits: Edit[], origin: Origin, allOrNothing = false): Promise<Outcome> {
@@ -664,7 +682,10 @@ export class HouseholdClient {
   }
 
   #remember(step: Step, origin: Origin) {
-    if (origin === "undo") this.#redo.push(step);
+    if (typeof origin === "object") {
+      this.#undo = joinStep(this.#undo, step, origin.partOf);
+      this.#redo = joinStep(this.#redo, step, origin.partOf);
+    } else if (origin === "undo") this.#redo.push(step);
     else {
       this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
       const sheets = sheetsOf(step);

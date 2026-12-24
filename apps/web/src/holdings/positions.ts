@@ -1,10 +1,13 @@
 import type { Holding } from "../data/reports";
 import { stockKey } from "../investments/rows";
+import { daysSince } from "../lib/dates";
 import { groupBy } from "../lib/groupBy";
 import type { Currency } from "../lib/money";
 
 export interface Position extends Holding {
   currency: Currency;
+  // The household has traded its symbol on several exchanges, or its exchange isn't known.
+  isUnclear: boolean;
 }
 
 // Cents in the household's currency.
@@ -14,6 +17,12 @@ export interface Sums {
   // What was paid, or received for a short position.
   cost: number | null;
 }
+
+const RECENT_DAYS = 7;
+
+// Whether the price comes by itself, so nobody has to type it in. A long weekend or a halt can leave it a few days old.
+export const isDownloaded = ({ priceFrom }: Pick<Holding, "priceFrom">) =>
+  priceFrom?.what === "market" && daysSince(priceFrom.date) <= RECENT_DAYS;
 
 // One stock on one side, in every account that holds it.
 export interface HeldStock extends Sums {
@@ -26,6 +35,7 @@ export interface HeldStock extends Sums {
   averagePrice: number | null;
   price: number | null;
   priceFrom: Holding["priceFrom"];
+  isUnclear: boolean;
   // The largest first.
   parts: Position[];
 }
@@ -67,6 +77,7 @@ function stockOf(id: string, parts: Position[]): HeldStock | null {
     currency: first.currency,
     price: first.price,
     priceFrom: first.priceFrom,
+    isUnclear: first.isUnclear,
     shares,
     averagePrice: isKnown((h) => h.averagePrice, parts) ? Math.round(paid) : null,
     value: isValued ? known.value : null,

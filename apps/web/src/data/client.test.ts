@@ -223,6 +223,45 @@ test("undo takes back only your own edits", async () => {
   expect(jordan.store.getState().canUndo).toEqual([]);
 });
 
+test("what the app adds to an edit by itself is undone and redone with that edit", async () => {
+  const jordan = await join("jordan");
+  void add(jordan);
+  await settle();
+  void change(jordan, { payee: "Tea" });
+  await settle();
+  const later = { ...coffee, id: "019a0000-0000-7000-8000-000000000002" };
+  void jordan.save([{ op: "create", kind: "transaction", id: later.id, record: later }]);
+  await settle();
+  const patch = { amount: 800 };
+  void jordan.save([{ op: "update", kind: "transaction", id: ID, patch }], { partOf: "payee" });
+  await settle();
+
+  void jordan.undo("transactions");
+  await settle();
+  expect(jordan.store.getState().records.transaction.has(later.id)).toBe(false);
+  expect(rowOf(jordan)).toMatchObject({ payee: "Tea", amount: 800 });
+  void jordan.undo("transactions");
+  await settle();
+  expect(rowOf(jordan)).toEqual(coffee);
+  void jordan.redo("transactions");
+  await settle();
+  expect(rowOf(jordan)).toMatchObject({ payee: "Tea", amount: 800 });
+});
+
+test("waiting to be connected doesn’t keep a household open", async () => {
+  const jordan = await join("jordan");
+  const onLive = vi.fn();
+  jordan.onLive(onLive);
+  for (const socket of [...server.sockets]) socket.drop();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(onLive).toHaveBeenCalledTimes(1);
+  jordan.stop();
+  expect(jordan.store.getState().status).toBe("connecting");
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  expect(server.sockets.size).toBe(0);
+  expect(onLive).toHaveBeenCalledTimes(1);
+});
+
 test("redo puts it back, until there’s a new edit", async () => {
   const jordan = await join("jordan");
   void add(jordan);

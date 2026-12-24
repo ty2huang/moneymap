@@ -241,6 +241,8 @@ const (
 	Error_CODE_RECEIVED_TOO_HIGH      Error_Code = 31
 	Error_CODE_SAME_ACCOUNT           Error_Code = 32
 	Error_CODE_NOT_INVESTMENT_ACCOUNT Error_Code = 40
+	// Something on the internet that the server needs for this didn't answer.
+	Error_CODE_UNAVAILABLE Error_Code = 50
 	// The server had a problem. Nothing was saved.
 	Error_CODE_INTERNAL Error_Code = 99
 )
@@ -266,6 +268,7 @@ var (
 		31: "CODE_RECEIVED_TOO_HIGH",
 		32: "CODE_SAME_ACCOUNT",
 		40: "CODE_NOT_INVESTMENT_ACCOUNT",
+		50: "CODE_UNAVAILABLE",
 		99: "CODE_INTERNAL",
 	}
 	Error_Code_value = map[string]int32{
@@ -287,6 +290,7 @@ var (
 		"CODE_RECEIVED_TOO_HIGH":      31,
 		"CODE_SAME_ACCOUNT":           32,
 		"CODE_NOT_INVESTMENT_ACCOUNT": 40,
+		"CODE_UNAVAILABLE":            50,
 		"CODE_INTERNAL":               99,
 	}
 )
@@ -2409,14 +2413,14 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"change_set\x18\x02 \x01(\v2\x1b.moneymap.home.v1.ChangeSetR\tchangeSet\"U\n" +
 	"\fChangeResult\x12\x14\n" +
 	"\x05saved\x18\x01 \x01(\bR\x05saved\x12/\n" +
-	"\x06errors\x18\x02 \x03(\v2\x17.moneymap.home.v1.ErrorR\x06errors\"\xfe\x04\n" +
+	"\x06errors\x18\x02 \x03(\v2\x17.moneymap.home.v1.ErrorR\x06errors\"\x94\x05\n" +
 	"\x05Error\x120\n" +
 	"\x04code\x18\x01 \x01(\x0e2\x1c.moneymap.home.v1.Error.CodeR\x04code\x12\x14\n" +
 	"\x05field\x18\x02 \x01(\tR\x05field\x12$\n" +
 	"\vlimit_cents\x18\x03 \x01(\x03H\x00R\n" +
 	"limitCents\x88\x01\x01\x12\x1d\n" +
 	"\n" +
-	"related_id\x18\x04 \x01(\tR\trelatedId\"\xd7\x03\n" +
+	"related_id\x18\x04 \x01(\tR\trelatedId\"\xed\x03\n" +
 	"\x04Code\x12\x14\n" +
 	"\x10CODE_UNSPECIFIED\x10\x00\x12\x10\n" +
 	"\fCODE_INVALID\x10\x01\x12\x11\n" +
@@ -2435,7 +2439,8 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x19CODE_RECEIVED_BEFORE_SENT\x10\x1e\x12\x1a\n" +
 	"\x16CODE_RECEIVED_TOO_HIGH\x10\x1f\x12\x15\n" +
 	"\x11CODE_SAME_ACCOUNT\x10 \x12\x1f\n" +
-	"\x1bCODE_NOT_INVESTMENT_ACCOUNT\x10(\x12\x11\n" +
+	"\x1bCODE_NOT_INVESTMENT_ACCOUNT\x10(\x12\x14\n" +
+	"\x10CODE_UNAVAILABLE\x102\x12\x11\n" +
 	"\rCODE_INTERNAL\x10cB\x0e\n" +
 	"\f_limit_cents\"i\n" +
 	"\bPresence\x12*\n" +

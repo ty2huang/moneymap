@@ -193,7 +193,8 @@ message Trade {
   string account_id = 3;
   // In capitals. The server capitalizes it and removes spaces around it, and does the same to exchange.
   string symbol = 4;
-  // Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
+  // Such as "TSX" or "NYSE". Empty if not known, and then it gets no downloaded prices. T is Telus on one and AT&T on the
+  // other.
   string exchange = 5;
   // Never negative: side says which way.
   optional int64 shares_e8 = 6;
@@ -209,8 +210,9 @@ enum Side {
   SIDE_SELL = 2;
 }
 
-// What a share was worth at the end of a day, typed in by someone. The latest of these and the trades in the same share
-// is its price now. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
+// What a share was worth at the end of a day, typed in by someone. The server also downloads prices for shares whose
+// exchange it knows. The latest of those, these and the trades in the same share is its price now, and a typed-in one
+// counts before a downloaded one of the same day. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
 // currency and day, and only its price can change.
 message SharePrice {
   string symbol = 1;

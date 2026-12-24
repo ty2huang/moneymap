@@ -25,6 +25,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 	"github.com/ty2huang/moneymap/apps/server/internal/httpapi"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/market"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/setup"
@@ -182,7 +183,8 @@ func runLocal(ctx context.Context, c config, listener, controls net.Listener) (e
 	}
 	served, err := home.OpenHousehold(ctx, home.HouseholdOptions{
 		Path: path, Household: household, SignIn: live.LocalSignIn{HouseholdID: household.ID, Members: localMembers},
-		Channel: channel.Unencrypted, Backups: backups, Rates: rates.BankOfCanada, Version: httpapi.Version,
+		Channel: channel.Unencrypted, Backups: backups, Rates: rates.BankOfCanada, Prices: market.YahooFinance,
+		Version: httpapi.Version,
 	})
 	if err != nil {
 		return err
@@ -230,7 +232,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 	}
 	served, err := home.Open(ctx, home.Options{
 		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
-		Rates: rates.BankOfCanada,
+		Rates: rates.BankOfCanada, Prices: market.YahooFinance,
 	})
 	if err != nil {
 		return err

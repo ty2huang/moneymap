@@ -153,6 +153,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/home`       | Serving the household that the cloud assigned. All that a tunnel reaches        |
 | `internal/setup`      | The page that shows the pairing code                                            |
 | `internal/rates`      | Downloading exchange rates                                                      |
+| `internal/market`     | Share prices and searching for shares                                           |
 | `internal/member`     | Who a request comes from. Everything that touches records needs one             |
 | `internal/backup`     | Making, keeping and restoring backups                                           |
 | `internal/control`    | The channel to the desktop app and the command line                             |
@@ -164,9 +165,11 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/keyfile`    | Private keys on disk                                                            |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 
-It saves every kind of record in the contract, and answers every report. Not answered yet: a record's history, searching for shares, and presence.
+It saves every kind of record in the contract, and answers every report. Not answered yet: a record's history, and presence.
 
-Share prices are typed in, or come from trades, because there's no price provider yet. Exchange rates come from the [Bank of Canada](https://www.bankofcanada.ca/valet/docs), which has them from 2017 on. Amounts from before that use the first one.
+Share prices come from Yahoo Finance, which has no official API: `internal/market` asks what its website asks, without an account or key, so it can stop working any day. Prices that people type in or trade at always work, and are used until there's a newer one. The server asks Yahoo itself, not through the cloud, because then the cloud would learn which shares a household has. The tests use a stand-in for Yahoo. To try the real one, set `MONEYMAP_TEST_YAHOO=1` and run `go test ./internal/market`.
+
+Exchange rates come from the [Bank of Canada](https://www.bankofcanada.ca/valet/docs), which has them from 2017 on. Amounts from before that use the first one.
 
 ## Changing the database
 

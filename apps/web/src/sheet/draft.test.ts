@@ -37,6 +37,22 @@ describe("editing a cell", () => {
     ]);
     expect(readDraft(column, row, typed)).toEqual({ patch: { fruit: "Pear" } });
   });
+  test("lists what a search found after its own", () => {
+    const found = [{ label: "Persimmon", patch: { fruit: "Persimmon" } }];
+    const typed = { ...typeText(opened, "gra"), found };
+    expect(listedOptions(column, typed).map((x) => x.label)).toEqual(["Grape", "Persimmon"]);
+    expect(typeText(typed, "pers").found).toEqual(found);
+    expect(typeText(typed, "grap").found).toEqual([]);
+    expect(typeText(typed, "").found).toEqual([]);
+  });
+  test("lists exactly what was typed first, even if a search found it", () => {
+    const found = [
+      { label: "Peach", patch: { fruit: "Peach" } },
+      { label: "PE", patch: { fruit: "PE" } },
+    ];
+    const listed = listedOptions(column, { ...typeText(opened, "pe"), found });
+    expect(listed.map((x) => x.label)).toEqual(["PE", "Pear", "Ripe pear", "Grape", "Peach"]);
+  });
   test("the arrow keys go around the list", () => {
     const last = moveOption(column, moveOption(column, opened, -1), -1);
     expect(readDraft(column, row, last)).toEqual({ patch: { fruit: "Pear" } });

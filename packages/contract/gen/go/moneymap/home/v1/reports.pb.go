@@ -891,14 +891,20 @@ type Holding struct {
 	AccountId string                 `protobuf:"bytes,1,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	Symbol    string                 `protobuf:"bytes,2,opt,name=symbol,proto3" json:"symbol,omitempty"`
 	Exchange  string                 `protobuf:"bytes,3,opt,name=exchange,proto3" json:"exchange,omitempty"`
-	// Empty if not known.
+	// Of the company or fund. Empty if not known.
 	Name string `protobuf:"bytes,4,opt,name=name,proto3" json:"name,omitempty"`
 	// Negative when sold short.
 	SharesE8 int64 `protobuf:"varint,5,opt,name=shares_e8,json=sharesE8,proto3" json:"shares_e8,omitempty"`
 	// Missing if a trade has no price.
 	AveragePriceE8 *int64 `protobuf:"varint,6,opt,name=average_price_e8,json=averagePriceE8,proto3,oneof" json:"average_price_e8,omitempty"`
 	PriceE8        *int64 `protobuf:"varint,7,opt,name=price_e8,json=priceE8,proto3,oneof" json:"price_e8,omitempty"`
-	// Set when there's no market price and this is from the last trade.
+	// Where price_e8 is from: the latest of the market's, the typed-in ones and the trades. This or one of the next two is
+	// set, to the day it's from.
+	MarketPriceOn *string `protobuf:"bytes,15,opt,name=market_price_on,json=marketPriceOn,proto3,oneof" json:"market_price_on,omitempty"`
+	// Set with market_price_on: the market's price on that day, in the account's currency. price_e8 is for the shares held
+	// now, so the two are different if there was a split since then.
+	MarketPriceE8 *int64 `protobuf:"varint,16,opt,name=market_price_e8,json=marketPriceE8,proto3,oneof" json:"market_price_e8,omitempty"`
+	// Set when it's from a trade.
 	PriceFromTradeOn *string `protobuf:"bytes,8,opt,name=price_from_trade_on,json=priceFromTradeOn,proto3,oneof" json:"price_from_trade_on,omitempty"`
 	// Missing without a price, and if missing_trades is set. Balances leave those shares out too.
 	ValueCents     *int64 `protobuf:"varint,9,opt,name=value_cents,json=valueCents,proto3,oneof" json:"value_cents,omitempty"`
@@ -907,7 +913,7 @@ type Holding struct {
 	GainHomeCents  *int64 `protobuf:"varint,12,opt,name=gain_home_cents,json=gainHomeCents,proto3,oneof" json:"gain_home_cents,omitempty"`
 	// More were sold than bought in an account that can't sell short, so a purchase is missing.
 	MissingTrades bool `protobuf:"varint,13,opt,name=missing_trades,json=missingTrades,proto3" json:"missing_trades,omitempty"`
-	// Set when the price was typed in: the day it's from.
+	// Set when it was typed in.
 	PricedOn      *string `protobuf:"bytes,14,opt,name=priced_on,json=pricedOn,proto3,oneof" json:"priced_on,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -988,6 +994,20 @@ func (x *Holding) GetAveragePriceE8() int64 {
 func (x *Holding) GetPriceE8() int64 {
 	if x != nil && x.PriceE8 != nil {
 		return *x.PriceE8
+	}
+	return 0
+}
+
+func (x *Holding) GetMarketPriceOn() string {
+	if x != nil && x.MarketPriceOn != nil {
+		return *x.MarketPriceOn
+	}
+	return ""
+}
+
+func (x *Holding) GetMarketPriceE8() int64 {
+	if x != nil && x.MarketPriceE8 != nil {
+		return *x.MarketPriceE8
 	}
 	return 0
 }
@@ -1843,11 +1863,16 @@ func (x *HistoryEntry) GetAfter() *Record {
 	return nil
 }
 
-// Matches symbols and company names in the server's own list, so searches stay in the house.
+// Shares listed in Canada and the US. The home server looks them up on Yahoo Finance itself, so MoneyMap's cloud never
+// learns what anyone searches for. Fails with CODE_UNAVAILABLE if Yahoo Finance doesn't answer, and any symbol can still be
+// typed in then. Searching again before an answer has arrived ends the earlier search, with the same error.
 type SearchSecuritiesRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Query         string                 `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
-	Limit         uint32                 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// A symbol, or part of a name, of at most 100 characters. Empty asks for the household's own shares: all that the
+	// server has looked up for its trades. Viewers can only ask for those.
+	Query string `protobuf:"bytes,1,opt,name=query,proto3" json:"query,omitempty"`
+	// At most 20, which 0 stands for too. The household's own always come in full.
+	Limit         uint32 `protobuf:"varint,2,opt,name=limit,proto3" json:"limit,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1940,12 +1965,14 @@ func (x *SearchSecuritiesResponse) GetSecurities() []*Security {
 	return nil
 }
 
+// symbol and exchange are written as on trades.
 type Security struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Symbol        string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	Exchange      string                 `protobuf:"bytes,2,opt,name=exchange,proto3" json:"exchange,omitempty"`
-	Name          string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
-	Currency      Currency               `protobuf:"varint,4,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Symbol   string                 `protobuf:"bytes,1,opt,name=symbol,proto3" json:"symbol,omitempty"`
+	Exchange string                 `protobuf:"bytes,2,opt,name=exchange,proto3" json:"exchange,omitempty"`
+	Name     string                 `protobuf:"bytes,3,opt,name=name,proto3" json:"name,omitempty"`
+	// What it's traded in. Unspecified in search results, because Yahoo Finance doesn't say.
+	Currency      Currency `protobuf:"varint,4,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2074,7 +2101,7 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\"\x14\n" +
 	"\x12GetHoldingsRequest\"L\n" +
 	"\x13GetHoldingsResponse\x125\n" +
-	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\x8f\x05\n" +
+	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\x91\x06\n" +
 	"\aHolding\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
@@ -2083,19 +2110,23 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x04name\x18\x04 \x01(\tR\x04name\x12\x1b\n" +
 	"\tshares_e8\x18\x05 \x01(\x03R\bsharesE8\x12-\n" +
 	"\x10average_price_e8\x18\x06 \x01(\x03H\x00R\x0eaveragePriceE8\x88\x01\x01\x12\x1e\n" +
-	"\bprice_e8\x18\a \x01(\x03H\x01R\apriceE8\x88\x01\x01\x122\n" +
-	"\x13price_from_trade_on\x18\b \x01(\tH\x02R\x10priceFromTradeOn\x88\x01\x01\x12$\n" +
-	"\vvalue_cents\x18\t \x01(\x03H\x03R\n" +
+	"\bprice_e8\x18\a \x01(\x03H\x01R\apriceE8\x88\x01\x01\x12+\n" +
+	"\x0fmarket_price_on\x18\x0f \x01(\tH\x02R\rmarketPriceOn\x88\x01\x01\x12+\n" +
+	"\x0fmarket_price_e8\x18\x10 \x01(\x03H\x03R\rmarketPriceE8\x88\x01\x01\x122\n" +
+	"\x13price_from_trade_on\x18\b \x01(\tH\x04R\x10priceFromTradeOn\x88\x01\x01\x12$\n" +
+	"\vvalue_cents\x18\t \x01(\x03H\x05R\n" +
 	"valueCents\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"gain_cents\x18\n" +
-	" \x01(\x03H\x04R\tgainCents\x88\x01\x01\x12-\n" +
-	"\x10value_home_cents\x18\v \x01(\x03H\x05R\x0evalueHomeCents\x88\x01\x01\x12+\n" +
-	"\x0fgain_home_cents\x18\f \x01(\x03H\x06R\rgainHomeCents\x88\x01\x01\x12%\n" +
+	" \x01(\x03H\x06R\tgainCents\x88\x01\x01\x12-\n" +
+	"\x10value_home_cents\x18\v \x01(\x03H\aR\x0evalueHomeCents\x88\x01\x01\x12+\n" +
+	"\x0fgain_home_cents\x18\f \x01(\x03H\bR\rgainHomeCents\x88\x01\x01\x12%\n" +
 	"\x0emissing_trades\x18\r \x01(\bR\rmissingTrades\x12 \n" +
-	"\tpriced_on\x18\x0e \x01(\tH\aR\bpricedOn\x88\x01\x01B\x13\n" +
+	"\tpriced_on\x18\x0e \x01(\tH\tR\bpricedOn\x88\x01\x01B\x13\n" +
 	"\x11_average_price_e8B\v\n" +
-	"\t_price_e8B\x16\n" +
+	"\t_price_e8B\x12\n" +
+	"\x10_market_price_onB\x12\n" +
+	"\x10_market_price_e8B\x16\n" +
 	"\x14_price_from_trade_onB\x0e\n" +
 	"\f_value_centsB\r\n" +
 	"\v_gain_centsB\x13\n" +

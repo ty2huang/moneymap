@@ -1443,7 +1443,8 @@ type Trade struct {
 	AccountId string `protobuf:"bytes,3,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
 	// In capitals. The server capitalizes it and removes spaces around it, and does the same to exchange.
 	Symbol string `protobuf:"bytes,4,opt,name=symbol,proto3" json:"symbol,omitempty"`
-	// Such as "TSX" or "NYSE". Empty if not known. T is Telus on one and AT&T on the other.
+	// Such as "TSX" or "NYSE". Empty if not known, and then it gets no downloaded prices. T is Telus on one and AT&T on the
+	// other.
 	Exchange string `protobuf:"bytes,5,opt,name=exchange,proto3" json:"exchange,omitempty"`
 	// Never negative: side says which way.
 	SharesE8 *int64 `protobuf:"varint,6,opt,name=shares_e8,json=sharesE8,proto3,oneof" json:"shares_e8,omitempty"`
@@ -1548,8 +1549,9 @@ func (x *Trade) GetDescription() string {
 	return ""
 }
 
-// What a share was worth at the end of a day, typed in by someone. The latest of these and the trades in the same share
-// is its price now. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
+// What a share was worth at the end of a day, typed in by someone. The server also downloads prices for shares whose
+// exchange it knows. The latest of those, these and the trades in the same share is its price now, and a typed-in one
+// counts before a downloaded one of the same day. Between two known prices, past values follow a straight line. There's one for each symbol, exchange,
 // currency and day, and only its price can change.
 type SharePrice struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`

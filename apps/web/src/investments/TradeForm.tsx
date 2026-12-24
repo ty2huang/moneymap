@@ -1,3 +1,4 @@
+import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import type { Side } from "../data/model";
 import { centsText, currencySymbol, money, parseMoney } from "../lib/money";
@@ -6,8 +7,8 @@ import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
-import { EXCHANGES, type SheetContext, SIDES, stocksIn, usualExchange } from "./columns";
-import { cashChange, type TradePatch, type TradeRow } from "./rows";
+import { EXCHANGES, inOrder, notASymbol, type SheetContext, SIDES, stocksIn } from "./columns";
+import { cashChange, type Stock, stockKey, type TradePatch, type TradeRow } from "./rows";
 import { MOST_SYMBOL } from "./rules";
 
 interface Props {
@@ -19,18 +20,21 @@ interface Props {
   onClose: () => void;
 }
 
+const SEARCH_AFTER_MS = 250;
+
 type Problem = {
   field: "symbol" | "shares" | "price" | "fee" | "date" | "account";
   message: string;
 };
 
 export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
-  const { accounts, getRows, canEdit } = context;
+  const { accounts, getRows, securities, canEdit } = context;
   const isNew = Boolean(row.isNew);
   const [fields, setFields] = useState({
     side: row.side,
     symbol: row.symbol,
     exchange: row.exchange,
+    isExchangeTyped: false,
     shares: row.shares === null ? "" : e8Text(row.shares),
     price: row.price === null ? "" : e8Text(row.price, 2),
     fee: row.fee ? centsText(row.fee) : "",
@@ -42,11 +46,61 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   const [isDeleting, setIsDeleting] = useState(false);
   const symbols = useId();
   const exchanges = useId();
-  const stocks = stocksIn(getRows());
+  const rows = getRows();
+  const stocks = stocksIn(rows);
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
 
   const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
-  const symbol = currencySymbol(currency);
+  const prefix = currencySymbol(currency);
+  const { data: found = [] } = useQuery({
+    queryKey: ["securities", fields.symbol],
+    // A newer key aborts this one, so only what's typed before a pause is looked up.
+    queryFn: async ({ signal }) => {
+      await new Promise((resolve) => setTimeout(resolve, SEARCH_AFTER_MS));
+      signal.throwIfAborted();
+      return securities.search(fields.symbol);
+    },
+    enabled: canEdit && fields.symbol.trim() !== "" && fields.symbol !== row.symbol,
+    placeholderData: (before) => before,
+    networkMode: "always",
+    retry: false,
+  });
+  const suggested = new Map(
+    [
+      ...stocks.map((x) => ({ ...x, name: securities.nameOf(x) })),
+      ...inOrder(found, fields.symbol, currency),
+    ].map((x) => [stockKey(x), x]),
+  );
+  const typedStock = readFields();
+  const exchangeGuess = typedStock ? securities.exchangeFor(typedStock.symbol, currency, rows) : "";
+  const name = typedStock
+    ? securities.nameOf({ ...typedStock, exchange: typedStock.exchange || exchangeGuess })
+    : "";
+  const isUnclear = typedStock && !typedStock.exchange && !exchangeGuess;
+  const listings = isUnclear ? securities.listingsOf(typedStock.symbol) : [];
+
+  function changeSymbol(text: string, inputType: string | undefined) {
+    // Typing TSX:TD goes past TSX:T, which can be a suggestion.
+    const isChosen = !inputType || inputType === "insertReplacementText";
+    const chosen = isChosen ? suggested.get(text) : undefined;
+    const symbol = chosen ? chosen.symbol : text;
+    if (chosen?.exchange) {
+      change({ symbol, exchange: chosen.exchange, isExchangeTyped: false });
+    } else change({ symbol, ...(!fields.isExchangeTyped && { exchange: "" }) });
+  }
+  function finishSymbol() {
+    const stock = readFields();
+    if (!stock) return;
+    const isSame = stock.exchange === fields.exchange.trim().toUpperCase();
+    change({ ...stock, isExchangeTyped: fields.isExchangeTyped && isSame });
+  }
+  // An exchange that's typed in the symbol field counts before one in its own field.
+  function readFields(): Stock | null {
+    const exchange = fields.exchange.trim().toUpperCase();
+    if (row.symbol && fields.symbol === row.symbol) return { symbol: row.symbol, exchange };
+    const stock = securities.read(fields.symbol, currency, stocks);
+    return stock && { symbol: stock.symbol, exchange: stock.exchange || exchange };
+  }
   const shares = parseE8(fields.shares);
   const price = parseE8(fields.price);
   const fee = fields.fee.trim() ? parseMoney(fields.fee) : { cents: 0 };
@@ -65,14 +119,15 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
       focusFirstError();
     };
     if (!fields.symbol.trim()) return fail("symbol", "Enter a symbol.");
+    const stock = readFields();
+    if (!stock) return fail("symbol", notASymbol(fields.symbol.trim()));
     if (!shares?.size) return fail("shares", "Enter how many shares.");
     if (!price || price.isNegative) return fail("price", "Enter a price. Use 0 for a split.");
     if (!fee) return fail("fee", "Enter an amount, or leave it empty.");
     if (!fields.date) return fail("date", "Choose a date.");
     const error = onSave({
       side: fields.side,
-      symbol: fields.symbol,
-      exchange: fields.exchange,
+      ...stock,
       shares: shares.size,
       price: price.size,
       fee: Math.abs(fee.cents),
@@ -139,7 +194,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
           ))}
         </div>
         <div className="form-pair">
-          <Field label="Symbol" error={errorOf("symbol")}>
+          <Field label="Symbol" error={errorOf("symbol")} hint={name}>
             {(field) => (
               <>
                 <input
@@ -148,23 +203,25 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                   list={symbols}
                   autoComplete="off"
                   autoCapitalize="characters"
-                  maxLength={MOST_SYMBOL}
+                  spellCheck={false}
+                  placeholder="Symbol or name"
                   value={fields.symbol}
-                  onChange={(e) => change({ symbol: e.target.value })}
-                  onBlur={() => {
-                    if (!fields.exchange)
-                      change({ exchange: usualExchange(stocks, fields.symbol) });
-                  }}
+                  onChange={(e) =>
+                    changeSymbol(e.target.value, (e.nativeEvent as InputEvent).inputType)
+                  }
+                  onBlur={finishSymbol}
                 />
                 <datalist id={symbols}>
-                  {[...new Set(stocks.map((x) => x.symbol))].map((x) => (
-                    <option key={x} value={x} />
+                  {[...suggested].map(([key, x]) => (
+                    <option key={key} value={key}>
+                      {x.name || x.symbol}
+                    </option>
                   ))}
                 </datalist>
               </>
             )}
           </Field>
-          <Field label="Exchange" isOptional>
+          <Field label="Exchange" isOptional hint={listings.map((x) => x.exchange).join(" or ")}>
             {(field) => (
               <>
                 <input
@@ -173,8 +230,11 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                   list={exchanges}
                   autoComplete="off"
                   maxLength={MOST_SYMBOL}
+                  placeholder={exchangeGuess}
                   value={fields.exchange}
-                  onChange={(e) => change({ exchange: e.target.value })}
+                  onChange={(e) =>
+                    change({ exchange: e.target.value, isExchangeTyped: e.target.value !== "" })
+                  }
                 />
                 <datalist id={exchanges}>
                   {EXCHANGES.map((x) => (
@@ -188,11 +248,11 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
         <div className="form-pair">
           {textField("Shares", "shares", "0")}
           {textField("Share price", "price", "0.00", {
-            prefix: symbol,
+            prefix,
             hint: "Use 0 for shares from a split.",
           })}
         </div>
-        {textField("Fee", "fee", "0.00", { prefix: symbol, isOptional: true })}
+        {textField("Fee", "fee", "0.00", { prefix, isOptional: true })}
         {total !== null && (
           <div className="form-total" role="status">
             <span>Total</span>

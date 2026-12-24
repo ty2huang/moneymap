@@ -29,6 +29,11 @@ export interface Left {
 
 const isUndoable = (kind: Kind): kind is UndoableKind => kind in SHEETS;
 
+// Fields that mean nothing without each other are undone together: T on the NYSE is another company than T on the TSX.
+const PAIRS: Partial<Record<Kind, readonly string[]>> = { trade: ["symbol", "exchange"] };
+const withPair = (kind: Kind, field: string): readonly string[] =>
+  PAIRS[kind]?.includes(field) ? PAIRS[kind] : [field];
+
 // The sheet that edits these records and can undo it.
 export const sheetOf = (kind: Kind): SheetName | null => (isUndoable(kind) ? SHEETS[kind] : null);
 
@@ -43,11 +48,36 @@ export function stepOf({ changes }: ChangeSet, before: Records): Step {
     const was = before[kind].get(id) as Fields | undefined;
     if (op === "delete") return [{ kind, id, what: "deleted", was: was ?? now }];
     if (!was) return [{ kind, id, what: "added", now }];
-    const changed = Object.keys(now).filter((field) => now[field] !== was[field]);
+    const changed = Object.keys(now).filter((field) =>
+      withPair(kind, field).some((x) => now[x] !== was[x]),
+    );
     if (!changed.length) return [];
     const pick = (from: Fields) => Object.fromEntries(changed.map((field) => [field, from[field]]));
     return [{ kind, id, what: "fields", was: pick(was), now: pick(now) }];
   });
+}
+
+// Adds later changes to the steps that changed the given field of the same records. Those that have no such step are left
+// out, as are those made after someone else's change: undoing the step would take that back too.
+export function joinStep(steps: readonly Step[], later: Step, field: string): Step[] {
+  const joined = [...steps];
+  for (const change of later) {
+    if (change.what !== "fields") continue;
+    const { kind, id, was, now } = change;
+    const isCause = (x: StepChange) =>
+      x.kind === kind &&
+      x.id === id &&
+      x.what !== "deleted" &&
+      field in x.now &&
+      Object.keys(was).every((shared) => !(shared in x.now) || x.now[shared] === was[shared]);
+    const at = joined.findLastIndex((step) => step.some(isCause));
+    joined[at] &&= joined[at].map((x) => {
+      if (!isCause(x) || x.what === "deleted") return x;
+      const next = { ...x, now: { ...x.now, ...now } };
+      return next.what === "fields" ? { ...next, was: { ...was, ...next.was } } : next;
+    });
+  }
+  return joined;
 }
 
 export class Touched {
@@ -86,10 +116,10 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
     const patch: Fields = {};
     const expected: Fields = {};
     for (const field of Object.keys(now)) {
-      if (row[field] === now[field]) {
+      if (withPair(kind, field).every((x) => row[x] === now[x])) {
         patch[field] = was[field];
         expected[field] = now[field];
-      } else {
+      } else if (row[field] !== now[field]) {
         left.push({
           what: kind === "reimbursement" ? "link" : "cell",
           by: touched.field(id, field),
