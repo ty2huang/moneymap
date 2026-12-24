@@ -49,14 +49,16 @@ export function Row({ icon, title, tone, isFocused, onOpen, children }: RowProps
     </>
   );
   const className = `row ${tone ? `is-${tone}` : ""}`;
-  if (!onOpen) return <div className={className}>{content}</div>;
+  const ref = isFocused ? takeFocus : undefined;
+  if (!onOpen) {
+    return (
+      <div className={className} tabIndex={isFocused ? -1 : undefined} ref={ref}>
+        {content}
+      </div>
+    );
+  }
   return (
-    <button
-      type="button"
-      className={className}
-      ref={isFocused ? takeFocus : undefined}
-      onClick={onOpen}
-    >
+    <button type="button" className={className} ref={ref} onClick={onOpen}>
       {content}
       <Icon name="chevronRight" size={16} />
     </button>

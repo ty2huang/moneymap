@@ -133,6 +133,11 @@ test("says when the cloud can’t be reached", async () => {
   stub.getStatus?.mockResolvedValue({ ...paired(), connected: false });
   renderApp();
   expect(await screen.findByText("Can’t reach MoneyMap")).toBeDefined();
+  change({ problem: create(ProblemSchema, { kind: Problem_Kind.FOLDER_MISSING }) });
+  stub.getStatus?.mockResolvedValue({ ...paired(), connected: false });
+  expect(
+    await screen.findByText("The last one failed", undefined, { timeout: 5000 }),
+  ).toBeDefined();
 });
 
 test("offers to set the server up when it isn’t running", async () => {
@@ -256,6 +261,29 @@ test("updates when asked, and waits while the server restarts", async () => {
   await vi.advanceTimersByTimeAsync(15 * 60_000);
   expect(await screen.findByText("MoneyMap Server isn’t running")).toBeDefined();
   vi.useRealTimers();
+});
+
+test("says why an update couldn’t start", async () => {
+  let update = create(UpdateStatusSchema, { canUpdate: true, latestVersion: "1.1.0" });
+  stub.getStatus?.mockImplementation(async () => ({ ...paired(), version: "1.0.0", update }));
+  stub.updateNow?.mockImplementation(async () => {
+    update = { ...update, state: UpdateState.FAILED, problem: "no internet" };
+    return { update };
+  });
+  await open("1.1.0 is available");
+  await click("Update now");
+  expect((await screen.findByRole("alert")).textContent).toBe("no internet");
+});
+
+test("shows an update on a computer that isn’t paired", async () => {
+  const update = create(UpdateStatusSchema, {
+    canUpdate: true,
+    latestVersion: "1.1.0",
+    state: UpdateState.INSTALLING,
+  });
+  stub.getStatus?.mockResolvedValue({ ...paired(), paired: false, pairingCode: "ABC234", update });
+  renderApp();
+  expect(await screen.findByText("Updating to 1.1.0")).toBeDefined();
 });
 
 test("a new version isn’t called up to date while it can still be replaced", async () => {

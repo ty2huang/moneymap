@@ -10,7 +10,15 @@ import { Home } from "./Home";
 import { RecoveryKey } from "./RecoveryKey";
 import type { ScreenName } from "./Screen";
 import { SecurityCode } from "./SecurityCode";
-import { isRestarting, needsUpdate, Restarting, Update, UpdateRow } from "./Update";
+import {
+  isRestarting,
+  isUpdating,
+  needsUpdate,
+  Restarting,
+  Update,
+  UpdateRow,
+  Updating,
+} from "./Update";
 import { useStatus } from "./useStatus";
 
 export function App() {
@@ -35,6 +43,7 @@ function Running({ status }: { status: GetStatusResponse }) {
 
   if (open === "update" && needsUpdate(status)) return <Update status={status} onBack={back} />;
   if (!status.paired) {
+    if (status.update && isUpdating(status.update)) return <Updating status={status} />;
     return (
       <>
         {status.movingIn ? <MovingIn /> : <Unpaired status={status} />}

@@ -4,7 +4,7 @@ import { isStaging } from "./edition";
 import { Hero } from "./Hero";
 import { moment } from "./moment";
 import { Row, type ScreenName, takeFocus } from "./Screen";
-import { isUpdating, UpdateRow } from "./Update";
+import { isUpdating, UpdateRow, Updating } from "./Update";
 import { useBackupActions } from "./useStatus";
 
 interface Props {
@@ -56,18 +56,8 @@ export function Home({ status, lastOpen, onOpen }: Props) {
 }
 
 function Summary({ status }: { status: GetStatusResponse }) {
-  const { backup, computerName, connected, update, version, webOrigin } = status;
-  if (update && isUpdating(update)) {
-    return update.latestVersion === version ? (
-      <Hero mood="busy" title="Almost done">
-        Checking that version {version} works
-      </Hero>
-    ) : (
-      <Hero mood="busy" title={`Updating to ${update.latestVersion}`}>
-        It restarts by itself
-      </Hero>
-    );
-  }
+  const { backup, computerName, connected, update, webOrigin } = status;
+  if (update && isUpdating(update)) return <Updating status={status} />;
   const open = (kind: "primary" | "secondary") =>
     webOrigin && (
       <button
@@ -133,7 +123,7 @@ interface BackupsRowProps {
 
 function BackupsRow({ status, isFocused, onOpen }: BackupsRowProps) {
   const { lastBackupAt, onSameDrive, problem, timeZone } = status;
-  const last = lastBackupAt && moment(lastBackupAt, timeZone);
+  const last = lastBackupAt ? moment(lastBackupAt, timeZone) : "Nothing backed up yet";
   return (
     <Row
       icon="drive"
@@ -142,13 +132,7 @@ function BackupsRow({ status, isFocused, onOpen }: BackupsRowProps) {
       isFocused={isFocused}
       onOpen={onOpen}
     >
-      {!last
-        ? "Nothing backed up yet"
-        : problem
-          ? `Last: ${last}`
-          : onSameDrive
-            ? "Same drive as your records"
-            : last}
+      {problem ? "The last one failed" : onSameDrive ? "Same drive as your records" : last}
     </Row>
   );
 }

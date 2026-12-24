@@ -23,6 +23,18 @@ export const needsUpdate = (status: GetStatusResponse) => {
   return hasFailed(status) || (!!update.latestVersion && update.latestVersion !== version);
 };
 
+// Before and after it restarts, while the server still answers.
+export const Updating = ({ status: { update, version } }: { status: GetStatusResponse }) =>
+  update?.latestVersion === version ? (
+    <Hero mood="busy" title="Almost done">
+      Checking that version {version} works
+    </Hero>
+  ) : (
+    <Hero mood="busy" title={`Updating to ${update?.latestVersion}`}>
+      It restarts by itself
+    </Hero>
+  );
+
 export const Restarting = ({ version }: { version: string }) => (
   <Hero mood="busy" title={`Updating to ${version}`}>
     Back in about a minute
@@ -77,7 +89,12 @@ export function Update({ status, onBack }: { status: GetStatusResponse; onBack: 
           type="button"
           className="btn btn-primary btn-block"
           disabled={start.isPending}
-          onClick={() => start.mutate(undefined, { onSuccess: onBack })}
+          onClick={() =>
+            start.mutate(undefined, {
+              // The answer is also a success if it couldn't start, and then it says why.
+              onSuccess: ({ update: next }) => next && isUpdating(next) && onBack(),
+            })
+          }
         >
           {hasFailed(status) ? "Try again" : "Update now"}
         </button>

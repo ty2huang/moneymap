@@ -37,6 +37,10 @@ func sameDrive(a, b string) (bool, error) {
 // about others.
 // https://help.dropbox.com/delete-restore/cache-folder
 func isKnownToSync(path string) bool {
+	path, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false
+	}
 	for {
 		if info, err := os.Stat(filepath.Join(path, ".dropbox.cache")); err == nil && info.IsDir() {
 			return true

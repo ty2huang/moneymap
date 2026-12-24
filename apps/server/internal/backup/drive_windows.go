@@ -54,8 +54,11 @@ var getSyncRootInfo = windows.NewLazySystemDLL("cldapi.dll").NewProc("CfGetSyncR
 // tell Windows, such as Google Drive when it mirrors files.
 // https://learn.microsoft.com/windows/win32/api/cfapi/nf-cfapi-cfgetsyncrootinfobyhandle
 func isKnownToSync(path string) bool {
+	if getSyncRootInfo.Find() != nil {
+		return false
+	}
 	folder, err := openFolder(path)
-	if err != nil || getSyncRootInfo.Find() != nil {
+	if err != nil {
 		return false
 	}
 	defer func() { _ = windows.CloseHandle(folder) }()
