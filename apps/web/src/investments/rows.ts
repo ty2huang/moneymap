@@ -53,6 +53,10 @@ export function cashChange({ side, shares, price, fee }: Amounts): number | null
   return side === "buy" ? -(traded + fee) : traded - fee;
 }
 
+// Reports leave out a trade until it has all three.
+export const isComplete = ({ symbol, shares, price }: Pick<Trade, "symbol" | "shares" | "price">) =>
+  symbol !== "" && shares !== null && price !== null;
+
 // The same symbol can be another company on another exchange.
 export type Stock = Pick<Trade, "symbol" | "exchange">;
 

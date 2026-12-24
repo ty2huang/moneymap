@@ -104,14 +104,13 @@ const TRANSFER_FEES: AccountGroup = {
   section: "transferFees",
   label: "Transfer fees",
   page: "/transfers",
-  // The account it was sent from, or the one it arrived in if that's the only one in the household.
-  filter: "account",
+  filter: "feePayer",
 };
 const TRADING_FEES: AccountGroup = {
   section: "tradingFees",
   label: "Trading fees",
   page: "/investments",
-  filter: "account",
+  filter: "feePayer",
 };
 const LOAN_PAYMENTS: AccountGroup = {
   section: "loanPayments",
@@ -123,7 +122,7 @@ const STOCK_TRADES: AccountGroup = {
   section: "stockTrades",
   label: "Stock buys & sales",
   page: "/investments",
-  filter: "account",
+  filter: "tradedIn",
 };
 const ACCOUNT_SECTIONS: Record<ReportMode, { label: string; groups: AccountGroup[] }> = {
   net: { label: "Loan interest & fees", groups: [INTEREST, TRANSFER_FEES, TRADING_FEES] },
@@ -299,7 +298,7 @@ export function amountIn({ cells }: PivotRow, { months }: PivotColumn): number |
 
 export function filtersBehind({ drill, cells }: PivotRow, { months }: PivotColumn): Filters {
   if (!drill) return {};
-  // The other pages can't filter by what a row cost, so there it's only the months with a cost.
+  // Loan interest opens all payments to the loan, so there it's only the months with interest.
   const own = drill.page === "/transactions" ? months : months.filter((month) => cells.has(month));
   return { date: { months: chooseMonths(own) }, ...drill.filters };
 }
