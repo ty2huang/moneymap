@@ -253,3 +253,37 @@ test("a server that stops answering counts as offline", async () => {
     vi.useRealTimers();
   }
 });
+
+test("a computer that lost its connection can come back before the old one is gone", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const computer = await HomeComputer.create();
+  await computer.connect({ answersClose: false });
+  await computer.next("assignment");
+  const { household } = await jordan.households.createHousehold(
+    newHousehold(await computer.pairingCode()),
+  );
+  const householdId = household?.id ?? "";
+  await computer.next("assignment");
+
+  await computer.connect();
+  expect((await computer.next("assignment")).household?.id).toBe(householdId);
+  computer.send({ case: "address", value: { url: "https://home.example" } });
+  await expect
+    .poll(async () => (await jordan.accessTokens.createAccessToken({ householdId })).url)
+    .toBe("wss://home.example/ws");
+});
+
+test("ignores what still arrives from a connection that was replaced", async () => {
+  const computer = await HomeComputer.create();
+  const replaced = await computer.connect({ answersClose: false });
+  await computer.next("assignment");
+  await computer.connect();
+  await computer.next("assignment");
+  const address = async () => (await exports.HomeServer.getByName(computer.id).info()).address;
+
+  computer.send({ case: "address", value: { url: "https://new.example" } });
+  await expect.poll(address).toBe("https://new.example");
+  computer.send({ case: "address", value: { url: "https://old.example" } }, replaced);
+  await computer.pairingCode();
+  expect(await address()).toBe("https://new.example");
+});
