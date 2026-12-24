@@ -21,6 +21,8 @@ const (
 	timeInName       = "20060102T150405Z"
 
 	keepFor = 30 * 24 * time.Hour
+	// However old they are, so that a clock that was wrong for a moment can't delete them all.
+	keepAtLeast = 5
 
 	noteName = "About these MoneyMap backups.txt"
 	note     = `MoneyMap Server keeps encrypted backups of your household's records in this folder.
@@ -55,8 +57,9 @@ func madeAt(name, householdID string) (time.Time, bool) {
 	return at, ours && whole && unique && err == nil
 }
 
-// list returns the household's backups, newest first.
-func list(folder, householdID string) ([]Backup, error) {
+// list returns the household's backups, newest first. Ones from the future come last, because they were made while the clock
+// was wrong.
+func list(folder, householdID string, now time.Time) ([]Backup, error) {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return nil, err
@@ -76,26 +79,35 @@ func list(folder, householdID string) ([]Backup, error) {
 		}
 		backups = append(backups, Backup{Path: filepath.Join(folder, entry.Name()), MadeAt: at, Size: info.Size()})
 	}
-	newestFirst(backups)
+	newestFirst(backups, now)
 	return backups, nil
 }
 
-func newestFirst(backups []Backup) {
-	slices.SortFunc(backups, func(a, b Backup) int { return b.MadeAt.Compare(a.MadeAt) })
+func newestFirst(backups []Backup, now time.Time) {
+	slices.SortFunc(backups, func(a, b Backup) int {
+		if isAhead := a.MadeAt.After(now); isAhead != b.MadeAt.After(now) {
+			if isAhead {
+				return 1
+			}
+			return -1
+		}
+		return b.MadeAt.Compare(a.MadeAt)
+	})
 }
 
-// extra picks the backups to delete. The newest always stays, however old it is.
+// extra picks the backups to delete.
 func extra(newestFirst []Backup, now time.Time) []Backup {
+	var picked []Backup
 	for i, backup := range newestFirst {
-		if i > 0 && now.Sub(backup.MadeAt) > keepFor {
-			return newestFirst[i:]
+		if i >= keepAtLeast && now.Sub(backup.MadeAt) > keepFor {
+			picked = append(picked, backup)
 		}
 	}
-	return nil
+	return picked
 }
 
 func prune(ctx context.Context, folder, householdID string, now time.Time) error {
-	backups, err := list(folder, householdID)
+	backups, err := list(folder, householdID, now)
 	if err != nil {
 		return err
 	}

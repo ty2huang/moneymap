@@ -100,16 +100,16 @@ It can't be stopped during a backup, a restore or an update.
 
 ## Backups
 
-The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. Choosing a folder or a schedule doesn't make a backup. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
+The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. If nothing has changed since the newest backup, it doesn't make another. Choosing a folder or a schedule doesn't make one either. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
 
 - **Where:** any folder that the server can write to. Until someone chooses one it's `backups` in the data folder, which doesn't help if the drive fails, so the apps say so. They also say it about other folders on the records' drive, except ones that the server knows are synced: on Windows, those of apps that tell Windows, such as OneDrive and Dropbox, and on Linux, Dropbox's. The server leaves a note in the folder, and doesn't write there if the note is gone: the drive may not be plugged in.
-- **What's kept:** those from the last 30 days, and always the newest.
+- **What's kept:** those from the last 30 days, and always the newest 5.
 - **What's in one:** a copy of the household's database, compressed and encrypted with the recovery key. It doesn't have the server's own keys, so a computer that restores one still has to be paired with the household.
 - **On Windows** the service has its own account. When someone chooses a folder it can't use, the app or command gives that account access to it, as that person. The account can't sign in to a network folder that needs a password.
 
 The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else.
 
-Restoring disconnects the apps, backs up the household's records in the data folder's `backups`, and replaces them. The apps then load the restored ones. A backup from another household or a newer version is refused.
+Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any, and replaces them. The apps then load the restored ones. A backup from another household or a newer version is refused.
 
 A backup can be opened without MoneyMap too, with [age](https://github.com/FiloSottile/age) and a file that has the recovery key in it:
 

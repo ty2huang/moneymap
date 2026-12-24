@@ -44,8 +44,8 @@ export function useTray() {
 }
 
 // For calls that answer with the new status of the backups, so that it shows without waiting for the next poll.
-export function useBackupChange<Input>(
-  change: (input: Input) => Promise<{ backup?: BackupStatus | undefined }>,
+export function useBackupChange<Input, Output extends { backup?: BackupStatus | undefined }>(
+  change: (input: Input) => Promise<Output>,
 ) {
   const queries = useQueryClient();
   return useMutation({
@@ -74,8 +74,12 @@ export function useBackupFolder(status: BackupStatus) {
   return {
     problem: set.error ? errorText(set.error) : status.problem && problemText(status.problem.kind),
     isBusy: status.busy || set.isPending || pick.isPending,
-    choose: () => pick.mutate(),
+    choose: () => {
+      set.reset();
+      pick.mutate();
+    },
     reset: () => set.mutate(""),
+    clearProblem: set.reset,
   };
 }
 

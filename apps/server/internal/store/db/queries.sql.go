@@ -364,6 +364,17 @@ func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 	return i, err
 }
 
+const getLastCommitID = `-- name: GetLastCommitID :one
+SELECT CAST(ifnull((SELECT commit_id FROM change_sets ORDER BY seq DESC LIMIT 1), '') AS TEXT) AS commit_id
+`
+
+func (q *Queries) GetLastCommitID(ctx context.Context) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLastCommitID)
+	var commit_id string
+	err := row.Scan(&commit_id)
+	return commit_id, err
+}
+
 const getLatestActivity = `-- name: GetLatestActivity :one
 SELECT id, user_id, last_at, "action", record_type, record_count, name, detail FROM activity ORDER BY id DESC LIMIT 1
 `

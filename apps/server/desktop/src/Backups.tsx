@@ -18,13 +18,19 @@ export function Backups({ status, backUp, onBack }: Props) {
   const [isRestoring, setIsRestoring] = useState(false);
   const folder = useBackupFolder(status);
   const isBusy = folder.isBusy || backUp.isPending;
-  const { lastBackupAt, nextBackupAt, timeZone } = status;
+  const { lastBackupAt, lastFileAt, nextBackupAt, timeZone } = status;
+  const checkedAt =
+    lastFileAt && lastBackupAt && lastBackupAt.seconds > lastFileAt.seconds && lastBackupAt;
   return (
     <Screen title="Backups" onBack={onBack}>
       <p>
-        {lastBackupAt
-          ? `Last one ${moment(lastBackupAt, timeZone)}`
-          : "Nothing is backed up here yet"}
+        {lastFileAt ? `Last one ${moment(lastFileAt, timeZone)}` : "Nothing is backed up here yet"}
+        {checkedAt && (
+          <>
+            <br />
+            No changes as of {moment(checkedAt, timeZone)}
+          </>
+        )}
         {nextBackupAt && (
           <>
             <br />
@@ -73,7 +79,10 @@ export function Backups({ status, backUp, onBack }: Props) {
           type="button"
           className="btn btn-primary btn-block"
           disabled={isBusy}
-          onClick={() => backUp.mutate(undefined)}
+          onClick={() => {
+            folder.clearProblem();
+            backUp.mutate(undefined);
+          }}
         >
           {status.busy || backUp.isPending ? "Working…" : "Back up now"}
         </button>

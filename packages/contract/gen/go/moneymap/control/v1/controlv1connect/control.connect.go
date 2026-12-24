@@ -77,11 +77,13 @@ type ControlServiceClient interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
 	// call it every few seconds while the code is on the screen.
 	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
-	// Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
-	// stay there.
+	// Checks that the server can write to the folder. It doesn't make a backup: the next one is at its scheduled time.
+	// Backups already in the old folder stay there.
 	SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error)
+	// Doesn't make a backup either, even if the new time was earlier today.
 	SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error)
-	// Answers once the backup is written and checked.
+	// Answers once the backup is written and checked, or with the Problem that stopped it. The server then tries again by
+	// itself.
 	BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error)
 	GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error)
 	// Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.
@@ -298,11 +300,13 @@ type ControlServiceHandler interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
 	// call it every few seconds while the code is on the screen.
 	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
-	// Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
-	// stay there.
+	// Checks that the server can write to the folder. It doesn't make a backup: the next one is at its scheduled time.
+	// Backups already in the old folder stay there.
 	SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error)
+	// Doesn't make a backup either, even if the new time was earlier today.
 	SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error)
-	// Answers once the backup is written and checked.
+	// Answers once the backup is written and checked, or with the Problem that stopped it. The server then tries again by
+	// itself.
 	BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error)
 	GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error)
 	// Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.

@@ -345,6 +345,9 @@ INSERT INTO activity (user_id, last_at, action, record_type, record_count, name,
 -- name: AddToActivity :exec
 UPDATE activity SET record_count = record_count + sqlc.arg(more), last_at = sqlc.arg(last_at) WHERE id = sqlc.arg(id);
 
+-- name: GetLastCommitID :one
+SELECT CAST(ifnull((SELECT commit_id FROM change_sets ORDER BY seq DESC LIMIT 1), '') AS TEXT) AS commit_id;
+
 -- name: DescribeRecords :one
 SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last_change_at,
   (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions;

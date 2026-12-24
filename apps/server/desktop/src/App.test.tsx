@@ -234,7 +234,7 @@ test("changes the folder, and says why one doesn’t work", async () => {
 
 test("says when a backup worked, and goes back home", async () => {
   stub.backUpNow?.mockImplementation(async () =>
-    change({ lastBackupAt: timestampFromMs(Date.now()) }),
+    change({ lastBackupAt: timestampFromMs(Date.now()), lastFileAt: timestampFromMs(Date.now()) }),
   );
   await open("Backups");
   await click("Back up now");
@@ -243,6 +243,41 @@ test("says when a backup worked, and goes back home", async () => {
   await click("OK");
   expect(await screen.findByText("Your records are online")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("says when there was nothing new to back up", async () => {
+  const at = (day: number) => timestampFromMs(Date.UTC(2026, 0, day, 8));
+  stub.backUpNow?.mockImplementation(async () => ({
+    ...change({ lastFileAt: at(5), lastBackupAt: at(9) }),
+    unchanged: true,
+  }));
+  await open("Backups");
+  await click("Back up now");
+  expect((await screen.findByRole("dialog")).textContent).toContain("January 5, 2026 at 3:00 AM");
+  expect(screen.getByRole("heading", { name: "Already backed up" })).toBeDefined();
+  await click("OK");
+  const row = await screen.findByRole("button", { name: /Backups/ });
+  await waitFor(() => expect(document.activeElement).toBe(row));
+  fireEvent.click(row);
+  expect(await screen.findByText(/Last one January 5, 2026/)).toBeDefined();
+  expect(screen.getByText(/No changes as of January 9, 2026/)).toBeDefined();
+});
+
+test("says how a backup went even if the server doesn’t answer meanwhile", async () => {
+  let finish = () => {};
+  stub.backUpNow?.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () => resolve(change({}));
+    }),
+  );
+  await open("Backups");
+  await click("Back up now");
+  stub.getStatus?.mockRejectedValue(new ConnectError("busy", Code.DeadlineExceeded));
+  expect(
+    await screen.findByText("Something went wrong", undefined, { timeout: 5000 }),
+  ).toBeDefined();
+  finish();
+  expect(await screen.findByRole("heading", { name: "Backup successful" })).toBeDefined();
 });
 
 test("says why a backup failed, also after leaving its screen", async () => {

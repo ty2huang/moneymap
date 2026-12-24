@@ -16,11 +16,13 @@ service ControlService {
   // call it every few seconds while the code is on the screen.
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
 
-  // Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
-  // stay there.
+  // Checks that the server can write to the folder. It doesn't make a backup: the next one is at its scheduled time.
+  // Backups already in the old folder stay there.
   rpc SetBackupFolder(SetBackupFolderRequest) returns (SetBackupFolderResponse);
+  // Doesn't make a backup either, even if the new time was earlier today.
   rpc SetBackupSchedule(SetBackupScheduleRequest) returns (SetBackupScheduleResponse);
-  // Answers once the backup is written and checked.
+  // Answers once the backup is written and checked, or with the Problem that stopped it. The server then tries again by
+  // itself.
   rpc BackUpNow(BackUpNowRequest) returns (BackUpNowResponse);
 
   rpc GetRecoveryKey(GetRecoveryKeyRequest) returns (GetRecoveryKeyResponse);
@@ -133,7 +135,8 @@ message BackupStatus {
   BackupSchedule schedule = 4;
   // The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
   string time_zone = 5;
-  // The last backup to this folder that worked. Missing if there's none.
+  // When the records were last backed up to this folder, or turned out to be the same as in its newest backup. Missing if it
+  // has none.
   google.protobuf.Timestamp last_backup_at = 6;
   // Missing until the server is paired.
   google.protobuf.Timestamp next_backup_at = 7;
@@ -142,6 +145,8 @@ message BackupStatus {
   // Why the latest try failed. Missing if it worked.
   Problem problem = 9;
   bool recovery_key_confirmed = 10;
+  // When the newest backup in this folder was made. It's before last_backup_at if nothing had changed by then.
+  google.protobuf.Timestamp last_file_at = 11;
 }
 
 // In the household's time zone.
@@ -153,7 +158,6 @@ message BackupSchedule {
   uint32 hour = 3;
 }
 
-// The next backup is at its scheduled time. Setting a folder or a schedule doesn't make one.
 message SetBackupFolderRequest {
   // An absolute path to an existing folder, or empty for the standard folder.
   string folder = 1;
@@ -169,10 +173,11 @@ message SetBackupScheduleResponse {
   BackupStatus backup = 1;
 }
 
-// Answers once the backup is written, or with the Problem that stopped it.
 message BackUpNowRequest {}
 message BackUpNowResponse {
   BackupStatus backup = 1;
+  // Nothing has changed since the newest backup, so the server didn't make another.
+  bool unchanged = 2;
 }
 
 message GetRecoveryKeyRequest {}

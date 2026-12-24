@@ -107,7 +107,10 @@ function FailedBackup({ status, backUp }: { status: BackupStatus; backUp: BackUp
           type="button"
           className="btn btn-primary"
           disabled={isBusy}
-          onClick={() => backUp.mutate(undefined)}
+          onClick={() => {
+            folder.clearProblem();
+            backUp.mutate(undefined);
+          }}
         >
           {status.busy || backUp.isPending ? "Working…" : "Back up now"}
         </button>

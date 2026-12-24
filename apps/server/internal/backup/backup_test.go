@@ -14,6 +14,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -62,7 +64,7 @@ type fixture struct {
 
 func (f *fixture) backUpAndList() []Backup {
 	f.t.Helper()
-	if err := f.BackUp(f.t.Context()); err != nil {
+	if _, err := f.BackUp(f.t.Context()); err != nil {
 		f.t.Fatal(err)
 	}
 	return f.list()
@@ -102,6 +104,35 @@ func (f *fixture) addSample() {
 	}
 }
 
+// edit saves a new account.
+func (f *fixture) edit() {
+	f.t.Helper()
+	answer, err := f.records.Commit(f.t.Context(), owner, &homev1.CommitRequest{
+		CommitId: uuid.NewString(),
+		Changes: []*homev1.Change{{
+			Operation: homev1.Operation_OPERATION_CREATE,
+			Record: &homev1.Record{Id: uuid.NewString(), Kind: &homev1.Record_Account{Account: &homev1.Account{
+				Name: "Chequing", Type: homev1.AccountType_ACCOUNT_TYPE_CHEQUING,
+				Currency: homev1.Currency_CURRENCY_CAD, StartOn: "2026-01-01",
+			}}},
+		}},
+	})
+	if err != nil || len(answer.GetResults()[0].GetErrors()) > 0 {
+		f.t.Fatal(answer, err)
+	}
+}
+
+// addOldFiles puts one empty file a day in a folder, up to now.
+func (f *fixture) addOldFiles(folder string, days int) {
+	f.t.Helper()
+	for day := range days {
+		name := filepath.Join(folder, fileName(household.ID, f.clock.AddDate(0, 0, -day)))
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			f.t.Fatal(err)
+		}
+	}
+}
+
 func setUp(t *testing.T) *fixture {
 	t.Helper()
 	dir := t.TempDir()
@@ -135,6 +166,12 @@ func wantProblem(t *testing.T, err error, want Problem) {
 	if err == nil || ProblemOf(err) != want {
 		t.Errorf("got %v (%v), not %v", err, ProblemOf(err), want)
 	}
+}
+
+func wantBackUpProblem(t *testing.T, f *fixture, want Problem) {
+	t.Helper()
+	_, err := f.BackUp(t.Context())
+	wantProblem(t, err, want)
 }
 
 func TestABackupIsEncryptedAndRestores(t *testing.T) {
@@ -203,20 +240,16 @@ func TestBackupsInTheSameSecondDontReplaceEachOther(t *testing.T) {
 
 func TestRestoringThinsOutWhatEarlierRestoresKept(t *testing.T) {
 	f := setUp(t)
+	f.addSample()
 	if err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
 	made := f.backUpAndList()[0]
-	for days := range 40 {
-		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.AddDate(0, 0, -days)))
-		if err := os.WriteFile(name, nil, 0o600); err != nil {
-			t.Fatal(err)
-		}
-	}
+	f.addOldFiles(f.standardFolder(), 40)
 	if err := f.Restore(t.Context(), made.Path, ""); err != nil {
 		t.Fatal(err)
 	}
-	if left, err := list(f.standardFolder(), household.ID); err != nil || len(left) != 32 {
+	if left, err := list(f.standardFolder(), household.ID, f.clock); err != nil || len(left) != 32 {
 		t.Errorf("%d are left, %v", len(left), err)
 	}
 }
@@ -276,7 +309,7 @@ func TestOnlyAWholeBackupOfTheSameHouseholdRestores(t *testing.T) {
 	wantProblem(t, err, OtherHousehold)
 	f.records.household = nil
 	wantProblem(t, f.Restore(t.Context(), made.Path, ""), NotPaired)
-	wantProblem(t, f.BackUp(t.Context()), NotPaired)
+	wantBackUpProblem(t, f, NotPaired)
 }
 
 func TestASyncedFolderIsSafeOnTheSameDrive(t *testing.T) {
@@ -319,12 +352,12 @@ func TestAFolderHasToBeTheOneThatWasChosen(t *testing.T) {
 	if err := os.RemoveAll(drive); err != nil {
 		t.Fatal(err)
 	}
-	wantProblem(t, f.BackUp(t.Context()), FolderMissing)
+	wantBackUpProblem(t, f, FolderMissing)
 	wantProblem(t, f.status().Problem, FolderMissing)
 	if err := os.Mkdir(drive, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	wantProblem(t, f.BackUp(t.Context()), FolderUnknown)
+	wantBackUpProblem(t, f, FolderUnknown)
 
 	if err := f.SetFolder(t.Context(), ""); err != nil {
 		t.Fatal(err)
@@ -369,7 +402,7 @@ func TestAStandardFolderOnAnotherDriveKeepsItsNote(t *testing.T) {
 	if err := os.Remove(filepath.Join(drive, noteName)); err != nil {
 		t.Fatal(err)
 	}
-	wantProblem(t, f.BackUp(t.Context()), FolderUnknown)
+	wantBackUpProblem(t, f, FolderUnknown)
 }
 
 func TestAChosenFolderShowsTheBackupsItAlreadyHas(t *testing.T) {
@@ -512,7 +545,7 @@ func TestRunOnlyBacksUpOnSchedule(t *testing.T) {
 			t.Fatal("no backup at the scheduled time")
 		}
 	}
-	if made, err := list(folder, household.ID); err != nil || len(made) != 1 {
+	if made, err := list(folder, household.ID, start.AddDate(1, 0, 0)); err != nil || len(made) != 1 {
 		t.Errorf("got %v, %v", made, err)
 	}
 	stop()
@@ -537,7 +570,8 @@ func TestBackupsAreKeptFor30Days(t *testing.T) {
 		{"none", nil, 0},
 		{"every day for a year", daily(0, 365), 365 - 31},
 		{"nothing old", daily(0, 10), 0},
-		{"only old ones", daily(100, 5), 4},
+		{"only old ones", daily(100, 8), 3},
+		{"few old ones", daily(100, 5), 0},
 		{"many today", append(slices.Repeat(daily(0, 1), 50), daily(1, 29)...), 0},
 	} {
 		if got := extra(test.backups, now); len(got) != test.deleted {
@@ -548,7 +582,9 @@ func TestBackupsAreKeptFor30Days(t *testing.T) {
 
 func TestOnlyTheHouseholdsOwnOldBackupsAreDeleted(t *testing.T) {
 	f := setUp(t)
+	f.addSample()
 	folder := f.standardFolder()
+	f.addOldFiles(folder, keepAtLeast)
 	mine := func(at time.Time) string { return fileName(household.ID, at) }
 	old := f.clock.AddDate(-5, 0, 0)
 	keep := []string{fileName("another", old), "holiday.jpg", mine(old) + ".txt"}
