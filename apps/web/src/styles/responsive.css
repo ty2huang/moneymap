@@ -9,6 +9,14 @@
 }
 
 @media (max-width: 960px) {
+  :root {
+    --topbar: 53px;
+  }
+  /* Or the top bar covers what the keyboard moves to. */
+  html,
+  .main-wrap {
+    scroll-padding-top: calc(var(--topbar) + 8px);
+  }
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -46,9 +54,14 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    padding: 10px 14px;
+    height: var(--topbar);
+    padding: 0 14px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
+  }
+  /* Or using the bar would scroll the page up, to get what's in it out from under itself. */
+  .topbar > * {
+    scroll-margin-top: calc(-1 * (var(--topbar) + 8px));
   }
   .main {
     padding: 24px 18px 56px;
@@ -64,6 +77,12 @@
     height: auto;
     min-height: 0;
     padding: 24px 18px 18px;
+  }
+  .main:has(.sheet-page.is-page-width) {
+    padding-bottom: 0;
+  }
+  .pivot-area {
+    padding-bottom: 18px;
   }
 }
 

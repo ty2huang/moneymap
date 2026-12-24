@@ -42,6 +42,7 @@ class EmptyServer {
 beforeEach(() => {
   vi.stubGlobal("WebSocket", EmptyServer);
   vi.stubGlobal("scrollTo", () => {});
+  Element.prototype.scrollTo = () => {};
 });
 afterEach(() => {
   cleanup();
