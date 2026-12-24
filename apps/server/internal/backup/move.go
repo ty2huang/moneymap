@@ -16,8 +16,11 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-// Long enough for a slow drive. Copying holds up backups, restores and stopping the server.
-const copyLimit = 10 * time.Minute
+// Long enough for a slow drive. Moving holds up backups, restores and stopping the server.
+const (
+	copyLimit   = 10 * time.Minute
+	deleteLimit = time.Minute
+)
 
 // copyBackups copies the household's backups from the folder in use to another one, and nothing else that's in it. copied
 // are the originals, which are for deleteAll once the server uses the other folder. leftIn is the folder in use if some
@@ -64,6 +67,8 @@ func (b *Backups) copyBackups(ctx context.Context, current settings, to string) 
 }
 
 func deleteAll(ctx context.Context, paths []string) (isDone bool) {
+	ctx, stop := context.WithTimeout(ctx, deleteLimit)
+	defer stop()
 	isDone = true
 	for _, path := range paths {
 		if err := fileswap.Remove(ctx, path); err != nil {
