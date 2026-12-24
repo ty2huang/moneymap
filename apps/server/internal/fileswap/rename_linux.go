@@ -14,13 +14,14 @@ func renameDurably(ctx context.Context, from, to string) error {
 	if err := Rename(ctx, from, to); err != nil {
 		return err
 	}
-	if err := syncFolder(filepath.Dir(to)); err != nil {
+	if err := SyncFolder(filepath.Dir(to)); err != nil {
 		return fmt.Errorf("%w: %w", ErrNotDurable, err)
 	}
 	return nil
 }
 
-func syncFolder(path string) error {
+// SyncFolder makes the names of the files in a folder survive a power cut, as far as the drive allows.
+func SyncFolder(path string) error {
 	folder, err := os.Open(path)
 	if err != nil {
 		return err

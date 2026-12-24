@@ -24,3 +24,7 @@ func renameDurably(ctx context.Context, from, to string) error {
 		return nil
 	})
 }
+
+// SyncFolder does nothing, because Windows has no documented way to do it. The best there is comes with syncing a file, which
+// writes its metadata too: https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntflushbuffersfileex
+func SyncFolder(string) error { return nil }

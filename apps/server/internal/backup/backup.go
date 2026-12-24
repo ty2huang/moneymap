@@ -54,6 +54,8 @@ type Backups struct {
 	settings settings
 	keys     *keys
 	failure  failure
+	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
+	isFolderDurable bool
 }
 
 // failure is why the latest backup failed, if it did.
@@ -161,11 +163,23 @@ func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 		return err
 	}
 	err = fileswap.Write(ctx, b.settingsPath(), data)
+	// After any error the file can have either folder.
+	b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
 		// The file has the new ones, so a restart would use them too.
 		b.settings = next
 	}
 	return err
+}
+
+func (b *Backups) makeFolderDurable(ctx context.Context) error {
+	b.mu.Lock()
+	isDone := b.isFolderDurable
+	b.mu.Unlock()
+	if isDone {
+		return nil
+	}
+	return b.changeDurably(ctx, func(*settings) {})
 }
 
 type Status struct {
@@ -550,6 +564,10 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Househol
 	}
 	if chosen != "" {
 		if err := recogniseFolder(chosen); err != nil {
+			return false, err
+		}
+		// If a power cut brought back the folder before this one, List wouldn't find this backup.
+		if err := b.makeFolderDurable(ctx); err != nil {
 			return false, err
 		}
 	}

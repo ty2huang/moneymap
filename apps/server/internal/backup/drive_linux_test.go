@@ -79,12 +79,24 @@ func TestANewFolderThatAPowerCutCouldUndo(t *testing.T) {
 	}
 	f.clock = f.clock.Add(time.Hour)
 	f.edit()
-	f.wantNew(true, "after a change")
+	wantNoBackup := func(when string) {
+		t.Helper()
+		if _, err := f.BackUp(t.Context()); err == nil || f.status().Problem == nil || f.countIn(folder) != 1 {
+			t.Errorf("a backup that could get lost didn't fail %s, and %d are there", when, f.countIn(folder))
+		}
+	}
+	wantNoBackup("after the change")
+	f.reopen()
+	wantNoBackup("after a restart")
 	if err := os.Chmod(f.dataDir, 0o700); err != nil {
 		t.Fatal(err)
 	}
 	f.reopen()
 	if used := f.status().Folder; used != folder {
 		t.Errorf("it uses %s after a restart", used)
+	}
+	f.wantNew(true, "once the settings can be saved")
+	if status := f.status(); status.Problem != nil {
+		t.Error(status.Problem)
 	}
 }
