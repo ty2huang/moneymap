@@ -2,7 +2,9 @@
 package backup
 
 import (
+	"bytes"
 	"context"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -10,6 +12,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -50,7 +53,15 @@ type Backups struct {
 	mu       sync.Mutex
 	settings settings
 	keys     *keys
-	problem  error // why the latest backup failed
+	failure  failure
+	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
+	isFolderDurable bool
+}
+
+// failure is why the latest backup failed, if it did.
+type failure struct {
+	householdID string
+	err         error
 }
 
 type settings struct {
@@ -59,11 +70,31 @@ type settings struct {
 	KeyConfirmed bool     `json:"keyConfirmed"`
 	// Latest is the last backup that worked, in this folder.
 	Latest *latest `json:"latest,omitempty"`
+	// Since is when someone last chose the folder or the schedule, or when StartedFor first had something to back up.
+	// Scheduled times before it don't count, so that none of these makes a backup by itself.
+	Since time.Time `json:"since,omitzero"`
+	// HadBackupsOf is the id of the household whose backups were in the folder when it was chosen, even if none of them
+	// opened.
+	HadBackupsOf string `json:"hadBackupsOf,omitempty"`
+	// LatestHere is the newest one that BackUpHere made while backups went to another folder.
+	LatestHere *latest `json:"latestHere,omitempty"`
+	// StartedFor is a household's id.
+	StartedFor string `json:"startedFor,omitempty"`
+	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
+	// again.
+	FailedFor string `json:"failedFor,omitempty"`
 }
 
 type latest struct {
 	HouseholdID string    `json:"householdId"`
 	At          time.Time `json:"at"`
+	File        string    `json:"file"`
+	// Sum is the SHA-256 of the database in the file.
+	Sum []byte `json:"sum,omitempty"`
+	// Records is the store.Description's Version, or empty if that's not known.
+	Records string `json:"records,omitempty"`
+	// CheckedAt is when the records last turned out to be the same as in this backup.
+	CheckedAt time.Time `json:"checkedAt,omitzero"`
 }
 
 // New keeps the settings and the recovery key in the server's data folder. No other server may be using that folder,
@@ -89,17 +120,21 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	if b.keys, err = loadKeys(ctx, filepath.Join(dir, "recovery-keys.txt")); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(b.settingsPath())
-	if errors.Is(err, fs.ErrNotExist) {
-		return b, nil
-	}
-	if err != nil {
+	if err := b.readSettings(&b.settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	if err := json.Unmarshal(data, &b.settings); err != nil {
-		return nil, fmt.Errorf("%s: %w", b.settingsPath(), err)
-	}
 	return b, nil
+}
+
+func (b *Backups) readSettings(into *settings) error {
+	data, err := os.ReadFile(b.settingsPath())
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, into); err != nil {
+		return fmt.Errorf("%s: %w", b.settingsPath(), err)
+	}
+	return nil
 }
 
 func (b *Backups) settingsPath() string   { return filepath.Join(b.dir, "backup-settings.json") }
@@ -111,31 +146,71 @@ func (b *Backups) workFolder() string { return filepath.Join(b.dir, "backup-work
 // Use sets the records to back up. Call it once, before anything but New.
 func (b *Backups) Use(records Records) { b.records = records }
 
+// change also returns nil if a power cut could undo it.
 func (b *Backups) change(ctx context.Context, do func(*settings)) error {
+	err := b.changeDurably(ctx, do)
+	if errors.Is(err, fileswap.ErrNotDurable) {
+		slog.Warn("saving the backup settings", "error", err)
+		return nil
+	}
+	return err
+}
+
+// changeDurably returns fileswap.ErrNotDurable if the change is made, but a power cut could undo it.
+func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.changeLocked(ctx, do)
+}
+
+// changeLocked is changeDurably for a caller that holds mu.
+func (b *Backups) changeLocked(ctx context.Context, do func(*settings)) error {
 	next := b.settings
 	do(&next)
 	data, err := json.MarshalIndent(next, "", "  ")
 	if err != nil {
 		return err
 	}
-	if err := fileswap.Write(ctx, b.settingsPath(), data); err != nil {
-		return err
+	err = fileswap.Write(ctx, b.settingsPath(), data)
+	b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
+	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
+		// The file has the new ones, so a restart would use them too.
+		b.settings = next
 	}
-	b.settings = next
-	return nil
+	return err
+}
+
+func (b *Backups) makeFolderDurable(ctx context.Context) error {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.isFolderDurable {
+		return nil
+	}
+	// After some errors the file has another folder than the settings here.
+	var saved settings
+	if err := b.readSettings(&saved); err == nil && saved.Folder == b.settings.Folder {
+		// This also works if there's no space for a new file.
+		if err := fileswap.Sync(ctx, b.settingsPath()); err == nil {
+			b.isFolderDurable = true
+			return nil
+		}
+	}
+	return b.changeLocked(ctx, func(*settings) {})
 }
 
 type Status struct {
 	Folder           string
 	IsStandardFolder bool
 	// OnSameDrive is false for a folder that's known to sync to another place.
-	OnSameDrive      bool
-	Schedule         Schedule
-	TimeZone         string // empty while the server isn't paired
-	LatestAt, NextAt time.Time
-	Busy             bool
+	OnSameDrive bool
+	Schedule    Schedule
+	TimeZone    string // empty while the server isn't paired
+	// LatestAt is when the records were last backed up, or found to be the same as in the newest backup.
+	LatestAt time.Time
+	// FileAt is when the newest backup was made.
+	FileAt time.Time
+	NextAt time.Time
+	Busy   bool
 	// Problem is why the latest backup failed, or nil.
 	Problem      error
 	KeyConfirmed bool
@@ -162,16 +237,22 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	status.LatestAt, _ = b.settings.latestOf(householdID)
+	if !status.LatestAt.IsZero() {
+		status.FileAt = b.settings.Latest.At
+	}
+	if b.failure.householdID == householdID {
+		status.Problem = b.failure.err
+	}
 	return status
 }
 
 func (b *Backups) statusNow() Status {
 	b.mu.Lock()
-	current, problem := b.settings, b.problem
+	current := b.settings
 	b.mu.Unlock()
 	status := Status{
 		Folder: b.folder(current), IsStandardFolder: current.Folder == "", Schedule: current.Schedule,
-		Busy: len(b.running) > 0, Problem: problem, KeyConfirmed: current.KeyConfirmed,
+		Busy: len(b.running) > 0, KeyConfirmed: current.KeyConfirmed,
 	}
 	// An error means that the folder's drive isn't there, so it's another one.
 	isSame, _ := sameDrive(b.dir, status.Folder)
@@ -186,42 +267,148 @@ func (b *Backups) folder(s settings) string {
 	return s.Folder
 }
 
+// latestFor is what's known about the newest backup in the chosen folder, or in the standard one if chosen is empty.
+func (s *settings) latestFor(chosen string) **latest {
+	if s.Folder == chosen {
+		return &s.Latest
+	}
+	return &s.LatestHere
+}
+
+// latestOf is when the household's records were last known to be in a backup.
 func (s settings) latestOf(householdID string) (at time.Time, ok bool) {
 	if s.Latest == nil || s.Latest.HouseholdID != householdID {
 		return time.Time{}, false
 	}
+	if s.Latest.CheckedAt.After(s.Latest.At) {
+		return s.Latest.CheckedAt, true
+	}
 	return s.Latest.At, true
 }
 
-// SetFolder makes backups go to a folder, or to the standard one if it's empty.
-func (b *Backups) SetFolder(ctx context.Context, folder string) error {
+// SetFolder makes backups go to a folder, or to the standard one if it's empty, after any backup that's running. It moves
+// the household's backups there. leftIn is the old folder if some couldn't be moved. It doesn't make a backup.
+func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, err error) {
+	if err := b.start(ctx); err != nil {
+		return "", err
+	}
+	defer b.finish()
+	path := folder
+	if folder == "" {
+		path = b.standardFolder()
+	}
+	if !filepath.IsAbs(path) {
+		return "", &Error{FolderMissing, fmt.Errorf("%q isn't a full path", path)}
+	}
+	path = filepath.Clean(path)
+	if path == b.standardFolder() {
+		if err := os.MkdirAll(path, 0o700); err != nil {
+			return "", &Error{FolderMissing, err}
+		}
+	}
+	if err := useFolder(ctx, path); err != nil {
+		return "", err
+	}
 	if folder != "" {
-		if !filepath.IsAbs(folder) {
-			return &Error{FolderMissing, fmt.Errorf("%q isn't a full path", folder)}
-		}
-		folder = filepath.Clean(folder)
-		if err := useFolder(ctx, folder); err != nil {
-			return err
-		}
+		folder = path
 	}
-	err := b.change(ctx, func(s *settings) {
-		if s.Folder != folder {
-			s.Folder, s.Latest = folder, nil
-		}
+	if isAt(path, b.standardFolder()) {
+		folder = ""
+	}
+	path = b.folder(settings{Folder: folder})
+	b.mu.Lock()
+	current := b.settings
+	b.mu.Unlock()
+
+	// Someone who closes the app meanwhile shouldn't end up with some of them in each folder.
+	ctx = context.WithoutCancel(ctx)
+	copied, leftIn := b.copyBackups(ctx, current, path)
+	wasInPlace := isAt(path, b.folder(current))
+	found, hadBackupsOf := b.latestIn(ctx, path, []known{
+		{current.Latest, wasInPlace || slices.ContainsFunc(copied, current.Latest.isAt)},
+		{current.LatestHere, folder == ""},
 	})
-	if err != nil {
-		return err
+	err = b.changeDurably(ctx, func(s *settings) {
+		s.Folder, s.Latest, s.HadBackupsOf, s.Since, s.FailedFor = folder, found, hadBackupsOf, b.now().UTC(), ""
+	})
+	mayComeBack := errors.Is(err, fileswap.ErrNotDurable)
+	if err != nil && !mayComeBack {
+		// The file can have the new folder anyway, and a restart would use that.
+		if err := b.makeFolderDurable(ctx); err != nil {
+			slog.Error("keeping the old backup folder", "error", err)
+		}
+		return "", err
 	}
-	b.setProblem(nil)
+	b.setResult(ctx, failure{})
+	if mayComeBack {
+		// After a power cut the server could use the old folder again, so the originals stay.
+		slog.Warn("saving the new backup folder", "error", err)
+		if len(copied) > 0 {
+			leftIn = b.folder(current)
+		}
+	} else if !deleteAll(ctx, copied) {
+		leftIn = b.folder(current)
+	}
 	b.checkSoon()
-	return nil
+	return leftIn, nil
 }
 
+// isAt is false for nil.
+func (l *latest) isAt(path string) bool { return l != nil && filepath.Base(path) == l.File }
+
+type known struct {
+	latest *latest // can be nil
+	// isThere is whether the file in the folder is surely the same one, so that it counts even if there's no time to read it.
+	isThere bool
+}
+
+// latestIn finds the household's newest backup in a folder that opens, or nil. If that's one of all, it returns that one,
+// which more is known about. ofHousehold is the household's id if it has any there, even if none of them opens.
+func (b *Backups) latestIn(ctx context.Context, folder string, all []known) (found *latest, ofHousehold string) {
+	household, paired := b.records.Household()
+	if !paired {
+		return nil, ""
+	}
+	ctx, stop := context.WithTimeout(ctx, findLimit)
+	defer stop()
+	now := b.now()
+	backups, err := list(folder, household.ID, now)
+	if err != nil {
+		slog.Warn("looking for earlier backups", "error", err)
+	}
+	b.mu.Lock()
+	keys := b.keys.identities()
+	b.mu.Unlock()
+	if len(backups) > 0 {
+		ofHousehold = household.ID
+	}
+	for _, backup := range backups {
+		if backup.MadeAt.After(now) {
+			break
+		}
+		sum, err := sumOf(ctx, backup.Path, keys...)
+		for _, one := range all {
+			if one.latest.isAt(backup.Path) && (err == nil && bytes.Equal(sum, one.latest.Sum) || ctx.Err() != nil && one.isThere) {
+				return one.latest, ofHousehold
+			}
+		}
+		if err != nil {
+			slog.Warn("looking for the newest backup", "error", err)
+			continue
+		}
+		return &latest{
+			HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path), Sum: sum,
+		}, ofHousehold
+	}
+	return nil, ofHousehold
+}
+
+// SetSchedule doesn't make a backup, even if the new time was earlier today. Like StatusFor, it doesn't ask Records.
 func (b *Backups) SetSchedule(ctx context.Context, schedule Schedule) error {
 	if err := schedule.check(); err != nil {
 		return err
 	}
-	return b.change(ctx, func(s *settings) { s.Schedule = schedule })
+	return b.change(ctx, func(s *settings) { s.Schedule, s.Since = schedule, b.now().UTC() })
 }
 
 func (b *Backups) RecoveryKey() string {
@@ -234,10 +421,18 @@ func (b *Backups) ConfirmKey(ctx context.Context) error {
 	return b.change(ctx, func(s *settings) { s.KeyConfirmed = true })
 }
 
-func (b *Backups) setProblem(problem error) {
+// setResult remembers how a backup went, also after a restart if that can be saved.
+func (b *Backups) setResult(ctx context.Context, result failure) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	b.problem = problem
+	b.failure = result
+	isSaved := b.settings.FailedFor == result.householdID
+	b.mu.Unlock()
+	if isSaved {
+		return
+	}
+	if err := b.change(ctx, func(s *settings) { s.FailedFor = result.householdID }); err != nil {
+		slog.Error("saving how the backup went", "error", err)
+	}
 }
 
 func (b *Backups) checkSoon() {
@@ -256,7 +451,7 @@ func (b *Backups) Run(ctx context.Context) error {
 	retry := firstRetry
 	for {
 		if !b.now().Before(retryAt) && b.isDue(ctx) {
-			if err := b.BackUp(ctx); err == nil {
+			if err := b.backUpIfDue(ctx); err == nil {
 				retry = firstRetry
 			} else if ctx.Err() == nil {
 				slog.Error("backing up", "error", err, "retryIn", retry)
@@ -285,15 +480,29 @@ func (b *Backups) isDue(ctx context.Context) bool {
 		return false
 	}
 	if records.IsUntouched {
-		// A new computer has none until someone restores a backup, and empty ones would push out those.
 		return false
 	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
+	current, isFailing := b.settings, household.ID == b.settings.FailedFor || household.ID == b.failure.householdID
+	b.mu.Unlock()
+	if isFailing {
+		return true
+	}
 	now := b.now().In(records.TimeZone)
-	at, ok := b.settings.latestOf(household.ID)
-	// One from the future was made while the clock was wrong.
-	return !ok || at.After(now) || at.Before(b.settings.Schedule.latest(now))
+	made, isMade := current.latestOf(household.ID)
+	// Times from the future are from while the clock was wrong.
+	isSinceWrong := current.Since.After(now)
+	if made.After(now) {
+		return true
+	}
+	if !isMade && (current.StartedFor != household.ID || isSinceWrong) {
+		if err := b.change(ctx, func(s *settings) { s.StartedFor, s.Since = household.ID, now.UTC() }); err != nil {
+			slog.Error("saving when backups start", "error", err)
+		}
+		return false
+	}
+	due := current.Schedule.latest(now)
+	return made.Before(due) && (isSinceWrong || current.Since.Before(due))
 }
 
 func (b *Backups) start(ctx context.Context) error {
@@ -319,89 +528,207 @@ func (b *Backups) Hold() bool {
 
 func (b *Backups) Release() { b.finish() }
 
-// BackUp makes a backup now, after any that's already running.
-func (b *Backups) BackUp(ctx context.Context) error {
+// BackUp makes a backup now, after any that's already running. isNew is false if there's no need for one, because the
+// records are the same as in the newest backup. If it fails, Run tries again.
+func (b *Backups) BackUp(ctx context.Context) (isNew bool, err error) {
+	if err := b.start(ctx); err != nil {
+		return false, err
+	}
+	defer b.finish()
+	return b.backUp(ctx)
+}
+
+func (b *Backups) backUpIfDue(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {
 		return err
 	}
 	defer b.finish()
-	b.mu.Lock()
-	folder := b.settings.Folder
-	b.mu.Unlock()
-
-	err := b.backUpTo(ctx, folder)
-	if ctx.Err() != nil || errors.Is(err, errNotPaired) {
-		return err
+	// Someone may have changed the folder or the schedule while this waited.
+	if !b.isDue(ctx) {
+		return nil
 	}
-	b.setProblem(err)
+	_, err := b.backUp(ctx)
 	return err
 }
 
+func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
+	household, paired := b.records.Household()
+	if !paired {
+		return false, errNotPaired
+	}
+	b.mu.Lock()
+	folder := b.settings.Folder
+	b.mu.Unlock()
+	isNew, err = b.backUpUnlessSame(ctx, household, folder)
+	switch {
+	case ctx.Err() != nil:
+	case err == nil:
+		b.tidy(ctx, folder)
+		b.setResult(ctx, failure{})
+	case errors.Is(err, errNothingSaved):
+		b.setResult(ctx, failure{})
+	default:
+		b.setResult(ctx, failure{household.ID, err})
+	}
+	return isNew, err
+}
+
+// backUpUnlessSame needs a tidy after it, once nobody needs an older backup anymore.
+func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Household, chosen string) (isNew bool, err error) {
+	records, err := b.records.Describe(ctx)
+	if err != nil {
+		return false, err
+	}
+	if records.IsUntouched {
+		return false, errNothingSaved
+	}
+	if chosen != "" {
+		if err := recogniseFolder(chosen); err != nil {
+			return false, err
+		}
+		// If a power cut brought back the folder before this one, List wouldn't find this backup.
+		if err := b.makeFolderDurable(ctx); err != nil {
+			return false, err
+		}
+	}
+	b.mu.Lock()
+	current := b.settings
+	b.mu.Unlock()
+	last, folder := *current.latestFor(chosen), b.folder(settings{Folder: chosen})
+	if last == nil || last.HouseholdID != household.ID || last.Records != records.Version ||
+		!b.isNewestAndWhole(ctx, folder, last) {
+		return true, b.backUpTo(ctx, household, chosen)
+	}
+	// Reading the file takes a while, and someone can have saved something meanwhile.
+	if records, err := b.records.Describe(ctx); err != nil {
+		return false, err
+	} else if records.Version != last.Records {
+		return true, b.backUpTo(ctx, household, chosen)
+	}
+	checked := *last
+	checked.CheckedAt = b.now().UTC()
+	if err := b.change(ctx, func(s *settings) { *s.latestFor(chosen) = &checked }); err != nil {
+		return false, err
+	}
+	return false, nil
+}
+
+// isNewestAndWhole is false if another computer or an app that syncs the folder put a newer backup there, or changed this
+// one, or if it doesn't open with the current key.
+func (b *Backups) isNewestAndWhole(ctx context.Context, folder string, last *latest) bool {
+	now := b.now()
+	backups, err := list(folder, last.HouseholdID, now)
+	if err != nil || len(backups) == 0 || !last.isAt(backups[0].Path) || last.At.After(now) {
+		return false
+	}
+	b.mu.Lock()
+	key := b.keys.current()
+	b.mu.Unlock()
+	sum, err := sumOf(ctx, backups[0].Path, key)
+	if err != nil {
+		slog.Warn("checking the newest backup", "error", err)
+		return false
+	}
+	return bytes.Equal(sum, last.Sum)
+}
+
+// sumOf opens the backup and returns the SHA-256 of the database in it.
+func sumOf(ctx context.Context, path string, keys ...age.Identity) ([]byte, error) {
+	file, err := openBackup(path)
+	if err != nil {
+		return nil, err
+	}
+	digest := sha256.New()
+	if err := errors.Join(decrypt(ctx, file, digest, keys...), file.Close()); err != nil {
+		return nil, err
+	}
+	return digest.Sum(nil), nil
+}
+
 // BackUpHere makes a backup in the standard folder, which is always there, for before something risky. It does nothing if
-// there's nothing to lose yet.
+// there's nothing to lose yet, or if the newest one there has the same records.
 func (b *Backups) BackUpHere(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {
 		return err
 	}
 	defer b.finish()
-	if _, paired := b.records.Household(); !paired {
+	household, paired := b.records.Household()
+	if !paired {
 		return nil
 	}
-	if records, err := b.records.Describe(ctx); err != nil || records.IsUntouched {
-		return err
+	_, err := b.backUpUnlessSame(ctx, household, "")
+	if errors.Is(err, errNothingSaved) {
+		return nil
 	}
-	return b.backUpTo(ctx, "")
+	if err == nil {
+		b.tidy(ctx, "")
+	}
+	return err
 }
 
-func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
-	folder := chosen
+func (b *Backups) backUpTo(ctx context.Context, household store.Household, chosen string) error {
 	if chosen == "" {
-		folder = b.standardFolder()
-	} else if err := recogniseFolder(chosen); err != nil {
-		return err
+		if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
+			return folderError(err)
+		}
 	}
-	household, at, err := b.write(ctx, folder)
+	made, err := b.write(ctx, household, b.folder(settings{Folder: chosen}))
 	if err != nil {
 		return err
 	}
-	if err := b.change(ctx, func(s *settings) {
-		if s.Folder == chosen {
-			s.Latest = &latest{HouseholdID: household, At: at}
-		}
-	}); err != nil {
+	remember := func(s *settings) { *s.latestFor(chosen) = made }
+	if err := b.change(ctx, remember); err != nil {
+		// Without this, each new try would make another file.
+		b.mu.Lock()
+		remember(&b.settings)
+		b.mu.Unlock()
 		return err
 	}
 	slog.Info("backed up")
-	tidy(ctx, folder, household)
 	return nil
 }
 
-// tidy only logs problems, because what was done before it is fine without it.
-func tidy(ctx context.Context, folder, householdID string) {
-	if err := prune(ctx, folder, householdID); err != nil {
+// tidy deletes old backups from the chosen folder, or from the standard one if chosen is empty. Call it after
+// backUpUnlessSame. It only logs problems, because the newest backup is fine without it.
+func (b *Backups) tidy(ctx context.Context, chosen string) {
+	b.mu.Lock()
+	newest := *b.settings.latestFor(chosen)
+	b.mu.Unlock()
+	if err := prune(ctx, b.folder(settings{Folder: chosen}), newest, b.now()); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
 }
 
-func (b *Backups) write(ctx context.Context, folder string) (householdID string, at time.Time, err error) {
-	household, paired := b.records.Household()
-	if !paired {
-		return "", time.Time{}, errNotPaired
-	}
+func (b *Backups) write(ctx context.Context, household store.Household, folder string) (*latest, error) {
 	work, done, err := b.workspace(ctx)
 	if err != nil {
-		return "", time.Time{}, err
+		return nil, err
 	}
 	defer done()
 	b.mu.Lock()
 	key := b.keys.current()
 	b.mu.Unlock()
 
-	at = b.now().UTC().Truncate(time.Second)
-	if err := b.records.Snapshot(ctx, work); err != nil {
-		return "", time.Time{}, folderError(fmt.Errorf("copying the records: %w", err))
+	// Before the copy, so that a change in between counts as one since this backup.
+	records, err := b.records.Describe(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return household.ID, at, folderError(seal(ctx, work, filepath.Join(folder, fileName(household.ID, at)), key))
+	at := b.now().UTC().Truncate(time.Microsecond)
+	if err := b.records.Snapshot(ctx, work); err != nil {
+		return nil, folderError(fmt.Errorf("copying the records: %w", err))
+	}
+	if current, paired := b.records.Household(); !paired || current.ID != household.ID {
+		return nil, errors.New("the server got another household during the backup")
+	}
+	path := filepath.Join(folder, fileName(household.ID, at))
+	sum, err := seal(ctx, work, path, key)
+	if err != nil {
+		return nil, folderError(err)
+	}
+	return &latest{
+		HouseholdID: household.ID, At: at, File: filepath.Base(path), Records: records.Version, Sum: sum,
+	}, nil
 }
 
 // workspace gives a path for an unencrypted copy. Call done to delete it.
@@ -417,8 +744,8 @@ func (b *Backups) workspace(ctx context.Context) (path string, done func(), err 
 	}, nil
 }
 
-// List returns this household's backups in the chosen folder and the standard one, newest first. It leaves out a folder
-// that it can't open.
+// List returns this household's backups in the chosen folder and the standard one, newest first. It leaves out a
+// chosen folder that it can't open.
 func (b *Backups) List() ([]Backup, error) {
 	household, paired := b.records.Household()
 	if !paired {
@@ -427,17 +754,18 @@ func (b *Backups) List() ([]Backup, error) {
 	b.mu.Lock()
 	chosen := b.settings.Folder
 	b.mu.Unlock()
-	backups, err := list(b.standardFolder(), household.ID)
-	if err != nil {
+	now := b.now()
+	backups, err := list(b.standardFolder(), household.ID, now)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
 	if chosen != "" && chosen != b.standardFolder() {
-		more, err := list(chosen, household.ID)
+		more, err := list(chosen, household.ID, now)
 		if err != nil {
 			slog.Warn("listing backups", "error", err)
 		}
 		backups = append(backups, more...)
-		newestFirst(backups)
+		newestFirst(backups, now)
 	}
 	return backups, nil
 }
@@ -484,17 +812,28 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 			return err
 		}
 	}
-	var household string
-	if err := b.records.Replace(ctx, work, func() (err error) {
-		if household, _, err = b.write(ctx, b.standardFolder()); err != nil {
+	hasCopy := false
+	if err := b.records.Replace(ctx, work, func() error {
+		household, paired := b.records.Household()
+		if !paired {
+			return errNotPaired
+		}
+		_, err := b.backUpUnlessSame(ctx, household, "")
+		if errors.Is(err, errNothingSaved) {
+			return nil
+		}
+		if err != nil {
 			return fmt.Errorf("backing up the records that would be replaced: %w", err)
 		}
+		hasCopy = true
 		return nil
 	}); err != nil {
 		return err
 	}
 	slog.Info("restored a backup")
-	tidy(ctx, b.standardFolder(), household)
+	if hasCopy {
+		b.tidy(ctx, "")
+	}
 	return nil
 }
 
@@ -508,10 +847,7 @@ func (b *Backups) prepare(ctx context.Context, path, key, work string) (store.Co
 		return store.Contents{}, nil, &Error{BackupMissing, fmt.Errorf("%q isn't a full path", path)}
 	}
 	b.mu.Lock()
-	var own []age.Identity
-	for _, one := range b.keys.all {
-		own = append(own, one)
-	}
+	own := b.keys.identities()
 	b.mu.Unlock()
 
 	var typed *age.HybridIdentity

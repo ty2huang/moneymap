@@ -1,4 +1,5 @@
-import type { BackupStatus, GetStatusResponse } from "@moneymap/contract/control";
+import type { BackupStatus, GetStatusResponse, Problem } from "@moneymap/contract/control";
+import { problemText } from "./api";
 import { openInBrowser } from "./desktop";
 import { isStaging } from "./edition";
 import { Hero } from "./Hero";
@@ -6,19 +7,21 @@ import { moment } from "./moment";
 import { Row, type ScreenName, takeFocus } from "./Screen";
 import { ShowTray } from "./ShowTray";
 import { isUpdating, UpdateRow, Updating } from "./Update";
-import { useBackupActions } from "./useStatus";
+import type { BackUpNow, BackupFolder } from "./useStatus";
 
 interface Props {
   status: GetStatusResponse;
+  backUp: BackUpNow;
+  folder: BackupFolder;
   lastOpen: ScreenName | null;
   onOpen: (name: ScreenName) => void;
 }
 
-export function Home({ status, lastOpen, onOpen }: Props) {
+export function Home({ status, backUp, folder, lastOpen, onOpen }: Props) {
   const { backup, webOrigin, securityCode } = status;
   return (
     <>
-      <Summary status={status} />
+      <Summary status={status} backUp={backUp} folder={folder} />
       <div className="home-end">
         <div className="rows">
           {backup && (
@@ -57,7 +60,7 @@ export function Home({ status, lastOpen, onOpen }: Props) {
   );
 }
 
-function Summary({ status }: { status: GetStatusResponse }) {
+function Summary({ status, backUp, folder }: Pick<Props, "status" | "backUp" | "folder">) {
   const { backup, computerName, connected, update, webOrigin } = status;
   if (update && isUpdating(update)) return <Updating status={status} />;
   const open = (kind: "primary" | "secondary") =>
@@ -81,7 +84,10 @@ function Summary({ status }: { status: GetStatusResponse }) {
       </div>
     );
   }
-  if (backup?.problem) return <FailedBackup status={backup} />;
+  if (backup?.problem)
+    return (
+      <FailedBackup status={backup} problem={backup.problem} backUp={backUp} folder={folder} />
+    );
   return (
     <div className="summary">
       <Hero mood="good" title="Your records are online">
@@ -93,22 +99,34 @@ function Summary({ status }: { status: GetStatusResponse }) {
   );
 }
 
-function FailedBackup({ status }: { status: BackupStatus }) {
-  const { problem, isWorking, backUp, chooseFolder } = useBackupActions(status);
+interface FailedBackupProps {
+  status: BackupStatus;
+  problem: Problem;
+  backUp: BackUpNow;
+  folder: BackupFolder;
+}
+
+function FailedBackup({ status, problem, backUp, folder }: FailedBackupProps) {
+  const isBusy = status.busy || folder.isBusy || backUp.isPending;
   return (
     <div className="summary">
       <Hero mood="bad" title="The last backup failed" isAlert>
-        {problem}
+        {problemText(problem.kind)}
       </Hero>
       <div className="actions">
-        <button type="button" className="btn btn-primary" disabled={isWorking} onClick={backUp}>
-          {isWorking ? "Working…" : "Back up now"}
+        <button
+          type="button"
+          className="btn btn-primary"
+          disabled={isBusy}
+          onClick={() => backUp.mutate(undefined)}
+        >
+          {status.busy || backUp.isPending ? "Working…" : "Back up now"}
         </button>
         <button
           type="button"
           className="btn btn-secondary"
-          disabled={isWorking}
-          onClick={chooseFolder}
+          disabled={isBusy}
+          onClick={() => folder.choose(status.folder)}
         >
           Choose folder…
         </button>

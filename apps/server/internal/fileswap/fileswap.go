@@ -14,14 +14,29 @@ const (
 	wait  = 250 * time.Millisecond
 )
 
+// ErrNotDurable is for a file that's in place, but that a power cut could still undo.
+var ErrNotDurable = errors.New("the new file may not survive a power cut")
+
 // Rename moves from to to, replacing any file there. It keeps trying for a few seconds, because Windows refuses while
 // an antivirus scan has the new file open, or just after a program running from the old one has exited.
 func Rename(ctx context.Context, from, to string) error {
 	return retry(ctx, func() error { return os.Rename(from, to) })
 }
 
-// Write replaces a file with data, and only the server's own account can read it. After a power cut there is either the
-// old file or the whole new one.
+// RenameDurably is like Rename, but the new name also survives a power cut right after, as far as the drive allows. Use it
+// before deleting the only other copy. After ErrNotDurable the file has its new name. After another error it can have
+// either, because Windows doesn't tell a failed flush apart.
+func RenameDurably(ctx context.Context, from, to string) error {
+	return renameDurably(ctx, from, to)
+}
+
+// Sync makes a file that's there already, and its name, survive a power cut, as far as the drive allows.
+// It fails with fs.ErrPermission if the server can't write to the file.
+func Sync(ctx context.Context, path string) error { return syncFile(ctx, path) }
+
+// Write replaces a file with data, and only the server's own account can read it. After a power cut there is the whole
+// new one, or the old one if this hadn't returned yet, as far as the drive allows. After ErrNotDurable the
+// new one is there, but a power cut can bring back the old one. After another error it can be either, as in RenameDurably.
 func Write(ctx context.Context, path string, data []byte) error {
 	return write(ctx, path, data, 0o600)
 }
@@ -36,8 +51,11 @@ func write(ctx context.Context, path string, data []byte, mode os.FileMode) erro
 	if err != nil {
 		return err
 	}
-	if err := Rename(ctx, finished, path); err != nil {
-		return errors.Join(err, os.Remove(finished))
+	if err := RenameDurably(ctx, finished, path); err != nil {
+		if removeErr := os.Remove(finished); !errors.Is(removeErr, os.ErrNotExist) {
+			err = errors.Join(err, removeErr)
+		}
+		return err
 	}
 	return nil
 }

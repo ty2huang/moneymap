@@ -155,7 +155,7 @@ func (s service) backupStatus(ctx context.Context) (*controlv1.BackupStatus, err
 		Schedule: &controlv1.BackupSchedule{
 			Weekly: b.Schedule.Weekly, Weekday: uint32(b.Schedule.Weekday), Hour: uint32(b.Schedule.Hour),
 		},
-		LastBackupAt: timestamp(b.LatestAt), NextBackupAt: timestamp(b.NextAt), Busy: b.Busy,
+		LastBackupAt: timestamp(b.LatestAt), LastFileAt: timestamp(b.FileAt), NextBackupAt: timestamp(b.NextAt), Busy: b.Busy,
 		RecoveryKeyConfirmed: b.KeyConfirmed,
 	}
 	if b.Problem != nil {
@@ -172,11 +172,12 @@ func timestamp(t time.Time) *timestamppb.Timestamp {
 }
 
 func (s service) SetBackupFolder(ctx context.Context, request *controlv1.SetBackupFolderRequest) (*controlv1.SetBackupFolderResponse, error) {
-	if err := s.options.Backups.SetFolder(ctx, request.GetFolder()); err != nil {
+	leftIn, err := s.options.Backups.SetFolder(ctx, request.GetFolder())
+	if err != nil {
 		return nil, err
 	}
 	status, err := s.backupStatus(ctx)
-	return &controlv1.SetBackupFolderResponse{Backup: status}, err
+	return &controlv1.SetBackupFolderResponse{Backup: status, BackupsLeftIn: leftIn}, err
 }
 
 func (s service) SetBackupSchedule(ctx context.Context, request *controlv1.SetBackupScheduleRequest) (*controlv1.SetBackupScheduleResponse, error) {
@@ -191,11 +192,12 @@ func (s service) SetBackupSchedule(ctx context.Context, request *controlv1.SetBa
 }
 
 func (s service) BackUpNow(ctx context.Context, _ *controlv1.BackUpNowRequest) (*controlv1.BackUpNowResponse, error) {
-	if err := s.options.Backups.BackUp(ctx); err != nil {
+	isNew, err := s.options.Backups.BackUp(ctx)
+	if err != nil {
 		return nil, err
 	}
 	status, err := s.backupStatus(ctx)
-	return &controlv1.BackUpNowResponse{Backup: status}, err
+	return &controlv1.BackUpNowResponse{Backup: status, Unchanged: !isNew}, err
 }
 
 func (s service) GetRecoveryKey(context.Context, *controlv1.GetRecoveryKeyRequest) (*controlv1.GetRecoveryKeyResponse, error) {

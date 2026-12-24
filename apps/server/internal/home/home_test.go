@@ -254,7 +254,7 @@ func TestRestoringPutsBackTheRecordsAndMakesAppsLoadThemAgain(t *testing.T) {
 	assign(t, h, assignment(public, oneHousehold))
 	conn, before := signInTo(t, h, server.URL, private, oneHousehold)
 	addAccount(t, conn, "Backed up")
-	if err := backups.BackUp(t.Context()); err != nil {
+	if _, err := backups.BackUp(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	made, err := backups.List()

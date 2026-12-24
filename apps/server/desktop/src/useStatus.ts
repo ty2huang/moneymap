@@ -1,6 +1,6 @@
 import type { BackupStatus, GetStatusResponse } from "@moneymap/contract/control";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { errorText, isNotRunning, NotRunning, problemText, server } from "./api";
+import { isNotRunning, NotRunning, server } from "./api";
 import { installedState, isTrayHidden, pickFolder, showTray, start } from "./desktop";
 
 const STATUS = ["status"];
@@ -44,8 +44,8 @@ export function useTray() {
 }
 
 // For calls that answer with the new status of the backups, so that it shows without waiting for the next poll.
-export function useBackupChange<Input>(
-  change: (input: Input) => Promise<{ backup?: BackupStatus | undefined }>,
+export function useBackupChange<Input, Output extends { backup?: BackupStatus | undefined }>(
+  change: (input: Input) => Promise<Output>,
 ) {
   const queries = useQueryClient();
   return useMutation({
@@ -62,29 +62,30 @@ export function useBackupChange<Input>(
   });
 }
 
-export function useBackupActions(status: BackupStatus) {
-  const setFolder = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
-  const backUp = useBackupChange(() => server.backUpNow({}));
-  const failed = setFolder.error ?? backUp.error;
+export const useBackUpNow = () => useBackupChange(() => server.backUpNow({}));
+export type BackUpNow = ReturnType<typeof useBackUpNow>;
+
+export function useBackupFolder() {
+  const set = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
+  const pick = useMutation({
+    mutationFn: (current: string) => pickFolder(current),
+    onSuccess: (folder) => folder && set.mutate(folder),
+  });
   return {
-    problem: failed ? errorText(failed) : status.problem && problemText(status.problem.kind),
-    isWorking: status.busy || setFolder.isPending || backUp.isPending,
-    backUp: () => {
-      setFolder.reset();
-      backUp.mutate(undefined);
-    },
-    chooseFolder: async () => {
-      const folder = await pickFolder();
-      if (!folder) return;
-      backUp.reset();
-      setFolder.mutate(folder);
-    },
-    resetFolder: () => {
-      backUp.reset();
-      setFolder.mutate("");
+    isMoving: set.isPending,
+    isBusy: set.isPending || pick.isPending,
+    error: pick.error ?? set.error,
+    // The old folder, if some backups couldn't be moved out of it.
+    leftIn: set.data?.backupsLeftIn,
+    choose: (current: string) => pick.mutate(current),
+    revert: () => set.mutate(""),
+    clear: () => {
+      pick.reset();
+      set.reset();
     },
   };
 }
+export type BackupFolder = ReturnType<typeof useBackupFolder>;
 
 export function useUpdateNow() {
   const queries = useQueryClient();

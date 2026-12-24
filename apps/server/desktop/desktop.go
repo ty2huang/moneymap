@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
@@ -56,6 +57,38 @@ func (d *Desktop) stop(ctx context.Context) error {
 	// So that the icon doesn't wait for the server to be gone before it changes.
 	d.tray.look()
 	return d.server.WaitUntilStopped(ctx)
+}
+
+// StartFolder is where the dialogs for backups open: in the server's folder, if this person can open it, and otherwise in
+// their own. Windows would open the last folder that was chosen in any app made with Wails, so the staging app could
+// start in the real server's backups. It's empty if neither opens, because Wails shows no dialog for a missing folder.
+func (d *Desktop) StartFolder(backups string) string {
+	opens := make(chan bool, 1)
+	go func() { opens <- isOpenFolder(backups) }()
+	select {
+	case ok := <-opens:
+		if ok {
+			return backups
+		}
+	// Windows can take a minute to give up on a network folder that's gone.
+	case <-time.After(time.Second):
+	}
+	if home, err := os.UserHomeDir(); err == nil && isOpenFolder(home) {
+		return home
+	}
+	return ""
+}
+
+// isOpenFolder is whether this person can look into a folder.
+func isOpenFolder(path string) bool {
+	if info, err := os.Stat(path); err != nil || !info.IsDir() {
+		return false
+	}
+	folder, err := os.Open(path)
+	if err != nil {
+		return false
+	}
+	return folder.Close() == nil
 }
 
 func (d *Desktop) IsTrayHidden() bool { return isTrayHidden() }

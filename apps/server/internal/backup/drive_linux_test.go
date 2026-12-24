@@ -3,7 +3,11 @@ package backup
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+	"time"
+
+	"golang.org/x/sys/unix"
 )
 
 func syncFolder(t *testing.T, folder string) {
@@ -24,5 +28,118 @@ func TestLinksToASyncedFolder(t *testing.T) {
 	}
 	if !isKnownToSync(into) || isKnownToSync(outOf) {
 		t.Errorf("got %v for a link into it and %v for one out of it", isKnownToSync(into), isKnownToSync(outOf))
+	}
+}
+
+func TestAPipeDoesntStopAMove(t *testing.T) {
+	f := setUp(t)
+	if err := unix.Mkfifo(filepath.Join(f.standardFolder(), fileName(household.ID, f.clock)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	folder := t.TempDir()
+	if leftIn := f.setFolder(folder); leftIn != f.standardFolder() || f.countIn(folder) != 0 {
+		t.Errorf("some left in %q", leftIn)
+	}
+}
+
+func TestAnOldFolderThatCantBeChanged(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	old, folder := t.TempDir(), t.TempDir()
+	f.setFolder(old)
+	f.addOldFiles(old, 3)
+	if err := os.Chmod(old, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(old, 0o700) }()
+	if leftIn := f.setFolder(folder); leftIn != old || f.countIn(old) != 3 || f.countIn(folder) != 3 {
+		t.Errorf("%d are left in %q, and %d copied", f.countIn(old), leftIn, f.countIn(folder))
+	}
+}
+
+func TestANewFolderThatAPowerCutCouldUndo(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	f.backUpAndList()
+	standard, folder := f.standardFolder(), t.TempDir()
+	// Files in it can be replaced, but it can't be opened to make that last.
+	if err := os.Chmod(f.dataDir, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(f.dataDir, 0o700) }()
+	if leftIn := f.setFolder(folder); leftIn != standard || f.countIn(standard) != 1 || f.countIn(folder) != 1 {
+		t.Errorf("%d are left in %q, and %d copied", f.countIn(standard), leftIn, f.countIn(folder))
+	}
+	if used := f.status().Folder; used != folder {
+		t.Errorf("it uses %s", used)
+	}
+	f.clock = f.clock.Add(time.Hour)
+	f.edit()
+	wantNoBackup := func(when string) {
+		t.Helper()
+		if _, err := f.BackUp(t.Context()); err == nil || f.status().Problem == nil || f.countIn(folder) != 1 {
+			t.Errorf("a backup that could get lost didn't fail %s, and %d are there", when, f.countIn(folder))
+		}
+	}
+	wantNoBackup("after the change")
+	f.reopen()
+	wantNoBackup("after a restart")
+	if err := os.Chmod(f.dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if used := f.status().Folder; used != folder {
+		t.Errorf("it uses %s after a restart", used)
+	}
+	f.wantNew(true, "once the settings can be saved")
+	if status := f.status(); status.Problem != nil {
+		t.Error(status.Problem)
+	}
+}
+
+func TestAFolderWhoseChoiceCantBeSavedAgainGetsBackups(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	folder := t.TempDir()
+	f.setFolder(folder)
+	f.reopen()
+	if err := os.Chmod(f.dataDir, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(f.dataDir, 0o700) }()
+	if _, err := f.BackUp(t.Context()); err == nil || f.countIn(folder) != 1 {
+		t.Errorf("%d are there, %v", f.countIn(folder), err)
+	}
+}
+
+func TestSettingsThatHaveAnotherFolderThanTheServer(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	folder := t.TempDir()
+	f.setFolder(folder)
+	saved, err := os.ReadFile(f.settingsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.Replace(string(saved), folder, t.TempDir(), 1)
+	if err := os.WriteFile(f.settingsPath(), []byte(other), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// As after an error that can mean either.
+	f.isFolderDurable = false
+	if err := f.makeFolderDurable(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if used := f.status().Folder; used != folder {
+		t.Errorf("it uses %s after a restart", used)
 	}
 }

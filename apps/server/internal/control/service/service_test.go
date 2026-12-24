@@ -108,7 +108,7 @@ func TestStoppingWaitsForBackups(t *testing.T) {
 	done := make(chan struct{})
 	go func() {
 		defer close(done)
-		_ = backups.BackUp(t.Context())
+		_, _ = backups.BackUp(t.Context())
 	}()
 	<-records.asked
 	if _, err := c.Stop(t.Context(), &controlv1.StopRequest{}); control.ProblemOf(err) != controlv1.Problem_KIND_BUSY || len(stopped) > 0 {

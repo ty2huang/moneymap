@@ -16,11 +16,14 @@ service ControlService {
   // call it every few seconds while the code is on the screen.
   rpc GetStatus(GetStatusRequest) returns (GetStatusResponse);
 
-  // Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
-  // stay there.
+  // Checks that the server can write to the folder. It doesn't make a backup: the next one is at its scheduled time.
+  // Moves the household's backups there from the old folder, which can take minutes if it's slow. Waits for a backup that's
+  // running.
   rpc SetBackupFolder(SetBackupFolderRequest) returns (SetBackupFolderResponse);
+  // Doesn't make a backup either, even if the new time was earlier today.
   rpc SetBackupSchedule(SetBackupScheduleRequest) returns (SetBackupScheduleResponse);
-  // Answers once the backup is written and checked.
+  // Answers once the backup is written and checked, or with the Problem that stopped it. The server then tries again by
+  // itself.
   rpc BackUpNow(BackUpNowRequest) returns (BackUpNowResponse);
 
   rpc GetRecoveryKey(GetRecoveryKeyRequest) returns (GetRecoveryKeyResponse);
@@ -30,7 +33,8 @@ service ControlService {
   rpc ListBackups(ListBackupsRequest) returns (ListBackupsResponse);
   // Opens and checks a backup without changing anything.
   rpc InspectBackup(InspectBackupRequest) returns (InspectBackupResponse);
-  // Replaces the household's records with the ones in a backup. The server first backs up the records it has.
+  // Replaces the household's records with the ones in a backup. If anyone ever changed those, the server
+  // backs them up first.
   rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
 
   // Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
@@ -53,6 +57,9 @@ message Problem {
     KIND_MOVING_OUT = 2;
     // A backup, a restore or an update is running. Try again once it's done.
     KIND_BUSY = 3;
+    // Nobody has saved anything yet. An empty backup would be the newest one, ahead of those that a new computer still has
+    // to restore.
+    KIND_NOTHING_SAVED = 4;
 
     // The folder isn't there, such as when a USB drive is unplugged.
     KIND_FOLDER_MISSING = 10;
@@ -133,7 +140,8 @@ message BackupStatus {
   BackupSchedule schedule = 4;
   // The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
   string time_zone = 5;
-  // The last backup to this folder that worked. Missing if there's none.
+  // When the records were last backed up to this folder, or turned out to be the same as in its newest backup. Missing if it
+  // has none.
   google.protobuf.Timestamp last_backup_at = 6;
   // Missing until the server is paired.
   google.protobuf.Timestamp next_backup_at = 7;
@@ -142,6 +150,8 @@ message BackupStatus {
   // Why the latest try failed. Missing if it worked.
   Problem problem = 9;
   bool recovery_key_confirmed = 10;
+  // When the newest backup in this folder was made. It's before last_backup_at if nothing had changed by then.
+  google.protobuf.Timestamp last_file_at = 11;
 }
 
 // In the household's time zone.
@@ -159,6 +169,8 @@ message SetBackupFolderRequest {
 }
 message SetBackupFolderResponse {
   BackupStatus backup = 1;
+  // The old folder, if it still has backups that couldn't be moved, such as when its drive isn't plugged in. Otherwise empty.
+  string backups_left_in = 2;
 }
 
 message SetBackupScheduleRequest {
@@ -171,6 +183,8 @@ message SetBackupScheduleResponse {
 message BackUpNowRequest {}
 message BackUpNowResponse {
   BackupStatus backup = 1;
+  // Nothing has changed since the newest backup, so the server didn't make another.
+  bool unchanged = 2;
 }
 
 message GetRecoveryKeyRequest {}

@@ -1,23 +1,40 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
 import type { Schedule as ScheduleChoice } from "@moneymap/web/backups/times";
 import { useState } from "react";
-import { errorText, server } from "./api";
+import { errorText, problemText, server } from "./api";
 import { moment } from "./moment";
 import { Restore } from "./Restore";
 import { ScheduleSetting } from "./ScheduleSetting";
 import { Screen } from "./Screen";
-import { useBackupActions, useBackupChange } from "./useStatus";
+import { type BackUpNow, type BackupFolder, useBackupChange } from "./useStatus";
 
-export function Backups({ status, onBack }: { status: BackupStatus; onBack: () => void }) {
+interface Props {
+  status: BackupStatus;
+  backUp: BackUpNow;
+  folder: BackupFolder;
+  onBack: () => void;
+}
+
+export function Backups({ status, backUp, folder, onBack }: Props) {
   const [isRestoring, setIsRestoring] = useState(false);
-  const { problem, isWorking, backUp, chooseFolder, resetFolder } = useBackupActions(status);
-  const { lastBackupAt, nextBackupAt, timeZone } = status;
+  const isBusy = status.busy || folder.isBusy || backUp.isPending;
+  const { lastBackupAt, lastFileAt, nextBackupAt, timeZone } = status;
+  const checkedAt =
+    lastFileAt &&
+    lastBackupAt &&
+    timestampMs(lastBackupAt) > timestampMs(lastFileAt) &&
+    lastBackupAt;
   return (
     <Screen title="Backups" onBack={onBack}>
       <p>
-        {lastBackupAt
-          ? `Last one ${moment(lastBackupAt, timeZone)}`
-          : "Nothing is backed up here yet"}
+        {lastFileAt ? `Last one ${moment(lastFileAt, timeZone)}` : "Nothing is backed up here yet"}
+        {checkedAt && (
+          <>
+            <br />
+            No changes as of {moment(checkedAt, timeZone)}
+          </>
+        )}
         {nextBackupAt && (
           <>
             <br />
@@ -25,9 +42,9 @@ export function Backups({ status, onBack }: { status: BackupStatus; onBack: () =
           </>
         )}
       </p>
-      {problem && (
+      {status.problem && (
         <p className="problem" role="alert">
-          {problem}
+          {problemText(status.problem.kind)}
         </p>
       )}
 
@@ -46,19 +63,14 @@ export function Backups({ status, onBack }: { status: BackupStatus; onBack: () =
           <button
             type="button"
             className="btn btn-secondary"
-            disabled={isWorking}
-            onClick={chooseFolder}
+            disabled={isBusy}
+            onClick={() => folder.choose(status.folder)}
           >
-            Choose…
+            {folder.isMoving ? "Moving…" : "Choose…"}
           </button>
           {!status.isStandardFolder && (
-            <button
-              type="button"
-              className="link-subtle"
-              disabled={isWorking}
-              onClick={resetFolder}
-            >
-              Use the standard folder
+            <button type="button" className="link-subtle" disabled={isBusy} onClick={folder.revert}>
+              Revert to default location
             </button>
           )}
         </div>
@@ -67,24 +79,31 @@ export function Backups({ status, onBack }: { status: BackupStatus; onBack: () =
       <Schedule schedule={status.schedule} />
 
       <div className="screen-end">
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          disabled={isWorking}
-          onClick={backUp}
-        >
-          {isWorking ? "Working…" : "Back up now"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-block"
-          disabled={isWorking}
-          onClick={() => setIsRestoring(true)}
-        >
-          Restore a backup…
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={isBusy}
+            onClick={() => backUp.mutate(undefined)}
+          >
+            {status.busy || backUp.isPending ? "Working…" : "Back up now"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={isBusy}
+            onClick={() => setIsRestoring(true)}
+          >
+            Restore a backup…
+          </button>
+        </div>
+        <button type="button" className="btn btn-primary btn-block" onClick={onBack}>
+          Done
         </button>
       </div>
-      {isRestoring && <Restore timeZone={timeZone} onClose={() => setIsRestoring(false)} />}
+      {isRestoring && (
+        <Restore folder={status.folder} timeZone={timeZone} onClose={() => setIsRestoring(false)} />
+      )}
     </Screen>
   );
 }

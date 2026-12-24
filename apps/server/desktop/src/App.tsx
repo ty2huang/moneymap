@@ -1,12 +1,14 @@
-import type { GetStatusResponse } from "@moneymap/contract/control";
+import { type GetStatusResponse, Problem_Kind } from "@moneymap/contract/control";
+import { Dialog } from "@moneymap/web/ui/Dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { errorText, isNotAllowed, NotRunning } from "./api";
+import { errorText, isNotAllowed, NotRunning, problemOf } from "./api";
 import { Backups } from "./Backups";
 import { install, openInBrowser } from "./desktop";
 import { appName } from "./edition";
 import { Hero } from "./Hero";
 import { Home } from "./Home";
+import { moment } from "./moment";
 import { RecoveryKey } from "./RecoveryKey";
 import type { ScreenName } from "./Screen";
 import { SecurityCode } from "./SecurityCode";
@@ -20,9 +22,103 @@ import {
   UpdateRow,
   Updating,
 } from "./Update";
-import { useStart, useStatus } from "./useStatus";
+import {
+  type BackUpNow,
+  type BackupFolder,
+  useBackUpNow,
+  useBackupFolder,
+  useStart,
+  useStatus,
+} from "./useStatus";
 
 export function App() {
+  const [open, setOpen] = useState<ScreenName | null>(null);
+  // These are here so that their result still shows after the person leaves the screen, or the server doesn't answer for a
+  // moment.
+  const backUp = useBackUpNow();
+  const folder = useBackupFolder();
+  const finish = () => {
+    setOpen(null);
+    backUp.reset();
+  };
+  return (
+    <>
+      <Page backUp={backUp} folder={folder} open={open} onOpen={setOpen} />
+      {!backUp.isIdle && !backUp.isPending && <BackUpResult backUp={backUp} onClose={finish} />}
+      <FolderResult folder={folder} />
+    </>
+  );
+}
+
+// The button that started it can be gone or disabled by the time its dialog closes.
+const startOfPage = () => document.querySelector<HTMLElement>(".screen h1, .row");
+
+function FolderResult({ folder }: { folder: BackupFolder }) {
+  const { error, leftIn, clear } = folder;
+  if (!error && !leftIn) return null;
+  return (
+    <Dialog
+      title={error ? "Folder not changed" : "Some backups weren’t moved"}
+      size="sm"
+      cancelLabel="OK"
+      onClose={clear}
+      returnFocus={startOfPage}
+    >
+      <p className="path">
+        {error
+          ? errorText(error)
+          : `The folder is changed, but some backups are still in ${leftIn}`}
+      </p>
+    </Dialog>
+  );
+}
+
+function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => void }) {
+  const { data, error } = backUp;
+  const { lastFileAt, folder, timeZone = "" } = data?.backup ?? {};
+  const dialog = {
+    size: "sm" as const,
+    cancelLabel: "OK",
+    onClose,
+    returnFocus: startOfPage,
+  };
+  if (error) {
+    return (
+      <Dialog
+        title={
+          problemOf(error) === Problem_Kind.NOTHING_SAVED ? "Nothing to back up" : "Backup failed"
+        }
+        {...dialog}
+      >
+        <p>{errorText(error)}</p>
+      </Dialog>
+    );
+  }
+  if (data?.unchanged) {
+    return (
+      <Dialog title="Already backed up" {...dialog}>
+        <p>
+          Nothing has changed since the last backup, from{" "}
+          {lastFileAt && moment(lastFileAt, timeZone)}, so there’s no new one.
+        </p>
+      </Dialog>
+    );
+  }
+  return (
+    <Dialog title="Backup successful" {...dialog}>
+      <p className="path">Your records are backed up to {folder}</p>
+    </Dialog>
+  );
+}
+
+interface PageProps {
+  backUp: BackUpNow;
+  folder: BackupFolder;
+  open: ScreenName | null;
+  onOpen: (name: ScreenName | null) => void;
+}
+
+function Page(props: PageProps) {
   const { data: status, dataUpdatedAt, error } = useStatus();
   if (error && status?.update && isRestarting(status, dataUpdatedAt)) {
     return <Restarting version={status.update.latestVersion} />;
@@ -51,17 +147,22 @@ export function App() {
   }
   if (error) return <Failed error={error} />;
   if (!status) return null;
-  return <Running status={status} />;
+  return <Running status={status} {...props} />;
 }
 
-function Running({ status }: { status: GetStatusResponse }) {
-  const [open, setOpen] = useState<ScreenName | null>(null);
+function Running({
+  status,
+  backUp,
+  folder,
+  open,
+  onOpen,
+}: PageProps & { status: GetStatusResponse }) {
   const [lastOpen, setLastOpen] = useState<ScreenName | null>(null);
   const show = (name: ScreenName) => {
-    setOpen(name);
+    onOpen(name);
     setLastOpen(name);
   };
-  const back = () => setOpen(null);
+  const back = () => onOpen(null);
 
   if (open === "update" && needsUpdate(status)) return <Update status={status} onBack={back} />;
   if (!status.paired) {
@@ -78,12 +179,14 @@ function Running({ status }: { status: GetStatusResponse }) {
       </>
     );
   }
-  if (open === "backups" && status.backup) return <Backups status={status.backup} onBack={back} />;
+  if (open === "backups" && status.backup) {
+    return <Backups status={status.backup} backUp={backUp} folder={folder} onBack={back} />;
+  }
   if (open === "recovery-key" && status.backup) {
     return <RecoveryKey isSaved={status.backup.recoveryKeyConfirmed} onBack={back} />;
   }
   if (open === "security-code") return <SecurityCode code={status.securityCode} onBack={back} />;
-  return <Home status={status} lastOpen={lastOpen} onOpen={show} />;
+  return <Home status={status} backUp={backUp} folder={folder} lastOpen={lastOpen} onOpen={show} />;
 }
 
 const Failed = ({ error }: { error: Error }) => (

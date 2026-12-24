@@ -96,6 +96,9 @@ const (
 	Problem_KIND_MOVING_OUT Problem_Kind = 2
 	// A backup, a restore or an update is running. Try again once it's done.
 	Problem_KIND_BUSY Problem_Kind = 3
+	// Nobody has saved anything yet. An empty backup would be the newest one, ahead of those that a new computer still has
+	// to restore.
+	Problem_KIND_NOTHING_SAVED Problem_Kind = 4
 	// The folder isn't there, such as when a USB drive is unplugged.
 	Problem_KIND_FOLDER_MISSING Problem_Kind = 10
 	// The server's account isn't allowed to write to the folder.
@@ -125,6 +128,7 @@ var (
 		1:  "KIND_NOT_PAIRED",
 		2:  "KIND_MOVING_OUT",
 		3:  "KIND_BUSY",
+		4:  "KIND_NOTHING_SAVED",
 		10: "KIND_FOLDER_MISSING",
 		11: "KIND_FOLDER_NOT_ALLOWED",
 		12: "KIND_FOLDER_UNRECOGNISED",
@@ -142,6 +146,7 @@ var (
 		"KIND_NOT_PAIRED":          1,
 		"KIND_MOVING_OUT":          2,
 		"KIND_BUSY":                3,
+		"KIND_NOTHING_SAVED":       4,
 		"KIND_FOLDER_MISSING":      10,
 		"KIND_FOLDER_NOT_ALLOWED":  11,
 		"KIND_FOLDER_UNRECOGNISED": 12,
@@ -477,7 +482,8 @@ type BackupStatus struct {
 	Schedule    *BackupSchedule `protobuf:"bytes,4,opt,name=schedule,proto3" json:"schedule,omitempty"`
 	// The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
 	TimeZone string `protobuf:"bytes,5,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
-	// The last backup to this folder that worked. Missing if there's none.
+	// When the records were last backed up to this folder, or turned out to be the same as in its newest backup. Missing if it
+	// has none.
 	LastBackupAt *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=last_backup_at,json=lastBackupAt,proto3" json:"last_backup_at,omitempty"`
 	// Missing until the server is paired.
 	NextBackupAt *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=next_backup_at,json=nextBackupAt,proto3" json:"next_backup_at,omitempty"`
@@ -486,8 +492,10 @@ type BackupStatus struct {
 	// Why the latest try failed. Missing if it worked.
 	Problem              *Problem `protobuf:"bytes,9,opt,name=problem,proto3" json:"problem,omitempty"`
 	RecoveryKeyConfirmed bool     `protobuf:"varint,10,opt,name=recovery_key_confirmed,json=recoveryKeyConfirmed,proto3" json:"recovery_key_confirmed,omitempty"`
-	unknownFields        protoimpl.UnknownFields
-	sizeCache            protoimpl.SizeCache
+	// When the newest backup in this folder was made. It's before last_backup_at if nothing had changed by then.
+	LastFileAt    *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_file_at,json=lastFileAt,proto3" json:"last_file_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *BackupStatus) Reset() {
@@ -588,6 +596,13 @@ func (x *BackupStatus) GetRecoveryKeyConfirmed() bool {
 		return x.RecoveryKeyConfirmed
 	}
 	return false
+}
+
+func (x *BackupStatus) GetLastFileAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastFileAt
+	}
+	return nil
 }
 
 // In the household's time zone.
@@ -699,8 +714,10 @@ func (x *SetBackupFolderRequest) GetFolder() string {
 }
 
 type SetBackupFolderResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Backup        *BackupStatus          `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Backup *BackupStatus          `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
+	// The old folder, if it still has backups that couldn't be moved, such as when its drive isn't plugged in. Otherwise empty.
+	BackupsLeftIn string `protobuf:"bytes,2,opt,name=backups_left_in,json=backupsLeftIn,proto3" json:"backups_left_in,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -740,6 +757,13 @@ func (x *SetBackupFolderResponse) GetBackup() *BackupStatus {
 		return x.Backup
 	}
 	return nil
+}
+
+func (x *SetBackupFolderResponse) GetBackupsLeftIn() string {
+	if x != nil {
+		return x.BackupsLeftIn
+	}
+	return ""
 }
 
 type SetBackupScheduleRequest struct {
@@ -867,8 +891,10 @@ func (*BackUpNowRequest) Descriptor() ([]byte, []int) {
 }
 
 type BackUpNowResponse struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Backup        *BackupStatus          `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Backup *BackupStatus          `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
+	// Nothing has changed since the newest backup, so the server didn't make another.
+	Unchanged     bool `protobuf:"varint,2,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -908,6 +934,13 @@ func (x *BackUpNowResponse) GetBackup() *BackupStatus {
 		return x.Backup
 	}
 	return nil
+}
+
+func (x *BackUpNowResponse) GetUnchanged() bool {
+	if x != nil {
+		return x.Unchanged
+	}
+	return false
 }
 
 type GetRecoveryKeyRequest struct {
@@ -1581,14 +1614,15 @@ var File_moneymap_control_v1_control_proto protoreflect.FileDescriptor
 
 const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa7\x03\n" +
+	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x03\n" +
 	"\aProblem\x125\n" +
-	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xe4\x02\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xfc\x02\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fKIND_NOT_PAIRED\x10\x01\x12\x13\n" +
 	"\x0fKIND_MOVING_OUT\x10\x02\x12\r\n" +
-	"\tKIND_BUSY\x10\x03\x12\x17\n" +
+	"\tKIND_BUSY\x10\x03\x12\x16\n" +
+	"\x12KIND_NOTHING_SAVED\x10\x04\x12\x17\n" +
 	"\x13KIND_FOLDER_MISSING\x10\n" +
 	"\x12\x1b\n" +
 	"\x17KIND_FOLDER_NOT_ALLOWED\x10\v\x12\x1c\n" +
@@ -1621,7 +1655,7 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"can_update\x18\x01 \x01(\bR\tcanUpdate\x12%\n" +
 	"\x0elatest_version\x18\x02 \x01(\tR\rlatestVersion\x126\n" +
 	"\x05state\x18\x03 \x01(\x0e2 .moneymap.control.v1.UpdateStateR\x05state\x12\x18\n" +
-	"\aproblem\x18\x04 \x01(\tR\aproblem\"\xdc\x03\n" +
+	"\aproblem\x18\x04 \x01(\tR\aproblem\"\x9a\x04\n" +
 	"\fBackupStatus\x12\x16\n" +
 	"\x06folder\x18\x01 \x01(\tR\x06folder\x12,\n" +
 	"\x12is_standard_folder\x18\x02 \x01(\bR\x10isStandardFolder\x12\"\n" +
@@ -1633,22 +1667,26 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x04busy\x18\b \x01(\bR\x04busy\x126\n" +
 	"\aproblem\x18\t \x01(\v2\x1c.moneymap.control.v1.ProblemR\aproblem\x124\n" +
 	"\x16recovery_key_confirmed\x18\n" +
-	" \x01(\bR\x14recoveryKeyConfirmed\"V\n" +
+	" \x01(\bR\x14recoveryKeyConfirmed\x12<\n" +
+	"\flast_file_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"lastFileAt\"V\n" +
 	"\x0eBackupSchedule\x12\x16\n" +
 	"\x06weekly\x18\x01 \x01(\bR\x06weekly\x12\x18\n" +
 	"\aweekday\x18\x02 \x01(\rR\aweekday\x12\x12\n" +
 	"\x04hour\x18\x03 \x01(\rR\x04hour\"0\n" +
 	"\x16SetBackupFolderRequest\x12\x16\n" +
-	"\x06folder\x18\x01 \x01(\tR\x06folder\"T\n" +
+	"\x06folder\x18\x01 \x01(\tR\x06folder\"|\n" +
 	"\x17SetBackupFolderResponse\x129\n" +
-	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"[\n" +
+	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\x12&\n" +
+	"\x0fbackups_left_in\x18\x02 \x01(\tR\rbackupsLeftIn\"[\n" +
 	"\x18SetBackupScheduleRequest\x12?\n" +
 	"\bschedule\x18\x01 \x01(\v2#.moneymap.control.v1.BackupScheduleR\bschedule\"V\n" +
 	"\x19SetBackupScheduleResponse\x129\n" +
 	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"\x12\n" +
-	"\x10BackUpNowRequest\"N\n" +
+	"\x10BackUpNowRequest\"l\n" +
 	"\x11BackUpNowResponse\x129\n" +
-	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"\x17\n" +
+	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\x12\x1c\n" +
+	"\tunchanged\x18\x02 \x01(\bR\tunchanged\"\x17\n" +
 	"\x15GetRecoveryKeyRequest\";\n" +
 	"\x16GetRecoveryKeyResponse\x12!\n" +
 	"\frecovery_key\x18\x01 \x01(\tR\vrecoveryKey\"\x1b\n" +
@@ -1754,43 +1792,44 @@ var file_moneymap_control_v1_control_proto_depIdxs = []int32{
 	29, // 5: moneymap.control.v1.BackupStatus.last_backup_at:type_name -> google.protobuf.Timestamp
 	29, // 6: moneymap.control.v1.BackupStatus.next_backup_at:type_name -> google.protobuf.Timestamp
 	2,  // 7: moneymap.control.v1.BackupStatus.problem:type_name -> moneymap.control.v1.Problem
-	6,  // 8: moneymap.control.v1.SetBackupFolderResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	7,  // 9: moneymap.control.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.control.v1.BackupSchedule
-	6,  // 10: moneymap.control.v1.SetBackupScheduleResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	6,  // 11: moneymap.control.v1.BackUpNowResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	6,  // 12: moneymap.control.v1.ConfirmRecoveryKeyResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	20, // 13: moneymap.control.v1.ListBackupsResponse.backups:type_name -> moneymap.control.v1.Backup
-	29, // 14: moneymap.control.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
-	29, // 15: moneymap.control.v1.InspectBackupResponse.last_change_at:type_name -> google.protobuf.Timestamp
-	6,  // 16: moneymap.control.v1.RestoreBackupResponse.backup:type_name -> moneymap.control.v1.BackupStatus
-	5,  // 17: moneymap.control.v1.UpdateNowResponse.update:type_name -> moneymap.control.v1.UpdateStatus
-	3,  // 18: moneymap.control.v1.ControlService.GetStatus:input_type -> moneymap.control.v1.GetStatusRequest
-	8,  // 19: moneymap.control.v1.ControlService.SetBackupFolder:input_type -> moneymap.control.v1.SetBackupFolderRequest
-	10, // 20: moneymap.control.v1.ControlService.SetBackupSchedule:input_type -> moneymap.control.v1.SetBackupScheduleRequest
-	12, // 21: moneymap.control.v1.ControlService.BackUpNow:input_type -> moneymap.control.v1.BackUpNowRequest
-	14, // 22: moneymap.control.v1.ControlService.GetRecoveryKey:input_type -> moneymap.control.v1.GetRecoveryKeyRequest
-	16, // 23: moneymap.control.v1.ControlService.ConfirmRecoveryKey:input_type -> moneymap.control.v1.ConfirmRecoveryKeyRequest
-	18, // 24: moneymap.control.v1.ControlService.ListBackups:input_type -> moneymap.control.v1.ListBackupsRequest
-	21, // 25: moneymap.control.v1.ControlService.InspectBackup:input_type -> moneymap.control.v1.InspectBackupRequest
-	23, // 26: moneymap.control.v1.ControlService.RestoreBackup:input_type -> moneymap.control.v1.RestoreBackupRequest
-	25, // 27: moneymap.control.v1.ControlService.UpdateNow:input_type -> moneymap.control.v1.UpdateNowRequest
-	27, // 28: moneymap.control.v1.ControlService.Stop:input_type -> moneymap.control.v1.StopRequest
-	4,  // 29: moneymap.control.v1.ControlService.GetStatus:output_type -> moneymap.control.v1.GetStatusResponse
-	9,  // 30: moneymap.control.v1.ControlService.SetBackupFolder:output_type -> moneymap.control.v1.SetBackupFolderResponse
-	11, // 31: moneymap.control.v1.ControlService.SetBackupSchedule:output_type -> moneymap.control.v1.SetBackupScheduleResponse
-	13, // 32: moneymap.control.v1.ControlService.BackUpNow:output_type -> moneymap.control.v1.BackUpNowResponse
-	15, // 33: moneymap.control.v1.ControlService.GetRecoveryKey:output_type -> moneymap.control.v1.GetRecoveryKeyResponse
-	17, // 34: moneymap.control.v1.ControlService.ConfirmRecoveryKey:output_type -> moneymap.control.v1.ConfirmRecoveryKeyResponse
-	19, // 35: moneymap.control.v1.ControlService.ListBackups:output_type -> moneymap.control.v1.ListBackupsResponse
-	22, // 36: moneymap.control.v1.ControlService.InspectBackup:output_type -> moneymap.control.v1.InspectBackupResponse
-	24, // 37: moneymap.control.v1.ControlService.RestoreBackup:output_type -> moneymap.control.v1.RestoreBackupResponse
-	26, // 38: moneymap.control.v1.ControlService.UpdateNow:output_type -> moneymap.control.v1.UpdateNowResponse
-	28, // 39: moneymap.control.v1.ControlService.Stop:output_type -> moneymap.control.v1.StopResponse
-	29, // [29:40] is the sub-list for method output_type
-	18, // [18:29] is the sub-list for method input_type
-	18, // [18:18] is the sub-list for extension type_name
-	18, // [18:18] is the sub-list for extension extendee
-	0,  // [0:18] is the sub-list for field type_name
+	29, // 8: moneymap.control.v1.BackupStatus.last_file_at:type_name -> google.protobuf.Timestamp
+	6,  // 9: moneymap.control.v1.SetBackupFolderResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	7,  // 10: moneymap.control.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.control.v1.BackupSchedule
+	6,  // 11: moneymap.control.v1.SetBackupScheduleResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	6,  // 12: moneymap.control.v1.BackUpNowResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	6,  // 13: moneymap.control.v1.ConfirmRecoveryKeyResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	20, // 14: moneymap.control.v1.ListBackupsResponse.backups:type_name -> moneymap.control.v1.Backup
+	29, // 15: moneymap.control.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
+	29, // 16: moneymap.control.v1.InspectBackupResponse.last_change_at:type_name -> google.protobuf.Timestamp
+	6,  // 17: moneymap.control.v1.RestoreBackupResponse.backup:type_name -> moneymap.control.v1.BackupStatus
+	5,  // 18: moneymap.control.v1.UpdateNowResponse.update:type_name -> moneymap.control.v1.UpdateStatus
+	3,  // 19: moneymap.control.v1.ControlService.GetStatus:input_type -> moneymap.control.v1.GetStatusRequest
+	8,  // 20: moneymap.control.v1.ControlService.SetBackupFolder:input_type -> moneymap.control.v1.SetBackupFolderRequest
+	10, // 21: moneymap.control.v1.ControlService.SetBackupSchedule:input_type -> moneymap.control.v1.SetBackupScheduleRequest
+	12, // 22: moneymap.control.v1.ControlService.BackUpNow:input_type -> moneymap.control.v1.BackUpNowRequest
+	14, // 23: moneymap.control.v1.ControlService.GetRecoveryKey:input_type -> moneymap.control.v1.GetRecoveryKeyRequest
+	16, // 24: moneymap.control.v1.ControlService.ConfirmRecoveryKey:input_type -> moneymap.control.v1.ConfirmRecoveryKeyRequest
+	18, // 25: moneymap.control.v1.ControlService.ListBackups:input_type -> moneymap.control.v1.ListBackupsRequest
+	21, // 26: moneymap.control.v1.ControlService.InspectBackup:input_type -> moneymap.control.v1.InspectBackupRequest
+	23, // 27: moneymap.control.v1.ControlService.RestoreBackup:input_type -> moneymap.control.v1.RestoreBackupRequest
+	25, // 28: moneymap.control.v1.ControlService.UpdateNow:input_type -> moneymap.control.v1.UpdateNowRequest
+	27, // 29: moneymap.control.v1.ControlService.Stop:input_type -> moneymap.control.v1.StopRequest
+	4,  // 30: moneymap.control.v1.ControlService.GetStatus:output_type -> moneymap.control.v1.GetStatusResponse
+	9,  // 31: moneymap.control.v1.ControlService.SetBackupFolder:output_type -> moneymap.control.v1.SetBackupFolderResponse
+	11, // 32: moneymap.control.v1.ControlService.SetBackupSchedule:output_type -> moneymap.control.v1.SetBackupScheduleResponse
+	13, // 33: moneymap.control.v1.ControlService.BackUpNow:output_type -> moneymap.control.v1.BackUpNowResponse
+	15, // 34: moneymap.control.v1.ControlService.GetRecoveryKey:output_type -> moneymap.control.v1.GetRecoveryKeyResponse
+	17, // 35: moneymap.control.v1.ControlService.ConfirmRecoveryKey:output_type -> moneymap.control.v1.ConfirmRecoveryKeyResponse
+	19, // 36: moneymap.control.v1.ControlService.ListBackups:output_type -> moneymap.control.v1.ListBackupsResponse
+	22, // 37: moneymap.control.v1.ControlService.InspectBackup:output_type -> moneymap.control.v1.InspectBackupResponse
+	24, // 38: moneymap.control.v1.ControlService.RestoreBackup:output_type -> moneymap.control.v1.RestoreBackupResponse
+	26, // 39: moneymap.control.v1.ControlService.UpdateNow:output_type -> moneymap.control.v1.UpdateNowResponse
+	28, // 40: moneymap.control.v1.ControlService.Stop:output_type -> moneymap.control.v1.StopResponse
+	30, // [30:41] is the sub-list for method output_type
+	19, // [19:30] is the sub-list for method input_type
+	19, // [19:19] is the sub-list for extension type_name
+	19, // [19:19] is the sub-list for extension extendee
+	0,  // [0:19] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_control_v1_control_proto_init() }

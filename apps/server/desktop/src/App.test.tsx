@@ -225,19 +225,179 @@ test("changes the folder, and says why one doesn’t work", async () => {
   );
   await open("Backups");
   await click("Choose…");
-  expect((await screen.findByRole("alert")).textContent).toContain("isn’t allowed to write");
+  expect((await screen.findByRole("dialog")).textContent).toContain("isn’t allowed to write");
+  await click("OK");
   await click("Choose…");
   expect(await screen.findByText("/usb")).toBeDefined();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText(/same drive/)).toBeNull();
+});
+
+test("says when a backup worked, and goes back home", async () => {
+  stub.backUpNow?.mockImplementation(async () =>
+    change({ lastBackupAt: timestampFromMs(Date.now()), lastFileAt: timestampFromMs(Date.now()) }),
+  );
+  await open("Backups");
+  await click("Back up now");
+  expect((await screen.findByRole("dialog")).textContent).toContain("/data/backups");
+  expect(screen.getByRole("heading", { name: "Backup successful" })).toBeDefined();
+  await click("OK");
+  expect(await screen.findByText("Your records are online")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("says which backups couldn’t be moved, also to someone who left the page", async () => {
+  let finish = () => {};
+  stub.setBackupFolder?.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () =>
+        resolve({ ...change({ folder: "F:\\Backups" }), backupsLeftIn: "E:\\MoneyMap backups" });
+    }),
+  );
+  vi.mocked(pickFolder).mockResolvedValue("F:\\Backups");
+  await open("Backups");
+  await click("Choose…");
+  expect(await screen.findByRole("button", { name: "Moving…" })).toBeDefined();
+  await click("Done");
+  expect(await screen.findByRole("heading", { name: "Your records are online" })).toBeDefined();
+  finish();
+  expect((await screen.findByRole("dialog")).textContent).toContain(
+    "still in E:\\MoneyMap backups",
+  );
+  await click("OK");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("says when there was nothing new to back up", async () => {
+  const at = (day: number) => timestampFromMs(Date.UTC(2026, 0, day, 8));
+  stub.backUpNow?.mockImplementation(async () => ({
+    ...change({ lastFileAt: at(5), lastBackupAt: at(9) }),
+    unchanged: true,
+  }));
+  await open("Backups");
+  await click("Back up now");
+  expect((await screen.findByRole("dialog")).textContent).toContain("January 5, 2026 at 3:00 AM");
+  expect(screen.getByRole("heading", { name: "Already backed up" })).toBeDefined();
+  await click("OK");
+  const row = await screen.findByRole("button", { name: /Backups/ });
+  await waitFor(() => expect(document.activeElement).toBe(row));
+  fireEvent.click(row);
+  expect(await screen.findByText(/Last one January 5, 2026/)).toBeDefined();
+  expect(screen.getByText(/No changes as of January 9, 2026/)).toBeDefined();
+});
+
+test("says how a backup went even if the server doesn’t answer meanwhile", async () => {
+  let finish = () => {};
+  stub.backUpNow?.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () => resolve(change({}));
+    }),
+  );
+  await open("Backups");
+  await click("Back up now");
+  stub.getStatus?.mockRejectedValue(new ConnectError("busy", Code.DeadlineExceeded));
+  expect(
+    await screen.findByText("Something went wrong", undefined, { timeout: 5000 }),
+  ).toBeDefined();
+  finish();
+  expect(await screen.findByRole("heading", { name: "Backup successful" })).toBeDefined();
+});
+
+test("says when there are no records to back up yet", async () => {
+  stub.backUpNow?.mockRejectedValue(problem(Problem_Kind.NOTHING_SAVED));
+  await open("Backups");
+  await click("Back up now");
+  expect(await screen.findByRole("heading", { name: "Nothing to back up" })).toBeDefined();
+});
+
+test("says why a backup failed, also after leaving its screen", async () => {
+  let fail = (_: Error) => {};
+  stub.backUpNow?.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  await open("Backups");
+  await click("Back up now");
+  await click("Back");
+  fail(problem(Problem_Kind.DISK_FULL));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("Backup failed");
+  expect(dialog.textContent).toContain("isn’t enough space");
+});
+
+test("offers the latest backup first, and older ones when asked", async () => {
+  const made = (day: number) => ({
+    path: `/data/backups/${day}`,
+    madeAt: timestampFromMs(Date.UTC(2026, 0, day, 8)),
+    sizeBytes: 1_000_000n,
+  });
+  stub.listBackups?.mockResolvedValue({ backups: [made(9), made(8), made(7)] });
+  stub.inspectBackup?.mockResolvedValue({ accounts: 1n, transactions: 2n });
+  await open("Backups");
+  await click("Restore a backup…");
+  expect(await screen.findByText("January 9, 2026 at 3:00 AM")).toBeDefined();
+  expect(screen.queryByText("January 8, 2026 at 3:00 AM")).toBeNull();
+  await click("Restore the latest");
+  expect(await screen.findByText("Replace your records?")).toBeDefined();
+  expect(stub.inspectBackup).toHaveBeenCalledWith({ path: "/data/backups/9", recoveryKey: "" });
+  await click("Cancel");
+  await click("Restore a backup…");
+  await click("Choose an older one");
+  await click(/January 7, 2026/);
+  await waitFor(() =>
+    expect(stub.inspectBackup).toHaveBeenLastCalledWith({
+      path: "/data/backups/7",
+      recoveryKey: "",
+    }),
+  );
+});
+
+test("opens one dialog at a time", async () => {
+  let answer = (_: string) => {};
+  vi.mocked(pickFolder).mockReturnValue(new Promise((resolve) => (answer = resolve)));
+  await open("Backups");
+  const choose = await screen.findByRole<HTMLButtonElement>("button", { name: "Choose…" });
+  fireEvent.click(choose);
+  await waitFor(() => expect(choose.disabled).toBe(true));
+  answer("");
+  await waitFor(() => expect(choose.disabled).toBe(false));
 });
 
 test("doesn’t change the folder when the person cancels", async () => {
   vi.mocked(pickFolder).mockResolvedValue("");
   await open("Backups");
   await click("Choose…");
-  await waitFor(() => expect(pickFolder).toHaveBeenCalled());
+  await waitFor(() => expect(pickFolder).toHaveBeenCalledWith("/data/backups"));
   expect(stub.setBackupFolder).not.toHaveBeenCalled();
+});
+
+test("says when a dialog of the system doesn’t open", async () => {
+  vi.mocked(pickFolder).mockRejectedValue(new Error("no folder dialog"));
+  vi.mocked(pickBackup).mockRejectedValue(new Error("no file dialog"));
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  await open("Backups");
+  await click("Choose…");
+  expect(await screen.findByRole("heading", { name: "Folder not changed" })).toBeDefined();
+  expect(screen.getByText("no folder dialog")).toBeDefined();
+  await click("OK");
+  await waitFor(() => expect(screen.queryByText("no folder dialog")).toBeNull());
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  expect(await screen.findByText("no file dialog")).toBeDefined();
+});
+
+test("shows the last thing that went wrong with a backup to restore", async () => {
+  vi.mocked(pickBackup)
+    .mockResolvedValueOnce("/usb/broken.age")
+    .mockRejectedValueOnce(new Error("no file dialog"))
+    .mockResolvedValueOnce("/usb/broken.age");
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  stub.inspectBackup?.mockRejectedValue(problem(Problem_Kind.BACKUP_DAMAGED));
+  await open("Backups");
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  expect(await screen.findByText(/or it’s damaged/)).toBeDefined();
+  await click("Choose a file…");
+  expect(await screen.findByText("no file dialog")).toBeDefined();
+  await click("Choose a file…");
+  expect(await screen.findByText(/or it’s damaged/)).toBeDefined();
 });
 
 test("changes the schedule", async () => {

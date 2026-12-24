@@ -19,22 +19,25 @@ import (
 //
 //	age -d -i recovery-key.txt backup.db.gz.age | gunzip > records.db
 
-// seal writes the database at from as a backup, and reads it back before giving it its name.
-func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (err error) {
+// seal writes the database at from as a backup, and reads it back before giving it its name. sum is the database's.
+func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (sum []byte, err error) {
 	partial := to + partialExtension
-	sum, err := write(ctx, from, partial, key.Recipient())
+	sum, err = write(ctx, from, partial, key.Recipient())
 	if err == nil {
 		err = verify(ctx, partial, key, sum)
 	}
 	if err == nil {
-		err = fileswap.Rename(ctx, partial, to)
+		err = fileswap.RenameDurably(ctx, partial, to)
 	}
 	if err != nil {
-		if removeErr := os.Remove(partial); !errors.Is(removeErr, os.ErrNotExist) {
-			err = errors.Join(err, removeErr)
+		// Also the finished file, which can be there after a failed RenameDurably. Each try would leave another one.
+		for _, path := range []string{partial, to} {
+			if removeErr := os.Remove(path); !errors.Is(removeErr, os.ErrNotExist) {
+				err = errors.Join(err, removeErr)
+			}
 		}
 	}
-	return err
+	return sum, err
 }
 
 // write only makes new files. Other people may be able to change a backup folder, and through a link that they put at to,
@@ -95,7 +98,11 @@ func open(ctx context.Context, from string, to io.Writer, identities ...age.Iden
 		return openError(err)
 	}
 	defer func() { _ = file.Close() }()
-	source := &source{reader: reader{ctx, file}}
+	return decrypt(ctx, file, to, identities...)
+}
+
+func decrypt(ctx context.Context, from io.Reader, to io.Writer, identities ...age.Identity) error {
+	source := &source{reader: reader{ctx, from}}
 
 	decrypted, err := age.Decrypt(source, identities...)
 	if none := (*age.NoIdentityMatchError)(nil); errors.As(err, &none) {

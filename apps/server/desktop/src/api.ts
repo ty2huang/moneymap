@@ -27,6 +27,7 @@ const PROBLEMS: Record<Problem_Kind, string> = {
   [Problem_Kind.MOVING_OUT]:
     "Your household is moving to another computer. Restore the backup there once that’s done.",
   [Problem_Kind.BUSY]: "A backup, a restore or an update is running. Try again once it’s done.",
+  [Problem_Kind.NOTHING_SAVED]: "There are no records to back up yet.",
   [Problem_Kind.FOLDER_MISSING]:
     "The backup folder isn’t there. If it’s on a USB or network drive, connect that.",
   [Problem_Kind.FOLDER_NOT_ALLOWED]: `${appName} isn’t allowed to write to that folder.`,

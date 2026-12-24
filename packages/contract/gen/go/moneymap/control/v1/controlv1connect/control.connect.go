@@ -77,11 +77,14 @@ type ControlServiceClient interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
 	// call it every few seconds while the code is on the screen.
 	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
-	// Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
-	// stay there.
+	// Checks that the server can write to the folder. It doesn't make a backup: the next one is at its scheduled time.
+	// Moves the household's backups there from the old folder, which can take minutes if it's slow. Waits for a backup that's
+	// running.
 	SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error)
+	// Doesn't make a backup either, even if the new time was earlier today.
 	SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error)
-	// Answers once the backup is written and checked.
+	// Answers once the backup is written and checked, or with the Problem that stopped it. The server then tries again by
+	// itself.
 	BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error)
 	GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error)
 	// Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.
@@ -89,7 +92,8 @@ type ControlServiceClient interface {
 	ListBackups(context.Context, *v1.ListBackupsRequest) (*v1.ListBackupsResponse, error)
 	// Opens and checks a backup without changing anything.
 	InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error)
-	// Replaces the household's records with the ones in a backup. The server first backs up the records it has.
+	// Replaces the household's records with the ones in a backup. If anyone ever changed those, the server
+	// backs them up first.
 	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
 	// Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
 	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
@@ -298,11 +302,14 @@ type ControlServiceHandler interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
 	// call it every few seconds while the code is on the screen.
 	GetStatus(context.Context, *v1.GetStatusRequest) (*v1.GetStatusResponse, error)
-	// Checks that the server can write to the folder, and then backs up to it soon after. Backups already in the old folder
-	// stay there.
+	// Checks that the server can write to the folder. It doesn't make a backup: the next one is at its scheduled time.
+	// Moves the household's backups there from the old folder, which can take minutes if it's slow. Waits for a backup that's
+	// running.
 	SetBackupFolder(context.Context, *v1.SetBackupFolderRequest) (*v1.SetBackupFolderResponse, error)
+	// Doesn't make a backup either, even if the new time was earlier today.
 	SetBackupSchedule(context.Context, *v1.SetBackupScheduleRequest) (*v1.SetBackupScheduleResponse, error)
-	// Answers once the backup is written and checked.
+	// Answers once the backup is written and checked, or with the Problem that stopped it. The server then tries again by
+	// itself.
 	BackUpNow(context.Context, *v1.BackUpNowRequest) (*v1.BackUpNowResponse, error)
 	GetRecoveryKey(context.Context, *v1.GetRecoveryKeyRequest) (*v1.GetRecoveryKeyResponse, error)
 	// Remembers that the person has a copy of the recovery key somewhere else, so apps stop asking.
@@ -310,7 +317,8 @@ type ControlServiceHandler interface {
 	ListBackups(context.Context, *v1.ListBackupsRequest) (*v1.ListBackupsResponse, error)
 	// Opens and checks a backup without changing anything.
 	InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error)
-	// Replaces the household's records with the ones in a backup. The server first backs up the records it has.
+	// Replaces the household's records with the ones in a backup. If anyone ever changed those, the server
+	// backs them up first.
 	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
 	// Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
 	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.

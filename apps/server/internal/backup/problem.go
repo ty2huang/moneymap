@@ -13,6 +13,7 @@ type Problem = controlv1.Problem_Kind
 const (
 	NotPaired        = controlv1.Problem_KIND_NOT_PAIRED
 	MovingOut        = controlv1.Problem_KIND_MOVING_OUT
+	NothingSaved     = controlv1.Problem_KIND_NOTHING_SAVED
 	FolderMissing    = controlv1.Problem_KIND_FOLDER_MISSING
 	FolderNotAllowed = controlv1.Problem_KIND_FOLDER_NOT_ALLOWED
 	FolderUnknown    = controlv1.Problem_KIND_FOLDER_UNRECOGNISED
@@ -36,7 +37,10 @@ type Error struct {
 func (e *Error) Error() string { return e.Err.Error() }
 func (e *Error) Unwrap() error { return e.Err }
 
-var errNotPaired = &Error{NotPaired, errors.New("this server isn't paired with a household yet")}
+var (
+	errNotPaired    = &Error{NotPaired, errors.New("this server isn't paired with a household yet")}
+	errNothingSaved = &Error{NothingSaved, errors.New("nobody has saved anything yet")}
+)
 
 // ProblemOf is KIND_UNSPECIFIED for an error that isn't an Error.
 func ProblemOf(err error) Problem {

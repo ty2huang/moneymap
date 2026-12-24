@@ -66,9 +66,13 @@ try {
     await page.getByRole("button", { name: "Backups" }).click();
     await page.getByLabel("Day").selectOption("Fridays");
     await page.getByRole("button", { name: "Back up now" }).click();
+    await page.getByRole("heading", { name: "Backup successful" }).waitFor();
+    await page.getByRole("button", { name: "OK" }).click();
+    await page.getByRole("heading", { name: "Your records are online" }).waitFor();
+    await page.getByRole("button", { name: "Backups" }).click();
     await page.getByText("Last one today").waitFor();
     await page.getByRole("button", { name: "Restore a backup…" }).click();
-    await page.getByRole("dialog").getByRole("button", { name: /MB$/ }).first().click();
+    await page.getByRole("button", { name: "Restore the latest" }).click();
     await page.getByRole("button", { name: "Replace and restore" }).click();
     await page.getByRole("heading", { name: "Restored" }).waitFor();
     await page.getByRole("button", { name: "Close" }).last().click();

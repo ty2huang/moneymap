@@ -32,8 +32,8 @@ moneymap-server start                           starts the installed server agai
 
 moneymap-server backup now                      makes a backup
 moneymap-server backup list                     lists the backups
-moneymap-server backup folder FOLDER            backs up to a folder, such as one on a USB drive
-moneymap-server backup folder standard          backs up beside the records
+moneymap-server backup folder FOLDER            chooses where backups go, such as a folder on a USB drive
+moneymap-server backup folder standard          makes them go beside the records again
 moneymap-server backup schedule daily HOUR      backs up every day; HOUR is from 0 to 23
 moneymap-server backup schedule DAY HOUR        backs up every week, such as on friday
 moneymap-server backup key                      shows the recovery key, which opens your backups
@@ -93,6 +93,7 @@ func controlCommand(args []string) error {
 }
 
 var problemTexts = map[controlv1.Problem_Kind]string{
+	controlv1.Problem_KIND_NOTHING_SAVED:      "There are no records to back up yet.",
 	controlv1.Problem_KIND_NOT_PAIRED:         "This server isn't paired with a household yet. See \"moneymap-server status\".",
 	controlv1.Problem_KIND_MOVING_OUT:         "The household is moving to another computer. Restore the backup there once that's done.",
 	controlv1.Problem_KIND_BUSY:               "A backup, a restore or an update is running. Try again once it's done.",
@@ -299,6 +300,9 @@ func printBackupStatus(b *controlv1.BackupStatus) {
 	if b.GetLastBackupAt() != nil {
 		last = moment(b.GetLastBackupAt())
 	}
+	if file := b.GetLastFileAt(); file != nil && !file.AsTime().Equal(b.GetLastBackupAt().AsTime()) {
+		last = moment(file) + "\n               nothing had changed by " + moment(b.GetLastBackupAt())
+	}
 	fmt.Printf("Backup folder: %s\nSchedule:      %s\nLast backup:   %s\n", b.GetFolder(), scheduleText(b.GetSchedule(), b.GetTimeZone()), last)
 	if b.GetProblem() != nil {
 		fmt.Println("\nThe latest backup didn't work.", inEdition(problemTexts[b.GetProblem().GetKind()]))
@@ -334,6 +338,10 @@ func (t terminal) backUpNow(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if response.GetUnchanged() {
+		fmt.Printf("Nothing has changed since the last backup, from %s, so there's no new one.\n", moment(response.GetBackup().GetLastFileAt()))
+		return nil
+	}
 	fmt.Printf("Backed up to %s\n", response.GetBackup().GetFolder())
 	return nil
 }
@@ -368,6 +376,9 @@ func (t terminal) setFolder(ctx context.Context, folder string) error {
 		return err
 	}
 	printBackupStatus(response.GetBackup())
+	if leftIn := response.GetBackupsLeftIn(); leftIn != "" {
+		fmt.Printf("Some earlier backups couldn't be moved, and are still in %s\n", leftIn)
+	}
 	return nil
 }
 
@@ -436,7 +447,7 @@ func (t terminal) restore(ctx context.Context, file string) error {
 	if found.GetLastChangeAt() != nil {
 		fmt.Printf("The last change in it is from %s.\n", moment(found.GetLastChangeAt()))
 	}
-	sure, err := t.confirm("Replace the household's records with these? The server backs up the current ones first.")
+	sure, err := t.confirm("Replace the household's records with these? The server first backs up any that it has now.")
 	if err != nil || !sure {
 		return err
 	}

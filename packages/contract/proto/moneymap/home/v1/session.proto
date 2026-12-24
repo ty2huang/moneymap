@@ -294,7 +294,7 @@ message ServerStatus {
   // The household's, which the backup schedule uses.
   string time_zone = 2;
   BackupSchedule backup_schedule = 3;
-  // The last one that worked.
+  // When the records were last backed up, or turned out to be the same as in the newest backup.
   google.protobuf.Timestamp last_backup_at = 4;
   // Owners only, and never sent to the cloud. It's chosen on the computer itself, which is the only place that can
   // browse its folders and check it can write to them.
