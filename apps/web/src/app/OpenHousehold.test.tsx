@@ -1,13 +1,14 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { OpenHousehold } from "./OpenHousehold";
 
 // A home server without records, which doesn't answer anything else.
 class EmptyServer {
   static protocol = 1000;
+  static pagesShown: pb.Page[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((e: { data: ArrayBuffer }) => void) | null = null;
   constructor() {
@@ -24,6 +25,8 @@ class EmptyServer {
     } else if (message.case === "load") {
       const value = create(pb.LoadPageSchema, { replacesAll: true, done: true });
       this.#answer(requestId, { case: "loadPage", value });
+    } else if (message.case === "presence") {
+      EmptyServer.pagesShown.push(message.value.page);
     }
   }
   close() {}
@@ -44,6 +47,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   EmptyServer.protocol = 1000;
+  EmptyServer.pagesShown = [];
 });
 
 const jordan = { userId: "u_1", name: "Jordan Lee", role: "owner" as const, hasLeft: false };
@@ -80,9 +84,11 @@ test("a server that was too old is tried again once it’s updated", async () =>
   const { show, rerender } = open();
   rerender(show(true, "Needs an update"));
   expect(await screen.findByText("Needs an update")).toBeDefined();
+  expect(EmptyServer.pagesShown).toEqual([]);
   EmptyServer.protocol = 1000;
   rerender(show(false));
   expect(screen.getByText("Connecting to your home server…")).toBeDefined();
   expect(await screen.findByRole("complementary", { name: "Main navigation" })).toBeDefined();
   expect(screen.queryByText("Needs an update")).toBeNull();
+  await waitFor(() => expect(EmptyServer.pagesShown).toEqual([pb.Page.OVERVIEW]));
 });

@@ -17,4 +17,4 @@ const PAGES: Record<string, Page> = {
   "/home-server": "homeServer",
 };
 
-export const pageAt = (path: string): Page | null => PAGES[path] ?? null;
+export const pageAt = (path: string): Page | null => PAGES[path.replace(/(?<=.)\/$/, "")] ?? null;
