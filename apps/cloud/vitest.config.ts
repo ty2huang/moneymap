@@ -32,5 +32,7 @@ export default defineConfig({
     // The first test of a file also waits for the Worker to start, which has taken 20 seconds on GitHub's Windows
     // machines while they run the other tests.
     testTimeout: 60_000,
+    // The default of a second is too short for those machines.
+    expect: { poll: { timeout: 20_000 } },
   },
 });
