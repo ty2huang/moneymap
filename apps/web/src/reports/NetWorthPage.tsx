@@ -52,7 +52,7 @@ export function NetWorthPage() {
       )}
       {all.length > 1 && (
         <>
-          <section className="card nw-range" aria-label="Months shown">
+          <section className="card time-card" aria-label="Months shown">
             <Timeline {...timeline} />
           </section>
           {first && last && (

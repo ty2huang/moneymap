@@ -88,13 +88,6 @@
   stroke: var(--surface);
   stroke-width: 2;
 }
-.nw-range {
-  margin-bottom: 16px;
-  overflow: hidden;
-}
-.nw-range .timeline {
-  border-bottom: 0;
-}
 .nw-few {
   margin: 0;
   padding: 40px 0;

@@ -74,6 +74,7 @@ function open(server: object, { user = jordan, isRefused = false, move = {} } = 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal("scrollTo", () => {});
+  Element.prototype.scrollTo = () => {};
   showFirstPage();
 });
 afterEach(() => {
