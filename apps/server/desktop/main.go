@@ -18,10 +18,11 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1/controlv1connect"
 )
 
-const name = "MoneyMap Server"
+var name = edition.Current.Title
 
 // The Windows test builds the app with this set, to use its window through the web view's debugging port. Wails ignores
 // the web view's own setting for it.
@@ -31,7 +32,10 @@ var debuggingPort string
 var dist embed.FS
 
 //go:embed packaging/icon.png
-var icon []byte
+var realIcon []byte
+
+//go:embed packaging/staging/icon.png
+var stagingIcon []byte
 
 func main() {
 	if err := run(); err != nil {
@@ -68,6 +72,12 @@ func run() error {
 		windowsOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + debuggingPort}
 	}
 
+	icon, address := realIcon, "/"
+	if edition.Current.IsStaging {
+		// src/edition.ts reads the address.
+		icon, address = stagingIcon, "/?staging"
+	}
+
 	var window *application.WebviewWindow
 	app := application.New(application.Options{
 		Name:     name,
@@ -76,9 +86,9 @@ func run() error {
 		Assets:   application.AssetOptions{Handler: handler(client, page), DisableLogging: true},
 		Services: []application.Service{application.NewService(&Desktop{server: client})},
 		Windows:  windowsOptions,
-		Linux:    application.LinuxOptions{ApplicationID: "io.github.ty2huang.moneymap.server"},
+		Linux:    application.LinuxOptions{ApplicationID: edition.Current.AppID},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: "io.github.ty2huang.moneymap.server",
+			UniqueID: edition.Current.AppID,
 			OnSecondInstanceLaunch: func(application.SecondInstanceData) {
 				window.Restore()
 				window.Focus()
@@ -87,6 +97,7 @@ func run() error {
 	})
 	window = app.Window.NewWithOptions(application.WebviewWindowOptions{
 		Title: name, Width: 416, Height: 610, MinWidth: 360, MinHeight: 480,
+		URL:              address,
 		BackgroundColour: application.NewRGB(255, 255, 255),
 		Linux:            application.LinuxWindow{Icon: icon},
 		Windows:          lightWindow(),

@@ -1,0 +1,70 @@
+name: Staging server beside the real one
+
+# Only what could make the two share something on a computer, or keep the staging one from updating itself.
+on:
+  pull_request:
+    paths:
+      - .github/workflows/staging-server.yml
+      - apps/server/cmd/**
+      - apps/server/desktop/*.go
+      - apps/server/desktop/packaging/**
+      - apps/server/internal/background/**
+      - apps/server/internal/control/**
+      - apps/server/internal/edition/**
+      - apps/server/internal/release/**
+      - apps/server/internal/update/**
+      - apps/server/internal/updater/**
+      - installers/build-server.sh
+      - installers/test/publish.sh
+      - installers/test/staging.ps1
+      - installers/windows/**
+
+permissions:
+  contents: read
+
+concurrency:
+  group: staging-server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Install and update it beside the real one
+    runs-on: windows-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    env:
+      REAL: 0.0.1
+      # Compared as text, the first would be newer.
+      OLD: 0.0.2-staging.9
+      NEW: 0.0.2-staging.10
+      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - run: pnpm install --frozen-lockfile
+      # All look for updates on this computer and trust the same key, so that only their editions keep them apart.
+      - name: Build a real server and two staging builds
+        run: |
+          mkdir key
+          openssl genpkey -algorithm ed25519 -out key/key.pem
+          UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
+          export UPDATE_KEYS
+          installers/windows/build.sh "$REAL" https://moneymap.example real
+          installers/windows/build.sh "$OLD" https://moneymap.example old
+          installers/windows/build.sh "$NEW" https://moneymap.example new
+        env:
+          UPDATE_ADDRESS: http://127.0.0.1:47950
+      - run: installers/test/staging.ps1 -Real real -Old old -OldVersion $env:OLD -New new -NewVersion $env:NEW
+        shell: pwsh

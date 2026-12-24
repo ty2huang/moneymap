@@ -29,8 +29,7 @@ const PROBLEMS: Record<Problem_Kind, string> = {
   [Problem_Kind.WRONG_KEY]: "That recovery key doesn’t open this backup.",
   [Problem_Kind.BAD_KEY]: "That isn’t a whole recovery key. It starts with AGE-SECRET-KEY-PQ-1.",
   [Problem_Kind.OTHER_HOUSEHOLD]: "That backup has another household’s records.",
-  [Problem_Kind.NEWER_VERSION]:
-    "That backup was made by a newer MoneyMap Server. Update this one first.",
+  [Problem_Kind.NEWER_VERSION]: `That backup was made by a newer ${appName}. Update this one first.`,
 };
 
 export const problemText = (kind: Problem_Kind) => PROBLEMS[kind] || "Something went wrong.";

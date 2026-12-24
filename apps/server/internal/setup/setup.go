@@ -14,6 +14,7 @@ import (
 var files embed.FS
 
 type Options struct {
+	ServerName string
 	// WebOrigin is where people open MoneyMap, such as "https://example.com".
 	WebOrigin    string
 	ComputerName string
@@ -25,6 +26,7 @@ type Options struct {
 }
 
 type status struct {
+	ServerName   string `json:"serverName"`
 	WebOrigin    string `json:"webOrigin"`
 	ComputerName string `json:"computerName"`
 	Connected    bool   `json:"connected"`
@@ -44,7 +46,7 @@ func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, _ *http.Request) {
-		s := status{WebOrigin: o.WebOrigin, ComputerName: o.ComputerName, Paired: o.IsPaired(), MovingIn: o.IsMovingIn(), SecurityCode: o.SecurityCode}
+		s := status{ServerName: o.ServerName, WebOrigin: o.WebOrigin, ComputerName: o.ComputerName, Paired: o.IsPaired(), MovingIn: o.IsMovingIn(), SecurityCode: o.SecurityCode}
 		link := o.WatchPairing()
 		s.Connected = link.Connected
 		if !s.Paired {

@@ -5,15 +5,18 @@
 set -euo pipefail
 
 files=$1 version=$2 served=$3
-release=$served/download/v$version
-mkdir -p "$release" "$served/latest"
+release=$served/download/v$version newest=$served/latest/download edition=
+if [[ $version == *-staging.* ]]; then newest=$served/download/staging edition=staging; fi
+mkdir -p "$release" "$(dirname "$newest")"
 cp "$files"/* "$release/"
 release=$(cd "$release" && pwd)
 UPDATE_SIGNING_KEY=$(cat "$UPDATE_KEY_FILE")
 export UPDATE_SIGNING_KEY
+internal=github.com/ty2huang/moneymap/apps/server/internal
 public=$(openssl pkey -in "$UPDATE_KEY_FILE" -pubout -outform DER | tail -c 32 | base64)
 (cd "$(dirname "$0")/../../apps/server" &&
-  go run -ldflags "-X github.com/ty2huang/moneymap/apps/server/internal/release.publicKeys=$public" \
+  go run -ldflags "-X $internal/release.publicKeys=$public -X $internal/edition.name=$edition" \
     ./cmd/sign-release "$version" "$release")
-rm -rf "$served/latest/download"
-cp -R "$release" "$served/latest/download"
+cp -R "$release" "$newest.new"
+rm -rf "$newest"
+mv "$newest.new" "$newest"

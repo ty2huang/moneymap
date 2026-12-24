@@ -9,6 +9,7 @@ import (
 	"runtime"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
@@ -41,7 +42,7 @@ func (d *Desktop) Install() error {
 	if self, err = filepath.EvalSymlinks(self); err != nil {
 		return err
 	}
-	program := "moneymap-server"
+	program := edition.Current.Command
 	if runtime.GOOS == "windows" {
 		program += ".exe"
 	}

@@ -24,7 +24,7 @@ It starts the Worker, a local database, the web app and MoneyMap Server. Open ht
 
 There are two of everything online, a Worker and a database: staging and production. `deployments.ts` lists them.
 
-**Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, start one with `-cloud <staging's address>` and a data folder of its own. Installed servers only connect to production.
+**Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, install [MoneyMap Server (Staging)](../../installers/README.md#the-staging-server), or start one with `-cloud <staging's address> -addr 127.0.0.1:47824` and a data folder of its own. Other installed servers only connect to production.
 
 **Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far, with the workflow [Release the web app](../../.github/workflows/release-web.yml). Once the commit has been on staging, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it.
 
@@ -36,12 +36,13 @@ Both workflows update the database's tables, deploy, and check that the new web 
 
 These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`.
 
-| Environment      | What it's for                                                                                       |
-| ---------------- | --------------------------------------------------------------------------------------------------- |
-| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                      |
-| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                    |
-| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers              |
-| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests |
+| Environment      | What it's for                                                                                         |
+| ---------------- | ----------------------------------------------------------------------------------------------------- |
+| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                        |
+| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                      |
+| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers                |
+| `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server). No reviewers |
+| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests   |
 
 The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
 
@@ -54,7 +55,7 @@ Do this for staging and for production. Both fit Cloudflare's and Neon's free pl
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `deployments.ts`, and the database's region under `placement` in `cloudflare.config.ts`.
 3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. The workflows expect the Worker's `workers.dev` address; for a domain, change `scripts/findAddress.ts`.
-4. Run `pnpm build` at the root. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
+4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 

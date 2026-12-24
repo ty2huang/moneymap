@@ -65,6 +65,8 @@ type Options struct {
 	LastUpdate func() (updater.State, error)
 
 	OnChange func(Status)
+	// IsStaging is for a server that should have each new version within minutes.
+	IsStaging bool
 }
 
 // Updates installs new releases by itself while Run runs.
@@ -102,6 +104,13 @@ var defaultTiming = timing{
 	poll: 2 * time.Second, answer: 45 * time.Minute, resume: 10 * time.Minute,
 }
 
+var stagingTiming = func() timing {
+	t := defaultTiming
+	t.firstLook, t.look = time.Minute, 5*time.Minute
+	t.quiet, t.mostDelay = time.Minute, 10*time.Minute
+	return t
+}()
+
 // After this many tries, a version is only installed if someone asks.
 const mostTries = 3
 
@@ -119,6 +128,9 @@ var errMoving = errors.New("the household is moving to another computer")
 
 func New(options Options) *Updates {
 	u := &Updates{options: options, timing: defaultTiming, asked: make(chan chan<- error), decided: make(chan struct{}), lastUsed: time.Now()}
+	if options.IsStaging {
+		u.timing = stagingTiming
+	}
 	data, err := os.ReadFile(u.planPath())
 	if err == nil {
 		err = json.Unmarshal(data, &u.plan)

@@ -38,7 +38,7 @@ func New(t *testing.T) *Releases {
 		files.ServeHTTP(w, request)
 	}))
 	t.Cleanup(server.Close)
-	r.Source = release.Source{Address: server.URL, Keys: release.Keys{public}}
+	r.Source = release.Source{Address: server.URL, Newest: "/latest/download/", Keys: release.Keys{public}}
 	return r
 }
 

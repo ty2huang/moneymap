@@ -14,6 +14,8 @@ async function update() {
     show("stopped");
     return;
   }
+  document.title = status.serverName;
+  byId("server").textContent = status.serverName;
   byId("computer").textContent = ` on ${status.computerName}`;
   for (const link of document.querySelectorAll(".web-app, .web-app-button"))
     link.href = status.webOrigin;

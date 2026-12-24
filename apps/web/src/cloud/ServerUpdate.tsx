@@ -3,6 +3,7 @@ import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import type { Member } from "../data/model";
 import { Icon } from "../ui/Icon";
+import { SERVER } from "./serverInstall";
 import { useServerUpdate } from "./useServerUpdate";
 
 interface Props {
@@ -41,7 +42,7 @@ export function ServerUpdate({ householdId, name, server, move, owners }: Props)
           <li>Restart {computer}, then try again.</li>
           <li>Check that it has at least 1 GB of free space.</li>
           <li>
-            If it still doesn’t work, <DownloadLink>download MoneyMap Server</DownloadLink> on it
+            If it still doesn’t work, <DownloadLink>{`download ${SERVER.name}`}</DownloadLink> on it
             and install it again. The records stay where they are.
           </li>
         </ol>
@@ -75,7 +76,7 @@ export function ServerUpdate({ householdId, name, server, move, owners }: Props)
         </>
       ) : (
         <p className="unreach-ask">
-          <DownloadLink>Download MoneyMap Server</DownloadLink> on {computer} and install it over
+          <DownloadLink>{`Download ${SERVER.name}`}</DownloadLink> on {computer} and install it over
           the old version. From then on, it updates itself.
         </p>
       )}
@@ -145,7 +146,7 @@ const Action = ({ onClick, isBusy = false, children }: ActionProps) => (
 );
 
 const DownloadLink = ({ children }: { children: string }) => (
-  <a href="/download" target="_blank" rel="noopener">
+  <a href={SERVER.download} target="_blank" rel="noopener">
     {children}
   </a>
 );

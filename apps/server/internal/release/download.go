@@ -1,6 +1,7 @@
 package release
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -10,14 +11,15 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
 // Set when building the servers that the installers' tests update. Anyone who could change them could also change the
 // rest of the program.
 var (
-	// The private half is the secret UPDATE_SIGNING_KEY of the repository's server-release environment.
-	publicKeys = "DLFyfjMg2HCJneC/t0Rsk4hicRUINH+0C0w8qOtT9fU="
+	// The edition's own if empty.
+	publicKeys string
 	address    = "https://github.com/ty2huang/moneymap/releases"
 )
 
@@ -29,15 +31,17 @@ const (
 
 // Source is where releases are published.
 type Source struct {
-	// Address has the releases at /latest/download/ and /download/v1.2.3/, as on GitHub.
+	// Address has the releases at /download/v1.2.3/, as on GitHub.
 	Address string
-	Keys    Keys
+	// Newest is where the newest one's manifest is, after Address.
+	Newest string
+	Keys   Keys
 }
 
 // Published is where this server's releases are.
 func Published() (Source, error) {
-	keys, err := ParseKeys(publicKeys)
-	return Source{Address: address, Keys: keys}, err
+	keys, err := ParseKeys(cmp.Or(publicKeys, edition.Current.UpdateKeys))
+	return Source{Address: address, Newest: edition.Current.NewestRelease, Keys: keys}, err
 }
 
 // Release is a genuine manifest, and where its files are.
@@ -48,7 +52,7 @@ type Release struct {
 }
 
 func (s Source) Latest(ctx context.Context) (Release, error) {
-	latest, err := s.read(ctx, s.Address+"/latest/download/")
+	latest, err := s.read(ctx, s.Address+s.Newest)
 	if err != nil {
 		return Release{}, err
 	}

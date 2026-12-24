@@ -13,6 +13,7 @@ import (
 	"strings"
 	"text/template"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
@@ -33,6 +34,9 @@ type files struct {
 }
 
 func findFiles() (files, error) {
+	if edition.Current.IsStaging {
+		return files{}, errors.New("on Linux, " + edition.Current.Title + " can't be installed, and only runs in a terminal")
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return files{}, err
