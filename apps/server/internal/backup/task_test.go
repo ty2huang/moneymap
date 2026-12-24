@@ -149,7 +149,7 @@ func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
 	if err := f.BackUpHere(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SetFolder(t.Context(), folder); err != nil {
+	if _, err := f.SetFolder(t.Context(), folder); err != nil {
 		t.Fatal(err)
 	}
 	f.backUpAndList()
@@ -174,15 +174,14 @@ func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
 func TestABackupInBothFoldersIsListedOnce(t *testing.T) {
 	f := setUp(t)
 	made := f.backUpAndList()[0]
-	folder := t.TempDir()
-	if err := f.SetFolder(t.Context(), folder); err != nil {
-		t.Fatal(err)
-	}
 	data, err := os.ReadFile(made.Path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, made.ID()), data, 0o600); err != nil {
+	if _, err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(made.Path, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if listed := f.list(); len(listed) != 1 {

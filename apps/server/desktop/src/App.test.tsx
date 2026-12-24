@@ -225,10 +225,11 @@ test("changes the folder, and says why one doesn’t work", async () => {
   );
   await open("Backups");
   await click("Choose…");
-  expect((await screen.findByRole("alert")).textContent).toContain("isn’t allowed to write");
+  expect((await screen.findByRole("dialog")).textContent).toContain("isn’t allowed to write");
+  await click("OK");
   await click("Choose…");
   expect(await screen.findByText("/usb")).toBeDefined();
-  expect(screen.queryByRole("alert")).toBeNull();
+  expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText(/same drive/)).toBeNull();
 });
 
@@ -243,6 +244,28 @@ test("says when a backup worked, and goes back home", async () => {
   await click("OK");
   expect(await screen.findByText("Your records are online")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("says which backups couldn’t be moved, also to someone who left the page", async () => {
+  let finish = () => {};
+  stub.setBackupFolder?.mockReturnValue(
+    new Promise((resolve) => {
+      finish = () =>
+        resolve({ ...change({ folder: "F:\\Backups" }), backupsLeftIn: "E:\\MoneyMap backups" });
+    }),
+  );
+  vi.mocked(pickFolder).mockResolvedValue("F:\\Backups");
+  await open("Backups");
+  await click("Choose…");
+  expect(await screen.findByRole("button", { name: "Moving…" })).toBeDefined();
+  await click("Done");
+  expect(await screen.findByRole("heading", { name: "Your records are online" })).toBeDefined();
+  finish();
+  expect((await screen.findByRole("dialog")).textContent).toContain(
+    "still in E:\\MoneyMap backups",
+  );
+  await click("OK");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("says when there was nothing new to back up", async () => {

@@ -22,21 +22,54 @@ import {
   UpdateRow,
   Updating,
 } from "./Update";
-import { type BackUpNow, useBackUpNow, useStart, useStatus } from "./useStatus";
+import {
+  type BackUpNow,
+  type BackupFolder,
+  useBackUpNow,
+  useBackupFolder,
+  useStart,
+  useStatus,
+} from "./useStatus";
 
 export function App() {
   const [open, setOpen] = useState<ScreenName | null>(null);
-  // It's here so that its result still shows after the person leaves the screen, or the server doesn't answer for a moment.
+  // These are here so that their result still shows after the person leaves the screen, or the server doesn't answer for a
+  // moment.
   const backUp = useBackUpNow();
+  const folder = useBackupFolder();
   const finish = () => {
     setOpen(null);
     backUp.reset();
   };
   return (
     <>
-      <Page backUp={backUp} open={open} onOpen={setOpen} />
+      <Page backUp={backUp} folder={folder} open={open} onOpen={setOpen} />
       {!backUp.isIdle && !backUp.isPending && <BackUpResult backUp={backUp} onClose={finish} />}
+      <FolderResult folder={folder} />
     </>
+  );
+}
+
+// The button that started it can be gone or disabled by the time its dialog closes.
+const startOfPage = () => document.querySelector<HTMLElement>(".screen h1, .row");
+
+function FolderResult({ folder }: { folder: BackupFolder }) {
+  const { error, leftIn, clear } = folder;
+  if (!error && !leftIn) return null;
+  return (
+    <Dialog
+      title={error ? "Folder not changed" : "Some backups weren’t moved"}
+      size="sm"
+      cancelLabel="OK"
+      onClose={clear}
+      returnFocus={startOfPage}
+    >
+      <p className="path">
+        {error
+          ? errorText(error)
+          : `The folder is changed, but some backups are still in ${leftIn}`}
+      </p>
+    </Dialog>
   );
 }
 
@@ -47,8 +80,7 @@ function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => v
     size: "sm" as const,
     cancelLabel: "OK",
     onClose,
-    // The button that started it is gone by then.
-    returnFocus: () => document.querySelector<HTMLElement>(".row"),
+    returnFocus: startOfPage,
   };
   if (error) {
     return (
@@ -76,6 +108,7 @@ function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => v
 
 interface PageProps {
   backUp: BackUpNow;
+  folder: BackupFolder;
   open: ScreenName | null;
   onOpen: (name: ScreenName | null) => void;
 }
@@ -112,7 +145,13 @@ function Page(props: PageProps) {
   return <Running status={status} {...props} />;
 }
 
-function Running({ status, backUp, open, onOpen }: PageProps & { status: GetStatusResponse }) {
+function Running({
+  status,
+  backUp,
+  folder,
+  open,
+  onOpen,
+}: PageProps & { status: GetStatusResponse }) {
   const [lastOpen, setLastOpen] = useState<ScreenName | null>(null);
   const show = (name: ScreenName) => {
     onOpen(name);
@@ -136,13 +175,13 @@ function Running({ status, backUp, open, onOpen }: PageProps & { status: GetStat
     );
   }
   if (open === "backups" && status.backup) {
-    return <Backups status={status.backup} backUp={backUp} onBack={back} />;
+    return <Backups status={status.backup} backUp={backUp} folder={folder} onBack={back} />;
   }
   if (open === "recovery-key" && status.backup) {
     return <RecoveryKey isSaved={status.backup.recoveryKeyConfirmed} onBack={back} />;
   }
   if (open === "security-code") return <SecurityCode code={status.securityCode} onBack={back} />;
-  return <Home status={status} backUp={backUp} lastOpen={lastOpen} onOpen={show} />;
+  return <Home status={status} backUp={backUp} folder={folder} lastOpen={lastOpen} onOpen={show} />;
 }
 
 const Failed = ({ error }: { error: Error }) => (

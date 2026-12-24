@@ -95,7 +95,11 @@ func open(ctx context.Context, from string, to io.Writer, identities ...age.Iden
 		return openError(err)
 	}
 	defer func() { _ = file.Close() }()
-	source := &source{reader: reader{ctx, file}}
+	return decrypt(ctx, file, to, identities...)
+}
+
+func decrypt(ctx context.Context, from io.Reader, to io.Writer, identities ...age.Identity) error {
+	source := &source{reader: reader{ctx, from}}
 
 	decrypted, err := age.Decrypt(source, identities...)
 	if none := (*age.NoIdentityMatchError)(nil); errors.As(err, &none) {

@@ -1,6 +1,6 @@
 import type { BackupStatus, GetStatusResponse } from "@moneymap/contract/control";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { errorText, isNotRunning, NotRunning, problemText, server } from "./api";
+import { isNotRunning, NotRunning, server } from "./api";
 import { installedState, isTrayHidden, pickFolder, showTray, start } from "./desktop";
 
 const STATUS = ["status"];
@@ -65,23 +65,24 @@ export function useBackupChange<Input, Output extends { backup?: BackupStatus | 
 export const useBackUpNow = () => useBackupChange(() => server.backUpNow({}));
 export type BackUpNow = ReturnType<typeof useBackUpNow>;
 
-export function useBackupFolder(status: BackupStatus) {
+export function useBackupFolder() {
   const set = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
   const pick = useMutation({
-    mutationFn: () => pickFolder(status.folder),
+    mutationFn: (current: string) => pickFolder(current),
     onSuccess: (folder) => folder && set.mutate(folder),
   });
   return {
-    problem: set.error ? errorText(set.error) : status.problem && problemText(status.problem.kind),
-    isBusy: status.busy || set.isPending || pick.isPending,
-    choose: () => {
-      set.reset();
-      pick.mutate();
-    },
-    reset: () => set.mutate(""),
-    clearProblem: set.reset,
+    isMoving: set.isPending,
+    isBusy: set.isPending || pick.isPending,
+    error: set.error,
+    // The old folder, if some backups couldn't be moved out of it.
+    leftIn: set.data?.backupsLeftIn,
+    choose: (current: string) => pick.mutate(current),
+    revert: () => set.mutate(""),
+    clear: set.reset,
   };
 }
+export type BackupFolder = ReturnType<typeof useBackupFolder>;
 
 export function useUpdateNow() {
   const queries = useQueryClient();

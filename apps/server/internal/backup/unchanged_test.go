@@ -34,7 +34,7 @@ func TestNoNewBackupWhenNothingChanged(t *testing.T) {
 	f.wantNew(true, "after a change")
 
 	made := f.list()[0].Path
-	if err := f.SetFolder(t.Context(), ""); err != nil {
+	if _, err := f.SetFolder(t.Context(), ""); err != nil {
 		t.Fatal(err)
 	}
 	f.wantNew(false, "after choosing the same folder again")
@@ -42,6 +42,16 @@ func TestNoNewBackupWhenNothingChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wantNew(true, "after the last one was cut short")
+	made = f.list()[0].Path
+	data, err := os.ReadFile(made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[len(data)/2] ^= 1
+	if err := os.WriteFile(made, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.wantNew(true, "after the last one was damaged")
 	if err := os.Remove(f.list()[0].Path); err != nil {
 		t.Fatal(err)
 	}
@@ -51,11 +61,10 @@ func TestNoNewBackupWhenNothingChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wantNew(true, "after restoring")
-	if err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
+	if _, err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	f.wantNew(true, "in another folder")
-	f.wantNew(false, "in that folder again")
+	f.wantNew(false, "in another folder, where it was moved to")
 }
 
 func TestANewRecoveryKeyNeedsANewBackup(t *testing.T) {
@@ -93,7 +102,7 @@ func TestAMissingDriveIsAProblemAlsoWhenNothingChanged(t *testing.T) {
 	if err := os.Mkdir(drive, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.SetFolder(t.Context(), drive); err != nil {
+	if _, err := f.SetFolder(t.Context(), drive); err != nil {
 		t.Fatal(err)
 	}
 	f.wantNew(true, "the first")
@@ -118,6 +127,56 @@ func TestAMissingDriveIsAProblemAlsoWhenNothingChanged(t *testing.T) {
 	}
 }
 
+func TestAFailedBackupOfEmptyRecordsIsTriedAgain(t *testing.T) {
+	f := setUp(t)
+	drive := t.TempDir()
+	if _, err := f.SetFolder(t.Context(), drive); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(drive); err != nil {
+		t.Fatal(err)
+	}
+	wantBackUpProblem(t, f, FolderMissing)
+	if !f.isDue(t.Context()) {
+		t.Error("it doesn't try again")
+	}
+}
+
+func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.addOldFiles(f.standardFolder(), keep)
+	f.clock = f.clock.Add(time.Hour)
+	ahead := f.clock.Add(time.Hour)
+	asked := 0
+	f.now = func() time.Time {
+		// It's put back while the backup is being written.
+		if asked++; asked <= 2 {
+			return ahead
+		}
+		return f.clock
+	}
+	f.backUpAndList()
+	if !f.settings.Latest.At.Equal(ahead) || !f.settings.Latest.opensIn(t.Context(), f.standardFolder(), f.keys.current()) {
+		t.Errorf("got %+v, which may be gone", f.settings.Latest)
+	}
+}
+
+func TestSettingsFromBeforeUnchangedBackups(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	old := `{"schedule": {"hour": 3}, "keyConfirmed": true, "latest": {"householdId": "` + household.ID + `", "at": "2026-06-09T07:00:00Z"}}`
+	if err := os.WriteFile(f.settingsPath(), []byte(old), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if status := f.status(); status.FileAt.IsZero() || !status.LatestAt.Equal(status.FileAt) || !f.isDue(t.Context()) {
+		t.Errorf("got %+v", status)
+	}
+	f.wantNew(true, "the first with this version")
+	f.wantNew(false, "right after")
+}
+
 func TestAnEmptyNewComputerDeletesNoBackups(t *testing.T) {
 	old, replacement := setUp(t), setUp(t)
 	old.addSample()
@@ -125,7 +184,7 @@ func TestAnEmptyNewComputerDeletesNoBackups(t *testing.T) {
 	folder := t.TempDir()
 	replacement.clock = replacement.clock.AddDate(1, 0, 0)
 	old.addOldFiles(folder, 10)
-	if err := replacement.SetFolder(t.Context(), folder); err != nil {
+	if _, err := replacement.SetFolder(t.Context(), folder); err != nil {
 		t.Fatal(err)
 	}
 	replacement.wantNew(true, "of the empty records")
