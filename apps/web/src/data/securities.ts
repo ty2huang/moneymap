@@ -20,7 +20,7 @@ async function ask(client: HouseholdClient, query: string): Promise<Security[]> 
 // Those that the home server has looked up for the household's trades.
 export const fetchOwnSecurities = (client: HouseholdClient) => ask(client, "");
 
-// Fails if Yahoo Finance doesn't answer, on servers up to 0.2.0, for viewers, and if another search starts meanwhile.
+// Fails if Yahoo Finance doesn't answer, for viewers, and if another search starts meanwhile.
 export async function searchSecurities(client: HouseholdClient, text: string): Promise<Security[]> {
   const query = text.trim();
   return query ? ask(client, query) : [];
