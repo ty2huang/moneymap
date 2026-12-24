@@ -92,7 +92,7 @@ export function Update({ status, onBack }: { status: GetStatusResponse; onBack: 
           onClick={() =>
             start.mutate(undefined, {
               // The answer is also a success if it couldn't start, and then it says why.
-              onSuccess: ({ update: next }) => next && isUpdating(next) && onBack(),
+              onSuccess: ({ update: next }) => next?.state !== UpdateState.FAILED && onBack(),
             })
           }
         >

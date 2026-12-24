@@ -275,6 +275,20 @@ test("says why an update couldn’t start", async () => {
   expect((await screen.findByRole("alert")).textContent).toBe("no internet");
 });
 
+test("goes back home if there’s no update after all", async () => {
+  let update = create(UpdateStatusSchema, { canUpdate: true, state: UpdateState.FAILED });
+  stub.getStatus?.mockImplementation(async () => ({ ...paired(), version: "1.0.0", update }));
+  stub.updateNow?.mockImplementation(async () => {
+    update = create(UpdateStatusSchema, { canUpdate: true, latestVersion: "1.0.0" });
+    return { update };
+  });
+  await open("The update didn’t work");
+  await click("Try again");
+  expect(await screen.findByText("Up to date")).toBeDefined();
+  update = { ...update, latestVersion: "1.1.0" };
+  expect(await screen.findByText("1.1.0 is available", undefined, { timeout: 5000 })).toBeDefined();
+});
+
 test("shows an update on a computer that isn’t paired", async () => {
   const update = create(UpdateStatusSchema, {
     canUpdate: true,
