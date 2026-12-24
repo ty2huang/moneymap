@@ -3,8 +3,6 @@ package backup
 import (
 	"bytes"
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -52,12 +50,6 @@ func loadKeys(ctx context.Context, path string) (*keys, error) {
 }
 
 func (k *keys) current() *age.HybridIdentity { return k.all[len(k.all)-1] }
-
-// fingerprint is a short name for the key that new backups use. It doesn't give the key away.
-func (k *keys) fingerprint() string {
-	sum := sha256.Sum256([]byte(k.current().Recipient().String()))
-	return hex.EncodeToString(sum[:])
-}
 
 // add makes key the one that new backups use.
 func (k *keys) add(ctx context.Context, key *age.HybridIdentity) error {

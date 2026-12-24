@@ -150,7 +150,7 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
           </button>
         </>
       )}
-      {(data || listError) && !isLatest && (
+      {!isLatest && (
         <>
           {older.length > 0 ? (
             <BackupList backups={older} timeZone={timeZone} isDisabled={isBusy} onChoose={onPick} />

@@ -42,6 +42,16 @@ func TestNoNewBackupWhenNothingChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wantNew(true, "after the last one was cut short")
+	made = f.list()[0].Path
+	data, err := os.ReadFile(made)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data[len(data)/2] ^= 1
+	if err := os.WriteFile(made, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.wantNew(true, "after the last one was damaged")
 	if err := os.Remove(f.list()[0].Path); err != nil {
 		t.Fatal(err)
 	}
@@ -147,7 +157,7 @@ func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
 		return f.clock
 	}
 	f.backUpAndList()
-	if !f.settings.Latest.At.Equal(ahead) || !f.settings.Latest.isIn(f.standardFolder()) {
+	if !f.settings.Latest.At.Equal(ahead) || !f.settings.Latest.opensIn(t.Context(), f.standardFolder(), f.keys.current()) {
 		t.Errorf("got %+v, which may be gone", f.settings.Latest)
 	}
 }

@@ -23,13 +23,6 @@ func (b *Backups) moveBackups(ctx context.Context, current settings, to string) 
 	if !paired {
 		return ""
 	}
-	if isSame, err := leadToSameFolder(from, to); isSame || err != nil {
-		if err != nil {
-			slog.Warn("comparing the old backup folder with the new one", "error", err)
-			return from
-		}
-		return ""
-	}
 	backups, err := list(from, household.ID, b.now())
 	if err == nil && len(backups) == 0 && current.Folder != "" {
 		err = recogniseFolder(from)
@@ -40,6 +33,15 @@ func (b *Backups) moveBackups(ctx context.Context, current settings, to string) 
 			return ""
 		}
 		return from
+	}
+	if len(backups) == 0 {
+		return ""
+	}
+	if isSame, err := leadToSameFolder(from, to); err != nil {
+		slog.Warn("comparing the old backup folder with the new one", "error", err)
+		return from
+	} else if isSame {
+		return ""
 	}
 	for _, backup := range backups {
 		if err := copyTo(ctx, backup.Path, filepath.Join(to, filepath.Base(backup.Path))); err != nil {
@@ -66,8 +68,12 @@ func leadToSameFolder(from, to string) (bool, error) {
 	if err != nil {
 		return false, err
 	}
-	_, found := os.Lstat(filepath.Join(from, filepath.Base(probe.Name())))
-	return found == nil, errors.Join(probe.Close(), os.Remove(probe.Name()))
+	_, err = os.Lstat(filepath.Join(from, filepath.Base(probe.Name())))
+	isSame := err == nil
+	if errors.Is(err, fs.ErrNotExist) {
+		err = nil
+	}
+	return isSame, errors.Join(err, probe.Close(), os.Remove(probe.Name()))
 }
 
 func copyTo(ctx context.Context, from, to string) error {

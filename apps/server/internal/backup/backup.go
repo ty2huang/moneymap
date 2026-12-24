@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"io/fs"
 	"log/slog"
 	"os"
@@ -70,11 +71,8 @@ type latest struct {
 	HouseholdID string    `json:"householdId"`
 	At          time.Time `json:"at"`
 	File        string    `json:"file"`
-	Size        int64     `json:"size"`
-	// Records is the store.Description's Version, and Key the fingerprint of the key that opens it. They're empty if that's
-	// not known.
+	// Records is the store.Description's Version, or empty if that's not known.
 	Records string `json:"records,omitempty"`
-	Key     string `json:"key,omitempty"`
 	// CheckedAt is when the records last turned out to be the same as in this backup.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
 }
@@ -273,7 +271,7 @@ func (b *Backups) latestIn(folder string) *latest {
 		return nil
 	}
 	return &latest{
-		HouseholdID: household.ID, At: backups[0].MadeAt, File: filepath.Base(backups[0].Path), Size: backups[0].Size,
+		HouseholdID: household.ID, At: backups[0].MadeAt, File: filepath.Base(backups[0].Path),
 	}
 }
 
@@ -429,11 +427,11 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 		return false, err
 	}
 	b.mu.Lock()
-	current, key := b.settings, b.keys.fingerprint()
+	current, key := b.settings, b.keys.current()
 	b.mu.Unlock()
 	last, now := current.Latest, b.now().UTC()
 	if current.Folder != chosen || last == nil || last.HouseholdID != household.ID || last.Records != records.Version ||
-		last.Key != key || last.At.After(now) || !last.isIn(b.folder(current)) {
+		last.At.After(now) || !last.opensIn(ctx, b.folder(current), key) {
 		return true, b.backUpTo(ctx, chosen)
 	}
 	return false, b.change(ctx, func(s *settings) {
@@ -445,11 +443,16 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 	})
 }
 
-// isIn doesn't open the backup, which was read back when it was made. It doesn't ask Mode().IsRegular(), which can be false
-// for files that OneDrive and Dropbox sync on Windows.
-func (l *latest) isIn(folder string) bool {
-	info, err := os.Stat(filepath.Join(folder, l.File))
-	return err == nil && !info.IsDir() && info.Size() == l.Size
+// opensIn reads the whole backup, because a drive can damage it without a sign.
+func (l *latest) opensIn(ctx context.Context, folder string, key age.Identity) bool {
+	file, err := openBackup(filepath.Join(folder, l.File))
+	if err == nil {
+		err = errors.Join(decrypt(ctx, file, io.Discard, key), file.Close())
+	}
+	if err != nil {
+		slog.Warn("checking the newest backup", "error", err)
+	}
+	return err == nil
 }
 
 // BackUpHere makes a backup in the standard folder, which is always there, for before something risky. It does nothing if
@@ -514,7 +517,7 @@ func (b *Backups) write(ctx context.Context, folder string) (*latest, error) {
 	}
 	defer done()
 	b.mu.Lock()
-	key, fingerprint := b.keys.current(), b.keys.fingerprint()
+	key := b.keys.current()
 	b.mu.Unlock()
 
 	// Before the copy, so that a change in between counts as one since this backup.
@@ -530,12 +533,8 @@ func (b *Backups) write(ctx context.Context, folder string) (*latest, error) {
 	if err := seal(ctx, work, path, key); err != nil {
 		return nil, folderError(err)
 	}
-	info, err := os.Stat(path)
-	if err != nil {
-		return nil, folderError(err)
-	}
 	return &latest{
-		HouseholdID: household.ID, At: at, File: filepath.Base(path), Size: info.Size(), Records: records.Version, Key: fingerprint,
+		HouseholdID: household.ID, At: at, File: filepath.Base(path), Records: records.Version,
 	}, nil
 }
 
