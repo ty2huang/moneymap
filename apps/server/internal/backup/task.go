@@ -26,6 +26,8 @@ type Task struct {
 	IsDone  bool
 	// Err is why it failed. Nil until it's done, and if it worked.
 	Err error
+	// IsUnchanged is whether no new backup was made, because the records are the same as in the newest.
+	IsUnchanged bool
 
 	isTaken bool // by Run
 }
@@ -87,11 +89,14 @@ func (b *Backups) doTask(ctx context.Context) {
 	if task == nil {
 		return
 	}
+	var isUnchanged bool
 	var err error
 	if household, paired := b.records.Household(); !paired || household.ID != task.HouseholdID {
 		err = errNotPaired
 	} else if task.Restore == "" {
-		err = b.BackUp(ctx)
+		var isNew bool
+		isNew, err = b.BackUp(ctx)
+		isUnchanged = err == nil && !isNew
 	} else {
 		err = b.restoreByID(ctx, *task)
 	}
@@ -103,7 +108,7 @@ func (b *Backups) doTask(ctx context.Context) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	task.IsDone, task.Err = true, err
+	task.IsDone, task.Err, task.IsUnchanged = true, err, isUnchanged
 }
 
 // restoreByID only looks among the backups that List finds, so an app can't name any other file.

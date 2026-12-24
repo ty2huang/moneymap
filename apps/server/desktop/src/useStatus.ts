@@ -44,8 +44,8 @@ export function useTray() {
 }
 
 // For calls that answer with the new status of the backups, so that it shows without waiting for the next poll.
-export function useBackupChange<Input>(
-  change: (input: Input) => Promise<{ backup?: BackupStatus | undefined }>,
+export function useBackupChange<Input, Output extends { backup?: BackupStatus | undefined }>(
+  change: (input: Input) => Promise<Output>,
 ) {
   const queries = useQueryClient();
   return useMutation({
@@ -62,27 +62,24 @@ export function useBackupChange<Input>(
   });
 }
 
-export function useBackupActions(status: BackupStatus) {
-  const setFolder = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
-  const backUp = useBackupChange(() => server.backUpNow({}));
-  const failed = setFolder.error ?? backUp.error;
+export const useBackUpNow = () => useBackupChange(() => server.backUpNow({}));
+export type BackUpNow = ReturnType<typeof useBackUpNow>;
+
+export function useBackupFolder(status: BackupStatus) {
+  const set = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
+  const pick = useMutation({
+    mutationFn: () => pickFolder(status.folder),
+    onSuccess: (folder) => folder && set.mutate(folder),
+  });
   return {
-    problem: failed ? errorText(failed) : status.problem && problemText(status.problem.kind),
-    isWorking: status.busy || setFolder.isPending || backUp.isPending,
-    backUp: () => {
-      setFolder.reset();
-      backUp.mutate(undefined);
+    problem: set.error ? errorText(set.error) : status.problem && problemText(status.problem.kind),
+    isBusy: status.busy || set.isPending || pick.isPending,
+    choose: () => {
+      set.reset();
+      pick.mutate();
     },
-    chooseFolder: async () => {
-      const folder = await pickFolder();
-      if (!folder) return;
-      backUp.reset();
-      setFolder.mutate(folder);
-    },
-    resetFolder: () => {
-      backUp.reset();
-      setFolder.mutate("");
-    },
+    reset: () => set.mutate(""),
+    clearProblem: set.reset,
   };
 }
 

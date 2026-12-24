@@ -32,8 +32,8 @@ moneymap-server start                           starts the installed server agai
 
 moneymap-server backup now                      makes a backup
 moneymap-server backup list                     lists the backups
-moneymap-server backup folder FOLDER            backs up to a folder, such as one on a USB drive
-moneymap-server backup folder standard          backs up beside the records
+moneymap-server backup folder FOLDER            chooses where backups go, such as a folder on a USB drive
+moneymap-server backup folder standard          makes them go beside the records again
 moneymap-server backup schedule daily HOUR      backs up every day; HOUR is from 0 to 23
 moneymap-server backup schedule DAY HOUR        backs up every week, such as on friday
 moneymap-server backup key                      shows the recovery key, which opens your backups
@@ -299,6 +299,9 @@ func printBackupStatus(b *controlv1.BackupStatus) {
 	if b.GetLastBackupAt() != nil {
 		last = moment(b.GetLastBackupAt())
 	}
+	if file := b.GetLastFileAt(); file != nil && !file.AsTime().Equal(b.GetLastBackupAt().AsTime()) {
+		last = moment(file) + "\n               nothing had changed by " + moment(b.GetLastBackupAt())
+	}
 	fmt.Printf("Backup folder: %s\nSchedule:      %s\nLast backup:   %s\n", b.GetFolder(), scheduleText(b.GetSchedule(), b.GetTimeZone()), last)
 	if b.GetProblem() != nil {
 		fmt.Println("\nThe latest backup didn't work.", inEdition(problemTexts[b.GetProblem().GetKind()]))
@@ -333,6 +336,10 @@ func (t terminal) backUpNow(ctx context.Context) error {
 	response, err := t.BackUpNow(ctx, &controlv1.BackUpNowRequest{})
 	if err != nil {
 		return err
+	}
+	if response.GetUnchanged() {
+		fmt.Printf("Nothing has changed since the last backup, from %s, so there's no new one.\n", moment(response.GetBackup().GetLastFileAt()))
+		return nil
 	}
 	fmt.Printf("Backed up to %s\n", response.GetBackup().GetFolder())
 	return nil

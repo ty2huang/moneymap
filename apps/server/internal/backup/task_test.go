@@ -52,6 +52,10 @@ func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	empty := f.list()[0]
+	f.start("")
+	if err := f.result(); err != nil || !f.LatestTask(household.ID).IsUnchanged || len(f.list()) != 1 {
+		t.Errorf("a second backup of the same records: got %v and %v", err, f.list())
+	}
 	f.addSample()
 	f.clock = f.clock.Add(time.Hour)
 

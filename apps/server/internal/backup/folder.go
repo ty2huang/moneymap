@@ -22,8 +22,9 @@ const (
 	// beforeRestore marks a backup of the records that a restore replaced.
 	beforeRestore = "before-restore-"
 
-	keepNewest = 30
-	keepMonths = 12
+	keepFor = 30 * 24 * time.Hour
+	// However old they are, so that a clock that was wrong for a moment can't delete them all.
+	keepAtLeast = 5
 
 	noteName = "About these MoneyMap backups.txt"
 	note     = `MoneyMap Server keeps encrypted backups of your household's records in this folder.
@@ -65,8 +66,9 @@ func parseName(name, householdID string) (at time.Time, isBeforeRestore, ok bool
 	return at, strings.HasPrefix(ending, beforeRestore), ours && whole && unique && err == nil
 }
 
-// list returns the household's backups, newest first.
-func list(folder, householdID string) ([]Backup, error) {
+// list returns the household's backups, newest first. Ones from the future come last, because they were made while the clock
+// was wrong.
+func list(folder, householdID string, now time.Time) ([]Backup, error) {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return nil, err
@@ -88,38 +90,39 @@ func list(folder, householdID string) ([]Backup, error) {
 			Path: filepath.Join(folder, entry.Name()), MadeAt: at, Size: info.Size(), IsBeforeRestore: isBeforeRestore,
 		})
 	}
-	newestFirst(backups)
+	newestFirst(backups, now)
 	return backups, nil
 }
 
-func newestFirst(backups []Backup) {
-	slices.SortFunc(backups, func(a, b Backup) int { return b.MadeAt.Compare(a.MadeAt) })
+func newestFirst(backups []Backup, now time.Time) {
+	slices.SortFunc(backups, func(a, b Backup) int {
+		if isAhead := a.MadeAt.After(now); isAhead != b.MadeAt.After(now) {
+			if isAhead {
+				return 1
+			}
+			return -1
+		}
+		return b.MadeAt.Compare(a.MadeAt)
+	})
 }
 
-// extra picks the backups to delete. It counts them and doesn't look at their age, so that a computer with the wrong date
-// can't lose them all.
-func extra(newestFirst []Backup) []Backup {
+// extra picks the backups to delete.
+func extra(newestFirst []Backup, now time.Time) []Backup {
 	var picked []Backup
-	months := map[string]bool{}
 	for i, backup := range newestFirst {
-		month := backup.MadeAt.Format("2006-01")
-		isMonthly := !months[month] && len(months) < keepMonths
-		if isMonthly {
-			months[month] = true
-		}
-		if i >= keepNewest && !isMonthly {
+		if i >= keepAtLeast && now.Sub(backup.MadeAt) > keepFor {
 			picked = append(picked, backup)
 		}
 	}
 	return picked
 }
 
-func prune(ctx context.Context, folder, householdID string) error {
-	backups, err := list(folder, householdID)
+func prune(ctx context.Context, folder, householdID string, now time.Time) error {
+	backups, err := list(folder, householdID, now)
 	if err != nil {
 		return err
 	}
-	for _, backup := range extra(backups) {
+	for _, backup := range extra(backups, now) {
 		if err := fileswap.Remove(ctx, backup.Path); err != nil {
 			return err
 		}
@@ -155,6 +158,17 @@ func useFolder(ctx context.Context, folder string) error {
 		return &Error{FolderMissing, fmt.Errorf("%s isn't a folder", folder)}
 	}
 	return folderError(fileswap.Write(ctx, filepath.Join(folder, noteName), []byte(strings.ReplaceAll(note, "\n", "\r\n"))))
+}
+
+// isAt is whether a path leads to a folder, also if it's spelled differently, such as with other capitals on Windows. It's
+// false for a folder that's itself a link, because the drive behind that can be missing.
+func isAt(path, folder string) bool {
+	found, err := os.Stat(path)
+	if err != nil {
+		return false
+	}
+	at, err := os.Lstat(folder)
+	return err == nil && os.SameFile(found, at)
 }
 
 // recogniseFolder stops backups from filling the computer's own drive when the drive they belong on isn't connected but

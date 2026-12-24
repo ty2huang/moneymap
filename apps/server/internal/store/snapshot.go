@@ -29,15 +29,24 @@ type Description struct {
 	TimeZone *time.Location
 	// IsUntouched is whether nobody has ever saved anything.
 	IsUntouched bool
+	// Version is different after every change that someone saves, and after a restore. Prices and exchange rates that the
+	// server downloads don't change it.
+	Version string
 }
 
 func (s *Store) Describe(ctx context.Context) (Description, error) {
-	row, err := db.New(s.sql).GetHousehold(ctx)
+	q := db.New(s.sql)
+	row, err := q.GetHousehold(ctx)
+	if err != nil {
+		return Description{}, err
+	}
+	// Not the number of the last change, because undoing an update can give the same number to another change.
+	last, err := q.GetLastCommitID(ctx)
 	if err != nil {
 		return Description{}, err
 	}
 	zone, err := time.LoadLocation(row.TimeZone)
-	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0}, err
+	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: row.Epoch + "/" + last}, err
 }
 
 type Contents struct {

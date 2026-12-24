@@ -81,7 +81,7 @@ func describeTask(task *backup.Task) *homev1.BackupTask {
 			Id: task.ID, State: homev1.BackupTask_STATE_FAILED, Problem: taskProblems[backup.ProblemOf(task.Err)],
 		}
 	}
-	return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_DONE}
+	return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_DONE, Unchanged: task.IsUnchanged}
 }
 
 // startTask starts a restore, or a backup if backupID is empty.
