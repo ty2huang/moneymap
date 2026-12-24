@@ -10,6 +10,7 @@ import (
 	"runtime"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -206,8 +207,8 @@ func TestRestoringThinsOutWhatEarlierRestoresKept(t *testing.T) {
 		t.Fatal(err)
 	}
 	made := f.backUpAndList()[0]
-	for i := range keepNewest + 5 {
-		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(-time.Duration(i)*time.Minute)))
+	for days := range 40 {
+		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.AddDate(0, 0, -days)))
 		if err := os.WriteFile(name, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -215,7 +216,7 @@ func TestRestoringThinsOutWhatEarlierRestoresKept(t *testing.T) {
 	if err := f.Restore(t.Context(), made.Path, ""); err != nil {
 		t.Fatal(err)
 	}
-	if left, err := list(f.standardFolder(), household.ID); err != nil || len(left) != keepNewest {
+	if left, err := list(f.standardFolder(), household.ID); err != nil || len(left) != 32 {
 		t.Errorf("%d are left, %v", len(left), err)
 	}
 }
@@ -333,27 +334,64 @@ func TestAFolderHasToBeTheOneThatWasChosen(t *testing.T) {
 	}
 }
 
-func TestChoosingTheStandardFolderChangesNothing(t *testing.T) {
+func TestChoosingTheStandardFolderByItsPath(t *testing.T) {
+	f := setUp(t)
+	standard := f.status().Folder
+	paths := []string{standard}
+	if runtime.GOOS == "windows" {
+		paths = append(paths, strings.ToUpper(standard))
+	}
+	for _, path := range paths {
+		if err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
+			t.Fatal(err)
+		}
+		if err := f.SetFolder(t.Context(), path); err != nil {
+			t.Fatal(err)
+		}
+		if got := f.status(); !got.IsStandardFolder || got.Folder != standard {
+			t.Errorf("%s: got %+v", path, got)
+		}
+	}
+}
+
+func TestAStandardFolderOnAnotherDriveKeepsItsNote(t *testing.T) {
+	f := setUp(t)
+	drive := t.TempDir()
+	if err := os.Remove(f.standardFolder()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(drive, f.standardFolder()); err != nil {
+		t.Skip("this account can't make links:", err)
+	}
+	if err := f.SetFolder(t.Context(), drive); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(drive, noteName)); err != nil {
+		t.Fatal(err)
+	}
+	wantProblem(t, f.BackUp(t.Context()), FolderUnknown)
+}
+
+func TestAChosenFolderShowsTheBackupsItAlreadyHas(t *testing.T) {
 	f := setUp(t)
 	f.backUpAndList()
 	before := f.status()
-	choose := func(folder string) {
-		t.Helper()
-		if err := f.SetFolder(t.Context(), folder); err != nil {
-			t.Fatal(err)
-		}
-		if after := f.status(); !after.IsStandardFolder || after.LatestAt.IsZero() || !after.LatestAt.Equal(before.LatestAt) {
-			t.Errorf("%s: got %+v", folder, after)
-		}
-	}
-	choose(before.Folder)
-	// As version 0.3.0 saves it.
-	if err := f.change(t.Context(), func(s *settings) { s.Folder = before.Folder }); err != nil {
+	folder := t.TempDir()
+	if err := f.SetFolder(t.Context(), folder); err != nil {
 		t.Fatal(err)
 	}
-	choose(before.Folder)
-	if runtime.GOOS == "windows" {
-		choose(strings.ToUpper(before.Folder))
+	if got := f.status(); !got.LatestAt.IsZero() {
+		t.Errorf("got %+v", got)
+	}
+	future := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.AddDate(1, 0, 0)))
+	if err := os.WriteFile(future, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.SetFolder(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.status(); got.LatestAt.IsZero() || !got.LatestAt.Equal(before.LatestAt) {
+		t.Errorf("got %+v", got)
 	}
 }
 
@@ -392,81 +430,119 @@ func TestWhenABackupIsDue(t *testing.T) {
 			t.Errorf("%s: got %v", when, got)
 		}
 	}
+	day := 24 * time.Hour
 	due(false, "while nothing was ever saved")
 	f.addSample()
-	due(true, "before the first")
+	due(false, "before the first scheduled time")
+	f.clock = f.clock.Add(day)
+	due(true, "at the first scheduled time")
 	f.backUpAndList()
 	due(false, "right after")
-	f.clock = f.clock.Add(24 * time.Hour)
+	f.clock = f.clock.Add(day)
 	due(true, "a day later")
 	f.reopen()
 	due(true, "after starting again")
-	if err := f.SetSchedule(t.Context(), Schedule{Weekly: true, Weekday: time.Sunday}); err != nil {
+
+	if err := f.SetFolder(t.Context(), t.TempDir()); err != nil {
 		t.Fatal(err)
 	}
-	due(false, "with a weekly schedule")
+	due(false, "in a folder that was just chosen")
+	f.clock = f.clock.Add(day)
+	due(true, "in that folder a day later")
 	f.backUpAndList()
-	f.clock = f.clock.Add(-30 * 24 * time.Hour)
+	// It's noon in Toronto, and the backup before this one was made then too.
+	f.clock = f.clock.Add(6 * time.Hour)
+	if err := f.SetSchedule(t.Context(), Schedule{Hour: 15}); err != nil {
+		t.Fatal(err)
+	}
+	due(false, "with a new time that was earlier today")
+	f.clock = f.clock.Add(day)
+	due(true, "at the new time a day later")
+
+	f.backUpAndList()
+	f.records.household = &store.Household{ID: "another", Currency: "CAD", TimeZone: "America/Toronto"}
+	f.clock = f.clock.Add(day)
+	due(false, "right after another household moved in")
+	f.clock = f.clock.Add(day)
+	due(true, "for the other household a day later")
+	f.records.household = &household
+
+	f.backUpAndList()
+	f.clock = f.clock.Add(-30 * day)
 	due(true, "once a wrong clock is put right")
 }
 
-func TestRunBacksUpAndRetriesInAFolderChosenLater(t *testing.T) {
+func TestAWrongClockDoesntStopTheFirstBackup(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
+	f.clock = f.clock.AddDate(1, 0, 0)
+	f.isDue(t.Context())
+	f.clock = f.clock.AddDate(-1, 0, 0)
+	if f.isDue(t.Context()) {
+		t.Error("due right away")
+	}
+	f.clock = f.clock.AddDate(0, 0, 1)
+	if !f.isDue(t.Context()) {
+		t.Error("not due a day later")
+	}
+}
+
+func TestRunOnlyBacksUpOnSchedule(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	var hours atomic.Int64
+	start := f.clock
+	f.now = func() time.Time { return start.Add(time.Duration(hours.Load()) * time.Hour) }
 	ctx, stop := context.WithCancel(t.Context())
 	ended := make(chan error, 1)
 	go func() { ended <- f.Run(ctx) }()
-	wait := func(what string, done func() bool) {
-		t.Helper()
-		for deadline := time.Now().Add(10 * time.Second); !done(); time.Sleep(10 * time.Millisecond) {
-			if time.Now().After(deadline) {
-				t.Fatal(what)
-			}
-		}
-	}
-	wait("no first backup", func() bool { return !f.status().LatestAt.IsZero() })
+
 	folder := t.TempDir()
 	if err := f.SetFolder(ctx, folder); err != nil {
 		t.Fatal(err)
 	}
-	wait("no backup in the new folder", func() bool {
-		made, _ := list(folder, household.ID)
-		return len(made) == 1 && !f.status().LatestAt.IsZero()
-	})
+	time.Sleep(200 * time.Millisecond)
+	if made := f.list(); len(made) != 0 {
+		t.Errorf("choosing a folder made %v", made)
+	}
+	hours.Store(24)
+	f.checkSoon()
+	for deadline := time.Now().Add(10 * time.Second); f.status().LatestAt.IsZero(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("no backup at the scheduled time")
+		}
+	}
+	if made, err := list(folder, household.ID); err != nil || len(made) != 1 {
+		t.Errorf("got %v, %v", made, err)
+	}
 	stop()
 	if err := <-ended; err != nil {
 		t.Error(err)
 	}
 }
 
-func TestOldBackupsAreThinnedOut(t *testing.T) {
-	newest := time.Date(2026, 12, 23, 8, 0, 0, 0, time.UTC)
-	var backups []Backup
-	for day := range 800 {
-		backups = append(backups, Backup{MadeAt: newest.AddDate(0, 0, -day)})
-	}
-	deleted := map[time.Time]bool{}
-	for _, backup := range extra(backups) {
-		deleted[backup.MadeAt] = true
-	}
-	var kept []string
-	for i, backup := range backups {
-		if deleted[backup.MadeAt] {
-			continue
+func TestBackupsAreKeptFor30Days(t *testing.T) {
+	now := time.Date(2026, 12, 23, 8, 0, 0, 0, time.UTC)
+	daily := func(from, days int) (backups []Backup) {
+		for day := range days {
+			backups = append(backups, Backup{MadeAt: now.AddDate(0, 0, -from-day)})
 		}
-		if i >= keepNewest {
-			kept = append(kept, backup.MadeAt.Format(time.DateOnly))
+		return backups
+	}
+	for _, test := range []struct {
+		name    string
+		backups []Backup
+		deleted int
+	}{
+		{"none", nil, 0},
+		{"every day for a year", daily(0, 365), 365 - 31},
+		{"nothing old", daily(0, 10), 0},
+		{"only old ones", daily(100, 5), 4},
+		{"many today", append(slices.Repeat(daily(0, 1), 50), daily(1, 29)...), 0},
+	} {
+		if got := extra(test.backups, now); len(got) != test.deleted {
+			t.Errorf("%s: deletes %d, not %d", test.name, len(got), test.deleted)
 		}
-	}
-	want := []string{
-		"2026-10-31", "2026-09-30", "2026-08-31", "2026-07-31", "2026-06-30", "2026-05-31", "2026-04-30", "2026-03-31",
-		"2026-02-28", "2026-01-31",
-	}
-	if !slices.Equal(kept, want) {
-		t.Errorf("besides the newest, kept %v", kept)
-	}
-	if extra(backups[:keepNewest]) != nil {
-		t.Error("deleted some of the newest")
 	}
 }
 
@@ -480,14 +556,6 @@ func TestOnlyTheHouseholdsOwnOldBackupsAreDeleted(t *testing.T) {
 	for _, name := range append(append([]string{}, keep...), gone...) {
 		if err := os.WriteFile(filepath.Join(folder, name), nil, 0o600); err != nil {
 			t.Fatal(err)
-		}
-	}
-	for month := range keepMonths {
-		for day := range 3 {
-			name := mine(f.clock.AddDate(0, -month, -day))
-			if err := os.WriteFile(filepath.Join(folder, name), nil, 0o600); err != nil {
-				t.Fatal(err)
-			}
 		}
 	}
 	f.backUpAndList()

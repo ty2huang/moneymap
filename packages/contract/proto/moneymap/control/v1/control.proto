@@ -153,6 +153,7 @@ message BackupSchedule {
   uint32 hour = 3;
 }
 
+// The next backup is at its scheduled time. Setting a folder or a schedule doesn't make one.
 message SetBackupFolderRequest {
   // An absolute path to an existing folder, or empty for the standard folder.
   string folder = 1;
@@ -168,6 +169,7 @@ message SetBackupScheduleResponse {
   BackupStatus backup = 1;
 }
 
+// Answers once the backup is written, or with the Problem that stopped it.
 message BackUpNowRequest {}
 message BackUpNowResponse {
   BackupStatus backup = 1;

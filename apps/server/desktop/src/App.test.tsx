@@ -232,6 +232,58 @@ test("changes the folder, and says why one doesn’t work", async () => {
   expect(screen.queryByText(/same drive/)).toBeNull();
 });
 
+test("says when a backup worked, and goes back home", async () => {
+  stub.backUpNow?.mockImplementation(async () =>
+    change({ lastBackupAt: timestampFromMs(Date.now()) }),
+  );
+  await open("Backups");
+  await click("Back up now");
+  expect((await screen.findByRole("dialog")).textContent).toContain("/data/backups");
+  expect(screen.getByRole("heading", { name: "Backup successful" })).toBeDefined();
+  await click("OK");
+  expect(await screen.findByText("Your records are online")).toBeDefined();
+  expect(screen.queryByRole("dialog")).toBeNull();
+});
+
+test("says why a backup failed, also after leaving its screen", async () => {
+  let fail = (_: Error) => {};
+  stub.backUpNow?.mockReturnValue(new Promise((_, reject) => (fail = reject)));
+  await open("Backups");
+  await click("Back up now");
+  await click("Back");
+  fail(problem(Problem_Kind.DISK_FULL));
+  const dialog = await screen.findByRole("dialog");
+  expect(dialog.textContent).toContain("Backup failed");
+  expect(dialog.textContent).toContain("isn’t enough space");
+});
+
+test("offers the latest backup first, and older ones when asked", async () => {
+  const made = (day: number) => ({
+    path: `/data/backups/${day}`,
+    madeAt: timestampFromMs(Date.UTC(2026, 0, day, 8)),
+    sizeBytes: 1_000_000n,
+  });
+  stub.listBackups?.mockResolvedValue({ backups: [made(9), made(8), made(7)] });
+  stub.inspectBackup?.mockResolvedValue({ accounts: 1n, transactions: 2n });
+  await open("Backups");
+  await click("Restore a backup…");
+  expect(await screen.findByText("January 9, 2026 at 3:00 AM")).toBeDefined();
+  expect(screen.queryByText("January 8, 2026 at 3:00 AM")).toBeNull();
+  await click("Restore the latest");
+  expect(await screen.findByText("Replace your records?")).toBeDefined();
+  expect(stub.inspectBackup).toHaveBeenCalledWith({ path: "/data/backups/9", recoveryKey: "" });
+  await click("Cancel");
+  await click("Restore a backup…");
+  await click("Choose an older one");
+  await click(/January 7, 2026/);
+  await waitFor(() =>
+    expect(stub.inspectBackup).toHaveBeenLastCalledWith({
+      path: "/data/backups/7",
+      recoveryKey: "",
+    }),
+  );
+});
+
 test("opens one dialog at a time", async () => {
   let answer = (_: string) => {};
   vi.mocked(pickFolder).mockReturnValue(new Promise((resolve) => (answer = resolve)));

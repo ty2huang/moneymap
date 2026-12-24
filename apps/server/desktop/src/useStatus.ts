@@ -62,31 +62,20 @@ export function useBackupChange<Input>(
   });
 }
 
-export function useBackupActions(status: BackupStatus) {
-  const setFolder = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
-  const backUp = useBackupChange(() => server.backUpNow({}));
-  const choose = useMutation({
+export const useBackUpNow = () => useBackupChange(() => server.backUpNow({}));
+export type BackUpNow = ReturnType<typeof useBackUpNow>;
+
+export function useBackupFolder(status: BackupStatus) {
+  const set = useBackupChange((folder: string) => server.setBackupFolder({ folder }));
+  const pick = useMutation({
     mutationFn: () => pickFolder(status.folder),
-    onSuccess: (folder) => {
-      if (!folder) return;
-      backUp.reset();
-      setFolder.mutate(folder);
-    },
+    onSuccess: (folder) => folder && set.mutate(folder),
   });
-  const failed = setFolder.error ?? backUp.error;
   return {
-    problem: failed ? errorText(failed) : status.problem && problemText(status.problem.kind),
-    isWorking: status.busy || setFolder.isPending || backUp.isPending,
-    backUp: () => {
-      setFolder.reset();
-      backUp.mutate(undefined);
-    },
-    isChoosing: choose.isPending,
-    chooseFolder: () => choose.mutate(),
-    resetFolder: () => {
-      backUp.reset();
-      setFolder.mutate("");
-    },
+    problem: set.error ? errorText(set.error) : status.problem && problemText(status.problem.kind),
+    isBusy: status.busy || set.isPending || pick.isPending,
+    choose: () => pick.mutate(),
+    reset: () => set.mutate(""),
   };
 }
 

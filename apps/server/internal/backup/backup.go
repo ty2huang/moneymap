@@ -59,6 +59,11 @@ type settings struct {
 	KeyConfirmed bool     `json:"keyConfirmed"`
 	// Latest is the last backup that worked, in this folder.
 	Latest *latest `json:"latest,omitempty"`
+	// Since is when someone last chose the folder or the schedule, or when StartedFor first had something to back up.
+	// Scheduled times before it don't count, so that none of these makes a backup by itself.
+	Since time.Time `json:"since,omitzero"`
+	// StartedFor is a household's id.
+	StartedFor string `json:"startedFor,omitempty"`
 }
 
 type latest struct {
@@ -193,7 +198,7 @@ func (s settings) latestOf(householdID string) (at time.Time, ok bool) {
 	return s.Latest.At, true
 }
 
-// SetFolder makes backups go to a folder, or to the standard one if it's empty.
+// SetFolder makes backups go to a folder, or to the standard one if it's empty. It doesn't make a backup.
 func (b *Backups) SetFolder(ctx context.Context, folder string) error {
 	if folder != "" {
 		if !filepath.IsAbs(folder) {
@@ -203,18 +208,12 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) error {
 		if err := useFolder(ctx, folder); err != nil {
 			return err
 		}
-		if isSameFolder(folder, b.standardFolder()) {
+		if isAt(folder, b.standardFolder()) {
 			folder = ""
 		}
 	}
-	err := b.change(ctx, func(s *settings) {
-		before := b.folder(*s)
-		s.Folder = folder
-		if !isSameFolder(b.folder(*s), before) {
-			s.Latest = nil
-		}
-	})
-	if err != nil {
+	made := b.latestIn(b.folder(settings{Folder: folder}))
+	if err := b.change(ctx, func(s *settings) { s.Folder, s.Latest, s.Since = folder, made, b.now().UTC() }); err != nil {
 		return err
 	}
 	b.setProblem(nil)
@@ -222,11 +221,32 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) error {
 	return nil
 }
 
+// latestIn finds the household's newest backup in a folder, or nil.
+func (b *Backups) latestIn(folder string) *latest {
+	household, paired := b.records.Household()
+	if !paired {
+		return nil
+	}
+	backups, err := list(folder, household.ID)
+	if err != nil {
+		slog.Warn("looking for earlier backups", "error", err)
+	}
+	now := b.now()
+	for _, backup := range backups {
+		// One from the future was made while the clock was wrong.
+		if !backup.MadeAt.After(now) {
+			return &latest{HouseholdID: household.ID, At: backup.MadeAt}
+		}
+	}
+	return nil
+}
+
+// SetSchedule doesn't make a backup, even if the new time was earlier today. Like StatusFor, it doesn't ask Records.
 func (b *Backups) SetSchedule(ctx context.Context, schedule Schedule) error {
 	if err := schedule.check(); err != nil {
 		return err
 	}
-	return b.change(ctx, func(s *settings) { s.Schedule = schedule })
+	return b.change(ctx, func(s *settings) { s.Schedule, s.Since = schedule, b.now().UTC() })
 }
 
 func (b *Backups) RecoveryKey() string {
@@ -294,11 +314,23 @@ func (b *Backups) isDue(ctx context.Context) bool {
 		return false
 	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
+	current := b.settings
+	b.mu.Unlock()
 	now := b.now().In(records.TimeZone)
-	at, ok := b.settings.latestOf(household.ID)
-	// One from the future was made while the clock was wrong.
-	return !ok || at.After(now) || at.Before(b.settings.Schedule.latest(now))
+	made, isMade := current.latestOf(household.ID)
+	// Times from the future are from while the clock was wrong.
+	isSinceWrong := current.Since.After(now)
+	if made.After(now) {
+		return true
+	}
+	if !isMade && (current.StartedFor != household.ID || isSinceWrong) {
+		if err := b.change(ctx, func(s *settings) { s.StartedFor, s.Since = household.ID, now.UTC() }); err != nil {
+			slog.Error("saving when backups start", "error", err)
+		}
+		return false
+	}
+	due := current.Schedule.latest(now)
+	return made.Before(due) && (isSinceWrong || current.Since.Before(due))
 }
 
 func (b *Backups) start(ctx context.Context) error {
@@ -377,13 +409,13 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 		return err
 	}
 	slog.Info("backed up")
-	tidy(ctx, folder, household)
+	b.tidy(ctx, folder, household)
 	return nil
 }
 
 // tidy only logs problems, because what was done before it is fine without it.
-func tidy(ctx context.Context, folder, householdID string) {
-	if err := prune(ctx, folder, householdID); err != nil {
+func (b *Backups) tidy(ctx context.Context, folder, householdID string) {
+	if err := prune(ctx, folder, householdID, b.now()); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
 }
@@ -499,7 +531,7 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 		return err
 	}
 	slog.Info("restored a backup")
-	tidy(ctx, b.standardFolder(), household)
+	b.tidy(ctx, b.standardFolder(), household)
 	return nil
 }
 

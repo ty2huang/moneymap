@@ -1,4 +1,4 @@
-import { type InspectBackupResponse, Problem_Kind } from "@moneymap/contract/control";
+import { type Backup, type InspectBackupResponse, Problem_Kind } from "@moneymap/contract/control";
 import { Dialog, Field } from "@moneymap/web/ui/Dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -16,10 +16,6 @@ interface Props {
 export function Restore({ folder, timeZone, onClose }: Props) {
   const [path, setPath] = useState("");
   const [recoveryKey, setRecoveryKey] = useState("");
-  const pick = useMutation({
-    mutationFn: () => pickBackup(folder),
-    onSuccess: (file) => file && choose(file),
-  });
   const inspect = useMutation({
     mutationFn: (backup: { path: string; recoveryKey: string }) => server.inspectBackup(backup),
   });
@@ -95,22 +91,14 @@ export function Restore({ folder, timeZone, onClose }: Props) {
       </Dialog>
     );
   return (
-    <Dialog title="Restore a backup" onClose={onClose}>
-      <BackupList timeZone={timeZone} isDisabled={inspect.isPending} onChoose={choose} />
-      <button
-        type="button"
-        className="btn btn-secondary btn-sm"
-        disabled={inspect.isPending || pick.isPending}
-        onClick={() => pick.mutate()}
-      >
-        Choose a file…
-      </button>
-      {inspect.error && (
-        <p className="problem" role="alert">
-          {errorText(inspect.error)}
-        </p>
-      )}
-    </Dialog>
+    <PickBackup
+      folder={folder}
+      timeZone={timeZone}
+      isBusy={inspect.isPending}
+      error={inspect.error}
+      onPick={choose}
+      onClose={onClose}
+    />
   );
 }
 
@@ -128,34 +116,82 @@ function Contents({ backup, timeZone }: { backup: InspectBackupResponse; timeZon
   );
 }
 
+interface PickProps extends Props {
+  isBusy: boolean;
+  error: Error | null;
+  onPick: (path: string) => void;
+}
+
+function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickProps) {
+  const [isOlder, setIsOlder] = useState(false);
+  const { data, error: listError } = useQuery({
+    queryKey: ["backups"],
+    queryFn: ({ signal }) => server.listBackups({}, { signal }),
+  });
+  const pick = useMutation({ mutationFn: () => pickBackup(folder) });
+  const pickFile = () => pick.mutate(undefined, { onSuccess: (file) => file && onPick(file) });
+  const [latest, ...older] = data?.backups ?? [];
+  const isLatest = latest && !isOlder;
+  const problem = error ?? listError;
+  return (
+    <Dialog
+      title="Restore a backup"
+      submitLabel={isLatest ? (isBusy ? "Opening…" : "Restore the latest") : undefined}
+      onSubmit={() => isLatest && !isBusy && onPick(latest.path)}
+      onClose={onClose}
+    >
+      {isLatest && (
+        <>
+          <p>
+            The latest backup is from <b>{latest.madeAt && moment(latest.madeAt, timeZone)}</b>.
+          </p>
+          <button type="button" className="link-subtle" onClick={() => setIsOlder(true)}>
+            Choose an older one
+          </button>
+        </>
+      )}
+      {(data || listError) && !isLatest && (
+        <>
+          {older.length > 0 ? (
+            <BackupList backups={older} timeZone={timeZone} isDisabled={isBusy} onChoose={onPick} />
+          ) : (
+            data && <p>There are no {latest && "older "}backups in your backup folder.</p>
+          )}
+          <button
+            type="button"
+            className="btn btn-secondary btn-sm"
+            disabled={isBusy || pick.isPending}
+            onClick={pickFile}
+          >
+            Choose a file…
+          </button>
+        </>
+      )}
+      {problem && (
+        <p className="problem" role="alert">
+          {errorText(problem)}
+        </p>
+      )}
+    </Dialog>
+  );
+}
+
 interface ListProps {
+  backups: Backup[];
   timeZone: string;
   isDisabled: boolean;
   onChoose: (path: string) => void;
 }
 
-function BackupList({ timeZone, isDisabled, onChoose }: ListProps) {
-  const { data, error } = useQuery({
-    queryKey: ["backups"],
-    queryFn: ({ signal }) => server.listBackups({}, { signal }),
-  });
-  if (error)
-    return (
-      <p className="problem" role="alert">
-        {errorText(error)}
-      </p>
-    );
-  if (data?.backups.length === 0) return <p>There are no backups in your backup folder yet.</p>;
-  return (
-    <ul className="backup-list">
-      {data?.backups.map(({ path, madeAt, sizeBytes }) => (
-        <li key={path}>
-          <button type="button" disabled={isDisabled} onClick={() => onChoose(path)}>
-            <span>{madeAt && moment(madeAt, timeZone)}</span>
-            <span className="muted">{(Number(sizeBytes) / 1e6).toFixed(1)} MB</span>
-          </button>
-        </li>
-      ))}
-    </ul>
-  );
-}
+const BackupList = ({ backups, timeZone, isDisabled, onChoose }: ListProps) => (
+  <ul className="backup-list">
+    {backups.map(({ path, madeAt, sizeBytes }) => (
+      <li key={path}>
+        <button type="button" disabled={isDisabled} onClick={() => onChoose(path)}>
+          <span>{madeAt && moment(madeAt, timeZone)}</span>
+          <span className="muted">{(Number(sizeBytes) / 1e6).toFixed(1)} MB</span>
+        </button>
+      </li>
+    ))}
+  </ul>
+);

@@ -389,6 +389,8 @@ export const BackupScheduleSchema: GenMessage<BackupSchedule> = /*@__PURE__*/
   messageDesc(file_moneymap_control_v1_control, 5);
 
 /**
+ * The next backup is at its scheduled time. Setting a folder or a schedule doesn't make one.
+ *
  * @generated from message moneymap.control.v1.SetBackupFolderRequest
  */
 export type SetBackupFolderRequest = Message<"moneymap.control.v1.SetBackupFolderRequest"> & {
@@ -459,6 +461,8 @@ export const SetBackupScheduleResponseSchema: GenMessage<SetBackupScheduleRespon
   messageDesc(file_moneymap_control_v1_control, 9);
 
 /**
+ * Answers once the backup is written, or with the Problem that stopped it.
+ *
  * @generated from message moneymap.control.v1.BackUpNowRequest
  */
 export type BackUpNowRequest = Message<"moneymap.control.v1.BackUpNowRequest"> & {

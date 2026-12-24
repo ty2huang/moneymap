@@ -1,4 +1,5 @@
 import type { GetStatusResponse } from "@moneymap/contract/control";
+import { Dialog } from "@moneymap/web/ui/Dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorText, isNotAllowed, NotRunning } from "./api";
@@ -20,7 +21,7 @@ import {
   UpdateRow,
   Updating,
 } from "./Update";
-import { useStart, useStatus } from "./useStatus";
+import { type BackUpNow, useBackUpNow, useStart, useStatus } from "./useStatus";
 
 export function App() {
   const { data: status, dataUpdatedAt, error } = useStatus();
@@ -56,12 +57,43 @@ export function App() {
 
 function Running({ status }: { status: GetStatusResponse }) {
   const [open, setOpen] = useState<ScreenName | null>(null);
+  // It's here because the person can go to another screen before it's done.
+  const backUp = useBackUpNow();
+  const finish = () => {
+    setOpen(null);
+    backUp.reset();
+  };
+  return (
+    <>
+      <OpenScreen status={status} backUp={backUp} open={open} onOpen={setOpen} />
+      {backUp.isSuccess && (
+        <Dialog title="Backup successful" size="sm" cancelLabel="OK" onClose={finish}>
+          <p className="path">Your records are backed up to {backUp.data.backup?.folder}</p>
+        </Dialog>
+      )}
+      {backUp.isError && (
+        <Dialog title="Backup failed" size="sm" cancelLabel="OK" onClose={finish}>
+          <p>{errorText(backUp.error)}</p>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
+interface OpenScreenProps {
+  status: GetStatusResponse;
+  backUp: BackUpNow;
+  open: ScreenName | null;
+  onOpen: (name: ScreenName | null) => void;
+}
+
+function OpenScreen({ status, backUp, open, onOpen }: OpenScreenProps) {
   const [lastOpen, setLastOpen] = useState<ScreenName | null>(null);
   const show = (name: ScreenName) => {
-    setOpen(name);
+    onOpen(name);
     setLastOpen(name);
   };
-  const back = () => setOpen(null);
+  const back = () => onOpen(null);
 
   if (open === "update" && needsUpdate(status)) return <Update status={status} onBack={back} />;
   if (!status.paired) {
@@ -78,12 +110,14 @@ function Running({ status }: { status: GetStatusResponse }) {
       </>
     );
   }
-  if (open === "backups" && status.backup) return <Backups status={status.backup} onBack={back} />;
+  if (open === "backups" && status.backup) {
+    return <Backups status={status.backup} backUp={backUp} onBack={back} />;
+  }
   if (open === "recovery-key" && status.backup) {
     return <RecoveryKey isSaved={status.backup.recoveryKeyConfirmed} onBack={back} />;
   }
   if (open === "security-code") return <SecurityCode code={status.securityCode} onBack={back} />;
-  return <Home status={status} lastOpen={lastOpen} onOpen={show} />;
+  return <Home status={status} backUp={backUp} lastOpen={lastOpen} onOpen={show} />;
 }
 
 const Failed = ({ error }: { error: Error }) => (

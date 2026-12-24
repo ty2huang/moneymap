@@ -20,8 +20,7 @@ const (
 	partialExtension = ".partial"
 	timeInName       = "20060102T150405Z"
 
-	keepNewest = 30
-	keepMonths = 12
+	keepFor = 30 * 24 * time.Hour
 
 	noteName = "About these MoneyMap backups.txt"
 	note     = `MoneyMap Server keeps encrypted backups of your household's records in this folder.
@@ -85,30 +84,22 @@ func newestFirst(backups []Backup) {
 	slices.SortFunc(backups, func(a, b Backup) int { return b.MadeAt.Compare(a.MadeAt) })
 }
 
-// extra picks the backups to delete. It counts them and doesn't look at their age, so that a computer with the wrong date
-// can't lose them all.
-func extra(newestFirst []Backup) []Backup {
-	var picked []Backup
-	months := map[string]bool{}
+// extra picks the backups to delete. The newest always stays, however old it is.
+func extra(newestFirst []Backup, now time.Time) []Backup {
 	for i, backup := range newestFirst {
-		month := backup.MadeAt.Format("2006-01")
-		isMonthly := !months[month] && len(months) < keepMonths
-		if isMonthly {
-			months[month] = true
-		}
-		if i >= keepNewest && !isMonthly {
-			picked = append(picked, backup)
+		if i > 0 && now.Sub(backup.MadeAt) > keepFor {
+			return newestFirst[i:]
 		}
 	}
-	return picked
+	return nil
 }
 
-func prune(ctx context.Context, folder, householdID string) error {
+func prune(ctx context.Context, folder, householdID string, now time.Time) error {
 	backups, err := list(folder, householdID)
 	if err != nil {
 		return err
 	}
-	for _, backup := range extra(backups) {
+	for _, backup := range extra(backups, now) {
 		if err := fileswap.Remove(ctx, backup.Path); err != nil {
 			return err
 		}
@@ -146,14 +137,15 @@ func useFolder(ctx context.Context, folder string) error {
 	return folderError(fileswap.Write(ctx, filepath.Join(folder, noteName), []byte(strings.ReplaceAll(note, "\n", "\r\n"))))
 }
 
-// isSameFolder also recognises another spelling, such as other capitals on Windows.
-func isSameFolder(a, b string) bool {
-	if a == b {
-		return true
+// isAt is whether a path leads to a folder, also if it's spelled differently, such as with other capitals on Windows. It's
+// false for a folder that's itself a link, because the drive behind that can be missing.
+func isAt(path, folder string) bool {
+	found, err := os.Stat(path)
+	if err != nil {
+		return false
 	}
-	infoA, errA := os.Stat(a)
-	infoB, errB := os.Stat(b)
-	return errA == nil && errB == nil && os.SameFile(infoA, infoB)
+	at, err := os.Lstat(folder)
+	return err == nil && os.SameFile(found, at)
 }
 
 // recogniseFolder stops backups from filling the computer's own drive when the drive they belong on isn't connected but

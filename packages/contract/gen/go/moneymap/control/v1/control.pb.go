@@ -653,6 +653,7 @@ func (x *BackupSchedule) GetHour() uint32 {
 	return 0
 }
 
+// The next backup is at its scheduled time. Setting a folder or a schedule doesn't make one.
 type SetBackupFolderRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// An absolute path to an existing folder, or empty for the standard folder.
@@ -830,6 +831,7 @@ func (x *SetBackupScheduleResponse) GetBackup() *BackupStatus {
 	return nil
 }
 
+// Answers once the backup is written, or with the Problem that stopped it.
 type BackUpNowRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields

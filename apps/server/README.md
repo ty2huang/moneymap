@@ -88,7 +88,7 @@ The server has no window of its own. [Its desktop app](desktop/README.md) and it
 | `moneymap-server stop`                                         | Stops it until you start it or the computer restarts      |
 | `moneymap-server start`                                        | Starts it again                                           |
 | `moneymap-server backup`                                       | Lists the commands for backups                            |
-| `moneymap-server backup folder "E:\MoneyMap backups"`          | Backs up to a folder, such as one on a USB drive          |
+| `moneymap-server backup folder "E:\MoneyMap backups"`          | Chooses the folder, such as one on a USB drive            |
 | `moneymap-server backup schedule daily 3`                      | Backs up every day at 3 AM. `friday 22` does so weekly    |
 | `moneymap-server backup now`, `list`, `key` and `restore FILE` | Backs up, lists backups, shows the recovery key, restores |
 
@@ -100,10 +100,10 @@ It can't be stopped during a backup, a restore or an update.
 
 ## Backups
 
-The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
+The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. Choosing a folder or a schedule doesn't make a backup. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
 
 - **Where:** any folder that the server can write to. Until someone chooses one it's `backups` in the data folder, which doesn't help if the drive fails, so the apps say so. They also say it about other folders on the records' drive, except ones that the server knows are synced: on Windows, those of apps that tell Windows, such as OneDrive and Dropbox, and on Linux, Dropbox's. The server leaves a note in the folder, and doesn't write there if the note is gone: the drive may not be plugged in.
-- **What's kept:** the newest 30, and the newest from each of the last 12 months.
+- **What's kept:** those from the last 30 days, and always the newest.
 - **What's in one:** a copy of the household's database, compressed and encrypted with the recovery key. It doesn't have the server's own keys, so a computer that restores one still has to be paired with the household.
 - **On Windows** the service has its own account. When someone chooses a folder it can't use, the app or command gives that account access to it, as that person. The account can't sign in to a network folder that needs a password.
 
