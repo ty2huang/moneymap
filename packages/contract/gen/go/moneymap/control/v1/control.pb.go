@@ -96,6 +96,9 @@ const (
 	Problem_KIND_MOVING_OUT Problem_Kind = 2
 	// A backup, a restore or an update is running. Try again once it's done.
 	Problem_KIND_BUSY Problem_Kind = 3
+	// Nobody has saved anything yet. An empty backup would be the newest one, ahead of those that a new computer still has
+	// to restore.
+	Problem_KIND_NOTHING_SAVED Problem_Kind = 4
 	// The folder isn't there, such as when a USB drive is unplugged.
 	Problem_KIND_FOLDER_MISSING Problem_Kind = 10
 	// The server's account isn't allowed to write to the folder.
@@ -125,6 +128,7 @@ var (
 		1:  "KIND_NOT_PAIRED",
 		2:  "KIND_MOVING_OUT",
 		3:  "KIND_BUSY",
+		4:  "KIND_NOTHING_SAVED",
 		10: "KIND_FOLDER_MISSING",
 		11: "KIND_FOLDER_NOT_ALLOWED",
 		12: "KIND_FOLDER_UNRECOGNISED",
@@ -142,6 +146,7 @@ var (
 		"KIND_NOT_PAIRED":          1,
 		"KIND_MOVING_OUT":          2,
 		"KIND_BUSY":                3,
+		"KIND_NOTHING_SAVED":       4,
 		"KIND_FOLDER_MISSING":      10,
 		"KIND_FOLDER_NOT_ALLOWED":  11,
 		"KIND_FOLDER_UNRECOGNISED": 12,
@@ -1609,14 +1614,15 @@ var File_moneymap_control_v1_control_proto protoreflect.FileDescriptor
 
 const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\n" +
-	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xa7\x03\n" +
+	"!moneymap/control/v1/control.proto\x12\x13moneymap.control.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xbf\x03\n" +
 	"\aProblem\x125\n" +
-	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xe4\x02\n" +
+	"\x04kind\x18\x01 \x01(\x0e2!.moneymap.control.v1.Problem.KindR\x04kind\"\xfc\x02\n" +
 	"\x04Kind\x12\x14\n" +
 	"\x10KIND_UNSPECIFIED\x10\x00\x12\x13\n" +
 	"\x0fKIND_NOT_PAIRED\x10\x01\x12\x13\n" +
 	"\x0fKIND_MOVING_OUT\x10\x02\x12\r\n" +
-	"\tKIND_BUSY\x10\x03\x12\x17\n" +
+	"\tKIND_BUSY\x10\x03\x12\x16\n" +
+	"\x12KIND_NOTHING_SAVED\x10\x04\x12\x17\n" +
 	"\x13KIND_FOLDER_MISSING\x10\n" +
 	"\x12\x1b\n" +
 	"\x17KIND_FOLDER_NOT_ALLOWED\x10\v\x12\x1c\n" +

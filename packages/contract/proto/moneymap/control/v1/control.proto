@@ -57,6 +57,9 @@ message Problem {
     KIND_MOVING_OUT = 2;
     // A backup, a restore or an update is running. Try again once it's done.
     KIND_BUSY = 3;
+    // Nobody has saved anything yet. An empty backup would be the newest one, ahead of those that a new computer still has
+    // to restore.
+    KIND_NOTHING_SAVED = 4;
 
     // The folder isn't there, such as when a USB drive is unplugged.
     KIND_FOLDER_MISSING = 10;

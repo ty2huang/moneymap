@@ -65,6 +65,27 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 	}
 }
 
+func TestBackupsStayIfTheNewFolderCantBeSaved(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.backUpAndList()
+	standard, folder := f.standardFolder(), t.TempDir()
+	// Something in the way of the file, which works like a full drive.
+	settingsFile := f.settingsPath()
+	if err := os.Remove(settingsFile); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(settingsFile, "in the way"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.SetFolder(t.Context(), folder); err == nil {
+		t.Error("it says that it worked")
+	}
+	if status := f.status(); status.Folder != standard || f.countIn(standard) != 1 {
+		t.Errorf("%d are left, with %+v", f.countIn(standard), status)
+	}
+}
+
 func TestChoosingTheSameFolderMovesNothing(t *testing.T) {
 	f := setUp(t)
 	f.addSample()

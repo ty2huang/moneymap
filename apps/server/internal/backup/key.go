@@ -51,6 +51,15 @@ func loadKeys(ctx context.Context, path string) (*keys, error) {
 
 func (k *keys) current() *age.HybridIdentity { return k.all[len(k.all)-1] }
 
+// identities are all of them, for opening backups.
+func (k *keys) identities() []age.Identity {
+	var all []age.Identity
+	for _, one := range k.all {
+		all = append(all, one)
+	}
+	return all
+}
+
 // add makes key the one that new backups use.
 func (k *keys) add(ctx context.Context, key *age.HybridIdentity) error {
 	var all []*age.HybridIdentity

@@ -52,6 +52,19 @@ func TestNoNewBackupWhenNothingChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wantNew(true, "after the last one was damaged")
+	older := f.list()[len(f.list())-1]
+	if data, err = os.ReadFile(older.Path); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.list()[0].Path, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.wantNew(true, "after an older one replaced the last one")
+	newer := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute)))
+	if err := os.WriteFile(newer, data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.wantNew(true, "after another computer added one")
 	if err := os.Remove(f.list()[0].Path); err != nil {
 		t.Fatal(err)
 	}
@@ -115,6 +128,7 @@ func TestAMissingDriveIsAProblemAlsoWhenNothingChanged(t *testing.T) {
 	if err := f.SetSchedule(t.Context(), Schedule{Hour: 1}); err != nil {
 		t.Fatal(err)
 	}
+	f.reopen()
 	if !f.isDue(t.Context()) {
 		t.Error("it doesn't try again")
 	}
@@ -124,21 +138,6 @@ func TestAMissingDriveIsAProblemAlsoWhenNothingChanged(t *testing.T) {
 	f.wantNew(false, "with the drive back")
 	if f.isDue(t.Context()) || f.status().Problem != nil {
 		t.Error("it still has a problem")
-	}
-}
-
-func TestAFailedBackupOfEmptyRecordsIsTriedAgain(t *testing.T) {
-	f := setUp(t)
-	drive := t.TempDir()
-	if _, err := f.SetFolder(t.Context(), drive); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.RemoveAll(drive); err != nil {
-		t.Fatal(err)
-	}
-	wantBackUpProblem(t, f, FolderMissing)
-	if !f.isDue(t.Context()) {
-		t.Error("it doesn't try again")
 	}
 }
 
@@ -157,8 +156,9 @@ func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
 		return f.clock
 	}
 	f.backUpAndList()
-	if !f.settings.Latest.At.Equal(ahead) || !f.settings.Latest.opensIn(t.Context(), f.standardFolder(), f.keys.current()) {
-		t.Errorf("got %+v, which may be gone", f.settings.Latest)
+	made := f.settings.Latest
+	if _, err := os.Stat(filepath.Join(f.standardFolder(), made.File)); err != nil || !made.At.Equal(ahead) {
+		t.Errorf("got %+v, %v", made, err)
 	}
 }
 
@@ -177,25 +177,53 @@ func TestSettingsFromBeforeUnchangedBackups(t *testing.T) {
 	f.wantNew(false, "right after")
 }
 
-func TestAnEmptyNewComputerDeletesNoBackups(t *testing.T) {
+func TestAnEmptyNewComputerMakesNoBackups(t *testing.T) {
 	old, replacement := setUp(t), setUp(t)
 	old.addSample()
 	made := old.backUpAndList()[0]
 	folder := t.TempDir()
-	replacement.clock = replacement.clock.AddDate(1, 0, 0)
-	old.addOldFiles(folder, 10)
-	if _, err := replacement.SetFolder(t.Context(), folder); err != nil {
-		t.Fatal(err)
-	}
-	replacement.wantNew(true, "of the empty records")
-	if left := replacement.list(); len(left) != 11 {
-		t.Errorf("%d are left", len(left))
+	old.addOldFiles(folder, 12)
+	replacement.setFolder(folder)
+	wantBackUpProblem(t, replacement, NothingSaved)
+	if status := replacement.status(); status.Problem != nil || replacement.countIn(folder) != 12 {
+		t.Errorf("%d are left, with %+v", replacement.countIn(folder), status)
 	}
 	if err := replacement.Restore(t.Context(), made.Path, old.RecoveryKey()); err != nil {
 		t.Fatal(err)
 	}
-	if left := replacement.list(); len(left) != 11 {
+	if left := replacement.list(); len(left) != 12 {
 		t.Errorf("%d are left after restoring, or the empty records were kept", len(left))
+	}
+}
+
+func TestAChangeWhileABackupWaitsCounts(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.isDue(t.Context())
+	f.clock = f.clock.AddDate(0, 0, 1)
+	if !f.isDue(t.Context()) {
+		t.Fatal("not due")
+	}
+	f.setFolder(t.TempDir())
+	if err := f.backUpIfDue(t.Context()); err != nil || len(f.list()) != 0 {
+		t.Errorf("got %v, %v", f.list(), err)
+	}
+}
+
+func TestTheLimitAlsoAppliesWhenNothingChanged(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	folder := t.TempDir()
+	f.addOldFiles(folder, 12)
+	f.clock = f.clock.Add(time.Hour)
+	f.backUpAndList()
+	f.setFolder(folder)
+	if left := f.countIn(folder); left != 13 {
+		t.Errorf("%d are left right after moving", left)
+	}
+	f.wantNew(false, "after moving")
+	if left := f.countIn(folder); left != keep {
+		t.Errorf("%d are left", left)
 	}
 }
 

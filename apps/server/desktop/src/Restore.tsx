@@ -132,7 +132,7 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
   const pickFile = () => pick.mutate(undefined, { onSuccess: (file) => file && onPick(file) });
   const [latest, ...older] = data?.backups ?? [];
   const isLatest = latest && !isOlder;
-  const problem = error ?? listError;
+  const problem = error ?? pick.error ?? listError;
   return (
     <Dialog
       title="Restore a backup"

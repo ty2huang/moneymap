@@ -1,8 +1,8 @@
-import type { GetStatusResponse } from "@moneymap/contract/control";
+import { type GetStatusResponse, Problem_Kind } from "@moneymap/contract/control";
 import { Dialog } from "@moneymap/web/ui/Dialog";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
-import { errorText, isNotAllowed, NotRunning } from "./api";
+import { errorText, isNotAllowed, NotRunning, problemOf } from "./api";
 import { Backups } from "./Backups";
 import { install, openInBrowser } from "./desktop";
 import { appName } from "./edition";
@@ -84,7 +84,12 @@ function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => v
   };
   if (error) {
     return (
-      <Dialog title="Backup failed" {...dialog}>
+      <Dialog
+        title={
+          problemOf(error) === Problem_Kind.NOTHING_SAVED ? "Nothing to back up" : "Backup failed"
+        }
+        {...dialog}
+      >
         <p>{errorText(error)}</p>
       </Dialog>
     );

@@ -52,7 +52,7 @@ func TestAnOldFolderThatCantBeChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer func() { _ = os.Chmod(old, 0o700) }()
-	if leftIn := f.setFolder(folder); leftIn != old || f.countIn(old) != 3 || f.countIn(folder) != 1 {
+	if leftIn := f.setFolder(folder); leftIn != old || f.countIn(old) != 3 || f.countIn(folder) != 3 {
 		t.Errorf("%d are left in %q, and %d copied", f.countIn(old), leftIn, f.countIn(folder))
 	}
 }
