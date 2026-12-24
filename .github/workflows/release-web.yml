@@ -42,12 +42,23 @@ jobs:
         uses: ./.github/actions/only-version
         with:
           before: ${{ github.event.before }}
+          file: apps/web/VERSION
       - id: staged
         uses: ./.github/actions/staged
         with:
           commit: ${{ inputs.commit || github.sha }}
       - id: online
         uses: ./.github/actions/online
+      - name: Check that this isn't an earlier release that was started again
+        if: github.event_name == 'push' && steps.online.outputs.commit != ''
+        run: |
+          if [[ $COMMIT != "$ONLINE" ]] && git merge-base --is-ancestor "$COMMIT" "$ONLINE"; then
+            echo "::error::A newer version is online. To go back to this one, start the workflow by hand."
+            exit 1
+          fi
+        env:
+          COMMIT: ${{ steps.staged.outputs.commit }}
+          ONLINE: ${{ steps.online.outputs.commit }}
       - name: List what changes
         run: |
           if [[ -z $ONLINE ]]; then

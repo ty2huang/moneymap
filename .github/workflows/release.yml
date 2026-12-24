@@ -44,21 +44,20 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - if: github.event_name == 'push'
+      - id: new
+        if: github.event_name == 'push'
         uses: ./.github/actions/only-version
         with:
           before: ${{ github.event.before }}
-      - if: github.event_name == 'push'
-        uses: ./.github/actions/staged
-        with:
-          commit: ${{ github.sha }}
-      - id: new
-        if: github.event_name == 'push'
-        run: echo "version=$(<apps/server/VERSION)" >>"$GITHUB_OUTPUT"
+          file: apps/server/VERSION
       - if: github.event_name == 'push'
         uses: ./.github/actions/newer
         with:
           version: ${{ steps.new.outputs.version }}
+      - if: github.event_name == 'push'
+        uses: ./.github/actions/staged
+        with:
+          commit: ${{ github.sha }}
 
   server:
     name: Build the server

@@ -117,10 +117,15 @@ jobs:
           persist-credentials: false
           fetch-depth: 2
       # The first parent is what the pull request merges into. Releases check their own push.
-      - if: github.event_name == 'pull_request'
+      - id: new
+        if: github.event_name == 'pull_request'
         uses: ./.github/actions/only-version
         with:
           before: HEAD^
+      - if: steps.new.outputs.file == 'apps/server/VERSION'
+        uses: ./.github/actions/newer
+        with:
+          version: ${{ steps.new.outputs.version }}
 
   tidy:
     name: Formatting and generated code
