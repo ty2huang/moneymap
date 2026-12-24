@@ -140,7 +140,18 @@ func (b *Backups) workFolder() string { return filepath.Join(b.dir, "backup-work
 // Use sets the records to back up. Call it once, before anything but New.
 func (b *Backups) Use(records Records) { b.records = records }
 
+// change also returns nil if a power cut could undo it.
 func (b *Backups) change(ctx context.Context, do func(*settings)) error {
+	err := b.changeDurably(ctx, do)
+	if errors.Is(err, fileswap.ErrNotDurable) {
+		slog.Warn("saving the backup settings", "error", err)
+		return nil
+	}
+	return err
+}
+
+// changeDurably returns fileswap.ErrNotDurable if the change is made, but a power cut could undo it.
+func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	next := b.settings
@@ -149,11 +160,12 @@ func (b *Backups) change(ctx context.Context, do func(*settings)) error {
 	if err != nil {
 		return err
 	}
-	if err := fileswap.Write(ctx, b.settingsPath(), data); err != nil {
-		return err
+	err = fileswap.Write(ctx, b.settingsPath(), data)
+	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
+		// The file has the new ones, so a restart would use them too.
+		b.settings = next
 	}
-	b.settings = next
-	return nil
+	return err
 }
 
 type Status struct {
@@ -286,13 +298,21 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 		{current.Latest, wasInPlace || slices.ContainsFunc(copied, current.Latest.isAt)},
 		{current.LatestHere, folder == ""},
 	})
-	if err := b.change(ctx, func(s *settings) {
+	err = b.changeDurably(ctx, func(s *settings) {
 		s.Folder, s.Latest, s.HadBackupsOf, s.Since, s.FailedFor = folder, found, hadBackupsOf, b.now().UTC(), ""
-	}); err != nil {
+	})
+	mayComeBack := errors.Is(err, fileswap.ErrNotDurable)
+	if err != nil && !mayComeBack {
 		return "", err
 	}
 	b.setResult(ctx, failure{})
-	if !deleteAll(ctx, copied) {
+	if mayComeBack {
+		// After a power cut the server could use the old folder again, so the originals stay.
+		slog.Warn("saving the new backup folder", "error", err)
+		if len(copied) > 0 {
+			leftIn = b.folder(current)
+		}
+	} else if !deleteAll(ctx, copied) {
 		leftIn = b.folder(current)
 	}
 	b.checkSoon()
@@ -636,7 +656,7 @@ func (b *Backups) tidy(ctx context.Context, chosen string) {
 	b.mu.Lock()
 	newest := *b.settings.latestFor(chosen)
 	b.mu.Unlock()
-	if err := prune(ctx, b.folder(settings{Folder: chosen}), newest); err != nil {
+	if err := prune(ctx, b.folder(settings{Folder: chosen}), newest, b.now()); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
 }

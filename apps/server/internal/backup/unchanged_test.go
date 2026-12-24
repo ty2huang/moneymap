@@ -180,6 +180,30 @@ func TestTheNewBackupStaysAmongOnesFromTheSameTime(t *testing.T) {
 	}
 }
 
+func TestANewerBackupThatArrivesMeanwhileStays(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.addOldFiles(f.standardFolder(), keep)
+	f.clock = f.clock.Add(time.Hour)
+	arrived := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute)))
+	asked := 0
+	f.now = func() time.Time {
+		if asked++; asked == 1 {
+			return f.clock
+		}
+		if asked == 2 {
+			if err := os.WriteFile(arrived, nil, 0o600); err != nil {
+				t.Error(err)
+			}
+		}
+		return f.clock.Add(2 * time.Minute)
+	}
+	made := f.backUpAndList()
+	if len(made) != keep || made[0].Path != arrived || !f.settings.Latest.isAt(made[1].Path) {
+		t.Errorf("got %+v", made)
+	}
+}
+
 func TestAnotherHouseholdDuringABackup(t *testing.T) {
 	f := setUp(t)
 	f.addSample()

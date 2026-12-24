@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 
 	"golang.org/x/sys/unix"
 )
@@ -54,5 +55,36 @@ func TestAnOldFolderThatCantBeChanged(t *testing.T) {
 	defer func() { _ = os.Chmod(old, 0o700) }()
 	if leftIn := f.setFolder(folder); leftIn != old || f.countIn(old) != 3 || f.countIn(folder) != 3 {
 		t.Errorf("%d are left in %q, and %d copied", f.countIn(old), leftIn, f.countIn(folder))
+	}
+}
+
+func TestANewFolderThatAPowerCutCouldUndo(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	f.backUpAndList()
+	standard, folder := f.standardFolder(), t.TempDir()
+	// Files in it can be replaced, but it can't be opened to make that last.
+	if err := os.Chmod(f.dataDir, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(f.dataDir, 0o700) }()
+	if leftIn := f.setFolder(folder); leftIn != standard || f.countIn(standard) != 1 || f.countIn(folder) != 1 {
+		t.Errorf("%d are left in %q, and %d copied", f.countIn(standard), leftIn, f.countIn(folder))
+	}
+	if used := f.status().Folder; used != folder {
+		t.Errorf("it uses %s", used)
+	}
+	f.clock = f.clock.Add(time.Hour)
+	f.edit()
+	f.wantNew(true, "after a change")
+	if err := os.Chmod(f.dataDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if used := f.status().Folder; used != folder {
+		t.Errorf("it uses %s after a restart", used)
 	}
 }

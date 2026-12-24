@@ -132,7 +132,7 @@ func openBackup(path string) (*os.File, error) {
 	return file, nil
 }
 
-func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
+func copyBackup(ctx context.Context, source io.ReadSeeker, to string) (err error) {
 	if _, err := os.Lstat(to); err == nil {
 		sum := sha256.New()
 		if _, err := io.Copy(sum, reader{ctx, source}); err != nil {
@@ -141,7 +141,10 @@ func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
 		if err := hasSum(ctx, to, sum.Sum(nil)); err != nil {
 			return err
 		}
-		return syncFile(to)
+		// It's written again, because only then is it sure to survive a power cut.
+		if _, err := source.Seek(0, io.SeekStart); err != nil {
+			return err
+		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -170,16 +173,6 @@ func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
 		return err
 	}
 	return fileswap.RenameDurably(ctx, partial, to)
-}
-
-// syncFile is for a file that the server didn't write itself.
-func syncFile(path string) error {
-	// Windows only does this for a file that's open for writing.
-	file, err := os.OpenFile(path, os.O_RDWR|dontWait, 0)
-	if err != nil {
-		return err
-	}
-	return errors.Join(file.Sync(), file.Close())
 }
 
 func hasSum(ctx context.Context, path string, want []byte) error {
