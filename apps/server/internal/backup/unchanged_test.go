@@ -153,7 +153,7 @@ func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
 	asked := 0
 	f.now = func() time.Time {
 		// It's put back while the backup is being written.
-		if asked++; asked <= 2 {
+		if asked++; asked == 1 {
 			return ahead
 		}
 		return f.clock
@@ -162,6 +162,39 @@ func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
 	made := f.settings.Latest
 	if _, err := os.Stat(filepath.Join(f.standardFolder(), made.File)); err != nil || !made.At.Equal(ahead) {
 		t.Errorf("got %+v, %v", made, err)
+	}
+}
+
+func TestTheNewBackupStaysAmongOnesFromTheSameTime(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	for range 3 * keep {
+		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock))
+		if err := os.WriteFile(name, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	made := f.backUpAndList()
+	if _, err := os.Stat(filepath.Join(f.standardFolder(), f.settings.Latest.File)); err != nil || len(made) != keep {
+		t.Errorf("%d are left, %v", len(made), err)
+	}
+}
+
+func TestAnotherHouseholdDuringABackup(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.records.onDescribe = func() {
+		f.records.household = &store.Household{ID: "another", Currency: "CAD", TimeZone: "America/Toronto"}
+	}
+	if _, err := f.BackUp(t.Context()); err == nil {
+		t.Error("it says that it worked")
+	}
+	if status := f.status(); status.Problem != nil || len(f.list()) != 0 {
+		t.Errorf("the other household got %+v", status)
+	}
+	f.records.household = &household
+	if status := f.status(); status.Problem == nil || len(f.list()) != 0 {
+		t.Errorf("got %+v", status)
 	}
 }
 

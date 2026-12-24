@@ -505,9 +505,9 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 	b.mu.Lock()
 	folder := b.settings.Folder
 	b.mu.Unlock()
-	isNew, err = b.backUpUnlessSame(ctx, folder)
+	isNew, err = b.backUpUnlessSame(ctx, household, folder)
 	switch {
-	case ctx.Err() != nil || errors.Is(err, errNotPaired):
+	case ctx.Err() != nil:
 	case err == nil:
 		b.tidy(ctx, folder)
 		b.setResult(ctx, failure{})
@@ -520,11 +520,7 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 }
 
 // backUpUnlessSame needs a tidy after it, once nobody needs an older backup anymore.
-func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bool, err error) {
-	household, paired := b.records.Household()
-	if !paired {
-		return false, errNotPaired
-	}
+func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Household, chosen string) (isNew bool, err error) {
 	records, err := b.records.Describe(ctx)
 	if err != nil {
 		return false, err
@@ -543,13 +539,13 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 	last, folder := *current.latestFor(chosen), b.folder(settings{Folder: chosen})
 	if last == nil || last.HouseholdID != household.ID || last.Records != records.Version ||
 		!b.isNewestAndWhole(ctx, folder, last) {
-		return true, b.backUpTo(ctx, chosen)
+		return true, b.backUpTo(ctx, household, chosen)
 	}
 	// Reading the file takes a while, and someone can have saved something meanwhile.
 	if records, err := b.records.Describe(ctx); err != nil {
 		return false, err
 	} else if records.Version != last.Records {
-		return true, b.backUpTo(ctx, chosen)
+		return true, b.backUpTo(ctx, household, chosen)
 	}
 	checked := *last
 	checked.CheckedAt = b.now().UTC()
@@ -598,8 +594,12 @@ func (b *Backups) BackUpHere(ctx context.Context) error {
 		return err
 	}
 	defer b.finish()
-	_, err := b.backUpUnlessSame(ctx, "")
-	if errors.Is(err, errNotPaired) || errors.Is(err, errNothingSaved) {
+	household, paired := b.records.Household()
+	if !paired {
+		return nil
+	}
+	_, err := b.backUpUnlessSame(ctx, household, "")
+	if errors.Is(err, errNothingSaved) {
 		return nil
 	}
 	if err == nil {
@@ -608,13 +608,13 @@ func (b *Backups) BackUpHere(ctx context.Context) error {
 	return err
 }
 
-func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
+func (b *Backups) backUpTo(ctx context.Context, household store.Household, chosen string) error {
 	if chosen == "" {
 		if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
 			return folderError(err)
 		}
 	}
-	made, err := b.write(ctx, b.folder(settings{Folder: chosen}))
+	made, err := b.write(ctx, household, b.folder(settings{Folder: chosen}))
 	if err != nil {
 		return err
 	}
@@ -636,17 +636,12 @@ func (b *Backups) tidy(ctx context.Context, chosen string) {
 	b.mu.Lock()
 	newest := *b.settings.latestFor(chosen)
 	b.mu.Unlock()
-	// Not with the time now: if the clock was just put back, the new backup would count as one from the future, which go first.
-	if err := prune(ctx, b.folder(settings{Folder: chosen}), newest.HouseholdID, newest.At); err != nil {
+	if err := prune(ctx, b.folder(settings{Folder: chosen}), newest); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
 }
 
-func (b *Backups) write(ctx context.Context, folder string) (*latest, error) {
-	household, paired := b.records.Household()
-	if !paired {
-		return nil, errNotPaired
-	}
+func (b *Backups) write(ctx context.Context, household store.Household, folder string) (*latest, error) {
 	work, done, err := b.workspace(ctx)
 	if err != nil {
 		return nil, err
@@ -664,6 +659,9 @@ func (b *Backups) write(ctx context.Context, folder string) (*latest, error) {
 	at := b.now().UTC().Truncate(time.Microsecond)
 	if err := b.records.Snapshot(ctx, work); err != nil {
 		return nil, folderError(fmt.Errorf("copying the records: %w", err))
+	}
+	if current, paired := b.records.Household(); !paired || current.ID != household.ID {
+		return nil, errors.New("the server got another household during the backup")
 	}
 	path := filepath.Join(folder, fileName(household.ID, at))
 	sum, err := seal(ctx, work, path, key)
@@ -758,7 +756,11 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 	}
 	hasCopy := false
 	if err := b.records.Replace(ctx, work, func() error {
-		_, err := b.backUpUnlessSame(ctx, "")
+		household, paired := b.records.Household()
+		if !paired {
+			return errNotPaired
+		}
+		_, err := b.backUpUnlessSame(ctx, household, "")
 		if errors.Is(err, errNothingSaved) {
 			return nil
 		}

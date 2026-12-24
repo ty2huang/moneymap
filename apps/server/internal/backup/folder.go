@@ -96,18 +96,20 @@ func newestFirst(backups []Backup, now time.Time) {
 	})
 }
 
-// prune deletes all but the newest ones.
-func prune(ctx context.Context, folder, householdID string, now time.Time) error {
-	backups, err := list(folder, householdID, now)
+// prune deletes all but newest and the ones that come after it.
+func prune(ctx context.Context, folder string, newest *latest) error {
+	// Not with the time now: if the clock was just put back, newest would count as one from the future, which go first.
+	backups, err := list(folder, newest.HouseholdID, newest.At)
 	if err != nil {
 		return err
 	}
-	for _, backup := range backups[min(keep, len(backups)):] {
+	others := slices.DeleteFunc(backups, func(backup Backup) bool { return newest.isAt(backup.Path) })
+	for _, backup := range others[min(keep-1, len(others)):] {
 		if err := fileswap.Remove(ctx, backup.Path); err != nil {
 			return err
 		}
 	}
-	return removePartial(ctx, folder, householdID)
+	return removePartial(ctx, folder, newest.HouseholdID)
 }
 
 // removePartial deletes what a power cut left behind. Only one backup runs at a time, so none of these is being written.

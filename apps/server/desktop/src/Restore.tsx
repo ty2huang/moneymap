@@ -149,7 +149,12 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
           <p>
             The latest backup is from <b>{latest.madeAt && moment(latest.madeAt, timeZone)}</b>.
           </p>
-          <button type="button" className="link-subtle" onClick={() => setIsOlder(true)}>
+          <button
+            type="button"
+            className="link-subtle"
+            disabled={isBusy}
+            onClick={() => setIsOlder(true)}
+          >
             Choose an older one
           </button>
         </>
