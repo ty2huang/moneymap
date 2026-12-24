@@ -9,6 +9,14 @@
 }
 
 @media (max-width: 960px) {
+  :root {
+    --topbar: 53px;
+  }
+  /* Or the top bar covers what the keyboard moves to. */
+  html,
+  .main-wrap {
+    scroll-padding-top: calc(var(--topbar) + 8px);
+  }
   .shell {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -46,7 +54,8 @@
     position: sticky;
     top: 0;
     z-index: 50;
-    padding: 10px 14px;
+    height: var(--topbar);
+    padding: 0 14px;
     background: var(--surface);
     border-bottom: 1px solid var(--border);
   }
