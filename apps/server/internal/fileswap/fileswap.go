@@ -31,6 +31,7 @@ func RenameDurably(ctx context.Context, from, to string) error {
 }
 
 // Sync makes a file that's there already, and its name, survive a power cut, as far as the drive allows.
+// It fails with fs.ErrPermission if the server can't write to the file.
 func Sync(ctx context.Context, path string) error { return syncFile(ctx, path) }
 
 // Write replaces a file with data, and only the server's own account can read it. After a power cut there is the whole

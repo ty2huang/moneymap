@@ -37,9 +37,6 @@ func syncFile(_ context.Context, path string) error {
 	// O_NONBLOCK is in case someone put a pipe there. Network drives (SMB) ignore a sync of a file that isn't open for
 	// writing: https://github.com/torvalds/linux/blob/v6.12/fs/smb/client/file.c
 	file, err := os.OpenFile(path, os.O_RDWR|unix.O_NONBLOCK, 0)
-	if errors.Is(err, os.ErrPermission) {
-		file, err = os.OpenFile(path, os.O_RDONLY|unix.O_NONBLOCK, 0)
-	}
 	if err != nil {
 		return err
 	}

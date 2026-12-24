@@ -118,19 +118,3 @@ func TestAFolderWhoseChoiceCantBeSavedAgainGetsBackups(t *testing.T) {
 		t.Errorf("%d are there, %v", f.countIn(folder), err)
 	}
 }
-
-func TestAReadOnlyCopyThatIsAlreadyThere(t *testing.T) {
-	f := setUp(t)
-	f.addSample()
-	original, folder := f.backUpAndList()[0].Path, t.TempDir()
-	data, err := os.ReadFile(original)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(folder, filepath.Base(original)), data, 0o400); err != nil {
-		t.Fatal(err)
-	}
-	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(f.standardFolder()) != 0 {
-		t.Errorf("some are left in %q", leftIn)
-	}
-}
