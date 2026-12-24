@@ -2,6 +2,7 @@ package backup
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"testing"
@@ -131,6 +132,9 @@ func TestBackupsStayIfTheNewFolderCantBeSaved(t *testing.T) {
 		}
 		if status := f.status(); status.Folder != standard || f.countIn(standard) != 1 {
 			t.Errorf("%d are left, with %+v", f.countIn(standard), status)
+		}
+		if f.isFolderDurable {
+			t.Error("it doesn't look at the file again")
 		}
 	})
 }
@@ -302,10 +306,14 @@ func TestAReadOnlyCopyThatIsAlreadyThere(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(folder, filepath.Base(original)), data, 0o400); err != nil {
+	path, written := filepath.Join(folder, filepath.Base(original)), f.clock.AddDate(0, -1, 0)
+	if err := errors.Join(os.WriteFile(path, data, 0o600), os.Chtimes(path, written, written), os.Chmod(path, 0o400)); err != nil {
 		t.Fatal(err)
 	}
 	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(f.standardFolder()) != 0 {
 		t.Errorf("some are left in %q", leftIn)
+	}
+	if info, err := os.Stat(path); err != nil || !info.ModTime().Equal(written) {
+		t.Errorf("it was written again, %v", err)
 	}
 }

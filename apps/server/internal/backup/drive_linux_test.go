@@ -3,6 +3,7 @@ package backup
 import (
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -116,5 +117,29 @@ func TestAFolderWhoseChoiceCantBeSavedAgainGetsBackups(t *testing.T) {
 	defer func() { _ = os.Chmod(f.dataDir, 0o700) }()
 	if _, err := f.BackUp(t.Context()); err == nil || f.countIn(folder) != 1 {
 		t.Errorf("%d are there, %v", f.countIn(folder), err)
+	}
+}
+
+func TestSettingsThatHaveAnotherFolderThanTheServer(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	folder := t.TempDir()
+	f.setFolder(folder)
+	saved, err := os.ReadFile(f.settingsPath())
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := strings.Replace(string(saved), folder, t.TempDir(), 1)
+	if err := os.WriteFile(f.settingsPath(), []byte(other), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	// As after an error that can mean either.
+	f.isFolderDurable = false
+	if err := f.makeFolderDurable(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if used := f.status().Folder; used != folder {
+		t.Errorf("it uses %s after a restart", used)
 	}
 }

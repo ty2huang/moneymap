@@ -120,17 +120,21 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	if b.keys, err = loadKeys(ctx, filepath.Join(dir, "recovery-keys.txt")); err != nil {
 		return nil, err
 	}
-	data, err := os.ReadFile(b.settingsPath())
-	if errors.Is(err, fs.ErrNotExist) {
-		return b, nil
-	}
-	if err != nil {
+	if err := b.readSettings(&b.settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return nil, err
 	}
-	if err := json.Unmarshal(data, &b.settings); err != nil {
-		return nil, fmt.Errorf("%s: %w", b.settingsPath(), err)
-	}
 	return b, nil
+}
+
+func (b *Backups) readSettings(into *settings) error {
+	data, err := os.ReadFile(b.settingsPath())
+	if err != nil {
+		return err
+	}
+	if err := json.Unmarshal(data, into); err != nil {
+		return fmt.Errorf("%s: %w", b.settingsPath(), err)
+	}
+	return nil
 }
 
 func (b *Backups) settingsPath() string   { return filepath.Join(b.dir, "backup-settings.json") }
@@ -156,6 +160,11 @@ func (b *Backups) change(ctx context.Context, do func(*settings)) error {
 func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 	b.mu.Lock()
 	defer b.mu.Unlock()
+	return b.changeLocked(ctx, do)
+}
+
+// changeLocked is changeDurably for a caller that holds mu.
+func (b *Backups) changeLocked(ctx context.Context, do func(*settings)) error {
 	next := b.settings
 	do(&next)
 	data, err := json.MarshalIndent(next, "", "  ")
@@ -163,9 +172,9 @@ func (b *Backups) changeDurably(ctx context.Context, do func(*settings)) error {
 		return err
 	}
 	err = fileswap.Write(ctx, b.settingsPath(), data)
+	b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
 		// The file has the new ones, so a restart would use them too.
-		b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 		b.settings = next
 	}
 	return err
@@ -177,11 +186,16 @@ func (b *Backups) makeFolderDurable(ctx context.Context) error {
 	if b.isFolderDurable {
 		return nil
 	}
-	if err := fileswap.Sync(ctx, b.settingsPath()); err != nil {
-		return err
+	// After some errors the file has another folder than the settings here.
+	var saved settings
+	if err := b.readSettings(&saved); err == nil && saved.Folder == b.settings.Folder {
+		// This also works if there's no space for a new file.
+		if err := fileswap.Sync(ctx, b.settingsPath()); err == nil {
+			b.isFolderDurable = true
+			return nil
+		}
 	}
-	b.isFolderDurable = true
-	return nil
+	return b.changeLocked(ctx, func(*settings) {})
 }
 
 type Status struct {
@@ -319,6 +333,10 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 	})
 	mayComeBack := errors.Is(err, fileswap.ErrNotDurable)
 	if err != nil && !mayComeBack {
+		// The file can have the new folder anyway, and a restart would use that.
+		if err := b.makeFolderDurable(ctx); err != nil {
+			slog.Error("keeping the old backup folder", "error", err)
+		}
 		return "", err
 	}
 	b.setResult(ctx, failure{})
