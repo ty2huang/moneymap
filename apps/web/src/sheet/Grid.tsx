@@ -1,6 +1,9 @@
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
-import { Fragment, memo, type ReactNode, useState } from "react";
+import { type CSSProperties, Fragment, memo, type ReactNode, useState } from "react";
 import { useStore } from "zustand";
+import { colorOf } from "../app/Avatar";
+import { firstName, type Other, peopleIn, useOthers } from "../app/useOthers";
+import { groupBy } from "../lib/groupBy";
 import { Icon } from "../ui/Icon";
 import { Tip } from "../ui/Tip";
 import { CellEditor } from "./CellEditor";
@@ -8,6 +11,9 @@ import { cellId, EDGE_WIDTH, GridController, ROW_HEIGHT } from "./GridController
 import { type SheetModel, startsAtEnd } from "./SheetModel";
 import { rangeOf } from "./selection";
 import type { Column, SheetRow, Sort } from "./types";
+
+// The row number and the menu.
+const EDGES = 2;
 
 interface Props<R extends SheetRow, P extends object> {
   label: string;
@@ -19,6 +25,7 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
   const { data, rows, view, popup, selected, editing, isFilling } = useStore(model.store);
   const { columns, canEdit } = data;
   const { cur } = selected;
+  const others = groupBy(useOthers(), (other) => other.recordId);
 
   const editingRow = editing ? rows.findIndex((row) => row.id === editing.id) : -1;
   const kept = [cur.r, editingRow];
@@ -40,13 +47,12 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
   });
 
   const g = rangeOf(selected);
-  const edges = canEdit ? 2 : 1;
   const flexible = columns.find((col) => col.isFlexible);
-  const minWidth = edges * EDGE_WIDTH + columns.reduce((sum, col) => sum + col.width, 0);
+  const minWidth = EDGES * EDGE_WIDTH + columns.reduce((sum, col) => sum + col.width, 0);
   const isMany = g.r1 !== g.r2 || g.c1 !== g.c2;
   const active = rows[cur.r];
   const hasHandle = canEdit && !editing && !selected.isWhole && !rows[g.r2]?.isNew;
-  const span = columns.length + edges;
+  const span = columns.length + EDGES;
   const openFilter = popup?.kind === "filter" ? popup.key : null;
 
   const editingColumn = editing ? columns[editing.c] : undefined;
@@ -65,10 +71,10 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
           row={row}
           index={r}
           columns={columns as unknown as Column<SheetRow, object>[]}
-          hasMenu={canEdit}
           from={isIn ? g.c1 : -1}
           to={isIn ? g.c2 : -1}
           isMany={isMany}
+          others={others.get(row.id)}
           activeColumn={r === cur.r ? cur.c : -1}
           handleColumn={hasHandle && r === g.r2 && (r > g.r1 || !isFilling) ? g.c2 : -1}
           editor={
@@ -112,7 +118,7 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
           {columns.map((col) => (
             <col key={col.key} style={col === flexible ? undefined : { width: col.width }} />
           ))}
-          {canEdit && <col style={{ width: EDGE_WIDTH }} />}
+          <col style={{ width: EDGE_WIDTH }} />
         </colgroup>
         <thead>
           <tr aria-rowindex={1}>
@@ -130,11 +136,9 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
                 onFilter={(anchor) => controller.onFilter(col.key, anchor)}
               />
             ))}
-            {canEdit && (
-              <th className="sheet-end">
-                <span className="sr-only">Actions</span>
-              </th>
-            )}
+            <th className="sheet-end">
+              <span className="sr-only">Actions</span>
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -204,23 +208,26 @@ interface RowProps {
   row: SheetRow;
   index: number;
   columns: Column<SheetRow, object>[];
-  hasMenu: boolean;
   from: number;
   to: number;
   isMany: boolean;
   activeColumn: number;
   handleColumn: number;
+  // The other people who are on this row.
+  others: Other[] | undefined;
   editor: ReactNode;
 }
 const Row = memo(function Row(props: RowProps) {
-  const { row, index, columns, hasMenu, from, to, isMany, activeColumn, handleColumn, editor } =
-    props;
+  const { row, index, columns, from, to, isMany, activeColumn, handleColumn } = props;
+  const { others, editor } = props;
   const n = index + 1;
+  const isOnRow = ({ column }: Other) => !columns.some(({ key }) => key === column);
   return (
     <tr className={row.isNew ? "is-new" : ""} data-index={index} aria-rowindex={n + 1}>
       <th scope="row" className={`sheet-num ${from >= 0 ? "is-active" : ""}`}>
         <span aria-hidden="true">{row.isNew ? <Icon name="plus" size={14} /> : n}</span>
         <span className="sr-only">{row.isNew ? "New row" : `Row ${n}`}</span>
+        <Others others={others?.filter(isOnRow)} />
       </th>
       {columns.map((col, c) => {
         const isIn = c >= from && c <= to;
@@ -238,27 +245,41 @@ const Row = memo(function Row(props: RowProps) {
             aria-selected={isIn}
           >
             <div className="cell">{col.render(row)}</div>
+            <Others others={others?.filter(({ column }) => column === col.key)} />
             {c === activeColumn && editor}
             {c === handleColumn && <span className="fill-handle" />}
           </td>
         );
       })}
-      {hasMenu && (
-        <td className="sheet-end">
-          {!row.isNew && (
-            <button
-              type="button"
-              className="icon-btn"
-              tabIndex={-1}
-              data-row-menu
-              aria-label={`Actions for row ${n}`}
-              aria-haspopup="menu"
-            >
-              <Icon name="more" size={16} />
-            </button>
-          )}
-        </td>
-      )}
+      <td className="sheet-end">
+        {!row.isNew && (
+          <button
+            type="button"
+            className="icon-btn"
+            tabIndex={-1}
+            data-row-menu
+            aria-label={`Actions for row ${n}`}
+            aria-haspopup="menu"
+          >
+            <Icon name="more" size={16} />
+          </button>
+        )}
+      </td>
     </tr>
   );
 });
+
+function Others({ others = [] }: { others: Other[] | undefined }) {
+  const people = peopleIn(others);
+  const [first] = people;
+  if (!first) return null;
+  return (
+    <span
+      className="sheet-other"
+      style={{ "--av": colorOf(first) } as CSSProperties}
+      aria-hidden="true"
+    >
+      <span className="sheet-other-name">{people.map(firstName).join(", ")}</span>
+    </span>
+  );
+}

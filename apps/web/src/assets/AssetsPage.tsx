@@ -6,6 +6,7 @@ import { useBalances } from "../app/useReport";
 import { METHODS, valueEdit, valuesOf, worthOf } from "../data/assets";
 import { changesTo } from "../data/changes";
 import type { Asset, Edit } from "../data/model";
+import { ChangeHistory } from "../history/ChangeHistory";
 import { fmtDate } from "../lib/dates";
 import { type Currency, money } from "../lib/money";
 import { ConfirmDelete } from "../ui/ConfirmDelete";
@@ -29,7 +30,7 @@ type Open =
   | { what: "menu"; id: string; anchor: Element }
   // As it was when the form opened, because someone else can change it meanwhile.
   | { what: "edit"; id: string; opened: Asset }
-  | { what: "value" | "history" | "loan" | "sold" | "delete"; id: string };
+  | { what: "value" | "values" | "changes" | "loan" | "sold" | "delete"; id: string };
 
 function sumOf(amounts: readonly (number | null | undefined)[]): number | null | undefined {
   let sum = 0;
@@ -87,12 +88,17 @@ export function AssetsPage() {
     void save([{ op: "update", kind: "asset", id: a.id, patch }], message);
 
   function menuOf(a: Asset): MenuEntry[] {
-    const history: MenuEntry = {
+    const values: MenuEntry = {
       label: "Valuation history",
       icon: "clock",
-      onAction: () => setOpen({ what: "history", id: a.id }),
+      onAction: () => setOpen({ what: "values", id: a.id }),
     };
-    if (!canEdit) return [history];
+    const changes: MenuEntry = {
+      label: "Change history",
+      icon: "history",
+      onAction: () => setOpen({ what: "changes", id: a.id }),
+    };
+    if (!canEdit) return [values, changes];
     const edit: MenuEntry = {
       label: "Edit details",
       icon: "pencil",
@@ -115,7 +121,8 @@ export function AssetsPage() {
           onAction: () => update(a, { soldOn: null, soldPrice: null }, `Restored ${a.name}`),
         },
         edit,
-        history,
+        values,
+        changes,
         ...remove,
       ];
     }
@@ -127,6 +134,7 @@ export function AssetsPage() {
       },
       edit,
       { label: "Mark as sold", icon: "sold", onAction: () => setOpen({ what: "sold", id: a.id }) },
+      changes,
       ...remove,
     ];
   }
@@ -292,10 +300,13 @@ export function AssetsPage() {
           {...fromMenu}
         />
       )}
-      {open?.what === "history" && chosen && (
+      {open?.what === "values" && chosen && (
         <Dialog title="Valuation history" description={chosen.name} {...fromMenu}>
           <History asset={chosen} home={home} />
         </Dialog>
+      )}
+      {open?.what === "changes" && chosen && (
+        <ChangeHistory id={chosen.id} name={chosen.name} {...fromMenu} />
       )}
       {open?.what === "delete" && chosen && (
         <ConfirmDelete

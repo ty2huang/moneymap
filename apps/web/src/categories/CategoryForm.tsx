@@ -2,30 +2,10 @@ import { useState } from "react";
 import type { Category, Flow } from "../data/model";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import type { CategoryBook } from "./book";
+import { CATEGORY_ICONS } from "./icons";
 import { MAX_NAME, nameProblem } from "./names";
-
-const ICONS: [IconName, string][] = [
-  ["tag", "Tag"],
-  ["paw", "Paw print"],
-  ["home", "House"],
-  ["wrench", "Wrench"],
-  ["car", "Car"],
-  ["plane", "Paper plane"],
-  ["utensils", "Fork and knife"],
-  ["bag", "Shopping bag"],
-  ["heart", "Heart"],
-  ["smile", "Smile"],
-  ["book", "Book"],
-  ["music", "Music note"],
-  ["ticket", "Ticket"],
-  ["gift", "Gift"],
-  ["leaf", "Leaf"],
-  ["gem", "Gem"],
-  ["briefcase", "Briefcase"],
-  ["package", "Box"],
-];
 
 export interface CategoryValues {
   name: string;
@@ -103,7 +83,7 @@ export function CategoryForm({ item, book, onSave, ...dialog }: Props) {
           <fieldset className="field icon-picker">
             <legend>Icon</legend>
             <div className="icon-grid">
-              {ICONS.map(([value, label]) => (
+              {CATEGORY_ICONS.map(([value, label]) => (
                 <label key={value} title={label}>
                   <input
                     type="radio"

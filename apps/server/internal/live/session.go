@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/coder/websocket"
+	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
@@ -35,6 +36,7 @@ const (
 )
 
 type session struct {
+	id      string // new for each connection, and shown to other members
 	hub     *Hub
 	socket  *websocket.Conn
 	channel channel.Conn // over socket, and nil until it's open
@@ -61,7 +63,14 @@ type outgoing struct {
 }
 
 func newSession(h *Hub, socket *websocket.Conn) *session {
-	return &session{hub: h, socket: socket, wake: make(chan struct{}, 1), stop: func() {}, stopSearch: func() {}}
+	return &session{
+		id:         uuid.NewString(),
+		hub:        h,
+		socket:     socket,
+		wake:       make(chan struct{}, 1),
+		stop:       func() {},
+		stopSearch: func() {},
+	}
 }
 
 func (s *session) run(ctx context.Context) {
@@ -208,7 +217,8 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 	case *homev1.ClientMessage_Commit:
 		err = s.hub.commit(ctx, s, access, id, request.Commit)
 	case *homev1.ClientMessage_GetBalances, *homev1.ClientMessage_GetIncomeExpenses, *homev1.ClientMessage_GetNetWorth,
-		*homev1.ClientMessage_GetHoldings, *homev1.ClientMessage_GetContributionRoom, *homev1.ClientMessage_ListActivity:
+		*homev1.ClientMessage_GetHoldings, *homev1.ClientMessage_GetContributionRoom, *homev1.ClientMessage_ListActivity,
+		*homev1.ClientMessage_GetRecordHistory:
 		var answer *homev1.ServerMessage
 		if answer, err = s.hub.report(ctx, m, msg); err == nil {
 			s.send(id, answer)
@@ -235,6 +245,7 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 			s.send(id, welcome)
 		}
 	case *homev1.ClientMessage_Presence:
+		s.hub.moved(s, request.Presence)
 	default:
 		s.sendError(id, homev1.Error_CODE_INVALID, "message")
 	}

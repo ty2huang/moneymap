@@ -29,7 +29,7 @@ interface WithTipProps {
   children: ReactNode;
 }
 
-function WithTip({ className, label, tip, children }: WithTipProps) {
+export function WithTip({ className, label, tip, children }: WithTipProps) {
   const [isOpen, setIsOpen] = useState(false);
   return (
     <TooltipTrigger delay={150} closeDelay={0} isOpen={isOpen} onOpenChange={setIsOpen}>

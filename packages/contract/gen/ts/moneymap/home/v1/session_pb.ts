@@ -85,7 +85,8 @@ export type ClientMessage = Message<"moneymap.home.v1.ClientMessage"> & {
     case: "commit";
   } | {
     /**
-     * Which cells this person has selected. Not answered or stored.
+     * Where this person is now. Send it once loaded, and again whenever it changes, at most a few times a second. Not
+     * answered or stored, and forgotten when the connection closes.
      *
      * @generated from field: moneymap.home.v1.Presence presence = 14;
      */
@@ -899,18 +900,24 @@ export const Error_CodeSchema: GenEnum<Error_Code> = /*@__PURE__*/
  */
 export type Presence = Message<"moneymap.home.v1.Presence"> & {
   /**
+   * Unspecified when they aren't looking at any, such as when the app is in the background.
+   *
    * @generated from field: moneymap.home.v1.Page page = 1;
    */
   page: Page;
 
   /**
-   * Empty when nothing is selected.
+   * The record they have selected or open. Empty for none. It and field are both ignored if either is longer than 64
+   * bytes.
    *
    * @generated from field: string record_id = 2;
    */
   recordId: string;
 
   /**
+   * The selected column of a sheet, by the app's name for it, such as "amount" or "subcategory". Empty when the whole
+   * record is selected.
+   *
    * @generated from field: string field = 3;
    */
   field: string;
@@ -924,11 +931,13 @@ export const PresenceSchema: GenMessage<Presence> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_session, 15);
 
 /**
+ * Sent for each other app when loading, and then whenever one of them moves. An app doesn't get its own.
+ *
  * @generated from message moneymap.home.v1.PresenceUpdate
  */
 export type PresenceUpdate = Message<"moneymap.home.v1.PresenceUpdate"> & {
   /**
-   * One for each open app, so the same person can be in two places.
+   * One for each connection, so the same person can be in two places. A new one after reconnecting.
    *
    * @generated from field: string session_id = 1;
    */

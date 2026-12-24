@@ -281,6 +281,10 @@ button.chip-custom[aria-expanded="true"] {
   font-weight: 400;
   border-color: var(--border);
 }
+.cat-row.is-hidden button.chip:not(.chip-add):hover {
+  border-color: #b9c0cb;
+  color: var(--text);
+}
 .chip-add {
   border-color: transparent;
   background: none;

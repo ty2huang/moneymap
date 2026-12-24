@@ -86,9 +86,20 @@
   .page-header:not(.stack-actions) .page-actions > * {
     grid-area: 1 / 2;
   }
+  .page-header:not(.stack-actions) .others-here {
+    grid-area: 2 / 2;
+    justify-self: end;
+    margin: 0;
+  }
   .page-header:not(.stack-actions) .page-heading p {
     grid-column: 1 / -1;
     margin: 0;
+  }
+  .page-header:not(.stack-actions):has(.others-here) .page-heading p {
+    grid-column: 1;
+  }
+  .stack-actions .page-heading {
+    flex: 1;
   }
   .stack-actions .page-actions {
     width: 100%;

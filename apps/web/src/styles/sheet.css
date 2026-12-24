@@ -1166,8 +1166,12 @@ body:has(.sheet-status) #toast-root {
 }
 .form-extra {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 8px;
+  gap: 4px;
+}
+.form-extra .btn-ghost {
+  padding: 0 6px;
 }
 .form-pair {
   display: grid;

@@ -43,7 +43,8 @@ message ClientMessage {
     RenewToken renew_token = 11;
     LoadRequest load = 12;
     CommitRequest commit = 13;
-    // Which cells this person has selected. Not answered or stored.
+    // Where this person is now. Send it once loaded, and again whenever it changes, at most a few times a second. Not
+    // answered or stored, and forgotten when the connection closes.
     Presence presence = 14;
 
     GetBalancesRequest get_balances = 20;
@@ -267,14 +268,19 @@ message Error {
 }
 
 message Presence {
+  // Unspecified when they aren't looking at any, such as when the app is in the background.
   Page page = 1;
-  // Empty when nothing is selected.
+  // The record they have selected or open. Empty for none. It and field are both ignored if either is longer than 64
+  // bytes.
   string record_id = 2;
+  // The selected column of a sheet, by the app's name for it, such as "amount" or "subcategory". Empty when the whole
+  // record is selected.
   string field = 3;
 }
 
+// Sent for each other app when loading, and then whenever one of them moves. An app doesn't get its own.
 message PresenceUpdate {
-  // One for each open app, so the same person can be in two places.
+  // One for each connection, so the same person can be in two places. A new one after reconnecting.
   string session_id = 1;
   string user_id = 2;
   // Missing once they've gone.

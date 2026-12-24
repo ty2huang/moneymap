@@ -1689,6 +1689,8 @@ func (x *ActivityItem) GetDetail() string {
 	return ""
 }
 
+// Works for deleted records too. There are no entries for members' settings, which are private, or for an id that was
+// never used.
 type GetRecordHistoryRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	RecordId      string                 `protobuf:"bytes,1,opt,name=record_id,json=recordId,proto3" json:"record_id,omitempty"`
@@ -1735,8 +1737,11 @@ func (x *GetRecordHistoryRequest) GetRecordId() string {
 
 type GetRecordHistoryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Newest first.
-	Entries       []*HistoryEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	// Newest first, and at most 200. Those of an asset include its values, and those of a transaction its reimbursements,
+	// so look at each one's record to see what it's about.
+	Entries []*HistoryEntry `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	// There are older ones that were left out.
+	HasOlder      bool `protobuf:"varint,2,opt,name=has_older,json=hasOlder,proto3" json:"has_older,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1778,14 +1783,25 @@ func (x *GetRecordHistoryResponse) GetEntries() []*HistoryEntry {
 	return nil
 }
 
+func (x *GetRecordHistoryResponse) GetHasOlder() bool {
+	if x != nil {
+		return x.HasOlder
+	}
+	return false
+}
+
 type HistoryEntry struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seq           uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
-	UserId        string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
-	At            *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
-	ChangedFields []string               `protobuf:"bytes,4,rep,name=changed_fields,json=changedFields,proto3" json:"changed_fields,omitempty"`
-	// Missing when it was created or deleted.
-	Before        *Record `protobuf:"bytes,5,opt,name=before,proto3" json:"before,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Entries with the same one were saved together.
+	Seq uint64 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	// Who saved it, even if it followed from something else they did, such as deleting the transaction's category.
+	UserId string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	At     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=at,proto3" json:"at,omitempty"`
+	// Such as "amount_cents". Empty when it was created or deleted.
+	ChangedFields []string `protobuf:"bytes,4,rep,name=changed_fields,json=changedFields,proto3" json:"changed_fields,omitempty"`
+	// The whole record, except for its version. Missing when it was created.
+	Before *Record `protobuf:"bytes,5,opt,name=before,proto3" json:"before,omitempty"`
+	// Missing when it was deleted.
 	After         *Record `protobuf:"bytes,6,opt,name=after,proto3" json:"after,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -2190,9 +2206,10 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x04name\x18\x06 \x01(\tR\x04name\x12\x16\n" +
 	"\x06detail\x18\a \x01(\tR\x06detail\"6\n" +
 	"\x17GetRecordHistoryRequest\x12\x1b\n" +
-	"\trecord_id\x18\x01 \x01(\tR\brecordId\"T\n" +
+	"\trecord_id\x18\x01 \x01(\tR\brecordId\"q\n" +
 	"\x18GetRecordHistoryResponse\x128\n" +
-	"\aentries\x18\x01 \x03(\v2\x1e.moneymap.home.v1.HistoryEntryR\aentries\"\xee\x01\n" +
+	"\aentries\x18\x01 \x03(\v2\x1e.moneymap.home.v1.HistoryEntryR\aentries\x12\x1b\n" +
+	"\thas_older\x18\x02 \x01(\bR\bhasOlder\"\xee\x01\n" +
 	"\fHistoryEntry\x12\x10\n" +
 	"\x03seq\x18\x01 \x01(\x04R\x03seq\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12*\n" +

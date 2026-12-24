@@ -11,6 +11,7 @@ import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
 import type { HouseholdClient } from "../data/client";
 import type { Role } from "../data/model";
+import { Whereabouts } from "../data/presence";
 import { BackupAlert } from "./BackupAlert";
 import { HomeServerPage } from "./HomeServerPage";
 
@@ -34,6 +35,7 @@ function renderPage(role: Role, status: MessageInitShape<typeof ServerStatusSche
     id: role,
     store: createStore(() => ({ status: "live", role })),
     ask,
+    presence: new Whereabouts(),
   } as unknown as HouseholdClient;
   const me = { userId: "u_1", name: "Jordan Lee", role };
   render(

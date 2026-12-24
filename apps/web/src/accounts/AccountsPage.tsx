@@ -6,6 +6,7 @@ import { useBalances } from "../app/useReport";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
 import { changesTo } from "../data/changes";
 import type { Account, Edit, Patch } from "../data/model";
+import { ChangeHistory } from "../history/ChangeHistory";
 import { todayISO } from "../lib/dates";
 import { type AmountInHome, totalText } from "../lib/money";
 import { inWords } from "../lib/words";
@@ -25,7 +26,7 @@ type Open =
   | { what: "menu"; id: string; anchor: Element }
   // As it was when the form opened, because someone else can change it meanwhile.
   | { what: "edit"; id: string; opened: Account }
-  | { what: "disable" | "delete"; id: string };
+  | { what: "disable" | "delete" | "history"; id: string };
 
 const ALL = "all";
 const JOINT = "joint";
@@ -118,7 +119,12 @@ export function AccountsPage() {
         onAction: () => void navigate({ to: "/investments", state: { filters: ofAccount } }),
       });
     }
-    if (!canEdit) return views;
+    const history: MenuEntry = {
+      label: "Change history",
+      icon: "history",
+      onAction: () => setOpen({ what: "history", id: a.id }),
+    };
+    if (!canEdit) return [...views, history];
     const edit: MenuEntry = {
       label: "Edit details",
       icon: "pencil",
@@ -128,6 +134,7 @@ export function AccountsPage() {
       return [
         ...views,
         edit,
+        history,
         { divider: "end" },
         {
           label: "Disable account",
@@ -144,6 +151,7 @@ export function AccountsPage() {
       },
       ...views,
       edit,
+      history,
       { divider: "end" },
       {
         label: "Delete permanently",
@@ -322,6 +330,9 @@ export function AccountsPage() {
             Existing ones are kept, and you can enable the account again at any time.
           </p>
         </Dialog>
+      )}
+      {open?.what === "history" && chosen && (
+        <ChangeHistory id={chosen.id} name={chosen.name} {...fromMenu} />
       )}
       {open?.what === "delete" && chosen && (
         <DeleteDialog

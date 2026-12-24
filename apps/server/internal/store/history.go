@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
 	"reflect"
 	"slices"
 	"time"
@@ -129,8 +130,7 @@ func changeSetOfCommit(ctx context.Context, q *db.Queries, commitID string) (*ho
 	return sets[0], nil
 }
 
-// rebuild must return exactly what was sent live. The history only has the fields that changed, so it starts from the
-// records as they are now and takes changes back. So changes must be newest first, and include every later change to the
+// rebuild must return exactly what was sent live. changes must be newest first, and include every later change to the
 // same records, even those from sets that aren't wanted.
 func rebuild(ctx context.Context, q *db.Queries, rows []db.ListChangeSetsSinceRow, changes []db.Change) ([]*homev1.ChangeSet, error) {
 	sets := make([]*homev1.ChangeSet, len(rows))
@@ -146,52 +146,69 @@ func rebuild(ctx context.Context, q *db.Queries, rows []db.ListChangeSetsSinceRo
 		bySeq[row.Seq] = sets[i]
 	}
 
-	type key struct{ recordType, id string }
-	states := map[key]fields{}
+	past := newPast(q)
 	for _, change := range changes {
-		k := key{change.RecordType, change.RecordID}
-		var before fields
-		var err error
-		if change.Before != nil {
-			if before, err = parseFields([]byte(*change.Before)); err != nil {
-				return nil, err
-			}
-		}
-
-		state := states[k]
-		switch change.Operation {
-		case "delete":
-			state = before
-		default:
-			if state == nil {
-				if state, err = currentFields(ctx, q, change.RecordType, change.RecordID); err != nil {
-					return nil, err
-				}
-			}
-			state["version"] = change.Seq
+		before, after, err := past.takeBack(ctx, change)
+		if err != nil {
+			return nil, err
 		}
 		if set := bySeq[change.Seq]; set != nil {
+			state := after
+			if state == nil {
+				state = before
+			}
 			record, err := state.record(change.RecordType)
 			if err != nil {
 				return nil, err
 			}
 			set.Changes = append(set.Changes, &homev1.RecordChange{Operation: operations[change.Operation], Record: record})
 		}
-
-		switch change.Operation {
-		case "create":
-			state = nil
-		case "update":
-			for name, value := range before {
-				state[name] = value
-			}
-		}
-		states[k] = state
 	}
 	for _, set := range sets {
 		slices.Reverse(set.Changes)
 	}
 	return sets, nil
+}
+
+type recordKey struct{ recordType, id string }
+
+// past works out how records were. The history only has the fields that changed, so this starts from the records as they
+// are now and takes changes back, one at a time.
+type past struct {
+	q      *db.Queries
+	states map[recordKey]fields
+}
+
+func newPast(q *db.Queries) *past { return &past{q: q, states: map[recordKey]fields{}} }
+
+// takeBack returns a record as it was before and after a change, or nil for when there was none. Changes to the same
+// record must come newest first, without leaving any out. The version in before is only right for a delete.
+func (p *past) takeBack(ctx context.Context, change db.Change) (before, after fields, err error) {
+	key := recordKey{change.RecordType, change.RecordID}
+	var was fields
+	if change.Before != nil {
+		if was, err = parseFields([]byte(*change.Before)); err != nil {
+			return nil, nil, err
+		}
+	}
+	if change.Operation == "delete" {
+		p.states[key] = was
+		return was, nil, nil
+	}
+	if after = p.states[key]; after == nil {
+		if after, err = currentFields(ctx, p.q, change.RecordType, change.RecordID); err != nil {
+			return nil, nil, err
+		}
+	}
+	after["version"] = change.Seq
+	if change.Operation == "create" {
+		delete(p.states, key)
+		return nil, after, nil
+	}
+	before = maps.Clone(after)
+	maps.Copy(before, was)
+	p.states[key] = before
+	return before, after, nil
 }
 
 func currentFields(ctx context.Context, q *db.Queries, recordType, id string) (fields, error) {

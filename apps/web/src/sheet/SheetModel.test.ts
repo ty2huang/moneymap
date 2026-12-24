@@ -50,6 +50,7 @@ function makeSource(first: Row[]) {
     data = dataFrom();
     listener();
   };
+  const look = vi.fn();
   const source: SheetSource<Row, Patch> = {
     noun: "thing",
     sheet: "transactions",
@@ -61,6 +62,7 @@ function makeSource(first: Row[]) {
         listener = () => {};
       };
     },
+    look,
     accountOf: () => "cash",
     searchIn: (x) => [x.name],
     copyOf: ({ date, name }) => ({ date, name }),
@@ -85,7 +87,7 @@ function makeSource(first: Row[]) {
     undo: async () => {},
     redo: async () => {},
   };
-  return { source, change, rows: () => rows };
+  return { source, look, change, rows: () => rows };
 }
 
 function openSheet(first: Row[]) {
@@ -119,6 +121,19 @@ describe("a sheet", () => {
     change([...ROWS, row("early", "2025-12-31")]);
     expect(idsIn(model)).toEqual(["early", "a", "b", "c", "new"]);
     expect(model.state.selected.cur).toEqual({ r: 2, c: 1, id: "b" });
+  });
+
+  test("tells the others what’s selected", () => {
+    const { model, look } = openSheet(ROWS);
+    expect(look).toHaveBeenLastCalledWith({ recordId: "a", column: "date" });
+    const cur = { r: 1, c: 1, id: "b" };
+    model.set({ selected: { cur, end: cur, isWhole: false } });
+    expect(look).toHaveBeenLastCalledWith({ recordId: "b", column: "name" });
+    model.set({ selected: { cur, end: cur, isWhole: true } });
+    expect(look).toHaveBeenLastCalledWith({ recordId: "b", column: "" });
+    const blank = { r: 3, c: 1, id: "new" };
+    model.set({ selected: { cur: blank, end: blank, isWhole: false } });
+    expect(look).toHaveBeenLastCalledWith(null);
   });
 
   test("puts an added row above the blank one, whatever its date, in one redraw", () => {

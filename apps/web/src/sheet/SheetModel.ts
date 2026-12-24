@@ -1,5 +1,6 @@
 import { flushSync } from "react-dom";
 import { createStore } from "zustand/vanilla";
+import type { RecordSpot } from "../data/presence";
 import { whileUsed } from "../lib/whileUsed";
 import { PHONE } from "../ui/media";
 import { toast } from "../ui/toast";
@@ -41,7 +42,7 @@ export type Popup<R> =
   | { kind: "filter"; key: string; anchor: Element }
   | { kind: "columns"; anchor: Element }
   | { kind: "actions"; rows: R[]; anchor: Element; at: { x: number; y: number } | undefined }
-  | { kind: "form"; row: R };
+  | { kind: "form" | "history"; row: R };
 
 export interface SheetScreen {
   redraw: (apply: () => void) => void;
@@ -124,10 +125,23 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const onPhoneChange = () => this.set({ isPhone: this.#phone.matches, editing: null });
     this.#phone.addEventListener("change", onPhoneChange);
     const unsubscribe = this.source.subscribe(() => this.#follow());
+    const look = () => this.source.look(this.#spot());
+    const stopLooking = this.#store.subscribe(look);
+    look();
     return () => {
+      stopLooking();
       this.#phone.removeEventListener("change", onPhoneChange);
       unsubscribe();
     };
+  }
+
+  #spot(): RecordSpot | null {
+    const { popup, isPhone, rows, selected, data } = this.state;
+    const isInForm = popup?.kind === "form";
+    const row = isInForm ? popup.row : isPhone ? undefined : rows[selected.cur.r];
+    if (!row || row.isNew) return null;
+    const column = isInForm || selected.isWhole ? undefined : data.columns[selected.cur.c];
+    return { recordId: row.id, column: column?.key ?? "" };
   }
 
   #follow() {

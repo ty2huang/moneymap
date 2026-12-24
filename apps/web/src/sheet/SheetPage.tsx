@@ -2,6 +2,8 @@ import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
+import { ChangeHistory } from "../history/ChangeHistory";
+import { fmtDate } from "../lib/dates";
 import { type Currency, sumText } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -296,7 +298,7 @@ function SelectionText<R extends SheetRow, P extends object>({
 }
 
 function OpenPopup<R extends SheetRow, P extends object>(props: Props<R, P>) {
-  const { model, rowMenu, renderForm } = props;
+  const { model, rowMenu, itemOf, renderForm } = props;
   const { popup, view, data } = useStore(model.store);
   if (!popup) return null;
   const close = () => model.close(popup);
@@ -346,8 +348,19 @@ function OpenPopup<R extends SheetRow, P extends object>(props: Props<R, P>) {
         anchor={popup.anchor}
         at={popup.at}
         onClose={close}
-        returnFocus={() => document.querySelector<HTMLElement>(".sheet")}
+        returnFocus={theSheet}
         entries={actionsFor(model, popup, rowMenu)}
+      />
+    );
+  }
+  if (popup.kind === "history") {
+    const { row } = popup;
+    return (
+      <ChangeHistory
+        id={row.id}
+        name={`${itemOf(row).title} · ${fmtDate(row.date)}`}
+        onClose={close}
+        returnFocus={theSheet}
       />
     );
   }
@@ -365,6 +378,8 @@ function OpenPopup<R extends SheetRow, P extends object>(props: Props<R, P>) {
   });
 }
 
+const theSheet = () => document.querySelector<HTMLElement>(".sheet");
+
 function actionsFor<R extends SheetRow, P extends object>(
   model: SheetModel<R, P>,
   { rows }: Extract<Popup<R>, { kind: "actions" }>,
@@ -372,10 +387,22 @@ function actionsFor<R extends SheetRow, P extends object>(
 ): MenuEntry[] {
   const [only] = rows;
   const isMany = rows.length > 1;
+  const history: MenuEntry[] =
+    only && !isMany
+      ? [
+          {
+            label: "Change history",
+            icon: "history",
+            onAction: () => model.open({ kind: "history", row: only }),
+          },
+        ]
+      : [];
+  if (!model.state.data.canEdit) return history;
   const what = isMany ? ` ${rows.length} ${model.source.noun}s` : "";
   return [
     ...(only && !isMany ? rowMenu(only) : []),
     { label: `Duplicate${what}`, icon: "copy", onAction: () => model.duplicate(rows) },
+    ...history,
     { divider: "delete" },
     {
       label: `Delete${what}`,

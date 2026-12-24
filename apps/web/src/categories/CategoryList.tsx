@@ -54,11 +54,12 @@ export function CategoryList({ categories, ...shared }: { categories: Category[]
           id === draggedId && "is-lifted",
         ];
         return (
+          // biome-ignore lint/a11y/noStaticElementInteractions: the button in it opens the same menu.
           <div
             key={id}
             className={classes.filter(Boolean).join(" ")}
             data-item={id}
-            {...(canEdit && { onContextMenu: (e) => openAtPointer(e, id, actions) })}
+            onContextMenu={(e) => openAtPointer(e, id, actions)}
           >
             {canEdit && <Grip />}
             <Contents {...shared} category={category} isOpen={!collapsed.includes(id)} />
@@ -77,7 +78,6 @@ const shownSubs = ({ book, category, isShowingHidden }: ContentsProps) =>
 function PillContents(props: ContentsProps) {
   const { category, canEdit, actions } = props;
   const subs = shownSubs(props);
-  // Those of a hidden category can't be changed until it's shown again.
   const areEditable = canEdit && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
@@ -109,13 +109,6 @@ function PillContents(props: ContentsProps) {
                 {sub.hidden && <span className="sr-only">, hidden</span>}
               </>
             );
-            if (!areEditable) {
-              return (
-                <li key={id} className={chip}>
-                  {label}
-                </li>
-              );
-            }
             return (
               <li
                 key={id}
@@ -140,7 +133,7 @@ function PillContents(props: ContentsProps) {
       ) : (
         <span className="chips muted">No subcategories</span>
       )}
-      {canEdit && <MenuButton item={category} actions={actions} className="cat-menu" />}
+      <MenuButton item={category} actions={actions} className="cat-menu" />
     </>
   );
 }
@@ -176,7 +169,7 @@ function ListContents(props: ContentsProps) {
             </span>
           </button>
         </h3>
-        {canEdit && <MenuButton item={category} actions={actions} className="cat-menu" />}
+        <MenuButton item={category} actions={actions} className="cat-menu" />
       </div>
       {isOpen && (
         <ul
@@ -193,14 +186,12 @@ function ListContents(props: ContentsProps) {
                 key={id}
                 className={`sub-row ${classes}`}
                 data-item={id}
-                {...(areEditable && {
-                  onContextMenu: (e: MouseEvent) => openAtPointer(e, id, actions),
-                })}
+                onContextMenu={(e) => openAtPointer(e, id, actions)}
               >
                 {areEditable && <Grip />}
                 <span className="sub-name">{sub.name}</span>
                 <Badges item={sub} />
-                {areEditable && <MenuButton item={sub} actions={actions} />}
+                <MenuButton item={sub} actions={actions} />
               </li>
             );
           })}

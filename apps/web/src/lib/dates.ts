@@ -101,6 +101,13 @@ export function ago(then: Date, now = new Date()): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
+export const fmtMoment = (then: Date) =>
+  new Intl.DateTimeFormat("en-US", {
+    timeZone: zone,
+    dateStyle: "medium",
+    timeStyle: "short",
+  }).format(then);
+
 export const WEEKDAYS = [
   "Sunday",
   "Monday",

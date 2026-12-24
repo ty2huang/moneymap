@@ -11,9 +11,11 @@ import type {
   Edit,
   Flow,
   Kind,
+  Page,
   Patch,
   Plan,
   SavedChange,
+  SavedRecord,
   ValuationMethod,
 } from "./model";
 
@@ -67,13 +69,29 @@ const METHODS: Record<ValuationMethod, pb.ValuationMethod> = {
 
 const PLANS: Record<Plan, pb.Plan> = { tfsa: pb.Plan.TFSA, rrsp: pb.Plan.RRSP, fhsa: pb.Plan.FHSA };
 
-const PAGES: Record<DatedPage, pb.Page> = {
+const DATED_PAGES: Record<DatedPage, pb.Page> = {
   transactions: pb.Page.TRANSACTIONS,
   transfers: pb.Page.TRANSFERS,
   investments: pb.Page.INVESTMENTS,
   incomeExpenses: pb.Page.INCOME_EXPENSES,
   netWorth: pb.Page.NET_WORTH,
 };
+const PAGES: Record<Page, pb.Page> = {
+  ...DATED_PAGES,
+  overview: pb.Page.OVERVIEW,
+  accounts: pb.Page.ACCOUNTS,
+  holdings: pb.Page.HOLDINGS,
+  assets: pb.Page.ASSETS,
+  contributionLimits: pb.Page.CONTRIBUTION_LIMITS,
+  categories: pb.Page.CATEGORIES,
+  household: pb.Page.HOUSEHOLD,
+  preferences: pb.Page.PREFERENCES,
+  homeServer: pb.Page.HOME_SERVER,
+};
+
+// Undefined for one that only a newer app has.
+export const readPage = (page: pb.Page): Page | undefined => keyOf(PAGES, page);
+export const writePage = (page: Page): pb.Page => PAGES[page];
 
 export const readPlan = (plan: pb.Plan): Plan => keyOf(PLANS, plan) ?? "tfsa";
 export const readAssetType = (type: pb.AssetType): AssetType => keyOf(ASSET_TYPES, type) ?? "other";
@@ -84,7 +102,7 @@ const OPERATIONS = {
   delete: pb.Operation.DELETE,
 } as const;
 
-export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
+export function readRecord(message: pb.Record): SavedRecord | null {
   const { id, kind } = message;
   switch (kind.case) {
     case "transaction": {
@@ -258,7 +276,7 @@ export function readRecord(message: pb.Record): Omit<SavedChange, "op"> | null {
           currency: readCurrency(h.currency),
           timeZone: h.timeZone,
           startFrom: h.startFrom ?? null,
-          startSkips: h.startSkips.flatMap((page) => keyOf(PAGES, page) ?? []),
+          startSkips: h.startSkips.flatMap((page) => keyOf(DATED_PAGES, page) ?? []),
         },
       };
     }
