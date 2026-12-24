@@ -287,3 +287,24 @@ test("ignores what still arrives from a connection that was replaced", async () 
   await computer.pairingCode();
   expect(await address()).toBe("https://new.example");
 });
+
+test("a connection that's replaced while its proof is checked doesn't close the newer one", async () => {
+  const computer = await HomeComputer.create();
+  const isReplaced = Promise.withResolvers<void>();
+  const verify = crypto.subtle.verify.bind(crypto.subtle);
+  const checks = vi.spyOn(crypto.subtle, "verify").mockImplementationOnce(async (...proof) => {
+    await isReplaced.promise;
+    return await verify(...proof);
+  });
+  try {
+    await computer.connect({ answersClose: false });
+    await expect.poll(() => checks.mock.calls.length).toBe(1);
+    await computer.connect();
+    await computer.next("assignment");
+    isReplaced.resolve();
+    expect(await checks.mock.results[0]?.value).toBe(true);
+    await computer.pairingCode();
+  } finally {
+    checks.mockRestore();
+  }
+});
