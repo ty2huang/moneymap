@@ -324,6 +324,8 @@ message BackupTask {
   State state = 2;
   // Only if it failed. Unspecified if a person can't do anything about it.
   Problem problem = 3;
+  // Only for a backup that's done. No new one was made, because nothing has changed since the last.
+  bool unchanged = 4;
 
   enum State {
     STATE_UNSPECIFIED = 0;
@@ -349,6 +351,8 @@ message BackupTask {
     PROBLEM_NEWER_VERSION = 9;
     // The household is moving to another computer.
     PROBLEM_MOVING_OUT = 10;
+    // It waited a minute for a backup that was already running.
+    PROBLEM_BUSY = 11;
   }
 }
 
@@ -358,7 +362,7 @@ message ListBackupsRequest {}
 message ListBackupsResponse {
   // Newest first.
   repeated Backup backups = 1;
-  // The backup folder couldn't be opened, so these are only the ones in the server's own folder.
+  // The backup folder couldn't be opened, or its drive may not be connected, so newer ones may be missing.
   bool folder_missing = 2;
 }
 

@@ -5,8 +5,9 @@ import { uuidv7 } from "../lib/uuid";
 import { fetchStatus } from "./serverStatus";
 
 const POLL_MS = 1000;
-// Restoring disconnects every app, and they may need a few tries to get back in.
-const LONGEST_SILENCE_MS = 120_000;
+// Restoring disconnects every app, and they may need a while to get back in. Tries are counted and not time, because the
+// computer may sleep in between.
+const MOST_FAILED_POLLS = 120;
 
 const { Problem, State } = { Problem: pb.BackupTask_Problem, State: pb.BackupTask_State };
 
@@ -24,23 +25,21 @@ const PROBLEMS: Record<pb.BackupTask_Problem, string> = {
   [Problem.WRONG_KEY]:
     "That backup needs another recovery key. Restore it in MoneyMap Server on the home computer.",
   [Problem.NEWER_VERSION]: "That backup is from a newer MoneyMap Server. Update yours first.",
+  [Problem.BUSY]: "Another backup or restore is running. Try again in a minute.",
   [Problem.MOVING_OUT]: "Your household is moving to another computer. Try again once that’s done.",
 };
 
 // Its message is for people.
 export class BackupProblem extends Error {}
 
-const isBusy = "Another backup or restore is running. Try again in a minute.";
 const isOffline = "The server is offline. Try again once it’s back.";
 const isUnclear =
   "The server stopped answering, so it isn’t clear whether that worked. Check before you try again.";
 
-type Task = { restore: string | null };
-
 // Resolves with the server's status once the task is done. restore is the id of a backup, or null to make one.
 export async function runBackupTask(
   client: HouseholdClient,
-  { restore }: Task,
+  restore: string | null,
 ): Promise<pb.ServerStatus> {
   if (client.store.getState().status !== "live") throw new BackupProblem(isOffline);
   const taskId = uuidv7();
@@ -54,16 +53,21 @@ export async function runBackupTask(
   // If the connection is lost before the answer, the task may have started, and its status says so.
   const answer = await client.ask(request).catch(() => null);
   if (answer?.case === "error") {
-    const { BUSY } = pb.Error_Code;
-    throw new BackupProblem(answer.value.code === BUSY ? isBusy : PROBLEMS[Problem.UNSPECIFIED]);
+    const { code } = answer.value;
+    if (code === pb.Error_Code.BUSY) throw new BackupProblem(PROBLEMS[Problem.BUSY]);
+    // After an internal error, it may have started all the same.
+    if (code !== pb.Error_Code.INTERNAL) throw new BackupProblem(PROBLEMS[Problem.UNSPECIFIED]);
   }
 
-  let heardAt = Date.now();
-  while (Date.now() - heardAt < LONGEST_SILENCE_MS) {
+  let failedPolls = 0;
+  while (failedPolls < MOST_FAILED_POLLS) {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     const status = await fetchStatus(client).catch(() => null);
-    if (!status) continue;
-    heardAt = Date.now();
+    if (!status) {
+      failedPolls++;
+      continue;
+    }
+    failedPolls = 0;
     const task = status.backupTask;
     // It's forgotten when the server restarts.
     if (task?.id !== taskId) break;

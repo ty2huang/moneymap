@@ -1,6 +1,7 @@
 package home
 
 import (
+	"context"
 	"crypto/ed25519"
 	"net/http/httptest"
 	"slices"
@@ -18,7 +19,15 @@ func TestAnOwnerRestoresABackupFromAnApp(t *testing.T) {
 	server := httptest.NewServer(h)
 	defer server.Close()
 	assign(t, h, assignment(public, oneHousehold))
-	go func() { _ = backups.Run(t.Context()) }()
+	ctx, stop := context.WithCancel(t.Context())
+	ended := make(chan error, 1)
+	go func() { ended <- backups.Run(ctx) }()
+	defer func() {
+		stop()
+		if err := <-ended; err != nil {
+			t.Error(err)
+		}
+	}()
 
 	conn, _ := signInTo(t, h, server.URL, private, oneHousehold)
 	status := func() *homev1.BackupTask {

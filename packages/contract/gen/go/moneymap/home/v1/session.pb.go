@@ -397,6 +397,8 @@ const (
 	BackupTask_PROBLEM_NEWER_VERSION BackupTask_Problem = 9
 	// The household is moving to another computer.
 	BackupTask_PROBLEM_MOVING_OUT BackupTask_Problem = 10
+	// It waited a minute for a backup that was already running.
+	BackupTask_PROBLEM_BUSY BackupTask_Problem = 11
 )
 
 // Enum value maps for BackupTask_Problem.
@@ -413,6 +415,7 @@ var (
 		8:  "PROBLEM_WRONG_KEY",
 		9:  "PROBLEM_NEWER_VERSION",
 		10: "PROBLEM_MOVING_OUT",
+		11: "PROBLEM_BUSY",
 	}
 	BackupTask_Problem_value = map[string]int32{
 		"PROBLEM_UNSPECIFIED":         0,
@@ -426,6 +429,7 @@ var (
 		"PROBLEM_WRONG_KEY":           8,
 		"PROBLEM_NEWER_VERSION":       9,
 		"PROBLEM_MOVING_OUT":          10,
+		"PROBLEM_BUSY":                11,
 	}
 )
 
@@ -2304,7 +2308,9 @@ type BackupTask struct {
 	Id    string           `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	State BackupTask_State `protobuf:"varint,2,opt,name=state,proto3,enum=moneymap.home.v1.BackupTask_State" json:"state,omitempty"`
 	// Only if it failed. Unspecified if a person can't do anything about it.
-	Problem       BackupTask_Problem `protobuf:"varint,3,opt,name=problem,proto3,enum=moneymap.home.v1.BackupTask_Problem" json:"problem,omitempty"`
+	Problem BackupTask_Problem `protobuf:"varint,3,opt,name=problem,proto3,enum=moneymap.home.v1.BackupTask_Problem" json:"problem,omitempty"`
+	// Only for a backup that's done. No new one was made, because nothing has changed since the last.
+	Unchanged     bool `protobuf:"varint,4,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2360,6 +2366,13 @@ func (x *BackupTask) GetProblem() BackupTask_Problem {
 	return BackupTask_PROBLEM_UNSPECIFIED
 }
 
+func (x *BackupTask) GetUnchanged() bool {
+	if x != nil {
+		return x.Unchanged
+	}
+	return false
+}
+
 // Owners only.
 type ListBackupsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -2401,7 +2414,7 @@ type ListBackupsResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Newest first.
 	Backups []*Backup `protobuf:"bytes,1,rep,name=backups,proto3" json:"backups,omitempty"`
-	// The backup folder couldn't be opened, so these are only the ones in the server's own folder.
+	// The backup folder couldn't be opened, or its drive may not be connected, so newer ones may be missing.
 	FolderMissing bool `protobuf:"varint,2,opt,name=folder_missing,json=folderMissing,proto3" json:"folder_missing,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3009,18 +3022,19 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x0ebackup_failing\x18\a \x01(\bR\rbackupFailing\x12,\n" +
 	"\x12can_manage_backups\x18\b \x01(\bR\x10canManageBackups\x12=\n" +
 	"\vbackup_task\x18\t \x01(\v2\x1c.moneymap.home.v1.BackupTaskR\n" +
-	"backupTask\"\xa6\x04\n" +
+	"backupTask\"\xd6\x04\n" +
 	"\n" +
 	"BackupTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
 	"\x05state\x18\x02 \x01(\x0e2\".moneymap.home.v1.BackupTask.StateR\x05state\x12>\n" +
-	"\aproblem\x18\x03 \x01(\x0e2$.moneymap.home.v1.BackupTask.ProblemR\aproblem\"S\n" +
+	"\aproblem\x18\x03 \x01(\x0e2$.moneymap.home.v1.BackupTask.ProblemR\aproblem\x12\x1c\n" +
+	"\tunchanged\x18\x04 \x01(\bR\tunchanged\"S\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSTATE_RUNNING\x10\x01\x12\x0e\n" +
 	"\n" +
 	"STATE_DONE\x10\x02\x12\x10\n" +
-	"\fSTATE_FAILED\x10\x03\"\xb8\x02\n" +
+	"\fSTATE_FAILED\x10\x03\"\xca\x02\n" +
 	"\aProblem\x12\x17\n" +
 	"\x13PROBLEM_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PROBLEM_FOLDER_MISSING\x10\x01\x12\x1e\n" +
@@ -3033,7 +3047,8 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x11PROBLEM_WRONG_KEY\x10\b\x12\x19\n" +
 	"\x15PROBLEM_NEWER_VERSION\x10\t\x12\x16\n" +
 	"\x12PROBLEM_MOVING_OUT\x10\n" +
-	"\"\x14\n" +
+	"\x12\x10\n" +
+	"\fPROBLEM_BUSY\x10\v\"\x14\n" +
 	"\x12ListBackupsRequest\"p\n" +
 	"\x13ListBackupsResponse\x122\n" +
 	"\abackups\x18\x01 \x03(\v2\x18.moneymap.home.v1.BackupR\abackups\x12%\n" +

@@ -62,8 +62,8 @@ test("a household pairs its home server and keeps its records there", async ({
   // Servers up to 0.3.0 can't do this from the web app. They may be tested here too, but not by default.
   if (process.env.MONEYMAP_SERVER && !(await backUp.isVisible())) return;
   await backUp.click();
-  const backedUp = computer.getByRole("dialog", { name: "Backup complete" });
-  await backedUp.getByText("Close", { exact: true }).click();
+  const backedUp = computer.getByRole("dialog", { name: "Backup successful" });
+  await backedUp.getByRole("button", { name: "OK" }).click();
 
   await phone.getByRole("button", { name: "Add transaction" }).click();
   await transaction.getByLabel("Amount").fill("12.34");

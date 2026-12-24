@@ -158,4 +158,46 @@ func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
 	if made, isWhole, err := f.ListFor(t.Context(), household.ID); err != nil || isWhole || len(made) != 0 {
 		t.Errorf("without the folder, got %v, whole = %v, %v", made, isWhole, err)
 	}
+	// As when its drive isn't connected.
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if _, isWhole, err := f.ListFor(t.Context(), household.ID); err != nil || isWhole {
+		t.Errorf("with an empty folder in its place, got whole = %v, %v", isWhole, err)
+	}
+}
+
+func TestABackupInBothFoldersIsListedOnce(t *testing.T) {
+	f := setUp(t)
+	made := f.backUpAndList()[0]
+	folder := t.TempDir()
+	if err := f.SetFolder(t.Context(), folder); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(made.Path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(folder, made.ID()), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if listed := f.list(); len(listed) != 1 {
+		t.Errorf("got %v", listed)
+	}
+}
+
+func TestATaskThatWaitedTooLongNeverRuns(t *testing.T) {
+	f := setUp(t)
+	f.startWithin = time.Millisecond
+	f.start("")
+	if err := f.result(); !errors.Is(err, ErrBusy) {
+		t.Errorf("got %v", err)
+	}
+	f.run()
+	f.startWithin = startWithin
+	f.start("missing")
+	wantProblem(t, f.result(), BackupMissing)
+	if made := f.list(); len(made) != 0 {
+		t.Errorf("made %v", made)
+	}
 }

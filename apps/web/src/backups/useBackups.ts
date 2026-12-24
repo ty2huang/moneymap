@@ -1,17 +1,20 @@
 import { create } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHousehold } from "../app/household";
 import { runBackupTask } from "./backupTask";
 import { statusKey } from "./serverStatus";
 
-// Makes a backup, or restores the one with the id it's given.
-export function useBackupTask() {
+// Restores the backup with the id it's given, or makes one if that's null.
+function useBackupTask(mutationKey: string[]) {
   const { client } = useHousehold();
   const queries = useQueryClient();
   const queryKey = statusKey(client.id);
   return useMutation({
-    mutationFn: (restore: string | null) => runBackupTask(client, { restore }),
+    mutationKey,
+    mutationFn: (restore: string | null) => runBackupTask(client, restore),
+    // Kept until someone has seen how it went.
+    gcTime: Number.POSITIVE_INFINITY,
     onSuccess: async (status) => {
       await queries.cancelQueries({ queryKey });
       queries.setQueryData<pb.ServerStatus>(queryKey, status);
@@ -20,6 +23,31 @@ export function useBackupTask() {
     onError: () => queries.invalidateQueries({ queryKey }),
     networkMode: "always",
   });
+}
+
+const backUpKey = (clientId: string) => ["backUp", clientId];
+
+export const useRestore = () => useBackupTask(["restore"]);
+export const useBackUpNow = () => useBackupTask(backUpKey(useHousehold().client.id));
+
+// The latest "Back up now", whichever page it was started on.
+export function useLatestBackUp() {
+  const { client } = useHousehold();
+  const queries = useQueryClient();
+  const mutationKey = backUpKey(client.id);
+  const latest = useMutationState({
+    filters: { mutationKey },
+    select: ({ state: { status, data, error } }) => ({
+      status,
+      task: (data as pb.ServerStatus | undefined)?.backupTask,
+      problem: error?.message,
+    }),
+  }).at(-1);
+  const forget = () => {
+    const cache = queries.getMutationCache();
+    for (const mutation of cache.findAll({ mutationKey })) cache.remove(mutation);
+  };
+  return { latest, forget };
 }
 
 export function useBackupList() {

@@ -7,10 +7,15 @@ import (
 	"log/slog"
 	"path/filepath"
 	"slices"
+	"time"
 )
 
-// ErrBusy is for a task that can't start because another one is still running.
-var ErrBusy = errors.New("a backup or restore that an app started is still running")
+// startWithin keeps a restore from replacing newer records if Run only gets to it much later, such as after a drive
+// didn't answer for hours.
+const startWithin = time.Minute
+
+// ErrBusy is for a task that can't start because of another backup or restore.
+var ErrBusy = errors.New("another backup or restore is still running")
 
 // Task is a backup or restore that an app started. Run does it, so that it goes on when a restore disconnects the app.
 type Task struct {
@@ -21,6 +26,8 @@ type Task struct {
 	IsDone  bool
 	// Err is why it failed. Nil until it's done, and if it worked.
 	Err error
+
+	isTaken bool // by Run
 }
 
 // Start has Run do a task. It does nothing if the latest one has the same ID.
@@ -34,8 +41,17 @@ func (b *Backups) Start(task Task) error {
 		return ErrBusy
 	}
 	b.task = &task
-	// This never blocks: there's room for one, and Run took the last one before it was done.
-	b.started <- task
+	select {
+	case b.started <- struct{}{}:
+	default:
+	}
+	time.AfterFunc(b.startWithin, func() {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if !task.isTaken {
+			task.IsDone, task.Err = true, ErrBusy
+		}
+	})
 	return nil
 }
 
@@ -50,14 +66,34 @@ func (b *Backups) LatestTask(householdID string) *Task {
 	return &task
 }
 
-func (b *Backups) do(ctx context.Context, task Task) {
+// takeTask returns nil if there's none to do.
+func (b *Backups) takeTask() *Task {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if b.task == nil || b.task.isTaken || b.task.IsDone {
+		return nil
+	}
+	b.task.isTaken = true
+	return b.task
+}
+
+func (b *Backups) doTask(ctx context.Context) {
+	// The task isn't taken before the others are done, so that it can still be given up.
+	if err := b.start(ctx); err != nil {
+		return
+	}
+	b.finish()
+	task := b.takeTask()
+	if task == nil {
+		return
+	}
 	var err error
 	if household, paired := b.records.Household(); !paired || household.ID != task.HouseholdID {
 		err = errNotPaired
 	} else if task.Restore == "" {
 		err = b.BackUp(ctx)
 	} else {
-		err = b.restoreByID(ctx, task)
+		err = b.restoreByID(ctx, *task)
 	}
 	if ctx.Err() != nil {
 		return
@@ -68,7 +104,6 @@ func (b *Backups) do(ctx context.Context, task Task) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	task.IsDone, task.Err = true, err
-	b.task = &task
 }
 
 // restoreByID only looks among the backups that List finds, so an app can't name any other file.

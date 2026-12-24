@@ -10,6 +10,7 @@ import {
 } from "@moneymap/contract/home";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
@@ -17,9 +18,25 @@ import type { HouseholdClient } from "../data/client";
 import type { Role } from "../data/model";
 import { Whereabouts } from "../data/presence";
 import { BackupAlert } from "./BackupAlert";
+import { BackupResult } from "./BackupResult";
+import { runBackupTask } from "./backupTask";
 import { HomeServerPage } from "./HomeServerPage";
 
 afterEach(cleanup);
+
+function Page() {
+  const [isOpen, setIsOpen] = useState(true);
+  return (
+    <>
+      <BackupAlert />
+      {isOpen && <HomeServerPage />}
+      <button type="button" onClick={() => setIsOpen(!isOpen)}>
+        Another page
+      </button>
+      <BackupResult />
+    </>
+  );
+}
 
 function renderClient(role: Role, ask: (message: ClientMessage["message"]) => Promise<unknown>) {
   const client = {
@@ -32,8 +49,7 @@ function renderClient(role: Role, ask: (message: ClientMessage["message"]) => Pr
   render(
     <QueryClientProvider client={new QueryClient()}>
       <HouseholdContext value={{ client, me, people: [me] }}>
-        <BackupAlert />
-        <HomeServerPage />
+        <Page />
       </HouseholdContext>
     </QueryClientProvider>,
   );
@@ -92,9 +108,9 @@ test("the sidebar warns owners when backups fail", async () => {
 
 type Result = MessageInitShape<typeof ServerStatusSchema>["backupTask"];
 
-// A server that takes one more question to finish a backup or restore. With isCutOff, the app loses the connection
-// after it asks for one, as it does when restoring.
-function serve(result: Result, { isCutOff = false, startError = 0 } = {}) {
+// A server that takes one more question to finish a backup or restore. The app can lose the connection just before or
+// after the answer that it has started, as it does when restoring.
+function serve(result: Result, { cutOff = "", startError = 0 } = {}) {
   const started: ClientMessage["message"][] = [];
   let left = 0;
   let isDown = false;
@@ -103,7 +119,8 @@ function serve(result: Result, { isCutOff = false, startError = 0 } = {}) {
       if (startError) return { case: "error", value: { code: startError } };
       started.push(message);
       left = 2;
-      isDown = isCutOff;
+      isDown = cutOff === "after";
+      if (cutOff === "before") throw new Error("The connection was lost");
     } else if (isDown) {
       isDown = false;
       throw new Error("The connection was lost");
@@ -143,32 +160,42 @@ test("an owner backs up now and is told that it worked", async () => {
   serve({ state: BackupTask_State.DONE });
   await press("Back up now");
   expect(await screen.findByRole("button", { name: "Backing up…" })).toBeDefined();
-  expect(await screen.findByRole("dialog", { name: "Backup complete" }, SOON)).toBeDefined();
+  await press("Another page");
+  expect(await screen.findByRole("dialog", { name: "Backup successful" }, SOON)).toBeDefined();
+  await press("OK");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+});
+
+test("an owner is told that there was nothing new to back up", async () => {
+  serve({ state: BackupTask_State.DONE, unchanged: true });
+  await press("Back up now");
+  const dialog = await screen.findByRole("dialog", { name: "Already backed up" }, SOON);
+  expect(dialog.textContent).toContain("Nothing has changed");
 });
 
 test("an owner is told why a backup didn’t work", async () => {
   serve({ state: BackupTask_State.FAILED, problem: BackupTask_Problem.DISK_FULL });
   await press("Back up now");
-  const dialog = await screen.findByRole("dialog", { name: "The backup didn’t work" }, SOON);
+  const dialog = await screen.findByRole("dialog", { name: "Backup failed" }, SOON);
   expect(dialog.textContent).toContain("isn’t enough space");
 });
 
 test("says when another backup is running", async () => {
   serve({}, { startError: Error_Code.BUSY });
   await press("Back up now");
-  const dialog = await screen.findByRole("dialog", { name: "The backup didn’t work" });
+  const dialog = await screen.findByRole("dialog", { name: "Backup failed" });
   expect(dialog.textContent).toContain("is running");
 });
 
 test("doesn’t claim that a backup worked if the server forgot about it", async () => {
   serve({ id: "another", state: BackupTask_State.DONE });
   await press("Back up now");
-  const dialog = await screen.findByRole("dialog", { name: "The backup didn’t work" }, SOON);
+  const dialog = await screen.findByRole("dialog", { name: "Backup failed" }, SOON);
   expect(dialog.textContent).toContain("isn’t clear");
 });
 
-test("an owner restores the latest backup, which cuts the connection", async () => {
-  const started = serve({ state: BackupTask_State.DONE }, { isCutOff: true });
+test.each(["before", "after"])("a restore cuts the connection %s it’s answered", async (cutOff) => {
+  const started = serve({ state: BackupTask_State.DONE }, { cutOff });
   await press("Restore a backup");
   expect(await screen.findAllByRole("radio")).toHaveLength(1);
   await press("Replace and restore");
@@ -188,7 +215,34 @@ test("an owner restores an older backup", async () => {
   expect(started).toMatchObject([{ value: { backupId: "old" } }]);
 });
 
-test("isn’t offered by a server that can’t do it, or to others", async () => {
+test("gives up on a server that stays away, but not because the computer slept", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "Date"], shouldAdvanceTime: true });
+  let isAway = true;
+  let id = "";
+  const client = {
+    store: createStore(() => ({ status: "live" })),
+    ask: async (message: ClientMessage["message"]) => {
+      if (message.case === "startBackup") id = message.value.taskId;
+      if (isAway) throw new Error("The connection was lost");
+      const backupTask = { id, state: BackupTask_State.DONE };
+      return { case: "serverStatus", value: create(ServerStatusSchema, { backupTask }) };
+    },
+  } as unknown as HouseholdClient;
+
+  const lost = expect(runBackupTask(client, null)).rejects.toThrow("isn’t clear");
+  await vi.advanceTimersByTimeAsync(150_000);
+  await lost;
+
+  const found = runBackupTask(client, null);
+  await vi.advanceTimersByTimeAsync(1500);
+  vi.setSystemTime(Date.now() + 3_600_000);
+  isAway = false;
+  await vi.advanceTimersByTimeAsync(1500);
+  expect((await found).backupTask?.id).toBe(id);
+  vi.useRealTimers();
+});
+
+test("isn’t offered by a server that doesn’t say it can", async () => {
   renderPage("owner", {});
   expect(await screen.findByText("Every day at 3:00am")).toBeDefined();
   expect(screen.queryByRole("button", { name: "Back up now" })).toBeNull();

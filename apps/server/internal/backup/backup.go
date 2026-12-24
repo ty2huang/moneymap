@@ -10,6 +10,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -23,6 +24,9 @@ const (
 	checkEvery = time.Minute
 	firstRetry = 5 * time.Minute
 	maxRetry   = time.Hour
+
+	// Apps give up on their whole connection when an answer takes 15 seconds.
+	listTimeout = 8 * time.Second
 )
 
 // Records are what gets backed up.
@@ -46,12 +50,15 @@ type Backups struct {
 	// Held while a backup or restore runs, and before mu if both are.
 	running chan struct{}
 	wake    chan struct{}
-	started chan Task
+	started chan struct{} // a task
+
+	startWithin time.Duration
 
 	mu       sync.Mutex
 	settings settings
 	keys     *keys
 	problem  error // why the latest backup failed
+	drive    *driveCheck
 	task     *Task // the latest one, or nil
 }
 
@@ -77,7 +84,7 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	}
 	b := &Backups{
 		dir: dir, now: time.Now, running: make(chan struct{}, 1), wake: make(chan struct{}, 1),
-		started: make(chan Task, 1), settings: settings{Schedule: defaultSchedule},
+		started: make(chan struct{}, 1), startWithin: startWithin, settings: settings{Schedule: defaultSchedule},
 	}
 	// A power cut can leave some behind.
 	if err := fileswap.RemoveAll(ctx, b.workFolder()); err != nil {
@@ -175,9 +182,7 @@ func (b *Backups) statusNow() Status {
 		Folder: b.folder(current), IsStandardFolder: current.Folder == "", Schedule: current.Schedule,
 		Busy: len(b.running) > 0, Problem: problem, KeyConfirmed: current.KeyConfirmed,
 	}
-	// An error means that the folder's drive isn't there, so it's another one.
-	isSame, _ := sameDrive(b.dir, status.Folder)
-	status.OnSameDrive = isSame && !isKnownToSync(status.Folder)
+	status.OnSameDrive = b.isOnSameDrive(status.Folder)
 	return status
 }
 
@@ -270,8 +275,8 @@ func (b *Backups) Run(ctx context.Context) error {
 		case <-ctx.Done():
 			return nil
 		case <-ticker.C:
-		case task := <-b.started:
-			b.do(ctx, task)
+		case <-b.started:
+			b.doTask(ctx)
 		case <-b.wake:
 			retryAt, retry = time.Time{}, firstRetry
 		}
@@ -432,8 +437,8 @@ func (b *Backups) List() ([]Backup, error) {
 	return backups, err
 }
 
-// ListFor is List for a caller that has the records open, like StatusFor. isWhole is false if it left out the chosen
-// folder, because it couldn't be opened before ctx was done.
+// ListFor is List for a caller that has the records open, like StatusFor. isWhole is false if the chosen folder didn't
+// open soon, or may not be the right one.
 func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Backup, isWhole bool, err error) {
 	b.mu.Lock()
 	chosen := b.settings.Folder
@@ -444,18 +449,25 @@ func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Ba
 	if chosen == "" || chosen == b.standardFolder() {
 		return backups, true, nil
 	}
-	more, err := listWithin(ctx, chosen, householdID)
+	more, err := listSoon(ctx, chosen, householdID)
 	if err != nil {
 		slog.Warn("listing backups", "error", err)
-		return backups, false, nil
 	}
-	backups = append(backups, more...)
+	for _, one := range more {
+		// Someone may have copied them from one folder to the other.
+		if !slices.ContainsFunc(backups, func(other Backup) bool { return other.ID() == one.ID() }) {
+			backups = append(backups, one)
+		}
+	}
 	newestFirst(backups)
-	return backups, true, nil
+	return backups, err == nil, nil
 }
 
-// listWithin is for folders on drives that may not answer, because reading a folder can't be cancelled.
-func listWithin(ctx context.Context, folder, householdID string) ([]Backup, error) {
+// listSoon gives up on a drive that doesn't answer, because reading a folder can't be cancelled. It can return backups
+// and an error, if the folder may not be the right one.
+func listSoon(ctx context.Context, folder, householdID string) ([]Backup, error) {
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
 	type result struct {
 		backups []Backup
 		err     error
@@ -463,6 +475,9 @@ func listWithin(ctx context.Context, folder, householdID string) ([]Backup, erro
 	listed := make(chan result, 1)
 	go func() {
 		backups, err := list(folder, householdID)
+		if err == nil {
+			err = recogniseFolder(folder)
+		}
 		listed <- result{backups, err}
 	}()
 	select {

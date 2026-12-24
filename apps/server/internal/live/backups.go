@@ -14,9 +14,6 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// Apps give up on the whole connection when an answer takes 15 seconds.
-const listTimeout = 8 * time.Second
-
 var (
 	errOwnersOnly = errors.New("only owners can do this")
 	errBadTaskID  = errors.New("the task's id isn't a UUID")
@@ -77,6 +74,8 @@ func describeTask(task *backup.Task) *homev1.BackupTask {
 		return nil
 	case !task.IsDone:
 		return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_RUNNING}
+	case errors.Is(task.Err, backup.ErrBusy):
+		return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_FAILED, Problem: homev1.BackupTask_PROBLEM_BUSY}
 	case task.Err != nil:
 		return &homev1.BackupTask{
 			Id: task.ID, State: homev1.BackupTask_STATE_FAILED, Problem: taskProblems[backup.ProblemOf(task.Err)],
@@ -102,8 +101,6 @@ func (s *session) listBackups(ctx context.Context, m member.Member, requestID ui
 		return errOwnersOnly
 	}
 	s.answers.Go(func() {
-		ctx, stop := context.WithTimeout(ctx, listTimeout)
-		defer stop()
 		backups, isWhole, err := s.hub.backups.ListFor(ctx, m.HouseholdID)
 		if err != nil {
 			slog.Error("listing backups for an app", "error", err)

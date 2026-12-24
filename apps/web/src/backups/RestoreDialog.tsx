@@ -4,7 +4,7 @@ import { useId, useState } from "react";
 import { ago } from "../lib/dates";
 import { Dialog } from "../ui/Dialog";
 import { momentText } from "./times";
-import { useBackupList, useBackupTask } from "./useBackups";
+import { useBackupList, useRestore } from "./useBackups";
 
 interface Props {
   timeZone: string;
@@ -14,7 +14,7 @@ interface Props {
 export function RestoreDialog({ timeZone, onClose }: Props) {
   const { data: list, isError } = useBackupList();
   const [chosen, setChosen] = useState<Backup>();
-  const restore = useBackupTask();
+  const restore = useRestore();
   const backup = chosen ?? list?.backups[0];
   const when = backup && <b>{momentText(madeAt(backup), timeZone)}</b>;
 

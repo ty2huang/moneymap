@@ -24,7 +24,7 @@ export function Dialog({
   description,
   size = "md",
   submitLabel,
-  cancelLabel = "Cancel",
+  cancelLabel = submitLabel ? "Cancel" : "Close",
   isDanger = false,
   isBusy = false,
   onSubmit,
@@ -77,7 +77,7 @@ export function Dialog({
                 disabled={isBusy}
                 onClick={onClose}
               >
-                {submitLabel ? cancelLabel : "Close"}
+                {cancelLabel}
               </button>
               {submitLabel && (
                 <button
