@@ -110,7 +110,7 @@ type Result = MessageInitShape<typeof ServerStatusSchema>["backupTask"];
 
 // A server that takes one more question to finish a backup or restore. The app can lose the connection just before or
 // after the answer that it has started, as it does when restoring.
-function serve(result: Result, { cutOff = "", startError = 0 } = {}) {
+function serve(result: Result, { cutOff = "", startError = 0, folderMissing = false } = {}) {
   const started: ClientMessage["message"][] = [];
   let left = 0;
   let isDown = false;
@@ -127,6 +127,9 @@ function serve(result: Result, { cutOff = "", startError = 0 } = {}) {
     }
     if (message.case === "listBackups") {
       const at = (day: number) => ({ seconds: BigInt(Date.UTC(2026, 11, day, 8) / 1000) });
+      if (folderMissing) {
+        return { case: "backups", value: create(ListBackupsResponseSchema, { folderMissing }) };
+      }
       const backups = [
         { id: "new", madeAt: at(24) },
         { id: "replaced", madeAt: at(23), beforeRestore: true },
@@ -186,6 +189,24 @@ test("an owner is told that there are no records to back up yet", async () => {
   expect(await screen.findByRole("dialog", { name: "Nothing to back up" }, SOON)).toBeDefined();
 });
 
+test("doesn’t wait forever for a drive that doesn’t answer", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  serve({ state: BackupTask_State.RUNNING });
+  await press("Back up now");
+  await vi.advanceTimersByTimeAsync(301_000);
+  expect(await screen.findByRole("dialog", { name: "Still running" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Back up now", hidden: true })).toBeDefined();
+  vi.useRealTimers();
+});
+
+test("doesn’t say that there are no backups when their folder is missing", async () => {
+  serve({}, { folderMissing: true });
+  await press("Restore a backup");
+  expect(await screen.findByText(/its drive isn’t connected/)).toBeDefined();
+  expect(screen.queryByText("There are no backups yet.")).toBeNull();
+  expect(screen.queryByRole("button", { name: "Replace and restore" })).toBeNull();
+});
+
 test("says when another backup is running", async () => {
   serve({}, { startError: Error_Code.BUSY });
   await press("Back up now");
@@ -201,12 +222,14 @@ test("doesn’t claim that a backup worked if the server forgot about it", async
 });
 
 test.each(["before", "after"])("a restore cuts the connection %s it’s answered", async (cutOff) => {
-  const started = serve({ state: BackupTask_State.DONE }, { cutOff });
+  const canUndo = cutOff === "after";
+  const started = serve({ state: BackupTask_State.DONE, canUndo }, { cutOff });
   await press("Restore a backup");
   expect(await screen.findAllByRole("radio")).toHaveLength(1);
   await press("Replace and restore");
   const dialog = await screen.findByRole("dialog", { name: "Backup restored" }, SOON);
   expect(dialog.textContent).toContain("3:00am on Dec 24, 2026");
+  expect(dialog.textContent?.includes("To undo this")).toBe(canUndo);
   expect(started).toMatchObject([{ case: "startRestore", value: { backupId: "new" } }]);
 });
 

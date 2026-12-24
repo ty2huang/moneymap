@@ -93,7 +93,7 @@ func Open(ctx context.Context, from, to string, identities ...age.Identity) (err
 }
 
 func open(ctx context.Context, from string, to io.Writer, identities ...age.Identity) error {
-	file, err := os.Open(from)
+	file, err := openFile(from)
 	if err != nil {
 		return openError(err)
 	}

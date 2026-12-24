@@ -42,6 +42,17 @@ func TestAPipeDoesntStopAMove(t *testing.T) {
 	}
 }
 
+func TestAPipeDoesntHoldUpARestore(t *testing.T) {
+	f := setUp(t)
+	name := fileName(household.ID, f.clock, "")
+	if err := unix.Mkfifo(filepath.Join(f.standardFolder(), name), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.run()
+	f.start(name)
+	wantProblem(t, f.result(), Damaged)
+}
+
 func TestAnOldFolderThatCantBeChanged(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("needs an account that file permissions apply to")

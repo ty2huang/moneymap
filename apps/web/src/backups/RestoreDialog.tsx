@@ -22,8 +22,8 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
     return (
       <Dialog title="Backup restored" size="sm" onClose={onClose}>
         <p className="confirm-text">
-          Everyone’s records are back to how they were at {when}. To undo this, restore the latest
-          backup.
+          Everyone’s records are back to how they were at {when}.
+          {restore.data.backupTask?.canUndo && " To undo this, restore the latest backup."}
         </p>
       </Dialog>
     );
@@ -83,11 +83,12 @@ function Choices({ list: { backups, folderMissing }, chosen, timeZone, onChoose 
     <>
       {folderMissing && (
         <p className="fact-note is-late" role="alert">
-          The backup folder can’t be opened, so newer backups may be missing here.
+          The backup folder can’t be opened, or its drive isn’t connected.
+          {backups.length > 0 && " Newer backups may be missing here."}
         </p>
       )}
       {backups.length === 0 ? (
-        <p className="confirm-text">There are no backups yet.</p>
+        !folderMissing && <p className="confirm-text">There are no backups yet.</p>
       ) : (
         <div className="backup-choices" role="radiogroup" aria-label="Backup">
           {shown.map((backup, i) => (

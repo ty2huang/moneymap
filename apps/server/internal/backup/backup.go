@@ -471,6 +471,8 @@ func (b *Backups) Run(ctx context.Context) error {
 		case <-ticker.C:
 		case <-b.started:
 			b.doTask(ctx)
+			// If it failed, a backup is due at once, but trying again right away wouldn't help.
+			retryAt = b.now().Add(firstRetry)
 		case <-b.wake:
 			retryAt, retry = time.Time{}, firstRetry
 		}
@@ -837,27 +839,32 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 		return err
 	}
 	defer b.finish()
+	_, err := b.restore(ctx, path, key)
+	return err
+}
+
+// restore is for a caller that has started. hasCopy is false if there were no records to back up first.
+func (b *Backups) restore(ctx context.Context, path, key string) (hasCopy bool, err error) {
 	work, done, err := b.workspace(ctx)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer done()
 	_, typed, err := b.prepare(ctx, path, key, work)
 	if err != nil {
-		return err
+		return false, err
 	}
 	if typed != nil {
 		b.mu.Lock()
 		err := b.keys.add(ctx, typed)
 		b.mu.Unlock()
 		if err != nil {
-			return err
+			return false, err
 		}
 		if err := b.ConfirmKey(ctx); err != nil {
-			return err
+			return false, err
 		}
 	}
-	hasCopy := false
 	if err := b.records.Replace(ctx, work, func() error {
 		household, paired := b.records.Household()
 		if !paired {
@@ -873,13 +880,13 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 		hasCopy = true
 		return nil
 	}); err != nil {
-		return err
+		return false, err
 	}
 	slog.Info("restored a backup")
 	if hasCopy {
 		b.tidy(ctx, "")
 	}
-	return nil
+	return hasCopy, nil
 }
 
 // prepare returns the typed key if that's the one that opened the backup.

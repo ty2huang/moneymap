@@ -68,6 +68,9 @@ func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
 		if err := f.result(); err != nil {
 			t.Fatal(err)
 		}
+		if !f.LatestTask(household.ID).CanUndo {
+			t.Error("it doesn't say that the replaced records are backed up")
+		}
 		if state, err := f.records.State(t.Context(), owner); err != nil || state.Seq != wantChanges {
 			t.Errorf("got %v and %v, want records with %d changes", state, err, wantChanges)
 		}
@@ -193,6 +196,52 @@ func TestABackupInBothFoldersIsListedOnce(t *testing.T) {
 	}
 	if listed := f.list(); len(listed) != 1 {
 		t.Errorf("got %v", listed)
+	}
+}
+
+func TestATaskLetsNothingElseRunOnceItIsTaken(t *testing.T) {
+	f := setUp(t)
+	f.edit()
+	made := f.backUpAndList()[0]
+	f.Hold()
+	f.run()
+	f.start(made.ID())
+	time.Sleep(50 * time.Millisecond) // until Run waits
+	isDone, stopped := make(chan struct{}), make(chan struct{})
+	go func() {
+		defer close(stopped)
+		if err := f.Backups.start(t.Context()); err != nil {
+			t.Error(err)
+			return
+		}
+		<-isDone
+		f.finish()
+	}()
+	time.Sleep(50 * time.Millisecond)
+	f.Release()
+	err := f.result()
+	close(isDone)
+	<-stopped
+	if err != nil {
+		t.Error(err)
+	}
+}
+
+func TestRestoringOnAnUntouchedServerCantBeUndone(t *testing.T) {
+	old, replacement := setUp(t), setUp(t)
+	old.edit()
+	folder := t.TempDir()
+	old.setFolder(folder)
+	made := old.backUpAndList()[0]
+	if err := os.WriteFile(filepath.Join(replacement.dataDir, "recovery-keys.txt"), []byte(old.RecoveryKey()+"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	replacement.reopen()
+	replacement.setFolder(folder)
+	replacement.run()
+	replacement.start(made.ID())
+	if err := replacement.result(); err != nil || replacement.LatestTask(household.ID).CanUndo {
+		t.Errorf("got %v and %v", err, replacement.LatestTask(household.ID))
 	}
 }
 

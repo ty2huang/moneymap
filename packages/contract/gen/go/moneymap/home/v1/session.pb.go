@@ -2314,7 +2314,9 @@ type BackupTask struct {
 	// Only if it failed. Unspecified if a person can't do anything about it.
 	Problem BackupTask_Problem `protobuf:"varint,3,opt,name=problem,proto3,enum=moneymap.home.v1.BackupTask_Problem" json:"problem,omitempty"`
 	// Only for a backup that's done. No new one was made, because nothing has changed since the last.
-	Unchanged     bool `protobuf:"varint,4,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
+	Unchanged bool `protobuf:"varint,4,opt,name=unchanged,proto3" json:"unchanged,omitempty"`
+	// Only for a restore that's done. The records that it replaced are in the latest backup. False if there were none.
+	CanUndo       bool `protobuf:"varint,5,opt,name=can_undo,json=canUndo,proto3" json:"can_undo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2373,6 +2375,13 @@ func (x *BackupTask) GetProblem() BackupTask_Problem {
 func (x *BackupTask) GetUnchanged() bool {
 	if x != nil {
 		return x.Unchanged
+	}
+	return false
+}
+
+func (x *BackupTask) GetCanUndo() bool {
+	if x != nil {
+		return x.CanUndo
 	}
 	return false
 }
@@ -3026,13 +3035,14 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x0ebackup_failing\x18\a \x01(\bR\rbackupFailing\x12,\n" +
 	"\x12can_manage_backups\x18\b \x01(\bR\x10canManageBackups\x12=\n" +
 	"\vbackup_task\x18\t \x01(\v2\x1c.moneymap.home.v1.BackupTaskR\n" +
-	"backupTask\"\xf1\x04\n" +
+	"backupTask\"\x8c\x05\n" +
 	"\n" +
 	"BackupTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
 	"\x05state\x18\x02 \x01(\x0e2\".moneymap.home.v1.BackupTask.StateR\x05state\x12>\n" +
 	"\aproblem\x18\x03 \x01(\x0e2$.moneymap.home.v1.BackupTask.ProblemR\aproblem\x12\x1c\n" +
-	"\tunchanged\x18\x04 \x01(\bR\tunchanged\"S\n" +
+	"\tunchanged\x18\x04 \x01(\bR\tunchanged\x12\x19\n" +
+	"\bcan_undo\x18\x05 \x01(\bR\acanUndo\"S\n" +
 	"\x05State\x12\x15\n" +
 	"\x11STATE_UNSPECIFIED\x10\x00\x12\x11\n" +
 	"\rSTATE_RUNNING\x10\x01\x12\x0e\n" +

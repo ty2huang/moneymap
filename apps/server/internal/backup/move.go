@@ -110,10 +110,29 @@ func copyTo(ctx context.Context, from, to string) error {
 	return errors.Join(copyBackup(ctx, source, to), source.Close())
 }
 
-// openBackup only opens files. Other people may be able to change a backup folder: through a link that they put there, the
-// server would copy one of its own files to where they can read it, and a pipe would make it wait forever.
-func openBackup(path string) (*os.File, error) {
+const notFiles = fs.ModeDir | fs.ModeSymlink | fs.ModeNamedPipe | fs.ModeSocket | fs.ModeDevice
+
+// openFile only opens files and links to them. Other people may be able to change a backup folder, and a pipe that they put
+// there would make the server wait forever.
+func openFile(path string) (*os.File, error) {
 	file, err := os.OpenFile(path, os.O_RDONLY|dontWait, 0)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err == nil && opened.Mode()&notFiles != 0 {
+		err = &Error{Damaged, fmt.Errorf("%s isn't a file", path)}
+	}
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	return file, nil
+}
+
+// openBackup is openFile without links. Through one that other people put there, the server would copy one of its own files
+// to where they can read it.
+func openBackup(path string) (*os.File, error) {
+	file, err := openFile(path)
 	if err != nil {
 		return nil, err
 	}
@@ -121,7 +140,6 @@ func openBackup(path string) (*os.File, error) {
 	if err != nil {
 		return nil, errors.Join(err, file.Close())
 	}
-	const notFiles = fs.ModeDir | fs.ModeSymlink | fs.ModeNamedPipe | fs.ModeSocket | fs.ModeDevice
 	named, err := os.Lstat(path)
 	if err == nil && (named.Mode()&notFiles != 0 || !os.SameFile(named, opened)) {
 		err = fmt.Errorf("%s isn't a file", path)

@@ -28,6 +28,8 @@ type Task struct {
 	Err error
 	// IsUnchanged is whether no new backup was made, because the records are the same as in the newest.
 	IsUnchanged bool
+	// CanUndo is whether the records that a restore replaced are in the latest backup. There may have been none.
+	CanUndo bool
 
 	isTaken bool // by Run
 }
@@ -80,25 +82,25 @@ func (b *Backups) takeTask() *Task {
 }
 
 func (b *Backups) doTask(ctx context.Context) {
-	// The task isn't taken before the others are done, so that it can still be given up.
 	if err := b.start(ctx); err != nil {
 		return
 	}
-	b.finish()
+	defer b.finish()
+	// Only now, so that it can still be given up while something else runs.
 	task := b.takeTask()
 	if task == nil {
 		return
 	}
-	var isUnchanged bool
+	var isUnchanged, canUndo bool
 	var err error
 	if household, paired := b.records.Household(); !paired || household.ID != task.HouseholdID {
 		err = errNotPaired
 	} else if task.Restore == "" {
 		var isNew bool
-		isNew, err = b.BackUp(ctx)
+		isNew, err = b.backUp(ctx)
 		isUnchanged = err == nil && !isNew
 	} else {
-		err = b.restoreByID(ctx, *task)
+		canUndo, err = b.restoreByID(ctx, *task)
 	}
 	if ctx.Err() != nil {
 		return
@@ -108,20 +110,20 @@ func (b *Backups) doTask(ctx context.Context) {
 	}
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	task.IsDone, task.Err, task.IsUnchanged = true, err, isUnchanged
+	task.IsDone, task.Err, task.IsUnchanged, task.CanUndo = true, err, isUnchanged, canUndo
 }
 
 // restoreByID only looks among the backups that List finds, so an app can't name any other file.
-func (b *Backups) restoreByID(ctx context.Context, task Task) error {
+func (b *Backups) restoreByID(ctx context.Context, task Task) (hasCopy bool, err error) {
 	backups, _, err := b.ListFor(ctx, task.HouseholdID)
 	if err != nil {
-		return err
+		return false, err
 	}
 	at := slices.IndexFunc(backups, func(one Backup) bool { return one.ID() == task.Restore })
 	if at < 0 {
-		return &Error{BackupMissing, fmt.Errorf("there's no backup %q", task.Restore)}
+		return false, &Error{BackupMissing, fmt.Errorf("there's no backup %q", task.Restore)}
 	}
-	return b.Restore(ctx, backups[at].Path, "")
+	return b.restore(ctx, backups[at].Path, "")
 }
 
 // ID is the same for as long as the backup exists, and doesn't say where it is.

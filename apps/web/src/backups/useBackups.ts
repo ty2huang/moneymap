@@ -41,7 +41,7 @@ export function useLatestBackUp() {
       status,
       task: (data as pb.ServerStatus | undefined)?.backupTask,
       problem: error?.message,
-      isNothingSaved: error instanceof BackupProblem && error.isNothingSaved,
+      problemTitle: error instanceof BackupProblem ? error.title : "Backup failed",
     }),
   }).at(-1);
   const forget = () => {

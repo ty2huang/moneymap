@@ -8,6 +8,8 @@ const POLL_MS = 1000;
 // Restoring disconnects every app, and they may need a while to get back in. Tries are counted and not time, because the
 // computer may sleep in between.
 const MOST_FAILED_POLLS = 120;
+// A drive that stops answering can hold up the server for as long as it likes.
+const MOST_ANSWERS = 300;
 
 const { Problem, State } = { Problem: pb.BackupTask_Problem, State: pb.BackupTask_State };
 
@@ -32,16 +34,18 @@ const PROBLEMS: Record<pb.BackupTask_Problem, string> = {
 
 // Its message is for people.
 export class BackupProblem extends Error {
-  readonly isNothingSaved: boolean;
-  constructor(message: string, isNothingSaved = false) {
+  readonly title: string;
+  constructor(message: string, title = "Backup failed") {
     super(message);
-    this.isNothingSaved = isNothingSaved;
+    this.title = title;
   }
 }
 
 const isOffline = "The server is offline. Try again once it’s back.";
 const isUnclear =
   "The server stopped answering, so it isn’t clear whether that worked. Check before you try again.";
+const isSlow =
+  "This is taking long. The home computer goes on with it, so look again later. Its backup drive may not be answering.";
 
 // Resolves with the server's status once the task is done. restore is the id of a backup, or null to make one.
 export async function runBackupTask(
@@ -66,25 +70,28 @@ export async function runBackupTask(
     if (code !== pb.Error_Code.INTERNAL) throw new BackupProblem(PROBLEMS[Problem.UNSPECIFIED]);
   }
 
+  let answers = 0;
   let failedPolls = 0;
-  while (failedPolls < MOST_FAILED_POLLS) {
+  while (answers < MOST_ANSWERS && failedPolls < MOST_FAILED_POLLS) {
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
     const status = await fetchStatus(client).catch(() => null);
     if (!status) {
       failedPolls++;
       continue;
     }
+    answers++;
     failedPolls = 0;
     const task = status.backupTask;
     // It's forgotten when the server restarts.
-    if (task?.id !== taskId) break;
+    if (task?.id !== taskId) throw new BackupProblem(isUnclear);
     if (task.state === State.DONE) return status;
     if (task.state === State.FAILED) {
       throw new BackupProblem(
         PROBLEMS[task.problem] ?? PROBLEMS[Problem.UNSPECIFIED],
-        task.problem === Problem.NOTHING_SAVED,
+        task.problem === Problem.NOTHING_SAVED ? "Nothing to back up" : undefined,
       );
     }
   }
-  throw new BackupProblem(isUnclear);
+  if (failedPolls) throw new BackupProblem(isUnclear);
+  throw new BackupProblem(isSlow, "Still running");
 }
