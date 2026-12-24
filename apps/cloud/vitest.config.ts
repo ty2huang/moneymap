@@ -27,5 +27,10 @@ export default defineConfig({
       },
     })),
   ],
-  test: { globalSetup: ["./test/globalSetup.ts"], testTimeout: 20_000 },
+  test: {
+    globalSetup: ["./test/globalSetup.ts"],
+    // The first test of a file also waits for the Worker to start, which has taken 20 seconds on GitHub's Windows
+    // machines while they run the other tests.
+    testTimeout: 60_000,
+  },
 });
