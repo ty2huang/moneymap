@@ -25,6 +25,26 @@
 .sheet-page .search {
   min-width: 130px;
 }
+.main-wrap:has(.sheet-page.is-page-width) {
+  /* Or the hidden text and inputs in here would make the whole window scroll too. */
+  position: relative;
+  height: 100dvh;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+.main:has(.sheet-page.is-page-width) {
+  min-height: 0;
+}
+@media (width > 960px) {
+  .main:has(.sheet-page.is-page-width) {
+    max-width: 1180px;
+    padding: 32px 40px 0;
+  }
+  .sheet-page.is-page-width .page-header {
+    margin-bottom: 24px;
+  }
+}
 
 .timeline {
   flex: none;
@@ -35,7 +55,11 @@
   display: grid;
   grid-template-columns: 224px minmax(0, 1fr);
   align-items: center;
-  border-bottom: 1px solid var(--border);
+}
+.time-card {
+  flex: none;
+  margin-bottom: 16px;
+  overflow: hidden;
 }
 .time-info {
   padding: 8px 10px;
@@ -277,7 +301,6 @@
   min-width: 0;
   margin: 0;
   padding: 0;
-  border: 0;
 }
 .filter-pop .time-info {
   display: flex;
