@@ -253,7 +253,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 				// The status says what went wrong.
 				_ = updates.Now(ctx)
 				// Even if nothing changed, because the cloud waits for an answer.
-				link.SetUpdate(updateReport(updates.Status()))
+				updates.Report()
 			}()
 		}
 	}
@@ -269,7 +269,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener) (
 		},
 	})
 	if updates != nil {
-		link.SetUpdate(updateReport(updates.Status()))
+		updates.Report()
 		group.Go(func() error { return updates.Run(ctx) })
 	}
 	if c.noTunnel {

@@ -32,7 +32,7 @@ curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install
 
 ## Update it
 
-MoneyMap Server updates itself. It waits until nobody is using MoneyMap, backs up your records, and goes back to the old version if the new one doesn't work. To update right away, choose **Update now** in the desktop app or on MoneyMap's Household page, or run `moneymap-server update`.
+MoneyMap Server updates itself. It waits until nobody is using MoneyMap, but no longer than a day. It backs up your records, and goes back to the old version if the new one doesn't work. To update right away, choose **Update now** in the desktop app or on MoneyMap's Household page, or run `moneymap-server update`.
 
 Version 0.2.0 and older can't do that yet. Download and install it again, or run the same command again. Your records and the connection to your household stay as they are. [See what's new](https://github.com/ty2huang/moneymap/releases/latest).
 

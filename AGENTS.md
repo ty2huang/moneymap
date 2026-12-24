@@ -8,7 +8,7 @@
 The home server is released first, and the web app and cloud follow days later, once people's servers have updated. Merging puts a change on staging only.
 
 - A new server has to work with the web app and cloud that are online. If it needs something new from them, it also has to work without that.
-- When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and `OLDEST_SERVER_PROTOCOL` in `apps/web/src/data/client.ts`. Release a server with it before the web app.
+- When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in `apps/web/src/data/client.ts`. Release a server with it before the web app.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
 - `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
 

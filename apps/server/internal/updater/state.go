@@ -60,9 +60,6 @@ func (s State) save(ctx context.Context, dir string) error {
 	if err != nil {
 		return err
 	}
-	if err := fileswap.Write(ctx, statePath(dir), data); err != nil {
-		return err
-	}
 	// The server reads it, and may have another account.
-	return os.Chmod(statePath(dir), 0o644)
+	return fileswap.WriteShared(ctx, statePath(dir), data)
 }

@@ -85,6 +85,22 @@ test("a server that doesn't answer or come back isn't updating anymore", async (
   expect(await afterMinutes(16, server)).toMatchObject({ state: ServerState.OFFLINE });
 });
 
+test("a server that updates for long can still be gone for a moment", async () => {
+  const { computer, server, report } = await household();
+  await report(UpdateState.RESTARTING, { state: ServerState.UPDATING });
+  await runInDurableObject(exports.HomeServer.getByName(computer.id), (_, state) => {
+    for (const socket of state.getWebSockets()) {
+      socket.serializeAttachment({
+        ...socket.deserializeAttachment(),
+        provedAt: Date.now() + 20 * MINUTE,
+      });
+    }
+  });
+  computer.disconnect();
+  expect(await afterMinutes(30, server)).toMatchObject({ state: ServerState.UPDATING });
+  expect(await afterMinutes(36, server)).toMatchObject({ state: ServerState.OFFLINE });
+});
+
 test("only owners can update, and only a server that's able to", async () => {
   const { owner, householdId, computer, update, server } = await household();
   const { member } = await admitted(owner, householdId, "Sam Lee");

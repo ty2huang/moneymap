@@ -200,7 +200,7 @@ func removeProgram(exe string) error {
 		return err
 	}
 	if running {
-		err = moveAway(exe)
+		_, err = moveAway(exe)
 	} else {
 		err = fileswap.Remove(context.Background(), exe)
 	}
@@ -218,36 +218,42 @@ func replaceRunning(ctx context.Context, from, to string) error {
 	if os.Rename(from, to) == nil {
 		return nil
 	}
-	awayErr := moveAway(to)
-	if err := fileswap.Rename(ctx, from, to); err != nil {
-		return errors.Join(awayErr, err)
+	moved, awayErr := moveAway(to)
+	err := fileswap.Rename(ctx, from, to)
+	if err == nil {
+		return nil
 	}
-	return nil
+	if moved != "" {
+		err = errors.Join(err, fileswap.Rename(context.Background(), moved, to))
+	}
+	return errors.Join(awayErr, err)
 }
 
-func moveAway(exe string) error {
+// moveAway returns where the program is now, or "" if it wasn't moved. Windows deletes it from there when the computer
+// restarts, unless there's an error.
+func moveAway(exe string) (moved string, err error) {
 	system, err := windows.GetSystemWindowsDirectory()
 	if err != nil {
-		return err
+		return "", err
 	}
 	away, err := os.MkdirTemp(filepath.Join(system, "Temp"), "moneymap-*")
 	if err != nil {
-		return err
+		return "", err
 	}
-	moved := filepath.Join(away, filepath.Base(exe))
+	moved = filepath.Join(away, filepath.Base(exe))
 	if err := fileswap.Rename(context.Background(), exe, moved); err != nil {
-		return errors.Join(err, os.Remove(away))
+		return "", errors.Join(err, os.Remove(away))
 	}
 	for _, path := range []string{moved, away} {
 		name, err := windows.UTF16PtrFromString(path)
 		if err != nil {
-			return err
+			return moved, err
 		}
 		if err := windows.MoveFileEx(name, nil, windows.MOVEFILE_DELAY_UNTIL_REBOOT); err != nil {
-			return err
+			return moved, err
 		}
 	}
-	return nil
+	return moved, nil
 }
 
 func prepare() (folders, service.Service, error) {

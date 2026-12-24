@@ -96,11 +96,13 @@ begin
   Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#DesktopExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
 end;
 
+var
+  Desktop, OldDesktop: String;
+
 // Windows won't replace a program that's open, but lets it be moved. An app that's open during an automatic update keeps
 // working until it's closed.
-procedure MoveDesktopAway;
+function MoveDesktopAway: Boolean;
 var
-  Desktop: String;
   Found: TFindRec;
   Number: Integer;
 begin
@@ -119,7 +121,8 @@ begin
   end;
   Number := 1;
   while FileExists(Desktop + '.old' + IntToStr(Number)) do Number := Number + 1;
-  if FileExists(Desktop) then RenameFile(Desktop, Desktop + '.old' + IntToStr(Number));
+  OldDesktop := Desktop + '.old' + IntToStr(Number);
+  Result := not FileExists(Desktop) or RenameFile(Desktop, OldDesktop);
 end;
 
 // Setup stops before it changes anything else if this returns an error.
@@ -129,7 +132,15 @@ begin
   Result := RunServer(ExpandConstant('{tmp}\moneymap-server.exe'), 'install');
   if Result <> '' then exit;
   if not HasWebView then InstallWebView;
-  MoveDesktopAway;
+  if not MoveDesktopAway then
+    Result := 'The old desktop app couldn''t be replaced. Restart the computer and run Setup again.';
+end;
+
+// Without this, a Setup that was cancelled or failed while it copied files would leave no desktop app.
+procedure DeinitializeSetup;
+begin
+  if (OldDesktop <> '') and not FileExists(Desktop) and FileExists(OldDesktop) and not RenameFile(OldDesktop, Desktop) then
+    Log('The old desktop app couldn''t be put back.');
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -192,6 +193,38 @@ func TestTheNewestVersionStays(t *testing.T) {
 	}
 }
 
+func TestAReleaseThatIsOlderIsNotOffered(t *testing.T) {
+	f := newFake(t)
+	f.options.Version = "1.2.0"
+	f.restart()
+	f.run(t)
+	if err := f.Now(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if status := f.Status(); status != (Status{Latest: "1.2.0"}) {
+		t.Fatalf("got %+v", status)
+	}
+}
+
+func TestTheLastReportIsTheNewest(t *testing.T) {
+	f := newFake(t)
+	var reported Status
+	f.options.OnChange = func(s Status) {
+		time.Sleep(time.Duration(len(s.Latest)%3) * time.Millisecond)
+		reported = s
+	}
+	f.restart()
+	var group sync.WaitGroup
+	for i := range 50 {
+		group.Go(func() { f.change(func(s *Status) { s.Latest = strings.Repeat("1", i) }) })
+		group.Go(f.Report)
+	}
+	group.Wait()
+	if reported != f.Status() {
+		t.Fatalf("reported %+v last, but it's %+v", reported, f.Status())
+	}
+}
+
 func TestNotUpdatingWithoutABackup(t *testing.T) {
 	f := newFake(t)
 	f.timing.quiet = time.Hour
@@ -267,6 +300,11 @@ func TestAnUpdateThatFailed(t *testing.T) {
 	stop := f.run(t)
 	f.expectStart(t, true)
 	f.expectState(t, Restarting)
+	select {
+	case <-f.resumed:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the updater, which could have been stopped, wasn't started again")
+	}
 	f.mu.Lock()
 	f.last = updater.State{RequestID: f.requestID(t), From: "1.0.0", To: "1.1.0", Phase: updater.Failed, Problem: "it broke"}
 	f.mu.Unlock()

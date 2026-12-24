@@ -45,6 +45,9 @@ func explain(next connect.UnaryFunc) connect.UnaryFunc {
 		if err == nil || ctx.Err() != nil {
 			return response, err
 		}
+		if explained := (*connect.Error)(nil); errors.As(err, &explained) {
+			return nil, explained
+		}
 		if errors.Is(err, backup.ErrBadSchedule) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
 		}

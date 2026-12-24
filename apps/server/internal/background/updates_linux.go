@@ -149,11 +149,15 @@ func RunUpdater(version, address string) error {
 	if err != nil {
 		return err
 	}
-	// Whatever was sent, an update that was cut off still has to be finished.
-	if err := receive(ctx, u); err != nil {
-		slog.Error("receiving an update from the server", "error", err)
+	// First what was cut off, because any account can connect and then send nothing for long.
+	err = u.Run(ctx)
+	if err == nil {
+		if err := receive(ctx, u); err != nil {
+			slog.Error("receiving an update from the server", "error", err)
+		}
+		err = u.Run(ctx)
 	}
-	return errors.Join(u.Run(ctx), os.RemoveAll(filepath.Join(dir, inboxName)))
+	return errors.Join(err, os.RemoveAll(filepath.Join(dir, inboxName)))
 }
 
 // receive waits only a moment, because the service also starts with the computer, when nobody has asked for anything.

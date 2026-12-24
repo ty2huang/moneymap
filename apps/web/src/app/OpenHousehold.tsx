@@ -223,8 +223,9 @@ export function OpenHousehold(props: Props) {
   const [wasTooOld, setWasTooOld] = useState(isTooOld);
   if (isTooOld !== wasTooOld) {
     setWasTooOld(isTooOld);
-    // A client that was refused doesn't try again by itself.
-    if (!isTooOld && isRefused && !isLoaded) setClient(connect);
+    // A client that was refused doesn't try again by itself, and one that's connecting can still be refused for what it
+    // asked before.
+    if (!isTooOld && !isLoaded) setClient(connect);
   }
   // Records that are open stay open, so that nothing half typed is lost.
   const update = !isLoaded || isRefused ? serverUpdate : null;

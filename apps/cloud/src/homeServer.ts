@@ -70,7 +70,6 @@ interface MoveIn {
 interface Update {
   latestVersion: string;
   state: UpdateState;
-  reportedAt: number;
 }
 
 interface Saved {
@@ -196,7 +195,6 @@ export class HomeServer extends DurableObject<Env> {
         this.#put("update", {
           latestVersion: message.value.latestVersion.slice(0, MAX_TEXT),
           state: message.value.state,
-          reportedAt: Date.now(),
         });
         this.#forget("updateRequestedAt");
         break;
@@ -551,8 +549,8 @@ export class HomeServer extends DurableObject<Env> {
     if (Date.now() - (this.#get("updateRequestedAt") ?? 0) < UPDATE_ANSWER_MS) {
       return UpdateState.BACKING_UP;
     }
-    const { state, reportedAt } = this.#get("update") ?? { state: UpdateState.UNSPECIFIED };
-    const isOver = !this.#socket() && Date.now() - (reportedAt ?? 0) > UPDATE_RESTART_MS;
+    const state = this.#get("update")?.state ?? UpdateState.UNSPECIFIED;
+    const isOver = Date.now() - this.#lastSeenAt() > UPDATE_RESTART_MS;
     return isUpdating(state) && isOver ? UpdateState.UNSPECIFIED : state;
   }
 
@@ -583,7 +581,7 @@ export class HomeServer extends DurableObject<Env> {
       canUpdate: this.#get("canUpdate") ?? false,
       latestVersion: this.#get("update")?.latestVersion ?? "",
       updateState: this.#updateState(),
-      lastSeenAt: socket ? this.#lastHeard(socket) : (this.#get("lastSeenAt") ?? 0),
+      lastSeenAt: this.#lastSeenAt(),
       address: this.#get("address") ?? "",
       movingOut: this.#get("movingOut"),
       movingIn: this.#get("movingIn"),
@@ -603,6 +601,13 @@ export class HomeServer extends DurableObject<Env> {
     const ping = this.ctx.getWebSocketAutoResponseTimestamp(socket)?.getTime() ?? 0;
     return Math.max(connection.provedAt, ping);
   }
+
+  // Also of a connection that's gone without having been closed yet.
+  #lastSeenAt = () =>
+    Math.max(
+      this.#get("lastSeenAt") ?? 0,
+      ...this.ctx.getWebSockets().map((socket) => this.#lastHeard(socket)),
+    );
 
   #rememberLastSeen(socket: WebSocket) {
     const heard = this.#lastHeard(socket);

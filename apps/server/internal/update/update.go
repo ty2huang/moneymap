@@ -34,7 +34,7 @@ const (
 )
 
 type Status struct {
-	// Latest is the newest release, or empty until the server has looked.
+	// Latest is the newest release, or this version if that's newer. It's empty until the server has looked.
 	Latest string
 	State  State
 	// Problem is why the latest update failed.
@@ -77,6 +77,8 @@ type Updates struct {
 
 	mu     sync.Mutex
 	status Status
+	// Held from reading the status until it's reported, so that an older one can't be reported last.
+	reporting sync.Mutex
 
 	// Only Run uses these.
 	plan     plan
@@ -152,8 +154,15 @@ func (u *Updates) change(do func(*Status)) {
 	after := u.status
 	u.mu.Unlock()
 	if after != before {
-		u.options.OnChange(after)
+		u.Report()
 	}
+}
+
+// Report calls OnChange with the status, even if it hasn't changed.
+func (u *Updates) Report() {
+	u.reporting.Lock()
+	defer u.reporting.Unlock()
+	u.options.OnChange(u.Status())
 }
 
 func (u *Updates) lastUpdate() (status Status, isDecided bool) {
@@ -183,15 +192,24 @@ func (u *Updates) WaitUntilDecided(ctx context.Context) error {
 }
 
 func (u *Updates) finishLast(ctx context.Context) error {
+	var status Status
+	if err := u.waitForUpdater(ctx, func() (isDone bool) {
+		status, isDone = u.lastUpdate()
+		return isDone
+	}); err != nil {
+		return err
+	}
+	u.change(func(s *Status) { *s = status })
+	close(u.decided)
+	return nil
+}
+
+// waitForUpdater starts the updater again if it seems to have stopped.
+func (u *Updates) waitForUpdater(ctx context.Context, isDone func() bool) error {
 	poll, resume := time.NewTicker(u.timing.poll), time.NewTicker(u.timing.resume)
 	defer poll.Stop()
 	defer resume.Stop()
-	for {
-		if status, isDecided := u.lastUpdate(); isDecided {
-			u.change(func(s *Status) { *s = status })
-			close(u.decided)
-			return nil
-		}
+	for !isDone() {
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
@@ -203,6 +221,7 @@ func (u *Updates) finishLast(ctx context.Context) error {
 			}
 		}
 	}
+	return nil
 }
 
 // Now looks for a newer release and installs it. It returns once it has looked, and Status says how the rest goes.
@@ -292,7 +311,7 @@ func (u *Updates) look(ctx context.Context) error {
 	}
 	u.change(func(s *Status) {
 		if s.Latest = latest.Version; !u.hasNewer() {
-			s.State, s.Problem = Idle, ""
+			*s = Status{Latest: u.options.Version}
 		}
 	})
 	return nil
@@ -406,20 +425,21 @@ func (u *Updates) handOver(ctx context.Context, id string) error {
 	if err := u.options.Start(ctx, u.options.Inbox); err != nil {
 		return fmt.Errorf("starting the updater: %w", err)
 	}
-	for deadline := time.Now().Add(u.timing.answer); time.Now().Before(deadline); {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(u.timing.poll):
-		}
-		last, err := u.options.LastUpdate()
-		if err != nil {
-			// The updater may be writing it.
-			continue
-		}
-		if last.RequestID == id && last.Phase == updater.Failed {
-			return errors.New(last.Problem)
-		}
+	waiting, cancel := context.WithTimeout(ctx, u.timing.answer)
+	defer cancel()
+	var last updater.State
+	err := u.waitForUpdater(waiting, func() bool {
+		var err error
+		last, err = u.options.LastUpdate()
+		// The updater may be writing it.
+		return err == nil && last.RequestID == id && last.Phase == updater.Failed
+	})
+	switch {
+	case err == nil:
+		return errors.New(last.Problem)
+	case ctx.Err() != nil:
+		return ctx.Err()
+	default:
+		return errors.New("the updater didn't do anything")
 	}
-	return errors.New("the updater didn't do anything")
 }

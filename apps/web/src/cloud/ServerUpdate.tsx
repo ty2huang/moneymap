@@ -35,7 +35,7 @@ export function ServerUpdate({ householdId, name, server, move, owners }: Props)
       <Notice title="The update didn’t work">
         <p>
           {computer} still has MoneyMap Server {server.version}, which is too old to open this
-          household’s records. They’re safe, and were backed up first.
+          household’s records. They’re safe.
         </p>
         <ol className="unreach-steps">
           <li>Restart {computer}, then try again.</li>

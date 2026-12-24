@@ -1595,7 +1595,8 @@ export const HouseholdService: GenService<{
    * Moves the household to another computer, which copies the records from the old one first. The old one keeps its
    * copy. Nobody can use the records meanwhile, and Household.move says how it goes. Fails like CheckPairingCode does, and
    * with FAILED_PRECONDITION if the household is moving already, or if the old computer is offline or too old to copy
-   * from, with UNIMPLEMENTED if the new one is too old, and with UNAVAILABLE while either is updating.
+   * from, with UNIMPLEMENTED if the new one is too old, and with UNAVAILABLE while either is updating. The
+   * old one doesn't matter with without_records, because it may have broken down during an update.
    *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.MoveServer
    */
