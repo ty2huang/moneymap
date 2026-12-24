@@ -22,7 +22,9 @@ None of it is signed with a certificate, so Windows warns about downloads opened
 
 Merge a pull request that only changes `apps/server/VERSION`, to a version such as `1.2.3`. That releases everything merged so far, with the workflow [Release the server](../.github/workflows/release.yml). Once the commit has been on staging, it builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and tests the server with the web app that's online. Only then, and once it's approved, it publishes them.
 
-If something outside the code made it fail, re-run its failed jobs. Otherwise merge the fix, and then the next version. The next version is also needed if a pull request that changes the workflows is merged before the release is approved, because GitHub then refuses to publish it.
+If something outside the code made it fail, re-run its failed jobs. Otherwise merge the fix, and then the next version. It only starts once the failed release is done, so reject that if it's still waiting for approval.
+
+Don't merge changes to the workflows before a release is approved. GitHub would refuse to publish it, and you'd need the next version.
 
 **Installed servers then update to that release by themselves, usually within a day**, so start with a release that you've tried. A server that's off does it later, and one where it failed 3 times only tries again when someone asks it to.
 

@@ -28,7 +28,7 @@ There are two of everything online, a Worker and a database: staging and product
 
 **Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far, with the workflow [Release the web app](../../.github/workflows/release-web.yml). Once the commit has been on staging, it lists what changes, and tests the new version with the newest released server. If that fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it.
 
-To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too.
+To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too, and first waits for any other release that isn't approved or rejected yet.
 
 Both workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
 

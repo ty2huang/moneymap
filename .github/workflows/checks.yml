@@ -115,11 +115,11 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
-          fetch-depth: 2
+          fetch-depth: 0
       # Merging one starts a release. Staging runs this too, so what fails it can't be released.
       - name: Check that a new version is the only change
         run: |
-          changed=$(git diff --no-renames --name-only HEAD^ HEAD)
+          changed=$(git diff --no-renames --name-only "$BEFORE" HEAD)
           file=$(grep --line-regexp --extended-regexp 'apps/(server|web)/VERSION' <<<"$changed") || exit 0
           if [[ $changed != "$file" || $file == *$'\n'* ]]; then
             echo "::error::A pull request that changes a VERSION file starts a release, so it can't change anything else."
@@ -127,12 +127,15 @@ jobs:
           fi
           new=$(<"$file")
           [[ $new =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$new isn't a version like 1.2.3"; exit 1; }
-          if git cat-file -e "HEAD^:$file"; then
-            old=$(git show "HEAD^:$file")
+          if git cat-file -e "$BEFORE:$file"; then
+            old=$(git show "$BEFORE:$file")
             printf '%s\n' "$old" "$new" | sort --check=silent --unique --version-sort ||
               { echo "::error::$new isn't newer than $old"; exit 1; }
           fi
         shell: bash
+        env:
+          # One push can have several commits. A pull request's first parent is what it merges into.
+          BEFORE: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
 
   tidy:
     name: Formatting and generated code

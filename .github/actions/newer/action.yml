@@ -1,0 +1,20 @@
+name: Check that a server version is newer
+description: Fails unless the version is newer than the newest released server.
+inputs:
+  version:
+    description: Such as 1.2.3
+    required: true
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        newest=$(gh release view --json tagName --jq .tagName)
+        if ! printf '%s\n' "$newest" "v$VERSION" | sort --check=silent --unique --version-sort; then
+          echo "::error::$VERSION isn't newer than the released $newest"
+          exit 1
+        fi
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+        VERSION: ${{ inputs.version }}

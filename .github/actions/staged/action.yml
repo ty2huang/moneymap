@@ -27,22 +27,20 @@ runs:
           done
           return 1
         }
-        # A push starts this and the Staging workflow together, so that one may not be listed at first.
-        listed_by=$((SECONDS + 120))
-        while true; do
-          # Asked before looking for the deployment, which could otherwise finish between the two.
+        # The Staging workflow may not be listed yet, or its deployment not marked as done yet, so one look isn't enough.
+        looks_left=6
+        until on_staging; do
           running=$(gh api "repos/$GH_REPO/actions/workflows/staging.yml/runs?head_sha=$commit" \
-            --jq 'if .total_count == 0 then "unknown" else any(.workflow_runs[]; .status != "completed") end')
-          if on_staging; then
-            echo "commit=$commit" >>"$GITHUB_OUTPUT"
-            exit
-          fi
-          if [[ $running == false || ($running == unknown && $SECONDS -gt $listed_by) ]]; then
-            echo "::error::$commit hasn't been on staging. If the Staging workflow failed, re-run that and then this."
+            --jq 'any(.workflow_runs[]; .status != "completed")')
+          if [[ $running == true ]]; then
+            looks_left=6
+          elif ((--looks_left == 0)); then
+            echo "::error::$commit hasn't been on staging. Re-run the Staging workflow and then this, or merge the next version if main has moved on."
             exit 1
           fi
           sleep 20
         done
+        echo "commit=$commit" >>"$GITHUB_OUTPUT"
       env:
         COMMIT: ${{ inputs.commit }}
         GH_REPO: ${{ github.repository }}

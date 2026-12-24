@@ -49,17 +49,11 @@ jobs:
           commit: ${{ github.sha }}
       - id: new
         if: github.event_name == 'push'
-        run: |
-          version=$(<apps/server/VERSION)
-          newest=$(gh release view --json tagName --jq .tagName)
-          if ! printf '%s\n' "$newest" "v$version" | sort --check=silent --unique --version-sort; then
-            echo "::error::$version isn't newer than the released $newest"
-            exit 1
-          fi
-          echo "version=$version" >>"$GITHUB_OUTPUT"
-        env:
-          GH_REPO: ${{ github.repository }}
-          GH_TOKEN: ${{ github.token }}
+        run: echo "version=$(<apps/server/VERSION)" >>"$GITHUB_OUTPUT"
+      - if: github.event_name == 'push'
+        uses: ./.github/actions/newer
+        with:
+          version: ${{ steps.new.outputs.version }}
 
   server:
     name: Build the server
@@ -390,6 +384,10 @@ jobs:
       - uses: ./.github/actions/taggable
         with:
           commit: ${{ github.sha }}
+      # Starting only failed jobs again doesn't repeat the first check, and a newer server can be out by then.
+      - uses: ./.github/actions/newer
+        with:
+          version: ${{ needs.version.outputs.version }}
       - id: online
         uses: ./.github/actions/online
       # Starting only this job again doesn't repeat the tests.
