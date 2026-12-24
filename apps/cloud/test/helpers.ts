@@ -113,6 +113,7 @@ export class HomeComputer {
     version = "1.0.0",
     protocol = 1,
     canUpdate = true,
+    answersClose = true,
   } = {}) {
     const response = await callWorker(`/api/home-servers/${this.id}`, {
       // Connections are limited per address.
@@ -133,7 +134,7 @@ export class HomeComputer {
       this.closed = event;
       this.#wake();
     });
-    socket.accept();
+    socket.accept({ allowHalfOpen: !answersClose });
     const { nonce } = await this.next("challenge");
     const text = new TextEncoder().encode(`moneymap-home-server\n${origin}\n`);
     const signed = await new Blob([text, new Uint8Array(nonce), channelKey]).arrayBuffer();
@@ -150,10 +151,11 @@ export class HomeComputer {
         canUpdate,
       },
     });
+    return socket;
   }
 
-  send(message: FromServer) {
-    this.#socket?.send(toBinary(FromServerSchema, create(FromServerSchema, { message })));
+  send(message: FromServer, socket = this.#socket) {
+    socket?.send(toBinary(FromServerSchema, create(FromServerSchema, { message })));
   }
 
   async next<C extends Case>(wanted: C): Promise<ValueOf<C>> {

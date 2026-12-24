@@ -156,6 +156,8 @@ export class HomeServer extends DurableObject<Env> {
   }
 
   override async webSocketMessage(socket: WebSocket, data: string | ArrayBuffer) {
+    // What was sent before a connection was replaced can still arrive after it.
+    if (socket.readyState !== WebSocket.OPEN) return;
     if (typeof data === "string" || data.byteLength > MAX_MESSAGE_BYTES) {
       socket.close(1003, "not a FromServer");
       return;
@@ -171,11 +173,13 @@ export class HomeServer extends DurableObject<Env> {
     if ("nonce" in connection) {
       const [serverId = ""] = this.ctx.getTags(socket);
       if (
-        message.case === "proof" &&
-        (await isProof(this.env.APP_ORIGIN, serverId, connection.nonce, message.value))
+        message.case !== "proof" ||
+        !(await isProof(this.env.APP_ORIGIN, serverId, connection.nonce, message.value))
       ) {
+        socket.close(1008, "prove who you are first");
+      } else if (socket.readyState === WebSocket.OPEN) {
         await this.#proved(socket, serverId, message.value);
-      } else socket.close(1008, "prove who you are first");
+      }
       return;
     }
     switch (message.case) {
@@ -621,6 +625,9 @@ export class HomeServer extends DurableObject<Env> {
   }
 
   #send(socket: WebSocket, message: ToServer) {
+    // Sending to one that was closed fails. It stays in getWebSockets until the other side answers or the connection is
+    // found to be gone, which can take long after a computer lost its connection.
+    if (socket.readyState !== WebSocket.OPEN) return;
     socket.send(toBinary(ToServerSchema, create(ToServerSchema, { message })));
   }
 }
