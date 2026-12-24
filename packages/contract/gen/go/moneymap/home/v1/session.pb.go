@@ -1987,7 +1987,7 @@ type ServerStatus struct {
 	// The household's, which the backup schedule uses.
 	TimeZone       string          `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	BackupSchedule *BackupSchedule `protobuf:"bytes,3,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
-	// The last one that worked.
+	// When the records were last backed up, or turned out to be the same as in the newest backup.
 	LastBackupAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_backup_at,json=lastBackupAt,proto3" json:"last_backup_at,omitempty"`
 	// Owners only, and never sent to the cloud. It's chosen on the computer itself, which is the only place that can
 	// browse its folders and check it can write to them.

@@ -55,6 +55,11 @@ export function Backups({ status, backUp, onBack }: Props) {
               : "Unless it syncs to the cloud, pick another."}
           </p>
         )}
+        {folder.leftIn && (
+          <p className="warning">
+            Some earlier backups couldn’t be moved. They’re still in {folder.leftIn}
+          </p>
+        )}
         <div className="setting-controls">
           <button
             type="button"
@@ -62,7 +67,7 @@ export function Backups({ status, backUp, onBack }: Props) {
             disabled={isBusy}
             onClick={folder.choose}
           >
-            Choose…
+            {folder.isMoving ? "Moving…" : "Choose…"}
           </button>
           {!status.isStandardFolder && (
             <button type="button" className="link-subtle" disabled={isBusy} onClick={folder.reset}>
@@ -75,24 +80,29 @@ export function Backups({ status, backUp, onBack }: Props) {
       <Schedule schedule={status.schedule} />
 
       <div className="screen-end">
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          disabled={isBusy}
-          onClick={() => {
-            folder.clearProblem();
-            backUp.mutate(undefined);
-          }}
-        >
-          {status.busy || backUp.isPending ? "Working…" : "Back up now"}
-        </button>
-        <button
-          type="button"
-          className="btn btn-ghost btn-block"
-          disabled={isBusy}
-          onClick={() => setIsRestoring(true)}
-        >
-          Restore a backup…
+        <div className="actions">
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={isBusy}
+            onClick={() => {
+              folder.clearProblem();
+              backUp.mutate(undefined);
+            }}
+          >
+            {status.busy || backUp.isPending ? "Working…" : "Back up now"}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            disabled={isBusy}
+            onClick={() => setIsRestoring(true)}
+          >
+            Restore a backup…
+          </button>
+        </div>
+        <button type="button" className="btn btn-primary btn-block" onClick={onBack}>
+          Done
         </button>
       </div>
       {isRestoring && (

@@ -1,0 +1,155 @@
+package backup
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"errors"
+	"fmt"
+	"io"
+	"io/fs"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"runtime"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
+)
+
+// moveBackups moves the household's backups out of the folder in use, and nothing else that's in it. leftIn is that folder
+// if some couldn't be moved.
+func (b *Backups) moveBackups(ctx context.Context, current settings, to string) (leftIn string) {
+	household, paired := b.records.Household()
+	from := b.folder(current)
+	if !paired || isSameFolder(from, to) {
+		return ""
+	}
+	backups, err := list(from, household.ID, b.now())
+	if err == nil && len(backups) == 0 && current.Folder != "" {
+		err = recogniseFolder(from)
+	}
+	if err != nil {
+		slog.Warn("looking for backups to move", "error", err)
+		if _, hasSome := current.latestOf(household.ID); !hasSome {
+			return ""
+		}
+		return from
+	}
+	for _, backup := range backups {
+		if err := move(ctx, backup.Path, filepath.Join(to, filepath.Base(backup.Path))); err != nil {
+			slog.Warn("moving a backup", "error", err)
+			leftIn = from
+		}
+	}
+	return leftIn
+}
+
+func isSameFolder(one, other string) bool {
+	a, err := os.Stat(one)
+	if err != nil {
+		return false
+	}
+	b, err := os.Stat(other)
+	return err == nil && os.SameFile(a, b)
+}
+
+// move only deletes the file at from once the one at to is the same.
+func move(ctx context.Context, from, to string) error {
+	source, err := openBackup(from)
+	if err != nil {
+		return err
+	}
+	err = copyBackup(ctx, source, to)
+	if err := errors.Join(err, source.Close()); err != nil {
+		return err
+	}
+	return fileswap.Remove(ctx, from)
+}
+
+// openBackup doesn't follow links, because other people may be able to change a backup folder: through a link that they put
+// there, the server would copy one of its own files to where they can read it.
+func openBackup(path string) (*os.File, error) {
+	file, err := os.Open(path)
+	if err != nil {
+		return nil, err
+	}
+	opened, err := file.Stat()
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	named, err := os.Lstat(path)
+	if err == nil && (named.Mode()&fs.ModeSymlink != 0 || !os.SameFile(named, opened)) {
+		err = fmt.Errorf("%s is a link", path)
+	}
+	if err != nil {
+		return nil, errors.Join(err, file.Close())
+	}
+	return file, nil
+}
+
+func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
+	if _, err := os.Lstat(to); err == nil {
+		sum := sha256.New()
+		if _, err := io.Copy(sum, reader{ctx, source}); err != nil {
+			return err
+		}
+		return hasSum(ctx, to, sum.Sum(nil))
+	}
+	partial := to + partialExtension
+	if err := fileswap.Remove(ctx, partial); err != nil {
+		return err
+	}
+	file, err := os.OpenFile(partial, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+	if err != nil {
+		return err
+	}
+	defer func() {
+		if err != nil {
+			err = errors.Join(err, fileswap.Remove(ctx, partial))
+		}
+	}()
+	sum := sha256.New()
+	_, err = io.Copy(io.MultiWriter(file, sum), reader{ctx, source})
+	if err == nil {
+		err = file.Sync()
+	}
+	if err := errors.Join(err, file.Close()); err != nil {
+		return err
+	}
+	if err := hasSum(ctx, partial, sum.Sum(nil)); err != nil {
+		return err
+	}
+	if err := fileswap.Rename(ctx, partial, to); err != nil {
+		return err
+	}
+	flushFolder(filepath.Dir(to))
+	return nil
+}
+
+func hasSum(ctx context.Context, path string, want []byte) error {
+	file, err := openBackup(path)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = file.Close() }()
+	sum := sha256.New()
+	if _, err := io.Copy(sum, reader{ctx, file}); err != nil {
+		return err
+	}
+	if !bytes.Equal(sum.Sum(nil), want) {
+		return fmt.Errorf("%s is different from the original", path)
+	}
+	return nil
+}
+
+// flushFolder makes a new name in a folder survive a power cut, so that a file isn't gone from both its old and its new
+// place. Windows has no such call, and neither do some network drives, so it's only tried.
+func flushFolder(path string) {
+	if runtime.GOOS == "windows" {
+		return
+	}
+	if folder, err := os.Open(path); err == nil {
+		_ = folder.Sync()
+		_ = folder.Close()
+	}
+}

@@ -375,6 +375,9 @@ func (t terminal) setFolder(ctx context.Context, folder string) error {
 		return err
 	}
 	printBackupStatus(response.GetBackup())
+	if leftIn := response.GetBackupsLeftIn(); leftIn != "" {
+		fmt.Printf("Some earlier backups couldn't be moved, and are still in %s\n", leftIn)
+	}
 	return nil
 }
 
@@ -443,7 +446,7 @@ func (t terminal) restore(ctx context.Context, file string) error {
 	if found.GetLastChangeAt() != nil {
 		fmt.Printf("The last change in it is from %s.\n", moment(found.GetLastChangeAt()))
 	}
-	sure, err := t.confirm("Replace the household's records with these? The server backs up the current ones first.")
+	sure, err := t.confirm("Replace the household's records with these? The server first backs up any that it has now.")
 	if err != nil || !sure {
 		return err
 	}

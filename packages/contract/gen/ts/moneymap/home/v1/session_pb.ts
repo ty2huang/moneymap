@@ -998,7 +998,7 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
   backupSchedule?: BackupSchedule | undefined;
 
   /**
-   * The last one that worked.
+   * When the records were last backed up, or turned out to be the same as in the newest backup.
    *
    * @generated from field: google.protobuf.Timestamp last_backup_at = 4;
    */

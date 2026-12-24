@@ -73,6 +73,8 @@ export function useBackupFolder(status: BackupStatus) {
   });
   return {
     problem: set.error ? errorText(set.error) : status.problem && problemText(status.problem.kind),
+    leftIn: set.data?.backupsLeftIn,
+    isMoving: set.isPending,
     isBusy: status.busy || set.isPending || pick.isPending,
     choose: () => {
       set.reset();

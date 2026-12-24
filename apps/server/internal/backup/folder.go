@@ -20,9 +20,7 @@ const (
 	partialExtension = ".partial"
 	timeInName       = "20060102T150405Z"
 
-	keepFor = 30 * 24 * time.Hour
-	// However old they are, so that a clock that was wrong for a moment can't delete them all.
-	keepAtLeast = 5
+	keep = 10
 
 	noteName = "About these MoneyMap backups.txt"
 	note     = `MoneyMap Server keeps encrypted backups of your household's records in this folder.
@@ -95,23 +93,13 @@ func newestFirst(backups []Backup, now time.Time) {
 	})
 }
 
-// extra picks the backups to delete.
-func extra(newestFirst []Backup, now time.Time) []Backup {
-	var picked []Backup
-	for i, backup := range newestFirst {
-		if i >= keepAtLeast && now.Sub(backup.MadeAt) > keepFor {
-			picked = append(picked, backup)
-		}
-	}
-	return picked
-}
-
+// prune deletes all but the newest ones.
 func prune(ctx context.Context, folder, householdID string, now time.Time) error {
 	backups, err := list(folder, householdID, now)
 	if err != nil {
 		return err
 	}
-	for _, backup := range extra(backups, now) {
+	for _, backup := range backups[min(keep, len(backups)):] {
 		if err := fileswap.Remove(ctx, backup.Path); err != nil {
 			return err
 		}

@@ -245,6 +245,19 @@ test("says when a backup worked, and goes back home", async () => {
   expect(screen.queryByRole("dialog")).toBeNull();
 });
 
+test("says which backups couldn’t be moved to a new folder", async () => {
+  stub.setBackupFolder?.mockImplementation(async () => ({
+    ...change({ folder: "F:\\Backups" }),
+    backupsLeftIn: "E:\\MoneyMap backups",
+  }));
+  await open("Backups");
+  vi.mocked(pickFolder).mockResolvedValue("F:\\Backups");
+  await click("Choose…");
+  expect(await screen.findByText(/couldn’t be moved.*E:\\MoneyMap backups/)).toBeDefined();
+  await click("Done");
+  expect(await screen.findByRole("heading", { name: "Your records are online" })).toBeDefined();
+});
+
 test("says when there was nothing new to back up", async () => {
   const at = (day: number) => timestampFromMs(Date.UTC(2026, 0, day, 8));
   stub.backUpNow?.mockImplementation(async () => ({

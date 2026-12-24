@@ -217,33 +217,45 @@ func (s settings) latestOf(householdID string) (at time.Time, ok bool) {
 	return s.Latest.At, true
 }
 
-// SetFolder makes backups go to a folder, or to the standard one if it's empty. It doesn't make a backup.
-func (b *Backups) SetFolder(ctx context.Context, folder string) error {
+// SetFolder makes backups go to a folder, or to the standard one if it's empty, after any backup that's running. It moves
+// the household's backups there. leftIn is the old folder if some couldn't be moved. It doesn't make a backup.
+func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, err error) {
+	if err := b.start(ctx); err != nil {
+		return "", err
+	}
+	defer b.finish()
 	if folder != "" {
 		if !filepath.IsAbs(folder) {
-			return &Error{FolderMissing, fmt.Errorf("%q isn't a full path", folder)}
+			return "", &Error{FolderMissing, fmt.Errorf("%q isn't a full path", folder)}
 		}
 		folder = filepath.Clean(folder)
 		if err := useFolder(ctx, folder); err != nil {
-			return err
+			return "", err
 		}
 		if isAt(folder, b.standardFolder()) {
 			folder = ""
 		}
 	}
-	found := b.latestIn(b.folder(settings{Folder: folder}))
+	// Someone who closes the app meanwhile shouldn't end up with some of them in each folder.
+	ctx = context.WithoutCancel(ctx)
+	b.mu.Lock()
+	current := b.settings
+	b.mu.Unlock()
+	to := b.folder(settings{Folder: folder})
+	leftIn = b.moveBackups(ctx, current, to)
+	found := b.latestIn(to)
 	if err := b.change(ctx, func(s *settings) {
-		// What's known about the one that's already there stays.
+		// What's known about the one that's already there or was moved stays.
 		if found == nil || s.Latest == nil || found.File != s.Latest.File {
 			s.Latest = found
 		}
 		s.Folder, s.Since = folder, b.now().UTC()
 	}); err != nil {
-		return err
+		return "", err
 	}
 	b.setProblem(nil)
 	b.checkSoon()
-	return nil
+	return leftIn, nil
 }
 
 // latestIn finds the household's newest backup in a folder, or nil.
@@ -333,15 +345,15 @@ func (b *Backups) isDue(ctx context.Context) bool {
 		slog.Error("finding out if a backup is due", "error", err)
 		return false
 	}
-	if records.IsUntouched {
-		// A new computer has none until someone restores a backup, and an empty one would be offered before those.
-		return false
-	}
 	b.mu.Lock()
 	current, isFailing := b.settings, b.problem != nil
 	b.mu.Unlock()
 	if isFailing {
 		return true
+	}
+	if records.IsUntouched {
+		// A new computer has none until someone restores a backup, and an empty one would be offered before those.
+		return false
 	}
 	now := b.now().In(records.TimeZone)
 	made, isMade := current.latestOf(household.ID)
@@ -398,12 +410,7 @@ func (b *Backups) BackUp(ctx context.Context) (isNew bool, err error) {
 	if ctx.Err() != nil || errors.Is(err, errNotPaired) {
 		return isNew, err
 	}
-	b.mu.Lock()
-	defer b.mu.Unlock()
-	// Someone may have chosen another folder meanwhile.
-	if b.settings.Folder == folder {
-		b.problem = err
-	}
+	b.setProblem(err)
 	return isNew, err
 }
 
@@ -438,14 +445,15 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, chosen string) (isNew bo
 	})
 }
 
-// isIn doesn't open the backup, which was read back when it was made.
+// isIn doesn't open the backup, which was read back when it was made. It doesn't ask Mode().IsRegular(), which can be false
+// for files that OneDrive and Dropbox sync on Windows.
 func (l *latest) isIn(folder string) bool {
 	info, err := os.Stat(filepath.Join(folder, l.File))
-	return err == nil && info.Mode().IsRegular() && info.Size() == l.Size
+	return err == nil && !info.IsDir() && info.Size() == l.Size
 }
 
 // BackUpHere makes a backup in the standard folder, which is always there, for before something risky. It does nothing if
-// there's nothing to lose yet.
+// there's nothing to lose yet, or if backups go to that folder and the newest one has the same records.
 func (b *Backups) BackUpHere(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {
 		return err
@@ -457,7 +465,8 @@ func (b *Backups) BackUpHere(ctx context.Context) error {
 	if records, err := b.records.Describe(ctx); err != nil || records.IsUntouched {
 		return err
 	}
-	return b.backUpTo(ctx, "")
+	_, err := b.backUpUnlessSame(ctx, "")
+	return err
 }
 
 func (b *Backups) backUpTo(ctx context.Context, chosen string) error {

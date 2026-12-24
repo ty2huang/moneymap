@@ -49,8 +49,8 @@ export function Restore({ folder, timeZone, onClose }: Props) {
       >
         <Contents backup={inspect.data} timeZone={timeZone} />
         <p>
-          This replaces the records that everyone in your household sees now. The current ones are
-          backed up first, so you can go back.
+          This replaces the records that everyone in your household sees now. Any that are here now
+          are backed up first, so you can go back.
         </p>
         {restore.error && (
           <p className="problem" role="alert">
