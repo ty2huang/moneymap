@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"testing/synctest"
 	"time"
 )
 
@@ -65,25 +66,72 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 	}
 }
 
-func TestBackupsStayIfTheNewFolderCantBeSaved(t *testing.T) {
+// blockSettings puts something in the way of the file, so that it can't be saved.
+func (f *fixture) blockSettings() {
+	f.t.Helper()
+	if err := os.RemoveAll(f.settingsPath()); err != nil {
+		f.t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(f.settingsPath(), "in the way"), 0o700); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func TestSettingsThatCantBeSavedDontAddMoreBackups(t *testing.T) {
+	// Skips the wait between tries.
+	synctest.Test(t, func(t *testing.T) {
+		f := setUp(t)
+		f.addSample()
+		f.blockSettings()
+		for range 3 {
+			f.clock = f.clock.Add(time.Hour)
+			if _, err := f.BackUp(t.Context()); err == nil {
+				t.Error("it says that it worked")
+			}
+		}
+		if made := f.list(); len(made) != 1 {
+			t.Errorf("got %d", len(made))
+		}
+	})
+}
+
+func TestAnOlderBackupThatStaysDoesntChangeTheNewest(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
+	older := filepath.Base(f.backUpAndList()[0].Path)
+	f.clock = f.clock.Add(time.Hour)
+	f.edit()
 	f.backUpAndList()
-	standard, folder := f.standardFolder(), t.TempDir()
-	// Something in the way of the file, which works like a full drive.
-	settingsFile := f.settingsPath()
-	if err := os.Remove(settingsFile); err != nil {
+	f.clock = f.clock.AddDate(0, 0, 3)
+	f.wantNew(false, "without a change")
+	before, folder := f.status(), t.TempDir()
+	if err := os.WriteFile(filepath.Join(folder, older), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(settingsFile, "in the way"), 0o700); err != nil {
-		t.Fatal(err)
+	if leftIn := f.setFolder(folder); leftIn != before.Folder {
+		t.Errorf("some are left in %q", leftIn)
 	}
-	if _, err := f.SetFolder(t.Context(), folder); err == nil {
-		t.Error("it says that it worked")
+	if after := f.status(); !after.LatestAt.Equal(before.LatestAt) || !after.FileAt.Equal(before.FileAt) {
+		t.Errorf("got %+v, not %+v", after, before)
 	}
-	if status := f.status(); status.Folder != standard || f.countIn(standard) != 1 {
-		t.Errorf("%d are left, with %+v", f.countIn(standard), status)
-	}
+	f.wantNew(false, "after moving")
+}
+
+func TestBackupsStayIfTheNewFolderCantBeSaved(t *testing.T) {
+	// Skips the wait between tries.
+	synctest.Test(t, func(t *testing.T) {
+		f := setUp(t)
+		f.addSample()
+		f.backUpAndList()
+		standard, folder := f.standardFolder(), t.TempDir()
+		f.blockSettings()
+		if _, err := f.SetFolder(t.Context(), folder); err == nil {
+			t.Error("it says that it worked")
+		}
+		if status := f.status(); status.Folder != standard || f.countIn(standard) != 1 {
+			t.Errorf("%d are left, with %+v", f.countIn(standard), status)
+		}
+	})
 }
 
 func TestChoosingTheSameFolderMovesNothing(t *testing.T) {

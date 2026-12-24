@@ -74,10 +74,10 @@ type latest struct {
 	HouseholdID string    `json:"householdId"`
 	At          time.Time `json:"at"`
 	File        string    `json:"file"`
-	// Records is the store.Description's Version, and Sum the SHA-256 of the database in the file. They're empty if it's not
-	// known what the backup holds.
+	// Sum is the SHA-256 of the database in the file.
+	Sum []byte `json:"sum,omitempty"`
+	// Records is the store.Description's Version, or empty if that's not known.
 	Records string `json:"records,omitempty"`
-	Sum     []byte `json:"sum,omitempty"`
 	// CheckedAt is when the records last turned out to be the same as in this backup.
 	CheckedAt time.Time `json:"checkedAt,omitzero"`
 }
@@ -255,7 +255,7 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 	found := b.latestIn(ctx, path)
 	if err := b.change(ctx, func(s *settings) {
 		// What's known about the newest one stays, if that's still the newest.
-		if leftIn != "" || found == nil || s.Latest == nil || found.File != s.Latest.File {
+		if found == nil || s.Latest == nil || found.File != s.Latest.File || !bytes.Equal(found.Sum, s.Latest.Sum) {
 			s.Latest = found
 		}
 		s.Folder, s.Since, s.Failed = folder, b.now().UTC(), false
@@ -288,11 +288,12 @@ func (b *Backups) latestIn(ctx context.Context, folder string) *latest {
 		if backup.MadeAt.After(now) {
 			break
 		}
-		if _, err := sumOf(ctx, backup.Path, keys...); err != nil {
+		sum, err := sumOf(ctx, backup.Path, keys...)
+		if err != nil {
 			slog.Warn("looking for the newest backup", "error", err)
 			continue
 		}
-		return &latest{HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path)}
+		return &latest{HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path), Sum: sum}
 	}
 	return nil
 }
@@ -549,11 +550,16 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 	if err != nil {
 		return err
 	}
-	if err := b.change(ctx, func(s *settings) {
+	remember := func(s *settings) {
 		if s.Folder == chosen {
 			s.Latest = made
 		}
-	}); err != nil {
+	}
+	if err := b.change(ctx, remember); err != nil {
+		// Without this, each new try would make another file.
+		b.mu.Lock()
+		remember(&b.settings)
+		b.mu.Unlock()
 		return err
 	}
 	slog.Info("backed up")
