@@ -29,8 +29,7 @@ runs:
         pnpm --filter @moneymap/cloud exec cf build --mode "$TO"
       env:
         TO: ${{ inputs.to }}
-        # Where MoneyMap Server (Staging) listens.
-        VITE_SETUP_PAGE: ${{ inputs.to == 'staging' && 'http://localhost:47824' || '' }}
+        VITE_STAGING: ${{ inputs.to == 'staging' }}
     - id: find
       shell: bash
       working-directory: apps/cloud

@@ -3,9 +3,8 @@ import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Field } from "../ui/Dialog";
 import { codeOf, households, MAX_NAME } from "./api";
+import { SERVER } from "./serverInstall";
 
-// Staging has a server of its own, which can be on the same computer as the real one.
-const SETUP_PAGE = import.meta.env.VITE_SETUP_PAGE || "http://localhost:47821";
 const CODE_LENGTH = 6;
 
 const CODE_ERRORS: Partial<Record<Code, string>> = {
@@ -75,12 +74,12 @@ export function usePairing() {
 
 const HOW_TO_PAIR = (
   <>
-    <a href="/download" target="_blank" rel="noopener">
-      Install MoneyMap Server
+    <a href={SERVER.download} target="_blank" rel="noopener">
+      Install {SERVER.name}
     </a>{" "}
     on the computer that will keep this household’s records, open{" "}
-    <a href={SETUP_PAGE} target="_blank" rel="noopener">
-      {new URL(SETUP_PAGE).host}
+    <a href={SERVER.setupPage} target="_blank" rel="noopener">
+      {new URL(SERVER.setupPage).host}
     </a>{" "}
     there, and enter the code it shows.
   </>
