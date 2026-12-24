@@ -2,6 +2,7 @@
 set -e
 
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
+  systemctl disable --quiet --now moneymap-server-updater.socket moneymap-server-updater.service
   loginctl list-users --no-legend | while read -r uid _; do
     program=$(systemctl --user --machine="$uid@.host" show moneymap-server.service --property=ExecStart </dev/null) || {
       echo "Couldn't check if MoneyMap Server runs for user $uid. If it does, it keeps running until the computer restarts." >&2

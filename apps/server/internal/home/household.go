@@ -148,6 +148,12 @@ func (h *Household) DropOutdated() {
 	}
 }
 
+func (h *Household) IsInUse() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.hub != nil && h.hub.IsInUse()
+}
+
 // Household always returns true. It's there for backup.Records.
 func (h *Household) Household() (store.Household, bool) { return h.options.Household, true }
 

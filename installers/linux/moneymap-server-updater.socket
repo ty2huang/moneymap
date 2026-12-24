@@ -1,0 +1,12 @@
+[Unit]
+Description=Lets MoneyMap Server ask for updates
+Documentation=https://github.com/ty2huang/moneymap
+
+[Socket]
+ListenStream=/run/moneymap-server-updater.sock
+# The server runs as an ordinary account. Anyone may ask, because the updater only installs newer releases that MoneyMap
+# signed.
+SocketMode=0666
+
+[Install]
+WantedBy=sockets.target

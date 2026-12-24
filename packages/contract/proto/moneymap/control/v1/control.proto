@@ -32,6 +32,10 @@ service ControlService {
   rpc InspectBackup(InspectBackupRequest) returns (InspectBackupResponse);
   // Replaces the household's records with the ones in a backup. The server first backs up the records it has.
   rpc RestoreBackup(RestoreBackupRequest) returns (RestoreBackupResponse);
+
+  // Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
+  // goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
+  rpc UpdateNow(UpdateNowRequest) returns (UpdateNowResponse);
 }
 
 message Problem {
@@ -85,6 +89,28 @@ message GetStatusResponse {
   string security_code = 8;
   // A household is moving here from another computer. The server is paired once its records are copied.
   bool moving_in = 9;
+  UpdateStatus update = 10;
+}
+
+message UpdateStatus {
+  // False for a server that wasn't installed from a release.
+  bool can_update = 1;
+  // The newest release that the server knows about. Empty until it has looked.
+  string latest_version = 2;
+  UpdateState state = 3;
+  // Why the latest update didn't work, in English and for people who can look into it. Empty if it did.
+  string problem = 4;
+}
+
+enum UpdateState {
+  UPDATE_STATE_UNSPECIFIED = 0;
+  UPDATE_STATE_BACKING_UP = 1;
+  UPDATE_STATE_INSTALLING = 2;
+  // The new version is being installed, or was and still has to show that it works. The server is gone for a while, and
+  // can already have the new version. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old
+  // version is back.
+  UPDATE_STATE_RESTARTING = 3;
+  UPDATE_STATE_FAILED = 4;
 }
 
 message BackupStatus {
@@ -180,4 +206,9 @@ message RestoreBackupRequest {
 }
 message RestoreBackupResponse {
   BackupStatus backup = 1;
+}
+
+message UpdateNowRequest {}
+message UpdateNowResponse {
+  UpdateStatus update = 1;
 }

@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Builds what a release has for the command line: ./installers/build.sh <version> <address of the cloud> <folder>
+# The tests of updates set UPDATE_ADDRESS and UPDATE_KEYS, so that the server looks for releases there and trusts those.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -10,12 +11,17 @@ module=github.com/ty2huang/moneymap/apps/server
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+flags="-s -w -X main.defaultCloud=$cloud -X $module/internal/httpapi.Version=$version"
+if [ -n "${UPDATE_ADDRESS:-}" ]; then
+  flags+=" -X $module/internal/release.address=$UPDATE_ADDRESS -X $module/internal/release.publicKeys=$UPDATE_KEYS"
+fi
+
 build() {
   mkdir "$work/$1-$2"
   (
     cd apps/server
     CGO_ENABLED=0 GOOS=$1 GOARCH=$2 go build -trimpath \
-      -ldflags "-s -w -X main.defaultCloud=$cloud -X $module/internal/httpapi.Version=$version" \
+      -ldflags "$flags" \
       -o "$work/$1-$2/" ./cmd/moneymap-server
   )
 }

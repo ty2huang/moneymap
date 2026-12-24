@@ -332,6 +332,13 @@ const ICONS = {
       <path d="m19 12-7 7-7-7" />
     </>
   ),
+  download: (
+    <>
+      <path d="M12 4v11" />
+      <path d="m7.5 10.5 4.5 4.5 4.5-4.5" />
+      <path d="M4.5 19.5h15" />
+    </>
+  ),
   arrowLeft: (
     <>
       <path d="M19 12H5" />

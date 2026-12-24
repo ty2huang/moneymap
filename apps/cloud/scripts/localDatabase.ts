@@ -9,7 +9,10 @@ interface Options {
   dir?: string;
   // 0 picks a free one.
   port: number;
+  migrations?: string;
 }
+
+const OWN_MIGRATIONS = fileURLToPath(new URL("../migrations", import.meta.url));
 
 const SSL_REQUEST = 80877103;
 const READY = "Z".charCodeAt(0);
@@ -22,11 +25,9 @@ const SYNC = new Uint8Array(["S".charCodeAt(0), 0, 0, 0, 4]);
 // PGlite has one session, so connections take turns: a turn lasts until the server says it's idle, which is after a
 // transaction ends. @electric-sql/pglite-socket switches after each message instead, which mixes up the queries of two
 // connections: https://github.com/electric-sql/pglite/tree/main/packages/pglite-socket
-export async function startLocalDatabase({ dir, port }: Options) {
+export async function startLocalDatabase({ dir, port, migrations = OWN_MIGRATIONS }: Options) {
   const postgres = await PGlite.create(dir);
-  await migrate(drizzle(postgres), {
-    migrationsFolder: fileURLToPath(new URL("../migrations", import.meta.url)),
-  });
+  await migrate(drizzle(postgres), { migrationsFolder: migrations });
 
   let lastTurn = Promise.resolve();
   function takeTurn(): Promise<() => void> {

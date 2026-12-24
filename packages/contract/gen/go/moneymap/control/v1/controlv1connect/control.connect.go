@@ -65,6 +65,9 @@ const (
 	// ControlServiceRestoreBackupProcedure is the fully-qualified name of the ControlService's
 	// RestoreBackup RPC.
 	ControlServiceRestoreBackupProcedure = "/moneymap.control.v1.ControlService/RestoreBackup"
+	// ControlServiceUpdateNowProcedure is the fully-qualified name of the ControlService's UpdateNow
+	// RPC.
+	ControlServiceUpdateNowProcedure = "/moneymap.control.v1.ControlService/UpdateNow"
 )
 
 // ControlServiceClient is a client for the moneymap.control.v1.ControlService service.
@@ -86,6 +89,9 @@ type ControlServiceClient interface {
 	InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error)
 	// Replaces the household's records with the ones in a backup. The server first backs up the records it has.
 	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
+	// Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
+	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
+	UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error)
 }
 
 // NewControlServiceClient constructs a client for the moneymap.control.v1.ControlService service.
@@ -153,6 +159,12 @@ func NewControlServiceClient(httpClient connect.HTTPClient, baseURL string, opts
 			connect.WithSchema(controlServiceMethods.ByName("RestoreBackup")),
 			connect.WithClientOptions(opts...),
 		),
+		updateNow: connect.NewClient[v1.UpdateNowRequest, v1.UpdateNowResponse](
+			httpClient,
+			baseURL+ControlServiceUpdateNowProcedure,
+			connect.WithSchema(controlServiceMethods.ByName("UpdateNow")),
+			connect.WithClientOptions(opts...),
+		),
 	}
 }
 
@@ -167,6 +179,7 @@ type controlServiceClient struct {
 	listBackups        *connect.Client[v1.ListBackupsRequest, v1.ListBackupsResponse]
 	inspectBackup      *connect.Client[v1.InspectBackupRequest, v1.InspectBackupResponse]
 	restoreBackup      *connect.Client[v1.RestoreBackupRequest, v1.RestoreBackupResponse]
+	updateNow          *connect.Client[v1.UpdateNowRequest, v1.UpdateNowResponse]
 }
 
 // GetStatus calls moneymap.control.v1.ControlService.GetStatus.
@@ -250,6 +263,15 @@ func (c *controlServiceClient) RestoreBackup(ctx context.Context, req *v1.Restor
 	return nil, err
 }
 
+// UpdateNow calls moneymap.control.v1.ControlService.UpdateNow.
+func (c *controlServiceClient) UpdateNow(ctx context.Context, req *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error) {
+	response, err := c.updateNow.CallUnary(ctx, connect.NewRequest(req))
+	if response != nil {
+		return response.Msg, err
+	}
+	return nil, err
+}
+
 // ControlServiceHandler is an implementation of the moneymap.control.v1.ControlService service.
 type ControlServiceHandler interface {
 	// While the server isn't paired, this also asks the cloud for a pairing code. The first answer may not have it yet, so
@@ -269,6 +291,9 @@ type ControlServiceHandler interface {
 	InspectBackup(context.Context, *v1.InspectBackupRequest) (*v1.InspectBackupResponse, error)
 	// Replaces the household's records with the ones in a backup. The server first backs up the records it has.
 	RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error)
+	// Looks for a newer version, and installs it if there is one. Answers once it has looked, and GetStatus says how the rest
+	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
+	UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error)
 }
 
 // NewControlServiceHandler builds an HTTP handler from the service implementation. It returns the
@@ -332,6 +357,12 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 		connect.WithSchema(controlServiceMethods.ByName("RestoreBackup")),
 		connect.WithHandlerOptions(opts...),
 	)
+	controlServiceUpdateNowHandler := connect.NewUnaryHandlerSimple(
+		ControlServiceUpdateNowProcedure,
+		svc.UpdateNow,
+		connect.WithSchema(controlServiceMethods.ByName("UpdateNow")),
+		connect.WithHandlerOptions(opts...),
+	)
 	return "/moneymap.control.v1.ControlService/", http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case ControlServiceGetStatusProcedure:
@@ -352,6 +383,8 @@ func NewControlServiceHandler(svc ControlServiceHandler, opts ...connect.Handler
 			controlServiceInspectBackupHandler.ServeHTTP(w, r)
 		case ControlServiceRestoreBackupProcedure:
 			controlServiceRestoreBackupHandler.ServeHTTP(w, r)
+		case ControlServiceUpdateNowProcedure:
+			controlServiceUpdateNowHandler.ServeHTTP(w, r)
 		default:
 			http.NotFound(w, r)
 		}
@@ -395,4 +428,8 @@ func (UnimplementedControlServiceHandler) InspectBackup(context.Context, *v1.Ins
 
 func (UnimplementedControlServiceHandler) RestoreBackup(context.Context, *v1.RestoreBackupRequest) (*v1.RestoreBackupResponse, error) {
 	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.RestoreBackup is not implemented"))
+}
+
+func (UnimplementedControlServiceHandler) UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error) {
+	return nil, connect.NewError(connect.CodeUnimplemented, errors.New("moneymap.control.v1.ControlService.UpdateNow is not implemented"))
 }

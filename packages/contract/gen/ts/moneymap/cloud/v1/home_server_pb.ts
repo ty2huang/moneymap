@@ -16,6 +16,8 @@
 //   server -> PairingCodeRequest   cloud -> PairingCode
 //   server -> MoveSourceRequest    cloud -> MoveSource
 //   server -> MoveReport
+//   server -> UpdateReport
+//   cloud  -> UpdateRequest
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -30,7 +32,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiuQIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIAEIJCgdtZXNzYWdlIusBCghUb1NlcnZlchIxCgljaGFsbGVuZ2UYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5DaGFsbGVuZ2VIABIzCgphc3NpZ25tZW50GAIgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuQXNzaWdubWVudEgAEjYKDHBhaXJpbmdfY29kZRgDIAEoCzIeLm1vbmV5bWFwLmNsb3VkLnYxLlBhaXJpbmdDb2RlSAASNAoLbW92ZV9zb3VyY2UYBCABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU291cmNlSABCCQoHbWVzc2FnZSIaCglDaGFsbGVuZ2USDQoFbm9uY2UYASABKAwiaQoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDBIQCghjYW5fbW92ZRgFIAEoCCK5AgoKQXNzaWdubWVudBISCgp0b2tlbl9rZXlzGAEgAygMEjcKCWhvdXNlaG9sZBgCIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEikKBnR1bm5lbBgDIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLlR1bm5lbBI3Cg5tZW1iZXJfY2hhbmdlcxgEIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlckNoYW5nZRIwCgptb3Zpbmdfb3V0GAUgASgLMhwubW9uZXltYXAuY2xvdWQudjEuTW92aW5nT3V0EjcKCW1vdmluZ19pbhgGIAEoCzIkLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbmVkSG91c2Vob2xkEg8KB21vdmVfaWQYByABKAkiHAoJTW92aW5nT3V0Eg8KB21vdmVfaWQYASABKAkiTwoMTWVtYmVyQ2hhbmdlEg8KB3VzZXJfaWQYASABKAkSLgoKY2hhbmdlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiRAoRQXNzaWduZWRIb3VzZWhvbGQSCgoCaWQYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJIikKBlR1bm5lbBINCgV0b2tlbhgBIAEoCRIQCghob3N0bmFtZRgCIAEoCSIcCg1BZGRyZXNzUmVwb3J0EgsKA3VybBgBIAEoCSIUChJQYWlyaW5nQ29kZVJlcXVlc3QiSwoLUGFpcmluZ0NvZGUSDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFNb3ZlU291cmNlUmVxdWVzdCJOCgpNb3ZlU291cmNlEgsKA3VybBgBIAEoCRITCgtjaGFubmVsX2tleRgCIAEoDBINCgV0b2tlbhgDIAEoCRIPCgdtb3ZlX2lkGAQgASgJIlAKCk1vdmVSZXBvcnQSDwoHbW92ZV9pZBgBIAEoCRIxCghwcm9ncmVzcxgCIAEoDjIfLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVQcm9ncmVzcyrEAQoMTW92ZVByb2dyZXNzEh0KGU1PVkVfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIZChVNT1ZFX1BST0dSRVNTX0NPUFlJTkcQARIXChNNT1ZFX1BST0dSRVNTX1JFQURZEAISJAogTU9WRV9QUk9HUkVTU19TT1VSQ0VfVU5SRUFDSEFCTEUQAxIhCh1NT1ZFX1BST0dSRVNTX1JFQ09SRFNfVE9PX05FVxAEEhgKFE1PVkVfUFJPR1JFU1NfRkFJTEVEEAVCUVpPZ2l0aHViLmNvbS90eTJodWFuZy9tb25leW1hcC9wYWNrYWdlcy9jb250cmFjdC9nZW4vZ28vbW9uZXltYXAvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEi8wIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIABI4Cg11cGRhdGVfcmVwb3J0GAYgASgLMh8ubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlUmVwb3J0SABCCQoHbWVzc2FnZSKnAgoIVG9TZXJ2ZXISMQoJY2hhbGxlbmdlGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuQ2hhbGxlbmdlSAASMwoKYXNzaWdubWVudBgCIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbm1lbnRIABI2CgxwYWlyaW5nX2NvZGUYAyABKAsyHi5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZUgAEjQKC21vdmVfc291cmNlGAQgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZUgAEjoKDnVwZGF0ZV9yZXF1ZXN0GAUgASgLMiAubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlUmVxdWVzdEgAQgkKB21lc3NhZ2UiGgoJQ2hhbGxlbmdlEg0KBW5vbmNlGAEgASgMIo8BCgVQcm9vZhIRCglzaWduYXR1cmUYASABKAwSFQoNY29tcHV0ZXJfbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhMKC2NoYW5uZWxfa2V5GAQgASgMEhAKCGNhbl9tb3ZlGAUgASgIEhAKCHByb3RvY29sGAYgASgNEhIKCmNhbl91cGRhdGUYByABKAgiuQIKCkFzc2lnbm1lbnQSEgoKdG9rZW5fa2V5cxgBIAMoDBI3Cglob3VzZWhvbGQYAiABKAsyJC5tb25leW1hcC5jbG91ZC52MS5Bc3NpZ25lZEhvdXNlaG9sZBIpCgZ0dW5uZWwYAyABKAsyGS5tb25leW1hcC5jbG91ZC52MS5UdW5uZWwSNwoObWVtYmVyX2NoYW5nZXMYBCADKAsyHy5tb25leW1hcC5jbG91ZC52MS5NZW1iZXJDaGFuZ2USMAoKbW92aW5nX291dBgFIAEoCzIcLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmluZ091dBI3Cgltb3ZpbmdfaW4YBiABKAsyJC5tb25leW1hcC5jbG91ZC52MS5Bc3NpZ25lZEhvdXNlaG9sZBIPCgdtb3ZlX2lkGAcgASgJIhwKCU1vdmluZ091dBIPCgdtb3ZlX2lkGAEgASgJIk8KDE1lbWJlckNoYW5nZRIPCgd1c2VyX2lkGAEgASgJEi4KCmNoYW5nZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wIkQKEUFzc2lnbmVkSG91c2Vob2xkEgoKAmlkGAEgASgJEhAKCGN1cnJlbmN5GAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCSIpCgZUdW5uZWwSDQoFdG9rZW4YASABKAkSEAoIaG9zdG5hbWUYAiABKAkiHAoNQWRkcmVzc1JlcG9ydBILCgN1cmwYASABKAkiFAoSUGFpcmluZ0NvZGVSZXF1ZXN0IksKC1BhaXJpbmdDb2RlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRTW92ZVNvdXJjZVJlcXVlc3QiTgoKTW92ZVNvdXJjZRILCgN1cmwYASABKAkSEwoLY2hhbm5lbF9rZXkYAiABKAwSDQoFdG9rZW4YAyABKAkSDwoHbW92ZV9pZBgEIAEoCSJQCgpNb3ZlUmVwb3J0Eg8KB21vdmVfaWQYASABKAkSMQoIcHJvZ3Jlc3MYAiABKA4yHy5tb25leW1hcC5jbG91ZC52MS5Nb3ZlUHJvZ3Jlc3MiVQoMVXBkYXRlUmVwb3J0EhYKDmxhdGVzdF92ZXJzaW9uGAEgASgJEi0KBXN0YXRlGAIgASgOMh4ubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlU3RhdGUiDwoNVXBkYXRlUmVxdWVzdCrEAQoMTW92ZVByb2dyZXNzEh0KGU1PVkVfUFJPR1JFU1NfVU5TUEVDSUZJRUQQABIZChVNT1ZFX1BST0dSRVNTX0NPUFlJTkcQARIXChNNT1ZFX1BST0dSRVNTX1JFQURZEAISJAogTU9WRV9QUk9HUkVTU19TT1VSQ0VfVU5SRUFDSEFCTEUQAxIhCh1NT1ZFX1BST0dSRVNTX1JFQ09SRFNfVE9PX05FVxAEEhgKFE1PVkVfUFJPR1JFU1NfRkFJTEVEEAUqmwEKC1VwZGF0ZVN0YXRlEhwKGFVQREFURV9TVEFURV9VTlNQRUNJRklFRBAAEhsKF1VQREFURV9TVEFURV9CQUNLSU5HX1VQEAESGwoXVVBEQVRFX1NUQVRFX0lOU1RBTExJTkcQAhIbChdVUERBVEVfU1RBVEVfUkVTVEFSVElORxADEhcKE1VQREFURV9TVEFURV9GQUlMRUQQBEJRWk9naXRodWIuY29tL3R5Mmh1YW5nL21vbmV5bWFwL3BhY2thZ2VzL2NvbnRyYWN0L2dlbi9nby9tb25leW1hcC9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -69,6 +71,12 @@ export type FromServer = Message<"moneymap.cloud.v1.FromServer"> & {
      */
     value: MoveReport;
     case: "moveReport";
+  } | {
+    /**
+     * @generated from field: moneymap.cloud.v1.UpdateReport update_report = 6;
+     */
+    value: UpdateReport;
+    case: "updateReport";
   } | { case: undefined; value?: undefined };
 };
 
@@ -110,6 +118,12 @@ export type ToServer = Message<"moneymap.cloud.v1.ToServer"> & {
      */
     value: MoveSource;
     case: "moveSource";
+  } | {
+    /**
+     * @generated from field: moneymap.cloud.v1.UpdateRequest update_request = 5;
+     */
+    value: UpdateRequest;
+    case: "updateRequest";
   } | { case: undefined; value?: undefined };
 };
 
@@ -172,6 +186,20 @@ export type Proof = Message<"moneymap.cloud.v1.Proof"> & {
    * @generated from field: bool can_move = 5;
    */
   canMove: boolean;
+
+  /**
+   * The newest version of the home contract it knows, as in Welcome.protocol. Older versions, which know 1, leave it out.
+   *
+   * @generated from field: uint32 protocol = 6;
+   */
+  protocol: number;
+
+  /**
+   * Whether it answers UpdateRequest. False for older versions, and for servers that weren't installed from a release.
+   *
+   * @generated from field: bool can_update = 7;
+   */
+  canUpdate: boolean;
 };
 
 /**
@@ -488,6 +516,48 @@ export const MoveReportSchema: GenMessage<MoveReport> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 14);
 
 /**
+ * Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.
+ *
+ * @generated from message moneymap.cloud.v1.UpdateReport
+ */
+export type UpdateReport = Message<"moneymap.cloud.v1.UpdateReport"> & {
+  /**
+   * The newest release that the server knows about, such as "1.2.3". Empty until it has looked.
+   *
+   * @generated from field: string latest_version = 1;
+   */
+  latestVersion: string;
+
+  /**
+   * @generated from field: moneymap.cloud.v1.UpdateState state = 2;
+   */
+  state: UpdateState;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.UpdateReport.
+ * Use `create(UpdateReportSchema)` to create a new message.
+ */
+export const UpdateReportSchema: GenMessage<UpdateReport> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 15);
+
+/**
+ * Asks the server to look for the newest release and install it now, instead of when nobody is using it. The server
+ * decides by itself what to install and whether it's genuine. Ignored while an update is going on.
+ *
+ * @generated from message moneymap.cloud.v1.UpdateRequest
+ */
+export type UpdateRequest = Message<"moneymap.cloud.v1.UpdateRequest"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.UpdateRequest.
+ * Use `create(UpdateRequestSchema)` to create a new message.
+ */
+export const UpdateRequestSchema: GenMessage<UpdateRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 16);
+
+/**
  * @generated from enum moneymap.cloud.v1.MoveProgress
  */
 export enum MoveProgress {
@@ -529,4 +599,45 @@ export enum MoveProgress {
  */
 export const MoveProgressSchema: GenEnum<MoveProgress> = /*@__PURE__*/
   enumDesc(file_moneymap_cloud_v1_home_server, 0);
+
+/**
+ * @generated from enum moneymap.cloud.v1.UpdateState
+ */
+export enum UpdateState {
+  /**
+   * No update is going on, and the last one didn't fail.
+   *
+   * @generated from enum value: UPDATE_STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: UPDATE_STATE_BACKING_UP = 1;
+   */
+  BACKING_UP = 1,
+
+  /**
+   * @generated from enum value: UPDATE_STATE_INSTALLING = 2;
+   */
+  INSTALLING = 2,
+
+  /**
+   * The new version is being installed, or was and still has to show that it works. The server disconnects and connects
+   * again meanwhile. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old version is back.
+   *
+   * @generated from enum value: UPDATE_STATE_RESTARTING = 3;
+   */
+  RESTARTING = 3,
+
+  /**
+   * @generated from enum value: UPDATE_STATE_FAILED = 4;
+   */
+  FAILED = 4,
+}
+
+/**
+ * Describes the enum moneymap.cloud.v1.UpdateState.
+ */
+export const UpdateStateSchema: GenEnum<UpdateState> = /*@__PURE__*/
+  enumDesc(file_moneymap_cloud_v1_home_server, 1);
 

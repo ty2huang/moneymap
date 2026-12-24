@@ -2,6 +2,9 @@
   "name": "@moneymap/cloud",
   "private": true,
   "type": "module",
+  "exports": {
+    "./localDatabase": "./scripts/localDatabase.ts"
+  },
   "scripts": {
     "dev:cloud": "vite",
     "dev:database": "node scripts/devDatabase.ts",
@@ -10,7 +13,7 @@
     "typecheck": "cf workers types && tsc",
     "test": "vitest run",
     "generate": "drizzle-kit generate",
-    "migrate": "drizzle-kit migrate"
+    "migrate": "node scripts/migrate.ts"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.17.0",

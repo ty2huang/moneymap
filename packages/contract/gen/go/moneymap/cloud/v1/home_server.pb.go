@@ -18,6 +18,8 @@
 //   server -> PairingCodeRequest   cloud -> PairingCode
 //   server -> MoveSourceRequest    cloud -> MoveSource
 //   server -> MoveReport
+//   server -> UpdateReport
+//   cloud  -> UpdateRequest
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -99,6 +101,64 @@ func (MoveProgress) EnumDescriptor() ([]byte, []int) {
 	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{0}
 }
 
+type UpdateState int32
+
+const (
+	// No update is going on, and the last one didn't fail.
+	UpdateState_UPDATE_STATE_UNSPECIFIED UpdateState = 0
+	UpdateState_UPDATE_STATE_BACKING_UP  UpdateState = 1
+	UpdateState_UPDATE_STATE_INSTALLING  UpdateState = 2
+	// The new version is being installed, or was and still has to show that it works. The server disconnects and connects
+	// again meanwhile. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old version is back.
+	UpdateState_UPDATE_STATE_RESTARTING UpdateState = 3
+	UpdateState_UPDATE_STATE_FAILED     UpdateState = 4
+)
+
+// Enum value maps for UpdateState.
+var (
+	UpdateState_name = map[int32]string{
+		0: "UPDATE_STATE_UNSPECIFIED",
+		1: "UPDATE_STATE_BACKING_UP",
+		2: "UPDATE_STATE_INSTALLING",
+		3: "UPDATE_STATE_RESTARTING",
+		4: "UPDATE_STATE_FAILED",
+	}
+	UpdateState_value = map[string]int32{
+		"UPDATE_STATE_UNSPECIFIED": 0,
+		"UPDATE_STATE_BACKING_UP":  1,
+		"UPDATE_STATE_INSTALLING":  2,
+		"UPDATE_STATE_RESTARTING":  3,
+		"UPDATE_STATE_FAILED":      4,
+	}
+)
+
+func (x UpdateState) Enum() *UpdateState {
+	p := new(UpdateState)
+	*p = x
+	return p
+}
+
+func (x UpdateState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (UpdateState) Descriptor() protoreflect.EnumDescriptor {
+	return file_moneymap_cloud_v1_home_server_proto_enumTypes[1].Descriptor()
+}
+
+func (UpdateState) Type() protoreflect.EnumType {
+	return &file_moneymap_cloud_v1_home_server_proto_enumTypes[1]
+}
+
+func (x UpdateState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use UpdateState.Descriptor instead.
+func (UpdateState) EnumDescriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{1}
+}
+
 type FromServer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Message:
@@ -108,6 +168,7 @@ type FromServer struct {
 	//	*FromServer_PairingCodeRequest
 	//	*FromServer_MoveSourceRequest
 	//	*FromServer_MoveReport
+	//	*FromServer_UpdateReport
 	Message       isFromServer_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -195,6 +256,15 @@ func (x *FromServer) GetMoveReport() *MoveReport {
 	return nil
 }
 
+func (x *FromServer) GetUpdateReport() *UpdateReport {
+	if x != nil {
+		if x, ok := x.Message.(*FromServer_UpdateReport); ok {
+			return x.UpdateReport
+		}
+	}
+	return nil
+}
+
 type isFromServer_Message interface {
 	isFromServer_Message()
 }
@@ -219,6 +289,10 @@ type FromServer_MoveReport struct {
 	MoveReport *MoveReport `protobuf:"bytes,5,opt,name=move_report,json=moveReport,proto3,oneof"`
 }
 
+type FromServer_UpdateReport struct {
+	UpdateReport *UpdateReport `protobuf:"bytes,6,opt,name=update_report,json=updateReport,proto3,oneof"`
+}
+
 func (*FromServer_Proof) isFromServer_Message() {}
 
 func (*FromServer_Address) isFromServer_Message() {}
@@ -229,6 +303,8 @@ func (*FromServer_MoveSourceRequest) isFromServer_Message() {}
 
 func (*FromServer_MoveReport) isFromServer_Message() {}
 
+func (*FromServer_UpdateReport) isFromServer_Message() {}
+
 type ToServer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Types that are valid to be assigned to Message:
@@ -237,6 +313,7 @@ type ToServer struct {
 	//	*ToServer_Assignment
 	//	*ToServer_PairingCode
 	//	*ToServer_MoveSource
+	//	*ToServer_UpdateRequest
 	Message       isToServer_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -315,6 +392,15 @@ func (x *ToServer) GetMoveSource() *MoveSource {
 	return nil
 }
 
+func (x *ToServer) GetUpdateRequest() *UpdateRequest {
+	if x != nil {
+		if x, ok := x.Message.(*ToServer_UpdateRequest); ok {
+			return x.UpdateRequest
+		}
+	}
+	return nil
+}
+
 type isToServer_Message interface {
 	isToServer_Message()
 }
@@ -335,6 +421,10 @@ type ToServer_MoveSource struct {
 	MoveSource *MoveSource `protobuf:"bytes,4,opt,name=move_source,json=moveSource,proto3,oneof"`
 }
 
+type ToServer_UpdateRequest struct {
+	UpdateRequest *UpdateRequest `protobuf:"bytes,5,opt,name=update_request,json=updateRequest,proto3,oneof"`
+}
+
 func (*ToServer_Challenge) isToServer_Message() {}
 
 func (*ToServer_Assignment) isToServer_Message() {}
@@ -342,6 +432,8 @@ func (*ToServer_Assignment) isToServer_Message() {}
 func (*ToServer_PairingCode) isToServer_Message() {}
 
 func (*ToServer_MoveSource) isToServer_Message() {}
+
+func (*ToServer_UpdateRequest) isToServer_Message() {}
 
 type Challenge struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -397,7 +489,11 @@ type Proof struct {
 	// The X25519 public key that apps encrypt to. Its private key never leaves the server.
 	ChannelKey []byte `protobuf:"bytes,4,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	// Whether it does what Assignment.moving_out and moving_in say. Older versions don't.
-	CanMove       bool `protobuf:"varint,5,opt,name=can_move,json=canMove,proto3" json:"can_move,omitempty"`
+	CanMove bool `protobuf:"varint,5,opt,name=can_move,json=canMove,proto3" json:"can_move,omitempty"`
+	// The newest version of the home contract it knows, as in Welcome.protocol. Older versions, which know 1, leave it out.
+	Protocol uint32 `protobuf:"varint,6,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	// Whether it answers UpdateRequest. False for older versions, and for servers that weren't installed from a release.
+	CanUpdate     bool `protobuf:"varint,7,opt,name=can_update,json=canUpdate,proto3" json:"can_update,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -463,6 +559,20 @@ func (x *Proof) GetChannelKey() []byte {
 func (x *Proof) GetCanMove() bool {
 	if x != nil {
 		return x.CanMove
+	}
+	return false
+}
+
+func (x *Proof) GetProtocol() uint32 {
+	if x != nil {
+		return x.Protocol
+	}
+	return 0
+}
+
+func (x *Proof) GetCanUpdate() bool {
+	if x != nil {
+		return x.CanUpdate
 	}
 	return false
 }
@@ -1085,11 +1195,103 @@ func (x *MoveReport) GetProgress() MoveProgress {
 	return MoveProgress_MOVE_PROGRESS_UNSPECIFIED
 }
 
+// Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.
+type UpdateReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The newest release that the server knows about, such as "1.2.3". Empty until it has looked.
+	LatestVersion string      `protobuf:"bytes,1,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
+	State         UpdateState `protobuf:"varint,2,opt,name=state,proto3,enum=moneymap.cloud.v1.UpdateState" json:"state,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateReport) Reset() {
+	*x = UpdateReport{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateReport) ProtoMessage() {}
+
+func (x *UpdateReport) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateReport.ProtoReflect.Descriptor instead.
+func (*UpdateReport) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{15}
+}
+
+func (x *UpdateReport) GetLatestVersion() string {
+	if x != nil {
+		return x.LatestVersion
+	}
+	return ""
+}
+
+func (x *UpdateReport) GetState() UpdateState {
+	if x != nil {
+		return x.State
+	}
+	return UpdateState_UPDATE_STATE_UNSPECIFIED
+}
+
+// Asks the server to look for the newest release and install it now, instead of when nobody is using it. The server
+// decides by itself what to install and whether it's genuine. Ignored while an update is going on.
+type UpdateRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UpdateRequest) Reset() {
+	*x = UpdateRequest{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UpdateRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UpdateRequest) ProtoMessage() {}
+
+func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
+func (*UpdateRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{16}
+}
+
 var File_moneymap_cloud_v1_home_server_proto protoreflect.FileDescriptor
 
 const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\n" +
-	"#moneymap/cloud/v1/home_server.proto\x12\x11moneymap.cloud.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xfc\x02\n" +
+	"#moneymap/cloud/v1/home_server.proto\x12\x11moneymap.cloud.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x03\n" +
 	"\n" +
 	"FromServer\x120\n" +
 	"\x05proof\x18\x01 \x01(\v2\x18.moneymap.cloud.v1.ProofH\x00R\x05proof\x12<\n" +
@@ -1097,8 +1299,9 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\x14pairing_code_request\x18\x03 \x01(\v2%.moneymap.cloud.v1.PairingCodeRequestH\x00R\x12pairingCodeRequest\x12V\n" +
 	"\x13move_source_request\x18\x04 \x01(\v2$.moneymap.cloud.v1.MoveSourceRequestH\x00R\x11moveSourceRequest\x12@\n" +
 	"\vmove_report\x18\x05 \x01(\v2\x1d.moneymap.cloud.v1.MoveReportH\x00R\n" +
-	"moveReportB\t\n" +
-	"\amessage\"\x9b\x02\n" +
+	"moveReport\x12F\n" +
+	"\rupdate_report\x18\x06 \x01(\v2\x1f.moneymap.cloud.v1.UpdateReportH\x00R\fupdateReportB\t\n" +
+	"\amessage\"\xe6\x02\n" +
 	"\bToServer\x12<\n" +
 	"\tchallenge\x18\x01 \x01(\v2\x1c.moneymap.cloud.v1.ChallengeH\x00R\tchallenge\x12?\n" +
 	"\n" +
@@ -1106,17 +1309,21 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"assignment\x12C\n" +
 	"\fpairing_code\x18\x03 \x01(\v2\x1e.moneymap.cloud.v1.PairingCodeH\x00R\vpairingCode\x12@\n" +
 	"\vmove_source\x18\x04 \x01(\v2\x1d.moneymap.cloud.v1.MoveSourceH\x00R\n" +
-	"moveSourceB\t\n" +
+	"moveSource\x12I\n" +
+	"\x0eupdate_request\x18\x05 \x01(\v2 .moneymap.cloud.v1.UpdateRequestH\x00R\rupdateRequestB\t\n" +
 	"\amessage\"!\n" +
 	"\tChallenge\x12\x14\n" +
-	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\xa0\x01\n" +
+	"\x05nonce\x18\x01 \x01(\fR\x05nonce\"\xdb\x01\n" +
 	"\x05Proof\x12\x1c\n" +
 	"\tsignature\x18\x01 \x01(\fR\tsignature\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x18\n" +
 	"\aversion\x18\x03 \x01(\tR\aversion\x12\x1f\n" +
 	"\vchannel_key\x18\x04 \x01(\fR\n" +
 	"channelKey\x12\x19\n" +
-	"\bcan_move\x18\x05 \x01(\bR\acanMove\"\x83\x03\n" +
+	"\bcan_move\x18\x05 \x01(\bR\acanMove\x12\x1a\n" +
+	"\bprotocol\x18\x06 \x01(\rR\bprotocol\x12\x1d\n" +
+	"\n" +
+	"can_update\x18\a \x01(\bR\tcanUpdate\"\x83\x03\n" +
 	"\n" +
 	"Assignment\x12\x1d\n" +
 	"\n" +
@@ -1159,14 +1366,24 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\n" +
 	"MoveReport\x12\x17\n" +
 	"\amove_id\x18\x01 \x01(\tR\x06moveId\x12;\n" +
-	"\bprogress\x18\x02 \x01(\x0e2\x1f.moneymap.cloud.v1.MoveProgressR\bprogress*\xc4\x01\n" +
+	"\bprogress\x18\x02 \x01(\x0e2\x1f.moneymap.cloud.v1.MoveProgressR\bprogress\"k\n" +
+	"\fUpdateReport\x12%\n" +
+	"\x0elatest_version\x18\x01 \x01(\tR\rlatestVersion\x124\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x1e.moneymap.cloud.v1.UpdateStateR\x05state\"\x0f\n" +
+	"\rUpdateRequest*\xc4\x01\n" +
 	"\fMoveProgress\x12\x1d\n" +
 	"\x19MOVE_PROGRESS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15MOVE_PROGRESS_COPYING\x10\x01\x12\x17\n" +
 	"\x13MOVE_PROGRESS_READY\x10\x02\x12$\n" +
 	" MOVE_PROGRESS_SOURCE_UNREACHABLE\x10\x03\x12!\n" +
 	"\x1dMOVE_PROGRESS_RECORDS_TOO_NEW\x10\x04\x12\x18\n" +
-	"\x14MOVE_PROGRESS_FAILED\x10\x05BQZOgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1b\x06proto3"
+	"\x14MOVE_PROGRESS_FAILED\x10\x05*\x9b\x01\n" +
+	"\vUpdateState\x12\x1c\n" +
+	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17UPDATE_STATE_BACKING_UP\x10\x01\x12\x1b\n" +
+	"\x17UPDATE_STATE_INSTALLING\x10\x02\x12\x1b\n" +
+	"\x17UPDATE_STATE_RESTARTING\x10\x03\x12\x17\n" +
+	"\x13UPDATE_STATE_FAILED\x10\x04BQZOgithub.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1b\x06proto3"
 
 var (
 	file_moneymap_cloud_v1_home_server_proto_rawDescOnce sync.Once
@@ -1180,50 +1397,56 @@ func file_moneymap_cloud_v1_home_server_proto_rawDescGZIP() []byte {
 	return file_moneymap_cloud_v1_home_server_proto_rawDescData
 }
 
-var file_moneymap_cloud_v1_home_server_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_moneymap_cloud_v1_home_server_proto_msgTypes = make([]protoimpl.MessageInfo, 15)
+var file_moneymap_cloud_v1_home_server_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
+var file_moneymap_cloud_v1_home_server_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
 var file_moneymap_cloud_v1_home_server_proto_goTypes = []any{
 	(MoveProgress)(0),             // 0: moneymap.cloud.v1.MoveProgress
-	(*FromServer)(nil),            // 1: moneymap.cloud.v1.FromServer
-	(*ToServer)(nil),              // 2: moneymap.cloud.v1.ToServer
-	(*Challenge)(nil),             // 3: moneymap.cloud.v1.Challenge
-	(*Proof)(nil),                 // 4: moneymap.cloud.v1.Proof
-	(*Assignment)(nil),            // 5: moneymap.cloud.v1.Assignment
-	(*MovingOut)(nil),             // 6: moneymap.cloud.v1.MovingOut
-	(*MemberChange)(nil),          // 7: moneymap.cloud.v1.MemberChange
-	(*AssignedHousehold)(nil),     // 8: moneymap.cloud.v1.AssignedHousehold
-	(*Tunnel)(nil),                // 9: moneymap.cloud.v1.Tunnel
-	(*AddressReport)(nil),         // 10: moneymap.cloud.v1.AddressReport
-	(*PairingCodeRequest)(nil),    // 11: moneymap.cloud.v1.PairingCodeRequest
-	(*PairingCode)(nil),           // 12: moneymap.cloud.v1.PairingCode
-	(*MoveSourceRequest)(nil),     // 13: moneymap.cloud.v1.MoveSourceRequest
-	(*MoveSource)(nil),            // 14: moneymap.cloud.v1.MoveSource
-	(*MoveReport)(nil),            // 15: moneymap.cloud.v1.MoveReport
-	(*timestamppb.Timestamp)(nil), // 16: google.protobuf.Timestamp
+	(UpdateState)(0),              // 1: moneymap.cloud.v1.UpdateState
+	(*FromServer)(nil),            // 2: moneymap.cloud.v1.FromServer
+	(*ToServer)(nil),              // 3: moneymap.cloud.v1.ToServer
+	(*Challenge)(nil),             // 4: moneymap.cloud.v1.Challenge
+	(*Proof)(nil),                 // 5: moneymap.cloud.v1.Proof
+	(*Assignment)(nil),            // 6: moneymap.cloud.v1.Assignment
+	(*MovingOut)(nil),             // 7: moneymap.cloud.v1.MovingOut
+	(*MemberChange)(nil),          // 8: moneymap.cloud.v1.MemberChange
+	(*AssignedHousehold)(nil),     // 9: moneymap.cloud.v1.AssignedHousehold
+	(*Tunnel)(nil),                // 10: moneymap.cloud.v1.Tunnel
+	(*AddressReport)(nil),         // 11: moneymap.cloud.v1.AddressReport
+	(*PairingCodeRequest)(nil),    // 12: moneymap.cloud.v1.PairingCodeRequest
+	(*PairingCode)(nil),           // 13: moneymap.cloud.v1.PairingCode
+	(*MoveSourceRequest)(nil),     // 14: moneymap.cloud.v1.MoveSourceRequest
+	(*MoveSource)(nil),            // 15: moneymap.cloud.v1.MoveSource
+	(*MoveReport)(nil),            // 16: moneymap.cloud.v1.MoveReport
+	(*UpdateReport)(nil),          // 17: moneymap.cloud.v1.UpdateReport
+	(*UpdateRequest)(nil),         // 18: moneymap.cloud.v1.UpdateRequest
+	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
 }
 var file_moneymap_cloud_v1_home_server_proto_depIdxs = []int32{
-	4,  // 0: moneymap.cloud.v1.FromServer.proof:type_name -> moneymap.cloud.v1.Proof
-	10, // 1: moneymap.cloud.v1.FromServer.address:type_name -> moneymap.cloud.v1.AddressReport
-	11, // 2: moneymap.cloud.v1.FromServer.pairing_code_request:type_name -> moneymap.cloud.v1.PairingCodeRequest
-	13, // 3: moneymap.cloud.v1.FromServer.move_source_request:type_name -> moneymap.cloud.v1.MoveSourceRequest
-	15, // 4: moneymap.cloud.v1.FromServer.move_report:type_name -> moneymap.cloud.v1.MoveReport
-	3,  // 5: moneymap.cloud.v1.ToServer.challenge:type_name -> moneymap.cloud.v1.Challenge
-	5,  // 6: moneymap.cloud.v1.ToServer.assignment:type_name -> moneymap.cloud.v1.Assignment
-	12, // 7: moneymap.cloud.v1.ToServer.pairing_code:type_name -> moneymap.cloud.v1.PairingCode
-	14, // 8: moneymap.cloud.v1.ToServer.move_source:type_name -> moneymap.cloud.v1.MoveSource
-	8,  // 9: moneymap.cloud.v1.Assignment.household:type_name -> moneymap.cloud.v1.AssignedHousehold
-	9,  // 10: moneymap.cloud.v1.Assignment.tunnel:type_name -> moneymap.cloud.v1.Tunnel
-	7,  // 11: moneymap.cloud.v1.Assignment.member_changes:type_name -> moneymap.cloud.v1.MemberChange
-	6,  // 12: moneymap.cloud.v1.Assignment.moving_out:type_name -> moneymap.cloud.v1.MovingOut
-	8,  // 13: moneymap.cloud.v1.Assignment.moving_in:type_name -> moneymap.cloud.v1.AssignedHousehold
-	16, // 14: moneymap.cloud.v1.MemberChange.changed_at:type_name -> google.protobuf.Timestamp
-	16, // 15: moneymap.cloud.v1.PairingCode.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 16: moneymap.cloud.v1.MoveReport.progress:type_name -> moneymap.cloud.v1.MoveProgress
-	17, // [17:17] is the sub-list for method output_type
-	17, // [17:17] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	5,  // 0: moneymap.cloud.v1.FromServer.proof:type_name -> moneymap.cloud.v1.Proof
+	11, // 1: moneymap.cloud.v1.FromServer.address:type_name -> moneymap.cloud.v1.AddressReport
+	12, // 2: moneymap.cloud.v1.FromServer.pairing_code_request:type_name -> moneymap.cloud.v1.PairingCodeRequest
+	14, // 3: moneymap.cloud.v1.FromServer.move_source_request:type_name -> moneymap.cloud.v1.MoveSourceRequest
+	16, // 4: moneymap.cloud.v1.FromServer.move_report:type_name -> moneymap.cloud.v1.MoveReport
+	17, // 5: moneymap.cloud.v1.FromServer.update_report:type_name -> moneymap.cloud.v1.UpdateReport
+	4,  // 6: moneymap.cloud.v1.ToServer.challenge:type_name -> moneymap.cloud.v1.Challenge
+	6,  // 7: moneymap.cloud.v1.ToServer.assignment:type_name -> moneymap.cloud.v1.Assignment
+	13, // 8: moneymap.cloud.v1.ToServer.pairing_code:type_name -> moneymap.cloud.v1.PairingCode
+	15, // 9: moneymap.cloud.v1.ToServer.move_source:type_name -> moneymap.cloud.v1.MoveSource
+	18, // 10: moneymap.cloud.v1.ToServer.update_request:type_name -> moneymap.cloud.v1.UpdateRequest
+	9,  // 11: moneymap.cloud.v1.Assignment.household:type_name -> moneymap.cloud.v1.AssignedHousehold
+	10, // 12: moneymap.cloud.v1.Assignment.tunnel:type_name -> moneymap.cloud.v1.Tunnel
+	8,  // 13: moneymap.cloud.v1.Assignment.member_changes:type_name -> moneymap.cloud.v1.MemberChange
+	7,  // 14: moneymap.cloud.v1.Assignment.moving_out:type_name -> moneymap.cloud.v1.MovingOut
+	9,  // 15: moneymap.cloud.v1.Assignment.moving_in:type_name -> moneymap.cloud.v1.AssignedHousehold
+	19, // 16: moneymap.cloud.v1.MemberChange.changed_at:type_name -> google.protobuf.Timestamp
+	19, // 17: moneymap.cloud.v1.PairingCode.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 18: moneymap.cloud.v1.MoveReport.progress:type_name -> moneymap.cloud.v1.MoveProgress
+	1,  // 19: moneymap.cloud.v1.UpdateReport.state:type_name -> moneymap.cloud.v1.UpdateState
+	20, // [20:20] is the sub-list for method output_type
+	20, // [20:20] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_cloud_v1_home_server_proto_init() }
@@ -1237,20 +1460,22 @@ func file_moneymap_cloud_v1_home_server_proto_init() {
 		(*FromServer_PairingCodeRequest)(nil),
 		(*FromServer_MoveSourceRequest)(nil),
 		(*FromServer_MoveReport)(nil),
+		(*FromServer_UpdateReport)(nil),
 	}
 	file_moneymap_cloud_v1_home_server_proto_msgTypes[1].OneofWrappers = []any{
 		(*ToServer_Challenge)(nil),
 		(*ToServer_Assignment)(nil),
 		(*ToServer_PairingCode)(nil),
 		(*ToServer_MoveSource)(nil),
+		(*ToServer_UpdateRequest)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_cloud_v1_home_server_proto_rawDesc), len(file_moneymap_cloud_v1_home_server_proto_rawDesc)),
-			NumEnums:      1,
-			NumMessages:   15,
+			NumEnums:      2,
+			NumMessages:   17,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

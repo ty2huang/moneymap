@@ -625,7 +625,8 @@ export type ContributionRoom = Message<"moneymap.home.v1.ContributionRoom"> & {
   contributions: RoomFlow[];
 
   /**
-   * This year's. They don't add to the room left. In a TFSA they come back next January 1.
+   * This year's. In a TFSA, a withdrawal first takes off any excess there is that day, and the rest comes back next
+   * January 1. In other plans they don't change the figures here.
    *
    * @generated from field: repeated moneymap.home.v1.RoomFlow withdrawals = 7;
    */
@@ -711,6 +712,8 @@ export type NextRoom = Message<"moneymap.home.v1.NextRoom"> & {
   on: string;
 
   /**
+   * In a TFSA, this is left_cents, new_limit_cents and the withdrawals that come back.
+   *
    * @generated from field: int64 amount_cents = 2;
    */
   amountCents: bigint;

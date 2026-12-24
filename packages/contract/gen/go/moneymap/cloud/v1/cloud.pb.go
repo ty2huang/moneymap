@@ -146,11 +146,13 @@ func (MoveState) EnumDescriptor() ([]byte, []int) {
 type ServerState int32
 
 const (
-	ServerState_SERVER_STATE_UNSPECIFIED   ServerState = 0
-	ServerState_SERVER_STATE_ONLINE        ServerState = 1
-	ServerState_SERVER_STATE_OFFLINE       ServerState = 2
-	ServerState_SERVER_STATE_UPDATING      ServerState = 3
-	ServerState_SERVER_STATE_TOO_OLD       ServerState = 4
+	ServerState_SERVER_STATE_UNSPECIFIED ServerState = 0
+	ServerState_SERVER_STATE_ONLINE      ServerState = 1
+	ServerState_SERVER_STATE_OFFLINE     ServerState = 2
+	ServerState_SERVER_STATE_UPDATING    ServerState = 3
+	// Never sent, because only the app knows what it needs. It compares HomeServer.protocol.
+	ServerState_SERVER_STATE_TOO_OLD ServerState = 4
+	// Online, but the last update didn't work, so it's still the old version.
 	ServerState_SERVER_STATE_UPDATE_FAILED ServerState = 5
 )
 
@@ -523,14 +525,15 @@ func (x *JoinRequest) GetAskedAt() *timestamppb.Timestamp {
 }
 
 type HomeServer struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Id            string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
-	Label         string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
-	State         ServerState            `protobuf:"varint,3,opt,name=state,proto3,enum=moneymap.cloud.v1.ServerState" json:"state,omitempty"`
-	LastSeenAt    *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
-	Version       string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
-	LatestVersion string                 `protobuf:"bytes,6,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
-	// Steps finished while updating.
+	state      protoimpl.MessageState `protogen:"open.v1"`
+	Id         string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
+	Label      string                 `protobuf:"bytes,2,opt,name=label,proto3" json:"label,omitempty"`
+	State      ServerState            `protobuf:"varint,3,opt,name=state,proto3,enum=moneymap.cloud.v1.ServerState" json:"state,omitempty"`
+	LastSeenAt *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=last_seen_at,json=lastSeenAt,proto3" json:"last_seen_at,omitempty"`
+	Version    string                 `protobuf:"bytes,5,opt,name=version,proto3" json:"version,omitempty"`
+	// The newest one that the server knows about. Empty if it can't say.
+	LatestVersion string `protobuf:"bytes,6,opt,name=latest_version,json=latestVersion,proto3" json:"latest_version,omitempty"`
+	// Steps finished while updating: 1 once the records are backed up, 2 once the new version is ready to start.
 	UpdateStep uint32 `protobuf:"varint,7,opt,name=update_step,json=updateStep,proto3" json:"update_step,omitempty"`
 	// Copies of what it last reported, to show while it's offline.
 	BackupWeekly  bool                   `protobuf:"varint,8,opt,name=backup_weekly,json=backupWeekly,proto3" json:"backup_weekly,omitempty"`
@@ -541,6 +544,10 @@ type HomeServer struct {
 	// Apps encrypt to this X25519 key. Empty if the server is too old to have one.
 	ChannelKey    []byte `protobuf:"bytes,13,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	BackupFailing bool   `protobuf:"varint,14,opt,name=backup_failing,json=backupFailing,proto3" json:"backup_failing,omitempty"`
+	// Whether UpdateServer works. If it's too old for that, someone has to install the new version on the computer itself.
+	CanUpdate bool `protobuf:"varint,15,opt,name=can_update,json=canUpdate,proto3" json:"can_update,omitempty"`
+	// The newest version of the home contract that the server knows, as in Welcome.protocol. 0 is the same as 1.
+	Protocol      uint32 `protobuf:"varint,16,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -671,6 +678,20 @@ func (x *HomeServer) GetBackupFailing() bool {
 		return x.BackupFailing
 	}
 	return false
+}
+
+func (x *HomeServer) GetCanUpdate() bool {
+	if x != nil {
+		return x.CanUpdate
+	}
+	return false
+}
+
+func (x *HomeServer) GetProtocol() uint32 {
+	if x != nil {
+		return x.Protocol
+	}
+	return 0
 }
 
 type GetMeRequest struct {
@@ -3094,7 +3115,7 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\aleft_at\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampR\x06leftAt\"q\n" +
 	"\vJoinRequest\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.moneymap.cloud.v1.UserR\x04user\x125\n" +
-	"\basked_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\"\x9c\x04\n" +
+	"\basked_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\"\xd7\x04\n" +
 	"\n" +
 	"HomeServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -3115,7 +3136,10 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\ttime_zone\x18\f \x01(\tR\btimeZone\x12\x1f\n" +
 	"\vchannel_key\x18\r \x01(\fR\n" +
 	"channelKey\x12%\n" +
-	"\x0ebackup_failing\x18\x0e \x01(\bR\rbackupFailing\"\x0e\n" +
+	"\x0ebackup_failing\x18\x0e \x01(\bR\rbackupFailing\x12\x1d\n" +
+	"\n" +
+	"can_update\x18\x0f \x01(\bR\tcanUpdate\x12\x1a\n" +
+	"\bprotocol\x18\x10 \x01(\rR\bprotocol\"\x0e\n" +
 	"\fGetMeRequest\"\xb9\x01\n" +
 	"\rGetMeResponse\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.moneymap.cloud.v1.UserR\x04user\x12<\n" +

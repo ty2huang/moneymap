@@ -7,6 +7,7 @@ import {
   useLocation,
 } from "@tanstack/react-router";
 import { type ComponentType, createContext, type ReactNode, use, useMemo, useState } from "react";
+import { useStore } from "zustand";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
@@ -44,6 +45,8 @@ export interface ServerPlace {
   label: string;
   // Whether the cloud can reach it, even if this browser can't.
   isOnline: boolean;
+  // Whether it has to be updated before this app can open the household.
+  isTooOld: boolean;
   lastSeen?: Date;
 }
 
@@ -52,6 +55,7 @@ const FrameContext = createContext<{
   userMenu: UserMenu;
   switcher?: Switcher | undefined;
   householdPage?: HouseholdPage | undefined;
+  serverUpdate?: ReactNode;
 }>({ userMenu: { detail: "", label: "", header: "", entries: [] } });
 
 // A sheet, with the filters that another page opened it with.
@@ -62,12 +66,13 @@ function Filtered({ page: Page }: { page: ComponentType<{ filters: Filters | und
 
 const root = createRootRoute({
   component: function Root() {
-    const { userMenu, switcher, householdPage } = use(FrameContext);
+    const { userMenu, switcher, householdPage, serverUpdate } = use(FrameContext);
     return (
       <Shell
         userMenu={userMenu}
         switcher={switcher}
         waitingInHousehold={householdPage?.waiting ?? null}
+        insteadOfRecords={serverUpdate}
       />
     );
   },
@@ -197,34 +202,57 @@ interface Props {
   // The page for when the records are on another computer than this browser knows. Not needed in local mode.
   onServerChanged?: (retry: () => void) => ReactNode;
   householdPage?: HouseholdPage;
+  // What to show in place of the records if they can't be opened, if the cloud says that it's for an update.
+  serverUpdate?: ReactNode;
   userMenu: (client: HouseholdClient) => UserMenu;
 }
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
 export function OpenHousehold(props: Props) {
   const { me, people, name, getAccess, renewEveryMs, footer, onServerChanged } = props;
-  const { switcher, server, householdPage, userMenu } = props;
-  const [client] = useState(
-    () =>
-      new HouseholdClient({
-        getAccess,
-        appVersion: APP_VERSION,
-        page: {
-          read: () => pageAt(router.history.location.pathname),
-          subscribe: (onChange) => router.history.subscribe(onChange),
-        },
-        ...(renewEveryMs && { renewEveryMs }),
-      }),
-  );
+  const { switcher, server, householdPage, serverUpdate, userMenu } = props;
+  const connect = () =>
+    new HouseholdClient({
+      getAccess,
+      appVersion: APP_VERSION,
+      page: {
+        read: () => pageAt(router.history.location.pathname),
+        subscribe: (onChange) => router.history.subscribe(onChange),
+      },
+      ...(renewEveryMs && { renewEveryMs }),
+    });
+  const [client, setClient] = useState(connect);
+  const isLoaded = useStore(client.store, (s) => s.loaded);
+  const isRefused = useStore(client.store, (s) => s.refusal === "server-too-old");
+  const isTooOld = server?.isTooOld ?? false;
+  const [wasTooOld, setWasTooOld] = useState(isTooOld);
+  if (isTooOld !== wasTooOld) {
+    setWasTooOld(isTooOld);
+    // A client that was refused doesn't try again by itself, and one that's connecting can still be refused for what it
+    // asked before.
+    if (!isTooOld && !isLoaded) setClient(connect);
+  }
+  // Records that are open stay open, so that nothing half typed is lost.
+  const update = !isLoaded || isRefused ? serverUpdate : null;
   const opened = useMemo(
     () => ({ client, me, people, ...(name && { name }) }),
     [client, me, people, name],
   );
   return (
     <HouseholdContext value={opened}>
-      <Opened server={server} footer={footer} onServerChanged={onServerChanged}>
+      <Opened
+        server={server}
+        footer={footer}
+        onServerChanged={onServerChanged}
+        serverUpdate={update}
+      >
         <FrameContext
-          value={{ userMenu: userMenu(client), switcher: switcher?.(client), householdPage }}
+          value={{
+            userMenu: userMenu(client),
+            switcher: switcher?.(client),
+            householdPage,
+            serverUpdate: update,
+          }}
         >
           <RouterProvider router={router} />
         </FrameContext>
@@ -237,23 +265,26 @@ interface OpenedProps {
   server: ServerPlace | undefined;
   footer: ReactNode;
   onServerChanged: Props["onServerChanged"];
+  serverUpdate: ReactNode;
   children: ReactNode;
 }
 
-function Opened({ server, footer, onServerChanged, children }: OpenedProps) {
+function Opened({ server, footer, onServerChanged, serverUpdate, children }: OpenedProps) {
   const { client, name, people, me } = useHousehold();
   const isLoaded = useHouseholdState((s) => s.loaded);
   const refusal = useHouseholdState((s) => s.refusal);
   const isLate = useHouseholdState((s) => s.outage === "long");
   const retry = () => client.retry();
   if (refusal === "server-changed" && onServerChanged) return onServerChanged(retry);
-  if (refusal) {
+  if (serverUpdate) return children;
+  const hasGoneOffline = refusal === "server-too-old" && server?.isOnline === false;
+  if (refusal && !hasGoneOffline) {
     return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
   }
   if (isLoaded) return children;
   return (
     <Finding
-      isLate={isLate}
+      isLate={isLate || hasGoneOffline}
       footer={footer}
       {...(name && server && { household: { name, people, isOwner: me.role === "owner", server } })}
     />

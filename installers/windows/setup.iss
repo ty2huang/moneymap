@@ -34,6 +34,10 @@ Name: "{app}"; Flags: uninsalwaysuninstall
 Source: "{#Server}"; DestName: "moneymap-server.exe"; Flags: dontcopy
 Source: "{#Desktop}"; DestName: "{#DesktopExe}"; DestDir: "{app}"; Flags: ignoreversion
 
+[UninstallDelete]
+; See MoveDesktopAway.
+Type: files; Name: "{app}\{#DesktopExe}.old*"
+
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#DesktopExe}"
 
@@ -84,22 +88,68 @@ begin
     'You can get it from https://developer.microsoft.com/microsoft-edge/webview2.', mbInformation, MB_OK, IDOK);
 end;
 
+// It has nothing to save.
+procedure CloseDesktop;
+var
+  Code: Integer;
+begin
+  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#DesktopExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+end;
+
+var
+  Desktop, OldDesktop: String;
+
+// Windows won't replace a program that's open, but lets it be moved. An app that's open during an automatic update keeps
+// working until it's closed.
+function MoveDesktopAway: Boolean;
+var
+  Found: TFindRec;
+  Number: Integer;
+begin
+  // Otherwise the old one would come up when Setup opens the new one.
+  if not WizardSilent then CloseDesktop;
+  Desktop := ExpandConstant('{app}\{#DesktopExe}');
+  if FindFirst(Desktop + '.old*', Found) then begin
+    try
+      repeat
+        // Fails if that one is still open.
+        DeleteFile(ExpandConstant('{app}\') + Found.Name);
+      until not FindNext(Found);
+    finally
+      FindClose(Found);
+    end;
+  end;
+  Number := 1;
+  while FileExists(Desktop + '.old' + IntToStr(Number)) do Number := Number + 1;
+  OldDesktop := Desktop + '.old' + IntToStr(Number);
+  Result := not FileExists(Desktop) or RenameFile(Desktop, OldDesktop);
+end;
+
 // Setup stops before it changes anything else if this returns an error.
 function PrepareToInstall(var NeedsRestart: Boolean): String;
 begin
   ExtractTemporaryFile('moneymap-server.exe');
   Result := RunServer(ExpandConstant('{tmp}\moneymap-server.exe'), 'install');
-  if (Result = '') and not HasWebView then InstallWebView;
+  if Result <> '' then exit;
+  if not HasWebView then InstallWebView;
+  if not MoveDesktopAway then
+    Result := 'The old desktop app couldn''t be replaced. Restart the computer and run Setup again.';
+end;
+
+// Without this, a Setup that was cancelled or failed while it copied files would leave no desktop app.
+procedure DeinitializeSetup;
+begin
+  if (OldDesktop <> '') and not FileExists(Desktop) and FileExists(OldDesktop) and not RenameFile(OldDesktop, Desktop) then
+    Log('The old desktop app couldn''t be put back.');
 end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
   Server, Problem: String;
-  Code: Integer;
 begin
   if Step <> usUninstall then exit;
-  // Windows won't delete the desktop app while it's open. It has nothing to save.
-  Exec(ExpandConstant('{sys}\taskkill.exe'), '/F /IM {#DesktopExe}', '', SW_HIDE, ewWaitUntilTerminated, Code);
+  // Windows won't delete the desktop app while it's open.
+  CloseDesktop;
   Server := ExpandConstant('{app}\moneymap-server.exe');
   if not FileExists(Server) then exit;
   Problem := RunServer(Server, 'uninstall');

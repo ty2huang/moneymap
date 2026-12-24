@@ -32,3 +32,16 @@ export function useBackupChange<Input>(
     onError: () => queries.invalidateQueries({ queryKey: STATUS }),
   });
 }
+
+export function useUpdateNow() {
+  const queries = useQueryClient();
+  return useMutation({
+    mutationFn: () => server.updateNow({}),
+    onMutate: () => queries.cancelQueries({ queryKey: STATUS }),
+    onSuccess: ({ update }) =>
+      queries.setQueryData<GetStatusResponse>(
+        STATUS,
+        (status) => status && { ...status, ...(update && { update }) },
+      ),
+  });
+}

@@ -13,6 +13,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
+	"github.com/ty2huang/moneymap/apps/server/internal/update"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 	"github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1/controlv1connect"
 )
@@ -27,6 +28,8 @@ type Options struct {
 	IsMovingIn   func() bool
 	// WatchPairing is nil in local mode, which has no cloud.
 	WatchPairing func() cloud.Status
+	// Updates is nil if this server can't update itself.
+	Updates *update.Updates
 }
 
 func NewHandler(o Options) http.Handler {
@@ -41,6 +44,9 @@ func explain(next connect.UnaryFunc) connect.UnaryFunc {
 		response, err := next(ctx, request)
 		if err == nil || ctx.Err() != nil {
 			return response, err
+		}
+		if explained := (*connect.Error)(nil); errors.As(err, &explained) {
+			return nil, explained
 		}
 		if errors.Is(err, backup.ErrBadSchedule) {
 			return nil, connect.NewError(connect.CodeInvalidArgument, err)
@@ -70,7 +76,7 @@ func (s service) GetStatus(ctx context.Context, _ *controlv1.GetStatusRequest) (
 	status := &controlv1.GetStatusResponse{
 		Version: s.options.Version, ComputerName: s.options.ComputerName, WebOrigin: s.options.WebOrigin,
 		SecurityCode: s.options.SecurityCode, Paired: s.options.IsPaired(), MovingIn: s.options.IsMovingIn(),
-		Backup: backups,
+		Backup: backups, Update: s.updateStatus(),
 	}
 	if s.options.WatchPairing != nil {
 		link := s.options.WatchPairing()
@@ -80,6 +86,32 @@ func (s service) GetStatus(ctx context.Context, _ *controlv1.GetStatusRequest) (
 		}
 	}
 	return status, nil
+}
+
+func (s service) updateStatus() *controlv1.UpdateStatus {
+	if s.options.Updates == nil {
+		return &controlv1.UpdateStatus{}
+	}
+	now := s.options.Updates.Status()
+	return &controlv1.UpdateStatus{CanUpdate: true, LatestVersion: now.Latest, State: updateStates[now.State], Problem: now.Problem}
+}
+
+var updateStates = map[update.State]controlv1.UpdateState{
+	update.BackingUp:  controlv1.UpdateState_UPDATE_STATE_BACKING_UP,
+	update.Installing: controlv1.UpdateState_UPDATE_STATE_INSTALLING,
+	update.Restarting: controlv1.UpdateState_UPDATE_STATE_RESTARTING,
+	update.Failed:     controlv1.UpdateState_UPDATE_STATE_FAILED,
+}
+
+// UpdateNow answers an update that couldn't start with a status that says why.
+func (s service) UpdateNow(ctx context.Context, _ *controlv1.UpdateNowRequest) (*controlv1.UpdateNowResponse, error) {
+	if s.options.Updates == nil {
+		return nil, connect.NewError(connect.CodeUnimplemented, errors.New("this server wasn't installed from a release, so it can't update itself"))
+	}
+	if err := s.options.Updates.Now(ctx); err != nil {
+		slog.Warn("updating", "error", err)
+	}
+	return &controlv1.UpdateNowResponse{Update: s.updateStatus()}, nil
 }
 
 func (s service) backupStatus(ctx context.Context) (*controlv1.BackupStatus, error) {

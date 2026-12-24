@@ -81,6 +81,9 @@ func Install(address string) error {
 	if err := startService(f, programInUnit); err != nil {
 		return err
 	}
+	if err := putUpdater(f, programInUnit); err != nil {
+		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+	}
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see journalctl --user -u %s: %w", unit, err)
 	}
@@ -93,6 +96,10 @@ func Install(address string) error {
 func Uninstall() error {
 	f, err := prepare()
 	if err != nil {
+		return err
+	}
+	// First, because an update that's going on would start the server again.
+	if err := removeUpdater(f); err != nil {
 		return err
 	}
 	if _, err := os.Stat(f.unit); err == nil {
@@ -144,12 +151,15 @@ func stayOnAfterSignOut() error {
 	return nil
 }
 
+// Linux lets a running program be replaced.
+var replaceRunning = fileswap.Rename
+
 func putProgram(f files, address string) (programInUnit string, err error) {
 	self, err := os.Executable()
 	if err != nil {
 		return "", err
 	}
-	if !strings.HasPrefix(self, "/usr/") {
+	if !isPackaged(self) {
 		return copyInUnit, replaceProgram(f.program, address)
 	}
 	if err := checkFree(address); err != nil {
@@ -163,20 +173,24 @@ func putProgram(f files, address string) (programInUnit string, err error) {
 }
 
 func startService(f files, programInUnit string) error {
-	var text bytes.Buffer
-	if err := unitTemplate.Execute(&text, programInUnit); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(f.unit), 0o755); err != nil {
-		return err
-	}
-	if err := fileswap.Write(context.Background(), f.unit, text.Bytes()); err != nil {
+	if err := writeUnit(unitTemplate, f.unit, programInUnit); err != nil {
 		return err
 	}
 	if err := systemctl("daemon-reload"); err != nil {
 		return err
 	}
 	return systemctl("enable", "--now", unit)
+}
+
+func writeUnit(unit *template.Template, path, programInUnit string) error {
+	var text bytes.Buffer
+	if err := unit.Execute(&text, programInUnit); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return err
+	}
+	return fileswap.Write(context.Background(), path, text.Bytes())
 }
 
 func systemctl(args ...string) error {

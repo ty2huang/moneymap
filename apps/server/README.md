@@ -67,7 +67,7 @@ go build -ldflags "-X main.defaultCloud=https://example.com" -o bin/ ./cmd/money
 bin/moneymap-server install
 ```
 
-It starts with the computer, before anyone signs in. Run the same commands with newer code to update it. `moneymap-server uninstall` removes it and keeps the records. It never runs in local mode, and its setup page is at http://localhost:47821.
+It starts with the computer, before anyone signs in. Run the same commands with newer code to replace it. `moneymap-server uninstall` removes it and keeps the records. It never runs in local mode, and its setup page is at http://localhost:47821.
 
 |            | Windows                                                                       | Linux, with systemd                                             |
 | ---------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |
@@ -84,6 +84,7 @@ The server has no window of its own. [Its desktop app](desktop/README.md) and it
 | Command                                                        | What it does                                              |
 | -------------------------------------------------------------- | --------------------------------------------------------- |
 | `moneymap-server status`                                       | Shows the pairing code, or how the server is doing        |
+| `moneymap-server update`                                       | Installs the newest release now                           |
 | `moneymap-server backup`                                       | Lists the commands for backups                            |
 | `moneymap-server backup folder "E:\MoneyMap backups"`          | Backs up to a folder, such as one on a USB drive          |
 | `moneymap-server backup schedule daily 3`                      | Backs up every day at 3 AM. `friday 22` does so weekly    |
@@ -112,6 +113,26 @@ A backup can be opened without MoneyMap too, with [age](https://github.com/FiloS
 age --decrypt -i key.txt moneymap-….db.gz.age | gunzip > household.db
 ```
 
+## Updates
+
+A server that was installed from a release keeps itself up to date. It looks for a newer one a few times a day, and installs it once nobody has been connected for 10 minutes, or after a day. Owners can also start an update from the web app, and anyone who can use the desktop app or the command line can do it there.
+
+1. The server backs up the records, and downloads the new version and its own version.
+2. The updater checks both and installs the new one.
+3. If that doesn't answer within 5 minutes, or stops again, the updater installs the old version again. The server tries a version by itself at most 3 times, a day apart.
+
+- **Only genuine releases:** each release has a signed list of its files. Only an approved [release](../../installers/README.md#release-a-new-version) can use the key. The public half is in `internal/release`. The updater checks the signature itself and never installs an older release, so not even someone who controls the server or the downloads can have it install something else.
+- **The updater runs apart from the server**, because it has to outlive it. It saves each step first, so after a power cut it starts again when the computer does.
+- **The records:** before a new version changes the database's tables, it keeps a copy of the file. If the new version doesn't work, the old one gets that copy back. Until the updater is sure, the new version doesn't let apps connect, so nothing they save is lost that way. If the updater was stopped, the server starts it again after 10 minutes.
+
+|                 | Windows                                              | Linux, installed by yourself                      | Linux, from the `.deb`                             |
+| --------------- | ---------------------------------------------------- | ------------------------------------------------- | -------------------------------------------------- |
+| Updater         | The service `MoneyMapUpdater`, with full rights      | The user unit `moneymap-server-updater`           | The system unit `moneymap-server-updater`, as root |
+| Its state, logs | `C:\Program Files\MoneyMap\updater`                  | `updater` in the data folder, `journalctl --user` | `/var/lib/moneymap-server-updater`, `journalctl`   |
+| It installs     | The setup program, or the `.zip` if that wasn't used | The `.tar.gz`                                     | The `.deb`                                         |
+
+A server that you built yourself, that runs with other options, or that isn't installed never updates itself.
+
 ## Reach it from other networks
 
 `internal/tunnel` runs a [Cloudflare Tunnel](https://developers.cloudflare.com/tunnel/), so nobody has to open a port on their router. It starts once the server is paired. If the cloud has a domain, each household gets a permanent address on it. Otherwise it's a quick tunnel, which gets a new address each time it starts and which Cloudflare doesn't promise to keep up.
@@ -137,6 +158,9 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/control`    | The channel to the desktop app and the command line                             |
 | `internal/tunnel`     | The Cloudflare Tunnel                                                           |
 | `internal/background` | Installing it as a Windows or systemd service                                   |
+| `internal/release`    | Finding, checking and downloading releases                                      |
+| `internal/update`     | When to update, and preparing for it                                            |
+| `internal/updater`    | Installing an update, and going back if it doesn't work                         |
 | `internal/keyfile`    | Private keys on disk                                                            |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 
@@ -146,4 +170,4 @@ Share prices are typed in, or come from trades, because there's no price provide
 
 ## Changing the database
 
-The tables are in `internal/store/migrations`, and the queries in `internal/store/queries.sql`. The first migration starts with the units and formats that columns use. Once a migration has shipped, never edit it: add another one. After changing either, run `go generate ./...` here to update the code in `internal/store/db`, and commit it.
+The tables are in `internal/store/migrations`, and the queries in `internal/store/queries.sql`. The first migration starts with the units and formats that columns use. Once a migration has shipped, never edit it: add another one. It runs unattended on people's computers. After changing either, run `go generate ./...` here to update the code in `internal/store/db`, and commit it.

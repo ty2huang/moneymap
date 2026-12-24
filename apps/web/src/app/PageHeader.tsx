@@ -5,7 +5,7 @@ import { OthersHere } from "./OthersHere";
 
 interface Props {
   title: string;
-  subtitle: string;
+  subtitle?: string;
   canEdit: boolean;
   // For more than one action, which don't fit beside the title on a phone.
   stackActions?: boolean;
@@ -21,7 +21,7 @@ export function PageHeader({ title, subtitle, canEdit, stackActions, children }:
       <header className={`page-header ${stackActions ? "stack-actions" : ""}`}>
         <div className="page-heading">
           <h1>{title}</h1>
-          <p>{subtitle}</p>
+          {subtitle && <p>{subtitle}</p>}
         </div>
         {isOpen && <OthersHere />}
         {canEdit && children && <div className="page-actions">{children}</div>}
