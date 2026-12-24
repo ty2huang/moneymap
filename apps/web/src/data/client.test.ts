@@ -248,6 +248,20 @@ test("what the app adds to an edit by itself is undone and redone with that edit
   expect(rowOf(jordan)).toMatchObject({ payee: "Tea", amount: 800 });
 });
 
+test("waiting to be connected doesn’t keep a household open", async () => {
+  const jordan = await join("jordan");
+  const onLive = vi.fn();
+  jordan.onLive(onLive);
+  for (const socket of [...server.sockets]) socket.drop();
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(onLive).toHaveBeenCalledTimes(1);
+  jordan.stop();
+  expect(jordan.store.getState().status).toBe("connecting");
+  await vi.advanceTimersByTimeAsync(3_600_000);
+  expect(server.sockets.size).toBe(0);
+  expect(onLive).toHaveBeenCalledTimes(1);
+});
+
 test("redo puts it back, until there’s a new edit", async () => {
   const jordan = await join("jordan");
   void add(jordan);

@@ -145,19 +145,31 @@ func (y *Yahoo) Closes(ctx context.Context, of store.Listing, from time.Time) (s
 	if err != nil {
 		return store.Security{}, nil, err
 	}
-	name := result.Meta.LongName
-	if name == "" {
-		name = result.Meta.ShortName
+	if kind := result.Meta.InstrumentType; !isSupported(kind) {
+		return store.Security{}, nil, errUnknown
 	}
-	return store.Security{Listing: of, Name: strings.TrimSpace(name), Currency: result.Meta.Currency}, closes, nil
+	return store.Security{Listing: of, Name: nameOf(result.Meta.LongName, result.Meta.ShortName), Currency: result.Meta.Currency}, closes, nil
+}
+
+func isSupported(kind string) bool { return kind == "EQUITY" || kind == "ETF" }
+
+// The long name of a preferred share, or of a Canadian receipt of a US company, is just the company's.
+var needsShortName = regexp.MustCompile(`(?i)\b(PREF|CDR)\b`)
+
+func nameOf(long, short string) string {
+	if long == "" || needsShortName.MatchString(short) {
+		return strings.TrimSpace(short)
+	}
+	return strings.TrimSpace(long)
 }
 
 type chart struct {
 	Meta struct {
-		Currency  string `json:"currency"`
-		LongName  string `json:"longName"`
-		ShortName string `json:"shortName"`
-		GMTOffset int    `json:"gmtoffset"` // seconds
+		Currency       string `json:"currency"`
+		LongName       string `json:"longName"`
+		ShortName      string `json:"shortName"`
+		InstrumentType string `json:"instrumentType"`
+		GMTOffset      int    `json:"gmtoffset"` // seconds
 	} `json:"meta"`
 	Timestamp []int64 `json:"timestamp"`
 	Events    struct {
@@ -278,18 +290,14 @@ func (y *Yahoo) search(ctx context.Context, text string) ([]store.Security, erro
 	}
 	var list []store.Security
 	for _, quote := range answer.Quotes {
-		if quote.QuoteType != "EQUITY" && quote.QuoteType != "ETF" {
+		if !isSupported(quote.QuoteType) {
 			continue
 		}
 		listing, ok := listingOf(quote.Symbol, quote.Exchange)
 		if !ok {
 			continue
 		}
-		name := quote.LongName
-		if name == "" {
-			name = quote.ShortName
-		}
-		list = append(list, store.Security{Listing: listing, Name: strings.TrimSpace(name)})
+		list = append(list, store.Security{Listing: listing, Name: nameOf(quote.LongName, quote.ShortName)})
 	}
 	return list, nil
 }

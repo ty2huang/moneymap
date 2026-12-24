@@ -1,4 +1,5 @@
 import type { Household } from "../app/household";
+import type { HouseholdClient } from "../data/client";
 import type { Records } from "../data/model";
 import { type Currency, centsText, money } from "../lib/money";
 import { remember } from "../lib/remember";
@@ -22,6 +23,18 @@ export interface TradeSource extends SheetSource<TradeRow, TradePatch> {
 const currencyOf = (account: Records["account"], accountId: string): Currency =>
   account.get(accountId)?.currency ?? "CAD";
 
+// The home server runs one search at a time for each app, so everything here has to share these.
+const lookups = new WeakMap<HouseholdClient, ReturnType<typeof newLookups>>();
+function newLookups(client: HouseholdClient) {
+  const securities = new SecurityList(client);
+  return { securities, finder: new ExchangeFinder(client, securities) };
+}
+function lookupsOf(client: HouseholdClient) {
+  const known = lookups.get(client) ?? newLookups(client);
+  lookups.set(client, known);
+  return known;
+}
+
 const blankIn =
   (account: Records["account"]) =>
   (date: string, accountId: string): TradeRow => ({
@@ -43,7 +56,7 @@ const blankIn =
 
 export function tradeSource(household: Household): TradeSource {
   const { client } = household;
-  const securities = new SecurityList(client);
+  const { securities, finder } = lookupsOf(client);
   const rowsOf = remember(makeRowBuilder());
   const sheetOf = remember((account: Records["account"], home: Currency, canEdit: boolean) => {
     const accounts = sortedAccounts(account).filter(isInvesting);
@@ -79,8 +92,6 @@ export function tradeSource(household: Household): TradeSource {
     return dataOf(rows, sheetOf(records.account, home, role !== "viewer"), startFrom);
   }
 
-  const finder = new ExchangeFinder(client, securities);
-
   // The account counts, and a pasted row only has that after its symbol.
   function withExchange(change: Change<TradeRow, TradePatch>): Change<TradeRow, TradePatch> {
     const { row, patch } = change;
@@ -98,8 +109,20 @@ export function tradeSource(household: Household): TradeSource {
     read,
     (row, patch, records) => planEdit(row.isNew ? null : row.id, row, patch, records),
   );
+  // It can bring back a symbol whose exchange was never found.
+  async function takeStep(step: () => Promise<void>) {
+    const before = client.store.getState().records.trade;
+    await step();
+    const changed = [...client.store.getState().records.trade.values()].filter(
+      (x) => before.get(x.id) !== x,
+    );
+    finder.find(changed.map(({ id }) => id));
+  }
+
   return {
     ...sheet,
+    undo: () => takeStep(sheet.undo),
+    redo: () => takeStep(sheet.redo),
     subscribe(onChange) {
       const stops = [sheet.subscribe(onChange), securities.names.subscribe(onChange)];
       return () => {

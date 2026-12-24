@@ -38,8 +38,13 @@ const records: Records = {
 type Found = [exchange: string, symbol: string, name: string][];
 // Fails for anything that isn't in found, like a server that Yahoo Finance doesn't answer.
 function clientThatFinds(found: Record<string, Found>): HouseholdClient {
+  const store = createStore(() => ({ status: "live", reportsVersion: 1, role: "owner", records }));
   const client = {
-    store: createStore(() => ({ status: "live", reportsVersion: 1, role: "owner", records })),
+    store,
+    onLive: (listener: () => void) =>
+      store.subscribe((now, before) => {
+        if (now.status === "live" && before.status !== "live") listener();
+      }),
     async ask(message: pb.ClientMessage["message"]): Promise<pb.ServerMessage["message"]> {
       const list = message.case === "searchSecurities" && found[message.value.query];
       if (!list) return { case: "error", value: create(pb.ErrorSchema) };
@@ -102,6 +107,7 @@ test.each([
   ["CBOE.CA:ABC", { symbol: "ABC", exchange: "CBOE.CA" }],
   ["NYSE:BRK-B", { symbol: "BRK.B", exchange: "NYSE" }],
   ["bce-pa", { symbol: "BCE.PR.A" }],
+  ["ENB-PFA.TO", { symbol: "ENB.PF.A", exchange: "TSX" }],
   ["BTC-USD", { symbol: "BTC-USD" }],
 ])("reads the stock in %j", (text, stock) => {
   expect(readStock(text)).toEqual(stock);
@@ -137,10 +143,11 @@ const LISTINGS: Record<string, Found> = {
   ],
   AAPL: [
     ["NASDAQ", "AAPL", "Apple Inc."],
-    ["TSX", "AAPL", "Apple Inc."],
+    ["TSX", "AAPL", "APPLE CDR (CAD HEDGED)"],
   ],
   MSFT: [["NASDAQ", "MSFT", "Microsoft Corporation"]],
   ETHC: [["CBOE CANADA", "ETHC", "A fund on Cboe Canada"]],
+  microsoft: [["NASDAQ", "MSFT", "Microsoft Corporation"]],
   shopify: [
     ["NASDAQ", "SHOP", "Shopify Inc."],
     ["TSX", "SHOP", "Shopify Inc."],
@@ -177,7 +184,9 @@ test("reads a whole name that a search found", async () => {
   await list.search("shopify");
   expect(list.read("telus corporation", "CAD", [])).toEqual({ symbol: "T", exchange: "TSX" });
   expect(list.read("telus corp", "CAD", [])).toBeNull();
-  // The account decides where.
+  // This search didn't have to find every listing.
+  await list.search("microsoft");
+  expect(list.read("Microsoft Corporation", "CAD", [])).toEqual({ symbol: "MSFT", exchange: "" });
   expect(list.read("Shopify Inc.", "CAD", [])).toEqual({ symbol: "SHOP", exchange: "" });
 });
 

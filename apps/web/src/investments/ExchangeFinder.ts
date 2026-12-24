@@ -13,11 +13,12 @@ export class ExchangeFinder {
   readonly #waiting = new Set<string>();
   #isRunning = false;
   #retryMs = FIRST_RETRY_MS;
-  #cancelRetry: () => void = () => undefined;
+  #retry: ReturnType<typeof setTimeout> | undefined;
 
   constructor(client: HouseholdClient, securities: SecurityList) {
     this.#client = client;
     this.#securities = securities;
+    client.onLive(() => void this.#run());
   }
 
   find(ids: readonly string[]) {
@@ -33,13 +34,14 @@ export class ExchangeFinder {
   }
 
   async #run() {
-    if (this.#isRunning) return;
+    if (this.#isRunning || this.#client.store.getState().status !== "live") return;
     this.#isRunning = true;
-    this.#cancelRetry();
+    clearTimeout(this.#retry);
     for (let [next] = this.#lacking(); next; [next] = this.#lacking()) {
       const { symbol } = next;
       if (!(await this.#securities.lookUp(symbol))) {
-        this.#runLater();
+        this.#retry = setTimeout(() => void this.#run(), this.#retryMs);
+        this.#retryMs = Math.min(this.#retryMs * 2, LONGEST_RETRY_MS);
         break;
       }
       this.#retryMs = FIRST_RETRY_MS;
@@ -62,18 +64,5 @@ export class ExchangeFinder {
     }
     // If it's refused, someone has changed the trade since, so there's nothing to say.
     void this.#client.save(edits, { partOf: "symbol" });
-  }
-
-  #runLater() {
-    const { store } = this.#client;
-    if (store.getState().status === "live") {
-      const timer = setTimeout(() => void this.#run(), this.#retryMs);
-      this.#cancelRetry = () => clearTimeout(timer);
-      this.#retryMs = Math.min(this.#retryMs * 2, LONGEST_RETRY_MS);
-    } else {
-      this.#cancelRetry = store.subscribe(({ status }) => {
-        if (status === "live") void this.#run();
-      });
-    }
   }
 }

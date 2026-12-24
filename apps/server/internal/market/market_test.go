@@ -82,7 +82,7 @@ func (f *fakeYahoo) takeAsked() []string {
 
 // Shortened from a real answer of 2026-12-23, where the day before still had no price.
 const nvidia = `{"chart":{"error":null,"result":[{
-	"meta":{"currency":"USD","symbol":"NVDA","longName":"NVIDIA Corporation","shortName":"NVIDIA","gmtoffset":-18000},
+	"meta":{"currency":"USD","symbol":"NVDA","instrumentType":"EQUITY","longName":"NVIDIA Corporation","shortName":"NVIDIA","gmtoffset":-18000},
 	"timestamp":[1717680600,1717767000,1718026200,1718112600],
 	"events":{"splits":{"1718026200":{"date":1718026200,"denominator":1.0,"numerator":10.0,"splitRatio":"10:1"}}},
 	"indicators":{"quote":[{"close":[120.99800109863281,120.88800048828125,121.79000091552734,null]}]}
@@ -106,15 +106,16 @@ func TestPricesAreFromBeforeLaterSplits(t *testing.T) {
 
 func TestAnswersWithoutPrices(t *testing.T) {
 	yahoo := startYahoo(t, map[string]string{
-		"EMPTY.TO":   `{"chart":{"result":[{"meta":{"currency":"CAD","longName":null,"shortName":"Short"},"indicators":{"quote":[{}]}}]}}`,
+		"EMPTY.TO":   `{"chart":{"result":[{"meta":{"currency":"CAD","instrumentType":"ETF","longName":null,"shortName":"Short"},"indicators":{"quote":[{}]}}]}}`,
 		"PAGE.TO":    `<html>`,
 		"REFUSED.TO": refused,
+		"FUND.TO":    `{"chart":{"result":[{"meta":{"instrumentType":"MUTUALFUND"},"timestamp":[1],"indicators":{"quote":[{"close":[1]}]}}]}}`,
 		"NONE.TO":    `{"chart":{"result":[]}}`,
 		"UNEVEN.TO":  `{"chart":{"result":[{"timestamp":[1,2],"indicators":{"quote":[{"close":[1]}]}}]}}`,
-		"STRANGE.TO": `{"chart":{"result":[{"timestamp":[1,2],"indicators":{"quote":[{"close":[-1,0]}]}}]}}`,
+		"STRANGE.TO": `{"chart":{"result":[{"meta":{"instrumentType":"ETF"},"timestamp":[1,2],"indicators":{"quote":[{"close":[-1,0]}]}}]}}`,
 	})
 	for symbol, want := range map[string]error{
-		"EMPTY": nil, "STRANGE": nil, "PAGE": ErrUnavailable, "NONE": errNoUse, "UNEVEN": errNoUse, "GONE": errUnknown, "REFUSED": errNoUse,
+		"EMPTY": nil, "STRANGE": nil, "PAGE": ErrUnavailable, "NONE": errNoUse, "UNEVEN": errNoUse, "GONE": errUnknown, "REFUSED": errNoUse, "FUND": errUnknown,
 	} {
 		security, closes, err := yahoo.Closes(t.Context(), store.Listing{Symbol: symbol, Exchange: "TSX"}, time.Now())
 		if !errors.Is(err, want) || len(closes) > 0 {
@@ -148,6 +149,8 @@ func TestSymbolsOnYahoo(t *testing.T) {
 		{"BRK.B", "NYSE", "NYQ", "BRK-B"},
 		{"AAPL", "NASDAQ", "NMS", "AAPL"},
 		{"BCE.PR.A", "TSX", "TOR", "BCE-PA.TO"},
+		{"BAC.PR.F", "NYSE", "NYQ", "BAC-PF"},
+		{"ENB.PF.A", "TSX", "TOR", "ENB-PFA.TO"},
 	} {
 		listing := store.Listing{Symbol: test.symbol, Exchange: test.exchange}
 		if got, ok := yahooSymbol(listing); !ok || got != test.want {
@@ -155,6 +158,19 @@ func TestSymbolsOnYahoo(t *testing.T) {
 		}
 		if got, ok := listingOf(test.want, test.code); !ok || got != listing {
 			t.Errorf("got %v for %q", got, test.want)
+		}
+	}
+}
+
+func TestNames(t *testing.T) {
+	for _, test := range []struct{ long, short, want string }{
+		{"Shopify Inc.", "SHOPIFY INC", "Shopify Inc."},
+		{"Apple Inc.", "APPLE CDR (CAD HEDGED)", "APPLE CDR (CAD HEDGED)"},
+		{"Enbridge Inc.", "ENBRIDGE INC PREF SERIES 9", "ENBRIDGE INC PREF SERIES 9"},
+		{"", " Short ", "Short"},
+	} {
+		if got := nameOf(test.long, test.short); got != test.want {
+			t.Errorf("got %q for %q and %q", got, test.long, test.short)
 		}
 	}
 }
@@ -272,7 +288,7 @@ func (h *household) trade(of store.Listing, on string, side homev1.Side) {
 
 func chartOn(day string, price float64) string {
 	at, _ := time.Parse(time.DateOnly, day)
-	return fmt.Sprintf(`{"chart":{"result":[{"meta":{"currency":"CAD","longName":"A fund","gmtoffset":-18000},
+	return fmt.Sprintf(`{"chart":{"result":[{"meta":{"currency":"CAD","instrumentType":"ETF","longName":"A fund","gmtoffset":-18000},
 		"timestamp":[%d],"indicators":{"quote":[{"close":[%v]}]}}]}}`, at.Add(15*time.Hour).Unix(), price)
 }
 

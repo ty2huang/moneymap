@@ -23,8 +23,8 @@ var exchanges = map[string]string{
 	"PNK": "OTC", "OQB": "OTC", "OQX": "OTC",
 }
 
-// yahooSymbol is false for exchanges that aren't supported. Brokers write RCI.B, REI.UN and BCE.PR.A, and Yahoo RCI-B,
-// REI-UN and BCE-PA.
+// yahooSymbol is false for exchanges that aren't supported. Brokers write RCI.B, REI.UN, BCE.PR.A and ENB.PF.A, and Yahoo
+// RCI-B, REI-UN, BCE-PA and ENB-PFA. It also has an ENB-PF-A with another price.
 func yahooSymbol(of store.Listing) (string, bool) {
 	suffix, ok := suffixes[of.Exchange]
 	if !ok || of.Symbol == "" {
@@ -34,13 +34,17 @@ func yahooSymbol(of store.Listing) (string, bool) {
 }
 
 func dashed(symbol string) string {
-	return strings.ReplaceAll(strings.ReplaceAll(symbol, ".PR.", "-P"), ".", "-")
+	return strings.NewReplacer(".PR.", "-P", ".PF.", "-PF", ".", "-").Replace(symbol)
 }
 
-var preferred = regexp.MustCompile(`-P([A-Z])$`)
+var (
+	preferred     = regexp.MustCompile(`-P([A-Z])$`)
+	morePreferred = regexp.MustCompile(`-PF([A-Z])$`)
+)
 
 // dotted is the reverse of dashed.
 func dotted(symbol string) string {
+	symbol = morePreferred.ReplaceAllString(symbol, ".PF.$1")
 	return strings.ReplaceAll(preferred.ReplaceAllString(symbol, ".PR.$1"), "-", ".")
 }
 

@@ -8,7 +8,14 @@ import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { EXCHANGES, inOrder, notASymbol, type SheetContext, SIDES, stocksIn } from "./columns";
-import { cashChange, type Stock, stockKey, type TradePatch, type TradeRow } from "./rows";
+import {
+  cashChange,
+  readStock,
+  type Stock,
+  stockKey,
+  type TradePatch,
+  type TradeRow,
+} from "./rows";
 import { MOST_SYMBOL } from "./rules";
 
 interface Props {
@@ -34,6 +41,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
     side: row.side,
     symbol: row.symbol,
     exchange: row.exchange,
+    isExchangeTyped: false,
     shares: row.shares === null ? "" : e8Text(row.shares),
     price: row.price === null ? "" : e8Text(row.price, 2),
     fee: row.fee ? centsText(row.fee) : "",
@@ -78,13 +86,19 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   const isUnclear = typedStock && !typedStock.exchange && !exchangeGuess;
   const listings = isUnclear ? securities.listingsOf(typedStock.symbol) : [];
 
-  function typeSymbol(text: string) {
-    const chosen = suggested.get(text);
-    change(
-      chosen
-        ? { symbol: chosen.symbol, exchange: chosen.exchange }
-        : { symbol: text, exchange: "" },
-    );
+  function changeSymbol(text: string, inputType: string | undefined) {
+    // Typing TSX:TD goes past TSX:T, which can be a suggestion.
+    const isChosen = !inputType || inputType === "insertReplacementText";
+    const chosen = isChosen && suggested.get(text);
+    if (chosen) {
+      change({ symbol: chosen.symbol, exchange: chosen.exchange, isExchangeTyped: false });
+    } else change({ symbol: text, ...(!fields.isExchangeTyped && { exchange: "" }) });
+  }
+  function finishSymbol() {
+    const stock = readFields();
+    if (!stock) return;
+    const isExchangeTyped = fields.isExchangeTyped || Boolean(readStock(fields.symbol).exchange);
+    change({ ...stock, isExchangeTyped });
   }
   // An exchange that's typed in the symbol field counts before one in its own field.
   function readFields(): Stock | null {
@@ -198,8 +212,10 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                   spellCheck={false}
                   placeholder="Symbol or name"
                   value={fields.symbol}
-                  onChange={(e) => typeSymbol(e.target.value)}
-                  onBlur={() => change(readFields() ?? {})}
+                  onChange={(e) =>
+                    changeSymbol(e.target.value, (e.nativeEvent as InputEvent).inputType)
+                  }
+                  onBlur={finishSymbol}
                 />
                 <datalist id={symbols}>
                   {[...suggested].map(([key, x]) => (
@@ -222,7 +238,9 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                   maxLength={MOST_SYMBOL}
                   placeholder={exchangeGuess}
                   value={fields.exchange}
-                  onChange={(e) => change({ exchange: e.target.value })}
+                  onChange={(e) =>
+                    change({ exchange: e.target.value, isExchangeTyped: e.target.value !== "" })
+                  }
                 />
                 <datalist id={exchanges}>
                   {EXCHANGES.map((x) => (

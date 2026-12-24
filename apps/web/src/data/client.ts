@@ -215,6 +215,15 @@ export class HouseholdClient {
     this.#endOutage();
     clearTimeout(this.#retry);
     this.#drop();
+    this.#store.setState({ status: "connecting" });
+  }
+
+  // Calls back each time the records are up to date after connecting. Unlike a subscription to the store, it doesn't keep
+  // the household open.
+  onLive(listener: () => void): () => void {
+    return this.#store.subscribe((now, before) => {
+      if (now.status === "live" && before.status !== "live") listener();
+    });
   }
 
   retry() {
@@ -673,8 +682,10 @@ export class HouseholdClient {
   }
 
   #remember(step: Step, origin: Origin) {
-    if (typeof origin === "object") this.#undo = joinStep(this.#undo, step, origin.partOf);
-    else if (origin === "undo") this.#redo.push(step);
+    if (typeof origin === "object") {
+      this.#undo = joinStep(this.#undo, step, origin.partOf);
+      this.#redo = joinStep(this.#redo, step, origin.partOf);
+    } else if (origin === "undo") this.#redo.push(step);
     else {
       this.#undo = [...this.#undo, step].slice(-MOST_STEPS);
       const sheets = sheetsOf(step);

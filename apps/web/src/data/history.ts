@@ -29,6 +29,11 @@ export interface Left {
 
 const isUndoable = (kind: Kind): kind is UndoableKind => kind in SHEETS;
 
+// Fields that mean nothing without each other are undone together: T on the NYSE is another company than T on the TSX.
+const PAIRS: Partial<Record<Kind, readonly string[]>> = { trade: ["symbol", "exchange"] };
+const withPair = (kind: Kind, field: string): readonly string[] =>
+  PAIRS[kind]?.includes(field) ? PAIRS[kind] : [field];
+
 // The sheet that edits these records and can undo it.
 export const sheetOf = (kind: Kind): SheetName | null => (isUndoable(kind) ? SHEETS[kind] : null);
 
@@ -43,7 +48,9 @@ export function stepOf({ changes }: ChangeSet, before: Records): Step {
     const was = before[kind].get(id) as Fields | undefined;
     if (op === "delete") return [{ kind, id, what: "deleted", was: was ?? now }];
     if (!was) return [{ kind, id, what: "added", now }];
-    const changed = Object.keys(now).filter((field) => now[field] !== was[field]);
+    const changed = Object.keys(now).filter((field) =>
+      withPair(kind, field).some((x) => now[x] !== was[x]),
+    );
     if (!changed.length) return [];
     const pick = (from: Fields) => Object.fromEntries(changed.map((field) => [field, from[field]]));
     return [{ kind, id, what: "fields", was: pick(was), now: pick(now) }];
@@ -105,10 +112,10 @@ export function takeBack(step: Step, records: Records, touched: Touched) {
     const patch: Fields = {};
     const expected: Fields = {};
     for (const field of Object.keys(now)) {
-      if (row[field] === now[field]) {
+      if (withPair(kind, field).every((x) => row[x] === now[x])) {
         patch[field] = was[field];
         expected[field] = now[field];
-      } else {
+      } else if (row[field] !== now[field]) {
         left.push({
           what: kind === "reimbursement" ? "link" : "cell",
           by: touched.field(id, field),
