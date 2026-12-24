@@ -71,7 +71,8 @@ export function ColumnFilterPopup<R>(props: Props<R>) {
   const [query, setQuery] = useState("");
   const [folded, setFolded] = useState<ReadonlySet<string>>(new Set());
   const [heading] = useState(() => ({ current: anchor.closest("th") ?? anchor }));
-  const sent = useRef(JSON.stringify(filter ?? null));
+  const [opened] = useState(() => JSON.stringify(filter ?? null));
+  const sent = useRef(opened);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const dates = useMemo(() => rows.map((row) => spec.date?.(row) ?? ""), [rows, spec]);
 
@@ -95,7 +96,8 @@ export function ColumnFilterPopup<R>(props: Props<R>) {
     timer.current = setTimeout(() => send(filterOf(next, items)), SEND_MS);
   }
   function close() {
-    send(withoutEmptyList(chosen));
+    // One that already had nothing ticked can stay that way.
+    send(JSON.stringify(chosen) === opened ? chosen : withoutEmptyList(chosen));
     onClose();
   }
 

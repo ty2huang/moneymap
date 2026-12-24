@@ -49,6 +49,12 @@ export interface Cost {
   cents: number;
 }
 
+// Whose fee the server counts it as. Null without a fee.
+export const feePayerOf = (row: TransferRow): Account | null => {
+  const cost = costOf(row);
+  return cost?.what === "fee" && cost.cents ? (row.from ?? row.to) : null;
+};
+
 // What didn't arrive.
 export function costOf(row: TransferRow): Cost | null {
   if (row.sent === null || row.received === null || isExchange(row)) return null;

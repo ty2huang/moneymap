@@ -4,7 +4,7 @@ import { type Currency, centsText, money } from "../lib/money";
 import { remember } from "../lib/remember";
 import { recordSheet, sheetSettings, sortedAccounts } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
-import { isInvesting, type SheetContext, tradeColumns } from "./columns";
+import { isInvesting, reportFilters, type SheetContext, tradeColumns } from "./columns";
 import { cashChange, makeRowBuilder, NEW_ROW, type TradePatch, type TradeRow } from "./rows";
 import { planEdit } from "./rules";
 
@@ -49,6 +49,7 @@ export function tradeSource(household: Household): TradeSource {
       canEdit,
       context,
       columns: tradeColumns(context),
+      hiddenFilters: reportFilters(context.accountName),
       accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
       makeBlank: blankIn(account),
     };

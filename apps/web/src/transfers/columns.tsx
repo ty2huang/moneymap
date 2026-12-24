@@ -13,6 +13,7 @@ import {
 import type { Column, NamedFilter, Parsed } from "../sheet/types";
 import {
   costOf,
+  feePayerOf,
   isExchange,
   receivedIn,
   receivedOf,
@@ -36,6 +37,9 @@ function parseAmount(text: string): { cents: number } | { error: string } {
   const cents = parseMoney(text)?.cents;
   return cents === undefined ? { error: `“${text}” isn’t an amount.` } : { cents: Math.abs(cents) };
 }
+
+const nameIn = (accounts: Account[]) => (id: string) =>
+  accounts.find((a) => a.id === id)?.name ?? "";
 
 function sideColumn(
   { accounts }: SheetContext,
@@ -76,7 +80,7 @@ function sideColumn(
     clear: () => patchOf(null),
     filter: {
       item: (row) => ({ key: row[side]?.id ?? ELSEWHERE, label: nameOf(row) }),
-      nameOf: (id) => accounts.find((a) => a.id === id)?.name ?? "",
+      nameOf: nameIn(accounts),
     },
     sortBy: nameOf,
   };
@@ -203,6 +207,19 @@ export const ownAccountFilter = (accounts: Account[]): NamedFilter<TransferRow> 
   label: "Account",
   filter: {
     keysOf: ({ from, to }) => [from, to].flatMap((account) => account?.id ?? []),
-    nameOf: (id) => accounts.find((a) => a.id === id)?.name ?? "",
+    nameOf: nameIn(accounts),
+  },
+});
+
+// Only the transfers with a fee, for opening this page from an account's fees.
+export const feePayerFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
+  key: "feePayer",
+  label: "Fee paid from",
+  filter: {
+    keysOf(row) {
+      const payer = feePayerOf(row);
+      return payer ? [payer.id] : [];
+    },
+    nameOf: nameIn(accounts),
   },
 });

@@ -12,9 +12,10 @@ import {
   parseAccount,
   same,
 } from "../sheet/cells";
-import type { Column } from "../sheet/types";
+import type { Column, NamedFilter } from "../sheet/types";
 import {
   cashChange,
+  isComplete,
   isSplit,
   readStock,
   type Stock,
@@ -280,6 +281,22 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
       clear: () => ({ description: "" }),
       filter: { text: (row) => row.description },
       sortBy: (row) => row.description,
+    },
+  ];
+}
+
+// For opening this page from an account's amounts in a report, with only the trades in them.
+export function reportFilters(accountName: SheetContext["accountName"]): NamedFilter<TradeRow>[] {
+  const inAccount = (isIn: (row: TradeRow) => boolean) => ({
+    keysOf: (row: TradeRow) => (isComplete(row) && isIn(row) ? [row.accountId] : []),
+    nameOf: accountName,
+  });
+  return [
+    { key: "feePayer", label: "Fee paid from", filter: inAccount(({ fee }) => fee !== 0) },
+    {
+      key: "tradedIn",
+      label: "Bought or sold in",
+      filter: inAccount((row) => Boolean(cashChange(row))),
     },
   ];
 }

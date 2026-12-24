@@ -1,7 +1,7 @@
 import { describe, expect, test } from "vitest";
 import { noRecords, type Records, type Transfer } from "../data/model";
 import { account, byId } from "../data/testRecords";
-import { transferColumns } from "./columns";
+import { feePayerFilter, transferColumns } from "./columns";
 import { costOf, makeRowBuilder, receivedOf, type TransferPatch } from "./rows";
 import { planEdit } from "./rules";
 
@@ -88,6 +88,16 @@ test("what didn’t arrive is a fee, or interest on a loan", () => {
   expect(costOf(exchange)).toBeNull();
   expect(receivedOf(exchange)).toBeNull();
   expect(receivedOf(rowOf(transfer()))).toBe(10000);
+});
+
+test("a fee is paid from where it was sent, or where it arrived if that’s outside", () => {
+  const payersOf = (patch: TransferPatch) =>
+    feePayerFilter([]).filter?.keysOf?.(rowOf(transfer(patch)));
+  expect(payersOf({ received: 9800 })).toEqual(["chequing"]);
+  expect(payersOf({ fromId: null, received: 9800 })).toEqual(["savings"]);
+  expect(payersOf({ received: null })).toEqual([]);
+  expect(payersOf({ received: 10000 })).toEqual([]);
+  expect(payersOf({ toId: "mortgage", received: 4000 })).toEqual([]);
 });
 
 test("filling down leaves out an amount received that’s only worked out", () => {
