@@ -96,7 +96,7 @@ func parse(args []string) (config, error) {
 	var c config
 	flags := flag.NewFlagSet("moneymap-server", flag.ExitOnError)
 	flags.Usage = func() {
-		fmt.Fprint(flags.Output(), `moneymap-server [options]   runs the server until you close it
+		fmt.Fprint(flags.Output(), inEdition(`moneymap-server [options]   runs the server until you close it
 moneymap-server install     runs it in the background, starting with the computer
 moneymap-server uninstall   stops that, and keeps the records
 moneymap-server version     prints which version this is
@@ -105,7 +105,7 @@ moneymap-server update      installs the newest version now, instead of when nob
 moneymap-server backup      shows the commands for backing up and restoring
 
 Options:
-`)
+`))
 		flags.PrintDefaults()
 	}
 	flags.StringVar(&c.addr, "addr", edition.Current.Address, "address to listen on; with -local, :47821 lets other devices on the network connect")

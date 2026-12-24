@@ -1,5 +1,5 @@
 # Installs MoneyMap Server (Staging) beside the real server, for real, and checks that neither changes the other. Needs
-# administrator rights. The old staging build has to look for updates on port 47950. See publish.sh for the key.
+# administrator rights. They all have to look for updates on port 47950. See publish.sh for the key.
 param(
   [Parameter(Mandatory)] [string] $Real,
   [Parameter(Mandatory)] [string] $Old, [Parameter(Mandatory)] [string] $OldVersion,
@@ -93,7 +93,7 @@ try {
   Assert-Version $staging $OldVersion
   $account = (Get-CimInstance Win32_Service -Filter "Name='MoneyMapStaging'").StartName
   if ($account -ne 'NT SERVICE\MoneyMapStaging') { Fail "it runs as $account" }
-  if ((Get-SearchPath) -ne $pathBefore) { Fail 'it changed the search path' }
+  if ((Get-SearchPath) -ne "$pathBefore;$($staging.Folder)") { Fail "the search path is now $(Get-SearchPath)" }
   Assert-Unchanged $realServer $realBefore
   $stagingApp = Open-DesktopApp $staging
 
@@ -102,6 +102,8 @@ try {
   Publish $New $NewVersion
   for ($end = (Get-Date).AddMinutes(15); (Get-Date) -lt $end -and (Get-RunningVersion $staging) -ne $NewVersion; ) { Start-Sleep 2 }
   Assert-Version $staging $NewVersion
+  $said = & "$($staging.Folder)\moneymap-server-staging.exe" version
+  if ($said -ne $NewVersion) { Fail "the installed program is version $said" }
   for ($end = (Get-Date).AddMinutes(5); (Get-Date) -lt $end; Start-Sleep 1) {
     # The updater may be writing it.
     $phase = try { (Get-Content -Raw "$($staging.Folder)\updater\state.json" | ConvertFrom-Json).phase } catch { $null }

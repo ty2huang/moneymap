@@ -9,9 +9,9 @@ read -r newest commit _ <<<"$builds"
 
 # What the setup program is built from. VERSION is only for releases.
 uses=(
-  apps/server packages/contract pnpm-lock.yaml
-  apps/web/src/{backups,lib,styles,ui}
-  installers/build-server.sh installers/windows installers/staging/build.sh
+  apps/server packages/contract installers/build-server.sh installers/windows
+  apps/web/src/{backups,lib,styles,ui} apps/web/package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version
+  apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts
   ':!apps/server/VERSION' ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'
 )
 if [[ -n $newest ]]; then

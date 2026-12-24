@@ -7,12 +7,14 @@
   #define Name "MoneyMap Server (Staging)"
   #define AppId "{{1C47E9D9-EAC1-4D1E-BA69-36EC191B046A}"
   #define Folder "MoneyMap Staging"
+  #define ServerExe "moneymap-server-staging.exe"
   #define DesktopExe "moneymap-server-staging-desktop.exe"
   #define SetupName "MoneyMap-Server-Staging-Setup"
 #else
   #define Name "MoneyMap Server"
   #define AppId "{{6C0E3B52-1B0A-4B7C-9A5E-3D1C5B0F7A44}"
   #define Folder "MoneyMap"
+  #define ServerExe "moneymap-server.exe"
   #define DesktopExe "moneymap-server-desktop.exe"
   #define SetupName "MoneyMap-Server-Setup"
 #endif
@@ -164,7 +166,7 @@ begin
   if Step <> usUninstall then exit;
   // Windows won't delete the desktop app while it's open.
   CloseDesktop;
-  Server := ExpandConstant('{app}\moneymap-server.exe');
+  Server := ExpandConstant('{app}\{#ServerExe}');
   if not FileExists(Server) then exit;
   Problem := RunServer(Server, 'uninstall');
   if Problem <> '' then begin

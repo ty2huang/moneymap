@@ -107,7 +107,7 @@ func RunUpdater(version, address string) error {
 }
 
 func (f folders) updaterCopy() string {
-	return filepath.Join(f.updater(), "run", "moneymap-server.exe")
+	return filepath.Join(f.updater(), "run", edition.Current.Command+".exe")
 }
 
 type updaterService struct {

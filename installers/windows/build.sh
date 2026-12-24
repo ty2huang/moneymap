@@ -1,14 +1,14 @@
 #!/usr/bin/env bash
-# Builds the setup program of MoneyMap Server (Staging), in Git Bash on Windows with Inno Setup:
-#   build.sh <version like 1.2.3-staging.4> <address of the cloud> <folder>
-# See build-server.sh for what the tests of updates set.
+# Builds the setup program from nothing, in Git Bash on Windows with Inno Setup:
+#   build.sh <version> <address of the cloud> <folder>
+# A version like 1.2.3-staging.4 makes it the one for MoneyMap Server (Staging). See build-server.sh for what the tests of
+# updates set.
 set -euo pipefail
 
 version=$1 cloud=$2
 mkdir -p "$3"
 out=$(cd "$3" && pwd)
 cd "$(dirname "$0")/../.."
-[[ $version == *-staging.* ]] || { echo "$version isn't a staging version" >&2; exit 1; }
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 

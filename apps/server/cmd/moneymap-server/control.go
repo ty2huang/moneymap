@@ -23,7 +23,7 @@ import (
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
 
-const controlUsage = `moneymap-server status                          shows the pairing code, or how the server is doing
+var controlUsage = inEdition(`moneymap-server status                          shows the pairing code, or how the server is doing
 
 moneymap-server update                          installs the newest version now
 
@@ -38,9 +38,14 @@ moneymap-server backup restore FILE             replaces the household's records
 
 These ask the server that's already running. If it isn't the installed one, end the command with -data and its data
 folder.
-`
+`)
 
-var errUsage = errors.New("run \"moneymap-server backup\" to see the commands")
+// inEdition puts this edition's command in a text about moneymap-server.
+func inEdition(text string) string {
+	return strings.ReplaceAll(text, "moneymap-server", edition.Current.Command)
+}
+
+var errUsage = errors.New(inEdition("run \"moneymap-server backup\" to see the commands"))
 
 // How long to wait for the cloud to send a pairing code.
 const codeLimit = 20 * time.Second
@@ -67,10 +72,10 @@ func controlCommand(args []string) error {
 	defer stop()
 	err = terminal{client, bufio.NewReader(os.Stdin)}.run(ctx, args)
 	if errors.Is(err, control.ErrNotRunning) {
-		return fmt.Errorf("no %s is running with the data folder %s; \"moneymap-server install\" starts one", edition.Current.Title, dataDir)
+		return fmt.Errorf("no %s is running with the data folder %s; \"%s install\" starts one", edition.Current.Title, dataDir, edition.Current.Command)
 	}
 	if text := problemTexts[control.ProblemOf(err)]; text != "" {
-		return errors.New(text)
+		return errors.New(inEdition(text))
 	}
 	if failed := (*connect.Error)(nil); errors.As(err, &failed) {
 		return errors.New(failed.Message())
@@ -179,7 +184,7 @@ func printVersion(status *controlv1.GetStatusResponse) {
 	fmt.Printf("\nVersion %s", status.GetVersion())
 	switch latest := update.GetLatestVersion(); {
 	case update.GetState() == controlv1.UpdateState_UPDATE_STATE_FAILED:
-		fmt.Printf(". Updating to %s didn't work: %s\nTo try again, run \"moneymap-server update\".\n", latest, update.GetProblem())
+		fmt.Printf(". Updating to %s didn't work: %s\nTo try again, run \"%s update\".\n", latest, update.GetProblem(), edition.Current.Command)
 	case isUpdating(update) && latest == status.GetVersion():
 		fmt.Println(", just installed, and still being checked")
 	case isUpdating(update):
@@ -189,7 +194,7 @@ func printVersion(status *controlv1.GetStatusResponse) {
 	case latest == status.GetVersion():
 		fmt.Println(", which is the newest")
 	default:
-		fmt.Printf(". It updates to %s by itself once nobody is using it. To do that now, run \"moneymap-server update\".\n", latest)
+		fmt.Printf(". It updates to %s by itself once nobody is using it. To do that now, run \"%s update\".\n", latest, edition.Current.Command)
 	}
 }
 
@@ -241,12 +246,12 @@ func (t terminal) update(ctx context.Context) error {
 			continue
 		}
 		if version == before.GetVersion() && version != target {
-			return errors.New("the update couldn't be prepared; to try again, run \"moneymap-server update\"")
+			return errors.New(inEdition("the update couldn't be prepared; to try again, run \"moneymap-server update\""))
 		}
 		fmt.Printf("Updated to %s.\n", version)
 		return nil
 	}
-	return errors.New("the update hasn't finished; see \"moneymap-server status\"")
+	return errors.New(inEdition("the update hasn't finished; see \"moneymap-server status\""))
 }
 
 func printBackupStatus(b *controlv1.BackupStatus) {
@@ -256,15 +261,15 @@ func printBackupStatus(b *controlv1.BackupStatus) {
 	}
 	fmt.Printf("Backup folder: %s\nSchedule:      %s\nLast backup:   %s\n", b.GetFolder(), scheduleText(b.GetSchedule(), b.GetTimeZone()), last)
 	if b.GetProblem() != nil {
-		fmt.Println("\nThe latest backup didn't work.", problemTexts[b.GetProblem().GetKind()])
+		fmt.Println("\nThe latest backup didn't work.", inEdition(problemTexts[b.GetProblem().GetKind()]))
 	}
 	if b.GetOnSameDrive() {
-		fmt.Println("\nThe backups are on the same drive as the records, so losing it loses both. Choose a folder on another drive, or one\n" +
-			"that's synced to another place, with \"moneymap-server backup folder\".")
+		fmt.Println(inEdition("\nThe backups are on the same drive as the records, so losing it loses both. Choose a folder on another drive, or one\n" +
+			"that's synced to another place, with \"moneymap-server backup folder\"."))
 	}
 	if !b.GetRecoveryKeyConfirmed() {
-		fmt.Println("\nYou haven't saved your recovery key yet. Without it, the backups can't be opened on another computer. Run\n" +
-			"\"moneymap-server backup key\".")
+		fmt.Println(inEdition("\nYou haven't saved your recovery key yet. Without it, the backups can't be opened on another computer. Run\n" +
+			"\"moneymap-server backup key\"."))
 	}
 }
 

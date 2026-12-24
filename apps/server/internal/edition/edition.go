@@ -11,6 +11,8 @@ type Edition struct {
 	Folder string
 	// Service is the name of its Windows service and, with NT SERVICE\ before it, that service's account.
 	Service string
+	// Command is the name of its program, without .exe. Terminals on Windows find both editions by it.
+	Command string
 	// Address is where the installed server listens. Only this computer can reach it.
 	Address string
 	// AppID is how the system tells its desktop app from other programs.
@@ -29,6 +31,7 @@ var Real = Edition{
 	Title:       "MoneyMap Server",
 	Folder:      "MoneyMap",
 	Service:     "MoneyMap",
+	Command:     "moneymap-server",
 	Address:     "127.0.0.1:47821",
 	AppID:       "io.github.ty2huang.moneymap.server",
 	SetupFile:   "MoneyMap-Server-Setup.exe",
@@ -42,6 +45,7 @@ var Staging = Edition{
 	Title:       "MoneyMap Server (Staging)",
 	Folder:      "MoneyMap Staging",
 	Service:     "MoneyMapStaging",
+	Command:     "moneymap-server-staging",
 	Address:     "127.0.0.1:47824",
 	AppID:       "io.github.ty2huang.moneymap.server.staging",
 	SetupFile:   "MoneyMap-Server-Staging-Setup.exe",

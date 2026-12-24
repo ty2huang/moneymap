@@ -1,10 +1,12 @@
 package main
 
 import (
-	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"syscall"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 )
 
 // Windows asks the person for permission. What an elevated program prints can't be read, but its exit code can.
@@ -16,7 +18,7 @@ func install(server string) error {
 	command.Env = append(os.Environ(), "MONEYMAP_SERVER="+server)
 	command.SysProcAttr = &syscall.SysProcAttr{HideWindow: true}
 	if command.Run() != nil {
-		return errors.New(`Windows didn't start it. To see why, run "moneymap-server install" in a terminal opened with "Run as administrator".`)
+		return fmt.Errorf(`Windows didn't start it. To see why, run "%s install" in a terminal opened with "Run as administrator".`, edition.Current.Command)
 	}
 	return nil
 }

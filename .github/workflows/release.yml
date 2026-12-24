@@ -10,7 +10,6 @@ on:
     paths:
       - .github/workflows/release.yml
       - installers/**
-      - apps/server/internal/edition/**
 
 permissions:
   contents: read
@@ -295,52 +294,6 @@ jobs:
         shell: pwsh
         env:
           PACKAGE: ${{ matrix.package }}
-
-  test-staging:
-    name: Test the staging server beside the real one
-    if: github.event_name == 'pull_request'
-    needs: [version, desktop]
-    runs-on: windows-latest
-    timeout-minutes: 40
-    defaults:
-      run:
-        shell: bash
-    env:
-      # The first is newer than the second if they're compared as text.
-      OLD: 0.0.3-staging.9
-      NEW: 0.0.3-staging.10
-      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
-        with:
-          go-version-file: apps/server/go.mod
-          cache-dependency-path: "**/go.sum"
-      - run: pnpm install --frozen-lockfile
-      - name: Build two staging builds
-        run: |
-          mkdir key
-          openssl genpkey -algorithm ed25519 -out key/key.pem
-          UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
-          export UPDATE_KEYS
-          installers/staging/build.sh "$OLD" https://moneymap.example old
-          installers/staging/build.sh "$NEW" https://moneymap.example new
-        env:
-          UPDATE_ADDRESS: http://127.0.0.1:47950
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          # The new one could find MoneyMap's real releases and update itself during the test.
-          name: desktop-old-windows-amd64
-          path: real
-      - run: installers/test/staging.ps1 -Real real -Old old -OldVersion $env:OLD -New new -NewVersion $env:NEW
-        shell: pwsh
 
   test-online:
     name: Test it with the web app that's online

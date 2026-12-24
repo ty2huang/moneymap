@@ -24,7 +24,7 @@ type folders struct {
 	program, data string
 }
 
-func (f folders) exe() string { return filepath.Join(f.program, "moneymap-server.exe") }
+func (f folders) exe() string { return filepath.Join(f.program, edition.Current.Command+".exe") }
 func (f folders) log() string { return filepath.Join(f.data, "logs", "server.log") }
 
 // updater is in Program Files, so that only administrators can change what's in it.
@@ -151,11 +151,8 @@ func Install(address string) error {
 	if err := putUpdater(f); err != nil {
 		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
 	}
-	// Otherwise the moneymap-server command could be either one's.
-	if !edition.Current.IsStaging {
-		if err := addToSearchPath(f.program); err != nil {
-			return fmt.Errorf("the server is running, but terminals won't find the moneymap-server command: %w", err)
-		}
+	if err := addToSearchPath(f.program); err != nil {
+		return fmt.Errorf("the server is running, but terminals won't find the %s command: %w", edition.Current.Command, err)
 	}
 	printInstalled(address, f.data)
 	return nil

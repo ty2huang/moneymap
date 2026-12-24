@@ -17,5 +17,6 @@ public=$(openssl pkey -in "$UPDATE_KEY_FILE" -pubout -outform DER | tail -c 32 |
 (cd "$(dirname "$0")/../../apps/server" &&
   go run -ldflags "-X $internal/release.publicKeys=$public -X $internal/edition.name=$edition" \
     ./cmd/sign-release "$version" "$release")
+cp -R "$release" "$newest.new"
 rm -rf "$newest"
-cp -R "$release" "$newest"
+mv "$newest.new" "$newest"
