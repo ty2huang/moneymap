@@ -17,7 +17,7 @@ assets=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq \
 if [[ -z $assets ]]; then
   gh release create staging --target "$commit" --prerelease --latest=false --title "Newest staging build" \
     --notes "A copy of the newest staging build, for testing only. Staging servers look here for updates."
-elif grep --quiet --line-regexp --fixed-strings "$manifest" <<<"$assets"; then
+elif [[ $(grep --count --line-regexp --fixed-strings --regexp "$manifest" --regexp "$setup" <<<"$assets") == 2 ]]; then
   gh release download staging --pattern "$manifest" --output "$work/current"
   # Replacing it deletes it for a moment.
   if cmp --quiet "$work/$manifest" "$work/current"; then exit; fi

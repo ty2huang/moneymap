@@ -55,7 +55,7 @@ Do this for staging and for production. Both fit Cloudflare's and Neon's free pl
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `deployments.ts`, and the database's region under `placement` in `cloudflare.config.ts`.
 3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. The workflows expect the Worker's `workers.dev` address; for a domain, change `scripts/findAddress.ts`.
-4. Run `pnpm build` at the root. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
+4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 
