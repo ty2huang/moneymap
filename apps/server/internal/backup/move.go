@@ -11,54 +11,80 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-// moveBackups moves the household's backups out of the folder in use, and nothing else that's in it. leftIn is that folder
-// if some couldn't be moved.
-func (b *Backups) moveBackups(ctx context.Context, current settings, to string) (leftIn string) {
+// Long enough for a slow drive. Moving holds up backups, restores and stopping the server.
+const (
+	copyLimit   = 10 * time.Minute
+	findLimit   = 2 * time.Minute
+	deleteLimit = time.Minute
+)
+
+// copyBackups copies the household's backups from the folder in use to another one, and nothing else that's in it. copied
+// are the originals, which are for deleteAll once the server uses the other folder. leftIn is the folder in use if some
+// couldn't be copied.
+func (b *Backups) copyBackups(ctx context.Context, current settings, to string) (copied []string, leftIn string) {
 	household, paired := b.records.Household()
-	from := b.folder(current)
 	if !paired {
-		return ""
+		return nil, ""
 	}
+	from := b.folder(current)
 	backups, err := list(from, household.ID, b.now())
 	if err == nil && len(backups) == 0 && current.Folder != "" {
 		err = recogniseFolder(from)
 	}
 	if err != nil {
 		slog.Warn("looking for backups to move", "error", err)
-		if _, hasSome := current.latestOf(household.ID); !hasSome {
-			return ""
+		if _, hasSome := current.latestOf(household.ID); hasSome || current.HadBackupsOf == household.ID {
+			return nil, from
 		}
-		return from
+		return nil, ""
 	}
 	if len(backups) == 0 {
-		return ""
+		return nil, ""
 	}
-	if isSame, err := leadToSameFolder(from, to); err != nil {
+	isSame, err := leadToSameFolder(from, to)
+	if err != nil {
 		slog.Warn("comparing the old backup folder with the new one", "error", err)
-		return from
-	} else if isSame {
-		return ""
+		return nil, from
 	}
+	if isSame {
+		return nil, ""
+	}
+	ctx, stop := context.WithTimeout(ctx, copyLimit)
+	defer stop()
 	for _, backup := range backups {
 		if err := copyTo(ctx, backup.Path, filepath.Join(to, filepath.Base(backup.Path))); err != nil {
-			slog.Warn("moving a backup", "error", err)
+			slog.Warn("copying a backup to the new folder", "error", err)
 			leftIn = from
 			continue
 		}
-		if err := fileswap.Remove(ctx, backup.Path); err != nil {
+		copied = append(copied, backup.Path)
+	}
+	return copied, leftIn
+}
+
+func deleteAll(ctx context.Context, paths []string) (isDone bool) {
+	ctx, stop := context.WithTimeout(ctx, deleteLimit)
+	defer stop()
+	isDone = true
+	for _, path := range paths {
+		if ctx.Err() != nil {
+			return false
+		}
+		if err := fileswap.Remove(ctx, path); err != nil {
 			slog.Warn("deleting a backup that was copied to the new folder", "error", err)
-			leftIn = from
+			isDone = false
 			if errors.Is(err, fs.ErrPermission) {
-				// Each try takes a while, and the others would only end up in both folders.
+				// Each try takes a while, and the others in the folder won't work either.
 				break
 			}
 		}
 	}
-	return leftIn
+	return isDone
 }
 
 // leadToSameFolder also notices a folder that's reached in two ways that the system can't tell, such as directly and over

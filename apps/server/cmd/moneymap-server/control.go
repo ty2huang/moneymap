@@ -93,6 +93,7 @@ func controlCommand(args []string) error {
 }
 
 var problemTexts = map[controlv1.Problem_Kind]string{
+	controlv1.Problem_KIND_NOTHING_SAVED:      "There are no records to back up yet.",
 	controlv1.Problem_KIND_NOT_PAIRED:         "This server isn't paired with a household yet. See \"moneymap-server status\".",
 	controlv1.Problem_KIND_MOVING_OUT:         "The household is moving to another computer. Restore the backup there once that's done.",
 	controlv1.Problem_KIND_BUSY:               "A backup, a restore or an update is running. Try again once it's done.",

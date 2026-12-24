@@ -353,6 +353,8 @@ message BackupTask {
     PROBLEM_MOVING_OUT = 10;
     // It waited a minute for a backup that was already running.
     PROBLEM_BUSY = 11;
+    // Nobody has saved any records yet, so there's nothing to back up.
+    PROBLEM_NOTHING_SAVED = 12;
   }
 }
 

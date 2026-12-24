@@ -213,29 +213,31 @@ func TestABackupIsEncryptedAndRestores(t *testing.T) {
 
 func TestRestoringFirstBacksUpWhatItReplaces(t *testing.T) {
 	f := setUp(t)
-	empty := f.backUpAndList()[0]
-	f.addSample()
+	f.edit()
+	before := f.backUpAndList()[0]
+	f.edit()
 	f.clock = f.clock.Add(time.Hour)
-	if err := f.Restore(t.Context(), empty.Path, ""); err != nil {
+	if err := f.Restore(t.Context(), before.Path, ""); err != nil {
 		t.Fatal(err)
 	}
 	replaced := f.list()[0]
-	if !replaced.MadeAt.Equal(f.clock) || f.inspect(replaced.Path, "").Transactions == 0 {
+	if !replaced.MadeAt.Equal(f.clock) || f.inspect(replaced.Path, "").Accounts != 2 {
 		t.Errorf("the replaced records aren't in %v", replaced)
 	}
 }
 
 func TestBackupsInTheSameSecondDontReplaceEachOther(t *testing.T) {
 	f := setUp(t)
-	empty := f.backUpAndList()[0]
-	f.addSample()
-	if err := f.Restore(t.Context(), empty.Path, ""); err != nil {
+	f.edit()
+	before := f.backUpAndList()[0]
+	f.edit()
+	if err := f.Restore(t.Context(), before.Path, ""); err != nil {
 		t.Fatal(err)
 	}
 	made := f.backUpAndList()
 	withRecords := 0
 	for _, backup := range made {
-		if f.inspect(backup.Path, "").Transactions > 0 {
+		if f.inspect(backup.Path, "").Accounts == 2 {
 			withRecords++
 		}
 	}
@@ -277,6 +279,7 @@ func TestANewComputerNeedsTheRecoveryKey(t *testing.T) {
 	if replacement.inspect(made.Path, typed).Transactions == 0 {
 		t.Error("nothing in it")
 	}
+	replacement.edit()
 	first := replacement.backUpAndList()[0]
 	if err := replacement.Restore(t.Context(), made.Path, typed); err != nil {
 		t.Fatal(err)
@@ -316,6 +319,7 @@ func TestOnlyAWholeBackupOfTheSameHouseholdRestores(t *testing.T) {
 	f.records.household = nil
 	wantProblem(t, f.Restore(t.Context(), made.Path, ""), NotPaired)
 	wantBackUpProblem(t, f, NotPaired)
+	wantBackUpProblem(t, setUp(t), NothingSaved)
 }
 
 func TestASyncedFolderIsSafeOnTheSameDrive(t *testing.T) {
@@ -339,6 +343,7 @@ func TestASyncedFolderIsSafeOnTheSameDrive(t *testing.T) {
 
 func TestAFolderHasToBeTheOneThatWasChosen(t *testing.T) {
 	f := setUp(t)
+	f.addSample()
 	drive := filepath.Join(t.TempDir(), "USB drive")
 	wantFolderProblem(t, f, drive, FolderMissing)
 	wantFolderProblem(t, f, "relative", FolderMissing)
@@ -395,6 +400,7 @@ func TestChoosingTheStandardFolderByItsPath(t *testing.T) {
 
 func TestAStandardFolderOnAnotherDriveKeepsItsNote(t *testing.T) {
 	f := setUp(t)
+	f.addSample()
 	drive := t.TempDir()
 	if err := os.Remove(f.standardFolder()); err != nil {
 		t.Fatal(err)
@@ -413,18 +419,31 @@ func TestAStandardFolderOnAnotherDriveKeepsItsNote(t *testing.T) {
 
 func TestAChosenFolderShowsTheBackupsItAlreadyHas(t *testing.T) {
 	f := setUp(t)
+	f.addSample()
 	folder := t.TempDir()
-	f.addOldFiles(folder, 2)
-	future := filepath.Join(folder, fileName(household.ID, f.clock.AddDate(1, 0, 0), ""))
-	if err := os.WriteFile(future, nil, 0o600); err != nil {
+	made := f.backUpAndList()[0]
+	data, err := os.ReadFile(made.Path)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := f.SetFolder(t.Context(), folder); err != nil {
+	if err := os.Remove(made.Path); err != nil {
 		t.Fatal(err)
 	}
-	if got := f.status(); !got.FileAt.Equal(f.clock) || !got.LatestAt.Equal(f.clock) {
+	for at, content := range map[time.Time][]byte{
+		f.clock:                   nil, // damaged
+		f.clock.AddDate(0, 0, -1): data,
+		f.clock.AddDate(0, 0, -2): data,
+		f.clock.AddDate(1, 0, 0):  data,
+	} {
+		if err := os.WriteFile(filepath.Join(folder, fileName(household.ID, at, "")), content, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.setFolder(folder)
+	if got, want := f.status(), f.clock.AddDate(0, 0, -1); !got.FileAt.Equal(want) || !got.LatestAt.Equal(want) {
 		t.Errorf("got %+v", got)
 	}
+	f.wantNew(true, "with one that's newer but damaged")
 }
 
 func TestTheStandardFolderHasToWorkToBeChosen(t *testing.T) {
@@ -437,6 +456,7 @@ func TestTheStandardFolderHasToWorkToBeChosen(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantFolderProblem(t, f, standard, FolderMissing)
+	wantFolderProblem(t, f, "", FolderMissing)
 	if got := f.status().Folder; got != chosen {
 		t.Errorf("backups go to %s", got)
 	}
@@ -533,6 +553,17 @@ func TestRunOnlyBacksUpOnSchedule(t *testing.T) {
 	if _, err := f.SetFolder(ctx, folder); err != nil {
 		t.Fatal(err)
 	}
+	hasStarted := func() bool {
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		return f.settings.StartedFor != ""
+	}
+	for deadline := time.Now().Add(10 * time.Second); !hasStarted(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("it didn't start")
+		}
+	}
+	// Long enough to notice a backup that shouldn't be there.
 	time.Sleep(200 * time.Millisecond)
 	if made := f.list(); len(made) != 0 {
 		t.Errorf("choosing a folder made %v", made)
@@ -641,6 +672,17 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	}
 	if got := f.status(); !got.LatestAt.IsZero() {
 		t.Fatal("it counted as a backup to the chosen folder")
+	}
+	for _, want := range []int{1, 2} {
+		for range 2 {
+			if err := f.BackUpHere(t.Context()); err != nil {
+				t.Fatal(err)
+			}
+			if got := f.countIn(f.standardFolder()); got != want {
+				t.Errorf("got %d backups, not %d", got, want)
+			}
+		}
+		f.edit()
 	}
 
 	f.records.household = nil

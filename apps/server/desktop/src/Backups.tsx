@@ -1,3 +1,4 @@
+import { timestampMs } from "@bufbuild/protobuf/wkt";
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
 import type { Schedule as ScheduleChoice } from "@moneymap/web/backups/times";
 import { useState } from "react";
@@ -20,7 +21,10 @@ export function Backups({ status, backUp, folder, onBack }: Props) {
   const isBusy = status.busy || folder.isBusy || backUp.isPending;
   const { lastBackupAt, lastFileAt, nextBackupAt, timeZone } = status;
   const checkedAt =
-    lastFileAt && lastBackupAt && lastBackupAt.seconds > lastFileAt.seconds && lastBackupAt;
+    lastFileAt &&
+    lastBackupAt &&
+    timestampMs(lastBackupAt) > timestampMs(lastFileAt) &&
+    lastBackupAt;
   return (
     <Screen title="Backups" onBack={onBack}>
       <p>

@@ -130,14 +130,18 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
   });
   const pick = useMutation({ mutationFn: () => pickBackup(folder) });
   const pickFile = () => pick.mutate(undefined, { onSuccess: (file) => file && onPick(file) });
+  const choose = (path: string) => {
+    pick.reset();
+    onPick(path);
+  };
   const [latest, ...older] = data?.backups ?? [];
   const isLatest = latest && !isOlder;
-  const problem = error ?? listError;
+  const problem = pick.error ?? error ?? listError;
   return (
     <Dialog
       title="Restore a backup"
       submitLabel={isLatest ? (isBusy ? "Opening…" : "Restore the latest") : undefined}
-      onSubmit={() => isLatest && !isBusy && onPick(latest.path)}
+      onSubmit={() => isLatest && !isBusy && choose(latest.path)}
       onClose={onClose}
     >
       {isLatest && (
@@ -153,7 +157,7 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
       {!isLatest && (
         <>
           {older.length > 0 ? (
-            <BackupList backups={older} timeZone={timeZone} isDisabled={isBusy} onChoose={onPick} />
+            <BackupList backups={older} timeZone={timeZone} isDisabled={isBusy} onChoose={choose} />
           ) : (
             data && <p>There are no {latest && "older "}backups in your backup folder.</p>
           )}

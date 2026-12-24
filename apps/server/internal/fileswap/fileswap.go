@@ -26,8 +26,9 @@ func RenameDurably(ctx context.Context, from, to string) error {
 	return renameDurably(ctx, from, to)
 }
 
-// Write replaces a file with data, and only the server's own account can read it. After a power cut there is either the
-// old file or the whole new one.
+// Write replaces a file with data, and only the server's own account can read it. After a power cut there is the whole
+// new one, or the old one if this hadn't returned yet, as far as the drive allows. After an
+// error it can be either.
 func Write(ctx context.Context, path string, data []byte) error {
 	return write(ctx, path, data, 0o600)
 }
@@ -42,8 +43,11 @@ func write(ctx context.Context, path string, data []byte, mode os.FileMode) erro
 	if err != nil {
 		return err
 	}
-	if err := Rename(ctx, finished, path); err != nil {
-		return errors.Join(err, os.Remove(finished))
+	if err := RenameDurably(ctx, finished, path); err != nil {
+		if removeErr := os.Remove(finished); !errors.Is(removeErr, os.ErrNotExist) {
+			err = errors.Join(err, removeErr)
+		}
+		return err
 	}
 	return nil
 }

@@ -27,10 +27,17 @@ const PROBLEMS: Record<pb.BackupTask_Problem, string> = {
   [Problem.NEWER_VERSION]: "That backup is from a newer MoneyMap Server. Update yours first.",
   [Problem.BUSY]: "Another backup or restore is running. Try again in a minute.",
   [Problem.MOVING_OUT]: "Your household is moving to another computer. Try again once that’s done.",
+  [Problem.NOTHING_SAVED]: "There are no records to back up yet.",
 };
 
 // Its message is for people.
-export class BackupProblem extends Error {}
+export class BackupProblem extends Error {
+  readonly isNothingSaved: boolean;
+  constructor(message: string, isNothingSaved = false) {
+    super(message);
+    this.isNothingSaved = isNothingSaved;
+  }
+}
 
 const isOffline = "The server is offline. Try again once it’s back.";
 const isUnclear =
@@ -73,7 +80,10 @@ export async function runBackupTask(
     if (task?.id !== taskId) break;
     if (task.state === State.DONE) return status;
     if (task.state === State.FAILED) {
-      throw new BackupProblem(PROBLEMS[task.problem] ?? PROBLEMS[Problem.UNSPECIFIED]);
+      throw new BackupProblem(
+        PROBLEMS[task.problem] ?? PROBLEMS[Problem.UNSPECIFIED],
+        task.problem === Problem.NOTHING_SAVED,
+      );
     }
   }
   throw new BackupProblem(isUnclear);

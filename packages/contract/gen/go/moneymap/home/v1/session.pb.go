@@ -399,6 +399,8 @@ const (
 	BackupTask_PROBLEM_MOVING_OUT BackupTask_Problem = 10
 	// It waited a minute for a backup that was already running.
 	BackupTask_PROBLEM_BUSY BackupTask_Problem = 11
+	// Nobody has saved any records yet, so there's nothing to back up.
+	BackupTask_PROBLEM_NOTHING_SAVED BackupTask_Problem = 12
 )
 
 // Enum value maps for BackupTask_Problem.
@@ -416,6 +418,7 @@ var (
 		9:  "PROBLEM_NEWER_VERSION",
 		10: "PROBLEM_MOVING_OUT",
 		11: "PROBLEM_BUSY",
+		12: "PROBLEM_NOTHING_SAVED",
 	}
 	BackupTask_Problem_value = map[string]int32{
 		"PROBLEM_UNSPECIFIED":         0,
@@ -430,6 +433,7 @@ var (
 		"PROBLEM_NEWER_VERSION":       9,
 		"PROBLEM_MOVING_OUT":          10,
 		"PROBLEM_BUSY":                11,
+		"PROBLEM_NOTHING_SAVED":       12,
 	}
 )
 
@@ -3022,7 +3026,7 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x0ebackup_failing\x18\a \x01(\bR\rbackupFailing\x12,\n" +
 	"\x12can_manage_backups\x18\b \x01(\bR\x10canManageBackups\x12=\n" +
 	"\vbackup_task\x18\t \x01(\v2\x1c.moneymap.home.v1.BackupTaskR\n" +
-	"backupTask\"\xd6\x04\n" +
+	"backupTask\"\xf1\x04\n" +
 	"\n" +
 	"BackupTask\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x128\n" +
@@ -3034,7 +3038,7 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\rSTATE_RUNNING\x10\x01\x12\x0e\n" +
 	"\n" +
 	"STATE_DONE\x10\x02\x12\x10\n" +
-	"\fSTATE_FAILED\x10\x03\"\xca\x02\n" +
+	"\fSTATE_FAILED\x10\x03\"\xe5\x02\n" +
 	"\aProblem\x12\x17\n" +
 	"\x13PROBLEM_UNSPECIFIED\x10\x00\x12\x1a\n" +
 	"\x16PROBLEM_FOLDER_MISSING\x10\x01\x12\x1e\n" +
@@ -3048,7 +3052,8 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x15PROBLEM_NEWER_VERSION\x10\t\x12\x16\n" +
 	"\x12PROBLEM_MOVING_OUT\x10\n" +
 	"\x12\x10\n" +
-	"\fPROBLEM_BUSY\x10\v\"\x14\n" +
+	"\fPROBLEM_BUSY\x10\v\x12\x19\n" +
+	"\x15PROBLEM_NOTHING_SAVED\x10\f\"\x14\n" +
 	"\x12ListBackupsRequest\"p\n" +
 	"\x13ListBackupsResponse\x122\n" +
 	"\abackups\x18\x01 \x03(\v2\x18.moneymap.home.v1.BackupR\abackups\x12%\n" +

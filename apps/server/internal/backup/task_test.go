@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -48,39 +49,41 @@ func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
 	f := setUp(t)
 	f.run()
 	f.start("")
+	wantProblem(t, f.result(), NothingSaved)
+	f.edit()
+	f.start("")
 	if err := f.result(); err != nil {
 		t.Fatal(err)
 	}
-	empty := f.list()[0]
+	earlier := f.list()[0]
 	f.start("")
 	if err := f.result(); err != nil || !f.LatestTask(household.ID).IsUnchanged || len(f.list()) != 1 {
 		t.Errorf("a second backup of the same records: got %v and %v", err, f.list())
 	}
-	f.addSample()
-	f.clock = f.clock.Add(time.Hour)
+	f.edit()
 
-	f.start(empty.ID())
-	if err := f.result(); err != nil {
-		t.Fatal(err)
+	restore := func(id string, wantChanges uint64) {
+		t.Helper()
+		f.start(id)
+		if err := f.result(); err != nil {
+			t.Fatal(err)
+		}
+		if state, err := f.records.State(t.Context(), owner); err != nil || state.Seq != wantChanges {
+			t.Errorf("got %v and %v, want records with %d changes", state, err, wantChanges)
+		}
 	}
-	if records, err := f.records.Describe(t.Context()); err != nil || !records.IsUntouched {
-		t.Errorf("got %v and %v, want the empty records", records, err)
+	restore(earlier.ID(), 1)
+	made := f.list()
+	replaced := slices.IndexFunc(made, func(one Backup) bool { return one.IsBeforeRestore })
+	if len(made) != 2 || replaced < 0 || made[1-replaced].IsBeforeRestore {
+		t.Fatalf("the backup of what was replaced can't be told apart: %v", made)
 	}
-	replaced := f.list()[0]
-	if !replaced.IsBeforeRestore || empty.IsBeforeRestore {
-		t.Errorf("the backup of what was replaced can't be told apart: %v", f.list())
-	}
-	f.start(replaced.ID())
-	if err := f.result(); err != nil {
-		t.Fatal(err)
-	}
-	if records, err := f.records.Describe(t.Context()); err != nil || records.IsUntouched {
-		t.Errorf("got %v and %v, want the records from before the restore", records, err)
-	}
+	restore(made[replaced].ID(), 2)
 }
 
 func TestATaskOnlyRestoresBackupsInTheBackupFolders(t *testing.T) {
 	f := setUp(t)
+	f.edit()
 	made := f.backUpAndList()[0]
 	outside := filepath.Join(t.TempDir(), "elsewhere"+extension)
 	data, err := os.ReadFile(made.Path)
@@ -99,6 +102,7 @@ func TestATaskOnlyRestoresBackupsInTheBackupFolders(t *testing.T) {
 
 func TestOneTaskRunsAtATime(t *testing.T) {
 	f := setUp(t)
+	f.edit()
 	first := f.start("")
 	if err := f.Start(first); err != nil {
 		t.Errorf("starting the same one again: %v", err)
@@ -124,6 +128,7 @@ func TestOneTaskRunsAtATime(t *testing.T) {
 
 func TestATaskIsOnlyForItsHousehold(t *testing.T) {
 	f := setUp(t)
+	f.edit()
 	f.run()
 	const other = "7c1d2c1c-3f0b-4d55-8a0a-2f1b8f1e9a22"
 	if err := f.Start(Task{ID: uuid.NewString(), HouseholdID: other}); err != nil {
@@ -142,6 +147,7 @@ func TestATaskIsOnlyForItsHousehold(t *testing.T) {
 
 func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
 	f := setUp(t)
+	f.edit()
 	folder := filepath.Join(t.TempDir(), "usb")
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
@@ -173,6 +179,7 @@ func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
 
 func TestABackupInBothFoldersIsListedOnce(t *testing.T) {
 	f := setUp(t)
+	f.edit()
 	made := f.backUpAndList()[0]
 	data, err := os.ReadFile(made.Path)
 	if err != nil {

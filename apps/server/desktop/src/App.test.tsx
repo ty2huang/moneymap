@@ -303,6 +303,13 @@ test("says how a backup went even if the server doesn’t answer meanwhile", asy
   expect(await screen.findByRole("heading", { name: "Backup successful" })).toBeDefined();
 });
 
+test("says when there are no records to back up yet", async () => {
+  stub.backUpNow?.mockRejectedValue(problem(Problem_Kind.NOTHING_SAVED));
+  await open("Backups");
+  await click("Back up now");
+  expect(await screen.findByRole("heading", { name: "Nothing to back up" })).toBeDefined();
+});
+
 test("says why a backup failed, also after leaving its screen", async () => {
   let fail = (_: Error) => {};
   stub.backUpNow?.mockReturnValue(new Promise((_, reject) => (fail = reject)));
@@ -359,6 +366,38 @@ test("doesn’t change the folder when the person cancels", async () => {
   await click("Choose…");
   await waitFor(() => expect(pickFolder).toHaveBeenCalledWith("/data/backups"));
   expect(stub.setBackupFolder).not.toHaveBeenCalled();
+});
+
+test("says when a dialog of the system doesn’t open", async () => {
+  vi.mocked(pickFolder).mockRejectedValue(new Error("no folder dialog"));
+  vi.mocked(pickBackup).mockRejectedValue(new Error("no file dialog"));
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  await open("Backups");
+  await click("Choose…");
+  expect(await screen.findByRole("heading", { name: "Folder not changed" })).toBeDefined();
+  expect(screen.getByText("no folder dialog")).toBeDefined();
+  await click("OK");
+  await waitFor(() => expect(screen.queryByText("no folder dialog")).toBeNull());
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  expect(await screen.findByText("no file dialog")).toBeDefined();
+});
+
+test("shows the last thing that went wrong with a backup to restore", async () => {
+  vi.mocked(pickBackup)
+    .mockResolvedValueOnce("/usb/broken.age")
+    .mockRejectedValueOnce(new Error("no file dialog"))
+    .mockResolvedValueOnce("/usb/broken.age");
+  stub.listBackups?.mockResolvedValue({ backups: [] });
+  stub.inspectBackup?.mockRejectedValue(problem(Problem_Kind.BACKUP_DAMAGED));
+  await open("Backups");
+  await click("Restore a backup…");
+  await click("Choose a file…");
+  expect(await screen.findByText(/or it’s damaged/)).toBeDefined();
+  await click("Choose a file…");
+  expect(await screen.findByText("no file dialog")).toBeDefined();
+  await click("Choose a file…");
+  expect(await screen.findByText(/or it’s damaged/)).toBeDefined();
 });
 
 test("changes the schedule", async () => {

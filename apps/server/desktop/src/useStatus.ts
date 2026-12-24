@@ -74,12 +74,15 @@ export function useBackupFolder() {
   return {
     isMoving: set.isPending,
     isBusy: set.isPending || pick.isPending,
-    error: set.error,
+    error: pick.error ?? set.error,
     // The old folder, if some backups couldn't be moved out of it.
     leftIn: set.data?.backupsLeftIn,
     choose: (current: string) => pick.mutate(current),
     revert: () => set.mutate(""),
-    clear: set.reset,
+    clear: () => {
+      pick.reset();
+      set.reset();
+    },
   };
 }
 export type BackupFolder = ReturnType<typeof useBackupFolder>;

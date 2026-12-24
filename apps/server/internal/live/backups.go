@@ -66,6 +66,7 @@ var taskProblems = map[backup.Problem]homev1.BackupTask_Problem{
 	backup.WrongKey:         homev1.BackupTask_PROBLEM_WRONG_KEY,
 	backup.NewerVersion:     homev1.BackupTask_PROBLEM_NEWER_VERSION,
 	backup.MovingOut:        homev1.BackupTask_PROBLEM_MOVING_OUT,
+	backup.NothingSaved:     homev1.BackupTask_PROBLEM_NOTHING_SAVED,
 }
 
 func describeTask(task *backup.Task) *homev1.BackupTask {

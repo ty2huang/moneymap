@@ -180,6 +180,12 @@ test("an owner is told why a backup didn’t work", async () => {
   expect(dialog.textContent).toContain("isn’t enough space");
 });
 
+test("an owner is told that there are no records to back up yet", async () => {
+  serve({ state: BackupTask_State.FAILED, problem: BackupTask_Problem.NOTHING_SAVED });
+  await press("Back up now");
+  expect(await screen.findByRole("dialog", { name: "Nothing to back up" }, SOON)).toBeDefined();
+});
+
 test("says when another backup is running", async () => {
   serve({}, { startError: Error_Code.BUSY });
   await press("Back up now");

@@ -100,7 +100,7 @@ It can't be stopped during a backup, a restore or an update.
 
 ## Backups
 
-The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. If nothing has changed since the newest backup, it doesn't make another. Choosing a folder or a schedule doesn't make one either. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
+The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. If nothing has changed since the newest backup, it doesn't make another, and until someone has saved something it makes none. Choosing a folder or a schedule doesn't make one either. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
 
 - **Where:** any folder that the server can write to. Until someone chooses one it's `backups` in the data folder, which doesn't help if the drive fails, so the apps say so. They also say it about other folders on the records' drive, except ones that the server knows are synced: on Windows, those of apps that tell Windows, such as OneDrive and Dropbox, and on Linux, Dropbox's. The server leaves a note in the folder, and doesn't write there if the note is gone: the drive may not be plugged in.
 - **What's kept:** the household's newest 10 in each folder. Choosing another folder moves them there, and the limit applies again at the next backup.

@@ -2,7 +2,7 @@ import { create } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useHousehold } from "../app/household";
-import { runBackupTask } from "./backupTask";
+import { BackupProblem, runBackupTask } from "./backupTask";
 import { statusKey } from "./serverStatus";
 
 // Restores the backup with the id it's given, or makes one if that's null.
@@ -41,6 +41,7 @@ export function useLatestBackUp() {
       status,
       task: (data as pb.ServerStatus | undefined)?.backupTask,
       problem: error?.message,
+      isNothingSaved: error instanceof BackupProblem && error.isNothingSaved,
     }),
   }).at(-1);
   const forget = () => {

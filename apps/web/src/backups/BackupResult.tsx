@@ -5,16 +5,16 @@ import { useLatestBackUp } from "./useBackups";
 export function BackupResult() {
   const { latest, forget } = useLatestBackUp();
   if (!latest || latest.status === "idle" || latest.status === "pending") return null;
-  const { task, problem } = latest;
+  const { task, problem, isNothingSaved } = latest;
+  const title = isNothingSaved
+    ? "Nothing to back up"
+    : problem
+      ? "Backup failed"
+      : task?.unchanged
+        ? "Already backed up"
+        : "Backup successful";
   return (
-    <Dialog
-      title={
-        problem ? "Backup failed" : task?.unchanged ? "Already backed up" : "Backup successful"
-      }
-      size="sm"
-      cancelLabel="OK"
-      onClose={forget}
-    >
+    <Dialog title={title} size="sm" cancelLabel="OK" onClose={forget}>
       <p className="confirm-text">
         {problem ??
           (task?.unchanged

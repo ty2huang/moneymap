@@ -19,22 +19,22 @@ import (
 //
 //	age -d -i recovery-key.txt backup.db.gz.age | gunzip > records.db
 
-// seal writes the database at from as a backup, and reads it back before giving it its name.
-func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (err error) {
+// seal writes the database at from as a backup, and reads it back before giving it its name. sum is the database's.
+func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (sum []byte, err error) {
 	partial := to + partialExtension
-	sum, err := write(ctx, from, partial, key.Recipient())
+	sum, err = write(ctx, from, partial, key.Recipient())
 	if err == nil {
 		err = verify(ctx, partial, key, sum)
 	}
 	if err == nil {
-		err = fileswap.Rename(ctx, partial, to)
+		err = fileswap.RenameDurably(ctx, partial, to)
 	}
 	if err != nil {
 		if removeErr := os.Remove(partial); !errors.Is(removeErr, os.ErrNotExist) {
 			err = errors.Join(err, removeErr)
 		}
 	}
-	return err
+	return sum, err
 }
 
 // write only makes new files. Other people may be able to change a backup folder, and through a link that they put at to,
