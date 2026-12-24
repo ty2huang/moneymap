@@ -4,6 +4,8 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+
+	"golang.org/x/sys/unix"
 )
 
 func syncFolder(t *testing.T, folder string) {
@@ -24,5 +26,33 @@ func TestLinksToASyncedFolder(t *testing.T) {
 	}
 	if !isKnownToSync(into) || isKnownToSync(outOf) {
 		t.Errorf("got %v for a link into it and %v for one out of it", isKnownToSync(into), isKnownToSync(outOf))
+	}
+}
+
+func TestAPipeDoesntStopAMove(t *testing.T) {
+	f := setUp(t)
+	if err := unix.Mkfifo(filepath.Join(f.standardFolder(), fileName(household.ID, f.clock)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	folder := t.TempDir()
+	if leftIn := f.setFolder(folder); leftIn != f.standardFolder() || f.countIn(folder) != 0 {
+		t.Errorf("some left in %q", leftIn)
+	}
+}
+
+func TestAnOldFolderThatCantBeChanged(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	old, folder := t.TempDir(), t.TempDir()
+	f.setFolder(old)
+	f.addOldFiles(old, 3)
+	if err := os.Chmod(old, 0o500); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(old, 0o700) }()
+	if leftIn := f.setFolder(folder); leftIn != old || f.countIn(old) != 3 || f.countIn(folder) != 1 {
+		t.Errorf("%d are left in %q, and %d copied", f.countIn(old), leftIn, f.countIn(folder))
 	}
 }

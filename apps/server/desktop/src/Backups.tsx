@@ -1,23 +1,23 @@
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
 import type { Schedule as ScheduleChoice } from "@moneymap/web/backups/times";
 import { useState } from "react";
-import { errorText, server } from "./api";
+import { errorText, problemText, server } from "./api";
 import { moment } from "./moment";
 import { Restore } from "./Restore";
 import { ScheduleSetting } from "./ScheduleSetting";
 import { Screen } from "./Screen";
-import { type BackUpNow, useBackupChange, useBackupFolder } from "./useStatus";
+import { type BackUpNow, type BackupFolder, useBackupChange } from "./useStatus";
 
 interface Props {
   status: BackupStatus;
   backUp: BackUpNow;
+  folder: BackupFolder;
   onBack: () => void;
 }
 
-export function Backups({ status, backUp, onBack }: Props) {
+export function Backups({ status, backUp, folder, onBack }: Props) {
   const [isRestoring, setIsRestoring] = useState(false);
-  const folder = useBackupFolder(status);
-  const isBusy = folder.isBusy || backUp.isPending;
+  const isBusy = status.busy || folder.isBusy || backUp.isPending;
   const { lastBackupAt, lastFileAt, nextBackupAt, timeZone } = status;
   const checkedAt =
     lastFileAt && lastBackupAt && lastBackupAt.seconds > lastFileAt.seconds && lastBackupAt;
@@ -38,9 +38,9 @@ export function Backups({ status, backUp, onBack }: Props) {
           </>
         )}
       </p>
-      {folder.problem && (
+      {status.problem && (
         <p className="problem" role="alert">
-          {folder.problem}
+          {problemText(status.problem.kind)}
         </p>
       )}
 
@@ -55,22 +55,17 @@ export function Backups({ status, backUp, onBack }: Props) {
               : "Unless it syncs to the cloud, pick another."}
           </p>
         )}
-        {folder.leftIn && (
-          <p className="warning">
-            Some earlier backups couldn’t be moved. They’re still in {folder.leftIn}
-          </p>
-        )}
         <div className="setting-controls">
           <button
             type="button"
             className="btn btn-secondary"
             disabled={isBusy}
-            onClick={folder.choose}
+            onClick={() => folder.choose(status.folder)}
           >
             {folder.isMoving ? "Moving…" : "Choose…"}
           </button>
           {!status.isStandardFolder && (
-            <button type="button" className="link-subtle" disabled={isBusy} onClick={folder.reset}>
+            <button type="button" className="link-subtle" disabled={isBusy} onClick={folder.revert}>
               Revert to default location
             </button>
           )}
@@ -85,10 +80,7 @@ export function Backups({ status, backUp, onBack }: Props) {
             type="button"
             className="btn btn-secondary"
             disabled={isBusy}
-            onClick={() => {
-              folder.clearProblem();
-              backUp.mutate(undefined);
-            }}
+            onClick={() => backUp.mutate(undefined)}
           >
             {status.busy || backUp.isPending ? "Working…" : "Back up now"}
           </button>

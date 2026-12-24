@@ -157,3 +157,16 @@ func TestALinkIsntMoved(t *testing.T) {
 		t.Errorf("%d moved, and some left in %q", f.countIn(folder), leftIn)
 	}
 }
+
+func TestAFolderReachedInTwoWaysIsTheSame(t *testing.T) {
+	folder := t.TempDir()
+	if isSame, err := leadToSameFolder(folder, folder); !isSame || err != nil {
+		t.Errorf("got %v, %v", isSame, err)
+	}
+	if isSame, err := leadToSameFolder(t.TempDir(), folder); isSame || err != nil {
+		t.Errorf("got %v, %v for another folder", isSame, err)
+	}
+	if left, err := os.ReadDir(folder); err != nil || len(left) > 0 {
+		t.Errorf("it left %v, %v", left, err)
+	}
+}

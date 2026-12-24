@@ -132,6 +132,26 @@ func TestAFailedBackupOfEmptyRecordsIsTriedAgain(t *testing.T) {
 	}
 }
 
+func TestAClockThatIsPutBackDoesntDeleteTheNewBackup(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.addOldFiles(f.standardFolder(), keep)
+	f.clock = f.clock.Add(time.Hour)
+	ahead := f.clock.Add(time.Hour)
+	asked := 0
+	f.now = func() time.Time {
+		// It's put back while the backup is being written.
+		if asked++; asked <= 2 {
+			return ahead
+		}
+		return f.clock
+	}
+	f.backUpAndList()
+	if !f.settings.Latest.At.Equal(ahead) || !f.settings.Latest.isIn(f.standardFolder()) {
+		t.Errorf("got %+v, which may be gone", f.settings.Latest)
+	}
+}
+
 func TestSettingsFromBeforeUnchangedBackups(t *testing.T) {
 	f := setUp(t)
 	f.addSample()

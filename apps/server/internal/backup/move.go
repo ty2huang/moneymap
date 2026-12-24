@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"runtime"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
@@ -21,7 +20,14 @@ import (
 func (b *Backups) moveBackups(ctx context.Context, current settings, to string) (leftIn string) {
 	household, paired := b.records.Household()
 	from := b.folder(current)
-	if !paired || isSameFolder(from, to) {
+	if !paired {
+		return ""
+	}
+	if isSame, err := leadToSameFolder(from, to); isSame || err != nil {
+		if err != nil {
+			slog.Warn("comparing the old backup folder with the new one", "error", err)
+			return from
+		}
 		return ""
 	}
 	backups, err := list(from, household.ID, b.now())
@@ -36,40 +42,46 @@ func (b *Backups) moveBackups(ctx context.Context, current settings, to string) 
 		return from
 	}
 	for _, backup := range backups {
-		if err := move(ctx, backup.Path, filepath.Join(to, filepath.Base(backup.Path))); err != nil {
+		if err := copyTo(ctx, backup.Path, filepath.Join(to, filepath.Base(backup.Path))); err != nil {
 			slog.Warn("moving a backup", "error", err)
 			leftIn = from
+			continue
+		}
+		if err := fileswap.Remove(ctx, backup.Path); err != nil {
+			slog.Warn("deleting a backup that was copied to the new folder", "error", err)
+			leftIn = from
+			if errors.Is(err, fs.ErrPermission) {
+				// Each try takes a while, and the others would only end up in both folders.
+				break
+			}
 		}
 	}
 	return leftIn
 }
 
-func isSameFolder(one, other string) bool {
-	a, err := os.Stat(one)
+// leadToSameFolder also notices a folder that's reached in two ways that the system can't tell, such as directly and over
+// the network. Moving a backup between those would delete it.
+func leadToSameFolder(from, to string) (bool, error) {
+	probe, err := os.CreateTemp(to, "moneymap-*.new")
 	if err != nil {
-		return false
+		return false, err
 	}
-	b, err := os.Stat(other)
-	return err == nil && os.SameFile(a, b)
+	_, found := os.Lstat(filepath.Join(from, filepath.Base(probe.Name())))
+	return found == nil, errors.Join(probe.Close(), os.Remove(probe.Name()))
 }
 
-// move only deletes the file at from once the one at to is the same.
-func move(ctx context.Context, from, to string) error {
+func copyTo(ctx context.Context, from, to string) error {
 	source, err := openBackup(from)
 	if err != nil {
 		return err
 	}
-	err = copyBackup(ctx, source, to)
-	if err := errors.Join(err, source.Close()); err != nil {
-		return err
-	}
-	return fileswap.Remove(ctx, from)
+	return errors.Join(copyBackup(ctx, source, to), source.Close())
 }
 
-// openBackup doesn't follow links, because other people may be able to change a backup folder: through a link that they put
-// there, the server would copy one of its own files to where they can read it.
+// openBackup only opens files. Other people may be able to change a backup folder: through a link that they put there, the
+// server would copy one of its own files to where they can read it, and a pipe would make it wait forever.
 func openBackup(path string) (*os.File, error) {
-	file, err := os.Open(path)
+	file, err := os.OpenFile(path, os.O_RDONLY|dontWait, 0)
 	if err != nil {
 		return nil, err
 	}
@@ -77,9 +89,10 @@ func openBackup(path string) (*os.File, error) {
 	if err != nil {
 		return nil, errors.Join(err, file.Close())
 	}
+	const notFiles = fs.ModeDir | fs.ModeSymlink | fs.ModeNamedPipe | fs.ModeSocket | fs.ModeDevice
 	named, err := os.Lstat(path)
-	if err == nil && (named.Mode()&fs.ModeSymlink != 0 || !os.SameFile(named, opened)) {
-		err = fmt.Errorf("%s is a link", path)
+	if err == nil && (named.Mode()&notFiles != 0 || !os.SameFile(named, opened)) {
+		err = fmt.Errorf("%s isn't a file", path)
 	}
 	if err != nil {
 		return nil, errors.Join(err, file.Close())
@@ -119,11 +132,7 @@ func copyBackup(ctx context.Context, source io.Reader, to string) (err error) {
 	if err := hasSum(ctx, partial, sum.Sum(nil)); err != nil {
 		return err
 	}
-	if err := fileswap.Rename(ctx, partial, to); err != nil {
-		return err
-	}
-	flushFolder(filepath.Dir(to))
-	return nil
+	return fileswap.RenameDurably(ctx, partial, to)
 }
 
 func hasSum(ctx context.Context, path string, want []byte) error {
@@ -140,16 +149,4 @@ func hasSum(ctx context.Context, path string, want []byte) error {
 		return fmt.Errorf("%s is different from the original", path)
 	}
 	return nil
-}
-
-// flushFolder makes a new name in a folder survive a power cut, so that a file isn't gone from both its old and its new
-// place. Windows has no such call, and neither do some network drives, so it's only tried.
-func flushFolder(path string) {
-	if runtime.GOOS == "windows" {
-		return
-	}
-	if folder, err := os.Open(path); err == nil {
-		_ = folder.Sync()
-		_ = folder.Close()
-	}
 }

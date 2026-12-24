@@ -486,17 +486,19 @@ func (b *Backups) backUpTo(ctx context.Context, chosen string) error {
 		return err
 	}
 	slog.Info("backed up")
-	b.tidy(ctx, folder, made.HouseholdID)
+	b.tidy(ctx, folder, made)
 	return nil
 }
 
-// tidy only logs problems, because what was done before it is fine without it.
-func (b *Backups) tidy(ctx context.Context, folder, householdID string) {
+// tidy deletes old backups from the folder that made was just written to. It only logs problems, because that one is fine
+// without it.
+func (b *Backups) tidy(ctx context.Context, folder string, made *latest) {
 	if records, err := b.records.Describe(ctx); err != nil || records.IsUntouched {
 		// A new computer's empty backup can't stand in for the ones that someone may still want to restore on it.
 		return
 	}
-	if err := prune(ctx, folder, householdID, b.now()); err != nil {
+	// Not with the time now: if the clock was just put back, the new backup would count as one from the future, which go first.
+	if err := prune(ctx, folder, made.HouseholdID, made.At); err != nil {
 		slog.Warn("deleting old backups", "error", err)
 	}
 }
@@ -633,7 +635,7 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 	}
 	slog.Info("restored a backup")
 	if replaced != nil {
-		b.tidy(ctx, b.standardFolder(), replaced.HouseholdID)
+		b.tidy(ctx, b.standardFolder(), replaced)
 	}
 	return nil
 }
