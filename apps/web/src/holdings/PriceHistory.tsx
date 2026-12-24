@@ -8,7 +8,7 @@ import { Dialog } from "../ui/Dialog";
 import type { HeldStock } from "./positions";
 
 interface Props {
-  share: Share & Pick<HeldStock, "price" | "priceFrom">;
+  share: Share & Pick<HeldStock, "priceFrom">;
   canEdit: boolean;
   onDelete: (price: SharePrice) => void;
   onClose: () => void;
@@ -41,14 +41,14 @@ export function PriceHistory({ share, canEdit, onDelete, ...dialog }: Props) {
       deleteLabel: `Delete the price from ${fmtDate(p.date)}`,
     }),
   }));
-  const { price, priceFrom, currency } = share;
+  const { priceFrom, currency } = share;
   const downloaded =
-    price !== null && priceFrom?.what === "market"
+    priceFrom?.what === "market"
       ? [
           {
             id: "market",
             date: priceFrom.date,
-            text: priceText(price, currency),
+            text: priceText(priceFrom.quoted, currency),
             note: "Yahoo Finance",
           },
         ]

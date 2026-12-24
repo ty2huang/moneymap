@@ -54,7 +54,7 @@ test("a stock without a price has no value, but doesn’t hide the others’", (
 
 test("a price has to be typed in once none has been downloaded for over a week", () => {
   const daysAgo = (days: number) => todayISO(new Date(Date.now() - days * 86_400_000));
-  expect(isDownloaded({ priceFrom: { what: "market", date: daysAgo(7) } })).toBe(true);
-  expect(isDownloaded({ priceFrom: { what: "market", date: daysAgo(8) } })).toBe(false);
+  expect(isDownloaded({ priceFrom: { what: "market", date: daysAgo(7), quoted: 40 } })).toBe(true);
+  expect(isDownloaded({ priceFrom: { what: "market", date: daysAgo(8), quoted: 40 } })).toBe(false);
   expect(isDownloaded({ priceFrom: null })).toBe(false);
 });

@@ -163,8 +163,11 @@ export interface Holding {
   // For one share, in hundred-millionths of the account's currency. Null if a trade has no price.
   averagePrice: number | null;
   price: number | null;
-  // Where the price is from.
-  priceFrom: { what: "market" | "trade" | "typed"; date: string } | null;
+  // Where the price is from. The market's own price on that day, quoted, is another one if there was a split since then.
+  priceFrom:
+    | { what: "market"; date: string; quoted: number }
+    | { what: "trade" | "typed"; date: string }
+    | null;
   // Cents in the account's currency.
   value: number | null;
   gain: number | null;
@@ -176,10 +179,13 @@ export interface Holding {
 
 function readPriceFrom({
   marketPriceOn,
+  marketPriceE8,
   pricedOn,
   priceFromTradeOn,
 }: pb.Holding): Holding["priceFrom"] {
-  if (marketPriceOn) return { what: "market", date: marketPriceOn };
+  if (marketPriceOn) {
+    return { what: "market", date: marketPriceOn, quoted: Number(marketPriceE8) };
+  }
   if (pricedOn) return { what: "typed", date: pricedOn };
   return priceFromTradeOn ? { what: "trade", date: priceFromTradeOn } : null;
 }

@@ -347,7 +347,7 @@ func (l *ledger) held() *homev1.GetHoldingsResponse {
 		from := held.quoteOn(l.today)
 		switch from.source {
 		case fromMarket:
-			row.MarketPriceOn = &from.at.on
+			row.MarketPriceOn, row.MarketPriceE8 = &from.at.on, &from.priceE8
 		case typedIn:
 			row.PricedOn = &from.at.on
 		case fromTrade:

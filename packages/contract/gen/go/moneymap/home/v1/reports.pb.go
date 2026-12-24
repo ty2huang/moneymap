@@ -901,6 +901,9 @@ type Holding struct {
 	// Where price_e8 is from: the latest of the market's, the typed-in ones and the trades. This or one of the next two is
 	// set, to the day it's from.
 	MarketPriceOn *string `protobuf:"bytes,15,opt,name=market_price_on,json=marketPriceOn,proto3,oneof" json:"market_price_on,omitempty"`
+	// Set with market_price_on: the market's price on that day, in the account's currency. price_e8 is for the shares held
+	// now, so the two are different if there was a split since then.
+	MarketPriceE8 *int64 `protobuf:"varint,16,opt,name=market_price_e8,json=marketPriceE8,proto3,oneof" json:"market_price_e8,omitempty"`
 	// Set when it's from a trade.
 	PriceFromTradeOn *string `protobuf:"bytes,8,opt,name=price_from_trade_on,json=priceFromTradeOn,proto3,oneof" json:"price_from_trade_on,omitempty"`
 	// Missing without a price, and if missing_trades is set. Balances leave those shares out too.
@@ -1000,6 +1003,13 @@ func (x *Holding) GetMarketPriceOn() string {
 		return *x.MarketPriceOn
 	}
 	return ""
+}
+
+func (x *Holding) GetMarketPriceE8() int64 {
+	if x != nil && x.MarketPriceE8 != nil {
+		return *x.MarketPriceE8
+	}
+	return 0
 }
 
 func (x *Holding) GetPriceFromTradeOn() string {
@@ -2091,7 +2101,7 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\"\x14\n" +
 	"\x12GetHoldingsRequest\"L\n" +
 	"\x13GetHoldingsResponse\x125\n" +
-	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\xd0\x05\n" +
+	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\x91\x06\n" +
 	"\aHolding\x12\x1d\n" +
 	"\n" +
 	"account_id\x18\x01 \x01(\tR\taccountId\x12\x16\n" +
@@ -2101,20 +2111,22 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\tshares_e8\x18\x05 \x01(\x03R\bsharesE8\x12-\n" +
 	"\x10average_price_e8\x18\x06 \x01(\x03H\x00R\x0eaveragePriceE8\x88\x01\x01\x12\x1e\n" +
 	"\bprice_e8\x18\a \x01(\x03H\x01R\apriceE8\x88\x01\x01\x12+\n" +
-	"\x0fmarket_price_on\x18\x0f \x01(\tH\x02R\rmarketPriceOn\x88\x01\x01\x122\n" +
-	"\x13price_from_trade_on\x18\b \x01(\tH\x03R\x10priceFromTradeOn\x88\x01\x01\x12$\n" +
-	"\vvalue_cents\x18\t \x01(\x03H\x04R\n" +
+	"\x0fmarket_price_on\x18\x0f \x01(\tH\x02R\rmarketPriceOn\x88\x01\x01\x12+\n" +
+	"\x0fmarket_price_e8\x18\x10 \x01(\x03H\x03R\rmarketPriceE8\x88\x01\x01\x122\n" +
+	"\x13price_from_trade_on\x18\b \x01(\tH\x04R\x10priceFromTradeOn\x88\x01\x01\x12$\n" +
+	"\vvalue_cents\x18\t \x01(\x03H\x05R\n" +
 	"valueCents\x88\x01\x01\x12\"\n" +
 	"\n" +
 	"gain_cents\x18\n" +
-	" \x01(\x03H\x05R\tgainCents\x88\x01\x01\x12-\n" +
-	"\x10value_home_cents\x18\v \x01(\x03H\x06R\x0evalueHomeCents\x88\x01\x01\x12+\n" +
-	"\x0fgain_home_cents\x18\f \x01(\x03H\aR\rgainHomeCents\x88\x01\x01\x12%\n" +
+	" \x01(\x03H\x06R\tgainCents\x88\x01\x01\x12-\n" +
+	"\x10value_home_cents\x18\v \x01(\x03H\aR\x0evalueHomeCents\x88\x01\x01\x12+\n" +
+	"\x0fgain_home_cents\x18\f \x01(\x03H\bR\rgainHomeCents\x88\x01\x01\x12%\n" +
 	"\x0emissing_trades\x18\r \x01(\bR\rmissingTrades\x12 \n" +
-	"\tpriced_on\x18\x0e \x01(\tH\bR\bpricedOn\x88\x01\x01B\x13\n" +
+	"\tpriced_on\x18\x0e \x01(\tH\tR\bpricedOn\x88\x01\x01B\x13\n" +
 	"\x11_average_price_e8B\v\n" +
 	"\t_price_e8B\x12\n" +
-	"\x10_market_price_onB\x16\n" +
+	"\x10_market_price_onB\x12\n" +
+	"\x10_market_price_e8B\x16\n" +
 	"\x14_price_from_trade_onB\x0e\n" +
 	"\f_value_centsB\r\n" +
 	"\v_gain_centsB\x13\n" +

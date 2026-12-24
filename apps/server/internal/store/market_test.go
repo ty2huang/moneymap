@@ -77,7 +77,7 @@ func TestADownloadedPriceFromBeforeASplitIsScaled(t *testing.T) {
 	f.trade("2026-02-01", buy, account, 10, 100, 0)
 	f.closes("CAD", Close{"2026-03-31", 120 * e8})
 	f.trade("2026-04-01", buy, account, 30, 0, 0)
-	if got := f.held()[0]; got.GetPriceE8() != 30*e8 || got.GetValueCents() != 1200_00 {
+	if got := f.held()[0]; got.GetPriceE8() != 30*e8 || got.GetMarketPriceE8() != 120*e8 || got.GetValueCents() != 1200_00 {
 		t.Errorf("got %v", got)
 	}
 	f.closes("CAD", Close{"2026-04-01", 31 * e8})

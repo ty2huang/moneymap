@@ -321,6 +321,11 @@ func TestAsksOnlyForWhatIsMissing(t *testing.T) {
 	records.trade(xeqt, "2026-05-04", buy)
 	check("after an earlier trade", false, "XEQT.TO since 2026-05-04")
 	check("and then again", false)
+	records.trade(sold, "2026-04-01", buy)
+	records.trade(sold, "2026-05-01", sell)
+	check("after later trades in a share that isn't held", false, "SOLD.TO since 2026-02-20")
+	keeper.round = time.Now()
+	check("and only once, without prices up to them", false, "XEQT.TO since 2026-06-20")
 
 	holdings, err := records.Holdings(t.Context(), owner)
 	if err != nil {

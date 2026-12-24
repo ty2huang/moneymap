@@ -59,8 +59,11 @@ export class ExchangeFinder {
       const currency = account.get(trade.accountId)?.currency;
       const exchange = currency && this.#securities.exchangeFor(symbol, currency, []);
       if (!exchange) continue;
-      const expected = { symbol, exchange: "" };
-      edits.push({ op: "update", kind: "trade", id: trade.id, patch: { exchange }, expected });
+      // The exchange depends on these. The server only compares what's in the patch, so they have to be in it too.
+      const basis = { symbol, accountId: trade.accountId };
+      const patch = { ...basis, exchange };
+      const expected = { ...basis, exchange: "" };
+      edits.push({ op: "update", kind: "trade", id: trade.id, patch, expected });
     }
     // If it's refused, someone has changed the trade since, so there's nothing to say.
     void this.#client.save(edits, { partOf: "symbol" });

@@ -127,6 +127,9 @@ message Holding {
   // Where price_e8 is from: the latest of the market's, the typed-in ones and the trades. This or one of the next two is
   // set, to the day it's from.
   optional string market_price_on = 15;
+  // Set with market_price_on: the market's price on that day, in the account's currency. price_e8 is for the shares held
+  // now, so the two are different if there was a split since then.
+  optional int64 market_price_e8 = 16;
   // Set when it's from a trade.
   optional string price_from_trade_on = 8;
   // Missing without a price, and if missing_trades is set. Balances leave those shares out too.

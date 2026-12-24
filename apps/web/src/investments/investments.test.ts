@@ -284,8 +284,8 @@ test("a symbol that’s typed without its exchange gets it afterwards, once the 
     op: "update",
     kind: "trade",
     id: trade.id,
-    patch: { exchange: "TSXV" },
-    expected: { symbol: "NEW", exchange: "" },
+    patch: { symbol: "NEW", accountId: trade.accountId, exchange: "TSXV" },
+    expected: { symbol: "NEW", accountId: trade.accountId, exchange: "" },
   });
 });
 

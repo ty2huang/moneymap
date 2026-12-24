@@ -36,7 +36,9 @@ type Keeper struct {
 type check struct {
 	at time.Time
 	// The earliest day that was ever asked for. Yahoo may not have prices from that far back.
-	from       string
+	from string
+	// The last trade when it was checked. Yahoo may not have prices up to then.
+	lastTrade  string
 	leaveUntil time.Time
 	failedAt   time.Time
 }
@@ -130,7 +132,7 @@ func (k *Keeper) update(ctx context.Context) (hasNew bool, err error) {
 			continue
 		}
 		hasAnswer = true
-		now := check{at: time.Now(), from: from}
+		now := check{at: time.Now(), from: from, lastTrade: of.LastOn}
 		if last.from != "" {
 			now.from = min(from, last.from)
 		}
@@ -163,8 +165,9 @@ func (k *Keeper) neededFrom(of store.TradedListing, last check) (string, bool) {
 	if isMissingStart && (last.from == "" || of.FirstOn < last.from) {
 		return of.FirstOn, true
 	}
-	isMissingEnd := of.PricedTo < of.LastOn && last.at.IsZero()
-	if !last.at.Before(k.round) || !(of.IsHeld || isMissingEnd) {
+	isMissingEnd := of.PricedTo < of.LastOn && last.lastTrade < of.LastOn
+	isDue := of.IsHeld && last.at.Before(k.round)
+	if !isMissingEnd && !isDue {
 		return "", false
 	}
 	if of.PricedTo == "" {
