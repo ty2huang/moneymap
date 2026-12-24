@@ -27,7 +27,7 @@ func seal(ctx context.Context, from, to string, key *age.HybridIdentity) (sum []
 		err = verify(ctx, partial, key, sum)
 	}
 	if err == nil {
-		err = fileswap.Rename(ctx, partial, to)
+		err = fileswap.RenameDurably(ctx, partial, to)
 	}
 	if err != nil {
 		if removeErr := os.Remove(partial); !errors.Is(removeErr, os.ErrNotExist) {

@@ -38,7 +38,7 @@ func (b *Backups) copyBackups(ctx context.Context, current settings, to string) 
 	}
 	if err != nil {
 		slog.Warn("looking for backups to move", "error", err)
-		if _, hasSome := current.latestOf(household.ID); hasSome || current.HadBackups {
+		if _, hasSome := current.latestOf(household.ID); hasSome || current.HadBackupsOf == household.ID {
 			return nil, from
 		}
 		return nil, ""

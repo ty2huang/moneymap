@@ -53,7 +53,13 @@ type Backups struct {
 	mu       sync.Mutex
 	settings settings
 	keys     *keys
-	problem  error // why the latest backup failed
+	failure  failure
+}
+
+// failure is why the latest backup failed, if it did.
+type failure struct {
+	householdID string
+	err         error
 }
 
 type settings struct {
@@ -65,14 +71,16 @@ type settings struct {
 	// Since is when someone last chose the folder or the schedule, or when StartedFor first had something to back up.
 	// Scheduled times before it don't count, so that none of these makes a backup by itself.
 	Since time.Time `json:"since,omitzero"`
-	// HadBackups is whether the household's backups were in the folder when it was chosen, even if none of them opened.
-	HadBackups bool `json:"hadBackups,omitempty"`
+	// HadBackupsOf is the id of the household whose backups were in the folder when it was chosen, even if none of them
+	// opened.
+	HadBackupsOf string `json:"hadBackupsOf,omitempty"`
 	// LatestHere is the newest one that BackUpHere made while backups went to another folder.
 	LatestHere *latest `json:"latestHere,omitempty"`
 	// StartedFor is a household's id.
 	StartedFor string `json:"startedFor,omitempty"`
-	// Failed is whether the latest backup failed, so that a restart doesn't stop it from being tried again.
-	Failed bool `json:"failed,omitempty"`
+	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
+	// again.
+	FailedFor string `json:"failedFor,omitempty"`
 }
 
 type latest struct {
@@ -190,16 +198,19 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	if !status.LatestAt.IsZero() {
 		status.FileAt = b.settings.Latest.At
 	}
+	if b.failure.householdID == householdID {
+		status.Problem = b.failure.err
+	}
 	return status
 }
 
 func (b *Backups) statusNow() Status {
 	b.mu.Lock()
-	current, problem := b.settings, b.problem
+	current := b.settings
 	b.mu.Unlock()
 	status := Status{
 		Folder: b.folder(current), IsStandardFolder: current.Folder == "", Schedule: current.Schedule,
-		Busy: len(b.running) > 0, Problem: problem, KeyConfirmed: current.KeyConfirmed,
+		Busy: len(b.running) > 0, KeyConfirmed: current.KeyConfirmed,
 	}
 	// An error means that the folder's drive isn't there, so it's another one.
 	isSame, _ := sameDrive(b.dir, status.Folder)
@@ -265,17 +276,19 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 	// Someone who closes the app meanwhile shouldn't end up with some of them in each folder.
 	ctx = context.WithoutCancel(ctx)
 	copied, leftIn := b.copyBackups(ctx, current, path)
-	found, hasBackups := b.latestIn(ctx, path)
+	found, hadBackupsOf := b.latestIn(ctx, path)
 	if err := b.change(ctx, func(s *settings) {
-		// What's known about the newest one stays, if that's still the newest.
-		if found == nil || s.Latest == nil || found.File != s.Latest.File || !bytes.Equal(found.Sum, s.Latest.Sum) {
-			s.Latest = found
+		// More can be known about the one that was found.
+		for _, known := range []*latest{s.LatestHere, s.Latest} {
+			if found != nil && known != nil && found.File == known.File && bytes.Equal(found.Sum, known.Sum) {
+				found = known
+			}
 		}
-		s.Folder, s.HadBackups, s.Since, s.Failed = folder, hasBackups, b.now().UTC(), false
+		s.Folder, s.Latest, s.HadBackupsOf, s.Since = folder, found, hadBackupsOf, b.now().UTC()
 	}); err != nil {
 		return "", err
 	}
-	b.setResult(ctx, nil)
+	b.setResult(ctx, failure{})
 	if !deleteAll(ctx, copied) {
 		leftIn = b.folder(current)
 	}
@@ -283,11 +296,12 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 	return leftIn, nil
 }
 
-// latestIn finds the household's newest backup in a folder that opens, or nil. hasAny is also true if none of them opens.
-func (b *Backups) latestIn(ctx context.Context, folder string) (found *latest, hasAny bool) {
+// latestIn finds the household's newest backup in a folder that opens, or nil. ofHousehold is its id if there are any,
+// even if none of them opens.
+func (b *Backups) latestIn(ctx context.Context, folder string) (found *latest, ofHousehold string) {
 	household, paired := b.records.Household()
 	if !paired {
-		return nil, false
+		return nil, ""
 	}
 	ctx, stop := context.WithTimeout(ctx, findLimit)
 	defer stop()
@@ -299,6 +313,9 @@ func (b *Backups) latestIn(ctx context.Context, folder string) (found *latest, h
 	b.mu.Lock()
 	keys := b.keys.identities()
 	b.mu.Unlock()
+	if len(backups) > 0 {
+		ofHousehold = household.ID
+	}
 	for _, backup := range backups {
 		if backup.MadeAt.After(now) || ctx.Err() != nil {
 			break
@@ -308,9 +325,11 @@ func (b *Backups) latestIn(ctx context.Context, folder string) (found *latest, h
 			slog.Warn("looking for the newest backup", "error", err)
 			continue
 		}
-		return &latest{HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path), Sum: sum}, true
+		return &latest{
+			HouseholdID: household.ID, At: backup.MadeAt, File: filepath.Base(backup.Path), Sum: sum,
+		}, ofHousehold
 	}
-	return nil, len(backups) > 0
+	return nil, ofHousehold
 }
 
 // SetSchedule doesn't make a backup, even if the new time was earlier today. Like StatusFor, it doesn't ask Records.
@@ -332,15 +351,15 @@ func (b *Backups) ConfirmKey(ctx context.Context) error {
 }
 
 // setResult remembers how a backup went, also after a restart if that can be saved.
-func (b *Backups) setResult(ctx context.Context, problem error) {
+func (b *Backups) setResult(ctx context.Context, result failure) {
 	b.mu.Lock()
-	b.problem = problem
-	isSaved := b.settings.Failed == (problem != nil)
+	b.failure = result
+	isSaved := b.settings.FailedFor == result.householdID
 	b.mu.Unlock()
 	if isSaved {
 		return
 	}
-	if err := b.change(ctx, func(s *settings) { s.Failed = problem != nil }); err != nil {
+	if err := b.change(ctx, func(s *settings) { s.FailedFor = result.householdID }); err != nil {
 		slog.Error("saving how the backup went", "error", err)
 	}
 }
@@ -393,7 +412,7 @@ func (b *Backups) isDue(ctx context.Context) bool {
 		return false
 	}
 	b.mu.Lock()
-	current, isFailing := b.settings, b.settings.Failed || b.problem != nil
+	current, isFailing := b.settings, household.ID == b.settings.FailedFor || household.ID == b.failure.householdID
 	b.mu.Unlock()
 	if isFailing {
 		return true
@@ -462,16 +481,20 @@ func (b *Backups) backUpIfDue(ctx context.Context) error {
 }
 
 func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
+	household, paired := b.records.Household()
+	if !paired {
+		return false, errNotPaired
+	}
 	b.mu.Lock()
 	folder := b.settings.Folder
 	b.mu.Unlock()
 	isNew, err = b.backUpUnlessSame(ctx, folder)
 	switch {
 	case ctx.Err() != nil || errors.Is(err, errNotPaired):
-	case errors.Is(err, errNothingSaved):
-		b.setResult(ctx, nil)
+	case err == nil || errors.Is(err, errNothingSaved):
+		b.setResult(ctx, failure{})
 	default:
-		b.setResult(ctx, err)
+		b.setResult(ctx, failure{household.ID, err})
 	}
 	return isNew, err
 }

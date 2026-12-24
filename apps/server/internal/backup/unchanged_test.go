@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"testing"
 	"time"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/store"
 )
 
 func (f *fixture) wantNew(want bool, when string) {
@@ -210,12 +212,56 @@ func TestAChangeWhileABackupWaitsCounts(t *testing.T) {
 	}
 }
 
+func TestAnotherHouseholdDoesntInheritAFailure(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	drive := filepath.Join(t.TempDir(), "usb")
+	if err := os.Mkdir(drive, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f.setFolder(drive)
+	f.backUpAndList()
+	if err := os.RemoveAll(drive); err != nil {
+		t.Fatal(err)
+	}
+	wantBackUpProblem(t, f, FolderMissing)
+	f.records.household = &store.Household{ID: "another", Currency: "CAD", TimeZone: "America/Toronto"}
+	for range 2 {
+		if status := f.status(); status.Problem != nil || f.isDue(t.Context()) {
+			t.Errorf("it has to back up, with %+v", status)
+		}
+		f.reopen()
+	}
+	if leftIn := f.setFolder(""); leftIn != "" {
+		t.Errorf("some of the other household's are left in %q", leftIn)
+	}
+}
+
+func TestACopyFromBeforeAnUpdateCountsAfterGoingBack(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.setFolder(t.TempDir())
+	if err := f.BackUpHere(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.setFolder("")
+	f.wantNew(false, "after going back")
+	before := f.status().LatestAt
+	f.setFolder(t.TempDir())
+	if after := f.status().LatestAt; !after.Equal(before) {
+		t.Errorf("it was last the same at %v, not %v", after, before)
+	}
+}
+
 func TestQuickBackupsStopOnceNothingChanges(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
 	for range 5 {
-		f.wantNew(true, "after a change in the same second")
-		f.wantNew(false, "in the same second")
+		for _, want := range []bool{true, false} {
+			if isNew, err := f.BackUp(t.Context()); err != nil || isNew != want {
+				t.Errorf("got %v, %v in the same second, not %v", isNew, err, want)
+			}
+		}
 		f.edit()
 	}
 }
