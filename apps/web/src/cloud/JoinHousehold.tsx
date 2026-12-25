@@ -1,11 +1,12 @@
 import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
-import { type SubmitEvent, useState } from "react";
+import { type Ref, type SubmitEvent, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
+import { focusOnMount } from "../ui/focus";
 
 type OnInvite = (code: string) => void;
 
-function useTypedInvite(onInvite: OnInvite) {
-  const [typed, setTyped] = useState("");
+function useTypedInvite(onInvite: OnInvite, before = "") {
+  const [typed, setTyped] = useState(before);
   const [error, setError] = useState<string>();
   return {
     typed,
@@ -22,15 +23,21 @@ function useTypedInvite(onInvite: OnInvite) {
   };
 }
 
-const InviteField = ({ invite }: { invite: ReturnType<typeof useTypedInvite> }) => (
+interface FieldProps {
+  invite: ReturnType<typeof useTypedInvite>;
+  inputRef?: Ref<HTMLInputElement>;
+}
+
+const InviteField = ({ invite, inputRef }: FieldProps) => (
   <Field label="Invite code or link" error={invite.error}>
     {(field) => (
       <input
         {...field}
+        ref={inputRef}
         className="input"
         autoComplete="off"
         spellCheck={false}
-        placeholder="XXXX-XXXX"
+        placeholder="ABCD-1234"
         value={invite.typed}
         onChange={(e) => invite.type(e.target.value)}
       />
@@ -38,16 +45,21 @@ const InviteField = ({ invite }: { invite: ReturnType<typeof useTypedInvite> }) 
   </Field>
 );
 
-export function JoinHousehold({ onInvite }: { onInvite: OnInvite }) {
-  const invite = useTypedInvite(onInvite);
+interface JoinProps {
+  typedInvite: string | undefined;
+  onInvite: OnInvite;
+}
+
+export function JoinHousehold({ typedInvite, onInvite }: JoinProps) {
+  const invite = useTypedInvite(onInvite, typedInvite);
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     invite.submit();
   };
   return (
     <form className="form-stack" noValidate onSubmit={submit}>
-      <InviteField invite={invite} />
-      <button type="submit" className="btn btn-secondary btn-block">
+      <InviteField invite={invite} inputRef={focusOnMount} />
+      <button type="submit" className="btn btn-primary btn-lg btn-block">
         Continue
       </button>
     </form>

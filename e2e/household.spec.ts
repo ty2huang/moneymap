@@ -15,9 +15,19 @@ test("a household pairs its home server and keeps its records there", async ({
   await stack.signIn(context, "Jordan Lee");
   const computer = await context.newPage();
   await computer.goto("/");
+  await computer.getByRole("button", { name: "Create a household" }).click();
   await computer.getByLabel("Household name").fill("The Lee Household");
-  await computer.getByLabel("Server pairing code").fill(await stack.pairingCode());
-  await expect(computer.getByLabel("Computer name")).not.toBeEmpty();
+  await computer.getByRole("button", { name: "Continue" }).click();
+  const code = computer.getByLabel("Enter the code it shows");
+  await code.pressSequentially("AAAAAA");
+  await expect(computer.getByText("No computer shows this code")).toBeVisible();
+  await code.click({ position: { x: 5, y: 5 } });
+  await code.press("B");
+  await expect(code).toHaveValue("BAAAAA");
+  await expect(computer.getByText("No computer shows this code")).toBeVisible();
+  await code.press("End");
+  await code.pressSequentially(await stack.pairingCode());
+  await expect(computer.getByRole("button", { name: "Rename" })).toBeVisible();
   await computer.getByRole("button", { name: "Create household" }).click();
 
   await openPage(computer, "Accounts");

@@ -3,8 +3,8 @@ import { HouseholdAccess } from "@moneymap/client/cloud/access";
 import { fetchMe } from "@moneymap/client/cloud/calls";
 import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
 import { HouseholdClient } from "@moneymap/client/data/client";
-import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import type { GetMeResponse, Household } from "@moneymap/contract/cloud";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -13,7 +13,7 @@ import { HouseholdContext } from "../app/household";
 import { Toasts } from "../ui/toast";
 import { accessTokens, users } from "./api";
 import { CloudApp } from "./CloudApp";
-import { CreateHousehold, CreateHouseholdDialog } from "./CreateHousehold";
+import { CreateHouseholdDialog } from "./CreateHousehold";
 import { HouseholdPage } from "./HouseholdPage";
 import { knownServers } from "./knownServers";
 import { OutsideActions } from "./OutsideActions";
@@ -36,6 +36,7 @@ const user = { id: "u_1", name: "Jordan Lee", email: "jordan@example.com" };
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  onlineManager.setOnline(true);
   vi.unstubAllGlobals();
   localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -55,6 +56,17 @@ test("says so when Google sends someone back without signing them in", async () 
   expect((await screen.findByRole("alert")).textContent).toContain("You weren’t signed in");
 });
 
+const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
+const type = (label: string, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const start = async () =>
+  fireEvent.click(await screen.findByRole("button", { name: /^Create a household/ }));
+const startPairing = async () => {
+  await start();
+  type("Household name", "The Lee Household");
+  press("Continue");
+};
+
 test.each([
   ["creates a household on the computer that shows the code", false],
   ["opens a household whose creation failed at the last step", true],
@@ -73,16 +85,19 @@ test.each([
   });
   renderApp();
 
-  fireEvent.click(await screen.findByRole("button", { name: "Create household" }));
+  await start();
+  press("Continue");
   expect(screen.getByText("Give your household a name.")).toBeDefined();
-  expect(created).not.toHaveBeenCalled();
-
-  const type = (label: string, value: string) =>
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
   type("Household name", "The Lee Household");
-  type("Server pairing code", "abc-234");
-  const computer = screen.getByLabelText("Computer name") as HTMLInputElement;
-  await waitFor(() => expect(computer.value).toBe("DEN-PC"));
+  press("Continue");
+  press("Create household");
+  expect(screen.getByText(/^Enter the 6-character code/)).toBeDefined();
+  expect(created).not.toHaveBeenCalled();
+  press("Back");
+  expect(screen.getByLabelText("Household name")).toHaveProperty("value", "The Lee Household");
+  press("Continue");
+  type("Enter the code it shows", "abc-234");
+  expect(await screen.findByText("DEN-PC")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
 
   expect(await screen.findByText("Connecting to your home server…")).toBeDefined();
@@ -118,14 +133,14 @@ test.each([
   render(
     <QueryClientProvider client={client}>
       <WithMe>
-        <CreateHousehold user={user as User} onCreated={onCreated} />
+        <CreateHouseholdDialog onCreated={onCreated} onClose={() => {}} returnFocus={() => null} />
       </WithMe>
     </QueryClientProvider>,
   );
-  const type = (label: string, value: string) =>
-    fireEvent.change(screen.getByLabelText(label), { target: { value } });
   type("Household name", "Cottage");
-  type("Server pairing code", "ABC234");
+  type("Enter the code it shows", "ABC234");
+  await screen.findByText("DEN-PC");
+  press("Rename");
   type("Computer name", "Cottage PC");
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
   await waitFor(() => expect(onCreated).toHaveBeenCalledWith("h_2"));
@@ -137,13 +152,202 @@ test("says when no computer shows the code", async () => {
     CheckPairingCode: () => refusal(404, "not_found"),
   });
   renderApp();
-  fireEvent.change(await screen.findByLabelText("Server pairing code"), {
-    target: { value: "ABC234" },
-  });
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
   expect(await screen.findByText(/No computer shows this code/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
   expect(screen.getByText(/No computer shows this code/)).toBeDefined();
   expect(screen.queryByLabelText("Computer name")).toBeNull();
+});
+
+test("shows the computer of the newest code, until it’s given another name", async () => {
+  let answerFirst: (name: string) => void = () => {};
+  const created = vi.fn((_: Record<string, unknown>) => refusal(500, "internal"));
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: ({ code }) =>
+      code === "AAAAAA"
+        ? new Promise((resolve) => {
+            answerFirst = (computerName) => resolve({ computerName });
+          })
+        : { computerName: "DEN-PC" },
+    CreateHousehold: created,
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "AAAAAA");
+  expect(await screen.findByText("Looking for the computer…")).toBeDefined();
+  type("Enter the code it shows", "BBBBBB");
+  expect(await screen.findByText("DEN-PC")).toBeDefined();
+  answerFirst("ATTIC-PC");
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(screen.queryByText("ATTIC-PC")).toBeNull();
+  screen.getByRole("button", { name: "Rename" }).focus();
+  press("Rename");
+  expect(document.activeElement).toBe(screen.getByLabelText("Computer name"));
+  type("Computer name", "");
+  press("Create household");
+  expect(screen.getByText("Give the computer a name.")).toBeDefined();
+  type("Computer name", "Den");
+  press("Create household");
+  await waitFor(() => expect(created).toHaveBeenCalled());
+  expect(created.mock.calls[0]?.[0]).toMatchObject({ pairingCode: "BBBBBB", serverLabel: "Den" });
+});
+
+test("lets people name the computer when the code can’t be looked up", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const created = vi.fn((_: Record<string, unknown>) => refusal(500, "internal"));
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: () => new Promise(() => {}),
+    CreateHousehold: created,
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  expect(await screen.findByText("Looking for the computer…")).toBeDefined();
+  await vi.advanceTimersByTimeAsync(10_000);
+  type("Computer name", "Den");
+  press("Create household");
+  await waitFor(() => expect(created).toHaveBeenCalled());
+});
+
+test("says so when a household can’t be created offline, instead of waiting", async () => {
+  const unreachable = vi.fn(() => Promise.reject(new TypeError()));
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: () => Promise.reject(new TypeError()),
+    CreateHousehold: unreachable,
+  });
+  renderApp();
+  await startPairing();
+  onlineManager.setOnline(false);
+  type("Enter the code it shows", "ABC234");
+  await screen.findByLabelText("Computer name");
+  type("Computer name", "Den");
+  press("Create household");
+  await waitFor(() => expect(unreachable).toHaveBeenCalled());
+  expect(await screen.findByRole("button", { name: "Create household" })).toBeDefined();
+  expect(screen.getByText(/The household couldn’t be created/)).toBeDefined();
+});
+
+test("a code that was wrong is replaced by typing the next one", async () => {
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: ({ code }) =>
+      code === "ABC234" ? refusal(404, "not_found") : { computerName: "DEN-PC" },
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  await screen.findByText(/No computer shows this code/);
+  type("Enter the code it shows", "ABC234X");
+  expect(screen.getByLabelText("Enter the code it shows")).toHaveProperty("value", "X");
+  expect(screen.queryByText(/No computer shows this code/)).toBeNull();
+  type("Enter the code it shows", "XYZ789");
+  expect(await screen.findByText("DEN-PC")).toBeDefined();
+});
+
+test("nothing can be changed while the household is being created", async () => {
+  let fail = () => {};
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: () => ({ computerName: "DEN-PC" }),
+    CreateHousehold: () =>
+      new Promise<Response>((resolve) => {
+        fail = () => resolve(refusal(404, "not_found"));
+      }),
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  expect(screen.getByRole("button", { name: "Create household" })).toHaveProperty("disabled", true);
+  await screen.findByText("DEN-PC");
+  press("Create household");
+  await screen.findByRole("button", { name: "Creating…" });
+  expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Rename" })).toHaveProperty("disabled", true);
+  expect(screen.getByLabelText("Enter the code it shows")).toHaveProperty("readOnly", true);
+  fail();
+  expect(await screen.findByText(/No computer shows this code/)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", false);
+});
+
+test("a computer that can’t be looked up can be named by hand", async () => {
+  stubCloud({ GetMe: () => ({ user }), CheckPairingCode: () => refusal(503, "unavailable") });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  expect(await screen.findByLabelText("Computer name")).toBeDefined();
+});
+
+test("joins with a code that’s typed, and can do something else while waiting", async () => {
+  stubCloud({
+    GetMe: () => ({ user, waitingFor: [{ id: "h_1", name: "Cottage" }] }),
+    CheckInviteCode: () => ({ householdName: "The Lee Household" }),
+  });
+  renderApp();
+  expect(await screen.findByText("Waiting for Cottage")).toBeDefined();
+  press("Create or join another household");
+  fireEvent.click(screen.getByRole("button", { name: /^Join a household/ }));
+  press("Continue");
+  expect(screen.getByText(/^Enter the 8-character code/)).toBeDefined();
+  type("Invite code or link", "abcd-2345");
+  press("Continue");
+  expect(await screen.findByText("Join The Lee Household?")).toBeDefined();
+  press("Not now");
+  expect(screen.getByText("Waiting for Cottage")).toBeDefined();
+});
+
+test("someone waiting for two households can cancel one, and goes on from the title", async () => {
+  vi.stubGlobal("navigator", { ...navigator, userActivation: { hasBeenActive: true } });
+  let waitingFor = [
+    { id: "h_1", name: "The Lee Household" },
+    { id: "h_2", name: "Cottage" },
+  ];
+  stubCloud({
+    GetMe: () => ({ user, waitingFor }),
+    CancelJoinRequest: ({ householdId }) => {
+      waitingFor = waitingFor.filter(({ id }) => id !== householdId);
+      return {};
+    },
+  });
+  renderApp();
+  expect(await screen.findByText("Waiting to be let in")).toBeDefined();
+  press("Cancel your request to join Cottage");
+  expect(await screen.findByText("Waiting for The Lee Household")).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("heading"));
+  press("Cancel your request to join The Lee Household");
+  expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("heading"));
+});
+
+test("a request that takes the place of a cancelled one can be cancelled too", async () => {
+  let waitingFor = [{ id: "h_1", name: "The Lee Household" }];
+  stubCloud({
+    GetMe: () => ({ user, waitingFor }),
+    CancelJoinRequest: () => {
+      waitingFor = [{ id: "h_2", name: "Cottage" }];
+      return {};
+    },
+  });
+  renderApp();
+  await screen.findByText("Waiting for The Lee Household");
+  press("Cancel your request to join The Lee Household");
+  await screen.findByText("Waiting for Cottage");
+  expect(
+    screen.getByRole("button", { name: "Cancel your request to join Cottage" }),
+  ).toHaveProperty("disabled", false);
+});
+
+test("an invite code that was mistyped can be corrected", async () => {
+  stubCloud({ GetMe: () => ({ user }), CheckInviteCode: () => refusal(404, "not_found") });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: /^Join a household/ }));
+  type("Invite code or link", "abcd2345");
+  press("Continue");
+  fireEvent.click(await screen.findByRole("button", { name: "Check the code" }));
+  expect(screen.getByLabelText("Invite code or link")).toHaveProperty("value", "ABCD2345");
 });
 
 const accessToHousehold = () =>
@@ -310,7 +514,7 @@ test("says when an invite was replaced", async () => {
   renderApp();
   expect(await screen.findByText("This invite doesn’t work")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Continue to MoneyMap" }));
-  expect(screen.getByRole("button", { name: "Create household" })).toBeDefined();
+  expect(screen.getByText("Welcome, Jordan")).toBeDefined();
 });
 
 const sam = { id: "u_2", name: "Sam Park", email: "sam@example.com" };
@@ -427,12 +631,14 @@ test("the dialogs of the switcher can be closed when the cloud can’t be reache
   isReachable = true;
   renderApp(
     <WithMe>
-      <CreateHouseholdDialog user={user as User} onCreated={() => {}} {...dialog} />
+      <CreateHouseholdDialog onCreated={() => {}} {...dialog} />
     </WithMe>,
   );
   fireEvent.change(await screen.findByLabelText("Household name"), { target: { value: "Den" } });
-  fireEvent.change(screen.getByLabelText("Server pairing code"), { target: { value: "ABC234" } });
-  await screen.findByDisplayValue("DEN-PC");
+  fireEvent.change(screen.getByLabelText("Enter the code it shows"), {
+    target: { value: "ABC234" },
+  });
+  await screen.findByText("DEN-PC");
   isReachable = false;
   fireEvent.click(screen.getByRole("button", { name: "Create household" }));
   await close();
@@ -486,11 +692,13 @@ test.each([
   renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
   fireEvent.click(await screen.findByRole("button", { name: "Move to another computer" }));
   if (isLost) {
-    expect(screen.queryByLabelText("Server pairing code")).toBeNull();
+    expect(screen.queryByLabelText("Enter the code it shows")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox"));
   }
-  fireEvent.change(screen.getByLabelText("Server pairing code"), { target: { value: "ABC234" } });
-  await screen.findByDisplayValue("New PC");
+  fireEvent.change(screen.getByLabelText("Enter the code it shows"), {
+    target: { value: "ABC234" },
+  });
+  await screen.findByText("New PC");
   fireEvent.click(screen.getByRole("button", { name: "Move" }));
   expect(await screen.findByRole("button", { name: "Starting…" })).toHaveProperty("disabled", true);
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -545,12 +753,14 @@ test("says that another owner started a move, and what to do with an old new com
     </HouseholdContext>,
   );
   fireEvent.click(await screen.findByRole("button", { name: "Move to another computer" }));
-  fireEvent.change(screen.getByLabelText("Server pairing code"), { target: { value: "ABC234" } });
-  await screen.findByDisplayValue("New PC");
+  fireEvent.change(screen.getByLabelText("Enter the code it shows"), {
+    target: { value: "ABC234" },
+  });
+  await screen.findByText("New PC");
   fireEvent.click(screen.getByRole("button", { name: "Move" }));
   expect(await screen.findByText(/^The new computer has an older MoneyMap Server/)).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-  await waitFor(() => expect(screen.queryByLabelText("Server pairing code")).toBeNull());
+  await waitFor(() => expect(screen.queryByLabelText("Enter the code it shows")).toBeNull());
   isReachable = true;
   move = { serverLabel: "Attic PC", state: "MOVE_STATE_COPYING" };
   await vi.advanceTimersByTimeAsync(15_000);

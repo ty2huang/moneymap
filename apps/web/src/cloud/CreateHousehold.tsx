@@ -1,14 +1,20 @@
-import type { GetMeResponse, User } from "@moneymap/contract/cloud";
+import type { GetMeResponse } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type SubmitEvent, useRef, useState } from "react";
+import { type Ref, useRef, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
+import { Segmented } from "../ui/Segmented";
 import { toast } from "../ui/toast";
 import { households, MAX_NAME } from "./api";
 import { PairingFields, usePairing } from "./pairing";
 
+const CURRENCIES = [
+  { value: "CAD", label: "CAD" },
+  { value: "USD", label: "USD" },
+];
+
 type OnCreated = (householdId: string) => void;
 
-function useNewHousehold(onCreated: OnCreated) {
+export function useNewHousehold(onCreated: OnCreated) {
   const queries = useQueryClient();
   const [name, setName] = useState("");
   const [currency, setCurrency] = useState("CAD");
@@ -17,6 +23,8 @@ function useNewHousehold(onCreated: OnCreated) {
   const isClosed = useRef(false);
   const me = () => queries.getQueryData<GetMeResponse>(["me"]);
   const make = useMutation({
+    // Without this, it would wait for the connection to come back.
+    networkMode: "always",
     onMutate: () => new Set(me()?.households.map(({ id }) => id)),
     mutationFn: () =>
       households.createHousehold({
@@ -49,10 +57,17 @@ function useNewHousehold(onCreated: OnCreated) {
     },
   });
 
+  // Shows that it's missing.
+  function hasName(): boolean {
+    setIsNameMissing(!name.trim());
+    return !!name.trim();
+  }
+
   return {
     pairing,
     name,
     setName,
+    hasName,
     currency,
     setCurrency,
     isNameMissing,
@@ -62,76 +77,58 @@ function useNewHousehold(onCreated: OnCreated) {
       isClosed.current = true;
     },
     submit() {
-      setIsNameMissing(!name.trim());
-      if (pairing.isComplete() && name.trim()) make.mutate();
+      const isNamed = hasName();
+      if (pairing.isComplete() && isNamed) make.mutate();
     },
   };
 }
 
-function Fields({ made, user }: { made: ReturnType<typeof useNewHousehold>; user: User }) {
-  const { pairing, name, setName, currency, setCurrency, isNameMissing } = made;
-  return (
-    <>
-      <Field
-        label="Household name"
-        error={isNameMissing ? "Give your household a name." : undefined}
-      >
-        {(field) => (
-          <input
-            {...field}
-            className="input"
-            maxLength={MAX_NAME}
-            placeholder={`e.g. The ${user.name.trim().split(/\s+/).at(-1)} Household`}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-          />
-        )}
-      </Field>
-      <Field label="Main currency" hint="Totals are shown in this currency. It can’t be changed.">
-        {(field) => (
-          <select
-            {...field}
-            className="select"
-            value={currency}
-            onChange={(e) => setCurrency(e.target.value)}
-          >
-            <option value="CAD">CAD — Canadian dollar</option>
-            <option value="USD">USD — US dollar</option>
-          </select>
-        )}
-      </Field>
-      <PairingFields pairing={pairing} />
-    </>
-  );
+interface NameFieldsProps {
+  made: ReturnType<typeof useNewHousehold>;
+  nameRef?: Ref<HTMLInputElement>;
 }
 
-interface Props {
-  user: User;
+export const NameFields = ({ made, nameRef }: NameFieldsProps) => (
+  <>
+    <Field
+      label="Household name"
+      error={made.isNameMissing ? "Give your household a name." : undefined}
+    >
+      {(field) => (
+        <input
+          {...field}
+          ref={nameRef}
+          className="input"
+          maxLength={MAX_NAME}
+          placeholder="Maple Street"
+          readOnly={made.isBusy}
+          value={made.name}
+          onChange={(e) => made.setName(e.target.value)}
+        />
+      )}
+    </Field>
+    <div className="field">
+      <span className="field-label">Main currency</span>
+      <Segmented
+        label="Main currency"
+        name="currency"
+        options={CURRENCIES}
+        value={made.currency}
+        onChange={made.setCurrency}
+        isDisabled={made.isBusy}
+      />
+      <p className="field-hint">Used for totals. Can’t be changed later.</p>
+    </div>
+  </>
+);
+
+interface DialogProps {
   onCreated: OnCreated;
-}
-
-export function CreateHousehold({ user, onCreated }: Props) {
-  const made = useNewHousehold(onCreated);
-  const submit = (e: SubmitEvent) => {
-    e.preventDefault();
-    made.submit();
-  };
-  return (
-    <form className="form-stack" noValidate onSubmit={submit}>
-      <Fields made={made} user={user} />
-      <button type="submit" className="btn btn-primary btn-block" disabled={made.isBusy}>
-        {made.isBusy ? "Creating…" : "Create household"}
-      </button>
-    </form>
-  );
-}
-
-interface DialogProps extends Props {
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
 }
 
-export function CreateHouseholdDialog({ user, onCreated, onClose, returnFocus }: DialogProps) {
+export function CreateHouseholdDialog({ onCreated, onClose, returnFocus }: DialogProps) {
   const made = useNewHousehold(onCreated);
   return (
     <Dialog
@@ -139,6 +136,7 @@ export function CreateHouseholdDialog({ user, onCreated, onClose, returnFocus }:
       size="sm"
       submitLabel={made.isBusy ? "Creating…" : "Create household"}
       isBusy={made.isBusy}
+      isWaiting={made.pairing.isLooking}
       onSubmit={made.submit}
       onClose={() => {
         made.close();
@@ -147,7 +145,8 @@ export function CreateHouseholdDialog({ user, onCreated, onClose, returnFocus }:
       returnFocus={returnFocus}
     >
       <div className="form-stack">
-        <Fields made={made} user={user} />
+        <NameFields made={made} />
+        <PairingFields pairing={made.pairing} isBusy={made.isBusy} />
       </div>
     </Dialog>
   );

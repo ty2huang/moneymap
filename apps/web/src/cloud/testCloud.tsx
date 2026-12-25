@@ -7,6 +7,11 @@ type Answer = (request: Record<string, unknown>) => unknown;
 
 export const refusal = (status: number, code: string) => Response.json({ code }, { status });
 
+const untilAborted = (signal: AbortSignal | null | undefined) =>
+  new Promise<never>((_, reject) => {
+    signal?.addEventListener("abort", () => reject(signal.reason));
+  });
+
 // Answers the calls to the cloud's API, by the name of the method.
 export function stubCloud(answers: Record<string, Answer>) {
   const fetch = vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
@@ -15,7 +20,7 @@ export function stubCloud(answers: Record<string, Answer>) {
     if (!answer) throw new Error(`No answer for ${path}`);
     const { body } = init ?? {};
     const text = ArrayBuffer.isView(body) ? new TextDecoder().decode(body) : String(body ?? "{}");
-    const answered = await answer(JSON.parse(text));
+    const answered = await Promise.race([answer(JSON.parse(text)), untilAborted(init?.signal)]);
     return answered instanceof Response ? answered : Response.json(answered);
   });
   vi.stubGlobal("fetch", fetch);

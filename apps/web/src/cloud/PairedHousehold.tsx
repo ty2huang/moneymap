@@ -71,7 +71,7 @@ export function PairedHousehold(props: Props) {
   const householdPage = <HouseholdPage householdId={householdId} userId={user.id} />;
   if (isManaging) {
     return (
-      <OnboardLayout user={user} width="page">
+      <OnboardLayout user={user} isPage>
         <BackButton onClick={() => setIsManaging(false)} />
         {householdPage}
       </OnboardLayout>
@@ -186,12 +186,7 @@ export function PairedHousehold(props: Props) {
         })}
       />
       {open === "create" && (
-        <CreateHouseholdDialog
-          user={user}
-          onCreated={onOpen}
-          onClose={close}
-          returnFocus={switcherButton}
-        />
+        <CreateHouseholdDialog onCreated={onOpen} onClose={close} returnFocus={switcherButton} />
       )}
       {open === "join" && (
         <JoinHouseholdDialog onInvite={onInvite} onClose={close} returnFocus={switcherButton} />

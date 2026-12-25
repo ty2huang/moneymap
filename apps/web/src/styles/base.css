@@ -78,6 +78,9 @@ code {
 .muted {
   color: var(--text-3);
 }
+.nowrap {
+  white-space: nowrap;
+}
 .sr-only {
   position: absolute;
   width: 1px;
@@ -289,7 +292,7 @@ code {
   gap: 6px;
   min-width: 0;
 }
-.field > label {
+.field > :is(label, .field-label) {
   display: flex;
   justify-content: space-between;
   align-items: baseline;

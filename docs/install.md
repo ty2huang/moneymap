@@ -1,6 +1,6 @@
 # Set up MoneyMap Server
 
-MoneyMap Server keeps your household's records on a computer at home, and lets your household reach them from anywhere. Pick a computer that stays on.
+MoneyMap Server keeps your household's records on a computer at home, and lets your household reach them from anywhere. Pick a computer that is always on and online, and never leaves your home Wi-Fi.
 
 ## Install it
 

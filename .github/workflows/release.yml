@@ -353,7 +353,7 @@ jobs:
         working-directory: release
       - name: Check that the download page's files exist
         run: |
-          grep -o 'fileUrl("[^"]*")' apps/web/src/download/DownloadPage.tsx | cut -d'"' -f2 >linked
+          grep -o 'fileUrl("[^"]*")' apps/web/src/download/server.ts | cut -d'"' -f2 >linked
           [[ -s linked ]]
           while read -r file; do
             [[ -f release/$file ]] || { echo "::error::The download page links to $file, which isn't in the release"; exit 1; }

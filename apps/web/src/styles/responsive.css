@@ -187,7 +187,6 @@
   }
 
   .form-grid,
-  .onboard-grid,
   .invite-share,
   .bd-legend {
     grid-template-columns: 1fr;

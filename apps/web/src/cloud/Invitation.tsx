@@ -3,20 +3,22 @@ import { codeOf, kept, PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
 import type { User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { households } from "./api";
 import { OnboardLayout } from "./Onboarding";
+import { Step } from "./Step";
 
 const FINAL = [Code.NotFound, Code.ResourceExhausted];
 
 interface Props {
   user: User;
   code: string;
+  // For a code that was typed here.
+  onCorrect?: (() => void) | undefined;
   onClose: () => void;
 }
 
-export function Invitation({ user, code, onClose }: Props) {
+export function Invitation({ user, code, onCorrect, onClose }: Props) {
   const queries = useQueryClient();
   const invite = useQuery({
     queryKey: ["invite", code],
@@ -46,62 +48,83 @@ export function Invitation({ user, code, onClose }: Props) {
   });
   const problem = invite.error && codeOf(invite.error);
 
+  const later = (
+    <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={onClose}>
+      {name === undefined ? "Continue to MoneyMap" : "Not now"}
+    </button>
+  );
   let content: ReactNode;
   if (problem === Code.ResourceExhausted) {
     content = (
-      <>
-        <h1>That’s too many tries</h1>
-        <p>Wait a minute, then try again.</p>
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          onClick={() => void invite.refetch()}
-        >
-          Try again
-        </button>
-      </>
+      <Step
+        key="limited"
+        icon="users"
+        title="That’s too many tries"
+        text="Wait a minute, then try again."
+      >
+        <div className="step-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-lg btn-block"
+            onClick={() => void invite.refetch()}
+          >
+            Try again
+          </button>
+          {later}
+        </div>
+      </Step>
     );
   } else if (problem) {
     content = (
-      <>
-        <h1>This invite doesn’t work</h1>
-        <p>It may have been replaced by a new one. Ask an owner of the household for its link.</p>
-      </>
+      <Step
+        key="wrong"
+        icon="users"
+        title="This invite doesn’t work"
+        text="It may have been replaced by a new one. Ask an owner of the household for its link."
+      >
+        <div className="step-actions">
+          {onCorrect && (
+            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onCorrect}>
+              Check the code
+            </button>
+          )}
+          {later}
+        </div>
+      </Step>
     );
   } else if (name === undefined) {
     const isLate = invite.failureCount >= PATIENT_RETRIES;
     content = (
-      <h1 role="status">
-        {isLate ? "Can’t reach MoneyMap. Still trying…" : "Opening your invite…"}
-      </h1>
+      <Step
+        key="opening"
+        icon="users"
+        title={isLate ? "Can’t reach MoneyMap. Still trying…" : "Opening your invite…"}
+        isWorking
+      >
+        {later}
+      </Step>
     );
   } else {
     content = (
-      <>
-        <h1>Join {name}?</h1>
-        <p>Its owners see your name and {user.email}, and one of them has to let you in.</p>
-        <button
-          type="button"
-          className="btn btn-primary btn-block"
-          disabled={ask.isPending || ask.isSuccess}
-          onClick={() => ask.mutate()}
-        >
-          Ask to join
-        </button>
-      </>
+      <Step
+        key="join"
+        icon="users"
+        title={`Join ${name}?`}
+        text={`Its owners see your name and ${user.email}, and one of them has to let you in.`}
+      >
+        <div className="step-actions">
+          <button
+            type="button"
+            className="btn btn-primary btn-lg btn-block"
+            disabled={ask.isPending || ask.isSuccess}
+            onClick={() => ask.mutate()}
+          >
+            Ask to join
+          </button>
+          {later}
+        </div>
+      </Step>
     );
   }
-  return (
-    <OnboardLayout user={user} width="card">
-      <section className="card onboard-card invitation">
-        <div className="onboard-icon">
-          <Icon name="users" size={22} />
-        </div>
-        {content}
-        <button type="button" className="btn btn-ghost btn-block" onClick={onClose}>
-          {name === undefined ? "Continue to MoneyMap" : "Not now"}
-        </button>
-      </section>
-    </OnboardLayout>
-  );
+  return <OnboardLayout user={user}>{content}</OnboardLayout>;
 }

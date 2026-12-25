@@ -1,7 +1,7 @@
 import { useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { OnlineState } from "./OnlineState";
-import { Fact, ServerCard } from "./ServerCard";
+import { ServerCard, ServerRow } from "./ServerCard";
 import { useServerStatus } from "./serverStatus";
 
 // In local mode, which has no Household page to show this on.
@@ -19,11 +19,11 @@ export function HomeServerPage() {
       <ServerCard
         computer="your home computer"
         isOwner={isOwner}
-        version={status?.version}
-        facts={
-          <Fact label="Status">
+        row={
+          <ServerRow icon="computer" title="Home computer">
             <OnlineState isOnline={isOnline} />
-          </Fact>
+            {isOwner && status?.version && ` · version ${status.version}`}
+          </ServerRow>
         }
       />
     </div>
