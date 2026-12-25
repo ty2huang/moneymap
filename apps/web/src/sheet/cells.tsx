@@ -1,9 +1,8 @@
-import { ACCOUNT_GROUPS, groupOf } from "../data/accounts";
-import type { Account } from "../data/model";
-import { fmtDate, parseDate } from "../lib/dates";
+import { ACCOUNT_GROUPS, groupOf } from "@moneymap/client/data/accounts";
+import type { Account } from "@moneymap/client/data/model";
+import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
+import { same } from "@moneymap/client/lib/words";
 import type { Column, Option, Parsed, SheetRow } from "./types";
-
-export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
 export const Ghost = ({ text }: { text: string }) => <span className="ghost">{text}</span>;
 export const Need = ({ text }: { text: string }) => <span className="cell-need">{text}</span>;

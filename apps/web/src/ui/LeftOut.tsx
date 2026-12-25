@@ -1,4 +1,4 @@
-import type { Currency } from "../lib/money";
+import type { Currency } from "@moneymap/client/lib/money";
 import { Icon } from "./Icon";
 
 interface Props {

@@ -1,6 +1,6 @@
+import { type Currency, money } from "@moneymap/client/lib/money";
+import type { Months } from "@moneymap/client/lib/months";
 import { type CSSProperties, type FocusEvent, type KeyboardEvent, useState } from "react";
-import { type Currency, money } from "../lib/money";
-import type { Months } from "../sheet/months";
 import { Icon } from "../ui/Icon";
 import {
   amountIn,

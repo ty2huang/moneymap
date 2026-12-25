@@ -1,5 +1,6 @@
+import type { IconName } from "@moneymap/client/look/icons";
 import { type ReactNode, useId } from "react";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 
 interface Props {
   label: string;

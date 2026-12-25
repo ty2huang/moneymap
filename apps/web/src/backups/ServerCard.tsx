@@ -1,8 +1,8 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { ago, daysSince, todayISO } from "@moneymap/client/lib/dates";
 import type { ServerStatus } from "@moneymap/contract/home";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
 import { HouseholdContext, useHouseholdState } from "../app/household";
-import { ago, daysSince, todayISO } from "../lib/dates";
 import { Icon } from "../ui/Icon";
 import { Tip } from "../ui/Tip";
 import { toast } from "../ui/toast";

@@ -1,4 +1,15 @@
 import {
+  chooseMonths,
+  endsNow,
+  includesMonth,
+  isInOneGo,
+  type Months,
+  monthsOf,
+  monthText,
+  monthYearText,
+  rangeText,
+} from "@moneymap/client/lib/months";
+import {
   type CSSProperties,
   type PointerEvent as ReactPointerEvent,
   useCallback,
@@ -9,17 +20,6 @@ import {
 } from "react";
 import { flushSync } from "react-dom";
 import { Icon } from "../ui/Icon";
-import {
-  chooseMonths,
-  endsNow,
-  includesMonth,
-  isInOneGo,
-  type Months,
-  monthsOf,
-  monthText,
-  monthYearText,
-  rangeText,
-} from "./months";
 
 export type TimeUnit = "years" | "months";
 const UNITS = { years: "Years", months: "Months" };

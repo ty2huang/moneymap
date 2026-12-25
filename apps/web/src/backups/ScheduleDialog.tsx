@@ -1,5 +1,5 @@
+import { WEEKDAYS } from "@moneymap/client/lib/dates";
 import { useState } from "react";
-import { WEEKDAYS } from "../lib/dates";
 import { Dialog, Field } from "../ui/Dialog";
 import { hourText, type Schedule } from "./times";
 

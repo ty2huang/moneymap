@@ -1,5 +1,5 @@
+import type { HouseholdDetails } from "@moneymap/client/cloud/members";
 import { type ReactNode, useId } from "react";
-import type { HouseholdDetails } from "./householdDetails";
 
 // For each part of the household page.
 export interface CardProps {

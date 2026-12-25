@@ -1,7 +1,7 @@
+import type { Account } from "@moneymap/client/data/model";
+import { centsText, currencySymbol, parseMoney } from "@moneymap/client/lib/money";
 import { useState } from "react";
-import type { Account } from "../data/model";
 import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
-import { centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";

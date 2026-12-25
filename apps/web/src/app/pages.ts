@@ -1,4 +1,4 @@
-import type { Page } from "../data/model";
+import type { Page } from "@moneymap/client/data/model";
 
 const PAGES: Record<string, Page> = {
   "/": "overview",

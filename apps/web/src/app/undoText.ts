@@ -1,5 +1,5 @@
-import type { Left } from "../data/history";
-import { inWords } from "../lib/words";
+import type { Left } from "@moneymap/client/data/history";
+import { inWords } from "@moneymap/client/lib/words";
 
 const NOUNS = {
   cell: ["cell", "cells"],

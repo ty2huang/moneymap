@@ -1,7 +1,8 @@
-import type { CategoryBook } from "../categories/book";
-import { money } from "../lib/money";
-import { Icon, type IconName } from "../ui/Icon";
-import type { TransactionRow } from "./rows";
+import type { CategoryBook } from "@moneymap/client/categories/book";
+import { money } from "@moneymap/client/lib/money";
+import type { IconName } from "@moneymap/client/look/icons";
+import type { TransactionRow } from "@moneymap/client/transactions/rows";
+import { Icon } from "../ui/Icon";
 
 // The id of a built-in category.
 export const REFUNDS = "income.refunds";

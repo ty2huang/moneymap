@@ -1,8 +1,9 @@
-import { Code } from "@connectrpc/connect";
+import { type Client, Code } from "@connectrpc/connect";
+import type { AccessTokenService } from "@moneymap/contract/cloud";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { KEY_LENGTH } from "../channel/channel";
 import { type Access, AccessRefused, type GetAccess } from "../data/client";
-import { accessTokens, codeOf } from "./api";
+import { codeOf } from "./calls";
 
 // Tokens last 10 minutes.
 export const RENEW_EVERY_MS = 8 * 60_000;
@@ -10,25 +11,37 @@ const OFTEN_MS = 5000;
 const SELDOM_MS = 64_000;
 const LOOK_OFTEN_FOR_MS = 5 * 60_000;
 
-const storageKey = (householdId: string) => `moneymap.server.${householdId}`;
+// This device remembers each household's server, and asks before it connects to another one. Otherwise whoever can change
+// what the cloud says could send people to a server of their own.
+export interface KnownServers {
+  get: (householdId: string) => string | null;
+  set: (householdId: string, server: string) => void;
+}
 
-// This browser remembers each household's server, and asks before it connects to another one. Otherwise whoever can
-// change what the cloud says could send people to a server of their own.
-export const trustServer = (householdId: string, serverKey: Uint8Array) =>
-  localStorage.setItem(storageKey(householdId), bytesToHex(serverKey));
+interface Options {
+  householdId: string;
+  accessTokens: Client<typeof AccessTokenService>;
+  servers: KnownServers;
+}
 
 export class HouseholdAccess {
-  readonly #householdId: string;
+  readonly #options: Options;
   #last: { access: Access & { serverKey: Uint8Array }; at: number } | undefined;
   #lookingSince = 0;
 
-  constructor(householdId: string) {
-    this.#householdId = householdId;
+  constructor(options: Options) {
+    this.#options = options;
   }
 
   // What the cloud last said the household's server is.
   get serverKey(): Uint8Array | undefined {
     return this.#last?.access.serverKey;
+  }
+
+  // For after the person has checked that it's the right one.
+  trust(serverKey: Uint8Array) {
+    const { householdId, servers } = this.#options;
+    servers.set(householdId, bytesToHex(serverKey));
   }
 
   get: GetAccess = async ({ isRefused }) => {
@@ -48,9 +61,10 @@ export class HouseholdAccess {
   };
 
   async #ask() {
+    const { householdId, accessTokens } = this.#options;
     try {
       const { url, accessToken, channelKey } = await accessTokens.createAccessToken({
-        householdId: this.#householdId,
+        householdId,
       });
       return { url, token: accessToken, serverKey: channelKey };
     } catch (error) {
@@ -63,8 +77,9 @@ export class HouseholdAccess {
 
   #checkServer(serverKey: Uint8Array) {
     if (serverKey.length !== KEY_LENGTH) throw new AccessRefused("server-too-old");
-    const known = localStorage.getItem(storageKey(this.#householdId));
-    if (!known) trustServer(this.#householdId, serverKey);
+    const { householdId, servers } = this.#options;
+    const known = servers.get(householdId);
+    if (!known) this.trust(serverKey);
     else if (known !== bytesToHex(serverKey)) throw new AccessRefused("server-changed");
   }
 }

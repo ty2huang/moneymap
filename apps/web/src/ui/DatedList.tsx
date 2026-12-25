@@ -1,4 +1,4 @@
-import { fmtDate } from "../lib/dates";
+import { fmtDate } from "@moneymap/client/lib/dates";
 import { Icon } from "./Icon";
 
 export interface DatedItem {

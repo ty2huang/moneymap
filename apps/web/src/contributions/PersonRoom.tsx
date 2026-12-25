@@ -1,10 +1,10 @@
+import type { Plan } from "@moneymap/client/data/model";
+import { cad, PLANS } from "@moneymap/client/data/plans";
+import type { Room, RoomFlow } from "@moneymap/client/data/reports";
+import { dateParts, fmtDate, todayISO } from "@moneymap/client/lib/dates";
 import type { ReactNode } from "react";
 import { Avatar } from "../app/Avatar";
 import { useHousehold, useHouseholdState } from "../app/household";
-import type { Plan } from "../data/model";
-import { cad, PLANS } from "../data/plans";
-import type { Room, RoomFlow } from "../data/reports";
-import { dateParts, fmtDate, todayISO } from "../lib/dates";
 import { Icon } from "../ui/Icon";
 import { Tipped } from "../ui/Tip";
 

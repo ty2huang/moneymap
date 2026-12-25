@@ -1,12 +1,13 @@
+import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
+import type { Role } from "@moneymap/client/data/model";
 import { useState } from "react";
 import { Avatar } from "../app/Avatar";
 import { ROLES } from "../app/Shell";
-import type { Role } from "../data/model";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { households } from "./api";
 import { Card, type CardProps } from "./Card";
-import { ownersIn, ROLE_MESSAGES, roleOf, useHouseholdChange } from "./householdDetails";
+import { ownersIn, useHouseholdChange } from "./householdDetails";
 import { aRole, RoleSelect, RolesHelp } from "./RoleSelect";
 
 interface Person {

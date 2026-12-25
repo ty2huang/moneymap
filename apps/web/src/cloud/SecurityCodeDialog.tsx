@@ -1,4 +1,4 @@
-import { securityCode } from "../channel/securityCode";
+import { securityCode } from "@moneymap/client/channel/securityCode";
 import { Dialog } from "../ui/Dialog";
 
 interface Props {

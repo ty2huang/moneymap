@@ -1,4 +1,4 @@
-import { monthYearText } from "../sheet/months";
+import { monthYearText } from "../lib/months";
 
 // In a sentence. `from` is a household's start date, such as "2025", "2025-06" or "last-12".
 export function startText(from: string | null): string {

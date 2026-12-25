@@ -1,7 +1,7 @@
+import type { HouseholdClient } from "@moneymap/client/data/client";
+import type { Member } from "@moneymap/client/data/model";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
-import type { HouseholdClient } from "../data/client";
-import type { Member } from "../data/model";
 import { fetchPeople, localToken, rememberedPersonId, rememberPerson } from "../data/people";
 import { Toasts, toast } from "../ui/toast";
 import { Avatar } from "./Avatar";

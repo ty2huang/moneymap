@@ -1,9 +1,9 @@
+import { groupBy } from "@moneymap/client/lib/groupBy";
+import { colorOf } from "@moneymap/client/look/people";
 import { defaultRangeExtractor, useVirtualizer } from "@tanstack/react-virtual";
 import { type CSSProperties, Fragment, memo, type ReactNode, useState } from "react";
 import { useStore } from "zustand";
-import { colorOf } from "../app/Avatar";
 import { firstName, type Other, peopleIn, useOthers } from "../app/useOthers";
-import { groupBy } from "../lib/groupBy";
 import { Icon } from "../ui/Icon";
 import { Tip } from "../ui/Tip";
 import { CellEditor } from "./CellEditor";

@@ -1,6 +1,6 @@
 import type { CategoryBook } from "../categories/book";
 import type { Category, Flow } from "../data/model";
-import { same } from "../sheet/cells";
+import { same } from "../lib/words";
 
 interface Has {
   type: Flow;

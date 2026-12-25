@@ -1,8 +1,8 @@
+import { makeBook } from "@moneymap/client/categories/book";
+import type { Category } from "@moneymap/client/data/model";
+import type { ReportCell, ReportMode, Totals } from "@moneymap/client/data/reports";
+import { compactMoney } from "@moneymap/client/lib/money";
 import { describe, expect, it } from "vitest";
-import { makeBook } from "../categories/book";
-import type { Category } from "../data/model";
-import type { ReportCell, ReportMode, Totals } from "../data/reports";
-import { compactMoney } from "../lib/money";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Point, pointsIn, stepsBetween } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";

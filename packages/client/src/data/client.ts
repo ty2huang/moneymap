@@ -121,7 +121,18 @@ interface Asked {
   reject: (error: Error) => void;
 }
 
+// What the app is running on.
+export interface Device {
+  isInFront: () => boolean;
+  // Phones cut off apps that are in the back, so this disconnects before that and connects again in the front.
+  sleepsInBack?: boolean;
+  // Has to call wake when the app comes to the front or goes to the back, and when the network is back, until the
+  // function it returns is called.
+  watch: (app: { wake: () => void; hasUnsaved: () => boolean }) => () => void;
+}
+
 interface Options {
+  device: Device;
   // Called for each connection, and each time the token needs renewing. isRefused means that the server refused the last
   // one, so it has to be a new one.
   getAccess: GetAccess;
@@ -160,13 +171,15 @@ export class HouseholdClient {
 
   // For caching answers: reportsVersion starts over with each client.
   readonly id = uuidv7();
-  readonly presence = new Whereabouts();
+  readonly presence: Whereabouts;
   readonly #options: Options;
   #connection: Connection | null = null;
   #stopped = true;
   // The latest attempt to connect. The results of earlier ones are ignored.
   #connecting: symbol | undefined;
   #attempt = 0;
+  #wasInBack = false;
+  #isAsleep = false;
   #isTokenNew = false;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
@@ -175,6 +188,7 @@ export class HouseholdClient {
   #renewing: ReturnType<typeof setInterval> | undefined;
   #renewals = new Set<number>();
   #leavePage: (() => void) | undefined;
+  #leaveDevice: (() => void) | undefined;
   #timeouts = new Map<number, ReturnType<typeof setTimeout>>();
 
   // The server's records up to #seq, without this app's unsaved edits.
@@ -194,6 +208,7 @@ export class HouseholdClient {
 
   constructor(options: Options) {
     this.#options = options;
+    this.presence = new Whereabouts(options.device.isInFront);
   }
 
   // Which home server this is connected to, or was last. Renewing the token can name another one before then. Null in
@@ -205,9 +220,10 @@ export class HouseholdClient {
   start() {
     if (!this.#stopped) return;
     this.#stopped = false;
-    window.addEventListener("online", this.#wake);
-    document.addEventListener("visibilitychange", this.#wake);
-    window.addEventListener("beforeunload", this.#warnIfUnsaved);
+    this.#leaveDevice = this.#options.device.watch({
+      wake: this.#wake,
+      hasUnsaved: () => this.#store.getState().unsaved > 0,
+    });
     this.#leavePage = this.#options.page?.subscribe(this.#followPage);
     this.#followPage();
     this.#beginOutage();
@@ -216,10 +232,9 @@ export class HouseholdClient {
 
   stop() {
     this.#stopped = true;
+    this.#isAsleep = false;
     this.#connecting = undefined;
-    window.removeEventListener("online", this.#wake);
-    document.removeEventListener("visibilitychange", this.#wake);
-    window.removeEventListener("beforeunload", this.#warnIfUnsaved);
+    this.#leaveDevice?.();
     this.#leavePage?.();
     this.#endOutage();
     clearTimeout(this.#retry);
@@ -239,6 +254,7 @@ export class HouseholdClient {
     if (this.#stopped || this.#connection) return;
     clearTimeout(this.#retry);
     this.#attempt = 0;
+    this.#isAsleep = false;
     this.#store.setState({ status: "connecting", refusal: null });
     this.#beginOutage();
     void this.#connect();
@@ -258,18 +274,38 @@ export class HouseholdClient {
     this.#store.setState({ outage: "none" });
   }
 
-  #warnIfUnsaved = (e: BeforeUnloadEvent) => {
-    if (this.#store.getState().unsaved) e.preventDefault();
-  };
-
   #followPage = () => this.presence.goTo(this.#options.page?.read() ?? null);
 
   #wake = () => {
     this.presence.update();
-    if (document.visibilityState === "hidden") return;
+    const { isInFront, sleepsInBack } = this.#options.device;
+    if (!isInFront()) {
+      this.#wasInBack = true;
+      this.#sleepIfDone();
+      return;
+    }
+    if (sleepsInBack && this.#wasInBack) {
+      // The phone may have cut it off without saying so.
+      this.#drop();
+      this.#endOutage();
+    }
+    this.#wasInBack = false;
     if (!this.#connection) this.retry();
     else if (this.#store.getState().status === "live" && !this.#loading) this.#load();
   };
+
+  // Unsaved edits keep it connected in the back, for as long as the phone allows.
+  #sleepIfDone() {
+    const { isInFront, sleepsInBack } = this.#options.device;
+    if (!sleepsInBack || isInFront() || this.#pending.length || this.#isAsleep) return;
+    if (this.#store.getState().status === "refused") return;
+    this.#isAsleep = true;
+    this.#connecting = undefined;
+    clearTimeout(this.#retry);
+    this.#endOutage();
+    this.#drop();
+    this.#store.setState({ status: "connecting" });
+  }
 
   async #connect({ isRefused } = { isRefused: false }) {
     const attempt = Symbol();
@@ -658,6 +694,7 @@ export class HouseholdClient {
       this.#pending.push(pending);
       this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
       if (this.#store.getState().status === "live") this.#send(pending);
+      else if (this.#isAsleep) this.retry();
     });
   }
 
@@ -701,6 +738,7 @@ export class HouseholdClient {
     this.#pending = this.#pending.filter((p) => p !== pending);
     this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
     pending.resolve(pending.answer);
+    this.#sleepIfDone();
   }
 
   #remember(step: Step, origin: Origin) {

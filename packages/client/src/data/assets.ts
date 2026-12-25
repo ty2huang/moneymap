@@ -1,5 +1,5 @@
 import { uuidv7 } from "../lib/uuid";
-import type { IconName } from "../ui/Icon";
+import type { IconName } from "../look/icons";
 import type { Asset, AssetType, AssetValue, Edit, Records, ValuationMethod } from "./model";
 
 export const ASSET_TYPES: Record<AssetType, { label: string; icon: IconName }> = {

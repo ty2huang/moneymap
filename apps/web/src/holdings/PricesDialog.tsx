@@ -1,10 +1,10 @@
+import type { Edit } from "@moneymap/client/data/model";
+import { priceEdit, pricesOf, type Share, shareKey } from "@moneymap/client/data/prices";
+import { todayISO } from "@moneymap/client/lib/dates";
+import { currencySymbol } from "@moneymap/client/lib/money";
+import { e8Text, parseE8, priceText } from "@moneymap/client/lib/shares";
 import { useState } from "react";
 import { useHousehold } from "../app/household";
-import type { Edit } from "../data/model";
-import { priceEdit, pricesOf, type Share, shareKey } from "../data/prices";
-import { todayISO } from "../lib/dates";
-import { currencySymbol } from "../lib/money";
-import { e8Text, parseE8, priceText } from "../lib/shares";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 

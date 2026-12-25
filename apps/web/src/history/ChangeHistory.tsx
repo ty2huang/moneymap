@@ -1,9 +1,9 @@
+import { makeBook } from "@moneymap/client/categories/book";
+import { fetchRecordHistory } from "@moneymap/client/data/reports";
+import { ago, fmtMoment } from "@moneymap/client/lib/dates";
 import { Avatar } from "../app/Avatar";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { useAnswer } from "../app/useReport";
-import { makeBook } from "../categories/book";
-import { fetchRecordHistory } from "../data/reports";
-import { ago, fmtMoment } from "../lib/dates";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { eventsOf, type HistoryEvent, type Line } from "./events";

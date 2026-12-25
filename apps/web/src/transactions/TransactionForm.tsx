@@ -1,16 +1,17 @@
+import { listedCategories, listedSubs } from "@moneymap/client/categories/book";
+import type { Flow } from "@moneymap/client/data/model";
+import { centsText, currencySymbol, parseMoney } from "@moneymap/client/lib/money";
+import { setType } from "@moneymap/client/transactions/categories";
+import { payeesOf, TYPES, usualCategory } from "@moneymap/client/transactions/payees";
+import type { TransactionPatch, TransactionRow } from "@moneymap/client/transactions/rows";
 import { useId, useState } from "react";
-import { listedCategories, listedSubs } from "../categories/book";
-import type { Flow } from "../data/model";
 import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
-import { centsText, currencySymbol, parseMoney } from "../lib/money";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { setType } from "./categories";
-import { payeesOf, type SheetContext, TYPES, usualCategory } from "./columns";
-import type { TransactionPatch, TransactionRow } from "./rows";
+import type { SheetContext } from "./columns";
 
 interface Props {
   row: TransactionRow;

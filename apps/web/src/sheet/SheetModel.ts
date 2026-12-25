@@ -1,7 +1,8 @@
+import type { RecordSpot } from "@moneymap/client/data/presence";
+import { startMonths } from "@moneymap/client/lib/months";
+import { whileUsed } from "@moneymap/client/lib/whileUsed";
 import { flushSync } from "react-dom";
 import { createStore } from "zustand/vanilla";
-import type { RecordSpot } from "../data/presence";
-import { whileUsed } from "../lib/whileUsed";
 import { PHONE } from "../ui/media";
 import { toast } from "../ui/toast";
 import { type Arrangement, arrange, comparerOf } from "./arrange";
@@ -9,7 +10,6 @@ import { blankRow } from "./blankRow";
 import type { Draft } from "./draft";
 import { filtersIn, matchesFilter } from "./filters";
 import { deletedText } from "./messages";
-import { startMonths } from "./months";
 import { followRows, nothing, type Selected } from "./selection";
 import type {
   Change,

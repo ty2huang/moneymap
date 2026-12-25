@@ -1,10 +1,11 @@
 import { Code } from "@connectrpc/connect";
+import { codeOf } from "@moneymap/client/cloud/calls";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
-import { codeOf, households } from "./api";
+import { households } from "./api";
 import { householdKey } from "./householdDetails";
 import { PairingFields, usePairing } from "./pairing";
 

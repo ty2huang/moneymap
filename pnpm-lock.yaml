@@ -41,6 +41,9 @@ importers:
       postgres:
         specifier: ^3.4.0
         version: 3.4.11
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
     devDependencies:
       '@cloudflare/vite-plugin':
         specifier: ^2.2.0
@@ -93,6 +96,9 @@ importers:
       '@connectrpc/connect-web':
         specifier: ^2.4.2
         version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
+      '@moneymap/client':
+        specifier: workspace:*
+        version: link:../../../packages/client
       '@moneymap/contract':
         specifier: workspace:*
         version: link:../../../packages/contract
@@ -157,18 +163,12 @@ importers:
       '@connectrpc/connect-web':
         specifier: ^2.4.2
         version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
+      '@moneymap/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@moneymap/contract':
         specifier: workspace:*
         version: link:../../packages/contract
-      '@noble/ciphers':
-        specifier: ^2.5.0
-        version: 2.5.0
-      '@noble/curves':
-        specifier: ^2.5.1
-        version: 2.5.1
-      '@noble/hashes':
-        specifier: ^2.5.1
-        version: 2.5.1
       '@tanstack/react-query':
         specifier: ^5.108.9
         version: 5.108.9(@types/react@19.3.4)(react@19.3.1)
@@ -242,6 +242,37 @@ importers:
       typescript:
         specifier: ^7.1.2
         version: 7.1.2
+
+  packages/client:
+    dependencies:
+      '@bufbuild/protobuf':
+        specifier: ^2.17.0
+        version: 2.17.0
+      '@connectrpc/connect':
+        specifier: ^2.4.2
+        version: 2.4.2(@bufbuild/protobuf@2.17.0)
+      '@moneymap/contract':
+        specifier: workspace:*
+        version: link:../contract
+      '@noble/ciphers':
+        specifier: ^2.5.0
+        version: 2.5.0
+      '@noble/curves':
+        specifier: ^2.5.1
+        version: 2.5.1
+      '@noble/hashes':
+        specifier: ^2.5.1
+        version: 2.5.1
+      zustand:
+        specifier: ^5.1.0
+        version: 5.1.0(@types/react@19.3.4)(react@19.3.1)(use-sync-external-store@1.7.0(react@19.3.1))
+    devDependencies:
+      typescript:
+        specifier: ^7.1.2
+        version: 7.1.2
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.8)(jsdom@31.3.0(@noble/hashes@2.5.1))(vite@8.4.5(@types/node@22.20.8)(esbuild@0.28.2)(tsx@4.23.16))
 
   packages/contract:
     dependencies:

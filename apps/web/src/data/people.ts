@@ -1,4 +1,4 @@
-import type { Member } from "./model";
+import type { Member } from "@moneymap/client/data/model";
 
 const KEY = "moneymap.person";
 

@@ -1,6 +1,6 @@
+import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
 import { type SubmitEvent, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
-import { inviteCodeIn } from "./invite";
 
 type OnInvite = (code: string) => void;
 

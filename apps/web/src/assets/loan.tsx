@@ -1,7 +1,7 @@
+import { groupOf } from "@moneymap/client/data/accounts";
+import type { Asset } from "@moneymap/client/data/model";
 import { useState } from "react";
 import { useHouseholdState } from "../app/household";
-import { groupOf } from "../data/accounts";
-import type { Asset } from "../data/model";
 import { AccountOptions } from "../ui/AccountOptions";
 import { type ControlProps, Dialog, Field } from "../ui/Dialog";
 

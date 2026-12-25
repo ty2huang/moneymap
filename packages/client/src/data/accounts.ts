@@ -1,5 +1,5 @@
-import type { IconName } from "../ui/Icon";
-import type { Account, AccountType } from "./model";
+import type { IconName } from "../look/icons";
+import type { Account, AccountType, Records } from "./model";
 
 export type AccountGroup = "cash" | "investment" | "credit" | "loan";
 
@@ -28,3 +28,6 @@ export const ACCOUNT_TYPES: Record<AccountType, { label: string; group: AccountG
 
 export const groupOf = ({ type }: Pick<Account, "type">) => ACCOUNT_TYPES[type].group;
 export const isOwed = (group: AccountGroup) => group === "credit" || group === "loan";
+
+export const sortedAccounts = (account: Records["account"]): Account[] =>
+  [...account.values()].sort((a, b) => a.name.localeCompare(b.name));

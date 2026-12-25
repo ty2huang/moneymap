@@ -1,6 +1,6 @@
-import { groupOf } from "../data/accounts";
-import type { Account, Records, Transfer } from "../data/model";
-import type { Currency } from "../lib/money";
+import { groupOf } from "@moneymap/client/data/accounts";
+import type { Account, Records, Transfer } from "@moneymap/client/data/model";
+import type { Currency } from "@moneymap/client/lib/money";
 
 export interface TransferRow extends Transfer {
   isNew?: boolean;

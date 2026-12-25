@@ -1,8 +1,8 @@
-import type { Holding } from "../data/reports";
+import type { Holding } from "@moneymap/client/data/reports";
+import { daysSince } from "@moneymap/client/lib/dates";
+import { groupBy } from "@moneymap/client/lib/groupBy";
+import type { Currency } from "@moneymap/client/lib/money";
 import { stockKey } from "../investments/rows";
-import { daysSince } from "../lib/dates";
-import { groupBy } from "../lib/groupBy";
-import type { Currency } from "../lib/money";
 
 export interface Position extends Holding {
   currency: Currency;

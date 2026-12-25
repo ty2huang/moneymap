@@ -1,4 +1,4 @@
-import { inWords } from "../lib/words";
+import { inWords } from "@moneymap/client/lib/words";
 import { WithTip } from "../ui/Tip";
 import { Avatar } from "./Avatar";
 import { firstName, peopleIn, useOthers } from "./useOthers";

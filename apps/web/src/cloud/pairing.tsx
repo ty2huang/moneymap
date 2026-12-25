@@ -1,8 +1,9 @@
 import { Code } from "@connectrpc/connect";
+import { codeOf } from "@moneymap/client/cloud/calls";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { Field } from "../ui/Dialog";
-import { codeOf, households, MAX_NAME } from "./api";
+import { households, MAX_NAME } from "./api";
 import { SERVER } from "./serverInstall";
 
 const CODE_LENGTH = 6;

@@ -1,5 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
+import { hasNewer, isServerOnline, needsUpdate } from "@moneymap/client/cloud/serverStates";
 import { type HomeServer, MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { useState } from "react";
 import { OnlineState } from "../backups/OnlineState";
@@ -10,7 +11,6 @@ import type { CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
 import { MoveDialog } from "./MoveDialog";
 import { RenameDialog } from "./RenameDialog";
-import { hasNewer, isServerOnline, needsUpdate } from "./serverStates";
 import { useServerUpdate } from "./useServerUpdate";
 
 export function HomeComputer({ householdId, details, isOwner }: CardProps) {

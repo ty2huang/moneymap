@@ -1,11 +1,11 @@
 import { create } from "@bufbuild/protobuf";
+import type { HouseholdClient } from "@moneymap/client/data/client";
+import { type Edit, noRecords, type Records, type Trade } from "@moneymap/client/data/model";
+import { account, byId } from "@moneymap/client/data/testRecords";
+import { E8 } from "@moneymap/client/lib/shares";
 import * as pb from "@moneymap/contract/home";
 import { expect, test } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { HouseholdClient } from "../data/client";
-import { type Edit, noRecords, type Records, type Trade } from "../data/model";
-import { account, byId } from "../data/testRecords";
-import { E8 } from "../lib/shares";
 import { blockText, pastedBlock, readBlock } from "../sheet/blocks";
 import { reportFilters, tradeColumns } from "./columns";
 import { cashChange, makeRowBuilder, readStock, type TradePatch, unclearSymbols } from "./rows";

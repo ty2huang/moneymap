@@ -1,27 +1,8 @@
+import type { Plan } from "@moneymap/client/data/edits";
+import type { SheetName } from "@moneymap/client/data/history";
+import type { Edit, Kind, Records } from "@moneymap/client/data/model";
 import { type Household, saveEdits, startFor, takeStep } from "../app/household";
-import type { SheetName } from "../data/history";
-import type { Account, Edit, Kind, Patch, Records, RecordTypes } from "../data/model";
 import type { Change, Edited, SheetData, SheetRow, SheetSource } from "./types";
-
-export type Plan = { edit: Edit | null; id: string } | { error: string };
-
-export function planOf<K extends Kind>(
-  kind: K,
-  isNew: boolean,
-  before: RecordTypes[K],
-  next: RecordTypes[K],
-): Plan {
-  const { id } = next;
-  if (isNew) return { id, edit: { op: "create", kind, id, record: next } as Edit };
-  const fields = Object.keys(next) as (keyof RecordTypes[K])[];
-  const changed = fields.filter((field) => next[field] !== before[field]);
-  if (!changed.length) return { id, edit: null };
-  const patch = Object.fromEntries(changed.map((field) => [field, next[field]])) as Patch<K>;
-  return { id, edit: { op: "update", kind, id, patch } as Edit };
-}
-
-export const sortedAccounts = (account: Records["account"]): Account[] =>
-  [...account.values()].sort((a, b) => a.name.localeCompare(b.name));
 
 export function sheetSettings({ householdSettings }: Records, sheet: SheetName) {
   const own = householdSettings.values().next().value;

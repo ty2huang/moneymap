@@ -1,14 +1,19 @@
+import {
+  type AccountFields,
+  type AccountProblems,
+  fieldsOf,
+  readAccount,
+} from "@moneymap/client/accounts/accountFields";
+import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
+import type { Account, AccountType } from "@moneymap/client/data/model";
+import { todayISO } from "@moneymap/client/lib/dates";
+import type { Currency } from "@moneymap/client/lib/money";
+import { currencySymbol } from "@moneymap/client/lib/money";
 import { useId, useState } from "react";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
-import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
-import type { Account, AccountType } from "../data/model";
-import { todayISO } from "../lib/dates";
-import type { Currency } from "../lib/money";
-import { currencySymbol } from "../lib/money";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
-import { type AccountFields, type AccountProblems, fieldsOf, readAccount } from "./accountFields";
 
 const INSTITUTIONS = [
   "American Express",

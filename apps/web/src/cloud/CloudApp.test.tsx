@@ -1,18 +1,21 @@
+import { securityCode } from "@moneymap/client/channel/securityCode";
+import { HouseholdAccess } from "@moneymap/client/cloud/access";
+import { fetchMe } from "@moneymap/client/cloud/calls";
+import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
+import { HouseholdClient } from "@moneymap/client/data/client";
 import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
+import { browser } from "../app/browser";
 import { HouseholdContext } from "../app/household";
-import { securityCode } from "../channel/securityCode";
-import { HouseholdClient } from "../data/client";
 import { Toasts } from "../ui/toast";
-import { HouseholdAccess } from "./access";
-import { fetchMe } from "./api";
+import { accessTokens, users } from "./api";
 import { CloudApp } from "./CloudApp";
 import { CreateHousehold, CreateHouseholdDialog } from "./CreateHousehold";
 import { HouseholdPage } from "./HouseholdPage";
-import { inviteCodeIn } from "./invite";
+import { knownServers } from "./knownServers";
 import { OutsideActions } from "./OutsideActions";
 import { RequestDialog } from "./RequestDialog";
 import { refusal, renderWithQueries, stubCloud } from "./testCloud";
@@ -111,7 +114,7 @@ test.each([
     const me = client.getQueryData<GetMeResponse>(["me"]);
     expect(me?.households.map((household) => household.id)).toContain(id);
   });
-  client.setQueryData(["me"], await fetchMe(new AbortController().signal));
+  client.setQueryData(["me"], await fetchMe(users, new AbortController().signal));
   render(
     <QueryClientProvider client={client}>
       <WithMe>
@@ -143,13 +146,16 @@ test("says when no computer shows the code", async () => {
   expect(screen.queryByLabelText("Computer name")).toBeNull();
 });
 
+const accessToHousehold = () =>
+  new HouseholdAccess({ householdId: "h_1", accessTokens, servers: knownServers });
+
 test("access is asked for again when it’s old, or to look for an offline home server", async () => {
   vi.useFakeTimers();
   let url = "";
   // The cloud doesn't know the key of a server from before encryption, until that's updated.
   let key: { channelKey?: string } = {};
   const fetch = stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url, ...key }) });
-  const { get: getAccess } = new HouseholdAccess("h_1");
+  const { get: getAccess } = accessToHousehold();
   const retryFor = async (ms: number) => {
     const before = fetch.mock.calls.length;
     for (let waited = 0; waited < ms; waited += 1000) {
@@ -196,18 +202,18 @@ test("asks to sign in again if the session ends while the app opens", async () =
 
 test("someone who lost access or was signed out isn’t kept waiting", async () => {
   stubCloud({ CreateAccessToken: () => refusal(404, "not_found") });
-  await expect(new HouseholdAccess("h_1").get({ isRefused: false })).rejects.toMatchObject({
+  await expect(accessToHousehold().get({ isRefused: false })).rejects.toMatchObject({
     refusal: "no-access",
   });
   stubCloud({ CreateAccessToken: signedOut });
-  await expect(new HouseholdAccess("h_1").get({ isRefused: false })).rejects.toMatchObject({
+  await expect(accessToHousehold().get({ isRefused: false })).rejects.toMatchObject({
     refusal: "signed-out",
   });
 });
 
 test("never connects to a server that can’t encrypt", async () => {
   stubCloud({ CreateAccessToken: () => ({ accessToken: "token", url: "wss://home.example/ws" }) });
-  const { get } = new HouseholdAccess("h_1");
+  const { get } = accessToHousehold();
   await expect(get({ isRefused: false })).rejects.toMatchObject({ refusal: "server-too-old" });
 });
 
@@ -525,7 +531,11 @@ test("says that another owner started a move, and what to do with an old new com
       return refusal(501, "unimplemented");
     },
   });
-  const client = new HouseholdClient({ getAccess: () => new Promise(() => {}), appVersion: "" });
+  const client = new HouseholdClient({
+    device: browser,
+    getAccess: () => new Promise(() => {}),
+    appVersion: "",
+  });
   const me = { userId: "u_1", name: user.name, role: "owner", hasLeft: false } as const;
   renderApp(
     <HouseholdContext value={{ client, me, people: [me] }}>
@@ -559,7 +569,11 @@ test("shows the main currency of the records, not the cloud’s", async () => {
   const { unmount } = renderApp(page);
   expect(await screen.findByText("1 member")).toBeDefined();
   unmount();
-  const client = new HouseholdClient({ getAccess: () => new Promise(() => {}), appVersion: "" });
+  const client = new HouseholdClient({
+    device: browser,
+    getAccess: () => new Promise(() => {}),
+    appVersion: "",
+  });
   const { records } = client.store.getState();
   const settings = {
     id: "s_1",
@@ -582,7 +596,11 @@ test("asks before closing a household with changes that aren’t saved", async (
       members: [{ user, role: "ROLE_OWNER" }],
     }),
   });
-  const client = new HouseholdClient({ getAccess: () => new Promise(() => {}), appVersion: "" });
+  const client = new HouseholdClient({
+    device: browser,
+    getAccess: () => new Promise(() => {}),
+    appVersion: "",
+  });
   client.store.setState({ unsaved: 2 });
   const me = { userId: "u_1", name: user.name, role: "owner", hasLeft: false } as const;
   const onManage = vi.fn();

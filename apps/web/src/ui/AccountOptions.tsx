@@ -1,5 +1,5 @@
-import { ACCOUNT_GROUPS, groupOf } from "../data/accounts";
-import type { Account } from "../data/model";
+import { ACCOUNT_GROUPS, groupOf } from "@moneymap/client/data/accounts";
+import type { Account } from "@moneymap/client/data/model";
 
 interface Props {
   accounts: readonly Account[];
