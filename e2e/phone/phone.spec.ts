@@ -1,6 +1,12 @@
 import { mkdir } from "node:fs/promises";
 import { expect } from "@playwright/test";
-import { addAccount, addTransaction, createHousehold, openPage } from "../pages.ts";
+import {
+  addAccount,
+  addTransaction,
+  createHousehold,
+  openPage,
+  openTransactionsOnPhone,
+} from "../pages.ts";
 import { signIn, test } from "../stack.ts";
 import { ORIGIN } from "../start.ts";
 import { phoneFor, play } from "./phones.ts";
@@ -37,7 +43,7 @@ test("a phone signs in and shares the household's records", async ({
   // The phone closed the app before the server got it, and the app sent it once it was open again.
   await expect(computer.getByText("Bus fare")).toBeVisible({ timeout: 60_000 });
 
-  await addTransaction(computer, "45.67", "Maple Grocer");
+  await addTransaction(await openTransactionsOnPhone(context), "45.67", "Maple Grocer");
   await play("look", folder);
   await openPage(computer, "Accounts");
   // The phone deleted the coffee.

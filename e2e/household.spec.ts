@@ -1,8 +1,12 @@
 import { expect } from "@playwright/test";
-import { addAccount, addTransaction, createHousehold, openPage } from "./pages.ts";
+import {
+  addAccount,
+  addTransaction,
+  createHousehold,
+  openPage,
+  openTransactionsOnPhone,
+} from "./pages.ts";
 import { signIn, test } from "./stack.ts";
-
-const PHONE = { width: 390, height: 844 };
 
 test("a household pairs its home server and keeps its records there", async ({
   context,
@@ -15,9 +19,7 @@ test("a household pairs its home server and keeps its records there", async ({
   await addAccount(computer);
   await openPage(computer, "Transactions");
 
-  const phone = await context.newPage();
-  await phone.setViewportSize(PHONE);
-  await phone.goto("/transactions");
+  const phone = await openTransactionsOnPhone(context);
   await addTransaction(phone, "45.67", "Maple Grocer");
 
   await expect(computer.getByText("Maple Grocer")).toBeVisible();

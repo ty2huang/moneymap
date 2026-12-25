@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { type BrowserContext, expect, type Page } from "@playwright/test";
 import type { Stack } from "./start.ts";
 
 // What more than one test does in the web app.
@@ -26,6 +26,15 @@ export async function addAccount(page: Page) {
   await expect(account).toBeHidden();
 }
 
+/** The web app the size of a phone. */
+export async function openTransactionsOnPhone(context: BrowserContext) {
+  const page = await context.newPage();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/transactions");
+  return page;
+}
+
+/** Only works on a phone's page: on a computer, transactions are typed into the sheet. */
 export async function addTransaction(page: Page, amount: string, payee: string) {
   await page.getByRole("button", { name: "Add transaction" }).click();
   const transaction = page.getByRole("dialog");
