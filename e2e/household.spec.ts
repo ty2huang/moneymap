@@ -55,4 +55,25 @@ test("a household pairs its home server and keeps its records there", async ({
 
   await openPage(computer, "Income & expenses");
   await expect(computer.getByRole("row", { name: "Expenses $46" })).toBeVisible();
+
+  await openPage(computer, "Household");
+  await expect(computer.getByText("Last backup")).toBeVisible();
+  const backUp = computer.getByRole("button", { name: "Back up now" });
+  // Servers up to 0.3.0 can't do this from the web app. They may be tested here too, but not by default.
+  if (process.env.MONEYMAP_SERVER && !(await backUp.isVisible())) return;
+  await backUp.click();
+  const backedUp = computer.getByRole("dialog", { name: "Backup successful" });
+  await backedUp.getByRole("button", { name: "OK" }).click();
+
+  await phone.getByRole("button", { name: "Add transaction" }).click();
+  await transaction.getByLabel("Amount").fill("12.34");
+  await transaction.getByLabel("Paid to / from").fill("Added by mistake");
+  await transaction.getByRole("button", { name: "Add transaction" }).click();
+  await expect(phone.getByText("Added by mistake")).toBeVisible();
+
+  await computer.getByRole("button", { name: "Restore a backup" }).click();
+  await computer.getByRole("button", { name: "Replace and restore" }).click();
+  await expect(computer.getByRole("dialog", { name: "Backup restored" })).toBeVisible();
+  await expect(phone.getByText("Added by mistake")).toBeHidden();
+  await expect(phone.getByText("Maple Grocer")).toBeVisible();
 });

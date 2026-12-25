@@ -33,13 +33,24 @@ func TestLinksToASyncedFolder(t *testing.T) {
 
 func TestAPipeDoesntStopAMove(t *testing.T) {
 	f := setUp(t)
-	if err := unix.Mkfifo(filepath.Join(f.standardFolder(), fileName(household.ID, f.clock)), 0o600); err != nil {
+	if err := unix.Mkfifo(filepath.Join(f.standardFolder(), fileName(household.ID, f.clock, "")), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	folder := t.TempDir()
 	if leftIn := f.setFolder(folder); leftIn != f.standardFolder() || f.countIn(folder) != 0 {
 		t.Errorf("some left in %q", leftIn)
 	}
+}
+
+func TestAPipeDoesntHoldUpARestore(t *testing.T) {
+	f := setUp(t)
+	name := fileName(household.ID, f.clock, "")
+	if err := unix.Mkfifo(filepath.Join(f.standardFolder(), name), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.run()
+	f.start(name)
+	wantProblem(t, f.result(), Damaged)
 }
 
 func TestAnOldFolderThatCantBeChanged(t *testing.T) {

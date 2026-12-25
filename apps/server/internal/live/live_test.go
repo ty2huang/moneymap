@@ -558,6 +558,54 @@ func TestOwnersSetTheBackupSchedule(t *testing.T) {
 	}
 }
 
+func TestOnlyOwnersCanBackUpAndRestore(t *testing.T) {
+	url := startServer(t)
+	task := uuid.NewString()
+	requests := []*homev1.ClientMessage{
+		{Message: &homev1.ClientMessage_ListBackups{ListBackups: &homev1.ListBackupsRequest{}}},
+		{Message: &homev1.ClientMessage_StartBackup{StartBackup: &homev1.StartBackupRequest{TaskId: task}}},
+		{Message: &homev1.ClientMessage_StartRestore{StartRestore: &homev1.StartRestoreRequest{TaskId: task, BackupId: "one"}}},
+	}
+	status := &homev1.ClientMessage{Message: &homev1.ClientMessage_GetServerStatus{}}
+	for _, name := range []string{"sam", "dev"} {
+		a := connect(t, url)
+		a.hello("local:" + name)
+		for _, request := range requests {
+			a.send(request)
+			if answer := a.next(); answer.GetError().GetCode() != homev1.Error_CODE_NOT_ALLOWED {
+				t.Errorf("%s got %v for %v", name, answer, request)
+			}
+		}
+	}
+
+	jordan, dev := connect(t, url), connect(t, url)
+	jordan.hello("local:jordan")
+	dev.hello("local:dev")
+	want := func(request *homev1.ClientMessage, code homev1.Error_Code) {
+		t.Helper()
+		jordan.send(request)
+		if answer := jordan.next(); answer.GetError().GetCode() != code {
+			t.Errorf("the owner got %v for %v", answer, request)
+		}
+	}
+	want(requests[0], homev1.Error_CODE_UNSPECIFIED)
+	want(&homev1.ClientMessage{Message: &homev1.ClientMessage_StartBackup{StartBackup: &homev1.StartBackupRequest{TaskId: "1"}}},
+		homev1.Error_CODE_INVALID)
+	want(&homev1.ClientMessage{Message: &homev1.ClientMessage_StartRestore{StartRestore: &homev1.StartRestoreRequest{TaskId: task}}},
+		homev1.Error_CODE_INVALID)
+	want(requests[1], homev1.Error_CODE_UNSPECIFIED)
+	want(&homev1.ClientMessage{Message: &homev1.ClientMessage_StartBackup{StartBackup: &homev1.StartBackupRequest{TaskId: uuid.NewString()}}},
+		homev1.Error_CODE_BUSY)
+	jordan.send(status)
+	if got := jordan.next().GetServerStatus(); !got.GetCanManageBackups() || got.GetBackupTask().GetId() != task {
+		t.Errorf("the owner got %v", got)
+	}
+	dev.send(status)
+	if got := dev.next().GetServerStatus(); got.GetCanManageBackups() || got.GetBackupTask() != nil {
+		t.Errorf("a viewer got %v", got)
+	}
+}
+
 // changedSignIn stops allowing everyone after a number of checks.
 type changedSignIn struct {
 	LocalSignIn

@@ -63,7 +63,7 @@ func TestNoNewBackupWhenNothingChanged(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.wantNew(true, "after an older one replaced the last one")
-	newer := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute)))
+	newer := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute), ""))
 	if err := os.WriteFile(newer, data, 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestTheNewBackupStaysAmongOnesFromTheSameTime(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
 	for range 3 * keep {
-		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock))
+		name := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock, ""))
 		if err := os.WriteFile(name, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
@@ -185,7 +185,7 @@ func TestANewerBackupThatArrivesMeanwhileStays(t *testing.T) {
 	f.addSample()
 	f.addOldFiles(f.standardFolder(), keep)
 	f.clock = f.clock.Add(time.Hour)
-	arrived := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute)))
+	arrived := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock.Add(time.Minute), ""))
 	asked := 0
 	f.now = func() time.Time {
 		if asked++; asked == 1 {
@@ -350,7 +350,7 @@ func TestBackupsWithoutFractionsInTheirNames(t *testing.T) {
 		t.Errorf("got %v, %v", at, ok)
 	}
 	want = want.Add(1500 * time.Microsecond)
-	if at, ok := madeAt(fileName(household.ID, want), household.ID); !ok || !at.Equal(want) {
+	if at, ok := madeAt(fileName(household.ID, want, ""), household.ID); !ok || !at.Equal(want) {
 		t.Errorf("got %v, %v", at, ok)
 	}
 }

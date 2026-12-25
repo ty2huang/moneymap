@@ -139,7 +139,7 @@ func (f *fixture) edit() {
 func (f *fixture) addOldFiles(folder string, days int) {
 	f.t.Helper()
 	for day := range days {
-		name := filepath.Join(folder, fileName(household.ID, f.clock.AddDate(0, 0, -day)))
+		name := filepath.Join(folder, fileName(household.ID, f.clock.AddDate(0, 0, -day), ""))
 		if err := os.WriteFile(name, nil, 0o600); err != nil {
 			f.t.Fatal(err)
 		}
@@ -491,7 +491,7 @@ func TestAChosenFolderShowsTheBackupsItAlreadyHas(t *testing.T) {
 		f.clock.AddDate(0, 0, -2): data,
 		f.clock.AddDate(1, 0, 0):  data,
 	} {
-		if err := os.WriteFile(filepath.Join(folder, fileName(household.ID, at)), content, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(folder, fileName(household.ID, at, "")), content, 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -663,9 +663,9 @@ func TestOnlyTheHouseholdsOwnOldBackupsAreDeleted(t *testing.T) {
 	f.addSample()
 	folder := f.standardFolder()
 	f.addOldFiles(folder, keep)
-	mine := func(at time.Time) string { return fileName(household.ID, at) }
+	mine := func(at time.Time) string { return fileName(household.ID, at, "") }
 	old := f.clock.AddDate(-5, 0, 0)
-	keep := []string{fileName("another", old), "holiday.jpg", mine(old) + ".txt"}
+	keep := []string{fileName("another", old, ""), "holiday.jpg", mine(old) + ".txt"}
 	gone := []string{mine(old) + partialExtension, mine(old)}
 	for _, name := range append(append([]string{}, keep...), gone...) {
 		if err := os.WriteFile(filepath.Join(folder, name), nil, 0o600); err != nil {

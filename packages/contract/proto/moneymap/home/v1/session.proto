@@ -59,6 +59,9 @@ message ClientMessage {
     GetServerStatusRequest get_server_status = 40;
     SetBackupScheduleRequest set_backup_schedule = 41;
     DownloadDatabaseRequest download_database = 42;
+    ListBackupsRequest list_backups = 43;
+    StartBackupRequest start_backup = 44;
+    StartRestoreRequest start_restore = 45;
   }
 }
 
@@ -88,6 +91,7 @@ message ServerMessage {
 
     ServerStatus server_status = 40;
     DatabaseChunk database_chunk = 42;
+    ListBackupsResponse backups = 43;
   }
 }
 
@@ -261,6 +265,8 @@ message Error {
 
     // Something on the internet that the server needs for this didn't answer.
     CODE_UNAVAILABLE = 50;
+    // A backup or restore that an app started is still running.
+    CODE_BUSY = 51;
 
     // The server had a problem. Nothing was saved.
     CODE_INTERNAL = 99;
@@ -304,6 +310,87 @@ message ServerStatus {
   bool backup_on_same_drive = 6;
   // The latest try failed, such as when a USB drive is unplugged.
   bool backup_failing = 7;
+  // Whether this member can send ListBackups, StartBackup and StartRestore. Only owners can, and older servers don't
+  // know them.
+  bool can_manage_backups = 8;
+  // Owners only. The latest one that an app started. Missing if there was none since the server started.
+  BackupTask backup_task = 9;
+}
+
+// A backup or restore that an app started. It goes on if the app disconnects.
+message BackupTask {
+  // The one that the app gave it.
+  string id = 1;
+  State state = 2;
+  // Only if it failed. Unspecified if a person can't do anything about it.
+  Problem problem = 3;
+  // Only for a backup that's done. No new one was made, because nothing has changed since the last.
+  bool unchanged = 4;
+  // Only for a restore that's done. The backup that has the records that it replaced. Missing if there were none.
+  Backup replaced = 5;
+
+  enum State {
+    STATE_UNSPECIFIED = 0;
+    STATE_RUNNING = 1;
+    STATE_DONE = 2;
+    // Nothing has changed: a restore that fails keeps the records that were there.
+    STATE_FAILED = 3;
+  }
+
+  enum Problem {
+    PROBLEM_UNSPECIFIED = 0;
+    PROBLEM_FOLDER_MISSING = 1;
+    PROBLEM_FOLDER_NOT_ALLOWED = 2;
+    // The folder is there, but not the note that the server left in it, so its drive may not be connected.
+    PROBLEM_FOLDER_UNRECOGNISED = 3;
+    PROBLEM_DISK_FULL = 4;
+    PROBLEM_BACKUP_MISSING = 5;
+    PROBLEM_BACKUP_NOT_ALLOWED = 6;
+    PROBLEM_BACKUP_DAMAGED = 7;
+    // It takes a recovery key that this server never had. That can only be typed in on the home computer.
+    PROBLEM_WRONG_KEY = 8;
+    // The backup is from a newer server.
+    PROBLEM_NEWER_VERSION = 9;
+    // The household is moving to another computer.
+    PROBLEM_MOVING_OUT = 10;
+    // It waited a minute for a backup that was already running.
+    PROBLEM_BUSY = 11;
+    // Nobody has saved any records yet, so there's nothing to back up.
+    PROBLEM_NOTHING_SAVED = 12;
+  }
+}
+
+// Owners only.
+message ListBackupsRequest {}
+
+message ListBackupsResponse {
+  // Newest first.
+  repeated Backup backups = 1;
+  // The backup folder couldn't be opened, or its drive may not be connected, so newer ones may be missing.
+  bool folder_missing = 2;
+}
+
+message Backup {
+  string id = 1;
+  google.protobuf.Timestamp made_at = 2;
+  // It has the records that a restore replaced.
+  bool before_restore = 3;
+}
+
+// Owners only. Answered with ServerStatus as soon as it has started. Ask for ServerStatus again to see how it went.
+// Refused with CODE_BUSY while another one that an app started is running.
+message StartBackupRequest {
+  // UUID made by the app. Sending the same one again doesn't start another.
+  string task_id = 1;
+}
+
+// Like StartBackup. The server first backs up the records as they are now. Then it disconnects every app, and they load
+// the restored records once they connect again.
+message StartRestoreRequest {
+  // UUID made by the app. Sending the same one again doesn't start another.
+  string task_id = 1;
+  // Backup.id
+  string backup_id = 2;
 }
 
 // In the household's time zone.

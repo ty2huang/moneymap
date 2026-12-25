@@ -109,7 +109,9 @@ The server backs up every night at 3 AM in the household's time zone, unless som
 
 The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else.
 
-Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any, and replaces them. The apps then load the restored ones. A backup from another household or a newer version is refused.
+Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any that the newest one there doesn't have, and replaces them. The apps then load the restored ones. A backup from another household or a newer version is refused. The backup of the replaced records has `before-restore` in its name, and restoring it undoes the restore.
+
+Owners can also back up and restore from the web app, over the same encrypted connection as everything else. There they can only choose from the backups that the server finds in its folders, and the recovery key never leaves the computer: a backup made with a key that the server doesn't have can only be restored on the computer itself.
 
 A backup can be opened without MoneyMap too, with [age](https://github.com/FiloSottile/age) and a file that has the recovery key in it:
 

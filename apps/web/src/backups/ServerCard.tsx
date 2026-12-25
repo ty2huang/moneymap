@@ -6,6 +6,7 @@ import { ago, daysSince, todayISO } from "../lib/dates";
 import { Icon } from "../ui/Icon";
 import { Tip } from "../ui/Tip";
 import { toast } from "../ui/toast";
+import { BackupActions } from "./BackupActions";
 import { ScheduleDialog } from "./ScheduleDialog";
 import { useScheduleChange, useServerStatus } from "./serverStatus";
 import { isOverdue, momentText, scheduleText } from "./times";
@@ -109,6 +110,7 @@ function FactsWithBackups({ computer, isOwner, children }: BackupProps) {
           <LastBackup status={status} computer={computer} />
         </Fact>
       </dl>
+      {status.canManageBackups && <BackupActions timeZone={status.timeZone} />}
       <p className="server-note">Times are in the household’s time zone.</p>
     </>
   );

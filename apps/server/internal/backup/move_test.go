@@ -37,7 +37,7 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 	f.edit()
 	f.clock = f.clock.Add(time.Hour)
 	f.backUpAndList()
-	others := []string{"holiday.jpg", fileName("another", f.clock)}
+	others := []string{"holiday.jpg", fileName("another", f.clock, "")}
 	for _, name := range others {
 		if err := os.WriteFile(filepath.Join(standard, name), nil, 0o600); err != nil {
 			t.Fatal(err)
@@ -249,7 +249,7 @@ func TestALinkIsntMoved(t *testing.T) {
 	if err := os.WriteFile(secret, []byte("mine"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	planted := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock))
+	planted := filepath.Join(f.standardFolder(), fileName(household.ID, f.clock, ""))
 	if err := os.Symlink(secret, planted); err != nil {
 		t.Skip("this account can't make links:", err)
 	}

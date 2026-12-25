@@ -51,7 +51,8 @@ type session struct {
 
 	// The search that's still running, if any. Only one runs at a time.
 	stopSearch context.CancelFunc
-	searches   sync.WaitGroup
+	// Answers that would take too long to make the app's other messages wait for them.
+	answers sync.WaitGroup
 }
 
 // outgoing has either data or a page. Pages are encoded only when they're sent, so that a load takes little more memory
@@ -102,7 +103,7 @@ func (s *session) run(ctx context.Context) {
 		s.write(ctx)
 	}()
 	defer func() { stop(); <-written }()
-	defer func() { stop(); s.searches.Wait() }()
+	defer func() { stop(); s.answers.Wait() }()
 
 	s.socket.SetReadLimit(maxMessage)
 	for {
@@ -231,6 +232,18 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 		if err = s.hub.setBackupSchedule(ctx, m, request.SetBackupSchedule.GetSchedule()); err == nil {
 			err = s.sendServerStatus(ctx, m, id)
 		}
+	case *homev1.ClientMessage_ListBackups:
+		err = s.listBackups(ctx, m, id)
+	case *homev1.ClientMessage_StartBackup:
+		if err = s.hub.startTask(m, request.StartBackup.GetTaskId(), ""); err == nil {
+			err = s.sendServerStatus(ctx, m, id)
+		}
+	case *homev1.ClientMessage_StartRestore:
+		if request.StartRestore.GetBackupId() == "" {
+			s.sendError(id, homev1.Error_CODE_INVALID, "backup_id")
+		} else if err = s.hub.startTask(m, request.StartRestore.GetTaskId(), request.StartRestore.GetBackupId()); err == nil {
+			err = s.sendServerStatus(ctx, m, id)
+		}
 	case *homev1.ClientMessage_RenewToken:
 		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
 		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID {
@@ -258,6 +271,10 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 		s.sendError(id, homev1.Error_CODE_INVALID, "commit")
 	case errors.Is(err, backup.ErrBadSchedule):
 		s.sendError(id, homev1.Error_CODE_INVALID, "schedule")
+	case errors.Is(err, errBadTaskID):
+		s.sendError(id, homev1.Error_CODE_INVALID, "task_id")
+	case errors.Is(err, backup.ErrBusy):
+		s.sendError(id, homev1.Error_CODE_BUSY, "")
 	default:
 		slog.Error("answering an app", "error", err)
 		s.sendError(id, homev1.Error_CODE_INTERNAL, "")

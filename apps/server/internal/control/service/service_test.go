@@ -103,7 +103,7 @@ func TestStoppingWaitsForBackups(t *testing.T) {
 		stopped <- struct{}{}
 		return nil
 	})
-	records := slowRecords{asked: make(chan struct{}), goOn: make(chan struct{})}
+	records := slowRecords{asked: make(chan struct{}, 1), goOn: make(chan struct{})}
 	backups.Use(records)
 	done := make(chan struct{})
 	go func() {

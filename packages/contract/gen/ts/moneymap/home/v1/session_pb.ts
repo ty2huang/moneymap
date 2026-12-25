@@ -41,7 +41,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/home/v1/session.proto.
  */
 export const file_moneymap_home_v1_session: GenFile = /*@__PURE__*/
-  fileDesc("Ch5tb25leW1hcC9ob21lL3YxL3Nlc3Npb24ucHJvdG8SEG1vbmV5bWFwLmhvbWUudjEinwgKDUNsaWVudE1lc3NhZ2USEgoKcmVxdWVzdF9pZBgBIAEoDRIoCgVoZWxsbxgKIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuSGVsbG9IABIzCgtyZW5ld190b2tlbhgLIAEoCzIcLm1vbmV5bWFwLmhvbWUudjEuUmVuZXdUb2tlbkgAEi0KBGxvYWQYDCABKAsyHS5tb25leW1hcC5ob21lLnYxLkxvYWRSZXF1ZXN0SAASMQoGY29tbWl0GA0gASgLMh8ubW9uZXltYXAuaG9tZS52MS5Db21taXRSZXF1ZXN0SAASLgoIcHJlc2VuY2UYDiABKAsyGi5tb25leW1hcC5ob21lLnYxLlByZXNlbmNlSAASPAoMZ2V0X2JhbGFuY2VzGBQgASgLMiQubW9uZXltYXAuaG9tZS52MS5HZXRCYWxhbmNlc1JlcXVlc3RIABJJChNnZXRfaW5jb21lX2V4cGVuc2VzGBUgASgLMioubW9uZXltYXAuaG9tZS52MS5HZXRJbmNvbWVFeHBlbnNlc1JlcXVlc3RIABI9Cg1nZXRfbmV0X3dvcnRoGBYgASgLMiQubW9uZXltYXAuaG9tZS52MS5HZXROZXRXb3J0aFJlcXVlc3RIABI8CgxnZXRfaG9sZGluZ3MYFyABKAsyJC5tb25leW1hcC5ob21lLnYxLkdldEhvbGRpbmdzUmVxdWVzdEgAEk0KFWdldF9jb250cmlidXRpb25fcm9vbRgYIAEoCzIsLm1vbmV5bWFwLmhvbWUudjEuR2V0Q29udHJpYnV0aW9uUm9vbVJlcXVlc3RIABI+Cg1saXN0X2FjdGl2aXR5GBkgASgLMiUubW9uZXltYXAuaG9tZS52MS5MaXN0QWN0aXZpdHlSZXF1ZXN0SAASRwoSZ2V0X3JlY29yZF9oaXN0b3J5GBogASgLMikubW9uZXltYXAuaG9tZS52MS5HZXRSZWNvcmRIaXN0b3J5UmVxdWVzdEgAEkYKEXNlYXJjaF9zZWN1cml0aWVzGBsgASgLMikubW9uZXltYXAuaG9tZS52MS5TZWFyY2hTZWN1cml0aWVzUmVxdWVzdEgAEkUKEWdldF9zZXJ2ZXJfc3RhdHVzGCggASgLMigubW9uZXltYXAuaG9tZS52MS5HZXRTZXJ2ZXJTdGF0dXNSZXF1ZXN0SAASSQoTc2V0X2JhY2t1cF9zY2hlZHVsZRgpIAEoCzIqLm1vbmV5bWFwLmhvbWUudjEuU2V0QmFja3VwU2NoZWR1bGVSZXF1ZXN0SAASRgoRZG93bmxvYWRfZGF0YWJhc2UYKiABKAsyKS5tb25leW1hcC5ob21lLnYxLkRvd25sb2FkRGF0YWJhc2VSZXF1ZXN0SABCCQoHbWVzc2FnZSK9CAoNU2VydmVyTWVzc2FnZRISCgpyZXF1ZXN0X2lkGAEgASgNEiwKB3dlbGNvbWUYCiABKAsyGS5tb25leW1hcC5ob21lLnYxLldlbGNvbWVIABIsCgdyZWZ1c2VkGAsgASgLMhkubW9uZXltYXAuaG9tZS52MS5SZWZ1c2VkSAASLwoJbG9hZF9wYWdlGAwgASgLMhoubW9uZXltYXAuaG9tZS52MS5Mb2FkUGFnZUgAEjIKBmNvbW1pdBgNIAEoCzIgLm1vbmV5bWFwLmhvbWUudjEuQ29tbWl0UmVzcG9uc2VIABIxCgpjaGFuZ2Vfc2V0GA4gASgLMhsubW9uZXltYXAuaG9tZS52MS5DaGFuZ2VTZXRIABI0CghwcmVzZW5jZRgPIAEoCzIgLm1vbmV5bWFwLmhvbWUudjEuUHJlc2VuY2VVcGRhdGVIABI7Cg9yZXBvcnRzX2NoYW5nZWQYECABKAsyIC5tb25leW1hcC5ob21lLnYxLlJlcG9ydHNDaGFuZ2VkSAASKAoFZXJyb3IYESABKAsyFy5tb25leW1hcC5ob21lLnYxLkVycm9ySAASOQoIYmFsYW5jZXMYFCABKAsyJS5tb25leW1hcC5ob21lLnYxLkdldEJhbGFuY2VzUmVzcG9uc2VIABJGCg9pbmNvbWVfZXhwZW5zZXMYFSABKAsyKy5tb25leW1hcC5ob21lLnYxLkdldEluY29tZUV4cGVuc2VzUmVzcG9uc2VIABI6CgluZXRfd29ydGgYFiABKAsyJS5tb25leW1hcC5ob21lLnYxLkdldE5ldFdvcnRoUmVzcG9uc2VIABI5Cghob2xkaW5ncxgXIAEoCzIlLm1vbmV5bWFwLmhvbWUudjEuR2V0SG9sZGluZ3NSZXNwb25zZUgAEkoKEWNvbnRyaWJ1dGlvbl9yb29tGBggASgLMi0ubW9uZXltYXAuaG9tZS52MS5HZXRDb250cmlidXRpb25Sb29tUmVzcG9uc2VIABI6CghhY3Rpdml0eRgZIAEoCzImLm1vbmV5bWFwLmhvbWUudjEuTGlzdEFjdGl2aXR5UmVzcG9uc2VIABJECg5yZWNvcmRfaGlzdG9yeRgaIAEoCzIqLm1vbmV5bWFwLmhvbWUudjEuR2V0UmVjb3JkSGlzdG9yeVJlc3BvbnNlSAASQAoKc2VjdXJpdGllcxgbIAEoCzIqLm1vbmV5bWFwLmhvbWUudjEuU2VhcmNoU2VjdXJpdGllc1Jlc3BvbnNlSAASNwoNc2VydmVyX3N0YXR1cxgoIAEoCzIeLm1vbmV5bWFwLmhvbWUudjEuU2VydmVyU3RhdHVzSAASOQoOZGF0YWJhc2VfY2h1bmsYKiABKAsyHy5tb25leW1hcC5ob21lLnYxLkRhdGFiYXNlQ2h1bmtIAEIJCgdtZXNzYWdlIkQKBUhlbGxvEhQKDGFjY2Vzc190b2tlbhgBIAEoCRITCgthcHBfdmVyc2lvbhgCIAEoCRIQCghwcm90b2NvbBgDIAEoDSIiCgpSZW5ld1Rva2VuEhQKDGFjY2Vzc190b2tlbhgBIAEoCSKEAQoHV2VsY29tZRIWCg5zZXJ2ZXJfdmVyc2lvbhgBIAEoCRIQCghwcm90b2NvbBgCIAEoDRIkCgRyb2xlGAMgASgOMhYubW9uZXltYXAuaG9tZS52MS5Sb2xlEg0KBWVwb2NoGAQgASgJEgsKA3NlcRgFIAEoBBINCgV0b2RheRgGIAEoCSLmAQoHUmVmdXNlZBIwCgZyZWFzb24YASABKA4yIC5tb25leW1hcC5ob21lLnYxLlJlZnVzZWQuUmVhc29uEhYKDnNlcnZlcl92ZXJzaW9uGAIgASgJIpABCgZSZWFzb24SFgoSUkVBU09OX1VOU1BFQ0lGSUVEEAASFAoQUkVBU09OX0JBRF9UT0tFThABEhkKFVJFQVNPTl9TRVJWRVJfVE9PX09MRBACEhYKElJFQVNPTl9BUFBfVE9PX09MRBADEhQKEFJFQVNPTl9OT19BQ0NFU1MQBBIPCgtSRUFTT05fQlVTWRAFIi8KC0xvYWRSZXF1ZXN0EhEKCXNpbmNlX3NlcRgBIAEoBBINCgVlcG9jaBgCIAEoCSKYAQoITG9hZFBhZ2USFAoMcmVwbGFjZXNfYWxsGAEgASgIEikKB3JlY29yZHMYAiADKAsyGC5tb25leW1hcC5ob21lLnYxLlJlY29yZBIwCgtjaGFuZ2Vfc2V0cxgDIAMoCzIbLm1vbmV5bWFwLmhvbWUudjEuQ2hhbmdlU2V0EgwKBGRvbmUYBCABKAgSCwoDc2VxGAUgASgEIpsBCglDaGFuZ2VTZXQSCwoDc2VxGAEgASgEEhEKCWNvbW1pdF9pZBgCIAEoCRIPCgd1c2VyX2lkGAMgASgJEiwKCHNhdmVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgdjaGFuZ2VzGAUgAygLMh4ubW9uZXltYXAuaG9tZS52MS5SZWNvcmRDaGFuZ2UiaAoMUmVjb3JkQ2hhbmdlEi4KCW9wZXJhdGlvbhgBIAEoDjIbLm1vbmV5bWFwLmhvbWUudjEuT3BlcmF0aW9uEigKBnJlY29yZBgCIAEoCzIYLm1vbmV5bWFwLmhvbWUudjEuUmVjb3JkImUKDUNvbW1pdFJlcXVlc3QSEQoJY29tbWl0X2lkGAEgASgJEikKB2NoYW5nZXMYAiADKAsyGC5tb25leW1hcC5ob21lLnYxLkNoYW5nZRIWCg5hbGxfb3Jfbm90aGluZxgDIAEoCCK6AQoGQ2hhbmdlEi4KCW9wZXJhdGlvbhgBIAEoDjIbLm1vbmV5bWFwLmhvbWUudjEuT3BlcmF0aW9uEigKBnJlY29yZBgCIAEoCzIYLm1vbmV5bWFwLmhvbWUudjEuUmVjb3JkEioKBmZpZWxkcxgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2sSKgoIZXhwZWN0ZWQYBCABKAsyGC5tb25leW1hcC5ob21lLnYxLlJlY29yZCJyCg5Db21taXRSZXNwb25zZRIvCgdyZXN1bHRzGAEgAygLMh4ubW9uZXltYXAuaG9tZS52MS5DaGFuZ2VSZXN1bHQSLwoKY2hhbmdlX3NldBgCIAEoCzIbLm1vbmV5bWFwLmhvbWUudjEuQ2hhbmdlU2V0IkYKDENoYW5nZVJlc3VsdBINCgVzYXZlZBgBIAEoCBInCgZlcnJvcnMYAiADKAsyFy5tb25leW1hcC5ob21lLnYxLkVycm9yIvAECgVFcnJvchIqCgRjb2RlGAEgASgOMhwubW9uZXltYXAuaG9tZS52MS5FcnJvci5Db2RlEg0KBWZpZWxkGAIgASgJEhgKC2xpbWl0X2NlbnRzGAMgASgDSACIAQESEgoKcmVsYXRlZF9pZBgEIAEoCSLtAwoEQ29kZRIUChBDT0RFX1VOU1BFQ0lGSUVEEAASEAoMQ09ERV9JTlZBTElEEAESEQoNQ09ERV9SRVFVSVJFRBACEhIKDkNPREVfTk9UX0ZPVU5EEAMSFAoQQ09ERV9OT1RfQUxMT1dFRBAEEhcKE0NPREVfRFVQTElDQVRFX05BTUUQBRIWChJDT0RFX0NIQU5HRURfU0lOQ0UQBhISCg5DT0RFX1JFQURfT05MWRAHEhcKE0NPREVfQUNDT1VOVF9BQ1RJVkUQCBIZChVDT0RFX0FDQ09VTlRfRElTQUJMRUQQCRIeChpDT0RFX1JFSU1CVVJTQUJMRV9UT09fSElHSBAUEhcKE0NPREVfQUxSRUFEWV9MSU5LRUQQFRIWChJDT0RFX0xJTktfVE9PX0hJR0gQFhIaChZDT0RFX0NVUlJFTkNZX01JU01BVENIEBcSHQoZQ09ERV9SRUNFSVZFRF9CRUZPUkVfU0VOVBAeEhoKFkNPREVfUkVDRUlWRURfVE9PX0hJR0gQHxIVChFDT0RFX1NBTUVfQUNDT1VOVBAgEh8KG0NPREVfTk9UX0lOVkVTVE1FTlRfQUNDT1VOVBAoEhQKEENPREVfVU5BVkFJTEFCTEUQMhIRCg1DT0RFX0lOVEVSTkFMEGNCDgoMX2xpbWl0X2NlbnRzIlIKCFByZXNlbmNlEiQKBHBhZ2UYASABKA4yFi5tb25leW1hcC5ob21lLnYxLlBhZ2USEQoJcmVjb3JkX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJImMKDlByZXNlbmNlVXBkYXRlEhIKCnNlc3Npb25faWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIsCghwcmVzZW5jZRgDIAEoCzIaLm1vbmV5bWFwLmhvbWUudjEuUHJlc2VuY2UiGAoWR2V0U2VydmVyU3RhdHVzUmVxdWVzdCLuAQoMU2VydmVyU3RhdHVzEg8KB3ZlcnNpb24YASABKAkSEQoJdGltZV96b25lGAIgASgJEjkKD2JhY2t1cF9zY2hlZHVsZRgDIAEoCzIgLm1vbmV5bWFwLmhvbWUudjEuQmFja3VwU2NoZWR1bGUSMgoObGFzdF9iYWNrdXBfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWJhY2t1cF9mb2xkZXIYBSABKAkSHAoUYmFja3VwX29uX3NhbWVfZHJpdmUYBiABKAgSFgoOYmFja3VwX2ZhaWxpbmcYByABKAgiPwoOQmFja3VwU2NoZWR1bGUSDgoGd2Vla2x5GAEgASgIEg8KB3dlZWtkYXkYAiABKA0SDAoEaG91chgDIAEoDSJOChhTZXRCYWNrdXBTY2hlZHVsZVJlcXVlc3QSMgoIc2NoZWR1bGUYASABKAsyIC5tb25leW1hcC5ob21lLnYxLkJhY2t1cFNjaGVkdWxlIjsKF0Rvd25sb2FkRGF0YWJhc2VSZXF1ZXN0Eg0KBXRva2VuGAEgASgJEhEKCXNpZ25hdHVyZRgCIAEoDCI7Cg1EYXRhYmFzZUNodW5rEgwKBGRhdGEYASABKAwSDAoEZG9uZRgCIAEoCBIOCgZzaGEyNTYYAyABKAwqTgoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDwoLUk9MRV9WSUVXRVIQARIPCgtST0xFX0VESVRPUhACEg4KClJPTEVfT1dORVIQAypoCglPcGVyYXRpb24SGQoVT1BFUkFUSU9OX1VOU1BFQ0lGSUVEEAASFAoQT1BFUkFUSU9OX0NSRUFURRABEhQKEE9QRVJBVElPTl9VUERBVEUQAhIUChBPUEVSQVRJT05fREVMRVRFEANCT1pNZ2l0aHViLmNvbS90eTJodWFuZy9tb25leW1hcC9wYWNrYWdlcy9jb250cmFjdC9nZW4vZ28vbW9uZXltYXAvaG9tZS92MTtob21ldjFiBnByb3RvMw", [file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_moneymap_home_v1_records, file_moneymap_home_v1_reports]);
+  fileDesc("Ch5tb25leW1hcC9ob21lL3YxL3Nlc3Npb24ucHJvdG8SEG1vbmV5bWFwLmhvbWUudjEi2wkKDUNsaWVudE1lc3NhZ2USEgoKcmVxdWVzdF9pZBgBIAEoDRIoCgVoZWxsbxgKIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuSGVsbG9IABIzCgtyZW5ld190b2tlbhgLIAEoCzIcLm1vbmV5bWFwLmhvbWUudjEuUmVuZXdUb2tlbkgAEi0KBGxvYWQYDCABKAsyHS5tb25leW1hcC5ob21lLnYxLkxvYWRSZXF1ZXN0SAASMQoGY29tbWl0GA0gASgLMh8ubW9uZXltYXAuaG9tZS52MS5Db21taXRSZXF1ZXN0SAASLgoIcHJlc2VuY2UYDiABKAsyGi5tb25leW1hcC5ob21lLnYxLlByZXNlbmNlSAASPAoMZ2V0X2JhbGFuY2VzGBQgASgLMiQubW9uZXltYXAuaG9tZS52MS5HZXRCYWxhbmNlc1JlcXVlc3RIABJJChNnZXRfaW5jb21lX2V4cGVuc2VzGBUgASgLMioubW9uZXltYXAuaG9tZS52MS5HZXRJbmNvbWVFeHBlbnNlc1JlcXVlc3RIABI9Cg1nZXRfbmV0X3dvcnRoGBYgASgLMiQubW9uZXltYXAuaG9tZS52MS5HZXROZXRXb3J0aFJlcXVlc3RIABI8CgxnZXRfaG9sZGluZ3MYFyABKAsyJC5tb25leW1hcC5ob21lLnYxLkdldEhvbGRpbmdzUmVxdWVzdEgAEk0KFWdldF9jb250cmlidXRpb25fcm9vbRgYIAEoCzIsLm1vbmV5bWFwLmhvbWUudjEuR2V0Q29udHJpYnV0aW9uUm9vbVJlcXVlc3RIABI+Cg1saXN0X2FjdGl2aXR5GBkgASgLMiUubW9uZXltYXAuaG9tZS52MS5MaXN0QWN0aXZpdHlSZXF1ZXN0SAASRwoSZ2V0X3JlY29yZF9oaXN0b3J5GBogASgLMikubW9uZXltYXAuaG9tZS52MS5HZXRSZWNvcmRIaXN0b3J5UmVxdWVzdEgAEkYKEXNlYXJjaF9zZWN1cml0aWVzGBsgASgLMikubW9uZXltYXAuaG9tZS52MS5TZWFyY2hTZWN1cml0aWVzUmVxdWVzdEgAEkUKEWdldF9zZXJ2ZXJfc3RhdHVzGCggASgLMigubW9uZXltYXAuaG9tZS52MS5HZXRTZXJ2ZXJTdGF0dXNSZXF1ZXN0SAASSQoTc2V0X2JhY2t1cF9zY2hlZHVsZRgpIAEoCzIqLm1vbmV5bWFwLmhvbWUudjEuU2V0QmFja3VwU2NoZWR1bGVSZXF1ZXN0SAASRgoRZG93bmxvYWRfZGF0YWJhc2UYKiABKAsyKS5tb25leW1hcC5ob21lLnYxLkRvd25sb2FkRGF0YWJhc2VSZXF1ZXN0SAASPAoMbGlzdF9iYWNrdXBzGCsgASgLMiQubW9uZXltYXAuaG9tZS52MS5MaXN0QmFja3Vwc1JlcXVlc3RIABI8CgxzdGFydF9iYWNrdXAYLCABKAsyJC5tb25leW1hcC5ob21lLnYxLlN0YXJ0QmFja3VwUmVxdWVzdEgAEj4KDXN0YXJ0X3Jlc3RvcmUYLSABKAsyJS5tb25leW1hcC5ob21lLnYxLlN0YXJ0UmVzdG9yZVJlcXVlc3RIAEIJCgdtZXNzYWdlIvcICg1TZXJ2ZXJNZXNzYWdlEhIKCnJlcXVlc3RfaWQYASABKA0SLAoHd2VsY29tZRgKIAEoCzIZLm1vbmV5bWFwLmhvbWUudjEuV2VsY29tZUgAEiwKB3JlZnVzZWQYCyABKAsyGS5tb25leW1hcC5ob21lLnYxLlJlZnVzZWRIABIvCglsb2FkX3BhZ2UYDCABKAsyGi5tb25leW1hcC5ob21lLnYxLkxvYWRQYWdlSAASMgoGY29tbWl0GA0gASgLMiAubW9uZXltYXAuaG9tZS52MS5Db21taXRSZXNwb25zZUgAEjEKCmNoYW5nZV9zZXQYDiABKAsyGy5tb25leW1hcC5ob21lLnYxLkNoYW5nZVNldEgAEjQKCHByZXNlbmNlGA8gASgLMiAubW9uZXltYXAuaG9tZS52MS5QcmVzZW5jZVVwZGF0ZUgAEjsKD3JlcG9ydHNfY2hhbmdlZBgQIAEoCzIgLm1vbmV5bWFwLmhvbWUudjEuUmVwb3J0c0NoYW5nZWRIABIoCgVlcnJvchgRIAEoCzIXLm1vbmV5bWFwLmhvbWUudjEuRXJyb3JIABI5CghiYWxhbmNlcxgUIAEoCzIlLm1vbmV5bWFwLmhvbWUudjEuR2V0QmFsYW5jZXNSZXNwb25zZUgAEkYKD2luY29tZV9leHBlbnNlcxgVIAEoCzIrLm1vbmV5bWFwLmhvbWUudjEuR2V0SW5jb21lRXhwZW5zZXNSZXNwb25zZUgAEjoKCW5ldF93b3J0aBgWIAEoCzIlLm1vbmV5bWFwLmhvbWUudjEuR2V0TmV0V29ydGhSZXNwb25zZUgAEjkKCGhvbGRpbmdzGBcgASgLMiUubW9uZXltYXAuaG9tZS52MS5HZXRIb2xkaW5nc1Jlc3BvbnNlSAASSgoRY29udHJpYnV0aW9uX3Jvb20YGCABKAsyLS5tb25leW1hcC5ob21lLnYxLkdldENvbnRyaWJ1dGlvblJvb21SZXNwb25zZUgAEjoKCGFjdGl2aXR5GBkgASgLMiYubW9uZXltYXAuaG9tZS52MS5MaXN0QWN0aXZpdHlSZXNwb25zZUgAEkQKDnJlY29yZF9oaXN0b3J5GBogASgLMioubW9uZXltYXAuaG9tZS52MS5HZXRSZWNvcmRIaXN0b3J5UmVzcG9uc2VIABJACgpzZWN1cml0aWVzGBsgASgLMioubW9uZXltYXAuaG9tZS52MS5TZWFyY2hTZWN1cml0aWVzUmVzcG9uc2VIABI3Cg1zZXJ2ZXJfc3RhdHVzGCggASgLMh4ubW9uZXltYXAuaG9tZS52MS5TZXJ2ZXJTdGF0dXNIABI5Cg5kYXRhYmFzZV9jaHVuaxgqIAEoCzIfLm1vbmV5bWFwLmhvbWUudjEuRGF0YWJhc2VDaHVua0gAEjgKB2JhY2t1cHMYKyABKAsyJS5tb25leW1hcC5ob21lLnYxLkxpc3RCYWNrdXBzUmVzcG9uc2VIAEIJCgdtZXNzYWdlIkQKBUhlbGxvEhQKDGFjY2Vzc190b2tlbhgBIAEoCRITCgthcHBfdmVyc2lvbhgCIAEoCRIQCghwcm90b2NvbBgDIAEoDSIiCgpSZW5ld1Rva2VuEhQKDGFjY2Vzc190b2tlbhgBIAEoCSKEAQoHV2VsY29tZRIWCg5zZXJ2ZXJfdmVyc2lvbhgBIAEoCRIQCghwcm90b2NvbBgCIAEoDRIkCgRyb2xlGAMgASgOMhYubW9uZXltYXAuaG9tZS52MS5Sb2xlEg0KBWVwb2NoGAQgASgJEgsKA3NlcRgFIAEoBBINCgV0b2RheRgGIAEoCSLmAQoHUmVmdXNlZBIwCgZyZWFzb24YASABKA4yIC5tb25leW1hcC5ob21lLnYxLlJlZnVzZWQuUmVhc29uEhYKDnNlcnZlcl92ZXJzaW9uGAIgASgJIpABCgZSZWFzb24SFgoSUkVBU09OX1VOU1BFQ0lGSUVEEAASFAoQUkVBU09OX0JBRF9UT0tFThABEhkKFVJFQVNPTl9TRVJWRVJfVE9PX09MRBACEhYKElJFQVNPTl9BUFBfVE9PX09MRBADEhQKEFJFQVNPTl9OT19BQ0NFU1MQBBIPCgtSRUFTT05fQlVTWRAFIi8KC0xvYWRSZXF1ZXN0EhEKCXNpbmNlX3NlcRgBIAEoBBINCgVlcG9jaBgCIAEoCSKYAQoITG9hZFBhZ2USFAoMcmVwbGFjZXNfYWxsGAEgASgIEikKB3JlY29yZHMYAiADKAsyGC5tb25leW1hcC5ob21lLnYxLlJlY29yZBIwCgtjaGFuZ2Vfc2V0cxgDIAMoCzIbLm1vbmV5bWFwLmhvbWUudjEuQ2hhbmdlU2V0EgwKBGRvbmUYBCABKAgSCwoDc2VxGAUgASgEIpsBCglDaGFuZ2VTZXQSCwoDc2VxGAEgASgEEhEKCWNvbW1pdF9pZBgCIAEoCRIPCgd1c2VyX2lkGAMgASgJEiwKCHNhdmVkX2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIvCgdjaGFuZ2VzGAUgAygLMh4ubW9uZXltYXAuaG9tZS52MS5SZWNvcmRDaGFuZ2UiaAoMUmVjb3JkQ2hhbmdlEi4KCW9wZXJhdGlvbhgBIAEoDjIbLm1vbmV5bWFwLmhvbWUudjEuT3BlcmF0aW9uEigKBnJlY29yZBgCIAEoCzIYLm1vbmV5bWFwLmhvbWUudjEuUmVjb3JkImUKDUNvbW1pdFJlcXVlc3QSEQoJY29tbWl0X2lkGAEgASgJEikKB2NoYW5nZXMYAiADKAsyGC5tb25leW1hcC5ob21lLnYxLkNoYW5nZRIWCg5hbGxfb3Jfbm90aGluZxgDIAEoCCK6AQoGQ2hhbmdlEi4KCW9wZXJhdGlvbhgBIAEoDjIbLm1vbmV5bWFwLmhvbWUudjEuT3BlcmF0aW9uEigKBnJlY29yZBgCIAEoCzIYLm1vbmV5bWFwLmhvbWUudjEuUmVjb3JkEioKBmZpZWxkcxgDIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5GaWVsZE1hc2sSKgoIZXhwZWN0ZWQYBCABKAsyGC5tb25leW1hcC5ob21lLnYxLlJlY29yZCJyCg5Db21taXRSZXNwb25zZRIvCgdyZXN1bHRzGAEgAygLMh4ubW9uZXltYXAuaG9tZS52MS5DaGFuZ2VSZXN1bHQSLwoKY2hhbmdlX3NldBgCIAEoCzIbLm1vbmV5bWFwLmhvbWUudjEuQ2hhbmdlU2V0IkYKDENoYW5nZVJlc3VsdBINCgVzYXZlZBgBIAEoCBInCgZlcnJvcnMYAiADKAsyFy5tb25leW1hcC5ob21lLnYxLkVycm9yIv8ECgVFcnJvchIqCgRjb2RlGAEgASgOMhwubW9uZXltYXAuaG9tZS52MS5FcnJvci5Db2RlEg0KBWZpZWxkGAIgASgJEhgKC2xpbWl0X2NlbnRzGAMgASgDSACIAQESEgoKcmVsYXRlZF9pZBgEIAEoCSL8AwoEQ29kZRIUChBDT0RFX1VOU1BFQ0lGSUVEEAASEAoMQ09ERV9JTlZBTElEEAESEQoNQ09ERV9SRVFVSVJFRBACEhIKDkNPREVfTk9UX0ZPVU5EEAMSFAoQQ09ERV9OT1RfQUxMT1dFRBAEEhcKE0NPREVfRFVQTElDQVRFX05BTUUQBRIWChJDT0RFX0NIQU5HRURfU0lOQ0UQBhISCg5DT0RFX1JFQURfT05MWRAHEhcKE0NPREVfQUNDT1VOVF9BQ1RJVkUQCBIZChVDT0RFX0FDQ09VTlRfRElTQUJMRUQQCRIeChpDT0RFX1JFSU1CVVJTQUJMRV9UT09fSElHSBAUEhcKE0NPREVfQUxSRUFEWV9MSU5LRUQQFRIWChJDT0RFX0xJTktfVE9PX0hJR0gQFhIaChZDT0RFX0NVUlJFTkNZX01JU01BVENIEBcSHQoZQ09ERV9SRUNFSVZFRF9CRUZPUkVfU0VOVBAeEhoKFkNPREVfUkVDRUlWRURfVE9PX0hJR0gQHxIVChFDT0RFX1NBTUVfQUNDT1VOVBAgEh8KG0NPREVfTk9UX0lOVkVTVE1FTlRfQUNDT1VOVBAoEhQKEENPREVfVU5BVkFJTEFCTEUQMhINCglDT0RFX0JVU1kQMxIRCg1DT0RFX0lOVEVSTkFMEGNCDgoMX2xpbWl0X2NlbnRzIlIKCFByZXNlbmNlEiQKBHBhZ2UYASABKA4yFi5tb25leW1hcC5ob21lLnYxLlBhZ2USEQoJcmVjb3JkX2lkGAIgASgJEg0KBWZpZWxkGAMgASgJImMKDlByZXNlbmNlVXBkYXRlEhIKCnNlc3Npb25faWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIsCghwcmVzZW5jZRgDIAEoCzIaLm1vbmV5bWFwLmhvbWUudjEuUHJlc2VuY2UiGAoWR2V0U2VydmVyU3RhdHVzUmVxdWVzdCK9AgoMU2VydmVyU3RhdHVzEg8KB3ZlcnNpb24YASABKAkSEQoJdGltZV96b25lGAIgASgJEjkKD2JhY2t1cF9zY2hlZHVsZRgDIAEoCzIgLm1vbmV5bWFwLmhvbWUudjEuQmFja3VwU2NoZWR1bGUSMgoObGFzdF9iYWNrdXBfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhUKDWJhY2t1cF9mb2xkZXIYBSABKAkSHAoUYmFja3VwX29uX3NhbWVfZHJpdmUYBiABKAgSFgoOYmFja3VwX2ZhaWxpbmcYByABKAgSGgoSY2FuX21hbmFnZV9iYWNrdXBzGAggASgIEjEKC2JhY2t1cF90YXNrGAkgASgLMhwubW9uZXltYXAuaG9tZS52MS5CYWNrdXBUYXNrIv4ECgpCYWNrdXBUYXNrEgoKAmlkGAEgASgJEjEKBXN0YXRlGAIgASgOMiIubW9uZXltYXAuaG9tZS52MS5CYWNrdXBUYXNrLlN0YXRlEjUKB3Byb2JsZW0YAyABKA4yJC5tb25leW1hcC5ob21lLnYxLkJhY2t1cFRhc2suUHJvYmxlbRIRCgl1bmNoYW5nZWQYBCABKAgSKgoIcmVwbGFjZWQYBSABKAsyGC5tb25leW1hcC5ob21lLnYxLkJhY2t1cCJTCgVTdGF0ZRIVChFTVEFURV9VTlNQRUNJRklFRBAAEhEKDVNUQVRFX1JVTk5JTkcQARIOCgpTVEFURV9ET05FEAISEAoMU1RBVEVfRkFJTEVEEAMi5QIKB1Byb2JsZW0SFwoTUFJPQkxFTV9VTlNQRUNJRklFRBAAEhoKFlBST0JMRU1fRk9MREVSX01JU1NJTkcQARIeChpQUk9CTEVNX0ZPTERFUl9OT1RfQUxMT1dFRBACEh8KG1BST0JMRU1fRk9MREVSX1VOUkVDT0dOSVNFRBADEhUKEVBST0JMRU1fRElTS19GVUxMEAQSGgoWUFJPQkxFTV9CQUNLVVBfTUlTU0lORxAFEh4KGlBST0JMRU1fQkFDS1VQX05PVF9BTExPV0VEEAYSGgoWUFJPQkxFTV9CQUNLVVBfREFNQUdFRBAHEhUKEVBST0JMRU1fV1JPTkdfS0VZEAgSGQoVUFJPQkxFTV9ORVdFUl9WRVJTSU9OEAkSFgoSUFJPQkxFTV9NT1ZJTkdfT1VUEAoSEAoMUFJPQkxFTV9CVVNZEAsSGQoVUFJPQkxFTV9OT1RISU5HX1NBVkVEEAwiFAoSTGlzdEJhY2t1cHNSZXF1ZXN0IlgKE0xpc3RCYWNrdXBzUmVzcG9uc2USKQoHYmFja3VwcxgBIAMoCzIYLm1vbmV5bWFwLmhvbWUudjEuQmFja3VwEhYKDmZvbGRlcl9taXNzaW5nGAIgASgIIlkKBkJhY2t1cBIKCgJpZBgBIAEoCRIrCgdtYWRlX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIWCg5iZWZvcmVfcmVzdG9yZRgDIAEoCCIlChJTdGFydEJhY2t1cFJlcXVlc3QSDwoHdGFza19pZBgBIAEoCSI5ChNTdGFydFJlc3RvcmVSZXF1ZXN0Eg8KB3Rhc2tfaWQYASABKAkSEQoJYmFja3VwX2lkGAIgASgJIj8KDkJhY2t1cFNjaGVkdWxlEg4KBndlZWtseRgBIAEoCBIPCgd3ZWVrZGF5GAIgASgNEgwKBGhvdXIYAyABKA0iTgoYU2V0QmFja3VwU2NoZWR1bGVSZXF1ZXN0EjIKCHNjaGVkdWxlGAEgASgLMiAubW9uZXltYXAuaG9tZS52MS5CYWNrdXBTY2hlZHVsZSI7ChdEb3dubG9hZERhdGFiYXNlUmVxdWVzdBINCgV0b2tlbhgBIAEoCRIRCglzaWduYXR1cmUYAiABKAwiOwoNRGF0YWJhc2VDaHVuaxIMCgRkYXRhGAEgASgMEgwKBGRvbmUYAiABKAgSDgoGc2hhMjU2GAMgASgMKk4KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg8KC1JPTEVfVklFV0VSEAESDwoLUk9MRV9FRElUT1IQAhIOCgpST0xFX09XTkVSEAMqaAoJT3BlcmF0aW9uEhkKFU9QRVJBVElPTl9VTlNQRUNJRklFRBAAEhQKEE9QRVJBVElPTl9DUkVBVEUQARIUChBPUEVSQVRJT05fVVBEQVRFEAISFAoQT1BFUkFUSU9OX0RFTEVURRADQk9aTWdpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2hvbWUvdjE7aG9tZXYxYgZwcm90bzM", [file_google_protobuf_field_mask, file_google_protobuf_timestamp, file_moneymap_home_v1_records, file_moneymap_home_v1_reports]);
 
 /**
  * @generated from message moneymap.home.v1.ClientMessage
@@ -158,6 +158,24 @@ export type ClientMessage = Message<"moneymap.home.v1.ClientMessage"> & {
      */
     value: DownloadDatabaseRequest;
     case: "downloadDatabase";
+  } | {
+    /**
+     * @generated from field: moneymap.home.v1.ListBackupsRequest list_backups = 43;
+     */
+    value: ListBackupsRequest;
+    case: "listBackups";
+  } | {
+    /**
+     * @generated from field: moneymap.home.v1.StartBackupRequest start_backup = 44;
+     */
+    value: StartBackupRequest;
+    case: "startBackup";
+  } | {
+    /**
+     * @generated from field: moneymap.home.v1.StartRestoreRequest start_restore = 45;
+     */
+    value: StartRestoreRequest;
+    case: "startRestore";
   } | { case: undefined; value?: undefined };
 };
 
@@ -292,6 +310,12 @@ export type ServerMessage = Message<"moneymap.home.v1.ServerMessage"> & {
      */
     value: DatabaseChunk;
     case: "databaseChunk";
+  } | {
+    /**
+     * @generated from field: moneymap.home.v1.ListBackupsResponse backups = 43;
+     */
+    value: ListBackupsResponse;
+    case: "backups";
   } | { case: undefined; value?: undefined };
 };
 
@@ -882,6 +906,13 @@ export enum Error_Code {
   UNAVAILABLE = 50,
 
   /**
+   * A backup or restore that an app started is still running.
+   *
+   * @generated from enum value: CODE_BUSY = 51;
+   */
+  BUSY = 51,
+
+  /**
    * The server had a problem. Nothing was saved.
    *
    * @generated from enum value: CODE_INTERNAL = 99;
@@ -1026,6 +1057,21 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
    * @generated from field: bool backup_failing = 7;
    */
   backupFailing: boolean;
+
+  /**
+   * Whether this member can send ListBackups, StartBackup and StartRestore. Only owners can, and older servers don't
+   * know them.
+   *
+   * @generated from field: bool can_manage_backups = 8;
+   */
+  canManageBackups: boolean;
+
+  /**
+   * Owners only. The latest one that an app started. Missing if there was none since the server started.
+   *
+   * @generated from field: moneymap.home.v1.BackupTask backup_task = 9;
+   */
+  backupTask?: BackupTask | undefined;
 };
 
 /**
@@ -1034,6 +1080,295 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
  */
 export const ServerStatusSchema: GenMessage<ServerStatus> = /*@__PURE__*/
   messageDesc(file_moneymap_home_v1_session, 18);
+
+/**
+ * A backup or restore that an app started. It goes on if the app disconnects.
+ *
+ * @generated from message moneymap.home.v1.BackupTask
+ */
+export type BackupTask = Message<"moneymap.home.v1.BackupTask"> & {
+  /**
+   * The one that the app gave it.
+   *
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: moneymap.home.v1.BackupTask.State state = 2;
+   */
+  state: BackupTask_State;
+
+  /**
+   * Only if it failed. Unspecified if a person can't do anything about it.
+   *
+   * @generated from field: moneymap.home.v1.BackupTask.Problem problem = 3;
+   */
+  problem: BackupTask_Problem;
+
+  /**
+   * Only for a backup that's done. No new one was made, because nothing has changed since the last.
+   *
+   * @generated from field: bool unchanged = 4;
+   */
+  unchanged: boolean;
+
+  /**
+   * Only for a restore that's done. The backup that has the records that it replaced. Missing if there were none.
+   *
+   * @generated from field: moneymap.home.v1.Backup replaced = 5;
+   */
+  replaced?: Backup | undefined;
+};
+
+/**
+ * Describes the message moneymap.home.v1.BackupTask.
+ * Use `create(BackupTaskSchema)` to create a new message.
+ */
+export const BackupTaskSchema: GenMessage<BackupTask> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_session, 19);
+
+/**
+ * @generated from enum moneymap.home.v1.BackupTask.State
+ */
+export enum BackupTask_State {
+  /**
+   * @generated from enum value: STATE_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: STATE_RUNNING = 1;
+   */
+  RUNNING = 1,
+
+  /**
+   * @generated from enum value: STATE_DONE = 2;
+   */
+  DONE = 2,
+
+  /**
+   * Nothing has changed: a restore that fails keeps the records that were there.
+   *
+   * @generated from enum value: STATE_FAILED = 3;
+   */
+  FAILED = 3,
+}
+
+/**
+ * Describes the enum moneymap.home.v1.BackupTask.State.
+ */
+export const BackupTask_StateSchema: GenEnum<BackupTask_State> = /*@__PURE__*/
+  enumDesc(file_moneymap_home_v1_session, 19, 0);
+
+/**
+ * @generated from enum moneymap.home.v1.BackupTask.Problem
+ */
+export enum BackupTask_Problem {
+  /**
+   * @generated from enum value: PROBLEM_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: PROBLEM_FOLDER_MISSING = 1;
+   */
+  FOLDER_MISSING = 1,
+
+  /**
+   * @generated from enum value: PROBLEM_FOLDER_NOT_ALLOWED = 2;
+   */
+  FOLDER_NOT_ALLOWED = 2,
+
+  /**
+   * The folder is there, but not the note that the server left in it, so its drive may not be connected.
+   *
+   * @generated from enum value: PROBLEM_FOLDER_UNRECOGNISED = 3;
+   */
+  FOLDER_UNRECOGNISED = 3,
+
+  /**
+   * @generated from enum value: PROBLEM_DISK_FULL = 4;
+   */
+  DISK_FULL = 4,
+
+  /**
+   * @generated from enum value: PROBLEM_BACKUP_MISSING = 5;
+   */
+  BACKUP_MISSING = 5,
+
+  /**
+   * @generated from enum value: PROBLEM_BACKUP_NOT_ALLOWED = 6;
+   */
+  BACKUP_NOT_ALLOWED = 6,
+
+  /**
+   * @generated from enum value: PROBLEM_BACKUP_DAMAGED = 7;
+   */
+  BACKUP_DAMAGED = 7,
+
+  /**
+   * It takes a recovery key that this server never had. That can only be typed in on the home computer.
+   *
+   * @generated from enum value: PROBLEM_WRONG_KEY = 8;
+   */
+  WRONG_KEY = 8,
+
+  /**
+   * The backup is from a newer server.
+   *
+   * @generated from enum value: PROBLEM_NEWER_VERSION = 9;
+   */
+  NEWER_VERSION = 9,
+
+  /**
+   * The household is moving to another computer.
+   *
+   * @generated from enum value: PROBLEM_MOVING_OUT = 10;
+   */
+  MOVING_OUT = 10,
+
+  /**
+   * It waited a minute for a backup that was already running.
+   *
+   * @generated from enum value: PROBLEM_BUSY = 11;
+   */
+  BUSY = 11,
+
+  /**
+   * Nobody has saved any records yet, so there's nothing to back up.
+   *
+   * @generated from enum value: PROBLEM_NOTHING_SAVED = 12;
+   */
+  NOTHING_SAVED = 12,
+}
+
+/**
+ * Describes the enum moneymap.home.v1.BackupTask.Problem.
+ */
+export const BackupTask_ProblemSchema: GenEnum<BackupTask_Problem> = /*@__PURE__*/
+  enumDesc(file_moneymap_home_v1_session, 19, 1);
+
+/**
+ * Owners only.
+ *
+ * @generated from message moneymap.home.v1.ListBackupsRequest
+ */
+export type ListBackupsRequest = Message<"moneymap.home.v1.ListBackupsRequest"> & {
+};
+
+/**
+ * Describes the message moneymap.home.v1.ListBackupsRequest.
+ * Use `create(ListBackupsRequestSchema)` to create a new message.
+ */
+export const ListBackupsRequestSchema: GenMessage<ListBackupsRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_session, 20);
+
+/**
+ * @generated from message moneymap.home.v1.ListBackupsResponse
+ */
+export type ListBackupsResponse = Message<"moneymap.home.v1.ListBackupsResponse"> & {
+  /**
+   * Newest first.
+   *
+   * @generated from field: repeated moneymap.home.v1.Backup backups = 1;
+   */
+  backups: Backup[];
+
+  /**
+   * The backup folder couldn't be opened, or its drive may not be connected, so newer ones may be missing.
+   *
+   * @generated from field: bool folder_missing = 2;
+   */
+  folderMissing: boolean;
+};
+
+/**
+ * Describes the message moneymap.home.v1.ListBackupsResponse.
+ * Use `create(ListBackupsResponseSchema)` to create a new message.
+ */
+export const ListBackupsResponseSchema: GenMessage<ListBackupsResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_session, 21);
+
+/**
+ * @generated from message moneymap.home.v1.Backup
+ */
+export type Backup = Message<"moneymap.home.v1.Backup"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp made_at = 2;
+   */
+  madeAt?: Timestamp | undefined;
+
+  /**
+   * It has the records that a restore replaced.
+   *
+   * @generated from field: bool before_restore = 3;
+   */
+  beforeRestore: boolean;
+};
+
+/**
+ * Describes the message moneymap.home.v1.Backup.
+ * Use `create(BackupSchema)` to create a new message.
+ */
+export const BackupSchema: GenMessage<Backup> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_session, 22);
+
+/**
+ * Owners only. Answered with ServerStatus as soon as it has started. Ask for ServerStatus again to see how it went.
+ * Refused with CODE_BUSY while another one that an app started is running.
+ *
+ * @generated from message moneymap.home.v1.StartBackupRequest
+ */
+export type StartBackupRequest = Message<"moneymap.home.v1.StartBackupRequest"> & {
+  /**
+   * UUID made by the app. Sending the same one again doesn't start another.
+   *
+   * @generated from field: string task_id = 1;
+   */
+  taskId: string;
+};
+
+/**
+ * Describes the message moneymap.home.v1.StartBackupRequest.
+ * Use `create(StartBackupRequestSchema)` to create a new message.
+ */
+export const StartBackupRequestSchema: GenMessage<StartBackupRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_session, 23);
+
+/**
+ * Like StartBackup. The server first backs up the records as they are now. Then it disconnects every app, and they load
+ * the restored records once they connect again.
+ *
+ * @generated from message moneymap.home.v1.StartRestoreRequest
+ */
+export type StartRestoreRequest = Message<"moneymap.home.v1.StartRestoreRequest"> & {
+  /**
+   * UUID made by the app. Sending the same one again doesn't start another.
+   *
+   * @generated from field: string task_id = 1;
+   */
+  taskId: string;
+
+  /**
+   * Backup.id
+   *
+   * @generated from field: string backup_id = 2;
+   */
+  backupId: string;
+};
+
+/**
+ * Describes the message moneymap.home.v1.StartRestoreRequest.
+ * Use `create(StartRestoreRequestSchema)` to create a new message.
+ */
+export const StartRestoreRequestSchema: GenMessage<StartRestoreRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_home_v1_session, 24);
 
 /**
  * In the household's time zone.
@@ -1066,7 +1401,7 @@ export type BackupSchedule = Message<"moneymap.home.v1.BackupSchedule"> & {
  * Use `create(BackupScheduleSchema)` to create a new message.
  */
 export const BackupScheduleSchema: GenMessage<BackupSchedule> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_session, 19);
+  messageDesc(file_moneymap_home_v1_session, 25);
 
 /**
  * Owners only. Answered with ServerStatus.
@@ -1085,7 +1420,7 @@ export type SetBackupScheduleRequest = Message<"moneymap.home.v1.SetBackupSchedu
  * Use `create(SetBackupScheduleRequestSchema)` to create a new message.
  */
 export const SetBackupScheduleRequestSchema: GenMessage<SetBackupScheduleRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_session, 20);
+  messageDesc(file_moneymap_home_v1_session, 26);
 
 /**
  * For the new computer when a household moves. It takes the place of Hello, and is answered with DatabaseChunks. Refused
@@ -1115,7 +1450,7 @@ export type DownloadDatabaseRequest = Message<"moneymap.home.v1.DownloadDatabase
  * Use `create(DownloadDatabaseRequestSchema)` to create a new message.
  */
 export const DownloadDatabaseRequestSchema: GenMessage<DownloadDatabaseRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_session, 21);
+  messageDesc(file_moneymap_home_v1_session, 27);
 
 /**
  * @generated from message moneymap.home.v1.DatabaseChunk
@@ -1144,7 +1479,7 @@ export type DatabaseChunk = Message<"moneymap.home.v1.DatabaseChunk"> & {
  * Use `create(DatabaseChunkSchema)` to create a new message.
  */
 export const DatabaseChunkSchema: GenMessage<DatabaseChunk> = /*@__PURE__*/
-  messageDesc(file_moneymap_home_v1_session, 22);
+  messageDesc(file_moneymap_home_v1_session, 28);
 
 /**
  * @generated from enum moneymap.home.v1.Role

@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"net/http"
 	"os"
 	"sync"
@@ -225,5 +226,9 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 		}
 		return errors.Join(err, h.open(ctx))
 	}
-	return fileswap.Remove(ctx, old)
+	// The next Replace tries again, and the new records are already in use.
+	if err := fileswap.Remove(ctx, old); err != nil {
+		slog.Warn("deleting the replaced records", "error", err)
+	}
+	return nil
 }
