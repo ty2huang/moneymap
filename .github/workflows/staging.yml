@@ -169,3 +169,61 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+
+  app-build:
+    name: Build the staging app for Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment:
+      name: staging
+      deployment: false
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-java@b6effb05e454b25005698d916606bdc6ffcbf961 # v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - id: find
+        run: node apps/cloud/scripts/findAddress.ts staging
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moneymap/mobile build:android
+        env:
+          MONEYMAP_CLOUD: ${{ steps.find.outputs.address }}
+          MONEYMAP_BUILD: ${{ github.run_number }}
+          EXPO_NO_TELEMETRY: 1
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: arm64-v8a
+      - run: mv apps/mobile/android/app/build/outputs/apk/release/app-release.apk MoneyMap-Staging.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: staging-app
+          path: MoneyMap-Staging.apk
+          retention-days: 3
+
+  app-publish:
+    name: Publish the staging app for Android
+    needs: [checks, app-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: staging-app
+      # Phones refuse an older build over a newer one, so once main has moved on this is left to the run for that.
+      - run: |
+          if [[ $(gh api "repos/$GH_REPO/commits/main" --jq .sha) == "$GITHUB_SHA" ]]; then
+            gh release upload staging MoneyMap-Staging.apk --clobber
+          fi
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

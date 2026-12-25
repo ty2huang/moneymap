@@ -1,0 +1,43 @@
+# Signs in and adds a transaction.
+appId: io.github.ty2huang.moneymap.staging
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Continue with Google
+    timeout: 60000
+- takeScreenshot: 1-sign-in
+- tapOn: Continue with Google
+# iPhones ask if the app may use the website.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Continue as Jordan Lee
+    timeout: 60000
+- tapOn: Continue as Jordan Lee
+- extendedWaitUntil:
+    visible: Net worth breakdown
+    timeout: 60000
+- takeScreenshot: 2-overview
+- tapOn:
+    id: Accounts tab
+- assertVisible: Everyday Chequing
+- takeScreenshot: 3-accounts
+- tapOn:
+    id: Transactions tab
+- tapOn: Add transaction
+- tapOn:
+    id: Amount
+- inputText: "5.45"
+- tapOn:
+    id: Paid to / from
+- inputText: Corner Coffee
+- takeScreenshot: 4-add
+- tapOn:
+    id: submit
+- assertVisible: Corner Coffee
+- takeScreenshot: 5-added

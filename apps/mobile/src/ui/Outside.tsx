@@ -1,0 +1,77 @@
+import type { IconName } from "@moneymap/client/look/icons";
+import type { ReactNode } from "react";
+import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Brand } from "./Brand";
+import { Icon } from "./Icon";
+import { Txt } from "./Txt";
+import { card, colors } from "./theme";
+
+interface Props {
+  icon?: IconName;
+  // Something is wrong, or missing.
+  isOff?: boolean;
+  title: string;
+  text?: string;
+  children?: ReactNode;
+  // Under the card.
+  footer?: ReactNode;
+}
+
+// A page for when no household is open.
+export function Outside({ icon, isOff = false, title, text, children, footer }: Props) {
+  const { top, bottom } = useSafeAreaInsets();
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        contentContainerStyle={[
+          styles.content,
+          { paddingTop: top + 24, paddingBottom: bottom + 24 },
+        ]}
+      >
+        <Brand />
+        <View style={[card, styles.card]}>
+          {icon && (
+            <View style={[styles.icon, isOff && styles.iconOff]}>
+              <Icon name={icon} size={24} color={isOff ? colors.text3 : colors.accent} />
+            </View>
+          )}
+          <Txt look="heading" accessibilityRole="header" accessibilityLiveRegion="polite">
+            {title}
+          </Txt>
+          {text && <Txt color={colors.text2}>{text}</Txt>}
+          {children && <View style={styles.children}>{children}</View>}
+        </View>
+        {footer && <View style={styles.footer}>{footer}</View>}
+      </ScrollView>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  screen: { flex: 1, backgroundColor: colors.background },
+  content: {
+    flexGrow: 1,
+    justifyContent: "center",
+    gap: 24,
+    paddingHorizontal: 20,
+    width: "100%",
+    maxWidth: 480,
+    alignSelf: "center",
+  },
+  card: { padding: 22, gap: 8 },
+  icon: {
+    width: 50,
+    height: 50,
+    marginBottom: 6,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 14,
+    borderCurve: "continuous",
+    backgroundColor: colors.accentSoft,
+  },
+  iconOff: { backgroundColor: colors.surface3 },
+  children: { marginTop: 10, gap: 14 },
+  footer: { gap: 10 },
+});

@@ -1,6 +1,7 @@
 import type { DatedPage } from "@moneymap/client/data/model";
+import { startFor } from "@moneymap/client/data/startDate";
 import { type Months, startMonths } from "@moneymap/client/lib/months";
-import { startFor, useSettings } from "../app/household";
+import { useSettings } from "../app/household";
 import { useKeptState } from "../app/useKeptState";
 import type { TimelineProps, TimeUnit } from "../sheet/Timeline";
 

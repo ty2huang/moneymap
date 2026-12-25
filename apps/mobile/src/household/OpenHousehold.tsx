@@ -1,0 +1,243 @@
+import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { Code } from "@connectrpc/connect";
+import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
+import { codeOf, kept, PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import { withPeople } from "@moneymap/client/cloud/members";
+import { isServerOnline } from "@moneymap/client/cloud/serverStates";
+import {
+  AccessRefused,
+  type GetAccess,
+  HouseholdClient,
+  type Refusal,
+} from "@moneymap/client/data/client";
+import type { Member } from "@moneymap/client/data/model";
+import { ago } from "@moneymap/client/lib/dates";
+import type { HomeServer, Household as HouseholdMessage, User } from "@moneymap/contract/cloud";
+import { useQuery } from "@tanstack/react-query";
+import { type ReactNode, useState } from "react";
+import { useStore } from "zustand";
+import { createStore } from "zustand/vanilla";
+import { accessTokens, households } from "../cloud/api";
+import { openHousehold } from "../cloud/chosenHousehold";
+import { Opening } from "../cloud/Gate";
+import { knownServers } from "../cloud/knownServers";
+import { signOutNow } from "../cloud/signOutNow";
+import { APP_VERSION } from "../device/build";
+import { phone } from "../device/phone";
+import { queries } from "../device/queries";
+import { unsavedFile } from "../device/unsaved";
+import { transactionBook } from "../transactions/book";
+import { type View, wholeView } from "../transactions/view";
+import { Button, ButtonRow } from "../ui/Button";
+import { Outside } from "../ui/Outside";
+import { type Household, HouseholdContext, tellRefused } from "./household";
+import { pageOnScreen } from "./page";
+import { SecurityCode } from "./SecurityCode";
+
+interface Props {
+  household: HouseholdMessage;
+  others: readonly HouseholdMessage[];
+  user: User;
+  children: ReactNode;
+}
+
+function useDetails(householdId: string) {
+  return useQuery({
+    queryKey: ["household", householdId],
+    async queryFn({ signal }) {
+      try {
+        return withPeople(await households.getHousehold({ householdId }, { signal }));
+      } catch (error) {
+        // Signed out or removed since the app opened, so it has to look again at who's here.
+        if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) lookAgain();
+        throw error;
+      }
+    },
+    ...kept,
+  });
+}
+
+const lookAgain = () => void queries.invalidateQueries({ queryKey: ["me"] });
+
+function connect(userId: string, householdId: string) {
+  const access = new HouseholdAccess({ householdId, accessTokens, servers: knownServers });
+  const getAccess: GetAccess = async (options) => {
+    try {
+      return await access.get(options);
+    } catch (error) {
+      if (error instanceof AccessRefused && ["no-access", "signed-out"].includes(error.refusal)) {
+        lookAgain();
+      }
+      throw error;
+    }
+  };
+  const client = new HouseholdClient({
+    device: phone,
+    getAccess,
+    renewEveryMs: RENEW_EVERY_MS,
+    appVersion: APP_VERSION,
+    page: pageOnScreen,
+    unsaved: { ...unsavedFile(userId, householdId), onRefused: tellRefused },
+  });
+  return { access, client };
+}
+
+// Give it a key that changes with the household, because it keeps the first one's connection.
+export function OpenHousehold({ household, others, user, children }: Props) {
+  const { id, name } = household;
+  const [{ access, client }] = useState(() => connect(user.id, id));
+  const [book] = useState(() => transactionBook(user.id));
+  const [view] = useState(() => createStore<View>(() => wholeView));
+  const { data: details, failureCount } = useDetails(id);
+  const isLoaded = useStore(client.store, (s) => s.loaded);
+  const refusal = useStore(client.store, (s) => s.refusal);
+  const isLate = useStore(client.store, (s) => s.outage === "long");
+  const me = details?.people.find((person) => person.userId === user.id);
+  if (!details || !me) return <Opening isLate={failureCount >= PATIENT_RETRIES} />;
+
+  const footer = <Elsewhere others={others} />;
+  const retry = () => client.retry();
+  const server = details.household?.server;
+  if (refusal === "server-changed" && access.serverKey) {
+    const { serverKey } = access;
+    return (
+      <ServerChanged
+        serverKey={serverKey}
+        onTrust={() => {
+          access.trust(serverKey);
+          retry();
+        }}
+        footer={footer}
+      />
+    );
+  }
+  if (refusal) return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
+  if (!isLoaded) {
+    return (
+      <Finding
+        name={name}
+        server={server}
+        owners={me.role === "owner" ? null : ownersIn(details.people)}
+        isLate={isLate}
+        footer={footer}
+      />
+    );
+  }
+  const opened: Household = {
+    id,
+    name,
+    client,
+    user,
+    me,
+    people: details.people,
+    others,
+    book,
+    view,
+  };
+  return <HouseholdContext value={opened}>{children}</HouseholdContext>;
+}
+
+const ownersIn = (people: readonly Member[]) =>
+  people
+    .filter(({ role, hasLeft }) => role === "owner" && !hasLeft)
+    .map(({ name }) => name)
+    .join(" or ");
+
+// What someone can still do while the household can't be opened.
+const Elsewhere = ({ others }: { others: readonly HouseholdMessage[] }) => (
+  <>
+    {others.map(({ id, name }) => (
+      <ButtonRow key={id}>
+        <Button label={`Open ${name}`} look="secondary" onPress={() => openHousehold(id)} />
+      </ButtonRow>
+    ))}
+    <ButtonRow>
+      <Button label="Sign out" look="ghost" onPress={() => void signOutNow()} />
+    </ButtonRow>
+  </>
+);
+
+interface FindingProps {
+  name: string;
+  server: HomeServer | undefined;
+  // Null for an owner.
+  owners: string | null;
+  isLate: boolean;
+  footer: ReactNode;
+}
+
+function Finding({ name, server, owners, isLate, footer }: FindingProps) {
+  if (!isLate) {
+    return <Outside icon="server" title={`Opening ${name}…`} footer={footer} />;
+  }
+  const computer = server?.label || "its computer";
+  if (server && isServerOnline(server)) {
+    return (
+      <Outside
+        icon="server"
+        isOff
+        title={`Can’t reach ${name}’s server`}
+        text={`${computer} is online, but this phone can’t connect to it. Try another network, or give it a few minutes if it was just turned on.`}
+        footer={footer}
+      />
+    );
+  }
+  const lastSeen =
+    server?.lastSeenAt && `, last heard from ${ago(timestampDate(server.lastSeenAt))}`;
+  const askFor = owners ? `Ask ${owners} to check` : "Check";
+  return (
+    <Outside
+      icon="server"
+      isOff
+      title={`${name}’s server is offline`}
+      text={`Its records are kept on ${computer}${lastSeen ?? ""}. ${askFor} that it’s on and connected to the internet. This page opens as soon as it’s back.`}
+      footer={footer}
+    />
+  );
+}
+
+const REFUSALS: Record<Refusal, [title: string, text: string]> = {
+  "no-access": ["You don’t have access", "Ask an owner of the household to add you."],
+  "bad-token": ["Your home server didn’t recognize you", "Sign out, then sign in again."],
+  "signed-out": ["You’re signed out", "Sign out, then sign in again."],
+  "server-too-old": ["Your home server needs an update", "Update MoneyMap Server, then try again."],
+  "server-changed": ["Your records are on another computer", "Try again to connect to it."],
+  "app-too-old": ["There’s a newer MoneyMap", "Update this app, then try again."],
+};
+
+interface RefusedProps {
+  refusal: Refusal;
+  onRetry: () => void;
+  footer: ReactNode;
+}
+
+function Refused({ refusal, onRetry, footer }: RefusedProps) {
+  const [title, text] = REFUSALS[refusal];
+  return (
+    <Outside icon="server" isOff title={title} text={text} footer={footer}>
+      <ButtonRow>
+        <Button label="Try again" onPress={onRetry} />
+      </ButtonRow>
+    </Outside>
+  );
+}
+
+interface ServerChangedProps {
+  serverKey: Uint8Array;
+  onTrust: () => void;
+  footer: ReactNode;
+}
+
+const ServerChanged = ({ serverKey, onTrust, footer }: ServerChangedProps) => (
+  <Outside
+    icon="shield"
+    title="Your household’s records are on another computer"
+    text="That’s expected if an owner just moved MoneyMap, or installed it again. If you didn’t know about it, ask them before you go on. To be sure, open MoneyMap Server on that computer and find its security code. It should be this one:"
+    footer={footer}
+  >
+    <SecurityCode serverKey={serverKey} />
+    <ButtonRow>
+      <Button label="It’s the right computer" onPress={onTrust} />
+    </ButtonRow>
+  </Outside>
+);

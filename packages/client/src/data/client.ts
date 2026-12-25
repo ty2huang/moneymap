@@ -111,6 +111,18 @@ interface Pending {
   resolve: (outcome: Outcome) => void;
 }
 
+// An edit that the server hasn't answered yet, as plain JSON.
+export type UnsavedCommit = Omit<Pending, "landed" | "answer" | "resolve">;
+
+// Where unsaved edits are kept, so that they're still sent if the app ends before that. The commit ids keep the server from
+// saving one twice.
+export interface UnsavedEdits {
+  read: () => UnsavedCommit[];
+  write: (commits: UnsavedCommit[]) => void;
+  // For those from before the app started, which nothing else waits for.
+  onRefused: (refused: RefusedEdit[]) => void;
+}
+
 interface SaveOptions {
   allOrNothing?: boolean;
   partOf?: string;
@@ -141,6 +153,8 @@ interface Options {
   appVersion: string;
   // The page on screen, to show to other members. Null on one they can't see, such as while signing in.
   page?: { read: () => Page | null; subscribe: (onChange: () => void) => () => void };
+  // Leave this out if the app can warn people before it ends.
+  unsaved?: UnsavedEdits;
   openSocket?: (url: string) => WebSocket;
 }
 
@@ -209,6 +223,15 @@ export class HouseholdClient {
   constructor(options: Options) {
     this.#options = options;
     this.presence = new Whereabouts(options.device.isInFront);
+    const { unsaved } = options;
+    if (!unsaved) return;
+    this.#pending = unsaved.read().map((commit) => ({
+      ...commit,
+      landed: false,
+      answer: null,
+      resolve: ({ refused }) => refused.length && unsaved.onRefused(refused),
+    }));
+    this.#store.setState({ unsaved: this.#pending.length });
   }
 
   // Which home server this is connected to, or was last. Renewing the token can name another one before then. Null in
@@ -691,11 +714,18 @@ export class HouseholdClient {
         answer: null,
         resolve,
       };
-      this.#pending.push(pending);
+      this.#setPending([...this.#pending, pending]);
       this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
       if (this.#store.getState().status === "live") this.#send(pending);
       else if (this.#isAsleep) this.retry();
     });
+  }
+
+  #setPending(pending: Pending[]) {
+    this.#pending = pending;
+    this.#options.unsaved?.write(
+      pending.map(({ landed: _, answer: _a, resolve: _r, ...commit }) => commit),
+    );
   }
 
   #send(pending: Pending) {
@@ -735,7 +765,7 @@ export class HouseholdClient {
 
   #settle(pending: Pending) {
     if (!pending.answer || !pending.landed || !this.#pending.includes(pending)) return;
-    this.#pending = this.#pending.filter((p) => p !== pending);
+    this.#setPending(this.#pending.filter((p) => p !== pending));
     this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
     pending.resolve(pending.answer);
     this.#sleepIfDone();

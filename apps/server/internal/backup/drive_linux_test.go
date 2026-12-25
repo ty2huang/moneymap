@@ -10,13 +10,6 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-func syncFolder(t *testing.T, folder string) {
-	t.Helper()
-	if err := os.Mkdir(filepath.Join(folder, ".dropbox.cache"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-}
-
 func TestLinksToASyncedFolder(t *testing.T) {
 	synced, other := t.TempDir(), t.TempDir()
 	syncFolder(t, synced)

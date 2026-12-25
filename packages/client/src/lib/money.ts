@@ -55,11 +55,16 @@ export const currencySymbol = (currency: Currency) => money(0, currency).replace
 
 export const centsText = (cents: number) => (cents / 100).toFixed(2);
 
+// Phones set to a language such as French only offer a comma for decimals. Commas between thousands have 3 digits after them.
+const withPoint = (text: string) => text.replace(/^([^,.]*),(\d{1,2})(?![\d,.])/, "$1.$2");
+
 // Past this, sums of cents could stop being exact.
 const MOST = 1e13;
 
 export function parseMoney(text: string): { cents: number; signed: boolean } | null {
-  const plain = text.replace(/−/g, "-").replace(/[\s,$]|CA(?=\$)|US(?=\$)/g, "");
+  const plain = withPoint(text)
+    .replace(/−/g, "-")
+    .replace(/[\s,$]|CA(?=\$)|US(?=\$)/g, "");
   const inParens = /^\((.+)\)$/.exec(plain);
   const match = /^([+-]?)(\d+\.?\d*|\.\d+)$/.exec(inParens ? `-${inParens[1]}` : plain);
   if (!match) return null;

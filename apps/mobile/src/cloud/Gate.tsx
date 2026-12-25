@@ -1,0 +1,61 @@
+import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import type { GetMeResponse, User } from "@moneymap/contract/cloud";
+import type { ReactNode } from "react";
+import { useStore } from "zustand";
+import { OpenHousehold } from "../household/OpenHousehold";
+import { Outside } from "../ui/Outside";
+import { chosenHousehold } from "./chosenHousehold";
+import { NoHousehold } from "./NoHousehold";
+import { SignIn } from "./SignIn";
+import { session } from "./session";
+import { useMe } from "./useMe";
+
+// Shows the app's own pages only once a household's records are open.
+export function Gate({ children }: { children: ReactNode }) {
+  const isSignedIn = useStore(session, (s) => s.token !== null);
+  return isSignedIn ? <Person>{children}</Person> : <SignIn />;
+}
+
+function Person({ children }: { children: ReactNode }) {
+  const { data: me, failureCount } = useMe();
+  if (!me?.user) return <Opening isLate={failureCount >= PATIENT_RETRIES} />;
+  return (
+    <InHousehold user={me.user} me={me}>
+      {children}
+    </InHousehold>
+  );
+}
+
+interface InHouseholdProps {
+  user: User;
+  me: GetMeResponse;
+  children: ReactNode;
+}
+
+function InHousehold({ user, me: { households, waitingFor }, children }: InHouseholdProps) {
+  const chosen = useStore(chosenHousehold, (s) => s.id);
+  const household = households.find(({ id }) => id === chosen) ?? households[0];
+  if (!household) return <NoHousehold user={user} waitingFor={waitingFor} />;
+  return (
+    <OpenHousehold
+      key={household.id}
+      household={household}
+      others={households.filter(({ id }) => id !== household.id)}
+      user={user}
+    >
+      {children}
+    </OpenHousehold>
+  );
+}
+
+export const Opening = ({ isLate }: { isLate: boolean }) =>
+  isLate ? (
+    <Outside
+      icon="alert"
+      isOff
+      title="Can’t reach MoneyMap"
+      text="Check your internet connection. This page opens as soon as it’s back."
+    />
+  ) : (
+    <Outside title="Opening MoneyMap…" />
+  );

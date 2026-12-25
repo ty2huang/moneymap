@@ -1,0 +1,122 @@
+name: Phone apps
+
+on:
+  pull_request:
+    paths:
+      - .github/actions/maestro/**
+      - .github/workflows/phone.yml
+      - apps/**
+      - "!apps/*/VERSION"
+      - "!apps/server/desktop/**"
+      - e2e/**
+      - packages/client/**
+      - packages/contract/**
+      - pnpm-lock.yaml
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Where the test's cloud is, see e2e/start.ts.
+  MONEYMAP_CLOUD: http://localhost:5175
+  MAESTRO_VERSION: 2.13.0
+  MAESTRO_CLI_NO_ANALYTICS: 1
+  # In milliseconds. GitHub's computers can take minutes to start it for the first time.
+  MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  android:
+    name: Android app in an emulator
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moneymap/mobile build:android
+        env:
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+      - uses: ./.github/actions/maestro
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - run: pnpm turbo run build --filter=@moneymap/e2e^...
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          # Has Chrome, which people sign in with.
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          script: pnpm e2e:phone --project android
+        env:
+          MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-app
+          path: e2e/test-results/phone
+          retention-days: 7
+
+  iphone:
+    name: iPhone app in a simulator
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moneymap/mobile build:simulator
+      - uses: ./.github/actions/maestro
+      - run: pnpm turbo run build --filter=@moneymap/e2e^...
+      - name: Start a simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
+          xcrun simctl bootstatus "$id" -b
+      - run: pnpm e2e:phone --project ios
+        env:
+          MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/ios/build/Build/Products/Release-iphonesimulator/MoneyMapStaging.app
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-app
+          path: e2e/test-results/phone
+          retention-days: 7

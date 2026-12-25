@@ -1,43 +1,24 @@
-import { expect, type Page } from "@playwright/test";
-import { test } from "./stack.ts";
+import { expect } from "@playwright/test";
+import { addAccount, addTransaction, createHousehold, openPage } from "./pages.ts";
+import { signIn, test } from "./stack.ts";
 
 const PHONE = { width: 390, height: 844 };
-
-async function openPage(page: Page, name: string) {
-  await page.getByRole("navigation").getByRole("link", { name }).click();
-  await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
-}
 
 test("a household pairs its home server and keeps its records there", async ({
   context,
   stack,
 }) => {
-  await stack.signIn(context, "Jordan Lee");
+  await signIn(stack, context, "Jordan Lee");
   const computer = await context.newPage();
-  await computer.goto("/");
-  await computer.getByLabel("Household name").fill("The Lee Household");
-  await computer.getByLabel("Server pairing code").fill(await stack.pairingCode());
-  await expect(computer.getByLabel("Computer name")).not.toBeEmpty();
-  await computer.getByRole("button", { name: "Create household" }).click();
+  await createHousehold(computer, stack);
 
-  await openPage(computer, "Accounts");
-  await computer.getByRole("button", { name: "Add your first account" }).click();
-  const account = computer.getByRole("dialog");
-  await account.getByLabel("Account name").fill("Everyday Chequing");
-  await account.getByLabel("Balance at the start of that day").fill("1000");
-  await account.getByRole("button", { name: "Add account" }).click();
-  await expect(account).toBeHidden();
+  await addAccount(computer);
   await openPage(computer, "Transactions");
 
   const phone = await context.newPage();
   await phone.setViewportSize(PHONE);
   await phone.goto("/transactions");
-  await phone.getByRole("button", { name: "Add transaction" }).click();
-  const transaction = phone.getByRole("dialog");
-  await transaction.getByLabel("Amount").fill("45.67");
-  await transaction.getByLabel("Paid to / from").fill("Maple Grocer");
-  await transaction.getByRole("button", { name: "Add transaction" }).click();
-  await expect(transaction).toBeHidden();
+  await addTransaction(phone, "45.67", "Maple Grocer");
 
   await expect(computer.getByText("Maple Grocer")).toBeVisible();
   // The home server works this out.
@@ -65,10 +46,7 @@ test("a household pairs its home server and keeps its records there", async ({
   const backedUp = computer.getByRole("dialog", { name: "Backup successful" });
   await backedUp.getByRole("button", { name: "OK" }).click();
 
-  await phone.getByRole("button", { name: "Add transaction" }).click();
-  await transaction.getByLabel("Amount").fill("12.34");
-  await transaction.getByLabel("Paid to / from").fill("Added by mistake");
-  await transaction.getByRole("button", { name: "Add transaction" }).click();
+  await addTransaction(phone, "12.34", "Added by mistake");
   await expect(phone.getByText("Added by mistake")).toBeVisible();
 
   await computer.getByRole("button", { name: "Restore a backup" }).click();

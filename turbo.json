@@ -20,6 +20,19 @@
       "cache": false,
       "passThroughEnv": ["CI", "MONEYMAP_SERVER", "MONEYMAP_MIGRATIONS"]
     },
+    "e2e:phone": {
+      "dependsOn": ["^build"],
+      "cache": false,
+      "passThroughEnv": [
+        "CI",
+        "MONEYMAP_APP",
+        "MONEYMAP_SERVER",
+        "MONEYMAP_MIGRATIONS",
+        "ANDROID_*",
+        "JAVA_HOME",
+        "MAESTRO_*"
+      ]
+    },
     "lint": { "dependsOn": ["^lint"] },
     "format": { "cache": false },
     "generate": { "cache": false },

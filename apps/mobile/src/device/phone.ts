@@ -1,0 +1,23 @@
+import type { Device } from "@moneymap/client/data/client";
+import { addNetworkStateListener } from "expo-network";
+import { AppState } from "react-native";
+
+// "inactive" is on screen too, such as behind iOS's app switcher.
+const isInFront = () => AppState.currentState !== "background";
+
+function watch(onChange: () => void) {
+  const inFront = AppState.addEventListener("change", onChange);
+  const network = addNetworkStateListener(({ isConnected }) => {
+    if (isConnected) onChange();
+  });
+  return () => {
+    inFront.remove();
+    network.remove();
+  };
+}
+
+export const phone: Device = {
+  isInFront,
+  sleepsInBack: true,
+  watch: ({ wake }) => watch(wake),
+};

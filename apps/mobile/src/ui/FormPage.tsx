@@ -1,0 +1,82 @@
+import { type ReactNode, useRef, useState } from "react";
+import {
+  type HostInstance,
+  KeyboardAvoidingView,
+  ScrollView,
+  type ScrollViewInstance,
+  StyleSheet,
+  View,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { Button, IconButton } from "./Button";
+import { FormContext, revealer } from "./form";
+import { Txt } from "./Txt";
+import { colors, GAP } from "./theme";
+
+interface Props {
+  title: string;
+  // Left out for someone who can only look.
+  submitLabel?: string | undefined;
+  onSubmit: () => void;
+  onClose: () => void;
+  children: ReactNode;
+}
+
+export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Props) {
+  const { top, bottom } = useSafeAreaInsets();
+  const scroll = useRef<ScrollViewInstance>(null);
+  const content = useRef<HostInstance>(null);
+  const [attempt, setAttempt] = useState(0);
+  const [reveal] = useState(() => revealer(scroll, content));
+  return (
+    <KeyboardAvoidingView behavior="padding" style={styles.page}>
+      <View style={[styles.header, { paddingTop: top + 6 }]}>
+        <Txt look="heading" style={styles.title} accessibilityRole="header" numberOfLines={1}>
+          {title}
+        </Txt>
+        <IconButton icon="x" label="Close" onPress={onClose} />
+      </View>
+      <ScrollView ref={scroll} keyboardShouldPersistTaps="handled">
+        <View ref={content} style={styles.content}>
+          <FormContext value={{ attempt, reveal }}>{children}</FormContext>
+        </View>
+      </ScrollView>
+      {submitLabel && (
+        <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
+          <Button
+            testID="submit"
+            label={submitLabel}
+            onPress={() => {
+              setAttempt((n) => n + 1);
+              onSubmit();
+            }}
+          />
+        </View>
+      )}
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  page: { flex: 1, backgroundColor: colors.background },
+  header: {
+    flexDirection: "row",
+    alignItems: "center",
+    paddingLeft: GAP + 4,
+    paddingRight: 8,
+    paddingBottom: 6,
+    backgroundColor: colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  title: { flex: 1 },
+  content: { padding: GAP, paddingBottom: 32, gap: 18 },
+  footer: {
+    flexDirection: "row",
+    paddingHorizontal: GAP,
+    paddingTop: 10,
+    backgroundColor: colors.surface,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+});

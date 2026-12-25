@@ -65,6 +65,9 @@ describe("money", () => {
     ["(45)", -4500, true],
     ["+1.005", 101, true],
     ["0.1", 10, false],
+    ["12,50", 1250, false],
+    ["-1 234,5 $", -123450, true],
+    ["1,234", 123400, false],
   ])("reads %s", (text, cents, signed) => expect(parseMoney(text)).toEqual({ cents, signed }));
 
   test.each(["", "abc", "1.2.3", "--5"])("doesn’t read “%s”", (text) =>

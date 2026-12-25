@@ -1,6 +1,6 @@
 import type { HouseholdClient, HouseholdState } from "@moneymap/client/data/client";
 import type { SheetName } from "@moneymap/client/data/history";
-import type { DatedPage, Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
+import type { Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
 import { refusedText } from "@moneymap/client/data/refusals";
 import type { Currency } from "@moneymap/client/lib/money";
 import { createContext, useContext } from "react";
@@ -29,10 +29,6 @@ export const useHouseholdState = <T>(select: (state: HouseholdState) => T): T =>
 
 export const useSettings = (): HouseholdSettings | undefined =>
   useHouseholdState((s) => s.records.householdSettings.values().next().value);
-
-// Where a page starts, or null for all dates.
-export const startFor = (settings: HouseholdSettings | undefined, page: DatedPage) =>
-  settings && !settings.startSkips.includes(page) ? settings.startFrom : null;
 
 export const useHomeCurrency = (): Currency => useSettings()?.currency ?? "CAD";
 

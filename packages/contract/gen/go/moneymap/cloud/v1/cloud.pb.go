@@ -6,7 +6,8 @@
 
 // MoneyMap's own services: people, households, invites, and where each household's server is.
 // Nothing financial passes through here. Served over HTTPS with Connect, under /api.
-// Apps are signed in by the session cookie that /api/auth sets.
+// The web app is signed in by the session cookie that /api/auth sets, and the phone app by "Authorization: Bearer <token>",
+// with the token it got from /api/auth/phone/session.
 
 package cloudv1
 
