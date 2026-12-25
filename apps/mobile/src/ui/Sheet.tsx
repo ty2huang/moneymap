@@ -32,7 +32,12 @@ export function Sheet({ title, onClose, children }: SheetProps) {
       navigationBarTranslucent
       onRequestClose={onClose}
     >
-      <KeyboardAvoidingView behavior="padding" style={[styles.screen, { paddingTop: top + 40 }]}>
+      <KeyboardAvoidingView
+        behavior="padding"
+        // The keyboard covers the phone's own bar, which the sheet leaves room for.
+        keyboardVerticalOffset={-bottom}
+        style={[styles.screen, { paddingTop: top + 40 }]}
+      >
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: bottom }]}>
           <View style={styles.header}>

@@ -1,4 +1,5 @@
 import type { ExpoConfig } from "expo/config";
+import { AndroidConfig, withAndroidStyles } from "expo/config-plugins";
 
 // MONEYMAP_CLOUD is where the web app and the cloud are, such as "https://moneymap.example.com". It isn't in the
 // repository, because the address names a person.
@@ -22,6 +23,7 @@ const config: ExpoConfig = {
   orientation: "portrait",
   userInterfaceStyle: "light",
   icon: `${icons}/icon.png`,
+  primaryColor: "#0f6b62",
   ios: {
     bundleIdentifier: id,
     buildNumber: String(build),
@@ -62,4 +64,13 @@ const config: ExpoConfig = {
   extra: { cloud, id },
 };
 
-export default config;
+// Android's own dialogs, such as for picking a date, use the accent color.
+export default withAndroidStyles(config, (styled) => {
+  styled.modResults = AndroidConfig.Styles.assignStylesValue(styled.modResults, {
+    add: true,
+    parent: AndroidConfig.Styles.getAppThemeGroup(),
+    name: "colorAccent",
+    value: "@color/colorPrimary",
+  });
+  return styled;
+});

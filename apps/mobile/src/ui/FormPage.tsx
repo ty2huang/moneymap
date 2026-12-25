@@ -13,6 +13,8 @@ import { FormContext, revealer } from "./form";
 import { Txt } from "./Txt";
 import { colors, GAP } from "./theme";
 
+const FOOTER_SPACE = 12;
+
 interface Props {
   title: string;
   // Left out for someone who can only look.
@@ -24,12 +26,18 @@ interface Props {
 
 export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
+  const footerSpace = Math.max(bottom, FOOTER_SPACE);
   const scroll = useRef<ScrollViewInstance>(null);
   const content = useRef<HostInstance>(null);
   const [attempt, setAttempt] = useState(0);
   const [reveal] = useState(() => revealer(scroll, content));
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.page}>
+    <KeyboardAvoidingView
+      behavior="padding"
+      // The room for the phone's own bar at the bottom isn't needed while the keyboard covers that.
+      keyboardVerticalOffset={FOOTER_SPACE - footerSpace}
+      style={styles.page}
+    >
       <View style={[styles.header, { paddingTop: top + 6 }]}>
         <Txt look="heading" style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {title}
@@ -42,7 +50,7 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Pr
         </View>
       </ScrollView>
       {submitLabel && (
-        <View style={[styles.footer, { paddingBottom: Math.max(bottom, 12) }]}>
+        <View style={[styles.footer, { paddingBottom: footerSpace }]}>
           <Button
             testID="submit"
             label={submitLabel}

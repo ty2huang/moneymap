@@ -10,6 +10,7 @@ appId: io.github.ty2huang.moneymap.staging
 - assertVisible: ".*Maple Grocer.*"
 - takeScreenshot: 7-from-the-computer
 - tapOn: "Category: Category"
+- assertVisible: ".*No category.*"
 - takeScreenshot: 8-categories
 - tapOn: ".*No category.*"
 - assertVisible: ".*Corner Coffee.*"
