@@ -7,13 +7,13 @@ appId: io.github.ty2huang.moneymap.staging
     timeout: 60000
 - tapOn:
     id: Transactions tab
-- assertVisible: Maple Grocer
+- assertVisible: ".*Maple Grocer.*"
 - takeScreenshot: 7-from-the-computer
 - tapOn: "Category: Category"
 - takeScreenshot: 8-categories
-- tapOn: No category
-- assertVisible: Corner Coffee
-- tapOn: Corner Coffee
+- tapOn: ".*No category.*"
+- assertVisible: ".*Corner Coffee.*"
+- tapOn: ".*Corner Coffee.*"
 - assertVisible: Edit transaction
 - tapOn: "Date: .*"
 - waitForAnimationToEnd
@@ -30,14 +30,14 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     text: Delete
     index: -1
-- assertNotVisible: Corner Coffee
+- assertNotVisible: ".*Corner Coffee.*"
 - tapOn:
     id: More tab
 - takeScreenshot: 11-more
-- tapOn: Check your connection
+- tapOn: ".*Check your connection.*"
 - takeScreenshot: 12-security-code
 - tapOn: Close
-- tapOn: Join a household
+- tapOn: ".*Join a household.*"
 - tapOn:
     id: Invite code or link
 - inputText: "123"
@@ -47,7 +47,7 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     text: Close
     index: 0
-- tapOn: Sign out
+- tapOn: ".*Sign out.*"
 - extendedWaitUntil:
     visible: Continue with Google
     timeout: 20000

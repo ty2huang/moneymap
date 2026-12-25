@@ -25,6 +25,7 @@ env:
   MONEYMAP_CLOUD: http://localhost:5175
   MAESTRO_VERSION: 2.13.0
   MAESTRO_CLI_NO_ANALYTICS: 1
+  MAESTRO_DISABLE_UPDATE_CHECK: true
   # In milliseconds. GitHub's computers can take minutes to start it for the first time.
   MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
   EXPO_NO_TELEMETRY: 1

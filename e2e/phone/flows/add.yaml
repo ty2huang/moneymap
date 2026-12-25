@@ -1,4 +1,5 @@
 # Signs in and adds a transaction.
+# An iPhone reads all of a row's text as one, so rows are matched by a part of it.
 appId: io.github.ty2huang.moneymap.staging
 ---
 - launchApp:
@@ -25,7 +26,7 @@ appId: io.github.ty2huang.moneymap.staging
 - takeScreenshot: 2-overview
 - tapOn:
     id: Accounts tab
-- assertVisible: Everyday Chequing
+- assertVisible: ".*Everyday Chequing.*"
 - takeScreenshot: 3-accounts
 - tapOn:
     id: Transactions tab
@@ -39,5 +40,5 @@ appId: io.github.ty2huang.moneymap.staging
 - takeScreenshot: 4-add
 - tapOn:
     id: submit
-- assertVisible: Corner Coffee
+- assertVisible: ".*Corner Coffee.*"
 - takeScreenshot: 5-added
