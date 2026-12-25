@@ -2,7 +2,7 @@ name: Android app
 
 on:
   pull_request:
-    paths:
+    paths: &paths
       - .github/actions/maestro/**
       - .github/workflows/android.yml
       - .node-version
@@ -17,6 +17,10 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - turbo.json
+  # A pull request can use what was compiled on main, but not what another pull request compiled.
+  push:
+    branches: [main]
+    paths: *paths
 
 permissions:
   contents: read
@@ -56,9 +60,24 @@ jobs:
       - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: false
+      # Gradle's cache leaves out C++, which takes most of the build and only changes with the packages.
+      - uses: actions/cache@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-x86_64-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ccache-android-x86_64-
+      - run: sudo apt-get update && sudo apt-get install -y ccache
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @moneymap/mobile build:android
+      - run: pnpm --filter @moneymap/mobile build:android && ccache --show-stats
         env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          # The compiler is downloaded each time, so its date says nothing.
+          CCACHE_COMPILERCHECK: content
+          CCACHE_MAXSIZE: 1G
+          # Without these it skips code that uses precompiled headers.
+          # https://ccache.dev/manual/latest.html#_precompiled_headers
+          CCACHE_SLOPPINESS: pch_defines,time_macros
           ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
           GRADLE_OPTS: -Dorg.gradle.caching=true
       - uses: ./.github/actions/maestro
