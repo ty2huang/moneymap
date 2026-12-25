@@ -8,6 +8,13 @@ import { phoneSignIn } from "./phoneSignIn";
 
 const DAY = 24 * 60 * 60;
 
+// The phone app sends its session's token in the Authorization header instead of a cookie. Only the half that reads it is
+// used: the other half also puts the token of every new session in a header, which would show it to scripts on web pages.
+function signInByToken() {
+  const { id, hooks } = bearer({ requireSignature: true });
+  return { id, hooks: { before: hooks.before } };
+}
+
 export function createAuth(env: Env, db: Database) {
   return betterAuth({
     baseURL: env.APP_ORIGIN,
@@ -21,8 +28,7 @@ export function createAuth(env: Env, db: Database) {
         prompt: "select_account",
       },
     },
-    // The phone app sends its session's token in the Authorization header instead of a cookie.
-    plugins: [bearer({ requireSignature: true }), phoneSignIn()],
+    plugins: [signInByToken(), phoneSignIn()],
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     account: { updateAccountOnSignIn: false },
     databaseHooks: {

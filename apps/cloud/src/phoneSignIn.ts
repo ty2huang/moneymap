@@ -17,7 +17,10 @@ import { z } from "zod";
 //   3. The app trades the code and the secret for a session at /phone/session.
 //
 // Another app on the phone can claim the same address and get the code, but not the secret, which never left the app. That
-// makes it safe the way PKCE does: https://www.rfc-editor.org/rfc/rfc8252#section-8.1
+// is what PKCE does: https://www.rfc-editor.org/rfc/rfc8252#section-8.1
+//
+// It doesn't stop another app from starting all of this itself and passing for MoneyMap, if the person then picks their
+// Google account. Only an address on a domain of MoneyMap's own would: https://www.rfc-editor.org/rfc/rfc8252#section-8.6
 
 const APPS = ["io.github.ty2huang.moneymap", "io.github.ty2huang.moneymap.staging"] as const;
 const CODE_LASTS_MS = 60_000;
@@ -44,6 +47,7 @@ const identifierOf = async (code: string) => `phone-sign-in:${await hashOf(code)
 export const phoneSignIn = () =>
   ({
     id: "phone-sign-in",
+    rateLimit: [{ pathMatcher: (path) => path.startsWith("/phone/"), window: 10, max: 10 }],
     endpoints: {
       startPhoneSignIn: createAuthEndpoint(
         "/phone/sign-in",
@@ -68,7 +72,11 @@ export const phoneSignIn = () =>
 
       createPhoneSession: createAuthEndpoint(
         "/phone/session",
-        { method: "POST", body: z.object({ code: z.string(), secret: z.string() }) },
+        {
+          method: "POST",
+          body: z.object({ code: z.string(), secret: z.string() }),
+          metadata: { noStore: true },
+        },
         async (ctx) => {
           const { code, secret } = ctx.body;
           const { internalAdapter } = ctx.context;

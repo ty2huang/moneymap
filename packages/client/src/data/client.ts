@@ -179,6 +179,7 @@ export class HouseholdClient {
   #connecting: symbol | undefined;
   #attempt = 0;
   #wasInBack = false;
+  #isAsleep = false;
   #isTokenNew = false;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
@@ -231,6 +232,7 @@ export class HouseholdClient {
 
   stop() {
     this.#stopped = true;
+    this.#isAsleep = false;
     this.#connecting = undefined;
     this.#leaveDevice?.();
     this.#leavePage?.();
@@ -252,6 +254,7 @@ export class HouseholdClient {
     if (this.#stopped || this.#connection) return;
     clearTimeout(this.#retry);
     this.#attempt = 0;
+    this.#isAsleep = false;
     this.#store.setState({ status: "connecting", refusal: null });
     this.#beginOutage();
     void this.#connect();
@@ -275,22 +278,28 @@ export class HouseholdClient {
 
   #wake = () => {
     this.presence.update();
-    const { isInFront, sleepsInBack = false } = this.#options.device;
+    const { isInFront, sleepsInBack } = this.#options.device;
     if (!isInFront()) {
       this.#wasInBack = true;
-      // Unsaved edits keep it connected for as long as the phone allows.
-      if (sleepsInBack && !this.#store.getState().unsaved) this.#sleep();
+      this.#sleepIfDone();
       return;
     }
-    // The phone may have cut it off without saying so.
-    if (sleepsInBack && this.#wasInBack) this.#drop();
+    if (sleepsInBack && this.#wasInBack) {
+      // The phone may have cut it off without saying so.
+      this.#drop();
+      this.#endOutage();
+    }
     this.#wasInBack = false;
     if (!this.#connection) this.retry();
     else if (this.#store.getState().status === "live" && !this.#loading) this.#load();
   };
 
-  #sleep() {
+  // Unsaved edits keep it connected in the back, for as long as the phone allows.
+  #sleepIfDone() {
+    const { isInFront, sleepsInBack } = this.#options.device;
+    if (!sleepsInBack || isInFront() || this.#pending.length || this.#isAsleep) return;
     if (this.#store.getState().status === "refused") return;
+    this.#isAsleep = true;
     this.#connecting = undefined;
     clearTimeout(this.#retry);
     this.#endOutage();
@@ -685,6 +694,7 @@ export class HouseholdClient {
       this.#pending.push(pending);
       this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
       if (this.#store.getState().status === "live") this.#send(pending);
+      else if (this.#isAsleep) this.retry();
     });
   }
 
@@ -728,6 +738,7 @@ export class HouseholdClient {
     this.#pending = this.#pending.filter((p) => p !== pending);
     this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
     pending.resolve(pending.answer);
+    this.#sleepIfDone();
   }
 
   #remember(step: Step, origin: Origin) {

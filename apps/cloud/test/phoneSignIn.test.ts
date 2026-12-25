@@ -50,8 +50,10 @@ test("signs the phone app in through the browser, which stays signed out", async
   );
   expect(app.href).toBe(`${APP}://signed-in?code=${code}`);
   expect(back.headers.getSetCookie()).toEqual([]);
+  expect(back.headers.get("set-auth-token")).toBeNull();
 
   const answer = await trade(code, secret);
+  expect(answer.headers.get("Cache-Control")).toContain("no-store");
   expect(answer.headers.getSetCookie()).toEqual([]);
   const { token } = (await answer.json()) as { token: string };
   expect((await apiWith(withToken(token)).users.getMe({})).user).toMatchObject({
@@ -72,7 +74,9 @@ test("signs the phone app in through the browser, which stays signed out", async
 });
 
 test("a browser that’s signed in stays signed in as the same person", async () => {
-  const { cookie } = await signIn("Sam Lee");
+  const { cookie, landedOn } = await signIn("Sam Lee");
+  // Scripts on the page could read it.
+  expect(landedOn.headers.get("set-auth-token")).toBeNull();
   const start = await open({ app: APP, challenge: (await newSecret()).challenge }, cookie);
   const google = new URL(start.headers.get("Location") ?? "");
   const both = `${cookie}; ${cookiesOf(start)}`;

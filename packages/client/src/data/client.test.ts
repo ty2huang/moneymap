@@ -525,16 +525,37 @@ test("on a phone, it disconnects in the back and catches up in the front", async
   expect(rowOf(jordan)).toEqual(coffee);
 });
 
-test("on a phone, edits that weren’t saved before it went to the back still are", async () => {
+test("on a phone, unsaved edits keep it connected in the back until they’re saved", async () => {
   const device = new TestDevice();
   device.sleepsInBack = true;
   const jordan = await join("jordan", { device });
-  server.isLosingAnswers = true;
   void add(jordan);
   device.move("back");
+  expect(server.sockets.size).toBe(1);
   await settle();
-  server.isLosingAnswers = false;
+  expect(jordan.store.getState().unsaved).toBe(0);
+  expect(server.log).toHaveLength(1);
+  expect(server.sockets.size).toBe(0);
+
+  void change(jordan, { payee: "Typed just before" });
+  await settle();
+  expect(server.log).toHaveLength(2);
+  expect(server.sockets.size).toBe(0);
+});
+
+test("on a phone, edits that got cut off in the back are saved once it’s in front", async () => {
+  const device = new TestDevice();
+  device.sleepsInBack = true;
+  const jordan = await join("jordan", { device });
+  server.isUp = false;
+  for (const socket of [...server.sockets]) socket.drop();
+  void add(jordan);
+  device.move("back");
+  await vi.advanceTimersByTimeAsync(120_000);
+  expect(jordan.store.getState()).toMatchObject({ unsaved: 1, outage: "long" });
+  server.isUp = true;
   device.move("front");
+  expect(jordan.store.getState().outage).toBe("none");
   await settle();
   expect(jordan.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
   expect(server.log).toHaveLength(1);
