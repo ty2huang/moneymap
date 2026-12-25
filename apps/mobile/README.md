@@ -25,10 +25,9 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 ## Test it
 
-`pnpm e2e:phone`, at the root, taps through the app in an emulator or simulator while the web app, the cloud and a home server run on the same computer. It needs [Maestro](https://maestro.dev), and `MONEYMAP_APP` has to be the path of an `.apk` or `.app` that was built with `MONEYMAP_CLOUD=http://localhost:5175`. GitHub keeps the screenshots of both:
+`pnpm e2e:phone`, at the root, taps through the app in an emulator or simulator while the web app, the cloud and a home server run on the same computer. It needs [Maestro](https://maestro.dev), and `MONEYMAP_APP` has to be the path of an `.apk` or `.app` that was built with `MONEYMAP_CLOUD=http://localhost:5175`.
 
-- The workflow [Android app](../../.github/workflows/android.yml) does it for each push to a pull request that could change the app.
-- The workflow [iPhone app](../../.github/workflows/iphone.yml) does it when someone adds the label `iphone` to a pull request, and again when it's removed and added. Do that before merging a change to the app, in the evening or on a weekend: at other times GitHub often has no Mac free.
+On GitHub, the label `phones` on a pull request starts it for [Android](../../.github/workflows/android.yml) and [iPhone](../../.github/workflows/iphone.yml), and they keep the screenshots. To start it again, remove the label and add it again. On weekdays GitHub often has no Mac free, so the iPhone's is best started in the evening or on a weekend. Android's also runs after each merge that could change the app.
 
 ## Try it on staging
 

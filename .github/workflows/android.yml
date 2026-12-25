@@ -2,7 +2,11 @@ name: Android app
 
 on:
   pull_request:
-    paths: &paths
+    types: [labeled]
+  # A pull request can use what was compiled on main, but not what another pull request compiled.
+  push:
+    branches: [main]
+    paths:
       - .github/actions/maestro/**
       - .github/workflows/android.yml
       - .node-version
@@ -17,16 +21,12 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - turbo.json
-  # A pull request can use what was compiled on main, but not what another pull request compiled.
-  push:
-    branches: [main]
-    paths: *paths
 
 permissions:
   contents: read
 
 concurrency:
-  group: android-${{ github.ref }}
+  group: android-${{ github.ref }}-${{ github.event.label.name }}
   cancel-in-progress: true
 
 env:
@@ -37,6 +37,7 @@ env:
 jobs:
   android:
     name: Android app in an emulator
+    if: github.event_name == 'push' || github.event.label.name == 'phones'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
@@ -56,7 +57,7 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
-      # Otherwise a pull request starts from what main built last, and builds its own changes again with each push.
+      # Otherwise a pull request starts from what main built last, and builds its own changes again each time.
       - uses: gradle/actions/setup-gradle@v5
         with:
           cache-read-only: false
