@@ -3,13 +3,16 @@ import { Role, ServerState } from "@moneymap/contract/cloud";
 import { importJWK, jwtVerify } from "jose";
 import postgres from "postgres";
 import { expect, test, vi } from "vitest";
+import { PairingCode } from "../src/pairingCode";
 import {
   apiFor,
   callWorker,
   codeOf,
   connectedComputer,
   HomeComputer,
+  NOTHING,
   newHousehold,
+  savedAbout,
   signIn,
 } from "./helpers";
 
@@ -271,6 +274,60 @@ test("a computer that lost its connection can come back before the old one is go
   await expect
     .poll(async () => (await jordan.accessTokens.createAccessToken({ householdId })).url)
     .toBe("wss://home.example/ws");
+});
+
+test("a computer that was asleep while its household was deleted has to connect again", async () => {
+  const jordan = apiFor((await signIn("Jordan Lee")).cookie);
+  const computer = await connectedComputer();
+  const { household } = await jordan.households.createHousehold(
+    newHousehold(await computer.pairingCode()),
+  );
+  await computer.next("assignment");
+  vi.useFakeTimers({ now: Date.now() + 80_000, toFake: ["Date"] });
+  try {
+    await exports.HomeServer.getByName(computer.id).release(household?.id ?? "");
+  } finally {
+    vi.useRealTimers();
+  }
+  expect((await computer.next("assignment")).household).toBeUndefined();
+  await expect.poll(() => computer.closed?.code).toBe(1012);
+  await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+});
+
+test("a computer can disconnect while its household is being created", async () => {
+  const computer = await connectedComputer();
+  const server = exports.HomeServer.getByName(computer.id);
+  const id = crypto.randomUUID();
+  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+  computer.disconnect();
+  await expect.poll(async () => (await server.info()).isOnline).toBe(false);
+  expect((await savedAbout(computer)).keys).toContain("reservations");
+  expect(await server.confirm(id)).toBe(true);
+});
+
+test("nothing is kept about a computer that disconnects while its pairing code is made", async () => {
+  const computer = await connectedComputer();
+  const isGone = Promise.withResolvers<void>();
+  const { claim } = PairingCode.prototype;
+  const claims = vi.spyOn(PairingCode.prototype, "claim").mockImplementationOnce(async function (
+    this: PairingCode,
+    ...args
+  ) {
+    await isGone.promise;
+    return await claim.apply(this, args);
+  });
+  try {
+    computer.send({ case: "pairingCodeRequest", value: {} });
+    await expect.poll(() => claims.mock.calls.length).toBe(1);
+    computer.disconnect();
+    await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+    isGone.resolve();
+    await expect.poll(() => claims.mock.settledResults[0]?.type).toBe("fulfilled");
+    await exports.HomeServer.getByName(computer.id).info();
+    expect(await savedAbout(computer)).toEqual(NOTHING);
+  } finally {
+    claims.mockRestore();
+  }
 });
 
 test("ignores what still arrives from a connection that was replaced", async () => {

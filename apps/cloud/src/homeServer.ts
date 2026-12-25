@@ -217,12 +217,14 @@ export class HomeServer extends DurableObject<Env> {
     await this.#eraseIfUnused();
   }
 
-  // The cloud keeps nothing about a computer that has no household, unless it's connected. It says all of this again when
-  // it connects.
+  // The cloud keeps nothing about a computer that's offline and has no household. The computer says who it is again when it
+  // connects, and only its pairing code will be a new one.
   async #eraseIfUnused() {
     if (this.#socket() || this.#get("household") || this.#get("movingIn")) return;
     if (this.#get("reservations")?.length) return;
     if (tunnelSettings(this.env) && this.#get("unusedTunnels")?.length) return;
+    // One that was asleep can still have its connection, and has to prove again who it is.
+    for (const socket of this.#provedSockets()) socket.close(1012, "prove who you are again");
     await this.ctx.storage.deleteAll();
   }
 
@@ -285,6 +287,8 @@ export class HomeServer extends DurableObject<Env> {
       let code: string;
       do code = newPairingCode();
       while (!(await exports.PairingCode.getByName(code).claim(serverId, expiresAt)));
+      // It may have been erased meanwhile, and nothing would erase this code.
+      if (socket.readyState !== WebSocket.OPEN) return;
       const old = current;
       current = { code, expiresAt };
       this.#put("code", current);
