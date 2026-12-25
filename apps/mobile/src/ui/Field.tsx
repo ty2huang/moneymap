@@ -157,7 +157,11 @@ export const Segments = <K extends string>({ options, value, onChange }: Segment
         style={[styles.segment, key === value && styles.segmentOn]}
         onPress={() => onChange(key)}
       >
-        <Txt look="label" color={key === value ? colors.text : colors.text2} style={styles.label}>
+        <Txt
+          look="label"
+          color={key === value ? colors.text : colors.text2}
+          style={styles.segmentText}
+        >
           {label}
         </Txt>
       </Pressable>
@@ -200,5 +204,6 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     borderRadius: 8,
   },
+  segmentText: { fontWeight: "600" },
   segmentOn: { backgroundColor: colors.surface, boxShadow: "0 1px 3px rgba(16, 24, 40, 0.12)" },
 });

@@ -55,6 +55,8 @@ export function unsavedFile(
   // the two. That way one that couldn't be read isn't replaced either.
   function keep(commits: UnsavedCommit[]) {
     const key = knownKey() ?? newKey();
+    // Android's keychain doesn't say so when a full phone keeps it from saving the key.
+    if (notKept) secrets.set(KEY, bytesToHex(key));
     const nonce = random(NONCE_BYTES);
     const text = utf8ToBytes(JSON.stringify(commits));
     const bytes = concatBytes(nonce, xchacha20poly1305(key, nonce).encrypt(text));
@@ -119,6 +121,12 @@ export function unsavedFile(
           console.error("Couldn't read unsaved edits", error);
           onProblem("unreadable");
         }
+      }
+      // While the phone still has room for it.
+      try {
+        if (!knownKey()) newKey();
+      } catch (error) {
+        console.error("Couldn't make a key for unsaved edits", error);
       }
       return [...commits.values()];
     },

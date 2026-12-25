@@ -21,8 +21,9 @@ export interface Household {
   id: string;
   name: string;
   client: HouseholdClient;
-  // Asks first if it has unsaved changes.
+  // These ask first if there are unsaved changes.
   signOut: () => void;
+  switchTo: (id: string) => void;
   user: User;
   me: Member;
   people: Member[];
@@ -110,11 +111,4 @@ export async function saveEdits(client: HouseholdClient, edits: Edit[]): Promise
   const { refused } = await client.save(edits);
   if (refused.length) tellRefused(refused);
   return !refused.length;
-}
-
-// Nobody should think that their latest edits are saved while they're still only on this phone.
-export function onceSaved(client: HouseholdClient, action: () => void) {
-  if (client.store.getState().unsaved) {
-    toast("You can switch once your changes are saved.", "info");
-  } else action();
 }

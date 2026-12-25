@@ -5,12 +5,14 @@ import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View } from "react-native";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import { Gate } from "../cloud/Gate";
+import { resumeSignIn } from "../cloud/googleSignIn";
 import { queries } from "../device/queries";
 import { colors } from "../ui/theme";
 import { Toasts } from "../ui/toast";
 
 // Expo Router only hides it once a screen of its own shows, and signing in comes before those.
 void SplashScreen.preventAutoHideAsync();
+resumeSignIn();
 
 const form = { presentation: "fullScreenModal", gestureEnabled: false } as const;
 

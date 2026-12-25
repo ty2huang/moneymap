@@ -33,6 +33,8 @@ export function readTransaction(
   // The transaction as it was when the form opened.
   row: TransactionRow,
   accounts: readonly Account[],
+  // Such as for linking its reimbursements next.
+  needsAmount = false,
 ): { patch: TransactionPatch } | { problem: TransactionProblem } {
   const fail = (field: TransactionProblem["field"], message: string) => ({
     problem: { field, message },
@@ -40,7 +42,8 @@ export function readTransaction(
   const { amount, reimbursable, ...others } = fields;
   const isExpense = fields.type === "expense";
   // Imported ones can have no amount, which shouldn't keep people from changing the rest.
-  const isAsBefore = !row.isNew && amount === fieldsOf(row).amount;
+  const mayStay = !row.isNew && !needsAmount && !(isExpense && reimbursable.trim());
+  const isAsBefore = mayStay && amount === fieldsOf(row).amount;
   const spent = isAsBefore ? row.amount : Math.abs(parseMoney(amount)?.cents ?? 0);
   if (!spent && !isAsBefore) return fail("amount", "Enter an amount.");
   if (!fields.date) return fail("date", "Choose a date.");
@@ -63,8 +66,8 @@ export function readTransaction(
 }
 
 // Where to show what planEdit has against it.
-export const problemOf = (error: string, { type }: TransactionFields): TransactionProblem => ({
-  field:
-    type === "expense" && /reimbursable|paid back|spent/.test(error) ? "reimbursable" : "amount",
-  message: error,
-});
+export const problemOf = (message: string, { type }: TransactionFields): TransactionProblem => {
+  if (/account\.$|disabled\.$/.test(message)) return { field: "account", message };
+  const isAboutReimbursing = type === "expense" && /reimbursable|paid back|spent/.test(message);
+  return { field: isAboutReimbursing ? "reimbursable" : "amount", message };
+};

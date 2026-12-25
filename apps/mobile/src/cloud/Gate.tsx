@@ -6,11 +6,11 @@ import { useStore } from "zustand";
 import { OpenHousehold } from "../household/OpenHousehold";
 import { Button } from "../ui/Button";
 import { Outside } from "../ui/Outside";
+import { signOut } from "./api";
 import { chosenHousehold } from "./chosenHousehold";
 import { NoHousehold } from "./NoHousehold";
 import { SignIn } from "./SignIn";
 import { session } from "./session";
-import { signOut } from "./signOut";
 import { useMe } from "./useMe";
 
 // Shows the app's own pages only once a household's records are open.
@@ -22,7 +22,7 @@ export function Gate({ children }: { children: ReactNode }) {
 function Person({ children }: { children: ReactNode }) {
   const query = useMe();
   const me = query.data;
-  if (!me?.user) return <Opening isLate={isLate(query)} onSignOut={() => signOut()} />;
+  if (!me?.user) return <Opening isLate={isLate(query)} onSignOut={signOut} />;
   return (
     <InHousehold user={me.user} me={me}>
       {children}

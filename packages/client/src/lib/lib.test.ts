@@ -69,11 +69,15 @@ describe("money", () => {
     ["-1 234,5 $", -123450, true],
     ["1,234", 123400, false],
     ["1 234,50", 123450, false],
+    ["$1,234,567.8", 123456780, false],
+    [",5", 50, false],
+    ["CA$ 12", 1200, false],
     ["1 234 567.89", 123456789, false],
   ])("reads %s", (text, cents, signed) => expect(parseMoney(text)).toEqual({ cents, signed }));
 
-  test.each(["", "abc", "1.2.3", "--5", "1 234,567"])("doesn’t read “%s”", (text) =>
-    expect(parseMoney(text)).toBeNull(),
+  test.each(["", "abc", "1.2.3", "--5", "1 234,567", "1234,567", "0,125", "1.234,50", "1,23,456"])(
+    "doesn’t read “%s”",
+    (text) => expect(parseMoney(text)).toBeNull(),
   );
 
   test("shows cents with a sign", () => {

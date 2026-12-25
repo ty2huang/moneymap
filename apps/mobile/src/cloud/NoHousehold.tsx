@@ -6,9 +6,8 @@ import { Button, ButtonRow } from "../ui/Button";
 import { Outside } from "../ui/Outside";
 import { Txt } from "../ui/Txt";
 import { toast } from "../ui/toast";
-import { households } from "./api";
+import { households, signOut } from "./api";
 import { JoinForm } from "./JoinForm";
-import { signOut } from "./signOut";
 
 interface Props {
   user: User;
@@ -16,7 +15,7 @@ interface Props {
 }
 
 export function NoHousehold({ user, waitingFor }: Props) {
-  const footer = <Button label="Sign out" look="ghost" onPress={() => signOut()} />;
+  const footer = <Button label="Sign out" look="ghost" onPress={signOut} />;
   const [first, ...rest] = waitingFor;
   if (first) {
     const many = rest.length > 0;

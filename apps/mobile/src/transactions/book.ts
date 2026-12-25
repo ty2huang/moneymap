@@ -3,7 +3,11 @@ import { sortedAccounts } from "@moneymap/client/data/accounts";
 import type { HouseholdState } from "@moneymap/client/data/client";
 import type { Account, Records } from "@moneymap/client/data/model";
 import { remember } from "@moneymap/client/lib/remember";
-import { makeRowBuilder, type TransactionRow } from "@moneymap/client/transactions/rows";
+import {
+  makeRowBuilder,
+  searchTexts,
+  type TransactionRow,
+} from "@moneymap/client/transactions/rows";
 
 export interface TransactionData {
   // The latest first.
@@ -11,6 +15,8 @@ export interface TransactionData {
   categories: CategoryBook;
   accounts: readonly Account[];
   accountName: (id: string) => string;
+  // What a search looks through.
+  searchText: (row: TransactionRow) => string;
 }
 
 // The household's transactions with what they refer to. It gives the same object back until something in it changes.
@@ -30,17 +36,35 @@ export function transactionBook(userId: string): TransactionBook {
     accounts: sortedAccounts(account),
     accountName: (id: string) => account.get(id)?.name ?? "",
   }));
+  // Kept per row, because writing thousands of amounts is too slow to do for every letter someone types.
+  const searchTextOf = remember(
+    (categories: CategoryBook, { accountName }: ReturnType<typeof accountsOf>) => {
+      const texts = new WeakMap<TransactionRow, string>();
+      return (row: TransactionRow) => {
+        const known = texts.get(row);
+        if (known !== undefined) return known;
+        const text = searchTexts(row, categories, accountName).join(" ");
+        texts.set(row, text);
+        return text;
+      };
+    },
+  );
   const dataOf = remember(
     (
       rows: TransactionRow[],
       categories: CategoryBook,
       accounts: ReturnType<typeof accountsOf>,
-    ): TransactionData => ({ rows, categories, ...accounts }),
+      searchText: TransactionData["searchText"],
+    ): TransactionData => ({ rows, categories, ...accounts, searchText }),
   );
-  return ({ records }) =>
-    dataOf(
+  return ({ records }) => {
+    const categories = categoriesOf(records.category, sortInUse(records, userId));
+    const accounts = accountsOf(records.account);
+    return dataOf(
       rowsOf(records.transaction, records.reimbursement, records.account),
-      categoriesOf(records.category, sortInUse(records, userId)),
-      accountsOf(records.account),
+      categories,
+      accounts,
+      searchTextOf(categories, accounts),
     );
+  };
 }

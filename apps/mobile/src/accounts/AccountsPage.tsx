@@ -88,7 +88,7 @@ export function AccountsPage() {
                   <Txt look="strong" style={styles.grow}>
                     {label}
                   </Txt>
-                  <Txt look="strong" isNumber>
+                  <Txt look="strong" isNumber style={styles.sumText}>
                     {totalOf(active, balances, home)}
                   </Txt>
                 </View>
@@ -135,7 +135,7 @@ const Sum = ({ icon, label, text, isResult = false }: SumProps) => (
     <Txt look={isResult ? "strong" : "label"} style={styles.grow}>
       {label}
     </Txt>
-    <Txt look={isResult ? "heading" : "strong"} isNumber>
+    <Txt look={isResult ? "heading" : "strong"} isNumber style={styles.sumText}>
       {text}
     </Txt>
   </View>
@@ -244,12 +244,14 @@ function AccountActions({ account: a, onClose }: { account: Account; onClose: ()
 
 const styles = StyleSheet.create({
   grow: { flex: 1 },
+  sumText: { flexShrink: 1, textAlign: "right" },
   sum: {
     minHeight: 46,
     flexDirection: "row",
     alignItems: "center",
     gap: 10,
     paddingHorizontal: 16,
+    paddingVertical: 8,
   },
   result: {
     minHeight: 50,

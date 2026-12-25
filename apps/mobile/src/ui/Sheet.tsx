@@ -225,7 +225,7 @@ const styles = StyleSheet.create({
   pressed: { backgroundColor: colors.surface3 },
   none: { padding: 20, textAlign: "center", color: colors.text3 },
   searchBox: {
-    height: 44,
+    minHeight: 44,
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
@@ -237,5 +237,5 @@ const styles = StyleSheet.create({
     borderCurve: "continuous",
     backgroundColor: colors.surface,
   },
-  searchInput: { flex: 1, height: 42, padding: 0, fontSize: 15, color: colors.text },
+  searchInput: { flex: 1, minHeight: 42, padding: 0, fontSize: 15, color: colors.text },
 });

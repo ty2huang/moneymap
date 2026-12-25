@@ -23,9 +23,9 @@ export interface Stack {
   // Goes on from after Google's part of signing in. Gives back the value of the session's cookie.
   signIn: (name: string) => Promise<string>;
   pairingCode: () => Promise<string>;
-  // As if the home computer slept. Not on Windows.
-  pauseServer: () => void;
-  resumeServer: () => void;
+  // Cuts off the home server, as if its computer lost power. It listens on another port once it's back.
+  stopServer: () => Promise<void>;
+  startServer: () => void;
 }
 
 async function eventually<T>(what: string, attempt: () => Promise<T | undefined>): Promise<T> {
@@ -42,11 +42,10 @@ function start(command: string, args: string[], cwd: string, env: NodeJS.Process
   return spawn(command, args, { cwd, stdio: "inherit", env: { ...process.env, ...env } });
 }
 
-async function stop(child: ChildProcess) {
+async function stop(child: ChildProcess, signal?: NodeJS.Signals) {
   if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = new Promise((resolve) => child.once("exit", resolve));
-  child.kill();
-  // A paused one doesn't stop by being asked to.
+  child.kill(signal);
   const force = setTimeout(() => child.kill("SIGKILL"), STOPS_WITHIN_MS);
   await exited;
   clearTimeout(force);
@@ -126,13 +125,16 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
     await eventually("The web app", async () => (await fetch(ORIGIN)).ok);
     const address = new URL(SETUP).host;
     const options = ["-cloud", ORIGIN, "-no-tunnel", "-addr", address, "-data", data];
-    const homeServer = start(program, options, data);
+    const startServer = () => start(program, options, data);
+    let homeServer = startServer();
     cleanUps.unshift(() => stop(homeServer));
 
     return {
       stop: stopAll,
-      pauseServer: () => homeServer.kill("SIGSTOP"),
-      resumeServer: () => homeServer.kill("SIGCONT"),
+      stopServer: () => stop(homeServer, "SIGKILL"),
+      startServer() {
+        homeServer = startServer();
+      },
       async signIn(name) {
         const token = await addSession(sql, await addUser(sql, name));
         return encodeURIComponent(`${token}.${await makeSignature(token, AUTH_SECRET)}`);

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import type { Records } from "../data/model";
-import { fieldsOf, readTransaction, type TransactionFields } from "./form";
+import { fieldsOf, problemOf, readTransaction, type TransactionFields } from "./form";
 import { linkOptions, planLinks } from "./links";
 import { makeRowBuilder, type TransactionPatch, type TransactionRow } from "./rows";
 import { planEdit } from "./rules";
@@ -78,6 +78,19 @@ describe("the form", () => {
     expect(read({ ...imported, isNew: true }, {})).toHaveProperty("problem.field", "amount");
     expect(read(row("taxi"), { amount: "" })).toHaveProperty("problem.field", "amount");
     expect(read(imported, { amount: "-12.50" })).toMatchObject({ patch: { amount: 1250 } });
+    expect(read(imported, { reimbursable: "5" })).toHaveProperty("problem.field", "amount");
+  });
+  test("shows what's wrong under the field that it's about", () => {
+    const fieldOf = (id: string, patch: TransactionPatch) => {
+      const planned = planEdit(id, row(id), patch, records);
+      return (
+        "error" in planned &&
+        problemOf(planned.error, { ...fieldsOf(row(id)), ...patch } as TransactionFields).field
+      );
+    };
+    expect(fieldOf("lunch", { accountId: "dollars" })).toBe("account");
+    expect(fieldOf("lunch", { amount: 3000 })).toBe("reimbursable");
+    expect(fieldOf("pay", { amount: 1 })).toBe("amount");
   });
 });
 

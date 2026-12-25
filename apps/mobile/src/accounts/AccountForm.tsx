@@ -10,8 +10,9 @@ import type { Account, AccountType, Edit } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { currencySymbol } from "@moneymap/client/lib/money";
 import { uuidv7 } from "@moneymap/client/lib/uuid";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
+import { Platform } from "react-native";
 import {
   saveEdits,
   useCanEdit,
@@ -21,7 +22,7 @@ import {
 } from "../household/household";
 import { DateField } from "../ui/DateField";
 import { InputField, SelectField } from "../ui/Field";
-import { FormPage } from "../ui/FormPage";
+import { FormPage, NothingToEdit } from "../ui/FormPage";
 import { toast } from "../ui/toast";
 import { typeOptions } from "./typeOptions";
 
@@ -38,7 +39,25 @@ export function AccountForm() {
   // As it was when the form opened, because someone else can change it meanwhile.
   const [account] = useState(found);
   const canEdit = useCanEdit();
-  if (!canEdit || (id !== NEW && !account)) return <Redirect href="/accounts" />;
+  const router = useRouter();
+  if (!canEdit) {
+    return (
+      <NothingToEdit
+        title="Accounts"
+        text="You can see this household’s records, but you can’t change them."
+        onClose={() => router.back()}
+      />
+    );
+  }
+  if (id !== NEW && !account) {
+    return (
+      <NothingToEdit
+        title="Edit account"
+        text="Someone has deleted this account."
+        onClose={() => router.back()}
+      />
+    );
+  }
   return <Form account={account ?? null} />;
 }
 
@@ -66,9 +85,13 @@ function Form({ account }: { account: Account | null }) {
       hasTrades: account !== null && [...trades.values()].some((t) => t.accountId === account.id),
       hasAsset: account !== null && [...assets.values()].some((a) => a.loanId === account.id),
     });
-    if ("problems" in read) return setProblems(read.problems);
+    if ("problems" in read) {
+      setProblems(read.problems);
+      return false;
+    }
     close();
     void save(read.values);
+    return true;
   }
 
   async function save(values: Omit<Account, "id" | "disabledOn">) {
@@ -113,8 +136,10 @@ function Form({ account }: { account: Account | null }) {
         }
         error={problems.startBalance}
         prefix={currencySymbol(fields.currency)}
-        // iOS's keyboard for decimals has no minus.
-        keyboardType={owed ? "decimal-pad" : "numbers-and-punctuation"}
+        // iOS's keyboards for numbers have no minus, and Android doesn't have the one with punctuation.
+        keyboardType={
+          owed ? "decimal-pad" : Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric"
+        }
         placeholder="0.00"
         autoComplete="off"
         value={fields.startBalance}

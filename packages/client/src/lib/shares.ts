@@ -1,4 +1,5 @@
 import type { Currency } from "./money";
+import { plainDigits } from "./typedNumber";
 
 // Shares and prices are whole numbers of hundred-millionths, as on the server.
 export const E8 = 100_000_000;
@@ -8,11 +9,15 @@ const MOST = 9e15;
 
 // Null if it isn't a number that the server takes.
 export function parseE8(text: string): { size: number; isNegative: boolean } | null {
-  const plain = text.replace(/−/g, "-").replace(/[\s,$]|CA(?=\$)|US(?=\$)/g, "");
-  const match = /^([+-]?)(\d+\.?\d*|\.\d+)$/.exec(plain);
-  if (!match) return null;
-  const size = Math.round(Number(`${match[2]}e${PLACES}`));
-  return size > MOST ? null : { size, isNegative: match[1] === "-" && size > 0 };
+  const plain = text
+    .replace(/−/g, "-")
+    .replace(/\$|CA(?=\$)|US(?=\$)/g, "")
+    .trim();
+  const [, sign = "", rest = ""] = /^([+-]?)(.*)$/.exec(plain) ?? [];
+  const digits = plainDigits(rest, PLACES);
+  if (!digits || !/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
+  const size = Math.round(Number(`${digits}e${PLACES}`));
+  return size > MOST ? null : { size, isNegative: sign === "-" && size > 0 };
 }
 
 function decimals(size: number, least: number): string {

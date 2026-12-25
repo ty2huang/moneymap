@@ -19,7 +19,8 @@ interface Props {
   title: string;
   // Left out for someone who can only look.
   submitLabel?: string | undefined;
-  onSubmit: () => void;
+  // Whether that closes the page.
+  onSubmit?: () => boolean;
   onClose: () => void;
   children: ReactNode;
 }
@@ -31,6 +32,18 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Pr
   const content = useRef<HostInstance>(null);
   const [attempt, setAttempt] = useState(0);
   const [reveal] = useState(() => revealer(scroll, content));
+  // The page is still there for a moment after it's closed, when a second tap would save again or close the page below.
+  const isClosed = useRef(false);
+  const submit = () => {
+    if (isClosed.current || !onSubmit) return;
+    setAttempt((n) => n + 1);
+    isClosed.current = onSubmit();
+  };
+  const close = () => {
+    if (isClosed.current) return;
+    isClosed.current = true;
+    onClose();
+  };
   return (
     <KeyboardAvoidingView
       behavior="padding"
@@ -42,7 +55,7 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Pr
         <Txt look="heading" style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {title}
         </Txt>
-        <IconButton icon="x" label="Close" onPress={onClose} />
+        <IconButton icon="x" label="Close" onPress={close} />
       </View>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled">
         <View ref={content} style={styles.content}>
@@ -51,19 +64,25 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Pr
       </ScrollView>
       {submitLabel && (
         <View style={[styles.footer, { paddingBottom: footerSpace }]}>
-          <Button
-            testID="submit"
-            label={submitLabel}
-            onPress={() => {
-              setAttempt((n) => n + 1);
-              onSubmit();
-            }}
-          />
+          <Button testID="submit" label={submitLabel} onPress={submit} />
         </View>
       )}
     </KeyboardAvoidingView>
   );
 }
+
+interface NothingProps {
+  title: string;
+  text: string;
+  onClose: () => void;
+}
+
+// In place of a form that can't be used.
+export const NothingToEdit = ({ title, text, onClose }: NothingProps) => (
+  <FormPage title={title} onClose={onClose}>
+    <Txt>{text}</Txt>
+  </FormPage>
+);
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },

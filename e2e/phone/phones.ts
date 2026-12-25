@@ -1,4 +1,5 @@
 import { execFile } from "node:child_process";
+import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 
@@ -18,6 +19,9 @@ interface Phone {
   install: (app: string) => Promise<unknown>;
   // Has the phone find these ports of this computer at its own "localhost".
   share: (ports: readonly number[]) => Promise<void>;
+  // Has the phone end the app while another one is on screen, as it does when it needs the memory. Left out where the
+  // browser for signing in is a part of the app.
+  endInBack?: (app: string) => Promise<void>;
   maestroOptions: string[];
   // What it logged about apps that crashed or stopped answering.
   problems: () => Promise<string>;
@@ -36,6 +40,19 @@ const PHONES: Record<string, Phone> = {
     },
     async share(ports) {
       for (const port of ports) await adb("reverse", `tcp:${port}`, `tcp:${port}`);
+    },
+    async endInBack(app) {
+      const isRunning = () =>
+        adb("shell", "pidof", app).then(
+          () => true,
+          () => false,
+        );
+      // Android doesn't end an app that has only just left the screen.
+      for (let i = 0; i < 20 && (await isRunning()); i++) {
+        await adb("shell", "am", "kill", app);
+        await setTimeout(1000);
+      }
+      if (await isRunning()) throw new Error("Android didn't end the app");
     },
     maestroOptions: [],
     problems: () =>

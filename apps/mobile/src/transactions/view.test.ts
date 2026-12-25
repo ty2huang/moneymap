@@ -6,7 +6,16 @@ import {
 } from "@moneymap/client/data/model";
 import { expect, test } from "vitest";
 import { transactionBook } from "./book";
-import { itemsOf, NO_CATEGORY, periodOptions, START, shownIn, type View, wholeView } from "./view";
+import {
+  itemsOf,
+  NO_CATEGORY,
+  periodOptions,
+  START,
+  shownIn,
+  stillThere,
+  type View,
+  wholeView,
+} from "./view";
 
 const account = { id: "chequing", name: "Everyday Chequing", currency: "CAD" } as Account;
 const category = (id: string, name: string, parentId: string | null = null) => ({
@@ -73,6 +82,17 @@ test("the household's start date holds until someone chooses other dates", () =>
   expect(shown({}, "2026-06")).toEqual(["4", "3"]);
   expect(shown({ period: START }, "2026-06")).toEqual(["4", "3"]);
   expect(shown({ period: "2025" }, "2026-06")).toEqual(["1"]);
+});
+
+test("lets go of filters by something that was deleted", () => {
+  const there = { ...wholeView, categoryId: "food", accountId: "chequing", period: START };
+  expect(stillThere(there, data, "2026")).toBe(there);
+  expect(stillThere({ ...there, categoryId: NO_CATEGORY }, data, "2026")).toHaveProperty(
+    "categoryId",
+    NO_CATEGORY,
+  );
+  const gone = { ...wholeView, q: "bus", categoryId: "x", accountId: "x", period: START };
+  expect(stillThere(gone, data, null)).toEqual({ ...wholeView, q: "bus" });
 });
 
 test("offers the last 12 months and every year with transactions", () => {

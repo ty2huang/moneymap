@@ -17,11 +17,10 @@ import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
-import { accessTokens, households } from "../cloud/api";
+import { accessTokens, households, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
 import { isLate, Opening } from "../cloud/Gate";
 import { knownServers } from "../cloud/knownServers";
-import { signOut } from "../cloud/signOut";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
 import { queries } from "../device/queries";
@@ -31,6 +30,7 @@ import { type View, wholeView } from "../transactions/view";
 import { Button, ButtonRow } from "../ui/Button";
 import { Outside } from "../ui/Outside";
 import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
+import { leave } from "./leave";
 import { pageOnScreen } from "./page";
 import { SecurityCode } from "./SecurityCode";
 
@@ -59,7 +59,7 @@ function useDetails(householdId: string) {
 
 const lookAgain = () => void queries.invalidateQueries({ queryKey: ["me"] });
 
-function connect(userId: string, householdId: string) {
+function connect(userId: string, { id: householdId, name }: HouseholdMessage) {
   const access = new HouseholdAccess({ householdId, accessTokens, servers: knownServers });
   const getAccess: GetAccess = async (options) => {
     try {
@@ -80,17 +80,18 @@ function connect(userId: string, householdId: string) {
     page: pageOnScreen,
     unsaved: { ...file, onRefused: tellRefused },
   });
-  const leave = () => {
-    const { unsaved: count } = client.store.getState();
-    signOut({ count, isKept: file.isKept() });
+  const unsaved = () => ({ count: client.store.getState().unsaved, isKept: file.isKept() });
+  const leaving = {
+    signOut: () => leave(unsaved(), name, "Sign out", signOut),
+    switchTo: (id: string) => leave(unsaved(), name, "Switch", () => openHousehold(id)),
   };
-  return { access, client, leave };
+  return { access, client, leaving };
 }
 
 // Give it a key that changes with the household, because it keeps the first one's connection.
 export function OpenHousehold({ household, others, user, children }: Props) {
   const { id, name } = household;
-  const [{ access, client, leave }] = useState(() => connect(user.id, id));
+  const [{ access, client, leaving }] = useState(() => connect(user.id, household));
   const [book] = useState(() => transactionBook(user.id));
   const [view] = useState(() => createStore<View>(() => wholeView));
   const query = useDetails(id);
@@ -99,9 +100,9 @@ export function OpenHousehold({ household, others, user, children }: Props) {
   const refusal = useStore(client.store, (s) => s.refusal);
   const isOutageLong = useStore(client.store, (s) => s.outage === "long");
   const me = details?.people.find((person) => person.userId === user.id);
-  if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leave} />;
+  if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />;
 
-  const footer = <Elsewhere others={others} onSignOut={leave} />;
+  const footer = <Elsewhere others={others} {...leaving} />;
   const retry = () => client.retry();
   const server = details.household?.server;
   if (refusal === "server-changed" && access.serverKey) {
@@ -133,7 +134,7 @@ export function OpenHousehold({ household, others, user, children }: Props) {
     id,
     name,
     client,
-    signOut: leave,
+    ...leaving,
     user,
     me,
     people: details.people,
@@ -152,19 +153,20 @@ const ownersIn = (people: readonly Member[]) =>
 
 interface ElsewhereProps {
   others: readonly HouseholdMessage[];
-  onSignOut: () => void;
+  signOut: () => void;
+  switchTo: (id: string) => void;
 }
 
 // What someone can still do while the household can't be opened.
-const Elsewhere = ({ others, onSignOut }: ElsewhereProps) => (
+const Elsewhere = ({ others, signOut, switchTo }: ElsewhereProps) => (
   <>
     {others.map(({ id, name }) => (
       <ButtonRow key={id}>
-        <Button label={`Open ${name}`} look="secondary" onPress={() => openHousehold(id)} />
+        <Button label={`Open ${name}`} look="secondary" onPress={() => switchTo(id)} />
       </ButtonRow>
     ))}
     <ButtonRow>
-      <Button label="Sign out" look="ghost" onPress={onSignOut} />
+      <Button label="Sign out" look="ghost" onPress={signOut} />
     </ButtonRow>
   </>
 );

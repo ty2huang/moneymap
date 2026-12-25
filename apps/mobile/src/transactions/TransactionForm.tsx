@@ -1,4 +1,4 @@
-import type { Flow } from "@moneymap/client/data/model";
+import type { Edit, Flow } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { currencySymbol } from "@moneymap/client/lib/money";
 import { setType } from "@moneymap/client/transactions/categories";
@@ -17,7 +17,7 @@ import {
   type TransactionRow,
 } from "@moneymap/client/transactions/rows";
 import { planEdit } from "@moneymap/client/transactions/rules";
-import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../household/household";
@@ -25,12 +25,13 @@ import { Button, ButtonRow } from "../ui/Button";
 import { confirm } from "../ui/confirm";
 import { DateField } from "../ui/DateField";
 import { InputField, Segments, SelectField } from "../ui/Field";
-import { FormPage } from "../ui/FormPage";
+import { FormPage, NothingToEdit } from "../ui/FormPage";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { toast } from "../ui/toast";
 import type { TransactionData } from "./book";
 import { accountOptions, categoryOptions } from "./options";
+import { TransactionDetails } from "./TransactionDetails";
 
 const FLOWS = (["expense", "income"] satisfies Flow[]).map((key) => ({ key, label: TYPES[key] }));
 const MOST_SUGGESTIONS = 4;
@@ -42,10 +43,22 @@ export function TransactionForm() {
   const canEdit = useCanEdit();
   // As it was when the form opened, because someone else can change it meanwhile.
   const [row] = useState(() => rowFor(id, data, view.getState().accountId));
-  return row && (canEdit || !row.isNew) ? (
-    <Form row={row} data={data} />
-  ) : (
-    <Redirect href="/transactions" />
+  const router = useRouter();
+  const close = () => router.back();
+  if (canEdit && row) return <Form row={row} data={data} />;
+  // Someone who can't change it sees it as it is now.
+  const now = data.rows.find((r) => r.id === id);
+  if (now) return <TransactionDetails row={now} data={data} onClose={close} />;
+  return (
+    <NothingToEdit
+      title="Transaction"
+      text={
+        canEdit
+          ? "Someone has deleted this transaction."
+          : "You can see this household’s records, but you can’t change them."
+      }
+      onClose={close}
+    />
   );
 }
 
@@ -64,10 +77,19 @@ function rowFor(id: string, { rows, accounts }: TransactionData, filteredTo: str
   return account && blankTransaction(todayISO(), account.id, account.currency);
 }
 
+const problemOrNull = (error: string | undefined, fields: TransactionFields) =>
+  error === undefined ? null : problemOf(error, fields);
+
+// So that it's refused if someone else changed the same fields since the form opened, instead of overwriting them.
+function expecting(edit: Edit, row: TransactionRow): Edit {
+  if (edit.op !== "update" || edit.kind !== "transaction") return edit;
+  const fields = Object.keys(edit.patch) as (keyof typeof edit.patch)[];
+  return { ...edit, expected: Object.fromEntries(fields.map((field) => [field, row[field]])) };
+}
+
 function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
   const router = useRouter();
   const { client } = useHousehold();
-  const canEdit = useCanEdit();
   const { rows, categories, accounts } = data;
   const isNew = Boolean(row.isNew);
   const [fields, setFields] = useState(() => fieldsOf(row));
@@ -88,20 +110,22 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
 
   const choosePayee = (payee: string) => {
     setIsTypingPayee(false);
-    change(withPayee(payee));
+    change(withPayee(payee, isTypeChosen));
   };
-  const withPayee = (payee: string) => ({
-    payee,
-    ...usualCategory(rows, payee, { ...fields, amount: row.amount }, isTypeChosen),
-  });
+  const withPayee = (payee: string, isTypeGiven: boolean): Partial<TransactionFields> => {
+    if (!payee.trim() || payee === row.payee) return { payee };
+    const now = { ...fields, amount: row.amount };
+    return { payee, ...usualCategory(rows, payee, now, isTypeGiven) };
+  };
 
-  function submit() {
-    // Pressing the button doesn't take the keyboard away from the payee first.
-    const now = isTypingPayee ? { ...fields, ...withPayee(fields.payee) } : fields;
+  function submit(): boolean {
+    // Pressing the button doesn't take the keyboard away from the payee first. The page closes right after, so this
+    // can't change the type anymore: nobody would see it.
+    const now = isTypingPayee ? { ...fields, ...withPayee(fields.payee, true) } : fields;
     const read = readTransaction(now, row, accounts);
-    if ("problem" in read) return setProblem(read.problem);
-    const error = save(read.patch);
-    if (error) setProblem(problemOf(error, now));
+    const found = "problem" in read ? read.problem : problemOrNull(save(read.patch), now);
+    setProblem(found);
+    return !found;
   }
 
   function save(patch: TransactionPatch): string | undefined {
@@ -109,7 +133,7 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
     if ("error" in planned) return planned.error;
     close();
     if (planned.edit) {
-      void saveEdits(client, [planned.edit]).then((isSaved) => {
+      void saveEdits(client, [expecting(planned.edit, row)]).then((isSaved) => {
         if (isSaved) toast(isNew ? "Transaction added" : "Transaction saved");
       });
     }
@@ -132,12 +156,12 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
 
   return (
     <FormPage
-      title={isNew ? "Add transaction" : canEdit ? "Edit transaction" : "Transaction"}
-      submitLabel={canEdit ? (isNew ? "Add transaction" : "Save") : undefined}
+      title={isNew ? "Add transaction" : "Edit transaction"}
+      submitLabel={isNew ? "Add transaction" : "Save"}
       onSubmit={submit}
       onClose={close}
     >
-      <View style={styles.fields} pointerEvents={canEdit ? "auto" : "none"}>
+      <View style={styles.fields}>
         <Segments
           options={FLOWS}
           value={fields.type}
@@ -212,7 +236,7 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
           />
         )}
       </View>
-      {!isNew && canEdit && (
+      {!isNew && (
         <ButtonRow>
           <Button label="Delete" look="danger" icon="trash" onPress={askToDelete} />
         </ButtonRow>

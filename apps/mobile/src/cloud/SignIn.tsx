@@ -10,6 +10,7 @@ const PROBLEMS = {
   refused:
     "You weren’t signed in. Try again, and choose an account that’s allowed to use MoneyMap.",
   "no-browser": "MoneyMap couldn’t open a browser to sign in with. Install one, such as Chrome.",
+  "no-keychain": "This phone couldn’t keep you signed in. Restart it, then try again.",
   unreachable: "MoneyMap couldn’t be reached. Check your connection and try again.",
 };
 

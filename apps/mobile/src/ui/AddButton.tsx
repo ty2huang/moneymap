@@ -26,7 +26,7 @@ export const AddButton = ({ what, onPress }: Props) => (
 
 const styles = StyleSheet.create({
   button: {
-    height: 40,
+    minHeight: 40,
     flexDirection: "row",
     alignItems: "center",
     gap: 6,

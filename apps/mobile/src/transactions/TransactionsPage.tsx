@@ -8,9 +8,9 @@ import {
   signedCents,
   type TransactionRow,
 } from "@moneymap/client/transactions/rows";
-import { FlashList } from "@shopify/flash-list";
+import { FlashList, type FlashListRef } from "@shopify/flash-list";
 import { useRouter } from "expo-router";
-import { useMemo, useState } from "react";
+import { useDeferredValue, useMemo, useState } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
 import {
@@ -34,12 +34,14 @@ import { accountOptions, categoryOptions } from "./options";
 import {
   ALL,
   itemsOf,
+  type ListItem,
   type View as ListState,
   NO_CATEGORY,
   periodOf,
   periodOptions,
   START,
   shownIn,
+  stillThere,
   wholeView,
 } from "./view";
 
@@ -47,15 +49,22 @@ export function TransactionsPage() {
   const router = useRouter();
   const { book, view } = useHousehold();
   const data = useHouseholdState(book);
-  const state = useStore(view);
   const startFrom = startFor(useSettings(), "transactions");
+  const chosen = useStore(view);
+  const state = useMemo(() => stillThere(chosen, data, startFrom), [chosen, data, startFrom]);
+  // Typing stays quick while the list catches up.
+  const filter = useDeferredValue(state);
   const canEdit = useCanEdit();
   const today = useToday();
   const shown = useMemo(
-    () => shownIn(data, state, startFrom, today),
-    [data, state, startFrom, today],
+    () => shownIn(data, filter, startFrom, today),
+    [data, filter, startFrom, today],
   );
   const items = useMemo(() => itemsOf(shown), [shown]);
+  const [toTopOnFilter] = useState(() => (list: FlashListRef<ListItem> | null) => {
+    if (!list) return;
+    return view.subscribe(() => list.scrollToOffset({ offset: 0, animated: false }));
+  });
   const canAdd = canEdit && data.accounts.some((a) => !a.disabledOn);
   const add = () => router.navigate("/transaction/new");
   return (
@@ -75,7 +84,10 @@ export function TransactionsPage() {
           </View>
           <Filters data={data} state={state} startFrom={startFrom} today={today} />
           <FlashList
+            ref={toTopOnFilter}
             data={items}
+            // Otherwise a new transaction at the top is out of sight, above what was there.
+            maintainVisibleContentPosition={{ disabled: true }}
             keyExtractor={({ key }) => key}
             getItemType={({ is }) => is}
             keyboardShouldPersistTaps="handled"
@@ -138,7 +150,7 @@ function Totals({ rows }: { rows: readonly TransactionRow[] }) {
       {totals.map(([label, text]) => (
         <View key={label} style={styles.total} accessible>
           <Txt look="small">{label}</Txt>
-          <Txt look="strong" isNumber numberOfLines={1} adjustsFontSizeToFit>
+          <Txt look="strong" isNumber numberOfLines={2} adjustsFontSizeToFit>
             {text}
           </Txt>
         </View>
@@ -367,7 +379,7 @@ const styles = StyleSheet.create({
   search: { paddingHorizontal: GAP },
   chips: { paddingHorizontal: GAP, paddingVertical: 10, gap: 8, alignItems: "center" },
   chip: {
-    height: 34,
+    minHeight: 34,
     maxWidth: 220,
     flexDirection: "row",
     alignItems: "center",

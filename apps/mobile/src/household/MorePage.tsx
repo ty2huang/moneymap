@@ -1,7 +1,5 @@
-import { useRouter } from "expo-router";
 import { Fragment, type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { openHousehold } from "../cloud/chosenHousehold";
 import { JoinForm } from "../cloud/JoinForm";
 import { APP_VERSION } from "../device/build";
 import { Avatar } from "../ui/Avatar";
@@ -11,23 +9,16 @@ import { Page } from "../ui/Page";
 import { Sheet } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
-import { onceSaved, useHousehold } from "./household";
+import { useHousehold } from "./household";
 import { SecurityCode } from "./SecurityCode";
 
 const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 export function MorePage() {
-  const router = useRouter();
-  const { client, signOut, user, me, name, others } = useHousehold();
+  const { client, signOut, switchTo, user, me, name, others } = useHousehold();
   const [open, setOpen] = useState<"join" | "check" | null>(null);
   const close = () => setOpen(null);
   const { serverKey } = client;
-
-  const switchTo = (id: string) =>
-    onceSaved(client, () => {
-      router.navigate("/");
-      openHousehold(id);
-    });
 
   return (
     <Page title="More">

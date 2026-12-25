@@ -51,7 +51,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
       setProblem(found);
       focusFirstError();
     };
-    const read = readTransaction(fields, row, accounts);
+    const read = readTransaction(fields, row, accounts, openLinks);
     if ("problem" in read) return fail(read.problem);
     const error = onSave(read.patch, openLinks);
     if (error) fail(problemOf(error, fields));

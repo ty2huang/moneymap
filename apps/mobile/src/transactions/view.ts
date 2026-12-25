@@ -1,7 +1,7 @@
 import { dateOn, dateParts, todayISO } from "@moneymap/client/lib/dates";
 import { monthYearText, startMonthOf } from "@moneymap/client/lib/months";
 import { containsAll } from "@moneymap/client/lib/words";
-import { searchTexts, type TransactionRow } from "@moneymap/client/transactions/rows";
+import type { TransactionRow } from "@moneymap/client/transactions/rows";
 import type { StoreApi } from "zustand/vanilla";
 import type { TransactionData } from "./book";
 
@@ -25,6 +25,27 @@ export const wholeView: View = { q: "", period: null, accountId: null, categoryI
 export const periodOf = ({ period }: View, startFrom: string | null) =>
   period ?? (startFrom ? START : ALL);
 
+// Without filters by something that was deleted since, which would only hide everything.
+export function stillThere(
+  view: View,
+  { categories, accounts }: TransactionData,
+  startFrom: string | null,
+): View {
+  const { period, accountId, categoryId } = view;
+  const isGone = {
+    period: period === START && !startFrom,
+    accountId: accountId !== null && !accounts.some(({ id }) => id === accountId),
+    categoryId: categoryId !== null && categoryId !== NO_CATEGORY && !categories.get(categoryId),
+  };
+  if (!Object.values(isGone).includes(true)) return view;
+  return {
+    ...view,
+    ...(isGone.period && { period: null }),
+    ...(isGone.accountId && { accountId: null }),
+    ...(isGone.categoryId && { categoryId: null }),
+  };
+}
+
 const isIn = (date: string, period: string, startFrom: string | null, today: string) => {
   if (period === ALL) return true;
   if (period === START) return !startFrom || date.slice(0, 7) >= startMonthOf(startFrom, today);
@@ -32,7 +53,7 @@ const isIn = (date: string, period: string, startFrom: string | null, today: str
 };
 
 export function shownIn(
-  { rows, categories, accountName }: TransactionData,
+  { rows, categories, searchText }: TransactionData,
   view: View,
   startFrom: string | null,
   today = todayISO(),
@@ -51,7 +72,7 @@ export function shownIn(
       isIn(row.date, period, startFrom, today) &&
       (!accountId || row.accountId === accountId) &&
       isInCategory(row) &&
-      (!q.trim() || containsAll(searchTexts(row, categories, accountName).join(" "), q)),
+      (!q.trim() || containsAll(searchText(row), q)),
   );
 }
 

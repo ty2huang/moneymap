@@ -7,8 +7,12 @@ const isInFront = () => AppState.currentState !== "background";
 
 function watch(onChange: () => void) {
   const inFront = AppState.addEventListener("change", onChange);
-  const network = addNetworkStateListener(({ isConnected }) => {
-    if (isConnected) onChange();
+  let last = "";
+  // Android also calls this when only the strength of the Wi-Fi changes.
+  const network = addNetworkStateListener(({ isConnected, type }) => {
+    const now = isConnected ? String(type) : "";
+    if (now && now !== last) onChange();
+    last = now;
   });
   return () => {
     inFront.remove();

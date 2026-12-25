@@ -11,6 +11,10 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     id: submit
 - assertVisible: ".*Bus fare.*"
+# Until then it could still be on its way to the server.
+- extendedWaitUntil:
+    visible: ".*1 change not saved yet.*"
+    timeout: 60000
 - launchApp
 - extendedWaitUntil:
     visible: Opening The Lee Household…

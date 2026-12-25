@@ -24,12 +24,17 @@ export function useInvite(onDone?: () => void) {
     mutationFn: (inviteCode: string) => households.checkInviteCode({ inviteCode }),
   });
   const ask = useMutation({
-    mutationFn: ({ inviteCode }: { inviteCode: string; householdName: string }) =>
-      households.askToJoin({ inviteCode }),
-    onSuccess(_, { householdName }) {
+    mutationFn: ({
+      inviteCode,
+    }: {
+      inviteCode: string;
+      householdName: string;
+      token: string | null;
+    }) => households.askToJoin({ inviteCode }),
+    onSuccess(_, { householdName, token }) {
       void queries.invalidateQueries({ queryKey: ["me"] });
-      // The name isn't for whoever uses the phone next.
-      if (!session.getState().token) return;
+      // The name isn't for whoever signed in since.
+      if (session.getState().token !== token) return;
       toast(`You’ve asked to join ${householdName}. An owner has to let you in.`);
       onDone?.();
     },
@@ -60,7 +65,8 @@ export function useInvite(onDone?: () => void) {
       setIsWrong(!inviteCode);
       if (!inviteCode) return;
       if (check.data && !ask.error) {
-        ask.mutate({ inviteCode, householdName: check.data.householdName });
+        const { token } = session.getState();
+        ask.mutate({ inviteCode, householdName: check.data.householdName, token });
       } else {
         ask.reset();
         check.mutate(inviteCode);
