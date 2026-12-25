@@ -1,7 +1,7 @@
 import type { Page } from "@moneymap/client/data/model";
 import type { IconName } from "@moneymap/client/look/icons";
 import { Tabs } from "expo-router";
-import { StyleSheet } from "react-native";
+import { Platform, StyleSheet } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { showPage } from "../../household/page";
 import { Icon } from "../../ui/Icon";
@@ -35,13 +35,17 @@ export default function TabsLayout() {
         },
       }}
     >
-      {TABS.map(({ name, title, icon, page }) => (
+      {TABS.map(({ name, title, icon, page }, i) => (
         <Tabs.Screen
           key={name}
           name={name}
           listeners={{ focus: () => showPage(page) }}
           options={{
             title,
+            // Expo only has VoiceOver say this for labels that are plain text.
+            ...(Platform.OS === "ios" && {
+              tabBarAccessibilityLabel: `${title}, tab, ${i + 1} of ${TABS.length}`,
+            }),
             tabBarButtonTestID: `${title} tab`,
             tabBarLabel: ({ color }) => (
               <Txt

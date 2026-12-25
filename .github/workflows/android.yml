@@ -62,14 +62,15 @@ jobs:
         with:
           cache-read-only: false
       # Gradle's cache leaves out C++, which takes most of the build and only changes with the packages.
-      - uses: actions/cache@v6
+      - id: compiled
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
           key: ccache-android-x86_64-${{ hashFiles('pnpm-lock.yaml') }}
           restore-keys: ccache-android-x86_64-
       - run: sudo apt-get update && sudo apt-get install -y ccache
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @moneymap/mobile build:android && ccache --show-stats
+      - run: ccache --zero-stats && pnpm --filter @moneymap/mobile build:android && ccache --show-stats
         env:
           CMAKE_C_COMPILER_LAUNCHER: ccache
           CMAKE_CXX_COMPILER_LAUNCHER: ccache
@@ -81,6 +82,11 @@ jobs:
           CCACHE_SLOPPINESS: pch_defines,time_macros
           ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
           GRADLE_OPTS: -Dorg.gradle.caching=true
+      - if: steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
       - uses: ./.github/actions/maestro
       - name: Let the emulator use the processor's virtualization
         run: |

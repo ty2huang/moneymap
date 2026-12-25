@@ -11,7 +11,7 @@ The home server is released first, and the web app and cloud follow days later, 
 - When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in `packages/client/src/data/client.ts`. Release a server with it before the web app.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
 - `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
-- The phone apps are only tested when asked. Before merging something that could change or break them, such as a change to `packages/client` or the cloud, add the label `phones` to the pull request, and wait for both tests. See [apps/mobile](apps/mobile/README.md#test-it).
+- The phone apps are only tested when asked. Before merging something that could change or break them, such as a change to `packages/client` or the cloud, add the label `phones` to the pull request after the last push, and wait for both tests. If more is pushed, remove it and add it again. See [apps/mobile](apps/mobile/README.md#test-it).
 
 ## Comments
 
