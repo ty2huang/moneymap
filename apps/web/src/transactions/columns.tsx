@@ -120,26 +120,16 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
         const current = book.categoryOf(row.categoryId);
         const types = [row.type, ...FLOWS.filter((x) => x !== row.type)];
         return types.flatMap((type) =>
-          listedCategories(book, type, row.categoryId).flatMap((category) => {
-            const icon = iconNamed(category.icon);
+          listedCategories(book, type, row.categoryId).map((category) => {
             const isCurrent = category === current;
-            return [
-              {
-                label: category.name,
-                icon,
-                meta: type === row.type ? "" : TYPES[type],
-                patch: setCategory(book, row, category),
-                isCurrent,
-                isSearchOnly: type !== row.type && !isCurrent,
-              },
-              ...listedSubs(book, category, null).map((sub) => ({
-                label: sub.name,
-                icon,
-                meta: category.name,
-                patch: setCategory(book, row, sub),
-                isSearchOnly: true,
-              })),
-            ];
+            return {
+              label: category.name,
+              icon: iconNamed(category.icon),
+              meta: type === row.type ? "" : TYPES[type],
+              patch: setCategory(book, row, category),
+              isCurrent,
+              isSearchOnly: type !== row.type && !isCurrent,
+            };
           }),
         );
       },

@@ -6,7 +6,8 @@ import { openedInvite } from "./invite";
 import { Onboarding } from "./Onboarding";
 import { PairedHousehold } from "./PairedHousehold";
 
-type Page = { is: "household" } | { is: "invite"; code: string };
+type Page =
+  { is: "household"; typedInvite?: string } | { is: "invite"; code: string; isTyped?: boolean };
 
 const HOUSEHOLD: Page = { is: "household" };
 const storageKey = (userId: string) => `moneymap.household.${userId}`;
@@ -26,20 +27,30 @@ export function SignedIn({ user, me }: { user: User; me: GetMeResponse }) {
     showFirstPage();
   }
 
+  const household = households.find(({ id }) => id === chosenId) ?? households[0];
   if (page.is === "invite") {
     const close = () => {
       setPage(HOUSEHOLD);
       showFirstPage();
     };
-    return <Invitation key={page.code} user={user} code={page.code} onClose={close} />;
+    const correct = () => setPage({ is: "household", typedInvite: page.code });
+    return (
+      <Invitation
+        key={page.code}
+        user={user}
+        code={page.code}
+        onCorrect={page.isTyped && !household ? correct : undefined}
+        onClose={close}
+      />
+    );
   }
-  const household = households.find(({ id }) => id === chosenId) ?? households[0];
   if (!household) {
     return (
       <Onboarding
         user={user}
         waitingFor={waitingFor}
-        onInvite={(code) => setPage({ is: "invite", code })}
+        typedInvite={page.typedInvite}
+        onInvite={(code) => setPage({ is: "invite", code, isTyped: true })}
         onCreated={open}
       />
     );

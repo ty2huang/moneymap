@@ -2,9 +2,10 @@ import { expect } from "@playwright/test";
 import {
   addAccount,
   addTransaction,
-  createHousehold,
+  nameHousehold,
   openPage,
   openTransactionsOnPhone,
+  pairHousehold,
 } from "./pages.ts";
 import { signIn, test } from "./stack.ts";
 
@@ -14,7 +15,17 @@ test("a household pairs its home server and keeps its records there", async ({
 }) => {
   await signIn(stack, context, "Jordan Lee");
   const computer = await context.newPage();
-  await createHousehold(computer, stack);
+  await nameHousehold(computer);
+  const code = computer.getByLabel("Enter the code it shows");
+  // Codes have no I or O, so the server can’t have either of these.
+  await code.pressSequentially("IIIIII");
+  await expect(computer.getByText("No computer shows this code")).toBeVisible();
+  await code.click({ position: { x: 5, y: 5 } });
+  await code.press("O");
+  await expect(code).toHaveValue("OIIIII");
+  await expect(computer.getByText("No computer shows this code")).toBeVisible();
+  await code.press("End");
+  await pairHousehold(computer, stack);
 
   await addAccount(computer);
   await openPage(computer, "Transactions");

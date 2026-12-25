@@ -2,9 +2,9 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { hasNewer, isServerOnline, needsUpdate } from "@moneymap/client/cloud/serverStates";
 import { type HomeServer, MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { OnlineState } from "../backups/OnlineState";
-import { Fact, ServerCard } from "../backups/ServerCard";
+import { ServerCard, ServerRow } from "../backups/ServerCard";
 import { Icon } from "../ui/Icon";
 import { households } from "./api";
 import type { CardProps } from "./Card";
@@ -26,61 +26,70 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
   const hasFailed = state === ServerState.UPDATE_FAILED;
   const canUpdate =
     isOnline && server.canUpdate && !move && (hasFailed || needsUpdate(server) || hasNewer(server));
-  const facts = (
-    <>
-      <Fact label="Status">
-        {isUpdating ? (
-          <span className="state is-busy">Updating</span>
-        ) : isOnline && needsUpdate(server) ? (
-          <span className="state is-off">Needs an update</span>
-        ) : (
-          <OnlineState
-            isOnline={isOnline}
-            {...(lastSeenAt && { lastSeen: timestampDate(lastSeenAt) })}
-          />
-        )}
-      </Fact>
-      <Fact label="Computer">
-        <span className="server-name">{label}</span>
-        {isOwner && (
-          <button
-            type="button"
-            className="icon-btn"
-            title="Rename"
-            aria-label="Rename the computer"
-            onClick={() => setOpen("rename")}
-          >
-            <Icon name="pencil" size={15} />
-          </button>
-        )}
-      </Fact>
-    </>
-  );
   return (
     <ServerCard
       computer={<strong>{label}</strong>}
       isOwner={isOwner}
-      version={server.version && <Version server={server} />}
-      facts={facts}
-      actions={
-        <>
-          {!move && (
-            <button
-              type="button"
-              className="btn btn-secondary btn-sm"
-              disabled={isUpdating}
-              title={isUpdating ? "Can’t be moved while the server is updating" : undefined}
-              onClick={() => setOpen("move")}
-            >
-              Move to another computer
-            </button>
+      row={
+        <ServerRow
+          icon="computer"
+          title={
+            <>
+              <span>{label}</span>
+              {isOwner && (
+                <button
+                  type="button"
+                  className="icon-btn"
+                  title="Rename"
+                  aria-label="Rename the computer"
+                  onClick={() => setOpen("rename")}
+                >
+                  <Icon name="pencil" size={15} />
+                </button>
+              )}
+            </>
+          }
+          actions={
+            isOwner && (
+              <>
+                {!move && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary btn-sm"
+                    disabled={isUpdating}
+                    title={isUpdating ? "Can’t be moved while the server is updating" : undefined}
+                    aria-label="Move to another computer"
+                    onClick={() => setOpen("move")}
+                  >
+                    Move
+                  </button>
+                )}
+                {canUpdate && (
+                  <button type="button" className="btn btn-primary btn-sm" onClick={update}>
+                    {hasFailed ? "Try again" : "Update now"}
+                  </button>
+                )}
+              </>
+            )
+          }
+        >
+          {isUpdating ? (
+            <span className="state is-busy">Updating</span>
+          ) : isOnline && needsUpdate(server) ? (
+            <span className="state is-off">Needs an update</span>
+          ) : (
+            <OnlineState
+              isOnline={isOnline}
+              {...(lastSeenAt && { lastSeen: timestampDate(lastSeenAt) })}
+            />
           )}
-          {canUpdate && (
-            <button type="button" className="btn btn-primary btn-sm" onClick={update}>
-              {hasFailed ? "Try again" : "Update now"}
-            </button>
+          {isOwner && server.version && (
+            <>
+              {" · "}
+              <Version server={server} />
+            </>
           )}
-        </>
+        </ServerRow>
       }
     >
       {move && (
@@ -131,23 +140,19 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
 
 function Version({ server }: { server: HomeServer }) {
   const { state, version, latestVersion } = server;
-  const late = (text: string) => <span className="is-late">{text}</span>;
-  const status =
-    state === ServerState.UPDATING
-      ? hasNewer(server) && `updating to ${latestVersion}`
-      : state === ServerState.UPDATE_FAILED
-        ? late("update failed")
-        : !isServerOnline(server)
-          ? null
-          : needsUpdate(server)
-            ? late("update required")
-            : hasNewer(server)
-              ? `${latestVersion} is available`
-              : latestVersion && "up to date";
+  const isInstalling = state === ServerState.UPDATING;
+  let note: ReactNode = null;
+  if (state === ServerState.UPDATE_FAILED) {
+    note = <span className="is-late">update failed</span>;
+  } else if (hasNewer(server) && (isInstalling || isServerOnline(server))) {
+    note = `${latestVersion} is ${isInstalling ? "being installed" : "ready"}`;
+  } else if (latestVersion && isServerOnline(server) && !needsUpdate(server)) {
+    note = "up to date";
+  }
   return (
     <>
-      {version}
-      {status && <> · {status}</>}
+      version {version}
+      {note && <>, {note}</>}
     </>
   );
 }

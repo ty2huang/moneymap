@@ -699,7 +699,7 @@ func (*GetNetWorthRequest) Descriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{9}
 }
 
-// The end of each month since the first record, then today.
+// The end of each month since the first account's start date, then today. Without accounts, since the first asset was bought or valued.
 type GetNetWorthResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Points []*NetWorthPoint       `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`

@@ -32,6 +32,8 @@ export function MoveDialog(props: Props) {
   const [isOldLost, setIsOldLost] = useState(false);
   const withoutRecords = !isOldOnline && isOldLost;
   const move = useMutation({
+    // Without this, it would wait for the connection to come back.
+    networkMode: "always",
     mutationFn: () => households.moveServer({ householdId, ...pairing.request, withoutRecords }),
     onSuccess: onClose,
     onError(error) {
@@ -55,6 +57,7 @@ export function MoveDialog(props: Props) {
       size="sm"
       submitLabel={canMove ? (move.isPending ? "Starting…" : "Move") : undefined}
       isBusy={move.isPending}
+      isWaiting={pairing.isLooking}
       isDanger={withoutRecords}
       onSubmit={() => {
         if (canMove && pairing.isComplete()) move.mutate();
@@ -83,7 +86,7 @@ export function MoveDialog(props: Props) {
             </span>
           </label>
         )}
-        {canMove && <PairingFields pairing={pairing} />}
+        {canMove && <PairingFields pairing={pairing} isBusy={move.isPending} />}
       </div>
     </Dialog>
   );

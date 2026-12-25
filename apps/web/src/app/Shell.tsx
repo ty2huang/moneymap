@@ -47,8 +47,8 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Setup",
     items: [
       { label: "Categories", icon: "tag", to: "/categories" },
-      { label: "Household", icon: "users", to: "/household", Alert: BackupAlert },
       { label: "Preferences", icon: "sliders", to: "/preferences" },
+      { label: "Household", icon: "users", to: "/household", Alert: BackupAlert },
       { label: "Home server", icon: "server", to: "/home-server", Alert: BackupAlert },
     ],
   },

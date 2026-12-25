@@ -8,12 +8,24 @@ export async function openPage(page: Page, name: string) {
   await expect(page.getByRole("heading", { level: 1, name })).toBeVisible();
 }
 
-export async function createHousehold(page: Page, stack: Stack) {
+/** The first step of creating a household. */
+export async function nameHousehold(page: Page) {
   await page.goto("/");
+  await page.getByRole("button", { name: "Create a household" }).click();
   await page.getByLabel("Household name").fill("The Lee Household");
-  await page.getByLabel("Server pairing code").fill(await stack.pairingCode());
-  await expect(page.getByLabel("Computer name")).not.toBeEmpty();
+  await page.getByRole("button", { name: "Continue" }).click();
+}
+
+/** The second step. After a wrong code, the caret has to be at its end, where typing starts a new one. */
+export async function pairHousehold(page: Page, stack: Stack) {
+  await page.getByLabel("Enter the code it shows").pressSequentially(await stack.pairingCode());
+  await expect(page.getByRole("button", { name: "Rename" })).toBeVisible();
   await page.getByRole("button", { name: "Create household" }).click();
+}
+
+export async function createHousehold(page: Page, stack: Stack) {
+  await nameHousehold(page);
+  await pairHousehold(page, stack);
 }
 
 export async function addAccount(page: Page) {

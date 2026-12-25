@@ -1,5 +1,6 @@
 @import "./base.css";
 @import "./overlays.css";
+@import "./computerRules.css";
 
 .download-hero {
   color: #fff;
@@ -42,6 +43,20 @@
   font-size: 18px;
   color: rgba(255, 255, 255, 0.85);
   text-wrap: balance;
+}
+.download-intro .computer-rules {
+  width: fit-content;
+  margin: 24px auto 0;
+  padding: 14px 22px;
+  background: rgba(255, 255, 255, 0.08);
+}
+.download-intro .computer-rules :is(strong, .icon) {
+  color: inherit;
+}
+.download-intro .computer-rules ul {
+  flex-flow: row wrap;
+  justify-content: center;
+  gap: 8px 24px;
 }
 .download-intro .btn {
   height: 48px;

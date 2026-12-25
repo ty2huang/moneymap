@@ -263,6 +263,14 @@ const ICONS = {
     ["path", { d: "m12 17.5 4.5-5" }],
     ["circle", { cx: 12, cy: 17.5, r: 1.4, fill: "currentColor", stroke: "none" }],
   ],
+  folder: [
+    [
+      "path",
+      {
+        d: "M3.5 6.5a2 2 0 0 1 2-2h4l2.2 2.5h6.8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z",
+      },
+    ],
+  ],
   drive: [
     ["rect", { x: 3, y: 13, width: 18, height: 7, rx: 2 }],
     ["path", { d: "M4 13.5 6.4 5.6a2 2 0 0 1 1.9-1.4h7.4a2 2 0 0 1 1.9 1.4L20 13.5" }],
@@ -383,6 +391,21 @@ const ICONS = {
   redo: [
     ["path", { d: "m15 14 5-5-5-5" }],
     ["path", { d: "M20 9H9.5a5.5 5.5 0 0 0 0 11H13" }],
+  ],
+  wifi: [
+    ["path", { d: "M2.5 9a14 14 0 0 1 19 0" }],
+    ["path", { d: "M5.8 12.7a9.2 9.2 0 0 1 12.4 0" }],
+    ["path", { d: "M9 16.3a4.5 4.5 0 0 1 6 0" }],
+    ["path", { d: "M12 20h.01" }],
+  ],
+  computer: [
+    ["rect", { x: 3, y: 4, width: 18, height: 12.5, rx: 2 }],
+    ["path", { d: "M8.5 20.5h7M12 16.5v4" }],
+  ],
+  external: [
+    ["path", { d: "M14 4h6v6" }],
+    ["path", { d: "m20 4-9 9" }],
+    ["path", { d: "M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" }],
   ],
   sparkle: [
     [
