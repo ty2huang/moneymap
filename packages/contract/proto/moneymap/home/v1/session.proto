@@ -17,6 +17,15 @@ syntax = "proto3";
 // A server in local mode, which only has made-up records, leaves out the encryption. Then each WebSocket message is one
 // ClientMessage or ServerMessage.
 //
+// The access token in Hello is the cloud's word for who is asking. The server also wants proof that it's one of that
+// person's devices, and knows their identity from an owner:
+//
+//   - The first owner's is the one that the server first hears of, right after its household was made. Until then it
+//     takes the cloud's word, also for households and apps from before there were identities.
+//   - Everyone else's comes with AdmitPerson. The person signs their identity with the secret in an invite link, which the
+//     cloud never sees.
+//   - An owner who lost all their devices can use Recover, with a code that is only shown on the home computer.
+//
 //   app    -> Hello
 //   server -> Welcome, or Refused
 //   app    -> LoadRequest          server -> LoadPage, LoadPage, ... (done)
@@ -30,6 +39,7 @@ import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "moneymap/home/v1/records.proto";
 import "moneymap/home/v1/reports.proto";
+import "moneymap/identity/v1/identity.proto";
 
 option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1;homev1";
 
@@ -62,6 +72,11 @@ message ClientMessage {
     ListBackupsRequest list_backups = 43;
     StartBackupRequest start_backup = 44;
     StartRestoreRequest start_restore = 45;
+
+    CreateInviteRequest create_invite = 50;
+    AdmitPersonRequest admit_person = 51;
+    RecoverRequest recover = 52;
+    FinishRecoveryRequest finish_recovery = 53;
   }
 }
 
@@ -92,6 +107,10 @@ message ServerMessage {
     ServerStatus server_status = 40;
     DatabaseChunk database_chunk = 42;
     ListBackupsResponse backups = 43;
+
+    // The answer to requests that have nothing else to say.
+    Done done = 50;
+    RecoverResponse recover = 52;
   }
 }
 
@@ -104,7 +123,21 @@ message Hello {
   // The newest version of this contract the app knows. A new one only adds to the earlier ones:
   //   1  Up to MoneyMap Server 0.2.0
   //   2  Saves every kind of record, and answers every report
+  //   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
   uint32 protocol = 3;
+  // Without it, the server only lets apps in while it doesn't know anyone's identity yet.
+  DeviceProof device = 4;
+}
+
+// Shows that this connection is from one of a person's devices.
+message DeviceProof {
+  // The newest that the app has. The server remembers it if it's newer than the one it knows, and then disconnects devices
+  // that are no longer on it.
+  moneymap.identity.v1.Identity identity = 1;
+  // This device's public key.
+  bytes device_key = 2;
+  // By this device, of "moneymap-connect\n" followed by this connection's Noise handshake hash.
+  bytes signature = 3;
 }
 
 message RenewToken {
@@ -137,6 +170,9 @@ message Refused {
     REASON_NO_ACCESS = 4;
     // Restoring or updating. Try again shortly.
     REASON_BUSY = 5;
+    // The token is fine, but the server doesn't know the device: the person has a new identity, or removed the device. An
+    // owner can let a new identity in with AdmitPerson, or it can use Recover.
+    REASON_UNKNOWN_DEVICE = 6;
   }
 }
 
@@ -424,4 +460,52 @@ message DatabaseChunk {
   bool done = 2;
   // SHA-256 of the whole file, on the last chunk.
   bytes sha256 = 3;
+}
+
+message Done {}
+
+// Owners only. Has the server accept one person who shows that they have the invite link.
+message CreateInviteRequest {
+  // An Ed25519 public key. The link has the 16 random bytes that its private key comes from: their SHA-256 after
+  // "moneymap-invite\n". Neither may be sent to the cloud.
+  bytes key = 1;
+}
+
+// Owners only. Has the server remember a person's identity, in place of any it knew for them, whose devices are then
+// disconnected. Do this before AdmitMember in the cloud, which lets the person get access tokens. Sending it again does
+// nothing. CODE_NOT_FOUND if the invite was used by someone else, is more than 30 days old, or isn't from this server, and
+// CODE_INVALID if the person didn't have its link.
+message AdmitPersonRequest {
+  string user_id = 1;
+  moneymap.identity.v1.Identity identity = 2;
+  bytes invite_key = 3;
+  // By invite_key's private key, of "moneymap-join\n" followed by the SHA-256 of one of the identity's statements, which
+  // was the newest when they asked to join.
+  bytes signature = 4;
+}
+
+// Lets an owner back in who lost all their devices. It takes the place of Hello, and shows both sides that the other knows
+// the code on the home computer's screen, without giving a server in between more than one guess. That's CPace, the way
+// filippo.io/cpace does it. The app starts. The context is "app", "server", and "moneymap-recover\n" followed by this
+// connection's Noise handshake hash.
+//
+// Answered with RecoverResponse, or with Refused.REASON_NO_ACCESS if they aren't an owner. CODE_NOT_FOUND if the computer
+// shows no code, or no longer accepts it after a few wrong ones.
+message RecoverRequest {
+  string access_token = 1;
+  // With the new identity.
+  DeviceProof device = 2;
+  bytes cpace = 3;
+  // To show on the home computer.
+  string person_name = 4;
+}
+message RecoverResponse {
+  bytes cpace = 1;
+  // HMAC-SHA256 of "server" with the key from CPace. If it's wrong, so was the code.
+  bytes confirmation = 2;
+}
+// Answered with Done once the server knows the new identity instead of the old one. Then connect again with Hello.
+message FinishRecoveryRequest {
+  // HMAC-SHA256 of "app" with the key from CPace.
+  bytes confirmation = 1;
 }

@@ -15,6 +15,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -39,10 +40,12 @@ type Hub struct {
 	signIn  SignIn
 	backups *backup.Backups
 	market  Market
-	open    channel.Opener
-	version string
-	origins []string
-	move    moveOut
+	// Nil in local mode.
+	recovery *recovery.Recovery
+	open     channel.Opener
+	version  string
+	origins  []string
+	move     moveOut
 
 	maxPage int // bytes
 	// An app with more bytes than this waiting is disconnected. It catches up when it reconnects.
@@ -70,10 +73,10 @@ type liveApp struct {
 }
 
 // NewHub lets browsers in from the server's own web app, and from the web apps at origins, such as "https://example.com".
-func NewHub(s *store.Store, signIn SignIn, open channel.Opener, backups *backup.Backups, market Market, version string, origins ...string) *Hub {
+func NewHub(s *store.Store, signIn SignIn, open channel.Opener, backups *backup.Backups, market Market, recovery *recovery.Recovery, version string, origins ...string) *Hub {
 	closing, cancel := context.WithCancel(context.Background())
 	return &Hub{
-		store: s, signIn: signIn, open: open, backups: backups, market: market, version: version, origins: origins,
+		store: s, signIn: signIn, open: open, backups: backups, market: market, recovery: recovery, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
 		live: map[*session]*liveApp{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
 	}
@@ -108,7 +111,7 @@ func (h *Hub) load(ctx context.Context, s *session, access Access, requestID uin
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	// Checked with mu held, so that DropOutdated misses no app that is just starting to get updates or saving an edit.
-	if !h.signIn.StillAllows(access) {
+	if !h.stillAllows(access) {
 		s.stop()
 		return nil
 	}
@@ -153,7 +156,7 @@ func pagesOf(loaded *store.Loaded, maxPage int) []*homev1.LoadPage {
 func (h *Hub) commit(ctx context.Context, s *session, access Access, requestID uint32, req *homev1.CommitRequest) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
-	if !h.signIn.StillAllows(access) {
+	if !h.stillAllows(access) {
 		s.stop()
 		return nil
 	}
@@ -274,7 +277,7 @@ func (h *Hub) DropOutdated() {
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	for s, app := range h.live {
-		if !h.signIn.StillAllows(app.access) {
+		if !h.stillAllows(app.access) {
 			s.stop()
 		}
 	}

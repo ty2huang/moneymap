@@ -21,15 +21,18 @@ import (
 
 const (
 	// Protocol is the newest version of the contract that this server knows. session.proto lists them.
-	Protocol = 2
+	Protocol = 3
 	// Every server works with the apps of all earlier versions, because people get new servers first.
 	oldestProtocol = 1
+	// The first one whose apps show which device they're on.
+	deviceProtocol = 3
 
 	helloTimeout = 10 * time.Second
 	writeTimeout = 30 * time.Second
 	pingEvery    = 20 * time.Second
 
-	maxHello   = 64 << 10
+	// Enough for an identity with as many statements as it can have.
+	maxHello   = 512 << 10
 	maxMessage = 32 << 20
 
 	forever = time.Duration(math.MaxInt64)
@@ -111,7 +114,7 @@ func (s *session) run(ctx context.Context) {
 		if err != nil {
 			return
 		}
-		if !s.hub.signIn.StillAllows(access) {
+		if !s.hub.stillAllows(access) {
 			return
 		}
 		access = s.handle(ctx, access, msg)
@@ -145,6 +148,10 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 		s.download(downloadCtx, msg.GetRequestId(), request)
 		return Access{}, false
 	}
+	if request := msg.GetRecover(); request != nil {
+		s.recover(ctx, msg.GetRequestId(), request)
+		return Access{}, false
+	}
 	refuse := func(reason homev1.Refused_Reason) (Access, bool) {
 		s.refuse(ctx, msg.GetRequestId(), reason)
 		return Access{}, false
@@ -164,6 +171,17 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	access, err := s.hub.signIn.Check(hello.GetAccessToken())
 	if err != nil {
 		return refuse(homev1.Refused_REASON_BAD_TOKEN)
+	}
+	access.Device, err = s.meet(ctx, access.Member, hello.GetDevice())
+	if errors.Is(err, store.ErrUnknownDevice) {
+		if hello.GetProtocol() < deviceProtocol {
+			return refuse(homev1.Refused_REASON_APP_TOO_OLD)
+		}
+		return refuse(homev1.Refused_REASON_UNKNOWN_DEVICE)
+	}
+	if err != nil {
+		slog.Error("checking a device", "error", err)
+		return refuse(homev1.Refused_REASON_BUSY)
 	}
 	welcome, err := s.welcome(ctx, access.Member, min(hello.GetProtocol(), Protocol))
 	if errors.Is(err, store.ErrWrongHousehold) {
@@ -244,12 +262,17 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 		} else if err = s.hub.startTask(m, request.StartRestore.GetTaskId(), request.StartRestore.GetBackupId()); err == nil {
 			err = s.sendServerStatus(ctx, m, id)
 		}
+	case *homev1.ClientMessage_CreateInvite:
+		err = s.createInvite(ctx, m, id, request.CreateInvite)
+	case *homev1.ClientMessage_AdmitPerson:
+		err = s.admitPerson(ctx, m, id, request.AdmitPerson)
 	case *homev1.ClientMessage_RenewToken:
 		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
 		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID {
 			s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "access_token")
 			return access
 		}
+		renewed.Device = access.Device
 		access = renewed
 		s.hub.renewed(s, access)
 		s.endAt(access.Ends)
@@ -267,6 +290,10 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 	case err == nil || ctx.Err() != nil:
 	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold), errors.Is(err, errOwnersOnly):
 		s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "")
+	case errors.Is(err, store.ErrNoInvite):
+		s.sendError(id, homev1.Error_CODE_NOT_FOUND, "invite_key")
+	case errors.Is(err, store.ErrNotInvited):
+		s.sendError(id, homev1.Error_CODE_INVALID, "signature")
 	case errors.Is(err, store.ErrBadCommit):
 		s.sendError(id, homev1.Error_CODE_INVALID, "commit")
 	case errors.Is(err, backup.ErrBadSchedule):

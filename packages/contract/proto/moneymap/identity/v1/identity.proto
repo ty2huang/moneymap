@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+// How people's devices vouch for each other, so that nobody has to take the cloud's word for whose a device is.
+//
+// Each device makes a key of its own, and its private half never leaves it. A person's identity is the list of statements
+// that added and removed their devices, each signed by a device that was on the list then. The cloud keeps the list and
+// passes it on, but can't add to it. A home server remembers the identity of each person in its household, and only lets
+// in devices that are on it.
+//
+// Keys are for ECDSA with P-256 and SHA-256, because that's what browsers and phones can keep where nothing can read it.
+// A public key is an uncompressed point, 65 bytes long. A signature is r and then s, 32 bytes each.
+package moneymap.identity.v1;
+
+option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/identity/v1;identityv1";
+
+message Identity {
+  // Oldest first, and at most 1,000. The first adds the first device. Its SHA-256 is the identity's id.
+  repeated SignedStatement statements = 1;
+}
+
+message SignedStatement {
+  // A Statement. Keep these bytes, because encoding it again can give others.
+  bytes statement = 1;
+  // Of "moneymap-identity\n" followed by the statement, by the device in Statement.signed_by.
+  bytes signature = 2;
+}
+
+message Statement {
+  // SHA-256 of the statement before this one. Empty in the first.
+  bytes previous = 1;
+  // The public key of a device that is on the list, or in the first statement, of the one it adds.
+  bytes signed_by = 2;
+  oneof change {
+    // The public key of a device that was never on the list.
+    bytes add_device = 3;
+    // The public key of any device on the list but the last one. It can be signed_by.
+    bytes remove_device = 4;
+  }
+}

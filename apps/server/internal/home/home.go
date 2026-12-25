@@ -22,6 +22,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
@@ -38,8 +39,9 @@ type Options struct {
 	// Rates is where to download exchange rates, such as rates.BankOfCanada. Empty is nowhere.
 	Rates string
 	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
-	Prices  string
-	Backups *backup.Backups
+	Prices   string
+	Backups  *backup.Backups
+	Recovery *recovery.Recovery
 }
 
 type Home struct {
@@ -171,6 +173,9 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 	}
 	h.assignment.Store(assignment)
 	if h.household != nil {
+		if err := h.household.Forget(ctx, assignment.GetMemberChanges()); err != nil {
+			return fmt.Errorf("forgetting people who left: %w", err)
+		}
 		h.household.SetMovingOut(assignment.GetMovingOut().GetMoveId())
 		h.household.DropOutdated()
 	}
@@ -188,7 +193,7 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 	}
 	return OpenHousehold(ctx, HouseholdOptions{
 		Path: path, Household: describe(assigned),
-		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups,
+		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups, Recovery: h.options.Recovery,
 		Rates: h.options.Rates, Prices: h.options.Prices, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
 }
@@ -266,6 +271,11 @@ func (h *Home) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 func (h *Home) IsInUse() bool {
 	household := h.current()
 	return household != nil && household.IsInUse()
+}
+
+func (h *Home) ChecksDevices() bool {
+	household := h.current()
+	return household != nil && household.ChecksDevices()
 }
 
 func (h *Home) IsPaired() bool { return h.current() != nil }

@@ -9,10 +9,12 @@ import (
 	"time"
 
 	"connectrpc.com/connect"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/update"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 	"github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1/controlv1connect"
@@ -31,6 +33,9 @@ type Options struct {
 	IsConnected  func() bool
 	// Updates is nil if this server can't update itself.
 	Updates *update.Updates
+	// These are nil in local mode, which doesn't check devices.
+	Recovery      *recovery.Recovery
+	ChecksDevices func() bool
 	// Stop has the server stop soon, and stay stopped.
 	Stop func() error
 }
@@ -83,7 +88,7 @@ func (s service) GetStatus(ctx context.Context, request *controlv1.GetStatusRequ
 	status := &controlv1.GetStatusResponse{
 		Version: s.options.Version, ComputerName: s.options.ComputerName, WebOrigin: s.options.WebOrigin,
 		SecurityCode: s.options.SecurityCode, Paired: s.options.IsPaired(), MovingIn: s.options.IsMovingIn(),
-		Backup: backups, Update: s.updateStatus(),
+		Backup: backups, Update: s.updateStatus(), ChecksDevices: s.checksDevices(),
 	}
 	if s.options.WatchPairing != nil {
 		status.Connected = s.options.IsConnected()
@@ -118,6 +123,28 @@ func (s service) UpdateNow(ctx context.Context, _ *controlv1.UpdateNowRequest) (
 		slog.Warn("updating", "error", err)
 	}
 	return &controlv1.UpdateNowResponse{Update: s.updateStatus()}, nil
+}
+
+func (s service) checksDevices() bool {
+	return s.options.ChecksDevices != nil && s.options.ChecksDevices()
+}
+
+func (s service) StartOwnerRecovery(context.Context, *controlv1.StartOwnerRecoveryRequest) (*controlv1.StartOwnerRecoveryResponse, error) {
+	if !s.options.IsPaired() {
+		return nil, withProblem(errors.New("there's no household here yet"), controlv1.Problem_KIND_NOT_PAIRED)
+	}
+	if !s.checksDevices() {
+		return nil, connect.NewError(connect.CodeFailedPrecondition, errors.New("owners can still connect with any device, so nobody has to be let back in"))
+	}
+	return &controlv1.StartOwnerRecoveryResponse{Code: s.options.Recovery.Start(), Lasts: durationpb.New(recovery.Lasts)}, nil
+}
+
+func (s service) GetOwnerRecovery(context.Context, *controlv1.GetOwnerRecoveryRequest) (*controlv1.GetOwnerRecoveryResponse, error) {
+	if s.options.Recovery == nil {
+		return &controlv1.GetOwnerRecoveryResponse{}, nil
+	}
+	code, recovered := s.options.Recovery.Status()
+	return &controlv1.GetOwnerRecoveryResponse{Code: code, Recovered: recovered}, nil
 }
 
 func (s service) Stop(context.Context, *controlv1.StopRequest) (*controlv1.StopResponse, error) {

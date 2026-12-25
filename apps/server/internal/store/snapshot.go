@@ -30,7 +30,7 @@ type Description struct {
 	// IsUntouched is whether nobody has ever saved anything.
 	IsUntouched bool
 	// Version is different after every change that someone saves, and after a restore. Prices and exchange rates that the
-	// server downloads don't change it.
+	// server downloads don't change it. It's also different once the server knows other people or devices.
 	Version string
 }
 
@@ -46,7 +46,11 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 		return Description{}, err
 	}
 	zone, err := time.LoadLocation(row.TimeZone)
-	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: row.Epoch + "/" + last}, err
+	version := row.Epoch + "/" + last
+	if people := s.peopleVersion(); people != "" {
+		version += "/" + people
+	}
+	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: version}, err
 }
 
 type Contents struct {
@@ -57,7 +61,8 @@ type Contents struct {
 }
 
 // PrepareRestored checks a snapshot, updates it to this version, and makes apps load everything again once it's used.
-// Records of another household become this one's if mayAdopt is true, and are refused with ErrOtherHousehold if not.
+// Records of another household become this one's if mayAdopt is true, without its people, and are refused with
+// ErrOtherHousehold if not.
 func PrepareRestored(ctx context.Context, path string, household Household, mayAdopt bool) (contents Contents, err error) {
 	err = checkSnapshot(ctx, path, household.ID)
 	isOther := errors.Is(err, ErrOtherHousehold)
@@ -75,6 +80,11 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 	q := db.New(s.sql)
 	if err := q.SetEpoch(ctx, newID()); err != nil {
 		return Contents{}, err
+	}
+	if isOther {
+		if err := errors.Join(q.DeletePeople(ctx), q.DeleteInvites(ctx)); err != nil {
+			return Contents{}, err
+		}
 	}
 	settings, err := q.GetHousehold(ctx)
 	if err != nil {

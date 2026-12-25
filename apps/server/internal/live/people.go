@@ -1,0 +1,159 @@
+package live
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+
+	"github.com/coder/websocket"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/identity"
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
+	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+func (h *Hub) stillAllows(access Access) bool {
+	return h.signIn.StillAllows(access) && h.store.Knows(access.Member.UserID, access.Device)
+}
+
+// readProof gives the identity that a device showed that it belongs to.
+func (s *session) readProof(proof *homev1.DeviceProof) (*identity.Identity, error) {
+	if err := identity.IsFromConnection(proof.GetDeviceKey(), s.channel.Binding(), proof.GetSignature()); err != nil {
+		return nil, err
+	}
+	shown, err := identity.Read(proof.GetIdentity())
+	if err != nil {
+		return nil, err
+	}
+	if !shown.Has(proof.GetDeviceKey()) {
+		return nil, errors.New("the device isn't on its own list")
+	}
+	return shown, nil
+}
+
+func (s *session) meet(ctx context.Context, m member.Member, proof *homev1.DeviceProof) (device []byte, err error) {
+	var shown *identity.Identity
+	if proof != nil {
+		if shown, err = s.readProof(proof); err != nil {
+			return nil, errors.Join(store.ErrUnknownDevice, err)
+		}
+	}
+	hasChanged, err := s.hub.store.Meet(ctx, m, proof.GetDeviceKey(), shown)
+	if hasChanged {
+		s.hub.DropOutdated()
+	}
+	return proof.GetDeviceKey(), err
+}
+
+func (s *session) sendDone(requestID uint32) {
+	s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Done{Done: &homev1.Done{}}})
+}
+
+func (s *session) createInvite(ctx context.Context, m member.Member, requestID uint32, request *homev1.CreateInviteRequest) error {
+	if m.Role != homev1.Role_ROLE_OWNER {
+		return errOwnersOnly
+	}
+	if !identity.IsInviteKey(request.GetKey()) {
+		s.sendError(requestID, homev1.Error_CODE_INVALID, "key")
+		return nil
+	}
+	if err := s.hub.store.CreateInvite(ctx, request.GetKey()); err != nil {
+		return err
+	}
+	s.sendDone(requestID)
+	return nil
+}
+
+func (s *session) admitPerson(ctx context.Context, m member.Member, requestID uint32, request *homev1.AdmitPersonRequest) error {
+	if m.Role != homev1.Role_ROLE_OWNER {
+		return errOwnersOnly
+	}
+	if request.GetUserId() == "" {
+		s.sendError(requestID, homev1.Error_CODE_INVALID, "user_id")
+		return nil
+	}
+	joining, err := identity.Read(request.GetIdentity())
+	if err != nil {
+		s.sendError(requestID, homev1.Error_CODE_INVALID, "identity")
+		return nil
+	}
+	if err := s.hub.store.Admit(ctx, request.GetUserId(), joining, request.GetInviteKey(), request.GetSignature()); err != nil {
+		return err
+	}
+	s.hub.DropOutdated()
+	s.sendDone(requestID)
+	return nil
+}
+
+// recover takes the place of hello for an owner who lost all their devices.
+func (s *session) recover(ctx context.Context, requestID uint32, request *homev1.RecoverRequest) {
+	if s.hub.move.isOn() {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
+		return
+	}
+	access, err := s.hub.signIn.Check(request.GetAccessToken())
+	if err != nil {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_BAD_TOKEN)
+		return
+	}
+	if access.Member.Role != homev1.Role_ROLE_OWNER {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_NO_ACCESS)
+		return
+	}
+	shown, err := s.readProof(request.GetDevice())
+	if err != nil {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_UNKNOWN_DEVICE)
+		return
+	}
+	answer := func(message *homev1.ServerMessage) error {
+		data, err := encode(requestID, message)
+		if err != nil {
+			return err
+		}
+		return s.writeSoon(ctx, data)
+	}
+	noCode := func() {
+		_ = answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Error{Error: &homev1.Error{Code: homev1.Error_CODE_NOT_FOUND}}})
+		_ = s.socket.Close(websocket.StatusPolicyViolation, "no such code")
+	}
+	if s.hub.recovery == nil {
+		noCode()
+		return
+	}
+	attempt, err := s.hub.recovery.Try(request.GetCpace(), s.channel.Binding())
+	if err != nil {
+		noCode()
+		return
+	}
+	if err := answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Recover{Recover: &homev1.RecoverResponse{
+		Cpace: attempt.CPace, Confirmation: attempt.Confirmation,
+	}}}); err != nil {
+		return
+	}
+	msg, err := s.read(ctx)
+	if err != nil {
+		return
+	}
+	requestID = msg.GetRequestId()
+	err = attempt.Finish(msg.GetFinishRecovery().GetConfirmation(), request.GetPersonName(), func() error {
+		if !s.hub.signIn.StillAllows(access) {
+			return recovery.ErrNoCode
+		}
+		return s.hub.store.Recover(ctx, access.Member.UserID, shown)
+	})
+	if errors.Is(err, recovery.ErrNoCode) || errors.Is(err, recovery.ErrWrongCode) {
+		noCode()
+		return
+	}
+	if err != nil {
+		slog.Error("letting an owner back in", "error", err)
+		_ = s.socket.Close(websocket.StatusInternalError, "couldn't save it")
+		return
+	}
+	s.hub.DropOutdated()
+	slog.Info("let an owner back in with the code on this computer")
+	_ = answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Done{Done: &homev1.Done{}}})
+	_ = s.socket.Close(websocket.StatusNormalClosure, "")
+}

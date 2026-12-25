@@ -30,6 +30,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/market"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/rates"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/setup"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
@@ -58,7 +59,7 @@ type config struct {
 
 func main() {
 	args := os.Args[1:]
-	if len(args) > 0 && slices.Contains([]string{"status", "update", "backup", "stop", "start"}, args[0]) {
+	if len(args) > 0 && slices.Contains([]string{"status", "update", "backup", "recover", "stop", "start"}, args[0]) {
 		if err := controlCommand(args); err != nil {
 			fmt.Fprintln(os.Stderr, err)
 			os.Exit(1)
@@ -106,6 +107,7 @@ moneymap-server start       starts it again
 moneymap-server status      shows the pairing code, or how the server is doing
 moneymap-server update      installs the newest version now, instead of when nobody is using the server
 moneymap-server backup      shows the commands for backing up and restoring
+moneymap-server recover     lets an owner back in who lost all their devices
 
 Options:
 `))
@@ -231,9 +233,10 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 	if err != nil {
 		return err
 	}
+	ownerRecovery := &recovery.Recovery{}
 	served, err := home.Open(ctx, home.Options{
 		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
-		Rates: rates.BankOfCanada, Prices: market.YahooFinance,
+		Rates: rates.BankOfCanada, Prices: market.YahooFinance, Recovery: ownerRecovery,
 	})
 	if err != nil {
 		return err
@@ -313,7 +316,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 		return serveControl(ctx, controls, service.Options{
 			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing, IsConnected: link.IsConnected,
-			Updates: updates, Stop: stop,
+			Updates: updates, Recovery: ownerRecovery, ChecksDevices: served.ChecksDevices, Stop: stop,
 		})
 	})
 	group.Go(func() error {

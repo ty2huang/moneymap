@@ -14,6 +14,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -45,6 +46,7 @@ type move struct {
 	key            ed25519.PrivateKey
 	public         ed25519.PublicKey
 	cloud          moveCloud
+	conn           channel.Conn // of an app at the old server
 }
 
 func newIdentity(t *testing.T) cloud.Identity {
@@ -71,6 +73,13 @@ func moveToken(t *testing.T, key ed25519.PrivateKey, newServerID, moveID, use st
 // startMove has a household with one account on the old server, and tells both servers that it moves.
 func startMove(t *testing.T, newDir string) *move {
 	t.Helper()
+	m := prepareMove(t, newDir)
+	m.start(t)
+	return m
+}
+
+func prepareMove(t *testing.T, newDir string) *move {
+	t.Helper()
 	public, private, _ := ed25519.GenerateKey(nil)
 	m := &move{from: open(t, t.TempDir()), to: open(t, newDir), key: private, public: public}
 	for home, url := range map[*Home]*string{m.from: &m.fromURL, m.to: &m.toURL} {
@@ -79,14 +88,18 @@ func startMove(t *testing.T, newDir string) *move {
 		*url = server.URL
 	}
 	assign(t, m.from, assignment(public, oneHousehold))
-	conn, _ := signInTo(t, m.from, m.fromURL, private, oneHousehold)
-	addAccount(t, conn, "Moved")
+	m.conn, _ = signInTo(t, m.from, m.fromURL, private, oneHousehold)
+	addAccount(t, m.conn, "Moved")
+	return m
+}
 
-	leaving := assignment(public, oneHousehold)
+func (m *move) start(t *testing.T) {
+	t.Helper()
+	leaving := assignment(m.public, oneHousehold)
 	leaving.MovingOut = &cloudv1.MovingOut{MoveId: oneMove}
 	disconnected := make(chan error)
 	go func() {
-		_, err := conn.Read(t.Context())
+		_, err := m.conn.Read(t.Context())
 		disconnected <- err
 	}()
 	assign(t, m.from, leaving)
@@ -97,12 +110,11 @@ func startMove(t *testing.T, newDir string) *move {
 	m.cloud = moveCloud{
 		Identity: identity,
 		source: &cloudv1.MoveSource{
-			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, private, identity.ID(), oneMove, "move"),
+			Url: m.fromURL, ChannelKey: m.from.options.ChannelKey.Public(), Token: moveToken(t, m.key, identity.ID(), oneMove, "move"),
 		},
 		reports: make(chan cloudv1.MoveProgress, 1),
 	}
 	assign(t, m.to, m.movingIn(oneMove))
-	return m
 }
 
 func (m *move) movingIn(id string) *cloudv1.Assignment {

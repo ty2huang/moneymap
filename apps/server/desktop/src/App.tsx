@@ -9,6 +9,7 @@ import { appName } from "./edition";
 import { Hero } from "./Hero";
 import { Home } from "./Home";
 import { moment } from "./moment";
+import { OwnerRecovery, useOwnerRecovery } from "./OwnerRecovery";
 import { RecoveryKey } from "./RecoveryKey";
 import type { ScreenName } from "./Screen";
 import { SecurityCode } from "./SecurityCode";
@@ -160,7 +161,10 @@ function Running({
   onOpen,
 }: PageProps & { status: GetStatusResponse }) {
   const [lastOpen, setLastOpen] = useState<ScreenName | null>(null);
+  const recovery = useOwnerRecovery();
   const show = (name: ScreenName) => {
+    // The code is made when someone asks for it, not when the screen appears again.
+    if (name === "owner-recovery") recovery.mutate();
     onOpen(name);
     setLastOpen(name);
   };
@@ -188,6 +192,7 @@ function Running({
     return <RecoveryKey isSaved={status.backup.recoveryKeyConfirmed} onBack={back} />;
   }
   if (open === "security-code") return <SecurityCode code={status.securityCode} onBack={back} />;
+  if (open === "owner-recovery") return <OwnerRecovery recovery={recovery} onBack={back} />;
   return <Home status={status} backUp={backUp} folder={folder} lastOpen={lastOpen} onOpen={show} />;
 }
 

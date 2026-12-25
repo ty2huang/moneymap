@@ -5,7 +5,8 @@
   "exports": {
     "./home": "./src/home.ts",
     "./cloud": "./src/cloud.ts",
-    "./control": "./src/control.ts"
+    "./control": "./src/control.ts",
+    "./identity": "./src/identity.ts"
   },
   "scripts": {
     "generate": "buf generate",

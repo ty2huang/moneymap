@@ -14,7 +14,9 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/market"
 	"github.com/ty2huang/moneymap/apps/server/internal/rates"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 )
 
 type HouseholdOptions struct {
@@ -28,6 +30,8 @@ type HouseholdOptions struct {
 	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
 	Prices  string
 	Version string
+	// Recovery is nil in local mode, where nobody can lose their devices.
+	Recovery *recovery.Recovery
 	// Origins are the web apps that may connect, besides one that this server serves itself.
 	Origins []string
 }
@@ -69,7 +73,7 @@ func (h *Household) open(ctx context.Context) error {
 
 func (h *Household) letAppsIn() {
 	prices := market.NewKeeper(h.yahoo, h.records)
-	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, prices, h.options.Version, h.options.Origins...)
+	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, prices, h.options.Recovery, h.options.Version, h.options.Origins...)
 	if h.movingOut != "" {
 		h.hub.MoveOut(h.options.Path + ".leaving")
 		h.stopDownloads = func() {}
@@ -153,6 +157,31 @@ func (h *Household) DropOutdated() {
 	}
 }
 
+// Forget has the household forget people who were removed from it.
+func (h *Household) Forget(ctx context.Context, changes []*cloudv1.MemberChange) error {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.records == nil {
+		// The cloud says it again after a restart, which is what it takes to open them.
+		return nil
+	}
+	for _, change := range changes {
+		if !change.GetRemoved() {
+			continue
+		}
+		if err := h.records.Forget(ctx, change.GetUserId(), change.GetChangedAt().AsTime()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (h *Household) ChecksDevices() bool {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	return h.records != nil && h.records.ChecksDevices()
+}
+
 func (h *Household) IsInUse() bool {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
@@ -199,6 +228,9 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 	}
 	if err == nil && h.movingOut != "" {
 		err = errMovingOut
+	}
+	if err == nil {
+		err = h.records.KeepPeople(ctx, path)
 	}
 	if err != nil {
 		h.letAppsIn()

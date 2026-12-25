@@ -102,6 +102,33 @@ func (q *Queries) DeleteCategory(ctx context.Context, id string) error {
 	return err
 }
 
+const deleteInvites = `-- name: DeleteInvites :exec
+DELETE FROM invites
+`
+
+func (q *Queries) DeleteInvites(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deleteInvites)
+	return err
+}
+
+const deleteOldInvites = `-- name: DeleteOldInvites :exec
+DELETE FROM invites WHERE made_at < ?
+`
+
+func (q *Queries) DeleteOldInvites(ctx context.Context, madeAt int64) error {
+	_, err := q.db.ExecContext(ctx, deleteOldInvites, madeAt)
+	return err
+}
+
+const deletePeople = `-- name: DeletePeople :exec
+DELETE FROM people
+`
+
+func (q *Queries) DeletePeople(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, deletePeople)
+	return err
+}
+
 const deleteReimbursement = `-- name: DeleteReimbursement :exec
 DELETE FROM reimbursements WHERE id = ?
 `
@@ -361,6 +388,17 @@ func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 		&i.StartSkips,
 		&i.Version,
 	)
+	return i, err
+}
+
+const getInvite = `-- name: GetInvite :one
+SELECT "key", made_at, used_by FROM invites WHERE key = ?
+`
+
+func (q *Queries) GetInvite(ctx context.Context, key []byte) (Invite, error) {
+	row := q.db.QueryRowContext(ctx, getInvite, key)
+	var i Invite
+	err := row.Scan(&i.Key, &i.MadeAt, &i.UsedBy)
 	return i, err
 }
 
@@ -842,6 +880,21 @@ func (q *Queries) InsertHousehold(ctx context.Context, arg InsertHouseholdParams
 		arg.TimeZone,
 		arg.Epoch,
 	)
+	return err
+}
+
+const insertInvite = `-- name: InsertInvite :exec
+INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
+`
+
+type InsertInviteParams struct {
+	Key    []byte  `json:"key"`
+	MadeAt int64   `json:"made_at"`
+	UsedBy *string `json:"used_by"`
+}
+
+func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) error {
+	_, err := q.db.ExecContext(ctx, insertInvite, arg.Key, arg.MadeAt, arg.UsedBy)
 	return err
 }
 
@@ -1409,6 +1462,33 @@ func (q *Queries) ListChangesSinceNewestFirst(ctx context.Context, seq int64) ([
 	return items, nil
 }
 
+const listInvites = `-- name: ListInvites :many
+SELECT "key", made_at, used_by FROM invites
+`
+
+func (q *Queries) ListInvites(ctx context.Context) ([]Invite, error) {
+	rows, err := q.db.QueryContext(ctx, listInvites)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Invite{}
+	for rows.Next() {
+		var i Invite
+		if err := rows.Scan(&i.Key, &i.MadeAt, &i.UsedBy); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listLaterChangesToSameRecords = `-- name: ListLaterChangesToSameRecords :many
 SELECT changes.seq, changes.position, changes.record_type, changes.record_id, changes.operation, changes."before", changes."after"
 FROM (SELECT DISTINCT record_type, record_id FROM changes AS own WHERE own.seq = ?1) AS touched
@@ -1468,6 +1548,33 @@ func (q *Queries) ListLinksOf(ctx context.Context, transactionID string) ([]Reim
 			&i.AmountCents,
 			&i.Version,
 		); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listPeople = `-- name: ListPeople :many
+SELECT user_id, identity, removed_at_ms FROM people
+`
+
+func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
+	rows, err := q.db.QueryContext(ctx, listPeople)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	items := []Person{}
+	for rows.Next() {
+		var i Person
+		if err := rows.Scan(&i.UserID, &i.Identity, &i.RemovedAtMs); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2120,6 +2227,20 @@ func (q *Queries) ListValuesOfAsset(ctx context.Context, assetID string) ([]Asse
 	return items, nil
 }
 
+const putInvite = `-- name: PutInvite :exec
+INSERT INTO invites (key, made_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING
+`
+
+type PutInviteParams struct {
+	Key    []byte `json:"key"`
+	MadeAt int64  `json:"made_at"`
+}
+
+func (q *Queries) PutInvite(ctx context.Context, arg PutInviteParams) error {
+	_, err := q.db.ExecContext(ctx, putInvite, arg.Key, arg.MadeAt)
+	return err
+}
+
 const putMemberSettings = `-- name: PutMemberSettings :exec
 INSERT INTO member_settings (user_id, category_sort, report_hidden, version) VALUES (?, ?, ?, ?)
 ON CONFLICT (user_id) DO UPDATE SET category_sort = excluded.category_sort, report_hidden = excluded.report_hidden,
@@ -2140,6 +2261,22 @@ func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsPa
 		arg.ReportHidden,
 		arg.Version,
 	)
+	return err
+}
+
+const putPerson = `-- name: PutPerson :exec
+INSERT INTO people (user_id, identity, removed_at_ms) VALUES (?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET identity = excluded.identity, removed_at_ms = excluded.removed_at_ms
+`
+
+type PutPersonParams struct {
+	UserID      string `json:"user_id"`
+	Identity    []byte `json:"identity"`
+	RemovedAtMs int64  `json:"removed_at_ms"`
+}
+
+func (q *Queries) PutPerson(ctx context.Context, arg PutPersonParams) error {
+	_, err := q.db.ExecContext(ctx, putPerson, arg.UserID, arg.Identity, arg.RemovedAtMs)
 	return err
 }
 
@@ -2217,6 +2354,20 @@ UPDATE household SET epoch = ? WHERE only_row = 1
 
 func (q *Queries) SetEpoch(ctx context.Context, epoch string) error {
 	_, err := q.db.ExecContext(ctx, setEpoch, epoch)
+	return err
+}
+
+const setInviteUsed = `-- name: SetInviteUsed :exec
+UPDATE invites SET used_by = ? WHERE key = ?
+`
+
+type SetInviteUsedParams struct {
+	UsedBy *string `json:"used_by"`
+	Key    []byte  `json:"key"`
+}
+
+func (q *Queries) SetInviteUsed(ctx context.Context, arg SetInviteUsedParams) error {
+	_, err := q.db.ExecContext(ctx, setInviteUsed, arg.UsedBy, arg.Key)
 	return err
 }
 

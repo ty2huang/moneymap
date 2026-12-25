@@ -729,7 +729,9 @@ type MemberChange struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// By the cloud's clock, like the times in access tokens. Refuse tokens whose role_at isn't after this.
-	ChangedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	ChangedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	// They're no longer in the household, so forget their identity. Kept until they're back in, unlike other changes.
+	Removed       bool `protobuf:"varint,3,opt,name=removed,proto3" json:"removed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -776,6 +778,13 @@ func (x *MemberChange) GetChangedAt() *timestamppb.Timestamp {
 		return x.ChangedAt
 	}
 	return nil
+}
+
+func (x *MemberChange) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
 }
 
 type AssignedHousehold struct {
@@ -1336,11 +1345,12 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\tmoving_in\x18\x06 \x01(\v2$.moneymap.cloud.v1.AssignedHouseholdR\bmovingIn\x12\x17\n" +
 	"\amove_id\x18\a \x01(\tR\x06moveId\"$\n" +
 	"\tMovingOut\x12\x17\n" +
-	"\amove_id\x18\x01 \x01(\tR\x06moveId\"b\n" +
+	"\amove_id\x18\x01 \x01(\tR\x06moveId\"|\n" +
 	"\fMemberChange\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x129\n" +
 	"\n" +
-	"changed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\"\\\n" +
+	"changed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x18\n" +
+	"\aremoved\x18\x03 \x01(\bR\aremoved\"\\\n" +
 	"\x11AssignedHousehold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12\x1b\n" +

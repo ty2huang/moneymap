@@ -47,7 +47,7 @@ func startServer(t *testing.T, configure ...func(*Hub)) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	hub := NewHub(records, signIn, channel.Unencrypted, backups, &fakeMarket{}, "test")
+	hub := NewHub(records, signIn, channel.Unencrypted, backups, &fakeMarket{}, nil, "test")
 	for _, change := range configure {
 		change(hub)
 	}

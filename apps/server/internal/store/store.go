@@ -42,6 +42,7 @@ type Store struct {
 	household string
 	now       func() time.Time
 	ledgers   ledgerCache
+	people    people
 }
 
 func Open(ctx context.Context, path string, household Household) (*Store, error) {
@@ -101,6 +102,9 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 		return fmt.Errorf("updating the database: %w", err)
 	}
 
+	if err := s.loadPeople(ctx); err != nil {
+		return err
+	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
 		row, err := q.GetHousehold(ctx)

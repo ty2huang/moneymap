@@ -147,6 +147,12 @@ p {
   gap: 16px;
   margin-top: 16px;
 }
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+  justify-content: center;
+}
 .rows {
   width: 100%;
   overflow: hidden;

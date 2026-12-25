@@ -52,6 +52,8 @@ vi.mock("./api", async (original) => ({
     inspectBackup: vi.fn(),
     restoreBackup: vi.fn(),
     updateNow: vi.fn(),
+    startOwnerRecovery: vi.fn(),
+    getOwnerRecovery: vi.fn(),
   },
 }));
 
@@ -139,7 +141,33 @@ test("shows the security code only when asked", async () => {
   fireEvent.click(button);
   expect(screen.getByText("7KQF-29XN")).toBeDefined();
   await click("Back");
+  expect(screen.queryByText("Let an owner back in")).toBeNull();
   expect(document.activeElement?.textContent).toBe("Show security code");
+});
+
+test("lets an owner back in, with a new code if the first one ran out", async () => {
+  stub.getStatus?.mockResolvedValue({
+    ...paired(),
+    securityCode: "7KQF-29XN",
+    checksDevices: true,
+  });
+  const lasts = { seconds: 600n };
+  stub.startOwnerRecovery?.mockResolvedValueOnce({ code: "ABC234", lasts });
+  stub.startOwnerRecovery?.mockResolvedValueOnce({ code: "DEF567", lasts });
+  stub.getOwnerRecovery?.mockResolvedValueOnce({ code: "ABC234", recovered: "" });
+  stub.getOwnerRecovery?.mockResolvedValueOnce({ code: "", recovered: "" });
+  stub.getOwnerRecovery?.mockResolvedValueOnce({ code: "DEF567", recovered: "" });
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "", recovered: "Sam Lee" });
+  await open("Let an owner back in");
+  expect((await screen.findByLabelText("Code")).textContent).toBe("ABC234");
+  expect(screen.getByText(/works for 10 minutes/)).toBeDefined();
+  fireEvent.click(
+    await screen.findByRole("button", { name: "Show a new code" }, { timeout: 5000 }),
+  );
+  await waitFor(() => expect(screen.getByLabelText("Code").textContent).toBe("DEF567"));
+  expect(await screen.findByText("Sam Lee is back in", undefined, { timeout: 5000 })).toBeDefined();
+  await click("Done");
+  expect(document.activeElement?.textContent).toBe("Let an owner back in");
 });
 
 test("says when the cloud can’t be reached", async () => {

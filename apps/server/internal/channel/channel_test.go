@@ -143,6 +143,7 @@ type example struct {
 	ServerEphemeralKey string `json:"serverEphemeralKey"`
 	AppHandshake       string `json:"appHandshake"`
 	ServerHandshake    string `json:"serverHandshake"`
+	Binding            string `json:"binding"`
 	Sent               string `json:"sent"`
 	SentSealed         string `json:"sentSealed"`
 	Answer             string `json:"answer"`
@@ -208,6 +209,10 @@ func TestTheExampleInTheContract(t *testing.T) {
 	server := <-ends
 	got.ServerHandshake = hex.EncodeToString(toApp())
 	app := <-ends
+	got.Binding = hex.EncodeToString(app.Binding())
+	if !bytes.Equal(app.Binding(), server.Binding()) {
+		t.Error("the two ends have different bindings")
+	}
 
 	say := func(from, to Conn, pass func() []byte, message []byte) []byte {
 		go func() { _ = from.Write(t.Context(), message) }()

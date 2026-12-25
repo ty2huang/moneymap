@@ -1,0 +1,123 @@
+// Package recovery lets an owner back in who lost all their devices, with a code that only the home computer shows.
+package recovery
+
+import (
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"errors"
+	"sync"
+	"time"
+
+	"filippo.io/cpace"
+)
+
+const (
+	Lasts = 10 * time.Minute
+	tries = 5
+
+	// Without letters and digits that look alike. 32 of them divide 256 evenly, so each is as likely as the others.
+	alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
+	length   = 6
+
+	purpose = "moneymap-recover\n"
+)
+
+var (
+	ErrNoCode    = errors.New("there's no code now")
+	ErrWrongCode = errors.New("they typed another code")
+)
+
+// Recovery has the last code that was made. The zero value has none.
+type Recovery struct {
+	mu        sync.Mutex
+	code      string // empty once it no longer works
+	triesLeft int
+	ends      time.Time
+	recovered string
+}
+
+// Start makes a new code, in place of the last one.
+func (r *Recovery) Start() (code string) {
+	random := make([]byte, length)
+	_, _ = rand.Read(random) // it never fails
+	for _, b := range random {
+		code += string(alphabet[int(b)%len(alphabet)])
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.code, r.triesLeft, r.ends, r.recovered = code, tries, time.Now().Add(Lasts), ""
+	return code
+}
+
+// Status is the code while it works, and the name of the person it let in.
+func (r *Recovery) Status() (code, recovered string) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.triesLeft == 0 {
+		return "", r.recovered
+	}
+	return r.current(), r.recovered
+}
+
+// current needs mu.
+func (r *Recovery) current() string {
+	if !time.Now().Before(r.ends) {
+		r.code = ""
+	}
+	return r.code
+}
+
+// Attempt is one person's try, once the server has answered it.
+type Attempt struct {
+	recovery  *Recovery
+	code      string
+	confirmed []byte
+
+	// For RecoverResponse.
+	CPace, Confirmation []byte
+}
+
+// Try answers what an app sent to start with. Each one uses up a try, because the app can tell from the answer whether
+// it had the right code. binding is the connection's channel.Conn.Binding.
+func (r *Recovery) Try(message, binding []byte) (*Attempt, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	code := r.current()
+	if code == "" || r.triesLeft == 0 {
+		return nil, ErrNoCode
+	}
+	r.triesLeft--
+	answer, key, err := cpace.Exchange(code, cpace.NewContextInfo("app", "server", append([]byte(purpose), binding...)), message)
+	if err != nil {
+		return nil, errors.Join(ErrWrongCode, err)
+	}
+	return &Attempt{
+		recovery: r, code: code, confirmed: confirmation(key, "app"),
+		CPace: answer, Confirmation: confirmation(key, "server"),
+	}, nil
+}
+
+func confirmation(key []byte, side string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(side))
+	return mac.Sum(nil)
+}
+
+// Finish runs letIn if the app had the right code, which nobody can use again if that works.
+func (a *Attempt) Finish(confirmation []byte, person string, letIn func() error) error {
+	if !hmac.Equal(confirmation, a.confirmed) {
+		return ErrWrongCode
+	}
+	r := a.recovery
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.current() != a.code {
+		return ErrNoCode
+	}
+	if err := letIn(); err != nil {
+		return err
+	}
+	r.code, r.recovered = "", person
+	return nil
+}

@@ -96,6 +96,8 @@ message MemberChange {
   string user_id = 1;
   // By the cloud's clock, like the times in access tokens. Refuse tokens whose role_at isn't after this.
   google.protobuf.Timestamp changed_at = 2;
+  // They're no longer in the household, so forget their identity. Kept until they're back in, unlike other changes.
+  bool removed = 3;
 }
 
 message AssignedHousehold {
