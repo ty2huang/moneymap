@@ -1,8 +1,10 @@
-# MoneyMap for Android and iPhone
+# MoneyMap for Android
 
 An [Expo](https://docs.expo.dev) app. It signs people in and opens the household's records straight from the home computer, with the same code as the web app, from `packages/client`.
 
 It can't do everything that the web app can yet: it shows the overview, transactions and accounts, and adds and changes them. People create a household in the web app.
+
+It's built and tested for iPhones too, but they aren't supported for now, so nothing waits for them. Putting it on a real iPhone still needs an Apple developer account, a way to publish it, and a test with a real Google account.
 
 ## Run it
 
@@ -27,7 +29,7 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 `pnpm e2e:phone`, at the root, taps through the app in an emulator or simulator while the web app, the cloud and a home server run on the same computer. It needs [Maestro](https://maestro.dev), and `MONEYMAP_APP` has to be the path of an `.apk` or `.app` that was built with `MONEYMAP_CLOUD=http://localhost:5175`.
 
-On GitHub, the label `phones` on a pull request starts it for [Android](../../.github/workflows/android.yml) and [iPhone](../../.github/workflows/iphone.yml), and they keep the screenshots. To start it again, remove the label and add it again. On weekdays GitHub often has no Mac free, so the iPhone's is best started in the evening or on a weekend. Android's also runs after each merge that could change the app.
+On GitHub, the label `phones` on a pull request starts it for [Android](../../.github/workflows/android.yml), and `iphone` for the [iPhone](../../.github/workflows/iphone.yml). They keep the screenshots. To start one again, remove its label and add it again. Android's also runs after each merge that could change the app. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
 
 ## Try it on staging
 
