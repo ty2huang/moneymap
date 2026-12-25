@@ -351,7 +351,7 @@ function pillOf(state: LinkState, { currency }: TransactionRow) {
 function LinkPill({ state, row }: { state: LinkState; row: TransactionRow }) {
   const { parts, ink, back } = pillOf(state, row);
   return (
-    <View accessibilityLabel={parts.join(" ")} style={[styles.pill, { backgroundColor: back }]}>
+    <View style={[styles.pill, { backgroundColor: back }]}>
       {/* As one text, an amount with little room would be broken in the middle. */}
       {parts.map((part) => (
         <Txt
