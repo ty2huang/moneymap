@@ -91,7 +91,7 @@ interface Saved {
   reservations: PairedHousehold[];
   household: PairedHousehold;
   tunnel: AssignedTunnel;
-  // Saved before household's tunnel is made, because making it can stop halfway.
+  // Saved before household's tunnel is made, because making it can stop halfway. Older records only have tunnel.
   mayHaveTunnel: boolean;
   code: { code: string; expiresAt: number };
   memberChanges: MemberChange[];
@@ -224,9 +224,13 @@ export class HomeServer extends DurableObject<Env> {
   // The cloud keeps nothing about a computer that's offline and has no household. The computer says who it is again when it
   // connects, and only its pairing code will be a new one.
   async #eraseIfUnused() {
+    if (this.#get("unusedTunnels")?.length) {
+      if ((await this.ctx.storage.getAlarm()) !== null) return;
+      await this.ctx.storage.setAlarm(Date.now() + TUNNELS_OFF_RETRY_MS);
+      return;
+    }
     if (this.#socket() || this.#get("household") || this.#get("movingIn")) return;
     if (this.#get("reservations")?.length) return;
-    if (this.#get("unusedTunnels")?.length) return;
     // One that was asleep can still have its connection, and has to prove again who it is.
     for (const socket of this.#provedSockets()) socket.close(1012, "prove who you are again");
     await this.ctx.storage.deleteAll();
@@ -314,6 +318,8 @@ export class HomeServer extends DurableObject<Env> {
     }
   }
 
+  #mayHaveTunnel = () => !!this.#get("mayHaveTunnel") || !!this.#get("tunnel");
+
   #needsTunnel(settings: TunnelSettings) {
     const tunnel = this.#get("tunnel");
     return !!this.#get("household") && !(tunnel && isUnder(tunnel.hostname, settings));
@@ -334,9 +340,6 @@ export class HomeServer extends DurableObject<Env> {
     ]);
     const errors = results.flatMap((result) => (result.status === "rejected" ? result.reason : []));
     if (!errors.length) {
-      if (this.#get("unusedTunnels")?.length && (await this.ctx.storage.getAlarm()) === null) {
-        await this.ctx.storage.setAlarm(Date.now() + TUNNELS_OFF_RETRY_MS);
-      }
       await this.#eraseIfUnused();
       return;
     }
@@ -417,7 +420,7 @@ export class HomeServer extends DurableObject<Env> {
     const reservations = this.#get("reservations")?.filter(({ id }) => id !== householdId);
     if (reservations) this.#put("reservations", reservations);
     if (this.#isFor(householdId)) {
-      if (!hasMoved && this.#get("mayHaveTunnel")) {
+      if (!hasMoved && this.#mayHaveTunnel()) {
         this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
         await this.ctx.storage.setAlarm(Date.now());
       }
@@ -487,7 +490,7 @@ export class HomeServer extends DurableObject<Env> {
     }
     return {
       memberChanges: this.#memberChanges(),
-      mayHaveTunnel: this.#get("mayHaveTunnel") ?? false,
+      mayHaveTunnel: this.#mayHaveTunnel(),
     };
   }
 
