@@ -1,8 +1,10 @@
 import { waitUntil } from "cloudflare:workers";
 import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { betterAuth } from "better-auth/minimal";
+import { bearer } from "better-auth/plugins/bearer";
 import type { Database } from "./db";
 import * as schema from "./db/schema";
+import { phoneSignIn } from "./phoneSignIn";
 
 const DAY = 24 * 60 * 60;
 
@@ -19,6 +21,8 @@ export function createAuth(env: Env, db: Database) {
         prompt: "select_account",
       },
     },
+    // The phone app sends its session's token in the Authorization header instead of a cookie.
+    plugins: [bearer({ requireSignature: true }), phoneSignIn()],
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     account: { updateAccountOnSignIn: false },
     databaseHooks: {
