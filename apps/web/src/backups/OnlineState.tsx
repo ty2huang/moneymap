@@ -1,4 +1,4 @@
-import { ago } from "../lib/dates";
+import { ago } from "@moneymap/client/lib/dates";
 
 export const OnlineState = ({ isOnline, lastSeen }: { isOnline: boolean; lastSeen?: Date }) => (
   <span className={`state ${isOnline ? "is-ok" : "is-off"}`}>

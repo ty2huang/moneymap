@@ -1,10 +1,11 @@
+import type { CategoryBook } from "@moneymap/client/categories/book";
+import type { Category } from "@moneymap/client/data/model";
+import { iconNamed } from "@moneymap/client/look/icons";
 import type { MouseEvent, ReactNode } from "react";
-import type { Category } from "../data/model";
 import { menuButton } from "../ui/focus";
-import { Icon, iconNamed } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import { type Place, useSortable } from "../ui/useSortable";
 import { AddSubcategory } from "./AddSubcategory";
-import type { CategoryBook } from "./book";
 import { setCollapsed, useLook } from "./look";
 
 export interface CategoryActions {

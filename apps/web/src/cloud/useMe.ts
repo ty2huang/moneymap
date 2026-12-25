@@ -1,7 +1,8 @@
+import { fetchMe, kept } from "@moneymap/client/cloud/calls";
 import type { GetMeResponse } from "@moneymap/contract/cloud";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "../ui/toast";
-import { fetchMe, kept } from "./api";
+import { users } from "./api";
 
 const LOOK_FOR_ANSWER_MS = 15_000;
 
@@ -12,7 +13,7 @@ export function useMe() {
     queryKey: ["me"],
     async queryFn({ signal }) {
       const before = queries.getQueryData<GetMeResponse | null>(["me"]);
-      const now = await fetchMe(signal);
+      const now = await fetchMe(users, signal);
       if (before && now) sayWhatChanged(before, now);
       return now;
     },

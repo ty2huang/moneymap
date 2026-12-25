@@ -1,17 +1,21 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
+import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import { roleOf } from "@moneymap/client/cloud/members";
+import { isServerOnline, issueOf, needsUpdate } from "@moneymap/client/cloud/serverStates";
+import { AccessRefused, type GetAccess, type HouseholdClient } from "@moneymap/client/data/client";
 import { type Household, ServerState, type User } from "@moneymap/contract/cloud";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
 import { OpenHousehold } from "../app/OpenHousehold";
 import { ROLES, type Switcher } from "../app/Shell";
-import { AccessRefused, type GetAccess, type HouseholdClient } from "../data/client";
 import type { MenuEntry } from "../ui/Menu";
-import { HouseholdAccess, RENEW_EVERY_MS, trustServer } from "./access";
-import { PATIENT_RETRIES } from "./api";
+import { accessTokens } from "./api";
 import { CreateHouseholdDialog } from "./CreateHousehold";
 import { HouseholdPage } from "./HouseholdPage";
-import { roleOf, useHouseholdDetails } from "./householdDetails";
+import { useHouseholdDetails } from "./householdDetails";
 import { JoinHouseholdDialog } from "./JoinHousehold";
+import { knownServers } from "./knownServers";
 import { leave } from "./leave";
 import { BackButton, OnboardLayout } from "./Onboarding";
 import { Opening } from "./Opening";
@@ -22,7 +26,6 @@ import { SecurityCodeDialog } from "./SecurityCodeDialog";
 import { ServerChanged } from "./ServerChanged";
 import { ServerUpdate } from "./ServerUpdate";
 import { SignOut } from "./SignOut";
-import { isServerOnline, issueOf, needsUpdate } from "./serverStates";
 
 interface Props {
   household: Household;
@@ -216,7 +219,9 @@ type ConnectedProps = { householdId: string } & Omit<
 
 function Connected({ householdId, ...props }: ConnectedProps) {
   const queries = useQueryClient();
-  const [access] = useState(() => new HouseholdAccess(householdId));
+  const [access] = useState(
+    () => new HouseholdAccess({ householdId, accessTokens, servers: knownServers }),
+  );
 
   const getAccess: GetAccess = async (options) => {
     try {
@@ -233,7 +238,7 @@ function Connected({ householdId, ...props }: ConnectedProps) {
     const { serverKey } = access;
     if (!serverKey) throw new Error("The cloud didn't say which computer it is");
     const trust = () => {
-      trustServer(householdId, serverKey);
+      access.trust(serverKey);
       retry();
     };
     return <ServerChanged serverKey={serverKey} onTrust={trust} footer={<SignOut />} />;

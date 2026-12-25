@@ -1,13 +1,13 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
+import type { HouseholdClient } from "@moneymap/client/data/client";
+import { noRecords } from "@moneymap/client/data/model";
 import * as pb from "@moneymap/contract/home";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
-import type { HouseholdClient } from "../data/client";
-import { noRecords } from "../data/model";
 import { ChangeHistory } from "./ChangeHistory";
 
 afterEach(cleanup);

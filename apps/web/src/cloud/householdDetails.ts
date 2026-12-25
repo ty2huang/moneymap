@@ -1,45 +1,16 @@
 import { Code } from "@connectrpc/connect";
-import {
-  type GetHouseholdResponse,
-  type Member as MemberMessage,
-  Role as RoleMessage,
-  ServerState,
-} from "@moneymap/contract/cloud";
+import { codeOf, kept } from "@moneymap/client/cloud/calls";
+import { type HouseholdDetails, withPeople } from "@moneymap/client/cloud/members";
+import { needsUpdate } from "@moneymap/client/cloud/serverStates";
+import { type GetHouseholdResponse, ServerState } from "@moneymap/contract/cloud";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
-import type { Member, Role } from "../data/model";
 import { toast } from "../ui/toast";
-import { codeOf, households, kept } from "./api";
-import { needsUpdate } from "./serverStates";
+import { households } from "./api";
 
 const LOOK_EVERY_MS = 15_000;
 const LOOK_EVERY_MS_IN_A_MOVE = 5000;
 const LOOK_EVERY_MS_IN_AN_UPDATE = 3000;
-
-export const roleOf = (role: RoleMessage): Role =>
-  role === RoleMessage.OWNER ? "owner" : role === RoleMessage.EDITOR ? "editor" : "viewer";
-export const ROLE_MESSAGES: Record<Role, RoleMessage> = {
-  owner: RoleMessage.OWNER,
-  editor: RoleMessage.EDITOR,
-  viewer: RoleMessage.VIEWER,
-};
-
-const toMember = ({ user, role, leftAt }: MemberMessage): Member => ({
-  userId: user?.id ?? "",
-  name: user?.name ?? "",
-  role: roleOf(role),
-  hasLeft: Boolean(leftAt),
-});
-
-export interface HouseholdDetails extends GetHouseholdResponse {
-  // Includes people who left, because old records name them.
-  people: Member[];
-}
-
-const withPeople = (details: GetHouseholdResponse): HouseholdDetails => ({
-  ...details,
-  people: details.members.map(toMember),
-});
 
 export const ownersIn = ({ people }: HouseholdDetails) =>
   people.filter(({ role, hasLeft }) => role === "owner" && !hasLeft).length;

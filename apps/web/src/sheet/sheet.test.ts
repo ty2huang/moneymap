@@ -1,9 +1,9 @@
+import { chooseMonths, includesMonth, startMonths } from "@moneymap/client/lib/months";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { leftText } from "../app/undoText";
 import { arrange, comparerOf } from "./arrange";
 import { formatCells, parseCells } from "./clipboard";
 import { matchesFilter } from "./filters";
-import { chooseMonths, includesMonth, startMonths } from "./months";
 
 describe("pasted cells", () => {
   test("tabs and lines make the cells", () => {

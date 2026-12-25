@@ -1,7 +1,6 @@
-import type { Totals } from "../data/reports";
-import { owedOf, ownedOf } from "../data/totals";
-import { type Currency, money } from "../lib/money";
-import { OWED, OWNED, type Part } from "../reports/netWorth";
+import type { Totals } from "@moneymap/client/data/reports";
+import { OWED, OWNED, owedOf, ownedOf, type Part } from "@moneymap/client/data/totals";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { percent } from "../ui/Delta";
 import { usePointerTip } from "../ui/usePointerTip";
 
@@ -36,7 +35,11 @@ interface SideProps extends Props {
 function Side({ title, parts, totals, total, most, home }: SideProps) {
   const { tip, show, hide } = usePointerTip();
   const whole = (cents: number) => money(cents, home, { whole: true });
-  const amounts = parts.map((part) => ({ ...part, value: part.of(totals) }));
+  const amounts = parts.map((part) => ({
+    ...part,
+    value: part.of(totals),
+    color: `var(--series-${part.series})`,
+  }));
   const shareText = (value: number) => {
     if (total <= 0) return "—";
     return value > 0 && value / total < 0.005 ? "<1%" : percent(value / total, 0);

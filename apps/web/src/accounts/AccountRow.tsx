@@ -1,25 +1,13 @@
+import { percentText } from "@moneymap/client/accounts/accountFields";
+import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
+import type { Account } from "@moneymap/client/data/model";
+import type { Balance } from "@moneymap/client/data/reports";
+import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
+import { type Currency, money } from "@moneymap/client/lib/money";
+import { institutionColor } from "@moneymap/client/look/people";
 import type { CSSProperties } from "react";
-import { pickColor } from "../app/Avatar";
 import { Owner } from "../app/Owner";
-import { ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
-import type { Account } from "../data/model";
-import type { Balance } from "../data/reports";
-import { fmtDate, todayISO } from "../lib/dates";
-import { type Currency, money } from "../lib/money";
 import { Icon } from "../ui/Icon";
-import { percentText } from "./accountFields";
-
-const BADGE_COLORS = [
-  "#0f766e",
-  "#c2410c",
-  "#1d4ed8",
-  "#7c3aed",
-  "#be185d",
-  "#4d7c0f",
-  "#a16207",
-  "#0369a1",
-  "#b42318",
-];
 
 interface Props {
   account: Account;
@@ -132,7 +120,7 @@ function InstitutionBadge({ name }: { name: string }) {
   return (
     <span
       className="inst-badge"
-      style={{ "--av": pickColor(BADGE_COLORS, name) } as CSSProperties}
+      style={{ "--av": institutionColor(name) } as CSSProperties}
       aria-hidden="true"
     >
       {text.toUpperCase()}

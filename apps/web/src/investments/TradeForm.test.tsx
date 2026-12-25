@@ -1,9 +1,9 @@
+import type { HouseholdClient } from "@moneymap/client/data/client";
+import { account } from "@moneymap/client/data/testRecords";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
-import type { HouseholdClient } from "../data/client";
-import { account } from "../data/testRecords";
 import type { SheetContext } from "./columns";
 import type { TradeRow } from "./rows";
 import { SecurityList } from "./SecurityList";

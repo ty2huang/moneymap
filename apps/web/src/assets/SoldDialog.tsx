@@ -1,7 +1,7 @@
+import type { Account, Asset } from "@moneymap/client/data/model";
+import { todayISO } from "@moneymap/client/lib/dates";
+import { type Currency, centsText, parseMoney } from "@moneymap/client/lib/money";
 import { useState } from "react";
-import type { Account, Asset } from "../data/model";
-import { todayISO } from "../lib/dates";
-import { type Currency, centsText, parseMoney } from "../lib/money";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";

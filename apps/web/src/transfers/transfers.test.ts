@@ -1,6 +1,6 @@
+import { noRecords, type Records, type Transfer } from "@moneymap/client/data/model";
+import { account, byId } from "@moneymap/client/data/testRecords";
 import { describe, expect, test } from "vitest";
-import { noRecords, type Records, type Transfer } from "../data/model";
-import { account, byId } from "../data/testRecords";
 import { feePayerFilter, transferColumns } from "./columns";
 import { costOf, makeRowBuilder, receivedOf, type TransferPatch } from "./rows";
 import { planEdit } from "./rules";

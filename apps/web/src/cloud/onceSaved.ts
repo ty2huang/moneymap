@@ -1,4 +1,4 @@
-import type { HouseholdClient } from "../data/client";
+import type { HouseholdClient } from "@moneymap/client/data/client";
 import { toast } from "../ui/toast";
 
 // For actions that close the household, because edits that haven't reached its home computer are only in this page.

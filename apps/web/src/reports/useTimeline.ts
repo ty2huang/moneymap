@@ -1,7 +1,7 @@
+import type { DatedPage } from "@moneymap/client/data/model";
+import { type Months, startMonths } from "@moneymap/client/lib/months";
 import { startFor, useSettings } from "../app/household";
 import { useKeptState } from "../app/useKeptState";
-import type { DatedPage } from "../data/model";
-import { type Months, startMonths } from "../sheet/months";
 import type { TimelineProps, TimeUnit } from "../sheet/Timeline";
 
 // The months chosen on a report, which are the household's own until someone chooses.

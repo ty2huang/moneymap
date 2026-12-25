@@ -1,6 +1,7 @@
+import { daysSince, fmtDate } from "@moneymap/client/lib/dates";
+import type { IconName } from "@moneymap/client/look/icons";
 import type { ReactNode } from "react";
-import { daysSince, fmtDate } from "../lib/dates";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 
 export interface DayItem {
   icon: IconName;

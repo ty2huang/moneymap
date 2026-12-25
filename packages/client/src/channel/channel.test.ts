@@ -1,7 +1,7 @@
 import { sha256 } from "@noble/hashes/sha2.js";
 import { bytesToHex, hexToBytes, utf8ToBytes } from "@noble/hashes/utils.js";
 import { expect, test } from "vitest";
-import example from "../../../../packages/contract/testdata/channel.json";
+import example from "../../../contract/testdata/channel.json";
 import { Channel, CipherState, startHandshake } from "./channel";
 import { securityCode } from "./securityCode";
 

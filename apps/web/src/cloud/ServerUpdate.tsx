@@ -1,7 +1,7 @@
+import type { Member } from "@moneymap/client/data/model";
 import { type HomeServer, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import type { Member } from "../data/model";
 import { Icon } from "../ui/Icon";
 import { SERVER } from "./serverInstall";
 import { useServerUpdate } from "./useServerUpdate";

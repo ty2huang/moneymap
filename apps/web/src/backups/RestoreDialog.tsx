@@ -1,6 +1,6 @@
+import { ago } from "@moneymap/client/lib/dates";
 import type { Backup, ListBackupsResponse } from "@moneymap/contract/home";
 import { useId, useState } from "react";
-import { ago } from "../lib/dates";
 import { Dialog } from "../ui/Dialog";
 import { BackupTime, madeAt } from "./BackupTime";
 import { reasonText } from "./times";

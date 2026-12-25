@@ -1,6 +1,6 @@
+import { securityCode } from "@moneymap/client/channel/securityCode";
 import type { ReactNode } from "react";
 import { Outside } from "../app/OpenHousehold";
-import { securityCode } from "../channel/securityCode";
 
 interface Props {
   serverKey: Uint8Array;

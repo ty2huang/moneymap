@@ -1,4 +1,4 @@
-import { dateOn, dateParts, fmtDate, todayISO } from "../lib/dates";
+import { dateOn, dateParts, fmtDate, todayISO } from "./dates";
 
 // In order, such as ['2026-05', 'current']. 'current' at the end means it keeps growing as time
 // passes.

@@ -1,6 +1,6 @@
+import { makeBook } from "@moneymap/client/categories/book";
+import type { Category, Edit } from "@moneymap/client/data/model";
 import { describe, expect, test } from "vitest";
-import type { Category, Edit } from "../data/model";
-import { makeBook } from "./book";
 import { nameProblem } from "./names";
 import { orderEdits } from "./order";
 

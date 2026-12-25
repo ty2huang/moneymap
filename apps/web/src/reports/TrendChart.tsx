@@ -1,8 +1,8 @@
+import type { Totals } from "@moneymap/client/data/reports";
+import { fmtDate } from "@moneymap/client/lib/dates";
+import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import { type MouseEvent, useState } from "react";
 import { useKeptState } from "../app/useKeptState";
-import type { Totals } from "../data/reports";
-import { fmtDate } from "../lib/dates";
-import { type Currency, compactMoney, money } from "../lib/money";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
 import { dayOf, isToday, type Point, whenOf } from "./netWorth";

@@ -1,3 +1,6 @@
+import { type GetAccess, HouseholdClient, type Refusal } from "@moneymap/client/data/client";
+import type { Member } from "@moneymap/client/data/model";
+import { ago } from "@moneymap/client/lib/dates";
 import {
   createRootRoute,
   createRoute,
@@ -13,11 +16,8 @@ import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
 import { CategoriesPage } from "../categories/CategoriesPage";
 import { ContributionLimitsPage } from "../contributions/ContributionLimitsPage";
-import { type GetAccess, HouseholdClient, type Refusal } from "../data/client";
-import type { Member } from "../data/model";
 import { HoldingsPage } from "../holdings/HoldingsPage";
 import { InvestmentsPage } from "../investments/InvestmentsPage";
-import { ago } from "../lib/dates";
 import { OverviewPage } from "../overview/OverviewPage";
 import { PreferencesPage } from "../preferences/PreferencesPage";
 import { IncomeExpensesPage } from "../reports/IncomeExpensesPage";
@@ -27,6 +27,7 @@ import { TransactionsPage } from "../transactions/TransactionsPage";
 import { TransfersPage } from "../transfers/TransfersPage";
 import { Icon } from "../ui/Icon";
 import { Brand } from "./Brand";
+import { browser } from "./browser";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
 import { pageAt } from "./pages";
 import { Shell, type Switcher, type UserMenu } from "./Shell";
@@ -215,6 +216,7 @@ export function OpenHousehold(props: Props) {
   const { switcher, server, householdPage, serverUpdate, userMenu } = props;
   const connect = () =>
     new HouseholdClient({
+      device: browser,
       getAccess,
       appVersion: APP_VERSION,
       page: {

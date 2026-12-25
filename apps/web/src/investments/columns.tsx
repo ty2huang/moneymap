@@ -1,18 +1,11 @@
-import { groupOf } from "../data/accounts";
-import type { Account, Side } from "../data/model";
-import type { Security } from "../data/securities";
-import { type Currency, centsText, money, parseMoney } from "../lib/money";
-import { remember } from "../lib/remember";
-import { E8, e8Text, parseE8, priceFor, priceText, sharesText } from "../lib/shares";
-import {
-  accountOptions,
-  Clipped,
-  dateColumn,
-  Ghost,
-  Need,
-  parseAccount,
-  same,
-} from "../sheet/cells";
+import { groupOf } from "@moneymap/client/data/accounts";
+import type { Account, Side } from "@moneymap/client/data/model";
+import type { Security } from "@moneymap/client/data/securities";
+import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
+import { remember } from "@moneymap/client/lib/remember";
+import { E8, e8Text, parseE8, priceFor, priceText, sharesText } from "@moneymap/client/lib/shares";
+import { same } from "@moneymap/client/lib/words";
+import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
 import type { Column, NamedFilter } from "../sheet/types";
 import {
   cashChange,

@@ -1,36 +1,12 @@
-import { Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
-import {
-  AccessTokenService,
-  type GetMeResponse,
-  HouseholdService,
-  UserService,
-} from "@moneymap/contract/cloud";
+import { connectCloud } from "@moneymap/client/cloud/calls";
 
 // The cloud refuses longer names.
 export const MAX_NAME = 80;
 
-const transport = createConnectTransport({ baseUrl: "/api" });
-export const accessTokens = createClient(AccessTokenService, transport);
-const users = createClient(UserService, transport);
-export const households = createClient(HouseholdService, transport);
-
-export const PATIENT_RETRIES = 3;
-// For what a page can't do without. Someone else may change it, so it's asked for again when the person comes back to the
-// page.
-export const kept = { retry: true, retryDelay: 3000, staleTime: 60_000 } as const;
-
-export const codeOf = (error: unknown) => ConnectError.from(error).code;
-
-// Null when nobody is signed in.
-export async function fetchMe(signal: AbortSignal): Promise<GetMeResponse | null> {
-  try {
-    return await users.getMe({}, { signal });
-  } catch (error) {
-    if (codeOf(error) === Code.Unauthenticated) return null;
-    throw error;
-  }
-}
+export const { accessTokens, households, users } = connectCloud(
+  createConnectTransport({ baseUrl: "/api" }),
+);
 
 async function postAuth(path: string, body: object): Promise<unknown> {
   const response = await fetch(`/api/auth/${path}`, {

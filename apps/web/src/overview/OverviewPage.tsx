@@ -1,3 +1,9 @@
+import { groupOf, isOwed } from "@moneymap/client/data/accounts";
+import { fetchActivity, fetchNetWorth } from "@moneymap/client/data/reports";
+import { owedOf, ownedOf } from "@moneymap/client/data/totals";
+import { ago } from "@moneymap/client/lib/dates";
+import { money } from "@moneymap/client/lib/money";
+import { activityText } from "@moneymap/client/overview/activity";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AddAccount } from "../accounts/AddAccount";
@@ -6,15 +12,9 @@ import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/househo
 import { PageHeader } from "../app/PageHeader";
 import { useBalances, useReport } from "../app/useReport";
 import { AddAsset } from "../assets/AddAsset";
-import { groupOf, isOwed } from "../data/accounts";
-import { fetchActivity, fetchNetWorth } from "../data/reports";
-import { owedOf, ownedOf } from "../data/totals";
-import { ago } from "../lib/dates";
-import { money } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Stat } from "../ui/Stat";
-import { activityText } from "./activity";
 import { Breakdown } from "./Breakdown";
 import { ToSort } from "./ToSort";
 

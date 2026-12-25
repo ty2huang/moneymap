@@ -13,6 +13,7 @@ MoneyMap is at an early stage and isn't ready to use yet.
 | `apps/server`         | MoneyMap Server, which runs on the home computer: Go                                                               |
 | `apps/server/desktop` | Its desktop app for Windows and Linux: Wails (Go) and React                                                        |
 | `packages/contract`   | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
+| `packages/client`     | What apps for people have in common: the encrypted connection, the records and the rules for changing them         |
 | `e2e`                 | A test of the web app, cloud and server together, which can be of different versions                               |
 | `installers`          | What people download to install MoneyMap Server, and how it's released                                             |
 
