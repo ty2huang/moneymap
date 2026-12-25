@@ -1,0 +1,31 @@
+name: Find what's online on staging
+description: Finds the commit that was put on staging last. The job needs the permission "deployments".
+outputs:
+  commit:
+    description: The full id of the commit that's online. Empty if there's none.
+    value: ${{ steps.find.outputs.commit }}
+runs:
+  using: composite
+  steps:
+    - id: find
+      shell: bash
+      run: |
+        # A deployment may not be marked as done yet when its workflow ends. One that takes longer isn't online yet.
+        looks_left=6
+        is_done() { [[ $1 =~ ^(success|failure|error|inactive)$ ]] || ((--looks_left <= 0)); }
+        deployments=$(gh api "repos/$GH_REPO/deployments?environment=staging&per_page=20" --jq '.[] | "\(.id) \(.sha)"')
+        while read -r id commit; do
+          [[ -n $id ]] || break
+          state=$(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq '.[0].state')
+          until is_done "$state"; do
+            sleep 20
+            state=$(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq '.[0].state')
+          done
+          if [[ $state == success ]]; then
+            echo "commit=$commit" >>"$GITHUB_OUTPUT"
+            break
+          fi
+        done <<<"$deployments"
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}

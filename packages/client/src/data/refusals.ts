@@ -1,4 +1,5 @@
 import { Error_Code, type Error as ErrorMessage } from "@moneymap/contract/home";
+import type { RefusedEdit } from "./client";
 
 const TEXTS: Partial<Record<Error_Code, string>> = {
   [Error_Code.INVALID]: "Something in it isn’t valid.",
@@ -24,3 +25,10 @@ const TEXTS: Partial<Record<Error_Code, string>> = {
 
 export const refusalText = (error: ErrorMessage | undefined) =>
   (error && TEXTS[error.code]) ?? "The server couldn’t save it.";
+
+// With allOrNothing, the edits that nothing was wrong with are refused too, without an error.
+export function refusedText(refused: readonly RefusedEdit[]): string {
+  const [error] = refused.flatMap(({ errors }) => errors);
+  const count = refused.length === 1 ? "A change" : `${refused.length} changes`;
+  return `${count} couldn’t be saved. ${refusalText(error)}`;
+}

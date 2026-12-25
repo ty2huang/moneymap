@@ -1,0 +1,116 @@
+name: Android app
+
+on:
+  pull_request:
+    types: [labeled]
+  # A pull request can use what was compiled on main, but not what another pull request compiled.
+  push:
+    branches: [main]
+    paths:
+      - .github/actions/maestro/**
+      - .github/workflows/android.yml
+      - .node-version
+      - apps/**
+      - "!apps/*/VERSION"
+      - "!apps/server/desktop/**"
+      - e2e/**
+      - package.json
+      - packages/client/**
+      - packages/contract/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - turbo.json
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+env:
+  # Where the test's cloud is, see e2e/start.ts.
+  MONEYMAP_CLOUD: http://localhost:5175
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  android:
+    name: Android app in an emulator
+    if: github.event_name == 'push' || github.event.label.name == 'phones'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      # Otherwise a pull request starts from what main built last, and builds its own changes again each time.
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
+      # Gradle's cache leaves out C++, which takes most of the build and only changes with the packages.
+      - id: compiled
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-android-x86_64-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: ccache-android-x86_64-
+      - run: sudo apt-get update && sudo apt-get install -y ccache
+      - run: pnpm install --frozen-lockfile
+      - run: ccache --zero-stats && pnpm --filter @moneymap/mobile build:android && ccache --show-stats
+        env:
+          CMAKE_C_COMPILER_LAUNCHER: ccache
+          CMAKE_CXX_COMPILER_LAUNCHER: ccache
+          # The compiler is downloaded each time, so its date says nothing.
+          CCACHE_COMPILERCHECK: content
+          CCACHE_MAXSIZE: 1G
+          # Without these it skips code that uses precompiled headers.
+          # https://ccache.dev/manual/latest.html#_precompiled_headers
+          CCACHE_SLOPPINESS: pch_defines,time_macros
+          ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+          GRADLE_OPTS: -Dorg.gradle.caching=true
+      - if: steps.compiled.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v6
+        with:
+          path: ~/.cache/ccache
+          key: ${{ steps.compiled.outputs.cache-primary-key }}
+      - uses: ./.github/actions/maestro
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          # Has Chrome, which people sign in with.
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          script: pnpm e2e:phone
+        env:
+          MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+      - name: Show what the web app had on screen
+        if: failure()
+        run: find e2e/test-results/phone -name error-context.md -exec cat {} +
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-app
+          path: e2e/test-results/phone
+          retention-days: 7

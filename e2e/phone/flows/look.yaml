@@ -1,0 +1,53 @@
+# Opens the app again, looks at what the computer added, deletes what the phone added, and signs out.
+appId: io.github.ty2huang.moneymap.staging
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Net worth breakdown
+    timeout: 60000
+- tapOn:
+    id: Transactions tab
+- assertVisible: ".*Maple Grocer.*"
+- takeScreenshot: 7-from-the-computer
+- tapOn: "Category: Category"
+- assertVisible: ".*No category.*"
+- takeScreenshot: 8-categories
+- tapOn: ".*No category.*"
+- assertVisible: ".*Corner Coffee.*"
+- tapOn: ".*Corner Coffee.*"
+- assertVisible: Edit transaction
+- tapOn: "Date: .*"
+- waitForAnimationToEnd
+- takeScreenshot: 9-date
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - tapOn: Cancel
+- scrollUntilVisible:
+    element: Delete
+- tapOn: Delete
+- takeScreenshot: 10-delete
+# Not the form's own button, which is behind the question.
+- tapOn:
+    text: Delete
+    rightOf: Cancel
+- assertNotVisible: ".*Corner Coffee.*"
+- tapOn:
+    id: More tab
+- takeScreenshot: 11-more
+- tapOn: ".*Check your connection.*"
+- takeScreenshot: 12-security-code
+- tapOn: Close
+- tapOn: ".*Join a household.*"
+- tapOn:
+    id: Invite code or link
+- inputText: "123"
+- waitForAnimationToEnd
+- takeScreenshot: 13-join
+- assertVisible: Continue
+- tapOn: Close
+- tapOn: ".*Sign out.*"
+- extendedWaitUntil:
+    visible: Continue with Google
+    timeout: 20000

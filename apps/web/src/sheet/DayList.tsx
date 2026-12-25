@@ -1,4 +1,4 @@
-import { daysSince, fmtDate } from "@moneymap/client/lib/dates";
+import { dayText } from "@moneymap/client/lib/dates";
 import type { IconName } from "@moneymap/client/look/icons";
 import type { ReactNode } from "react";
 import { Icon } from "../ui/Icon";
@@ -17,11 +17,6 @@ interface Props<R> {
   onOpen: (row: R) => void;
   limit: number;
   onShowMore: () => void;
-}
-
-function dayText(date: string) {
-  const n = daysSince(date);
-  return n === 0 ? "Today" : n === 1 ? "Yesterday" : fmtDate(date);
 }
 
 export function DayList<R extends { id: string; date: string }>(props: Props<R>) {

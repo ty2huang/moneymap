@@ -2,6 +2,7 @@ import { defineConfig } from "@playwright/test";
 
 export default defineConfig({
   testDir: ".",
+  testIgnore: "phone/**",
   // The tests share one web app and one home server, which are started for each worker.
   workers: 1,
   timeout: 90_000,

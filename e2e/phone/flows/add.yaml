@@ -1,0 +1,52 @@
+# Chooses who signs in, and adds a transaction.
+# The long waits are for GitHub's Macs, where a simulator is slow at first.
+# An iPhone reads all of a row's text as one, so rows are matched by a part of it.
+appId: io.github.ty2huang.moneymap.staging
+---
+- tapOn: Continue as Jordan Lee
+# Chrome asks before it opens the app if it doesn't count that as a person's tap, for 10 seconds.
+- runFlow:
+    when:
+      platform: Android
+      visible: Continue
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Net worth breakdown
+    timeout: 180000
+- takeScreenshot: 2-overview
+- tapOn:
+    id: Accounts tab
+- assertVisible: ".*Everyday Chequing.*"
+- takeScreenshot: 3-accounts
+- tapOn:
+    id: Transactions tab
+- tapOn: Add transaction
+- tapOn:
+    id: Amount
+- inputText: "5.45"
+# Typing into a simulator once lost a digit, which otherwise only shows up as a wrong balance at the end.
+- assertVisible:
+    id: Amount
+    text: "5[.]45"
+- tapOn:
+    id: Paid to / from
+- inputText: Corner Coffee
+# The keyboard covers this one until the form makes room for it.
+- scrollUntilVisible:
+    element:
+      id: Reimbursable
+    centerElement: true
+- tapOn:
+    id: Reimbursable
+- inputText: "2"
+- assertVisible:
+    id: Reimbursable
+    text: "2"
+- waitForAnimationToEnd
+- takeScreenshot: 4-add
+- tapOn:
+    id: submit
+- assertVisible: ".*Corner Coffee.*"
+- assertVisible: ".*2.00, owed back.*"
+- takeScreenshot: 5-added

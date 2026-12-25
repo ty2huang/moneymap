@@ -1,0 +1,21 @@
+# Signs in as far as the page to choose who.
+# The long waits are for GitHub's Macs, where a simulator is slow at first.
+appId: io.github.ty2huang.moneymap.staging
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Continue with Google
+    timeout: 180000
+- takeScreenshot: 1-sign-in
+- tapOn: Continue with Google
+# iPhones ask if the app may use the website.
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Continue as Jordan Lee
+    timeout: 180000

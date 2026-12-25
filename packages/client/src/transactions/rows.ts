@@ -1,5 +1,6 @@
+import type { CategoryBook } from "../categories/book";
 import type { Records, Reimbursement, Transaction } from "../data/model";
-import type { Currency } from "../lib/money";
+import { type Currency, centsText, money } from "../lib/money";
 
 export interface TransactionRow extends Transaction {
   isNew?: boolean;
@@ -11,6 +12,26 @@ export interface TransactionRow extends Transaction {
 export type TransactionPatch = Partial<Omit<Transaction, "id">>;
 
 export const NEW_ROW = "new";
+
+export const blankTransaction = (
+  date: string,
+  accountId: string,
+  currency: Currency,
+): TransactionRow => ({
+  id: NEW_ROW,
+  isNew: true,
+  date,
+  type: "expense",
+  accountId,
+  amount: null,
+  payee: "",
+  categoryId: null,
+  description: "",
+  reimbursable: 0,
+  currency,
+  linked: 0,
+  owed: 0,
+});
 
 export function linkedTotals(links: Iterable<Reimbursement>): Map<string, number> {
   const totals = new Map<string, number>();
@@ -52,3 +73,38 @@ export const signedCents = ({ type, amount }: Transaction) =>
 // back.
 export const toReimburse = (row: TransactionRow) =>
   (row.type === "income" ? -row.linked : row.reimbursable) || null;
+
+// What a search looks through.
+export function searchTexts(
+  row: TransactionRow,
+  book: CategoryBook,
+  accountName: (id: string) => string,
+): string[] {
+  const amounts =
+    row.amount === null ? [] : [money(signedCents(row) ?? 0, row.currency), centsText(row.amount)];
+  return [
+    row.payee,
+    row.description,
+    accountName(row.accountId),
+    book.pathOf(row.categoryId),
+    ...amounts,
+  ];
+}
+
+export type LinkState =
+  // Someone still owes some of it back.
+  | { is: "owed"; owed: number; isPartlyPaid: boolean }
+  | { is: "paidBack" }
+  // Income that pays expenses back.
+  | { is: "paysBack"; amount: number };
+
+export function linkStateOf(row: TransactionRow): LinkState | null {
+  if (row.reimbursable) {
+    return row.owed
+      ? { is: "owed", owed: row.owed, isPartlyPaid: row.linked > 0 }
+      : { is: "paidBack" };
+  }
+  return row.type === "income" && row.amount && row.linked
+    ? { is: "paysBack", amount: row.linked }
+    : null;
+}

@@ -1,0 +1,26 @@
+# Adds a transaction that can't be saved yet, and closes the app and opens it again.
+appId: io.github.ty2huang.moneymap.staging
+---
+- tapOn: Add transaction
+- tapOn:
+    id: Amount
+- inputText: "3.35"
+- assertVisible:
+    id: Amount
+    text: "3[.]35"
+- tapOn:
+    id: Paid to / from
+- inputText: Bus fare
+- tapOn:
+    id: submit
+- assertVisible: ".*Bus fare.*"
+# Until then it could still be on its way to the server.
+- extendedWaitUntil:
+    visible: ".*1 change not saved yet.*"
+    timeout: 60000
+- launchApp
+- extendedWaitUntil:
+    visible: Opening The Lee Household…
+    timeout: 60000
+- assertVisible: "Your last change is safe on this phone[.]"
+- takeScreenshot: 6-offline

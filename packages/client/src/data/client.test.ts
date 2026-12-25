@@ -1,7 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AccessRefused, HouseholdClient } from "./client";
+import { AccessRefused, HouseholdClient, type UnsavedCommit } from "./client";
 import type { Account, Page, Transaction } from "./model";
 import { fetchBalances } from "./reports";
 import { TestDevice } from "./testDevice";
@@ -300,6 +300,38 @@ test("edits made while it’s offline are saved once it’s back", async () => {
   await vi.advanceTimersByTimeAsync(10_000);
   expect(jordan.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
   expect(rowOf(sam)?.payee).toBe("Offline");
+});
+
+test("edits that weren’t saved before the app ended are sent when it’s back", async () => {
+  let kept = "[]";
+  const onRefused = vi.fn();
+  const unsaved = {
+    read: () => JSON.parse(kept),
+    write: (commits: UnsavedCommit[]) => {
+      kept = JSON.stringify(commits);
+    },
+    onRefused,
+  };
+  const before = await join("jordan", { unsaved });
+  server.isLosingAnswers = true;
+  void add(before);
+  await settle();
+  server.isUp = false;
+  for (const socket of [...server.sockets]) socket.drop();
+  void change(before, { payee: "Offline" });
+  void before.save([{ op: "delete", kind: "transaction", id: "gone" }]);
+  before.stop();
+
+  const after = await join("jordan", { unsaved });
+  expect(after.store.getState().unsaved).toBe(3);
+  server.isUp = true;
+  server.isLosingAnswers = false;
+  await vi.advanceTimersByTimeAsync(10_000);
+  expect(after.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
+  expect(rowOf(after)?.payee).toBe("Offline");
+  expect(server.log).toHaveLength(2);
+  expect(onRefused).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(kept)).toEqual([]);
 });
 
 test("an edit whose answer got lost isn’t saved twice", async () => {

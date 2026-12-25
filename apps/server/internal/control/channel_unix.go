@@ -1,3 +1,5 @@
+//go:build unix
+
 package control
 
 import (
@@ -47,18 +49,18 @@ func checkCaller(conn net.Conn) error {
 	if err != nil {
 		return err
 	}
-	var caller *unix.Ucred
+	var caller uint32
 	var callerErr error
 	if err := raw.Control(func(fd uintptr) {
-		caller, callerErr = unix.GetsockoptUcred(int(fd), unix.SOL_SOCKET, unix.SO_PEERCRED)
+		caller, callerErr = userOf(int(fd))
 	}); err != nil {
 		return err
 	}
 	if callerErr != nil {
 		return callerErr
 	}
-	if caller.Uid != 0 && int(caller.Uid) != os.Geteuid() {
-		return fmt.Errorf("called by user %d", caller.Uid)
+	if caller != 0 && int(caller) != os.Geteuid() {
+		return fmt.Errorf("called by user %d", caller)
 	}
 	return nil
 }

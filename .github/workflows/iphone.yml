@@ -1,0 +1,105 @@
+name: iPhone app
+
+# Not with each push, because GitHub has too few Macs on weekdays: a job that gets none within 15 minutes is cancelled.
+# https://github.com/kalonji-tools/purba/issues/1741
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: iphone-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+env:
+  # Where the test's cloud is, see e2e/start.ts.
+  MONEYMAP_CLOUD: http://localhost:5175
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  build:
+    name: Build the iPhone app
+    if: github.event.label.name == 'iphone'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @moneymap/mobile build:simulator
+      # Artifacts lose which files can be run.
+      - run: tar -cf "$RUNNER_TEMP/app.tar" -C apps/mobile/ios/build/Build/Products/Release-iphonesimulator MoneyMapStaging.app
+      - uses: actions/upload-artifact@v7
+        with:
+          name: iphone-build
+          path: ${{ runner.temp }}/app.tar
+          retention-days: 1
+
+  # Apart from the build, which takes the memory that a simulator needs.
+  test:
+    name: iPhone app in a simulator
+    needs: build
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Start a simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
+          echo "SIMULATOR=$id" >>"$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/maestro
+      - uses: actions/download-artifact@v8
+        with:
+          name: iphone-build
+          path: ${{ runner.temp }}
+      - run: tar -xf "$RUNNER_TEMP/app.tar" -C "$RUNNER_TEMP"
+      # Xcode doesn't always get the driver going in a simulator that has just started, and Maestro doesn't notice: it
+      # waits until its time is up.
+      - name: Start Maestro's driver in the simulator
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR"
+          for _ in 1 2 3; do
+            if maestro hierarchy --no-reinstall-driver >/dev/null; then exit 0; fi
+            find ~/.maestro/tests -name 'xctest_runner*.log' -exec tail -n 40 {} +
+            pkill xcodebuild || true
+          done
+          exit 1
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      - run: pnpm e2e:phone
+        env:
+          MONEYMAP_APP: ${{ runner.temp }}/MoneyMapStaging.app
+      - name: Show what the web app had on screen
+        if: failure()
+        run: find e2e/test-results/phone -name error-context.md -exec cat {} +
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: iphone-app
+          path: e2e/test-results/phone
+          retention-days: 7

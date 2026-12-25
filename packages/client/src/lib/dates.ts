@@ -85,6 +85,11 @@ export function fmtDate(
   return format.format(toLocalDate(date));
 }
 
+export function dayText(date: string): string {
+  const n = daysSince(date);
+  return n === 0 ? "Today" : n === 1 ? "Yesterday" : fmtDate(date);
+}
+
 const DAYS_AGO = 30;
 
 // Such as "3 hours ago", or the date if it's been a month.

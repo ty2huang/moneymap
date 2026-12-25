@@ -42,7 +42,7 @@ export function fieldsOf(account: Account | null, home: Currency, today: string)
 }
 
 function parsePercent(text: string): number | null {
-  const percent = /^(\d+\.?\d*|\.\d+)\s*%?$/.exec(text.trim())?.[1];
+  const percent = /^(\d+\.?\d*|\.\d+)\s*%?$/.exec(text.trim().replace(",", "."))?.[1];
   // Not × 1000, which would turn 1.0005 into 1000.4999.
   const thousandths = percent === undefined ? Number.NaN : Math.round(Number(`${percent}e3`));
   return thousandths <= 100_000 ? thousandths : null;

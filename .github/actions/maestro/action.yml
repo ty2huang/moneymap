@@ -1,0 +1,19 @@
+name: Install Maestro
+description: Installs Maestro, which taps through the phone apps in tests.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        curl -fsSL --retry 5 -o "$RUNNER_TEMP/maestro.zip" \
+          "https://github.com/mobile-dev-inc/maestro/releases/download/cli-$MAESTRO_VERSION/maestro.zip"
+        unzip -q "$RUNNER_TEMP/maestro.zip" -d "$RUNNER_TEMP"
+        echo "$RUNNER_TEMP/maestro/bin" >>"$GITHUB_PATH"
+        # The time is in milliseconds. GitHub's computers can take minutes to start it for the first time.
+        cat >>"$GITHUB_ENV" <<'END'
+        MAESTRO_CLI_NO_ANALYTICS=1
+        MAESTRO_DISABLE_UPDATE_CHECK=true
+        MAESTRO_DRIVER_STARTUP_TIMEOUT=300000
+        END
+      env:
+        MAESTRO_VERSION: 2.13.0

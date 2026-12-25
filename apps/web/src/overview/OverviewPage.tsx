@@ -1,9 +1,8 @@
-import { groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { fetchActivity, fetchNetWorth } from "@moneymap/client/data/reports";
 import { owedOf, ownedOf } from "@moneymap/client/data/totals";
 import { ago } from "@moneymap/client/lib/dates";
-import { money } from "@moneymap/client/lib/money";
 import { activityText } from "@moneymap/client/overview/activity";
+import { countsOf, greeting, totalsNow, wholeText } from "@moneymap/client/overview/summary";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AddAccount } from "../accounts/AddAccount";
@@ -20,13 +19,6 @@ import { ToSort } from "./ToSort";
 
 const RECENT = 6;
 
-function greeting(hour = new Date().getHours()) {
-  if (hour < 12) return "Good morning";
-  return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
-const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
 export function OverviewPage() {
   const { me, name = "your household" } = useHousehold();
   const { account, asset } = useHouseholdState((s) => s.records);
@@ -36,14 +28,9 @@ export function OverviewPage() {
   const netWorth = useReport(["netWorth"], fetchNetWorth);
   const [adding, setAdding] = useState<"account" | "asset" | null>(null);
 
-  // Without an exchange rate for every account, net worth leaves out the ones without.
-  const totals = balances && (balances.totals ?? netWorth?.points.at(-1)?.totals);
-  const leftOut = balances && !balances.totals ? (netWorth?.leftOut ?? []) : [];
-  const whole = (cents: number | undefined) =>
-    cents === undefined ? "…" : money(cents, home, { whole: true });
-  const accounts = [...account.values()].filter((a) => !a.disabledOn);
-  const owedCount = accounts.filter((a) => isOwed(groupOf(a))).length;
-  const assetCount = [...asset.values()].filter((a) => !a.soldOn).length;
+  const { totals, leftOut } = totalsNow(balances, netWorth);
+  const counts = countsOf({ account, asset });
+  const whole = (cents: number | undefined) => wholeText(cents, home);
 
   return (
     <>
@@ -68,15 +55,11 @@ export function OverviewPage() {
           value={whole(totals?.netWorth)}
           note="What you own minus what you owe"
         />
-        <Stat
-          label="Total assets"
-          value={whole(totals && ownedOf(totals))}
-          note={`${counted(accounts.length - owedCount, "account", "accounts")} · ${counted(assetCount, "asset", "assets")}`}
-        />
+        <Stat label="Total assets" value={whole(totals && ownedOf(totals))} note={counts.owned} />
         <Stat
           label="Total liabilities"
           value={whole(totals && owedOf(totals))}
-          note={counted(owedCount, "card or loan", "cards & loans")}
+          note={counts.owed}
         />
         <Stat label="Cash available" value={whole(totals?.cash)} note="Chequing, savings & cash" />
       </div>

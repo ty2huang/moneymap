@@ -1,7 +1,7 @@
 import type { HouseholdClient, HouseholdState } from "@moneymap/client/data/client";
 import type { SheetName } from "@moneymap/client/data/history";
-import type { DatedPage, Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
-import { refusalText } from "@moneymap/client/data/refusals";
+import type { Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
+import { refusedText } from "@moneymap/client/data/refusals";
 import type { Currency } from "@moneymap/client/lib/money";
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
@@ -30,10 +30,6 @@ export const useHouseholdState = <T>(select: (state: HouseholdState) => T): T =>
 export const useSettings = (): HouseholdSettings | undefined =>
   useHouseholdState((s) => s.records.householdSettings.values().next().value);
 
-// Where a page starts, or null for all dates.
-export const startFor = (settings: HouseholdSettings | undefined, page: DatedPage) =>
-  settings && !settings.startSkips.includes(page) ? settings.startFrom : null;
-
 export const useHomeCurrency = (): Currency => useSettings()?.currency ?? "CAD";
 
 // The edits show before this resolves. If the server refuses any, they're taken back with a
@@ -46,10 +42,7 @@ export async function saveEdits(
   if (!edits.length) return true;
   const { refused } = await client.save(edits, options);
   if (!refused.length) return true;
-  // With allOrNothing, the edits that nothing was wrong with are refused too, without an error.
-  const [error] = refused.flatMap(({ errors }) => errors);
-  const count = refused.length === 1 ? "A change" : `${refused.length} changes`;
-  toast(`${count} couldn’t be saved. ${refusalText(error)}`, "error");
+  toast(refusedText(refused), "error");
   return false;
 }
 

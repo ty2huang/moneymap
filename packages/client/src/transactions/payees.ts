@@ -1,6 +1,6 @@
 import type { Flow } from "../data/model";
 import { same } from "../lib/words";
-import type { TransactionPatch, TransactionRow } from "./rows";
+import type { TransactionRow } from "./rows";
 
 export const TYPES: Record<Flow, string> = { income: "Income", expense: "Expense" };
 
@@ -23,7 +23,7 @@ export function usualCategory(
   payee: string,
   row: Pick<TransactionRow, "type" | "categoryId" | "amount">,
   isTypeGiven = false,
-): TransactionPatch {
+): Partial<Pick<TransactionRow, "type" | "categoryId">> {
   if (row.categoryId) return {};
   const past = newestFirst(rows.filter((x) => x.categoryId && same(x.payee, payee)));
   const mayBeIncome = !isTypeGiven && row.type === "expense" && row.amount === null;

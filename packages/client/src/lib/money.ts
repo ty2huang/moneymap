@@ -1,3 +1,5 @@
+import { plainDigits } from "./typedNumber";
+
 export type Currency = "CAD" | "USD";
 
 const formats = new Map<string, Intl.NumberFormat>();
@@ -59,18 +61,25 @@ export const centsText = (cents: number) => (cents / 100).toFixed(2);
 const MOST = 1e13;
 
 export function parseMoney(text: string): { cents: number; signed: boolean } | null {
-  const plain = text.replace(/−/g, "-").replace(/[\s,$]|CA(?=\$)|US(?=\$)/g, "");
+  const plain = text
+    .replace(/−/g, "-")
+    .replace(/\$|CA(?=\$)|US(?=\$)/g, "")
+    .trim();
   const inParens = /^\((.+)\)$/.exec(plain);
-  const match = /^([+-]?)(\d+\.?\d*|\.\d+)$/.exec(inParens ? `-${inParens[1]}` : plain);
-  if (!match) return null;
+  const [, sign = "", size = ""] = /^([+-]?)(.*)$/.exec(inParens ? `-${inParens[1]}` : plain) ?? [];
+  const digits = plainDigits(size, 2);
+  if (!digits || !/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
   // Not × 100, which would turn 1.005 into 100.49999.
-  const size = Math.round(Number(`${match[2]}e2`));
-  if (size > MOST) return null;
-  return { cents: match[1] === "-" && size ? -size : size, signed: Boolean(match[1]) };
+  const cents = Math.round(Number(`${digits}e2`));
+  if (cents > MOST) return null;
+  return { cents: sign === "-" && cents ? -cents : cents, signed: Boolean(sign) };
 }
 
 // Each currency is added up on its own.
-export function sumText(amounts: { cents: number; currency: Currency }[], home: Currency): string {
+export function sumTexts(
+  amounts: { cents: number; currency: Currency }[],
+  home: Currency,
+): string[] {
   const sums = new Map<Currency, number>([[home, 0]]);
   for (const { cents, currency } of amounts) {
     sums.set(currency, (sums.get(currency) ?? 0) + cents);
@@ -80,9 +89,10 @@ export function sumText(amounts: { cents: number; currency: Currency }[], home: 
     .map(([currency, cents], i) => {
       if (i === 0) return money(cents, currency);
       return `${cents < 0 ? "−" : "+"} ${money(Math.abs(cents), currency)}`;
-    })
-    .join(" ");
+    });
 }
+
+export const sumText = (...sum: Parameters<typeof sumTexts>) => sumTexts(...sum).join(" ");
 
 export interface AmountInHome {
   cents: number;

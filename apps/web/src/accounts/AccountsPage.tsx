@@ -1,8 +1,8 @@
-import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
+import { accountOrder, searchText, sumsOf, totalOf } from "@moneymap/client/accounts/accountList";
+import { ACCOUNT_GROUPS, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { changesTo } from "@moneymap/client/data/changes";
 import type { Account, Edit, Patch } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
-import { type AmountInHome, totalText } from "@moneymap/client/lib/money";
 import { inWords } from "@moneymap/client/lib/words";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
@@ -47,8 +47,7 @@ export function AccountsPage() {
   const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
 
   const accounts = [...records.values()];
-  const active = accounts.filter((a) => !a.disabledOn);
-  const disabledCount = accounts.length - active.length;
+  const disabledCount = accounts.filter((a) => a.disabledOn).length;
   const chosen = open && "id" in open ? records.get(open.id) : undefined;
   const fromMenu = { onClose: close, returnFocus: () => menuButtonOrMain(chosen?.id ?? "") };
 
@@ -57,32 +56,10 @@ export function AccountsPage() {
     (a) =>
       (isShowingDisabled || !a.disabledOn) &&
       (owner === ALL || (a.ownerId ?? JOINT) === owner) &&
-      [a.name, a.institution, ACCOUNT_TYPES[a.type].label, a.last4]
-        .join(" ")
-        .toLowerCase()
-        .includes(text),
+      searchText(a).toLowerCase().includes(text),
   );
-  const balanceOf = (a: Account) => balances?.get(a.id);
-  // Unknown until every balance in it is.
-  function total(list: Account[], sign: (a: Account) => 1 | -1 = () => 1): string {
-    const amounts: AmountInHome[] = [];
-    for (const a of list) {
-      const balance = balanceOf(a);
-      if (!balance) return "…";
-      const inHome = balance.home;
-      amounts.push({
-        cents: sign(a) * balance.amount,
-        currency: a.currency,
-        inHome: inHome === null ? null : sign(a) * inHome,
-      });
-    }
-    return totalText(amounts, home);
-  }
-  const inOrder = (a: Account, b: Account) =>
-    Number(Boolean(a.disabledOn)) - Number(Boolean(b.disabledOn)) ||
-    Number(a.currency !== home) - Number(b.currency !== home) ||
-    (balanceOf(b)?.amount ?? 0) - (balanceOf(a)?.amount ?? 0) ||
-    a.name.localeCompare(b.name);
+  const inOrder = accountOrder(balances, home);
+  const sums = sumsOf(accounts, balances, home);
 
   async function save(edit: Edit, message: string) {
     close();
@@ -191,19 +168,19 @@ export function AccountsPage() {
             <Stat
               label="Held in accounts"
               icon="landmark"
-              value={total(active.filter((a) => !isOwed(groupOf(a))))}
+              value={sums.held}
               note="Cash, savings & investments"
             />
             <Stat
               label="Owed"
               icon="card"
-              value={total(active.filter((a) => isOwed(groupOf(a))))}
+              value={sums.owed}
               note="Credit cards, loans & lines of credit"
             />
             <Stat
               label="Net, accounts only"
               icon="wallet"
-              value={total(active, (a) => (isOwed(groupOf(a)) ? -1 : 1))}
+              value={sums.net}
               note={
                 <>
                   Before assets like your home · <Link to="/">see net worth</Link>
@@ -261,14 +238,18 @@ export function AccountsPage() {
                   icon={icon}
                   badge={<Count>{rows.length}</Count>}
                   totalLabel={isOwed(group) ? "Total owed" : "Total"}
-                  total={total(rows.filter((a) => !a.disabledOn))}
+                  total={totalOf(
+                    rows.filter((a) => !a.disabledOn),
+                    balances,
+                    home,
+                  )}
                 >
                   <AccountsTable owed={isOwed(group)}>
                     {rows.map((a) => (
                       <AccountRow
                         key={a.id}
                         account={a}
-                        balance={balanceOf(a)}
+                        balance={balances?.get(a.id)}
                         home={home}
                         onOpenMenu={(anchor) => setOpen({ what: "menu", id: a.id, anchor })}
                       />

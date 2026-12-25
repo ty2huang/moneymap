@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
-import { money, parseMoney, sumText, wholeChange } from "./money";
+import { money, parseMoney, sumText, sumTexts, wholeChange } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -65,11 +65,31 @@ describe("money", () => {
     ["(45)", -4500, true],
     ["+1.005", 101, true],
     ["0.1", 10, false],
+    ["12,50", 1250, false],
+    ["-1 234,5 $", -123450, true],
+    ["1,234", 123400, false],
+    ["1 234,50", 123450, false],
+    ["$1,234,567.8", 123456780, false],
+    [",5", 50, false],
+    ["5,", 500, false],
+    ["1234,", 123400, false],
+    ["1,234,", 123400, false],
+    ["CA$ 12", 1200, false],
+    ["1 234 567.89", 123456789, false],
   ])("reads %s", (text, cents, signed) => expect(parseMoney(text)).toEqual({ cents, signed }));
 
-  test.each(["", "abc", "1.2.3", "--5"])("doesn’t read “%s”", (text) =>
-    expect(parseMoney(text)).toBeNull(),
-  );
+  test.each([
+    "",
+    "abc",
+    "1.2.3",
+    "--5",
+    "1 234,567",
+    "1234,567",
+    "0,125",
+    "1.234,50",
+    "1,23,456",
+    ",",
+  ])("doesn’t read “%s”", (text) => expect(parseMoney(text)).toBeNull());
 
   test("shows cents with a sign", () => {
     expect(money(-123450, "CAD")).toBe("−$1,234.50");
@@ -82,6 +102,7 @@ describe("money", () => {
     expect(sumText([cad, usd, cad], "CAD")).toBe("$20.00 − US$2.50");
     expect(sumText([usd], "CAD")).toBe("−US$2.50");
     expect(sumText([], "CAD")).toBe("$0.00");
+    expect(sumTexts([cad, usd], "CAD")).toEqual(["$10.00", "− US$2.50"]);
   });
 });
 
