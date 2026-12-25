@@ -32,8 +32,14 @@ export const session = createStore<{ token: string | null }>(() => ({ token: kep
 
 // Throws if the phone can't keep it.
 export function beginSession(token: string) {
-  secrets.set(KEY, token);
-  signInMark.set(token);
+  try {
+    secrets.set(KEY, token);
+    signInMark.set(token);
+  } catch (error) {
+    // Otherwise it can still count at the next start.
+    endSession();
+    throw error;
+  }
   session.setState({ token });
 }
 

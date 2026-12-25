@@ -88,10 +88,43 @@ function connect(userId: string, { id: householdId, name }: HouseholdMessage) {
   return { access, client, leaving };
 }
 
+// Null if this phone can't read the person's unsaved edits for now.
+function tryConnect(userId: string, household: HouseholdMessage) {
+  try {
+    return connect(userId, household);
+  } catch (error) {
+    console.error("Couldn't read unsaved edits", error);
+    return null;
+  }
+}
+
 // Give it a key that changes with the household, because it keeps the first one's connection.
-export function OpenHousehold({ household, others, user, children }: Props) {
+export function OpenHousehold(props: Props) {
+  const { household, others, user } = props;
+  const [connected, setConnected] = useState(() => tryConnect(user.id, household));
+  if (connected) return <Connected {...props} connected={connected} />;
+  return (
+    <Outside
+      icon="alert"
+      isOff
+      title="Can’t read your unsaved changes"
+      text={`This phone may have changes that ${household.name} doesn’t have yet, but it can’t read them right now. Try again, or restart your phone.`}
+      footer={<Elsewhere others={others} signOut={signOut} switchTo={openHousehold} />}
+    >
+      <ButtonRow>
+        <Button label="Try again" onPress={() => setConnected(tryConnect(user.id, household))} />
+      </ButtonRow>
+    </Outside>
+  );
+}
+
+interface ConnectedProps extends Props {
+  connected: ReturnType<typeof connect>;
+}
+
+function Connected({ household, others, user, children, connected }: ConnectedProps) {
   const { id, name } = household;
-  const [{ access, client, leaving }] = useState(() => connect(user.id, household));
+  const { access, client, leaving } = connected;
   const [book] = useState(() => transactionBook(user.id));
   const [view] = useState(() => createStore<View>(() => wholeView));
   const query = useDetails(id);

@@ -29,7 +29,7 @@ interface Kept {
   replaces: string[];
 }
 
-// Null if it can never be read again.
+// Null if it can never be read again. Throws if it can't be read for now.
 function open(file: File): Kept | null {
   const key = knownKey();
   const bytes = file.bytesSync();
@@ -42,19 +42,9 @@ function open(file: File): Kept | null {
   }
 }
 
-function tryOpen(file: File): { kept?: Kept; problem?: UnsavedProblem } {
-  try {
-    const kept = open(file);
-    return kept ? { kept } : { problem: "lost" };
-  } catch (error) {
-    console.error("Couldn't read unsaved edits", error);
-    return { problem: "unreadable" };
-  }
-}
-
 // What can go wrong with a person's edits: the latest ones aren't kept, such as because the phone is full, so they're only
-// sent if the app keeps running. Or ones from before can't be read, for now or for good.
-export type UnsavedProblem = "not-kept" | "unreadable" | "lost";
+// sent if the app keeps running. Or ones from before can never be read again.
+export type UnsavedProblem = "not-kept" | "lost";
 
 // Of the household that was opened last.
 let countAtRisk = () => 0;
@@ -104,18 +94,12 @@ export function unsavedFile(
   }
 
   function filesOnPhone(): File[] {
-    try {
-      const entries = new Directory(Paths.document).list();
-      // Android gives an empty list if it can't read the folder. At least the file that says who is signed in is there.
-      if (!entries.length) throw new Error("The folder can't be read");
-      return entries.filter(
-        (entry): entry is File => entry instanceof File && entry.name.startsWith(start),
-      );
-    } catch (error) {
-      console.error("Couldn't look for unsaved edits", error);
-      onProblem("unreadable");
-      return [];
-    }
+    const entries = new Directory(Paths.document).list();
+    // Android gives an empty list if it can't read the folder. At least the file that says who is signed in is there.
+    if (!entries.length) throw new Error("The folder can't be read");
+    return entries.filter(
+      (entry): entry is File => entry instanceof File && entry.name.startsWith(start),
+    );
   }
 
   // Gives back the ones that are still there.
@@ -170,19 +154,20 @@ export function unsavedFile(
     },
     // How many edits are gone if the app ends now. Tries again if the last ones couldn't be kept.
     atRisk,
+    // Throws if there may be edits that can't be read for now. The household can't open without them: people would enter
+    // them again.
     read(): UnsavedCommit[] {
       const found = filesOnPhone()
         .sort((a, b) => (a.name < b.name ? -1 : 1))
-        .map((file) => ({ file, ...tryOpen(file) }));
+        .map((file) => ({ file, kept: open(file) }));
       // Not by their order, because the phone's clock can have been set back.
       const replaced = new Set(found.flatMap(({ kept }) => kept?.replaces ?? []));
       const old = found.filter(({ file }) => replaced.has(file.name));
       const current = found.filter(({ file }) => !replaced.has(file.name));
-      for (const { file, problem } of current) {
-        if (problem) onProblem(problem);
-        if (problem === "lost") removeAll([file]);
-      }
-      const readable = current.filter(({ problem }) => !problem);
+      const lost = current.filter(({ kept }) => !kept);
+      if (lost.length) onProblem("lost");
+      removeAll(lost.map(({ file }) => file));
+      const readable = current.filter(({ kept }) => kept);
       files = [...readable.map(({ file }) => file), ...removeAll(old.map(({ file }) => file))];
       // While the phone still has room for it.
       try {

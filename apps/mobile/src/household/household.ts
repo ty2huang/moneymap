@@ -96,7 +96,6 @@ export const tellRefused = (refused: RefusedEdit[]) => toast(refusedText(refused
 
 const UNSAVED_PROBLEMS: Record<UnsavedProblem, string> = {
   "not-kept": "This phone couldn’t keep your changes. Leave MoneyMap open until they’re saved.",
-  unreadable: "Some changes from before can’t be read right now. Close MoneyMap and open it again.",
   lost: "Some changes from before were damaged and couldn’t be saved. Check your latest ones.",
 };
 

@@ -90,29 +90,17 @@ test("keeps a person's edits, encrypted, until they're saved", () => {
   expect(onProblem).not.toHaveBeenCalled();
 });
 
-test("opens without the edits from before if their folder can't be read for now", () => {
-  start().write([commit("one")]);
-  phone.isFolderStuck = true;
-  const next = start();
-  expect(next.read()).toEqual([]);
-  expect(onProblem).toHaveBeenLastCalledWith("unreadable");
-  next.write([commit("two")]);
-  phone.isFolderStuck = false;
-  expect(idsIn(start().read())).toEqual(["one", "two"]);
-});
-
-test("never replaces edits that can't be read for now", () => {
-  start().write([commit("one")]);
-  phone.isLocked = true;
-  const locked = start();
-  expect(locked.read()).toEqual([]);
-  expect(onProblem).toHaveBeenLastCalledWith("unreadable");
-  phone.isLocked = false;
-  locked.write([commit("two")]);
-  locked.write([]);
-  locked.write([commit("three")]);
-  expect(idsIn(start().read())).toEqual(["one", "three"]);
-});
+test.each(["isFolderStuck", "isLocked"] as const)(
+  "doesn't go on without edits that can't be read for now: %s",
+  (problem) => {
+    start().write([commit("one")]);
+    phone[problem] = true;
+    expect(() => start().read()).toThrow();
+    phone[problem] = false;
+    expect(idsIn(start().read())).toEqual(["one"]);
+    expect(onProblem).not.toHaveBeenCalled();
+  },
+);
 
 test("says so if edits are damaged, and then lets go of them", () => {
   start().write([commit("one")]);

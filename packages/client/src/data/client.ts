@@ -117,6 +117,7 @@ export type UnsavedCommit = Omit<Pending, "landed" | "answer" | "resolve">;
 // Where unsaved edits are kept, so that they're still sent if the app ends before that. The commit ids keep the server from
 // saving one twice.
 export interface UnsavedEdits {
+  // If this throws, so does making the client.
   read: () => UnsavedCommit[];
   write: (commits: UnsavedCommit[]) => void;
   // For those from before the app started, which nothing else waits for.

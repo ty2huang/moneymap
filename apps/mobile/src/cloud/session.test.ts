@@ -6,6 +6,7 @@ const phone = vi.hoisted(() => ({
   isKeychainStuck: false,
   isFileStuck: false,
   isFull: false,
+  isFileUnreadable: false,
 }));
 
 vi.mock("../device/secrets", () => {
@@ -31,7 +32,10 @@ vi.mock("expo-file-system", () => ({
     get exists() {
       return phone.files.has(this.name);
     }
-    textSync = () => phone.files.get(this.name);
+    textSync() {
+      if (phone.isFileUnreadable) throw new Error("The file can't be read");
+      return phone.files.get(this.name);
+    }
     writeSync = (text: string) =>
       phone.files.set(this.name, phone.isFull ? text.slice(0, 10) : text);
     delete() {
@@ -54,6 +58,7 @@ beforeEach(() => {
   phone.isKeychainStuck = false;
   phone.isFileStuck = false;
   phone.isFull = false;
+  phone.isFileUnreadable = false;
 });
 
 test("keeps someone signed in until they sign out", async () => {
@@ -86,12 +91,17 @@ test("doesn't open the session of whoever was signed in before", async () => {
   expect((await start()).session.getState().token).toBeNull();
 });
 
-test("doesn't sign someone in if the phone would forget them", async () => {
-  const { beginSession, session } = await start();
-  phone.isFull = true;
-  expect(() => beginSession("jordan")).toThrow();
-  expect(session.getState().token).toBeNull();
-});
+test.each(["isFull", "isFileUnreadable"] as const)(
+  "only signs someone in if the phone will remember it: %s",
+  async (problem) => {
+    const { beginSession, session } = await start();
+    phone[problem] = true;
+    expect(() => beginSession("jordan")).toThrow();
+    expect(session.getState().token).toBeNull();
+    phone[problem] = false;
+    expect((await start()).session.getState().token).toBeNull();
+  },
+);
 
 test("says so if someone may be signed in again", async () => {
   const { beginSession, endSession } = await start();
