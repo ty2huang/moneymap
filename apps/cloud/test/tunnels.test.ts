@@ -168,6 +168,17 @@ test("a computer is only erased once its household's tunnel is removed", async (
   expect(await savedAbout(computer)).toEqual(NOTHING);
 });
 
+test("a computer isn't erased if its household's tunnel can't be removed because tunnels are off", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  computer.disconnect();
+  await expect.poll(async () => (await server.info()).isOnline).toBe(false);
+  await changeEnv(server, () => ({ TUNNELS: "off" }));
+  await server.release(id);
+  await runDurableObjectAlarm(server);
+  expect((await savedAbout(computer)).keys).toContain("unusedTunnels");
+});
+
 test.each(["", "POST /zones"])(
   "leaves no tunnel if the household is deleted while it’s made, failing on '%s'",
   async (failsOn) => {

@@ -222,7 +222,7 @@ export class HomeServer extends DurableObject<Env> {
   async #eraseIfUnused() {
     if (this.#socket() || this.#get("household") || this.#get("movingIn")) return;
     if (this.#get("reservations")?.length) return;
-    if (tunnelSettings(this.env) && this.#get("unusedTunnels")?.length) return;
+    if (this.#get("unusedTunnels")?.length) return;
     // One that was asleep can still have its connection, and has to prove again who it is.
     for (const socket of this.#provedSockets()) socket.close(1012, "prove who you are again");
     await this.ctx.storage.deleteAll();
@@ -407,8 +407,8 @@ export class HomeServer extends DurableObject<Env> {
     const reservations = this.#get("reservations")?.filter(({ id }) => id !== householdId);
     if (reservations) this.#put("reservations", reservations);
     if (this.#isFor(householdId)) {
-      if (!hasMoved) {
-        // Also without a saved tunnel, because one may be half made.
+      // Also without a saved tunnel, because one may be half made.
+      if (!hasMoved && (tunnelSettings(this.env) || this.#get("tunnel"))) {
         this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
         await this.ctx.storage.setAlarm(Date.now());
       }
