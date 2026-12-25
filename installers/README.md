@@ -42,7 +42,7 @@ On pull requests that change this folder or the workflow, it only builds and tes
 
 MoneyMap Server (Staging) gets every merge into `main`, like the staging web app, and only connects to that. It's for Windows, and can be installed beside the real server: it has its own service, port (47824), folders, desktop app and updater, all listed in `apps/server/internal/edition`. Its command is `moneymap-server-staging`.
 
-To install it, open the newest [`MoneyMap-Server-Staging-Setup.exe`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe). From then on it looks for a new build every few minutes, and installs it within 10 minutes, even if someone is using it.
+To install it, open the newest [`MoneyMap-Server-Staging-Setup.exe`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe). From then on it looks for a new build every few minutes, and installs it within 10 minutes, even if someone is using it. The app shows the pairing code to type on the staging web app, and so does http://localhost:47824 on the same computer.
 
 - **When there's a build:** the workflow [Staging](../.github/workflows/staging.yml) publishes one once the checks pass, if anything that goes into the server changed since the last. `staging/next-version.sh` has the list. The staging web app doesn't wait for it, so for some minutes that can need a newer server than there is.
 - **Its version** is the one after the newest release, and a number that goes up with every build: `0.3.1-staging.4`, and after 0.4.0 is released, `0.4.1-staging.5`.

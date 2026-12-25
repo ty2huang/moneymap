@@ -5,6 +5,7 @@ import type { ServerStatus } from "@moneymap/contract/home";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
 import { HouseholdContext, useHouseholdState } from "../app/household";
 import { Icon } from "../ui/Icon";
+import { PlainList } from "../ui/PlainList";
 import { Tip } from "../ui/Tip";
 import { toast } from "../ui/toast";
 import { BackupActions } from "./BackupActions";
@@ -34,14 +35,14 @@ export function ServerCard({ computer, isOwner, row, children }: Props) {
         </div>
         <ServerHelp />
       </header>
-      <ul className="server-rows">
+      <PlainList className="server-rows">
         {row}
         {canAsk ? (
           <BackupRows computer={computer} isOwner={isOwner} />
         ) : (
           <NoBackupRows>Shown when the server is online</NoBackupRows>
         )}
-      </ul>
+      </PlainList>
       {children}
     </section>
   );

@@ -66,6 +66,9 @@ test("only offers the staging server on staging", async () => {
   expect(files).toEqual([
     "https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe",
   ]);
+  expect(screen.getByRole("link", { name: "Setup guide" }).getAttribute("href")).toMatch(
+    /#the-staging-server$/,
+  );
 });
 
 test("sends people on a phone to a computer", () => {

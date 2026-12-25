@@ -12,7 +12,7 @@ interface Props extends ControlProps {
   onType: (code: string) => void;
 }
 
-// One box for each character. A single invisible input lies on top of them, so that pasting, selecting and screen
+// One box for each character. A single invisible input lies on top of them, so that typing, pasting and screen
 // readers work as in any other input.
 export function CodeInput(props: Props) {
   const { length, value, isFound, isWrong, isReadOnly, onType, ...field } = props;
@@ -24,15 +24,14 @@ export function CodeInput(props: Props) {
 
   // The input's own text isn't where the boxes are.
   function selectBox(e: MouseEvent<HTMLInputElement>) {
-    // Any further click is part of a double click, which selects everything.
-    if (e.detail > 1) return;
     const input = e.currentTarget;
-    if (isWrong) input.select();
-    else {
-      const { left, width } = input.getBoundingClientRect();
-      const box = Math.min(Math.floor(((e.clientX - left) / width) * length), value.length);
-      input.setSelectionRange(box, box + 1);
+    if (e.detail > 1) {
+      input.select();
+      return keepSelection(e);
     }
+    const { left, width } = input.getBoundingClientRect();
+    const box = Math.min(Math.floor(((e.clientX - left) / width) * length), value.length);
+    input.setSelectionRange(box, box + 1);
     keepSelection(e);
   }
 
@@ -55,6 +54,7 @@ export function CodeInput(props: Props) {
           const caretNow = input.selectionStart ?? input.value.length;
           const { code, caret } = editCode({
             before: value,
+            from: start,
             text: input.value,
             caret: caretNow,
             length,

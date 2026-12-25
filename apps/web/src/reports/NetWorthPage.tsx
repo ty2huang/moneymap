@@ -24,6 +24,7 @@ export function NetWorthPage() {
   const points = pointsIn(all, timeline.chosen);
   const [first, last] = [points[0], points.at(-1)];
   const hasChange = points.length > 1;
+  const today = all.at(-1);
 
   return (
     <>
@@ -38,13 +39,18 @@ export function NetWorthPage() {
           Adding it up…
         </p>
       )}
+      {all.length === 1 && today && FIGURES.some(({ of }) => of(today.totals)) && (
+        <div className="stats nw-stats">
+          <Figures from={null} to={today} home={home} />
+        </div>
+      )}
       {report && all.length < 2 && (
         <div className="card empty">
           <div className="empty-icon">
             <Icon name="lineChart" size={22} />
           </div>
           <h2>Nothing to chart yet</h2>
-          <p>Net worth is charted here month by month, starting with your first account.</p>
+          <p>Net worth is charted here month by month, from next month on.</p>
         </div>
       )}
       {all.length > 1 && (

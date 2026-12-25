@@ -380,6 +380,32 @@ func TestNetWorthStartsWithTheFirstAccount(t *testing.T) {
 	}
 }
 
+func TestNetWorthWithoutAccountsStartsWithTheFirstAsset(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	painting := newID()
+	f.save(
+		assetChange(create, newID(), &homev1.Asset{
+			Name: "House", Type: homev1.AssetType_ASSET_TYPE_REAL_ESTATE, PurchasedOn: proto.String("2026-02-15"),
+			PurchasePriceCents: proto.Int64(500_00),
+		}),
+		assetChange(create, painting, &homev1.Asset{Name: "Painting", Type: homev1.AssetType_ASSET_TYPE_VALUABLES}),
+		valueChange(create, newID(), &homev1.AssetValue{
+			AssetId: painting, ValuedOn: "2026-01-20", ValueCents: 80_00, Method: homev1.ValuationMethod_VALUATION_METHOD_ESTIMATE,
+		}),
+	)
+	report, err := f.NetWorth(t.Context(), viewer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var days []string
+	for _, point := range report.GetPoints() {
+		days = append(days, point.GetOn())
+	}
+	if want := []string{"2026-01-31", "2026-02-28", "2026-03-31", "2026-04-10"}; !slices.Equal(days, want) {
+		t.Errorf("got %v, want %v", days, want)
+	}
+}
+
 func TestAnAssetWithoutAnyDayCountsInNetWorth(t *testing.T) {
 	f := setUpOn(t, "2026-04-10")
 	piano, value := newID(), newID()

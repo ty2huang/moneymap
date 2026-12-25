@@ -5,11 +5,10 @@ import { Contours, type Hill } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
 import { Command } from "./Command";
 import { type System, SystemLogo } from "./SystemLogo";
-import { REPOSITORY, SERVER } from "./server";
+import { INSTALL_GUIDE, REPOSITORY, SERVER } from "./server";
 import { visitorSystem } from "./visitorSystem";
 
-const GUIDE = `${REPOSITORY}/blob/main/docs/install.md`;
-const { name: NAME, windowsApp, linuxApps, commands } = SERVER;
+const { name: NAME, guide, windowsApp, linuxApps, commands } = SERVER;
 
 const HILLS: Hill[] = [
   { x: 1210, y: 90, rings: 9, innermost: 26, gap: 34, seed: 0.4 },
@@ -62,7 +61,7 @@ export const DownloadPage = () => (
         </section>
       )}
       <footer className="download-links">
-        <a href={GUIDE}>Setup guide</a>
+        <a href={guide}>Setup guide</a>
         <a href={`${REPOSITORY}/releases`}>All releases</a>
       </footer>
     </main>
@@ -78,7 +77,7 @@ function MainDownload({ system }: { system: System | undefined }) {
         </a>
         <p className="download-note">
           If Windows warns you, choose More info, then Run anyway.{" "}
-          <a href={`${GUIDE}#why-windows-warns-you`}>Why?</a>
+          <a href={`${INSTALL_GUIDE}#why-windows-warns-you`}>Why?</a>
         </p>
       </>
     );

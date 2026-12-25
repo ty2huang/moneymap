@@ -2,6 +2,8 @@ const clean = (text: string) => text.toUpperCase().replace(/[^A-Z0-9]/g, "");
 
 interface Edit {
   before: string;
+  // Where the caret or selection started in it.
+  from: number;
   // What the input has after the edit, and where its caret is.
   text: string;
   caret: number;
@@ -12,13 +14,15 @@ interface Edit {
 
 // Applies an edit to a code with a fixed length. Typing replaces the character at the caret, because each has a box of its
 // own and there's no room to insert one.
-export function editCode({ before, text, caret, length, isWrong }: Edit) {
+export function editCode({ before, from, text, caret, length, isWrong }: Edit) {
   const head = clean(text.slice(0, caret));
   const tail = clean(text.slice(caret));
   // An edit leaves what was after the selection as it is, so that says what was selected.
   const end = Math.max(0, before.length - tail.length);
+  // Deleting can start before the selection. Characters after its start are new, even if they're the same as before.
+  const most = Math.min(end, from);
   let start = 0;
-  while (start < end && start < head.length && head[start] === before[start]) start++;
+  while (start < most && start < head.length && head[start] === before[start]) start++;
   const added = head.slice(start);
 
   const at = (code: string, to: number) => ({

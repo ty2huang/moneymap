@@ -4,7 +4,7 @@ import { fetchMe } from "@moneymap/client/cloud/calls";
 import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
 import { HouseholdClient } from "@moneymap/client/data/client";
 import type { GetMeResponse, Household } from "@moneymap/contract/cloud";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, expect, test, vi } from "vitest";
@@ -36,6 +36,7 @@ const user = { id: "u_1", name: "Jordan Lee", email: "jordan@example.com" };
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
+  onlineManager.setOnline(true);
   vi.unstubAllGlobals();
   localStorage.clear();
   window.history.replaceState(null, "", "/");
@@ -193,6 +194,43 @@ test("shows the computer of the newest code, until it’s given another name", a
   expect(created.mock.calls[0]?.[0]).toMatchObject({ pairingCode: "BBBBBB", serverLabel: "Den" });
 });
 
+test("lets people name the computer when the code can’t be looked up", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const created = vi.fn((_: Record<string, unknown>) => refusal(500, "internal"));
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: () => new Promise(() => {}),
+    CreateHousehold: created,
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  expect(await screen.findByText("Looking for the computer…")).toBeDefined();
+  await vi.advanceTimersByTimeAsync(10_000);
+  type("Computer name", "Den");
+  press("Create household");
+  await waitFor(() => expect(created).toHaveBeenCalled());
+});
+
+test("says so when a household can’t be created offline, instead of waiting", async () => {
+  const unreachable = vi.fn(() => Promise.reject(new TypeError()));
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: () => Promise.reject(new TypeError()),
+    CreateHousehold: unreachable,
+  });
+  renderApp();
+  await startPairing();
+  onlineManager.setOnline(false);
+  type("Enter the code it shows", "ABC234");
+  await screen.findByLabelText("Computer name");
+  type("Computer name", "Den");
+  press("Create household");
+  await waitFor(() => expect(unreachable).toHaveBeenCalled());
+  expect(await screen.findByRole("button", { name: "Create household" })).toBeDefined();
+  expect(screen.getByText(/The household couldn’t be created/)).toBeDefined();
+});
+
 test("a code that was wrong is replaced by typing the next one", async () => {
   stubCloud({
     GetMe: () => ({ user }),
@@ -282,6 +320,24 @@ test("someone waiting for two households can cancel one, and goes on from the ti
   press("Cancel your request to join The Lee Household");
   expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
   expect(document.activeElement).toBe(screen.getByRole("heading"));
+});
+
+test("a request that takes the place of a cancelled one can be cancelled too", async () => {
+  let waitingFor = [{ id: "h_1", name: "The Lee Household" }];
+  stubCloud({
+    GetMe: () => ({ user, waitingFor }),
+    CancelJoinRequest: () => {
+      waitingFor = [{ id: "h_2", name: "Cottage" }];
+      return {};
+    },
+  });
+  renderApp();
+  await screen.findByText("Waiting for The Lee Household");
+  press("Cancel your request to join The Lee Household");
+  await screen.findByText("Waiting for Cottage");
+  expect(
+    screen.getByRole("button", { name: "Cancel your request to join Cottage" }),
+  ).toHaveProperty("disabled", false);
 });
 
 test("an invite code that was mistyped can be corrected", async () => {

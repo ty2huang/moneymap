@@ -428,7 +428,8 @@
 }
 .code-input:focus-within .is-active {
   border-color: var(--accent);
-  box-shadow: 0 0 0 3px rgba(15, 107, 98, 0.16);
+  /* High contrast modes show outlines, but no shadows. */
+  outline: 3px solid rgba(15, 107, 98, 0.16);
 }
 .has-error .code-input span {
   border-color: var(--danger);

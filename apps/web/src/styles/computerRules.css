@@ -21,9 +21,6 @@
   align-items: center;
   gap: 10px;
 }
-.computer-rules .nowrap {
-  white-space: nowrap;
-}
 .computer-rules .icon {
   color: var(--accent);
 }

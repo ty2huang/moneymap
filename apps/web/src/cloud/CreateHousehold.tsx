@@ -23,6 +23,8 @@ export function useNewHousehold(onCreated: OnCreated) {
   const isClosed = useRef(false);
   const me = () => queries.getQueryData<GetMeResponse>(["me"]);
   const make = useMutation({
+    // Without this, it would wait for the connection to come back.
+    networkMode: "always",
     onMutate: () => new Set(me()?.households.map(({ id }) => id)),
     mutationFn: () =>
       households.createHousehold({

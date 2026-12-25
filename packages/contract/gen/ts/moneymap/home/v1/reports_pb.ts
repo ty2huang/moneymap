@@ -337,7 +337,7 @@ export const GetNetWorthRequestSchema: GenMessage<GetNetWorthRequest> = /*@__PUR
   messageDesc(file_moneymap_home_v1_reports, 9);
 
 /**
- * The end of each month since the first account's start date, then today.
+ * The end of each month since the first account's start date, then today. Without accounts, since the first asset was bought or valued.
  *
  * @generated from message moneymap.home.v1.GetNetWorthResponse
  */

@@ -6,6 +6,7 @@ import { Avatar } from "../app/Avatar";
 import { Brand } from "../app/Brand";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
+import { PlainList } from "../ui/PlainList";
 import { toast } from "../ui/toast";
 import { households } from "./api";
 import { NameFields, useNewHousehold } from "./CreateHousehold";
@@ -198,16 +199,16 @@ function Waiting({ waitingFor, onOther }: WaitingProps) {
       text="This page opens the household once an owner lets you in."
     >
       {others.length ? (
-        <ul className="card waiting-list">
+        <PlainList className="card waiting-list">
           {waitingFor.map((household) => (
             <li key={household.id}>
               <span>{household.name}</span>
               <CancelRequest household={household} />
             </li>
           ))}
-        </ul>
+        </PlainList>
       ) : (
-        first && <CancelRequest household={first} />
+        first && <CancelRequest key={first.id} household={first} />
       )}
       <button type="button" className="link" onClick={onOther}>
         Create or join another household
