@@ -89,10 +89,20 @@ export function planFormEdit(
   records: Records,
 ): Plan {
   if (opened.isNew) return planEdit(null, opened, values, records);
-  const now = records.transaction.get(opened.id) ?? opened;
+  const now = records.transaction.get(opened.id);
+  if (!now) return { error: "Someone has deleted this transaction." };
   const changes = changesTo<Transaction>(opened, values);
   const planned = planEdit(opened.id, now, changes?.patch ?? {}, records);
-  if ("error" in planned || planned.edit?.op !== "update" || planned.edit.kind !== "transaction") {
+  if ("error" in planned) {
+    // It can be about something that the form doesn't show.
+    const isOutdated = (["type", "accountId", "amount", "reimbursable"] as const).some(
+      (field) => now[field] !== opened[field],
+    );
+    return isOutdated
+      ? { error: "Someone else has changed this transaction. Close it and open it again." }
+      : planned;
+  }
+  if (planned.edit?.op !== "update" || planned.edit.kind !== "transaction") {
     return planned;
   }
   const seen = { ...now, ...changes?.expected };

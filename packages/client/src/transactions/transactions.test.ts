@@ -96,7 +96,14 @@ describe("saving a form that was open while someone else changed the transaction
         expected: { type: "expense", reimbursable: 1000 },
       },
     });
-    expect(save({ amount: 500 }, now)).toHaveProperty("error");
+  });
+  test("doesn’t complain about what the form doesn’t show", () => {
+    expect(save({ amount: 500 }, meanwhile({ amount: 3000, reimbursable: 1000 }))).toEqual({
+      error: "Someone else has changed this transaction. Close it and open it again.",
+    });
+    expect(save({ payee: "Cab" }, { ...records, transaction: new Map() })).toEqual({
+      error: "Someone has deleted this transaction.",
+    });
   });
 });
 
