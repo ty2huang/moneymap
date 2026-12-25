@@ -91,7 +91,7 @@ interface Saved {
   reservations: PairedHousehold[];
   household: PairedHousehold;
   tunnel: AssignedTunnel;
-  // Saved before household's tunnel is made, because making it can stop halfway. Older records only have tunnel.
+  // Saved before household's tunnel is made, because making it can stop halfway.
   mayHaveTunnel: boolean;
   code: { code: string; expiresAt: number };
   memberChanges: MemberChange[];
@@ -226,7 +226,8 @@ export class HomeServer extends DurableObject<Env> {
   async #eraseIfUnused() {
     if (this.#get("unusedTunnels")?.length) {
       if ((await this.ctx.storage.getAlarm()) !== null) return;
-      await this.ctx.storage.setAlarm(Date.now() + TUNNELS_OFF_RETRY_MS);
+      const delay = tunnelSettings(this.env) ? 0 : TUNNELS_OFF_RETRY_MS;
+      await this.ctx.storage.setAlarm(Date.now() + delay);
       return;
     }
     if (this.#socket() || this.#get("household") || this.#get("movingIn")) return;
@@ -318,7 +319,9 @@ export class HomeServer extends DurableObject<Env> {
     }
   }
 
-  #mayHaveTunnel = () => !!this.#get("mayHaveTunnel") || !!this.#get("tunnel");
+  // The key is missing from records that are older than it. Removing a tunnel that was never made does no harm.
+  #mayHaveTunnel = () =>
+    !!this.#get("mayHaveTunnel") || !!this.#get("tunnel") || !!tunnelSettings(this.env);
 
   #needsTunnel(settings: TunnelSettings) {
     const tunnel = this.#get("tunnel");

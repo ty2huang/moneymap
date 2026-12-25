@@ -189,17 +189,23 @@ test.each(["", "POST /zones"])(
   },
 );
 
-test("a tunnel from before mayHaveTunnel was saved is removed too", async () => {
-  const { computer, server, id } = await pairedWithTunnels();
-  await runDurableObjectAlarm(server);
-  await runInDurableObject(server, (_, { storage }) => storage.kv.delete("mayHaveTunnel"));
-  expect((await server.leftFor(id)).mayHaveTunnel).toBe(true);
-  await server.release(id);
-  await runDurableObjectAlarm(server);
-  expect(cloudflare.tunnels.size).toBe(0);
-  computer.disconnect();
-  await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
-});
+test.each(["", "POST /zones"])(
+  "a tunnel from before mayHaveTunnel was saved is removed too, after failing on '%s'",
+  async (failsOn) => {
+    const { computer, server, id } = await pairedWithTunnels();
+    cloudflare.failsOn = failsOn;
+    await runDurableObjectAlarm(server);
+    cloudflare.failsOn = "";
+    expect(cloudflare.tunnels.size).toBe(1);
+    await runInDurableObject(server, (_, { storage }) => storage.kv.delete("mayHaveTunnel"));
+    expect((await server.leftFor(id)).mayHaveTunnel).toBe(true);
+    await server.release(id);
+    await runDurableObjectAlarm(server);
+    expect(cloudflare.tunnels.size).toBe(0);
+    computer.disconnect();
+    await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+  },
+);
 
 test("a removal that nothing retries any more is retried once the computer disconnects", async () => {
   const { computer, server, id } = await pairedWithTunnels();
@@ -207,12 +213,10 @@ test("a removal that nothing retries any more is retried once the computer disco
   await changeEnv(server, () => ({ TUNNELS: "off" }));
   await server.release(id);
   await runInDurableObject(server, (_, { storage }) => storage.deleteAlarm());
-  computer.disconnect();
-  await expect.poll(async () => (await savedAbout(computer)).alarm).not.toBeNull();
   await changeEnv(server, () => ({ TUNNELS: JSON.stringify(settings) }));
-  await runDurableObjectAlarm(server);
+  computer.disconnect();
+  await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
   expect(cloudflare.tunnels.size).toBe(0);
-  expect(await savedAbout(computer)).toEqual(NOTHING);
 });
 
 test("the tunnel of a household that moved while tunnels were off is removed with the household", async () => {
