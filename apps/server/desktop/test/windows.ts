@@ -52,6 +52,8 @@ try {
     spawn(server, ["-local", "-sample", "-data", data, "-addr", "127.0.0.1:47890"], {
       stdio: "inherit",
     }),
+    // The installed server's, which has to leave the other one alone.
+    spawn(app, ["-tray"], { stdio: "inherit" }),
     spawn(app, ["-tray", "-data", data], { stdio: "inherit" }),
   );
   // The first one only shows its icon, and opens its window for the second.

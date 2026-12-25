@@ -2483,6 +2483,8 @@ type Backup struct {
 	MadeAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=made_at,json=madeAt,proto3" json:"made_at,omitempty"`
 	// It has the records that a restore replaced.
 	BeforeRestore bool `protobuf:"varint,3,opt,name=before_restore,json=beforeRestore,proto3" json:"before_restore,omitempty"`
+	// The server made it just before it updated itself.
+	BeforeUpdate  bool `protobuf:"varint,4,opt,name=before_update,json=beforeUpdate,proto3" json:"before_update,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2534,6 +2536,13 @@ func (x *Backup) GetMadeAt() *timestamppb.Timestamp {
 func (x *Backup) GetBeforeRestore() bool {
 	if x != nil {
 		return x.BeforeRestore
+	}
+	return false
+}
+
+func (x *Backup) GetBeforeUpdate() bool {
+	if x != nil {
+		return x.BeforeUpdate
 	}
 	return false
 }
@@ -3067,11 +3076,12 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x12ListBackupsRequest\"p\n" +
 	"\x13ListBackupsResponse\x122\n" +
 	"\abackups\x18\x01 \x03(\v2\x18.moneymap.home.v1.BackupR\abackups\x12%\n" +
-	"\x0efolder_missing\x18\x02 \x01(\bR\rfolderMissing\"t\n" +
+	"\x0efolder_missing\x18\x02 \x01(\bR\rfolderMissing\"\x99\x01\n" +
 	"\x06Backup\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x123\n" +
 	"\amade_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06madeAt\x12%\n" +
-	"\x0ebefore_restore\x18\x03 \x01(\bR\rbeforeRestore\"-\n" +
+	"\x0ebefore_restore\x18\x03 \x01(\bR\rbeforeRestore\x12#\n" +
+	"\rbefore_update\x18\x04 \x01(\bR\fbeforeUpdate\"-\n" +
 	"\x12StartBackupRequest\x12\x17\n" +
 	"\atask_id\x18\x01 \x01(\tR\x06taskId\"K\n" +
 	"\x13StartRestoreRequest\x12\x17\n" +

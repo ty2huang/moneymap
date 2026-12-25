@@ -294,7 +294,7 @@ func TestTheStandardFolderIsMadeAgain(t *testing.T) {
 	if made := f.backUpAndList(); len(made) != 1 {
 		t.Errorf("got %v", made)
 	}
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Error(err)
 	}
 	remove()
@@ -441,7 +441,7 @@ func TestAnotherHouseholdsBackupNeedsItsRecoveryKey(t *testing.T) {
 			t.Errorf("%s: it took over the other household's key", name)
 		}
 		before := f.list()[0]
-		if !before.IsBeforeRestore {
+		if before.Reason != BeforeRestore {
 			t.Fatalf("%s: got %v", name, before)
 		}
 		if _, err := f.restoreByID(t.Context(), Task{HouseholdID: newID, Restore: before.ID()}); err != nil {
@@ -778,7 +778,7 @@ func TestALinkInTheFolderIsntFollowed(t *testing.T) {
 
 func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	f := setUp(t)
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.list(); len(got) != 0 {
@@ -796,7 +796,7 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	if err := os.RemoveAll(chosen); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if got := f.list(); len(got) != 1 || filepath.Dir(got[0].Path) != f.standardFolder() {
@@ -808,7 +808,7 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	for _, want := range []int{1, 2} {
 		for range 2 {
 			f.clock = f.clock.Add(time.Hour)
-			if err := f.BackUpHere(t.Context()); err != nil {
+			if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 				t.Fatal(err)
 			}
 			if got := f.countIn(f.standardFolder()); got != want {
@@ -819,7 +819,7 @@ func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	}
 
 	f.records.household = nil
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 }

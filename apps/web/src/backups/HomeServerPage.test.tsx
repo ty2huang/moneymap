@@ -133,7 +133,7 @@ function serve(result: Result, { cutOff = "", startError = 0, folderMissing = fa
       const backups = [
         { id: "new", madeAt: at(24) },
         { id: "replaced", madeAt: at(23), beforeRestore: true },
-        { id: "old", madeAt: at(22) },
+        { id: "old", madeAt: at(22), beforeUpdate: true },
       ];
       return { case: "backups", value: create(ListBackupsResponseSchema, { backups }) };
     }
@@ -259,7 +259,7 @@ test("an owner restores an older backup", async () => {
   await press("Restore a backup");
   await press("Choose an older one");
   expect(screen.getByRole("radio", { name: /Dec 23.*Before a restore/ })).toBeDefined();
-  fireEvent.click(screen.getByRole("radio", { name: /Dec 22/ }));
+  fireEvent.click(screen.getByRole("radio", { name: /Dec 22.*Before an update/ }));
   await press("Replace and restore");
   const dialog = await screen.findByRole("dialog", { name: "Restore failed" }, SOON);
   expect(dialog.textContent).toContain("recovery key");

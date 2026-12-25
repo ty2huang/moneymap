@@ -171,6 +171,9 @@ message SetBackupFolderResponse {
   BackupStatus backup = 1;
   // The old folder, if it still has backups that couldn't be moved, such as when its drive isn't plugged in. Otherwise empty.
   string backups_left_in = 2;
+  // How many of the old folder's backups are in the new one for sure. If backups_left_in isn't empty, the old folder can
+  // still have copies of them.
+  uint32 backups_moved = 3;
 }
 
 message SetBackupScheduleRequest {
@@ -207,6 +210,10 @@ message Backup {
   string path = 1;
   google.protobuf.Timestamp made_at = 2;
   uint64 size_bytes = 3;
+  // It has the records that a restore replaced.
+  bool before_restore = 4;
+  // The server made it just before it updated itself.
+  bool before_update = 5;
 }
 
 message InspectBackupRequest {

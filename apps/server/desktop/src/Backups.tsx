@@ -74,6 +74,9 @@ export function Backups({ status, backUp, folder, onBack }: Props) {
             </button>
           )}
         </div>
+        {lastFileAt && (
+          <p className="muted">If you pick another folder, your backups move there.</p>
+        )}
       </div>
 
       <Schedule schedule={status.schedule} />

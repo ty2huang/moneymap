@@ -57,7 +57,7 @@ func (b *Backups) copyBackups(ctx context.Context, current settings, to string) 
 	ctx, stop := context.WithTimeout(ctx, copyLimit)
 	defer stop()
 	for _, backup := range backups {
-		if err := copyTo(ctx, backup.Path, filepath.Join(to, filepath.Base(backup.Path))); err != nil {
+		if err := copyTo(ctx, backup, to); err != nil {
 			slog.Warn("copying a backup to the new folder", "error", err)
 			leftIn = from
 			continue
@@ -102,12 +102,13 @@ func leadToSameFolder(from, to string) (bool, error) {
 	return isSame, errors.Join(err, probe.Close(), os.Remove(probe.Name()))
 }
 
-func copyTo(ctx context.Context, from, to string) error {
-	source, err := openBackup(from)
+func copyTo(ctx context.Context, backup Backup, folder string) error {
+	source, err := openBackup(backup.Path)
 	if err != nil {
 		return err
 	}
-	return errors.Join(copyBackup(ctx, source, to), source.Close())
+	to := filepath.Join(folder, filepath.Base(backup.Path))
+	return errors.Join(copyBackup(ctx, source, to, backup.MadeAt), source.Close())
 }
 
 const notFiles = fs.ModeDir | fs.ModeSymlink | fs.ModeNamedPipe | fs.ModeSocket | fs.ModeDevice
@@ -150,7 +151,7 @@ func openBackup(path string) (*os.File, error) {
 	return file, nil
 }
 
-func copyBackup(ctx context.Context, source io.ReadSeeker, to string) (err error) {
+func copyBackup(ctx context.Context, source io.ReadSeeker, to string, madeAt time.Time) (err error) {
 	if _, err := os.Lstat(to); err == nil {
 		sum := sha256.New()
 		if _, err := io.Copy(sum, reader{ctx, source}); err != nil {
@@ -196,6 +197,10 @@ func copyBackup(ctx context.Context, source io.ReadSeeker, to string) (err error
 	}
 	if err := hasSum(ctx, partial, sum.Sum(nil)); err != nil {
 		return err
+	}
+	// People look for a backup by its date. Some network drives don't let the server set that, which is no reason to stop.
+	if err := os.Chtimes(partial, time.Time{}, madeAt); err != nil {
+		slog.Warn("setting the date of a moved backup", "error", err)
 	}
 	return fileswap.RenameDurably(ctx, partial, to)
 }

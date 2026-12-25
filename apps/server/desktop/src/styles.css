@@ -258,6 +258,9 @@ button.row:focus-visible {
   margin-top: -8px;
   font-size: 13px;
 }
+.setting .setting-controls + p {
+  margin-top: 0;
+}
 .setting-controls,
 .schedule {
   display: flex;
@@ -331,6 +334,10 @@ button.row:focus-visible {
 }
 .backup-list button > :first-child::first-letter {
   text-transform: uppercase;
+}
+.backup-list small {
+  display: block;
+  font-size: 12.5px;
 }
 .backup-list button:hover:enabled {
   background: var(--surface-2);

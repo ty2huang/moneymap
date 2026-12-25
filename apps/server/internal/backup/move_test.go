@@ -12,11 +12,11 @@ import (
 
 func (f *fixture) setFolder(folder string) (leftIn string) {
 	f.t.Helper()
-	leftIn, err := f.SetFolder(f.t.Context(), folder)
+	moved, err := f.SetFolder(f.t.Context(), folder)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return leftIn
+	return moved.LeftIn
 }
 
 func (f *fixture) countIn(folder string) int {
@@ -36,7 +36,7 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 	f.backUpAndList()
 	f.edit()
 	f.clock = f.clock.Add(time.Hour)
-	f.backUpAndList()
+	made := f.backUpAndList()
 	others := []string{"holiday.jpg", fileName("another", f.clock, "")}
 	for _, name := range others {
 		if err := os.WriteFile(filepath.Join(standard, name), nil, 0o600); err != nil {
@@ -44,8 +44,18 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 		}
 	}
 
-	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(standard) != 0 || f.countIn(folder) != 14 {
-		t.Errorf("%d are in the new folder, and some left in %q", f.countIn(folder), leftIn)
+	moved, err := f.SetFolder(t.Context(), folder)
+	if err != nil || moved != (Moved{Count: 2}) || f.countIn(standard) != 0 || f.countIn(folder) != 14 {
+		t.Errorf("%d are in the new folder, after %+v, %v", f.countIn(folder), moved, err)
+	}
+	for _, backup := range made {
+		info, err := os.Stat(filepath.Join(folder, filepath.Base(backup.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if off := info.ModTime().Sub(backup.MadeAt).Abs(); off > time.Millisecond {
+			t.Errorf("the file of one from %v is from %v", backup.MadeAt, info.ModTime())
+		}
 	}
 	for _, name := range others {
 		if _, err := os.Stat(filepath.Join(standard, name)); err != nil {

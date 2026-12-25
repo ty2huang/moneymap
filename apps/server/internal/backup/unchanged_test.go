@@ -299,7 +299,7 @@ func TestACopyFromBeforeAnUpdateCountsAfterGoingBack(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
 	f.setFolder(t.TempDir())
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	f.setFolder("")
@@ -314,16 +314,16 @@ func TestACopyFromBeforeAnUpdateCountsAfterGoingBack(t *testing.T) {
 func TestAnEditDuringTheCheckIsBackedUp(t *testing.T) {
 	f := setUp(t)
 	f.addSample()
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	f.clock = f.clock.Add(time.Hour)
 	f.records.onDescribe = f.edit
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	made := f.list()
-	if len(made) != 2 || f.inspect(made[0].Path, "").Accounts != f.inspect(made[1].Path, "").Accounts+1 {
+	if len(made) != 2 || made[0].Reason != BeforeUpdate || f.inspect(made[0].Path, "").Accounts != f.inspect(made[1].Path, "").Accounts+1 {
 		t.Errorf("the edit isn't in %v", made)
 	}
 }

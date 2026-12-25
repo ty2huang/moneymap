@@ -85,7 +85,7 @@ type settings struct {
 	// HadBackupsOf is the id of the household whose backups were in the folder when it was chosen, even if none of them
 	// opened.
 	HadBackupsOf string `json:"hadBackupsOf,omitempty"`
-	// LatestHere is the newest one that BackUpHere made while backups went to another folder.
+	// LatestHere is the newest one that BackUpBeforeUpdate made while backups went to another folder.
 	LatestHere *latest `json:"latestHere,omitempty"`
 	// StartedFor is a household's id.
 	StartedFor string `json:"startedFor,omitempty"`
@@ -293,11 +293,19 @@ func (s settings) latestOf(householdID string) (at time.Time, ok bool) {
 	return s.Latest.At, true
 }
 
+// Moved is what became of the backups in the old folder.
+type Moved struct {
+	// Count is how many are in the new folder for sure.
+	Count int
+	// LeftIn is the old folder if it still has some, which can be copies of ones that are in the new folder too.
+	LeftIn string
+}
+
 // SetFolder makes backups go to a folder, or to the standard one if it's empty, after any backup that's running. It moves
-// the household's backups there. leftIn is the old folder if some couldn't be moved. It doesn't make a backup.
-func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, err error) {
+// the household's backups there. It doesn't make a backup.
+func (b *Backups) SetFolder(ctx context.Context, folder string) (Moved, error) {
 	if err := b.start(ctx); err != nil {
-		return "", err
+		return Moved{}, err
 	}
 	defer b.finish()
 	path := folder
@@ -305,16 +313,16 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 		path = b.standardFolder()
 	}
 	if !filepath.IsAbs(path) {
-		return "", &Error{FolderMissing, fmt.Errorf("%q isn't a full path", path)}
+		return Moved{}, &Error{FolderMissing, fmt.Errorf("%q isn't a full path", path)}
 	}
 	path = filepath.Clean(path)
 	if path == b.standardFolder() {
 		if err := os.MkdirAll(path, 0o700); err != nil {
-			return "", &Error{FolderMissing, err}
+			return Moved{}, &Error{FolderMissing, err}
 		}
 	}
 	if err := useFolder(ctx, path); err != nil {
-		return "", err
+		return Moved{}, err
 	}
 	if folder != "" {
 		folder = path
@@ -335,7 +343,7 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 		{current.Latest, wasInPlace || slices.ContainsFunc(copied, current.Latest.isAt)},
 		{current.LatestHere, folder == ""},
 	})
-	err = b.changeDurably(ctx, func(s *settings) {
+	err := b.changeDurably(ctx, func(s *settings) {
 		s.Folder, s.Latest, s.HadBackupsOf, s.Since, s.FailedFor = folder, found, hadBackupsOf, b.now().UTC(), ""
 	})
 	mayComeBack := errors.Is(err, fileswap.ErrNotDurable)
@@ -344,7 +352,7 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 		if err := b.makeFolderDurable(ctx); err != nil {
 			slog.Error("keeping the old backup folder", "error", err)
 		}
-		return "", err
+		return Moved{}, err
 	}
 	b.setResult(ctx, failure{})
 	if mayComeBack {
@@ -357,7 +365,7 @@ func (b *Backups) SetFolder(ctx context.Context, folder string) (leftIn string, 
 		leftIn = b.folder(current)
 	}
 	b.checkSoon()
-	return leftIn, nil
+	return Moved{Count: len(copied), LeftIn: leftIn}, nil
 }
 
 // isAt is false for nil.
@@ -585,7 +593,7 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 }
 
 // backUpUnlessSame needs a tidy after it, once nobody needs an older backup anymore.
-func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Household, chosen, mark string) (isNew bool, err error) {
+func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Household, chosen string, reason Reason) (isNew bool, err error) {
 	records, err := b.records.Describe(ctx)
 	if err != nil {
 		return false, err
@@ -608,13 +616,13 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Househol
 	last, folder := *current.latestFor(chosen), b.folder(settings{Folder: chosen})
 	if last == nil || last.HouseholdID != household.ID || last.Records != records.Version ||
 		!b.isNewestAndWhole(ctx, folder, last) {
-		return true, b.backUpTo(ctx, household, chosen, mark)
+		return true, b.backUpTo(ctx, household, chosen, reason)
 	}
 	// Reading the file takes a while, and someone can have saved something meanwhile.
 	if records, err := b.records.Describe(ctx); err != nil {
 		return false, err
 	} else if records.Version != last.Records {
-		return true, b.backUpTo(ctx, household, chosen, mark)
+		return true, b.backUpTo(ctx, household, chosen, reason)
 	}
 	checked := *last
 	checked.CheckedAt = b.now().UTC()
@@ -656,9 +664,9 @@ func sumOf(ctx context.Context, path string, keys ...age.Identity) ([]byte, erro
 	return digest.Sum(nil), nil
 }
 
-// BackUpHere makes a backup in the standard folder, which is always there, for before something risky. It does nothing if
-// there's nothing to lose yet, or if the newest one there has the same records.
-func (b *Backups) BackUpHere(ctx context.Context) error {
+// BackUpBeforeUpdate makes a backup in the standard folder, which is always there. It does nothing if there's nothing to lose
+// yet, or if the newest one there has the same records.
+func (b *Backups) BackUpBeforeUpdate(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {
 		return err
 	}
@@ -667,7 +675,7 @@ func (b *Backups) BackUpHere(ctx context.Context) error {
 	if !paired {
 		return nil
 	}
-	_, err := b.backUpUnlessSame(ctx, household, "", "")
+	_, err := b.backUpUnlessSame(ctx, household, "", BeforeUpdate)
 	if errors.Is(err, errNothingSaved) {
 		return nil
 	}
@@ -677,13 +685,13 @@ func (b *Backups) BackUpHere(ctx context.Context) error {
 	return err
 }
 
-func (b *Backups) backUpTo(ctx context.Context, household store.Household, chosen, mark string) error {
+func (b *Backups) backUpTo(ctx context.Context, household store.Household, chosen string, reason Reason) error {
 	if chosen == "" {
 		if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
 			return folderError(err)
 		}
 	}
-	made, err := b.write(ctx, household, b.folder(settings{Folder: chosen}), mark)
+	made, err := b.write(ctx, household, b.folder(settings{Folder: chosen}), reason)
 	if err != nil {
 		return err
 	}
@@ -710,7 +718,7 @@ func (b *Backups) tidy(ctx context.Context, chosen string) {
 	}
 }
 
-func (b *Backups) write(ctx context.Context, household store.Household, folder, mark string) (*latest, error) {
+func (b *Backups) write(ctx context.Context, household store.Household, folder string, reason Reason) (*latest, error) {
 	work, done, err := b.workspace(ctx)
 	if err != nil {
 		return nil, err
@@ -732,7 +740,7 @@ func (b *Backups) write(ctx context.Context, household store.Household, folder, 
 	if current, paired := b.records.Household(); !paired || current.ID != household.ID {
 		return nil, errors.New("the server got another household during the backup")
 	}
-	path := filepath.Join(folder, fileName(household.ID, at, mark))
+	path := filepath.Join(folder, fileName(household.ID, at, reason))
 	sum, err := seal(ctx, work, path, key)
 	if err != nil {
 		return nil, folderError(err)
@@ -862,7 +870,7 @@ func (b *Backups) restore(ctx context.Context, path, key string) (replaced *Back
 		if !paired {
 			return errNotPaired
 		}
-		_, err := b.backUpUnlessSame(ctx, household, "", beforeRestore)
+		_, err := b.backUpUnlessSame(ctx, household, "", BeforeRestore)
 		if errors.Is(err, errNothingSaved) {
 			return nil
 		}
@@ -872,9 +880,9 @@ func (b *Backups) restore(ctx context.Context, path, key string) (replaced *Back
 		b.mu.Lock()
 		newest := *b.settings.latestFor("")
 		b.mu.Unlock()
-		_, isBeforeRestore, _ := parseName(newest.File, household.ID)
+		_, reason, _ := parseName(newest.File, household.ID)
 		replaced = &Backup{
-			Path: filepath.Join(b.standardFolder(), newest.File), MadeAt: newest.At, IsBeforeRestore: isBeforeRestore,
+			Path: filepath.Join(b.standardFolder(), newest.File), MadeAt: newest.At, Reason: reason,
 		}
 		return nil
 	}); err != nil {

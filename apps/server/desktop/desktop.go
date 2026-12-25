@@ -18,7 +18,8 @@ import (
 
 // Desktop is what the page can do besides calling the server. src/desktop.ts calls these by name.
 type Desktop struct {
-	server control.Client
+	server  control.Client
+	dataDir string
 	// isInstalledServer is false for a server that someone runs in a terminal.
 	isInstalledServer bool
 	tray              *tray

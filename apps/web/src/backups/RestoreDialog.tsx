@@ -3,6 +3,7 @@ import { useId, useState } from "react";
 import { ago } from "../lib/dates";
 import { Dialog } from "../ui/Dialog";
 import { BackupTime, madeAt } from "./BackupTime";
+import { reasonText } from "./times";
 import { useBackupList, useBackupTask } from "./useBackups";
 
 interface Props {
@@ -85,11 +86,7 @@ function Choices({ list: { backups, folderMissing }, chosen, timeZone, onChoose 
               <span>
                 <BackupTime backup={backup} timeZone={timeZone} />
                 <small>
-                  {[
-                    i === 0 && "Latest",
-                    backup.beforeRestore && "Before a restore",
-                    ago(madeAt(backup)),
-                  ]
+                  {[i === 0 && "Latest", reasonText(backup), ago(madeAt(backup))]
                     .filter(Boolean)
                     .join(" · ")}
                 </small>

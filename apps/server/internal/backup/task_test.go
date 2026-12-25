@@ -69,7 +69,7 @@ func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
 			t.Fatal(err)
 		}
 		if replaced := f.LatestTask(household.ID).Replaced; replaced == nil || !slices.ContainsFunc(f.list(), func(one Backup) bool {
-			return one.ID() == replaced.ID() && one.MadeAt.Equal(replaced.MadeAt) && one.IsBeforeRestore == replaced.IsBeforeRestore
+			return one.ID() == replaced.ID() && one.MadeAt.Equal(replaced.MadeAt) && one.Reason == replaced.Reason
 		}) {
 			t.Errorf("it says that the replaced records are in %v", replaced)
 		}
@@ -79,8 +79,8 @@ func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
 	}
 	restore(earlier.ID(), 1)
 	made := f.list()
-	replaced := slices.IndexFunc(made, func(one Backup) bool { return one.IsBeforeRestore })
-	if len(made) != 2 || replaced < 0 || made[1-replaced].IsBeforeRestore {
+	replaced := slices.IndexFunc(made, func(one Backup) bool { return one.Reason == BeforeRestore })
+	if len(made) != 2 || replaced < 0 || made[1-replaced].Reason != "" {
 		t.Fatalf("the backup of what was replaced can't be told apart: %v", made)
 	}
 	restore(made[replaced].ID(), 2)
@@ -157,7 +157,7 @@ func TestListingSaysWhenTheChosenFolderIsMissing(t *testing.T) {
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.BackUpHere(t.Context()); err != nil {
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.SetFolder(t.Context(), folder); err != nil {

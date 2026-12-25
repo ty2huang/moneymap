@@ -718,6 +718,9 @@ type SetBackupFolderResponse struct {
 	Backup *BackupStatus          `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
 	// The old folder, if it still has backups that couldn't be moved, such as when its drive isn't plugged in. Otherwise empty.
 	BackupsLeftIn string `protobuf:"bytes,2,opt,name=backups_left_in,json=backupsLeftIn,proto3" json:"backups_left_in,omitempty"`
+	// How many of the old folder's backups are in the new one for sure. If backups_left_in isn't empty, the old folder can
+	// still have copies of them.
+	BackupsMoved  uint32 `protobuf:"varint,3,opt,name=backups_moved,json=backupsMoved,proto3" json:"backups_moved,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -764,6 +767,13 @@ func (x *SetBackupFolderResponse) GetBackupsLeftIn() string {
 		return x.BackupsLeftIn
 	}
 	return ""
+}
+
+func (x *SetBackupFolderResponse) GetBackupsMoved() uint32 {
+	if x != nil {
+		return x.BackupsMoved
+	}
+	return 0
 }
 
 type SetBackupScheduleRequest struct {
@@ -1186,10 +1196,14 @@ func (x *ListBackupsResponse) GetBackups() []*Backup {
 }
 
 type Backup struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Path          string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	MadeAt        *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=made_at,json=madeAt,proto3" json:"made_at,omitempty"`
-	SizeBytes     uint64                 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Path      string                 `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	MadeAt    *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=made_at,json=madeAt,proto3" json:"made_at,omitempty"`
+	SizeBytes uint64                 `protobuf:"varint,3,opt,name=size_bytes,json=sizeBytes,proto3" json:"size_bytes,omitempty"`
+	// It has the records that a restore replaced.
+	BeforeRestore bool `protobuf:"varint,4,opt,name=before_restore,json=beforeRestore,proto3" json:"before_restore,omitempty"`
+	// The server made it just before it updated itself.
+	BeforeUpdate  bool `protobuf:"varint,5,opt,name=before_update,json=beforeUpdate,proto3" json:"before_update,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1243,6 +1257,20 @@ func (x *Backup) GetSizeBytes() uint64 {
 		return x.SizeBytes
 	}
 	return 0
+}
+
+func (x *Backup) GetBeforeRestore() bool {
+	if x != nil {
+		return x.BeforeRestore
+	}
+	return false
+}
+
+func (x *Backup) GetBeforeUpdate() bool {
+	if x != nil {
+		return x.BeforeUpdate
+	}
+	return false
 }
 
 type InspectBackupRequest struct {
@@ -1695,10 +1723,11 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\aweekday\x18\x02 \x01(\rR\aweekday\x12\x12\n" +
 	"\x04hour\x18\x03 \x01(\rR\x04hour\"0\n" +
 	"\x16SetBackupFolderRequest\x12\x16\n" +
-	"\x06folder\x18\x01 \x01(\tR\x06folder\"|\n" +
+	"\x06folder\x18\x01 \x01(\tR\x06folder\"\xa1\x01\n" +
 	"\x17SetBackupFolderResponse\x129\n" +
 	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\x12&\n" +
-	"\x0fbackups_left_in\x18\x02 \x01(\tR\rbackupsLeftIn\"[\n" +
+	"\x0fbackups_left_in\x18\x02 \x01(\tR\rbackupsLeftIn\x12#\n" +
+	"\rbackups_moved\x18\x03 \x01(\rR\fbackupsMoved\"[\n" +
 	"\x18SetBackupScheduleRequest\x12?\n" +
 	"\bschedule\x18\x01 \x01(\v2#.moneymap.control.v1.BackupScheduleR\bschedule\"V\n" +
 	"\x19SetBackupScheduleResponse\x129\n" +
@@ -1715,12 +1744,14 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x06backup\x18\x01 \x01(\v2!.moneymap.control.v1.BackupStatusR\x06backup\"\x14\n" +
 	"\x12ListBackupsRequest\"L\n" +
 	"\x13ListBackupsResponse\x125\n" +
-	"\abackups\x18\x01 \x03(\v2\x1b.moneymap.control.v1.BackupR\abackups\"p\n" +
+	"\abackups\x18\x01 \x03(\v2\x1b.moneymap.control.v1.BackupR\abackups\"\xbc\x01\n" +
 	"\x06Backup\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x123\n" +
 	"\amade_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\x06madeAt\x12\x1d\n" +
 	"\n" +
-	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\"M\n" +
+	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\x12%\n" +
+	"\x0ebefore_restore\x18\x04 \x01(\bR\rbeforeRestore\x12#\n" +
+	"\rbefore_update\x18\x05 \x01(\bR\fbeforeUpdate\"M\n" +
 	"\x14InspectBackupRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\frecovery_key\x18\x02 \x01(\tR\vrecoveryKey\"\xde\x01\n" +

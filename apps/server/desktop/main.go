@@ -4,9 +4,11 @@ package main
 
 import (
 	"context"
+	"crypto/sha256"
 	"embed"
 	"errors"
 	"flag"
+	"fmt"
 	"io/fs"
 	"log/slog"
 	"net/http"
@@ -25,6 +27,13 @@ import (
 )
 
 var name = edition.Current.Title
+
+// An app for another server than the installed one adds to these, so that both can run at the same time.
+var (
+	appID = edition.Current.AppID
+	// folderName is what this app's folders among the person's settings and caches are called.
+	folderName = name
+)
 
 // The Windows test builds the app with this set, to use its window through the web view's debugging port. Wails ignores
 // the web view's own setting for it.
@@ -53,8 +62,19 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	dataDir := flag.String("data", installed, "data folder of the server to control")
+	typed := flag.String("data", installed, "data folder of the server to control")
 	flag.Parse()
+	dataDir, err := filepath.Abs(*typed)
+	if err != nil {
+		return err
+	}
+	if pathKey(dataDir) == pathKey(installed) {
+		dataDir = installed
+	} else {
+		suffix := suffixFor(dataDir)
+		appID += suffix
+		folderName += suffix
+	}
 	if *afterProcess != 0 {
 		waitForEnd(uint32(*afterProcess))
 	}
@@ -71,7 +91,7 @@ func run() error {
 	if !*isInBackground {
 		letOthersTakeFocus()
 	}
-	client, err := control.NewClient(*dataDir)
+	client, err := control.NewClient(dataDir)
 	if err != nil {
 		return err
 	}
@@ -84,7 +104,7 @@ func run() error {
 		return err
 	}
 	windowsOptions := application.WindowsOptions{
-		WebviewUserDataPath: filepath.Join(cache, name),
+		WebviewUserDataPath: filepath.Join(cache, folderName),
 		// The icon in the taskbar stays. See desktopWindow.
 		DisableQuitOnLastWindowClosed: true,
 	}
@@ -92,7 +112,7 @@ func run() error {
 		windowsOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + debuggingPort}
 	}
 
-	desktop := &Desktop{server: client, isInstalledServer: *dataDir == installed}
+	desktop := &Desktop{server: client, dataDir: dataDir, isInstalledServer: dataDir == installed}
 	window := &desktopWindow{}
 	started := make(chan struct{})
 	app := application.New(application.Options{
@@ -102,9 +122,9 @@ func run() error {
 		Assets:   application.AssetOptions{Handler: handler(client, page), DisableLogging: true},
 		Services: []application.Service{application.NewService(desktop)},
 		Windows:  windowsOptions,
-		Linux:    application.LinuxOptions{ApplicationID: edition.Current.AppID},
+		Linux:    application.LinuxOptions{ApplicationID: appID},
 		SingleInstance: &application.SingleInstanceOptions{
-			UniqueID: edition.Current.AppID,
+			UniqueID: appID,
 			OnSecondInstanceLaunch: func(second application.SecondInstanceData) {
 				<-started
 				if !slices.Contains(second.Args, "-tray") {
@@ -121,6 +141,11 @@ func run() error {
 		window.open()
 	}
 	return app.Run()
+}
+
+func suffixFor(dataDir string) string {
+	sum := sha256.Sum256([]byte(pathKey(dataDir)))
+	return fmt.Sprintf("-%x", sum[:4])
 }
 
 func icon() []byte {
