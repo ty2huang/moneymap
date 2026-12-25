@@ -30,7 +30,7 @@ const startedSchema = z.object({
   // The SHA-256 hash of the app's secret, in base64url without padding.
   challenge: z.string().regex(/^[\w-]{43}$/),
 });
-const waitingSchema = startedSchema.pick({ challenge: true }).extend({ sessionToken: z.string() });
+const waitingSchema = startedSchema.pick({ challenge: true }).extend({ userId: z.string() });
 
 const addressOf = (app: (typeof APPS)[number]) => `${app}://signed-in`;
 
@@ -82,15 +82,14 @@ export const phoneSignIn = () =>
           const { internalAdapter } = ctx.context;
           // It works once, even with a wrong secret.
           const waiting = await internalAdapter.consumeVerificationValue(await identifierOf(code));
-          const { challenge, sessionToken } = waiting
+          const { challenge, userId } = waiting
             ? waitingSchema.parse(JSON.parse(waiting.value))
             : {};
-          if (!challenge || !sessionToken || !constantTimeEqual(await hashOf(secret), challenge)) {
-            if (sessionToken) await internalAdapter.deleteSession(sessionToken);
+          if (!challenge || !userId || !constantTimeEqual(await hashOf(secret), challenge)) {
             throw ctx.error("UNAUTHORIZED");
           }
-          const signature = await makeSignature(sessionToken, ctx.context.secret);
-          return ctx.json({ token: `${sessionToken}.${signature}` });
+          const { token } = await internalAdapter.createSession(userId);
+          return ctx.json({ token: `${token}.${await makeSignature(token, ctx.context.secret)}` });
         },
       ),
     },
@@ -103,15 +102,23 @@ export const phoneSignIn = () =>
             const session = ctx.context.newSession?.session;
             if (!started.success || !session) return;
             const { app, challenge } = started.data;
-            const code = newCode();
-            await ctx.context.internalAdapter.createVerificationValue({
-              identifier: await identifierOf(code),
-              value: JSON.stringify({ challenge, sessionToken: session.token }),
-              expiresAt: new Date(Date.now() + CODE_LASTS_MS),
-            });
-            // The session is only for the app. The browser stays signed in, or out, as it was.
+            // This session is for the browser, which stays signed in, or out, as it was. The app gets one of its own.
             ctx.context.responseHeaders?.delete("Set-Cookie");
-            throw ctx.redirect(`${addressOf(app)}?${new URLSearchParams({ code })}`);
+            const back = (answer: { code: string } | { error: string }) =>
+              ctx.redirect(`${addressOf(app)}?${new URLSearchParams(answer)}`);
+            const code = newCode();
+            try {
+              await ctx.context.internalAdapter.deleteSession(session.token);
+              await ctx.context.internalAdapter.createVerificationValue({
+                identifier: await identifierOf(code),
+                value: JSON.stringify({ challenge, userId: session.userId }),
+                expiresAt: new Date(Date.now() + CODE_LASTS_MS),
+              });
+            } catch (error) {
+              ctx.context.logger.error("Couldn't send someone back to the phone app", error);
+              throw back({ error: "internal_server_error" });
+            }
+            throw back({ code });
           }),
         },
       ],

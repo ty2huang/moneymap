@@ -1,4 +1,4 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import {
   apiFor,
   apiWith,
@@ -6,6 +6,7 @@ import {
   codeOf,
   comeBackFromGoogle,
   cookiesOf,
+  query,
   signIn,
 } from "./helpers";
 
@@ -41,6 +42,14 @@ const trade = (code: string, secret: string) =>
 
 const withToken = (token: string) => ({ Authorization: `Bearer ${token}` });
 
+async function sessionsOf(email: string) {
+  const rows = await query(
+    "SELECT s.id FROM sessions s JOIN users u ON u.id = s.user_id WHERE u.email = $1",
+    [email],
+  );
+  return rows.length;
+}
+
 test("signs the phone app in through the browser, which stays signed out", async () => {
   const { secret, challenge } = await newSecret();
   const { email, google, back, app, code } = await codeFor(challenge);
@@ -49,6 +58,8 @@ test("signs the phone app in through the browser, which stays signed out", async
     "https://moneymap.test/api/auth/callback/google",
   );
   expect(app.href).toBe(`${APP}://signed-in?code=${code}`);
+  // One that never gets to the app would stay for 30 days.
+  expect(await sessionsOf(email)).toBe(0);
   expect(back.headers.getSetCookie()).toEqual([]);
   expect(back.headers.get("set-auth-token")).toBeNull();
 
@@ -61,6 +72,7 @@ test("signs the phone app in through the browser, which stays signed out", async
     email,
   });
   expect((await trade(code, secret)).status).toBe(401);
+  expect(await sessionsOf(email)).toBe(1);
 
   const [unsigned = ""] = token.split(".");
   expect(await codeOf(apiWith(withToken(unsigned)).users.getMe({}))).toBe("Unauthenticated");
@@ -105,4 +117,14 @@ test("tells the app if someone didn’t go through with it", async () => {
     headers: { Cookie: cookiesOf(start) },
   });
   expect(back.headers.get("Location")).toBe(`${APP}://signed-in?error=access_denied`);
+});
+
+test("tells the app if the cloud couldn’t finish it", async () => {
+  const start = await open({ app: APP, challenge: (await newSecret()).challenge });
+  const google = new URL(start.headers.get("Location") ?? "");
+  const digest = vi.spyOn(crypto.subtle, "digest").mockRejectedValue(new Error("try later"));
+  const { back } = await comeBackFromGoogle("Jordan Lee", google, cookiesOf(start));
+  digest.mockRestore();
+  expect(back.headers.get("Location")).toBe(`${APP}://signed-in?error=internal_server_error`);
+  expect(back.headers.getSetCookie()).toEqual([]);
 });

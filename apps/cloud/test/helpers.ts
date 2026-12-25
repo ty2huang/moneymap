@@ -12,9 +12,15 @@ import {
   UserService,
 } from "@moneymap/contract/cloud";
 import { UnsecuredJWT } from "jose";
+import postgres from "postgres";
 import { vi } from "vitest";
 
 const ORIGIN = env.APP_ORIGIN;
+
+export async function query(text: string, values: string[]) {
+  const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
+  return await sql.unsafe(text, values);
+}
 
 export const callWorker = (path: string, init?: RequestInit) =>
   exports.default.fetch(new Request(`${ORIGIN}${path}`, { redirect: "manual", ...init }));
