@@ -19,8 +19,8 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { accessTokens, households, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
-import { isLate, Opening } from "../cloud/Gate";
 import { knownServers } from "../cloud/knownServers";
+import { isLate, Opening } from "../cloud/Opening";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
 import { queries } from "../device/queries";
@@ -98,6 +98,7 @@ export function OpenHousehold({ household, others, user, children }: Props) {
   const details = query.data;
   const isLoaded = useStore(client.store, (s) => s.loaded);
   const refusal = useStore(client.store, (s) => s.refusal);
+  const unsaved = useStore(client.store, (s) => s.unsaved);
   const isOutageLong = useStore(client.store, (s) => s.outage === "long");
   const me = details?.people.find((person) => person.userId === user.id);
   if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />;
@@ -125,6 +126,7 @@ export function OpenHousehold({ household, others, user, children }: Props) {
         name={name}
         server={server}
         owners={me.role === "owner" ? null : ownersIn(details.people)}
+        unsaved={unsaved}
         isLate={isOutageLong}
         footer={footer}
       />
@@ -176,13 +178,17 @@ interface FindingProps {
   server: HomeServer | undefined;
   // Null for an owner.
   owners: string | null;
+  // How many of this person's edits it doesn't have yet.
+  unsaved: number;
   isLate: boolean;
   footer: ReactNode;
 }
 
-function Finding({ name, server, owners, isLate, footer }: FindingProps) {
+function Finding({ name, server, owners, unsaved, isLate, footer }: FindingProps) {
+  const changes = unsaved === 1 ? "change is" : `${unsaved} changes are`;
+  const kept = unsaved ? ` Your last ${changes} safe on this phone.` : "";
   if (!isLate) {
-    return <Outside icon="server" title={`Opening ${name}…`} footer={footer} />;
+    return <Outside icon="server" title={`Opening ${name}…`} text={kept.trim()} footer={footer} />;
   }
   const computer = server?.label || "its computer";
   if (server && isServerOnline(server)) {
@@ -191,7 +197,7 @@ function Finding({ name, server, owners, isLate, footer }: FindingProps) {
         icon="server"
         isOff
         title={`Can’t reach ${name}’s server`}
-        text={`${computer} is online, but this phone can’t connect to it. Try another network, or give it a few minutes if it was just turned on.`}
+        text={`${computer} is online, but this phone can’t connect to it. Try another network, or give it a few minutes if it was just turned on.${kept}`}
         footer={footer}
       />
     );
@@ -204,7 +210,7 @@ function Finding({ name, server, owners, isLate, footer }: FindingProps) {
       icon="server"
       isOff
       title={`${name}’s server is offline`}
-      text={`Its records are kept on ${computer}${lastSeen ?? ""}. ${askFor} that it’s on and connected to the internet. This page opens as soon as it’s back.`}
+      text={`Its records are kept on ${computer}${lastSeen ?? ""}. ${askFor} that it’s on and connected to the internet. This page opens as soon as it’s back.${kept}`}
       footer={footer}
     />
   );

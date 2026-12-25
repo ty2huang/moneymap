@@ -19,4 +19,5 @@ appId: io.github.ty2huang.moneymap.staging
 - extendedWaitUntil:
     visible: Opening The Lee Household…
     timeout: 60000
+- assertVisible: "Your last change is safe on this phone[.]"
 - takeScreenshot: 6-offline

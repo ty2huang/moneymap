@@ -13,6 +13,12 @@ async function run(command: string, args: string[], cwd?: string) {
   }
 }
 
+// Node only starts Windows' batch files through a shell.
+const maestro = (args: string[], cwd?: string) =>
+  process.platform === "win32"
+    ? run("cmd.exe", ["/d", "/c", "maestro.bat", ...args], cwd)
+    : run("maestro", args, cwd);
+
 const adb = (...args: string[]) => run("adb", args);
 
 interface Phone {
@@ -85,15 +91,9 @@ export function phoneFor(project: string): Phone {
 export async function play(phone: Phone, flow: string, folder: string) {
   const file = fileURLToPath(new URL(`flows/${flow}.yaml`, import.meta.url));
   try {
-    await run(
-      "maestro",
-      ["test", ...phone.maestroOptions, "--test-output-dir", folder, file],
-      folder,
-    );
+    await maestro(["test", ...phone.maestroOptions, "--test-output-dir", folder, file], folder);
   } catch (error) {
-    const seen = await run("maestro", ["hierarchy", "--compact", ...phone.maestroOptions]).catch(
-      String,
-    );
+    const seen = await maestro(["hierarchy", "--compact", ...phone.maestroOptions]).catch(String);
     const problems = await phone.problems().catch(String);
     throw new Error(
       `${(error as Error).message}\nOn the screen:\n${seen}\nLogged:\n${problems.slice(-10_000)}`,

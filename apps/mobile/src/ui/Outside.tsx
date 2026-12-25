@@ -40,7 +40,7 @@ export function Outside({ icon, isOff = false, title, text, children, footer }: 
           <Txt look="heading" accessibilityRole="header" accessibilityLiveRegion="polite">
             {title}
           </Txt>
-          {text && <Txt color={colors.text2}>{text}</Txt>}
+          {Boolean(text) && <Txt color={colors.text2}>{text}</Txt>}
           {children && <View style={styles.children}>{children}</View>}
         </View>
         {footer && <View style={styles.footer}>{footer}</View>}

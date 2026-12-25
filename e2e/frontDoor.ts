@@ -66,7 +66,8 @@ export async function startFrontDoor({ port, cloudPort, people, codeFor }: Optio
   });
   await new Promise<void>((resolve, reject) => {
     server.once("error", reject);
-    server.listen(port, "localhost", resolve);
+    // Not "localhost", which is an IPv6 address on Windows, and phones only find the IPv4 one.
+    server.listen(port, "127.0.0.1", resolve);
   });
   return {
     stop() {

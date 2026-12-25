@@ -1,13 +1,11 @@
 import type { GetMeResponse, User } from "@moneymap/contract/cloud";
-import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { OpenHousehold } from "../household/OpenHousehold";
-import { Button } from "../ui/Button";
-import { Outside } from "../ui/Outside";
 import { signOut } from "./api";
 import { chosenHousehold } from "./chosenHousehold";
 import { NoHousehold } from "./NoHousehold";
+import { isLate, Opening } from "./Opening";
 import { SignIn } from "./SignIn";
 import { session } from "./session";
 import { useMe } from "./useMe";
@@ -50,25 +48,3 @@ function InHousehold({ user, me: { households, waitingFor }, children }: InHouse
     </OpenHousehold>
   );
 }
-
-// Each try can take long, so this doesn't wait for more of them. A paused one waits for the phone to be online.
-export const isLate = ({ failureCount, fetchStatus }: UseQueryResult) =>
-  failureCount >= 2 || fetchStatus === "paused";
-
-interface OpeningProps {
-  isLate: boolean;
-  onSignOut: () => void;
-}
-
-export const Opening = ({ isLate, onSignOut }: OpeningProps) =>
-  isLate ? (
-    <Outside
-      icon="alert"
-      isOff
-      title="Can’t reach MoneyMap"
-      text="Check your internet connection. This page opens as soon as it’s back."
-      footer={<Button label="Sign out" look="ghost" onPress={onSignOut} />}
-    />
-  ) : (
-    <Outside title="Opening MoneyMap…" />
-  );
