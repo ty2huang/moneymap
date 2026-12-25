@@ -7,7 +7,7 @@ const phone = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   isFull: false,
   isLocked: false,
-  // The app ends when it deletes a file.
+  // The app ends before it deletes a file.
   isEnding: false,
 }));
 
@@ -131,4 +131,31 @@ test("has every edit once if the app ends while it replaces a file", () => {
   expect(idsIn(next.read())).toEqual(["one", "two"]);
   next.write([]);
   expect(phone.files.size).toBe(0);
+});
+
+test("doesn't bring back edits that were answered if old files couldn't be deleted", () => {
+  const first = start();
+  first.write([commit("refused"), commit("two")]);
+  phone.isEnding = true;
+  first.write([commit("two")]);
+  first.write([commit("two"), commit("three")]);
+  expect(phone.files.size).toBe(3);
+  expect(idsIn(start().read())).toEqual(["two", "three"]);
+  first.write([]);
+  const next = start();
+  expect(next.read()).toEqual([]);
+  phone.isEnding = false;
+  next.write([]);
+  expect(phone.files.size).toBe(0);
+  expect(onProblem).not.toHaveBeenCalled();
+});
+
+test("lets go of answered edits on a full phone", () => {
+  const first = start();
+  first.write([commit("one")]);
+  phone.isFull = true;
+  first.write([]);
+  expect(phone.files.size).toBe(0);
+  expect(first.isKept()).toBe(true);
+  expect(onProblem).not.toHaveBeenCalled();
 });

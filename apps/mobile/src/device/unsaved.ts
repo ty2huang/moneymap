@@ -22,8 +22,15 @@ function newKey(): Uint8Array {
   return key;
 }
 
+interface Kept {
+  commits: UnsavedCommit[];
+  // The names of older files, with edits that are in this one too or were answered since. The app can end before it
+  // deletes them.
+  replaces: string[];
+}
+
 // Null if it can never be read again.
-function open(file: File): UnsavedCommit[] | null {
+function open(file: File): Kept | null {
   const key = knownKey();
   const bytes = file.bytesSync();
   if (!key) return null;
@@ -47,7 +54,7 @@ export function unsavedFile(
   onProblem: (problem: UnsavedProblem) => void,
 ) {
   const start = `unsaved-${userId}-${householdId}-`;
-  // The files with these edits, or with older ones that aren't needed anymore.
+  // What the next file replaces: the last one, and older ones that couldn't be deleted.
   let files: File[] = [];
   let notKept: UnsavedCommit[] | null = null;
   let isKeySaved = false;
@@ -60,7 +67,8 @@ export function unsavedFile(
     // ends. So it's saved again until there was room for the edits too.
     if (!isKeySaved) secrets.set(KEY, bytesToHex(key));
     const nonce = random(NONCE_BYTES);
-    const text = utf8ToBytes(JSON.stringify(commits));
+    const kept: Kept = { commits, replaces: files.map(({ name }) => name) };
+    const text = utf8ToBytes(JSON.stringify(kept));
     const bytes = concatBytes(nonce, xchacha20poly1305(key, nonce).encrypt(text));
     const unfinished = new File(Paths.document, `new-${start}`);
     unfinished.writeSync(bytes);
@@ -73,28 +81,35 @@ export function unsavedFile(
     return file;
   }
 
-  function removeAll(old: readonly File[]) {
-    for (const file of old) {
+  // Gives back the ones that are still there.
+  const removeAll = (old: readonly File[]) =>
+    old.filter((file) => {
       try {
         if (file.exists) file.delete();
+        return false;
       } catch (error) {
-        // The server doesn't save an edit twice, so it's only in the way.
         console.error("Couldn't delete old unsaved edits", error);
+        return true;
       }
-    }
-  }
+    });
 
   function write(commits: UnsavedCommit[]) {
-    try {
-      const old = files;
-      files = commits.length ? [keep(commits)] : [];
+    if (!commits.length && !files.length) {
       notKept = null;
-      removeAll(old);
+      return;
+    }
+    try {
+      const file = keep(commits);
+      const left = removeAll(files);
+      files = commits.length || left.length ? [file, ...left] : removeAll([file]);
+      notKept = null;
     } catch (error) {
       console.error("Couldn't keep the unsaved edits", error);
-      notKept = commits;
       isKeySaved = false;
-      onProblem("not-kept");
+      // With no edits left, it's enough if the old files are gone.
+      if (!commits.length) files = removeAll(files);
+      notKept = commits.length || files.length ? commits : null;
+      if (commits.length) onProblem("not-kept");
     }
   }
 
@@ -106,18 +121,25 @@ export function unsavedFile(
       return !notKept;
     },
     read(): UnsavedCommit[] {
-      const commits = new Map<string, UnsavedCommit>();
+      const lists: UnsavedCommit[][] = [];
+      const replaced = new Set<string>();
+      const old: File[] = [];
       const found = new Directory(Paths.document)
         .list()
         .filter((entry): entry is File => entry instanceof File && entry.name.startsWith(start))
-        .sort((a, b) => (a.name < b.name ? -1 : 1));
+        .sort((a, b) => (a.name > b.name ? -1 : 1));
       for (const file of found) {
+        if (replaced.has(file.name)) {
+          old.push(file);
+          continue;
+        }
         try {
           const kept = open(file);
-          // The app can end before it deletes the file that a newer one replaced.
-          for (const commit of kept ?? []) commits.set(commit.commitId, commit);
-          if (kept) files.push(file);
-          else {
+          if (kept) {
+            files.push(file);
+            lists.unshift(kept.commits);
+            for (const name of kept.replaces) replaced.add(name);
+          } else {
             onProblem("lost");
             removeAll([file]);
           }
@@ -132,7 +154,8 @@ export function unsavedFile(
       } catch (error) {
         console.error("Couldn't make a key for unsaved edits", error);
       }
-      return [...commits.values()];
+      files.push(...removeAll(old));
+      return lists.flat();
     },
   };
 }

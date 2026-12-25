@@ -17,7 +17,7 @@ export const secrets = {
 function forgetLastInstall() {
   const mark = new File(Paths.document, "installed");
   if (mark.exists) return;
-  for (const key of ["session", "household"]) secrets.remove(key);
+  secrets.remove("household");
   mark.create();
 }
 

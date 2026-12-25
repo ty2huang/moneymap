@@ -2,7 +2,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { connectCloud } from "@moneymap/client/cloud/calls";
 import { CLOUD } from "../device/build";
 import { queries } from "../device/queries";
-import { clearToasts } from "../ui/toast";
+import { clearToasts, toast } from "../ui/toast";
 import { endSession, session } from "./session";
 
 // Phones wait forever by themselves, such as on a Wi-Fi that lets nothing through.
@@ -48,12 +48,18 @@ export async function postAuth(
 export function signOut() {
   // Sent with the token, which this phone then forgets. If it doesn't get through, the session just runs out later.
   postAuth("sign-out", {}).catch(() => {});
-  forgetPerson();
+  if (forgetPerson()) return;
+  toast(
+    "This phone couldn’t sign you out for good. Restart it, then sign in and out again.",
+    "bad",
+  );
 }
 
-// Nothing of the household may stay in memory or on screen for the next person.
-export function forgetPerson() {
-  endSession();
+// Nothing of the household may stay in memory or on screen for the next person. Says whether the phone also forgot the
+// session for the next start.
+export function forgetPerson(): boolean {
+  const isForgotten = endSession();
   queries.clear();
   clearToasts();
+  return isForgotten;
 }

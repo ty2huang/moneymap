@@ -1,15 +1,30 @@
 import { createStore } from "zustand/vanilla";
 import { secrets } from "../device/secrets";
+import { signInMark } from "../device/signInMark";
 
 const KEY = "session";
 
+function attempt(use: () => void): boolean {
+  try {
+    use();
+    return true;
+  } catch (error) {
+    console.error("Couldn't remove the session", error);
+    return false;
+  }
+}
+
 function kept(): string | null {
   try {
-    return secrets.get(KEY);
+    const token = secrets.get(KEY);
+    if (!token || signInMark.isFor(token)) return token;
   } catch (error) {
     console.error("Couldn't read the session", error);
     return null;
   }
+  // Left by a sign-out that couldn't remove it, or by an earlier install.
+  attempt(() => secrets.remove(KEY));
+  return null;
 }
 
 // What the cloud gave this app when the person signed in, to say who they are. Null when nobody is signed in.
@@ -18,14 +33,14 @@ export const session = createStore<{ token: string | null }>(() => ({ token: kep
 // Throws if the phone can't keep it.
 export function beginSession(token: string) {
   secrets.set(KEY, token);
+  signInMark.set(token);
   session.setState({ token });
 }
 
-export function endSession() {
+// Whether the phone also forgot it for the next start.
+export function endSession(): boolean {
   session.setState({ token: null });
-  try {
-    secrets.remove(KEY);
-  } catch (error) {
-    console.error("Couldn't remove the session", error);
-  }
+  const isUnmarked = attempt(signInMark.remove);
+  const isRemoved = attempt(() => secrets.remove(KEY));
+  return isUnmarked || isRemoved;
 }

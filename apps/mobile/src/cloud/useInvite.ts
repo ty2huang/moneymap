@@ -36,7 +36,6 @@ export function useInvite(onDone?: () => void) {
       // The name isn't for whoever signed in since.
       if (session.getState().token !== token) return;
       toast(`You’ve asked to join ${householdName}. An owner has to let you in.`);
-      onDone?.();
     },
   });
   const isBusy = check.isPending || ask.isPending;
@@ -66,7 +65,9 @@ export function useInvite(onDone?: () => void) {
       if (!inviteCode) return;
       if (check.data && !ask.error) {
         const { token } = session.getState();
-        ask.mutate({ inviteCode, householdName: check.data.householdName, token });
+        const { householdName } = check.data;
+        // Not called anymore once someone types another code.
+        ask.mutate({ inviteCode, householdName, token }, { onSuccess: onDone });
       } else {
         ask.reset();
         check.mutate(inviteCode);
