@@ -44,9 +44,7 @@ appId: io.github.ty2huang.moneymap.staging
 - waitForAnimationToEnd
 - takeScreenshot: 13-join
 - assertVisible: Continue
-- tapOn:
-    text: Close
-    index: 0
+- tapOn: Close
 - tapOn: ".*Sign out.*"
 - extendedWaitUntil:
     visible: Continue with Google

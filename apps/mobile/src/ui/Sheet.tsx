@@ -33,12 +33,7 @@ export function Sheet({ title, onClose, children }: SheetProps) {
       onRequestClose={onClose}
     >
       <KeyboardAvoidingView behavior="padding" style={[styles.screen, { paddingTop: top + 40 }]}>
-        <Pressable
-          style={StyleSheet.absoluteFill}
-          accessibilityRole="button"
-          accessibilityLabel="Close"
-          onPress={onClose}
-        />
+        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
         <View style={[styles.sheet, { paddingBottom: bottom }]}>
           <View style={styles.header}>
             <Txt look="heading" style={styles.title} numberOfLines={1} accessibilityRole="header">
