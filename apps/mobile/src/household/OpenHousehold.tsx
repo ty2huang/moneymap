@@ -19,7 +19,7 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { accessTokens, households, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
-import { knownServers } from "../cloud/knownServers";
+import { knownServers, tellNoKeychain } from "../cloud/knownServers";
 import { isLate, Opening } from "../cloud/Opening";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
@@ -80,7 +80,7 @@ function connect(userId: string, { id: householdId, name }: HouseholdMessage) {
     page: pageOnScreen,
     unsaved: { ...file, onRefused: tellRefused },
   });
-  const unsaved = () => ({ count: client.store.getState().unsaved, isKept: file.isKept() });
+  const unsaved = () => ({ count: client.store.getState().unsaved, atRisk: file.atRisk() });
   const leaving = {
     signOut: () => leave(unsaved(), name, "Sign out", signOut),
     switchTo: (id: string) => leave(unsaved(), name, "Switch", () => openHousehold(id)),
@@ -117,6 +117,7 @@ export function OpenHousehold({ household, others, user, children }: Props) {
             retry();
           } catch (error) {
             console.error("Couldn't remember the computer", error);
+            tellNoKeychain();
           }
         }}
         footer={footer}

@@ -115,9 +115,9 @@ test("says so if the phone can't keep an edit, and leaves the ones from before",
   expect(onProblem).toHaveBeenLastCalledWith("not-kept");
   expect(idsIn(start().read())).toEqual(["one"]);
 
-  expect(next.isKept()).toBe(false);
+  expect(next.atRisk()).toBe(1);
   phone.isFull = false;
-  expect(next.isKept()).toBe(true);
+  expect(next.atRisk()).toBe(0);
   expect(idsIn(start().read())).toEqual(["one", "two"]);
 });
 
@@ -156,7 +156,7 @@ test("lets go of answered edits on a full phone", () => {
   phone.isFull = true;
   first.write([]);
   expect(phone.files.size).toBe(0);
-  expect(first.isKept()).toBe(true);
+  expect(first.atRisk()).toBe(0);
   expect(onProblem).not.toHaveBeenCalled();
 });
 
@@ -180,6 +180,9 @@ test("says how many edits are lost when someone is signed out", () => {
   next.read();
   phone.isFull = true;
   next.write([commit("one"), commit("two")]);
-  expect(letGoOfUnsaved()).toBe(2);
+  onProblem.mockClear();
+  // The phone still has the first one.
+  expect(letGoOfUnsaved()).toBe(1);
+  expect(onProblem).not.toHaveBeenCalled();
   expect(letGoOfUnsaved()).toBe(0);
 });

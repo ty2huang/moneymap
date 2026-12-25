@@ -2,19 +2,21 @@ import { confirm } from "../ui/confirm";
 
 interface Unsaved {
   count: number;
-  // Whether this phone keeps them until the household is open again.
-  isKept: boolean;
+  // How many of them this phone can't keep until the household is open again.
+  atRisk: number;
 }
 
 // Asks before someone closes a household whose computer doesn't have their latest edits yet.
 export function leave(
-  { count, isKept }: Unsaved,
+  { count, atRisk }: Unsaved,
   household: string,
   how: "Sign out" | "Switch",
   onLeave: () => void,
 ) {
   if (!count) return onLeave();
-  const [changes, them] = count === 1 ? ["change", "it"] : [`${count} changes`, "them"];
+  const isKept = !atRisk;
+  const shown = atRisk || count;
+  const [changes, them] = shown === 1 ? ["change", "it"] : [`${shown} changes`, "them"];
   confirm({
     title: isKept ? `${how} before your changes are saved?` : `${how} and lose your changes?`,
     text: isKept

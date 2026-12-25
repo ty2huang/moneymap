@@ -4,20 +4,26 @@ import { toast } from "../ui/toast";
 
 const keyOf = (householdId: string) => `server.${householdId}`;
 
-// Without this it would look as if the server can't be reached.
-function orSay<T>(use: () => T): T {
-  try {
-    return use();
-  } catch (error) {
-    toast(
-      "This phone couldn’t check your household’s computer. Restart it, then try again.",
-      "bad",
-    );
-    throw error;
-  }
+export const tellNoKeychain = () =>
+  toast("This phone couldn’t check your household’s computer. Restart it, then try again.", "bad");
+
+// Without this it would only look as if the server can't be reached. Each says so once, because the app keeps trying.
+function sayingSo<A extends unknown[], T>(use: (...args: A) => T) {
+  let hasSaid = false;
+  return (...args: A): T => {
+    try {
+      const result = use(...args);
+      hasSaid = false;
+      return result;
+    } catch (error) {
+      if (!hasSaid) tellNoKeychain();
+      hasSaid = true;
+      throw error;
+    }
+  };
 }
 
 export const knownServers: KnownServers = {
-  get: (householdId) => orSay(() => secrets.get(keyOf(householdId))),
-  set: (householdId, server) => orSay(() => secrets.set(keyOf(householdId), server)),
+  get: sayingSo((householdId) => secrets.get(keyOf(householdId))),
+  set: sayingSo((householdId, server) => secrets.set(keyOf(householdId), server)),
 };

@@ -57,12 +57,12 @@ function tryOpen(file: File): { kept?: Kept; problem?: UnsavedProblem } {
 export type UnsavedProblem = "not-kept" | "unreadable" | "lost";
 
 // Of the household that was opened last.
-let countUnkept = () => 0;
+let countAtRisk = () => 0;
 
 // For when its person is signed out. Gives back how many edits are lost, because they were only in memory.
 export function letGoOfUnsaved(): number {
-  const count = countUnkept();
-  countUnkept = () => 0;
+  const count = countAtRisk();
+  countAtRisk = () => 0;
   return count;
 }
 
@@ -77,6 +77,8 @@ export function unsavedFile(
   // What the next file replaces: the last one, and older ones that couldn't be deleted.
   let files: File[] = [];
   let notKept: UnsavedCommit[] | null = null;
+  // The ids of the edits in the files, which stay there if newer ones can't be kept.
+  let onPhone = new Set<string>();
   let isKeySaved = false;
 
   // Always in a new file: Expo deletes a file before it moves another one over it, and the phone can end the app between
@@ -113,13 +115,18 @@ export function unsavedFile(
       }
     });
 
-  function write(commits: UnsavedCommit[]) {
+  const rememberKept = (commits: readonly UnsavedCommit[]) => {
+    onPhone = new Set(commits.map(({ commitId }) => commitId));
+  };
+
+  function tryWrite(commits: UnsavedCommit[]) {
     if (!commits.length && !files.length) {
       notKept = null;
       return;
     }
     try {
       const file = keep(commits);
+      rememberKept(commits);
       const left = removeAll(files);
       files = commits.length || left.length ? [file, ...left] : removeAll([file]);
       notKept = null;
@@ -130,20 +137,24 @@ export function unsavedFile(
       // replaces them.
       while (!commits.length && files.length && !removeAll(files.slice(-1)).length) files.pop();
       notKept = commits.length || files.length ? commits : null;
-      if (commits.length) onProblem("not-kept");
     }
   }
 
-  function isKept(): boolean {
-    if (notKept) write(notKept);
-    return !notKept;
+  const onlyInMemory = () => notKept?.filter(({ commitId }) => !onPhone.has(commitId)).length ?? 0;
+
+  function atRisk(): number {
+    if (notKept) tryWrite(notKept);
+    return onlyInMemory();
   }
-  countUnkept = () => (isKept() ? 0 : (notKept?.length ?? 0));
+  countAtRisk = atRisk;
 
   return {
-    write,
-    // Whether the edits are still there after the app ends. Tries again if the last ones couldn't be kept.
-    isKept,
+    write(commits: UnsavedCommit[]) {
+      tryWrite(commits);
+      if (onlyInMemory()) onProblem("not-kept");
+    },
+    // How many edits are gone if the app ends now. Tries again if the last ones couldn't be kept.
+    atRisk,
     read(): UnsavedCommit[] {
       const found = new Directory(Paths.document)
         .list()
@@ -166,7 +177,9 @@ export function unsavedFile(
       } catch (error) {
         console.error("Couldn't make a key for unsaved edits", error);
       }
-      return readable.flatMap(({ kept }) => kept?.commits ?? []);
+      const commits = readable.flatMap(({ kept }) => kept?.commits ?? []);
+      rememberKept(commits);
+      return commits;
     },
   };
 }
