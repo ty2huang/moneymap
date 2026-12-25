@@ -105,9 +105,12 @@ export function unsavedFile(
 
   function filesOnPhone(): File[] {
     try {
-      return new Directory(Paths.document)
-        .list()
-        .filter((entry): entry is File => entry instanceof File && entry.name.startsWith(start));
+      const entries = new Directory(Paths.document).list();
+      // Android gives an empty list if it can't read the folder. At least the file that says who is signed in is there.
+      if (!entries.length) throw new Error("The folder can't be read");
+      return entries.filter(
+        (entry): entry is File => entry instanceof File && entry.name.startsWith(start),
+      );
     } catch (error) {
       console.error("Couldn't look for unsaved edits", error);
       onProblem("unreadable");

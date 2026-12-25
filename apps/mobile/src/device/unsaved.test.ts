@@ -54,8 +54,8 @@ vi.mock("expo-file-system", () => {
   }
   class Directory {
     list() {
-      if (phone.isFolderStuck) throw new Error("The folder can't be read");
-      return [...phone.files.keys()].map((name) => new File("", name));
+      if (phone.isFolderStuck) return [];
+      return ["signed-in", ...phone.files.keys()].map((name) => new File("", name));
     }
   }
   return { Directory, File, Paths: { document: "" } };
