@@ -1,0 +1,20 @@
+appId: io.github.ty2huang.moneymap.staging
+---
+- repeat:
+    times: 25
+    commands:
+      - tapOn: Add transaction
+      - tapOn:
+          id: Amount
+      - inputText: "3.35"
+      - copyTextFrom:
+          id: Amount
+      - evalScript: "${http.post('http://localhost:5999', { body: 'app ' + maestro.copiedText })}"
+      - tapOn:
+          id: Paid to / from
+      - inputText: Bus fare
+      - copyTextFrom:
+          id: Paid to / from
+      - evalScript: "${http.post('http://localhost:5999', { body: 'app ' + maestro.copiedText })}"
+      - tapOn:
+          id: submit

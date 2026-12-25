@@ -1,0 +1,13 @@
+appId: com.apple.MobileAddressBook
+---
+- launchApp
+- tapOn: Add
+- tapOn: First name
+- repeat:
+    times: 40
+    commands:
+      - inputText: "73.35"
+      - copyTextFrom:
+          text: "7.*"
+      - evalScript: "${http.post('http://localhost:5999', { body: 'contacts ' + maestro.copiedText })}"
+      - eraseText

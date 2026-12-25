@@ -1,0 +1,74 @@
+name: Typing trial
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+  actions: read
+
+env:
+  # Where the test's cloud is, see e2e/start.ts.
+  MONEYMAP_CLOUD: http://localhost:5175
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  test:
+    name: Typing trial
+    if: github.event.label.name == 'typing-trial'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - name: Start a simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
+          echo "SIMULATOR=$id" >>"$GITHUB_ENV"
+          xcrun simctl boot "$id"
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - run: pnpm install --frozen-lockfile
+      - uses: ./.github/actions/maestro
+      - uses: actions/download-artifact@v8
+        with:
+          name: iphone-build
+          run-id: 51829273701
+          github-token: ${{ github.token }}
+          path: ${{ runner.temp }}
+      - run: tar -xf "$RUNNER_TEMP/app.tar" -C "$RUNNER_TEMP"
+      # Xcode doesn't always get the driver going in a simulator that has just started, and Maestro doesn't notice: it
+      # waits until its time is up.
+      - name: Start Maestro's driver in the simulator
+        run: |
+          xcrun simctl bootstatus "$SIMULATOR"
+          for _ in 1 2 3; do
+            if maestro hierarchy --no-reinstall-driver >/dev/null; then exit 0; fi
+            find ~/.maestro/tests -name 'xctest_runner*.log' -exec tail -n 40 {} +
+            pkill xcodebuild || true
+          done
+          exit 1
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
+      - run: pnpm e2e:phone typing.spec
+        env:
+          MONEYMAP_APP: ${{ runner.temp }}/MoneyMapStaging.app
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: typing-trial
+          path: e2e/test-results/phone
+          retention-days: 7
