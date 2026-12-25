@@ -91,21 +91,18 @@ export function planFormEdit(
   if (opened.isNew) return planEdit(null, opened, values, records);
   const now = records.transaction.get(opened.id);
   if (!now) return { error: "Someone has deleted this transaction." };
-  const changes = changesTo<Transaction>(opened, values);
-  const planned = planEdit(opened.id, now, changes?.patch ?? {}, records);
+  const { patch = {}, expected: before } = changesTo<Transaction>(opened, values) ?? {};
+  const planned = planEdit(opened.id, now, patch, records);
   if ("error" in planned) {
-    // It can be about something that the form doesn't show.
-    const isOutdated = (["type", "accountId", "amount", "reimbursable"] as const).some(
-      (field) => now[field] !== opened[field],
-    );
-    return isOutdated
-      ? { error: "Someone else has changed this transaction. Close it and open it again." }
-      : planned;
+    const byItself = planEdit(opened.id, opened, patch, records);
+    if ("error" in byItself) return byItself;
+    // The problem is with what someone else changed, which the form doesn't show.
+    return { error: "Someone else has changed this transaction. Close it and open it again." };
   }
   if (planned.edit?.op !== "update" || planned.edit.kind !== "transaction") {
     return planned;
   }
-  const seen = { ...now, ...changes?.expected };
+  const seen = { ...now, ...before };
   const fields = Object.keys(planned.edit.patch) as (keyof Transaction)[];
   const expected = Object.fromEntries(fields.map((field) => [field, seen[field]]));
   return { ...planned, edit: { ...planned.edit, expected } };

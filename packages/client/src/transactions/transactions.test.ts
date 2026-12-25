@@ -101,6 +101,9 @@ describe("saving a form that was open while someone else changed the transaction
     expect(save({ amount: 500 }, meanwhile({ amount: 3000, reimbursable: 1000 }))).toEqual({
       error: "Someone else has changed this transaction. Close it and open it again.",
     });
+    expect(save({ reimbursable: 9999 }, meanwhile({ amount: 3100 }))).toEqual({
+      error: "That’s more than the $30.00 you spent.",
+    });
     expect(save({ payee: "Cab" }, { ...records, transaction: new Map() })).toEqual({
       error: "Someone has deleted this transaction.",
     });
