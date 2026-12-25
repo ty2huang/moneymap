@@ -11,6 +11,7 @@ import {
 } from "@tanstack/react-router";
 import { type ComponentType, createContext, type ReactNode, use, useMemo, useState } from "react";
 import { useStore } from "zustand";
+import version from "../../VERSION?raw";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
@@ -31,8 +32,6 @@ import { browser } from "./browser";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
 import { pageAt } from "./pages";
 import { Shell, type Switcher, type UserMenu } from "./Shell";
-
-const APP_VERSION = "0.1.0";
 
 // About the household itself, which only exists with a cloud.
 export interface HouseholdPage {
@@ -218,7 +217,7 @@ export function OpenHousehold(props: Props) {
     new HouseholdClient({
       device: browser,
       getAccess,
-      appVersion: APP_VERSION,
+      appVersion: version.trim(),
       page: {
         read: () => pageAt(router.history.location.pathname),
         subscribe: (onChange) => router.history.subscribe(onChange),
