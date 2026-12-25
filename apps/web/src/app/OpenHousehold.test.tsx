@@ -3,11 +3,13 @@ import * as pb from "@moneymap/contract/home";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import released from "../../VERSION?raw";
 import { OpenHousehold } from "./OpenHousehold";
 
 // A home server without records, which doesn't answer anything else.
 class EmptyServer {
   static protocol = 1000;
+  static appVersions: string[] = [];
   static pagesShown: pb.Page[] = [];
   onopen: (() => void) | null = null;
   onmessage: ((e: { data: ArrayBuffer }) => void) | null = null;
@@ -18,6 +20,7 @@ class EmptyServer {
     const { requestId, message } = fromBinary(pb.ClientMessageSchema, bytes);
     const { protocol } = EmptyServer;
     if (message.case === "hello") {
+      EmptyServer.appVersions.push(message.value.appVersion);
       this.#answer(requestId, {
         case: "welcome",
         value: create(pb.WelcomeSchema, { role: pb.Role.OWNER, epoch: "one", protocol }),
@@ -48,6 +51,7 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   EmptyServer.protocol = 1000;
+  EmptyServer.appVersions = [];
   EmptyServer.pagesShown = [];
 });
 
@@ -92,4 +96,11 @@ test("a server that was too old is tried again once it’s updated", async () =>
   expect(await screen.findByRole("complementary", { name: "Main navigation" })).toBeDefined();
   expect(screen.queryByText("Needs an update")).toBeNull();
   await waitFor(() => expect(EmptyServer.pagesShown).toEqual([pb.Page.OVERVIEW]));
+});
+
+test("the server is told the web app’s released version", async () => {
+  open();
+  await screen.findByRole("complementary", { name: "Main navigation" });
+  expect(EmptyServer.appVersions).toEqual([released.trim()]);
+  expect(EmptyServer.appVersions[0]).toMatch(/^\d+\.\d+\.\d+$/);
 });
