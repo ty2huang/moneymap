@@ -333,15 +333,15 @@ function pillOf(state: LinkState, { currency }: TransactionRow) {
   switch (state.is) {
     case "owed":
       return {
-        text: `${money(state.owed, currency)} ${state.isPartlyPaid ? "left" : "owed back"}`,
+        parts: [money(state.owed, currency), state.isPartlyPaid ? "left" : "owed back"],
         ink: colors.warning,
         back: colors.warningSoft,
       };
     case "paidBack":
-      return { text: "Paid back", ink: colors.success, back: colors.successSoft };
+      return { parts: ["Paid back"], ink: colors.success, back: colors.successSoft };
     case "paysBack":
       return {
-        text: `Pays back ${money(state.amount, currency)}`,
+        parts: ["Pays back", money(state.amount, currency)],
         ink: colors.accentPressed,
         back: colors.accentSoft,
       };
@@ -349,12 +349,22 @@ function pillOf(state: LinkState, { currency }: TransactionRow) {
 }
 
 function LinkPill({ state, row }: { state: LinkState; row: TransactionRow }) {
-  const { text, ink, back } = pillOf(state, row);
+  const { parts, ink, back } = pillOf(state, row);
   return (
-    <View style={[styles.pill, { backgroundColor: back }]}>
-      <Txt look="small" color={ink} style={styles.pillText}>
-        {text}
-      </Txt>
+    <View accessibilityLabel={parts.join(" ")} style={[styles.pill, { backgroundColor: back }]}>
+      {/* As one text, an amount with little room would be broken in the middle. */}
+      {parts.map((part) => (
+        <Txt
+          key={part}
+          look="small"
+          color={ink}
+          numberOfLines={1}
+          adjustsFontSizeToFit
+          style={styles.pillText}
+        >
+          {part}
+        </Txt>
+      ))}
     </View>
   );
 }
@@ -420,12 +430,16 @@ const styles = StyleSheet.create({
   rowText: { flex: 1 },
   pill: {
     alignSelf: "flex-start",
+    flexDirection: "row",
+    flexWrap: "wrap",
+    columnGap: 3,
+    maxWidth: "100%",
     marginTop: 4,
     paddingHorizontal: 8,
     paddingVertical: 1,
     borderRadius: 10,
   },
-  pillText: { fontWeight: "600", fontSize: 12 },
+  pillText: { flexShrink: 1, fontWeight: "600", fontSize: 12 },
   nothing: { paddingVertical: 32, textAlign: "center" },
   empty: { paddingHorizontal: GAP },
 });
