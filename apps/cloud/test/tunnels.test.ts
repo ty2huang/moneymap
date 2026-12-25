@@ -2,7 +2,7 @@ import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { assignTunnel, removeTunnel } from "../src/tunnels";
-import { connectedComputer } from "./helpers";
+import { connectedComputer, NOTHING, savedAbout } from "./helpers";
 
 const settings = { domain: "example.com", accountId: "acc", zoneId: "zone", apiToken: "secret" };
 const API = "https://api.cloudflare.com/client/v4";
@@ -151,6 +151,21 @@ test("removes the tunnel of a deleted household", async () => {
   await server.release(id);
   await runDurableObjectAlarm(server);
   expect(cloudflare.tunnels.size).toBe(0);
+});
+
+test("a computer is only erased once its household's tunnel is removed", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  computer.disconnect();
+  await expect.poll(async () => (await server.info()).isOnline).toBe(false);
+  cloudflare.failsOn = "DELETE /zones";
+  await server.release(id);
+  await runDurableObjectAlarm(server);
+  expect((await savedAbout(computer)).keys).toContain("unusedTunnels");
+  cloudflare.failsOn = "";
+  await runDurableObjectAlarm(server);
+  expect(cloudflare.tunnels.size).toBe(0);
+  expect(await savedAbout(computer)).toEqual(NOTHING);
 });
 
 test.each(["", "POST /zones"])(

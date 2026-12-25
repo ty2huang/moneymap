@@ -205,11 +205,25 @@ export class HomeServer extends DurableObject<Env> {
     }
   }
 
-  override webSocketClose(socket: WebSocket) {
-    this.#rememberLastSeen(socket);
+  override async webSocketClose(socket: WebSocket) {
+    await this.#disconnected(socket);
   }
-  override webSocketError(socket: WebSocket) {
+  override async webSocketError(socket: WebSocket) {
+    await this.#disconnected(socket);
+  }
+
+  async #disconnected(socket: WebSocket) {
     this.#rememberLastSeen(socket);
+    await this.#eraseIfUnused();
+  }
+
+  // The cloud keeps nothing about a computer that has no household, unless it's connected. It says all of this again when
+  // it connects.
+  async #eraseIfUnused() {
+    if (this.#socket() || this.#get("household") || this.#get("movingIn")) return;
+    if (this.#get("reservations")?.length) return;
+    if (tunnelSettings(this.env) && this.#get("unusedTunnels")?.length) return;
+    await this.ctx.storage.deleteAll();
   }
 
   async #proved(socket: WebSocket, serverId: string, proof: Proof) {
@@ -311,7 +325,10 @@ export class HomeServer extends DurableObject<Env> {
       ...(settings ? [this.#assignTunnel(settings), this.#removeUnusedTunnels(settings)] : []),
     ]);
     const errors = results.flatMap((result) => (result.status === "rejected" ? result.reason : []));
-    if (!errors.length) return;
+    if (!errors.length) {
+      await this.#eraseIfUnused();
+      return;
+    }
     console.error("finishing a move or setting up tunnels", ...errors);
     // Throwing would have it tried again only a few times:
     // https://developers.cloudflare.com/durable-objects/api/alarms/
@@ -385,14 +402,16 @@ export class HomeServer extends DurableObject<Env> {
     }
     const reservations = this.#get("reservations")?.filter(({ id }) => id !== householdId);
     if (reservations) this.#put("reservations", reservations);
-    if (!this.#isFor(householdId)) return;
-    if (!hasMoved) {
-      // Also without a saved tunnel, because one may be half made.
-      this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
-      await this.ctx.storage.setAlarm(Date.now());
+    if (this.#isFor(householdId)) {
+      if (!hasMoved) {
+        // Also without a saved tunnel, because one may be half made.
+        this.#put("unusedTunnels", [...(this.#get("unusedTunnels") ?? []), householdId]);
+        await this.ctx.storage.setAlarm(Date.now());
+      }
+      this.#forget("household", "tunnel", "memberChanges", "movingOut", "movingIn", "moveId");
+      this.#sendAssignment();
     }
-    this.#forget("household", "tunnel", "memberChanges", "movingOut", "movingIn", "moveId");
-    this.#sendAssignment();
+    await this.#eraseIfUnused();
   }
 
   // Also while it's only reserved or a move to this server finishes, because the database may already name this server.
@@ -461,11 +480,12 @@ export class HomeServer extends DurableObject<Env> {
   }
 
   // On the new server.
-  stopMovingIn(moveId: string) {
+  async stopMovingIn(moveId: string) {
     const move = this.#get("movingIn");
     if (move?.id !== moveId || move.isHandedOver) return;
     this.#forget("movingIn");
     this.#sendAssignment();
+    await this.#eraseIfUnused();
   }
 
   // Each step can be repeated, because an alarm that fails runs again.
@@ -477,7 +497,7 @@ export class HomeServer extends DurableObject<Env> {
     const oldServer = exports.HomeServer.getByName(from);
     if (!move.isHandedOver) {
       if (!(await oldServer.handOver(id))) {
-        this.stopMovingIn(id);
+        await this.stopMovingIn(id);
         return;
       }
       this.#put("movingIn", { ...move, isHandedOver: true });
@@ -517,7 +537,7 @@ export class HomeServer extends DurableObject<Env> {
     const { id, household, from } = move;
     const source = await exports.HomeServer.getByName(from).sourceFor(id);
     if (!source) {
-      this.stopMovingIn(id);
+      await this.stopMovingIn(id);
       return;
     }
     this.#send(socket, {

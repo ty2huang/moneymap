@@ -9,9 +9,11 @@ import {
   codeOf,
   connectedComputer,
   type HomeComputer,
+  NOTHING,
   newHousehold,
   pairedHousehold,
   person,
+  savedAbout,
 } from "./helpers";
 
 async function moving() {
@@ -110,8 +112,22 @@ test("a lost computer can be replaced without its records", async () => {
   await move({ withoutRecords: true });
   expect((await newPc.next("assignment")).movingIn).toMatchObject({ id: householdId });
   expect((await newPc.next("assignment")).household).toMatchObject({ id: householdId });
+  expect(await savedAbout(oldPc)).toEqual(NOTHING);
   await oldPc.connect();
   expect((await oldPc.next("assignment")).household).toBeUndefined();
+});
+
+test("a move that's cancelled after the new computer was lost erases that computer", async () => {
+  const { jordan, householdId, newPc, move, household } = await moving();
+  await move();
+  newPc.disconnect();
+  await expect
+    .poll(async () => (await exports.HomeServer.getByName(newPc.id).info()).isOnline)
+    .toBe(false);
+  expect((await savedAbout(newPc)).keys).toContain("movingIn");
+  await jordan.households.cancelServerMove({ householdId });
+  expect(await savedAbout(newPc)).toEqual(NOTHING);
+  expect((await household())?.move).toBeUndefined();
 });
 
 test("only owners can move a household, and deleting it ends the move", async () => {

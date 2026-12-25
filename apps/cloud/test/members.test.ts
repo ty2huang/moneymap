@@ -5,7 +5,16 @@ import { expect, test, vi } from "vitest";
 import { openDatabase } from "../src/db";
 import { joinRequests } from "../src/db/schema";
 import { HomeServer } from "../src/homeServer";
-import { type Api, admitted, codeOf, newHousehold, pairedHousehold, person } from "./helpers";
+import {
+  type Api,
+  admitted,
+  codeOf,
+  NOTHING,
+  newHousehold,
+  pairedHousehold,
+  person,
+  savedAbout,
+} from "./helpers";
 
 async function householdOfTwo(role = Role.EDITOR) {
   const jordan = await person("Jordan Lee");
@@ -226,4 +235,41 @@ test("an owner who was just removed can’t let anyone in", async () => {
     sql`select user_id from members where household_id = ${householdId} order by xmin::text::bigint`,
   );
   expect(changes.map((row) => row.user_id)).toEqual([sam.id, alex.id, jordan.id]);
+});
+
+test.each(["before", "after"])(
+  "deleting a household erases its computer, which disconnects %s that",
+  async (when) => {
+    const jordan = await person("Jordan Lee");
+    const { householdId, computer } = await pairedHousehold(jordan);
+    const disconnect = async () => {
+      computer.disconnect();
+      await expect
+        .poll(async () => (await exports.HomeServer.getByName(computer.id).info()).isOnline)
+        .toBe(false);
+    };
+    if (when === "before") await disconnect();
+    expect((await savedAbout(computer)).keys).toContain("computerName");
+    await jordan.households.deleteHousehold({ householdId, confirmName: "The Lee Household" });
+    if (when === "after") {
+      expect((await savedAbout(computer)).keys).toContain("computerName");
+      await disconnect();
+    }
+    await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+
+    await computer.connect();
+    expect((await computer.next("assignment")).household).toBeUndefined();
+    await jordan.households.createHousehold(newHousehold(await computer.pairingCode()));
+  },
+);
+
+test("a computer that disconnects keeps its household", async () => {
+  const jordan = await person("Jordan Lee");
+  const { householdId, computer } = await pairedHousehold(jordan);
+  computer.disconnect();
+  const server = exports.HomeServer.getByName(computer.id);
+  await expect.poll(async () => (await server.info()).isOnline).toBe(false);
+  expect(await server.info()).toMatchObject({ isPaired: true, computerName: "Den PC" });
+  await computer.connect();
+  expect((await computer.next("assignment")).household).toMatchObject({ id: householdId });
 });
