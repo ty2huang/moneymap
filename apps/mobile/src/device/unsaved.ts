@@ -30,7 +30,7 @@ interface Kept {
 }
 
 // Null if it can never be read again. Throws if it can't be read for now.
-function open(file: File): Kept | null {
+function decrypt(file: File): Kept | null {
   const key = knownKey();
   const bytes = file.bytesSync();
   if (!key) return null;
@@ -39,6 +39,14 @@ function open(file: File): Kept | null {
     return JSON.parse(new TextDecoder().decode(cipher.decrypt(bytes.subarray(NONCE_BYTES))));
   } catch {
     return null;
+  }
+}
+
+function open(file: File): { file: File; kept?: Kept | null; error?: unknown } {
+  try {
+    return { file, kept: decrypt(file) };
+  } catch (error) {
+    return { file, error };
   }
 }
 
@@ -72,7 +80,7 @@ export function unsavedFile(
   let isKeySaved = false;
 
   // Always in a new file: Expo deletes a file before it moves another one over it, and the phone can end the app between
-  // the two. That way one that couldn't be read isn't replaced either.
+  // the two.
   function keep(commits: UnsavedCommit[]) {
     const key = knownKey() ?? newKey();
     // Android's keychain doesn't say so when a full phone keeps it from saving the key, and still returns it until the app
@@ -159,11 +167,13 @@ export function unsavedFile(
     read(): UnsavedCommit[] {
       const found = filesOnPhone()
         .sort((a, b) => (a.name < b.name ? -1 : 1))
-        .map((file) => ({ file, kept: open(file) }));
+        .map(open);
       // Not by their order, because the phone's clock can have been set back.
       const replaced = new Set(found.flatMap(({ kept }) => kept?.replaces ?? []));
       const old = found.filter(({ file }) => replaced.has(file.name));
       const current = found.filter(({ file }) => !replaced.has(file.name));
+      const stuck = current.find(({ error }) => error);
+      if (stuck) throw stuck.error;
       const lost = current.filter(({ kept }) => !kept);
       if (lost.length) onProblem("lost");
       removeAll(lost.map(({ file }) => file));

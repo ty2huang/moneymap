@@ -8,6 +8,8 @@ const phone = vi.hoisted(() => ({
   isFull: false,
   isLocked: false,
   isFolderStuck: false,
+  // The names of files that can't be read for now.
+  stuckFiles: [] as string[],
   // The app ends before it deletes a file.
   isEnding: false,
 }));
@@ -35,6 +37,7 @@ vi.mock("expo-file-system", () => {
       return phone.files.get(this.name)?.length;
     }
     bytesSync() {
+      if (phone.stuckFiles.includes(this.name)) throw new Error("The file can't be read");
       return phone.files.get(this.name);
     }
     writeSync(bytes: Uint8Array) {
@@ -72,6 +75,7 @@ beforeEach(() => {
   phone.isFull = false;
   phone.isLocked = false;
   phone.isFolderStuck = false;
+  phone.stuckFiles = [];
   phone.isEnding = false;
   onProblem.mockClear();
 });
@@ -101,6 +105,30 @@ test.each(["isFolderStuck", "isLocked"] as const)(
     expect(onProblem).not.toHaveBeenCalled();
   },
 );
+
+test("doesn't go on, or let go of damaged edits yet, if another file can't be read for now", () => {
+  start().write([commit("one")]);
+  start().write([commit("two")]);
+  const [damaged, stuck] = [...phone.files.keys()] as [string, string];
+  phone.files.get(damaged)?.fill(0, 30);
+  phone.stuckFiles = [stuck];
+  expect(() => start().read()).toThrow();
+  expect(phone.files.size).toBe(2);
+  expect(onProblem).not.toHaveBeenCalled();
+  phone.stuckFiles = [];
+  expect(idsIn(start().read())).toEqual(["two"]);
+  expect(onProblem).toHaveBeenLastCalledWith("lost");
+});
+
+test("doesn't need a file that a newer one replaces", () => {
+  const first = start();
+  first.write([commit("one")]);
+  phone.stuckFiles = [...phone.files.keys()];
+  phone.isEnding = true;
+  first.write([commit("one"), commit("two")]);
+  expect(phone.files.size).toBe(2);
+  expect(idsIn(start().read())).toEqual(["one", "two"]);
+});
 
 test("says so if edits are damaged, and then lets go of them", () => {
   start().write([commit("one")]);
