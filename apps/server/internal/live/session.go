@@ -263,9 +263,9 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 			err = s.sendServerStatus(ctx, m, id)
 		}
 	case *homev1.ClientMessage_CreateInvite:
-		err = s.createInvite(ctx, m, id, request.CreateInvite)
+		err = s.createInvite(ctx, access, id, request.CreateInvite)
 	case *homev1.ClientMessage_AdmitPerson:
-		err = s.admitPerson(ctx, m, id, request.AdmitPerson)
+		err = s.admitPerson(ctx, access, id, request.AdmitPerson)
 	case *homev1.ClientMessage_RenewToken:
 		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
 		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID {
@@ -288,7 +288,8 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 
 	switch {
 	case err == nil || ctx.Err() != nil:
-	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold), errors.Is(err, errOwnersOnly):
+	case errors.Is(err, store.ErrReadOnly), errors.Is(err, store.ErrWrongHousehold), errors.Is(err, errOwnersOnly),
+		errors.Is(err, store.ErrUnknownDevice):
 		s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "")
 	case errors.Is(err, store.ErrNoInvite):
 		s.sendError(id, homev1.Error_CODE_NOT_FOUND, "invite_key")

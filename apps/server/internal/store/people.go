@@ -30,14 +30,33 @@ var (
 	ErrNotInvited    = errors.New("they didn't have the invite's link")
 )
 
+// person is a row of the table people.
 type person struct {
-	identity  *identity.Identity // nil once removed
-	removedAt int64              // the last time, by the cloud's clock, in milliseconds since 1970
+	identity   *identity.Identity
+	knownSince int64
+	removedAt  int64
 }
 
 type people struct {
 	mu   sync.RWMutex
 	byID map[string]person
+}
+
+// areChecked needs mu. It stays true once the household has known anyone. Otherwise the cloud could have it start over, by
+// saying that everyone was removed.
+func (p *people) areChecked() bool {
+	for _, one := range p.byID {
+		if one.knownSince > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// has needs mu.
+func (p *people) has(userID string, device []byte) bool {
+	one := p.byID[userID]
+	return one.identity != nil && one.identity.Has(device)
 }
 
 func (s *Store) loadPeople(ctx context.Context) error {
@@ -47,7 +66,7 @@ func (s *Store) loadPeople(ctx context.Context) error {
 	}
 	byID := map[string]person{}
 	for _, row := range rows {
-		one := person{removedAt: row.RemovedAtMs}
+		one := person{knownSince: row.KnownSinceMs, removedAt: row.RemovedAtMs}
 		if row.Identity != nil {
 			message := &identityv1.Identity{}
 			if err := proto.Unmarshal(row.Identity, message); err != nil {
@@ -65,7 +84,7 @@ func (s *Store) loadPeople(ctx context.Context) error {
 
 // put needs people.mu.
 func (s *Store) put(ctx context.Context, q *db.Queries, userID string, one person) error {
-	row := db.PutPersonParams{UserID: userID, RemovedAtMs: one.removedAt}
+	row := db.PutPersonParams{UserID: userID, KnownSinceMs: one.knownSince, RemovedAtMs: one.removedAt}
 	if one.identity != nil {
 		var err error
 		if row.Identity, err = proto.Marshal(one.identity.Message()); err != nil {
@@ -77,29 +96,26 @@ func (s *Store) put(ctx context.Context, q *db.Queries, userID string, one perso
 
 // save needs people.mu.
 func (s *Store) save(ctx context.Context, userID string, one person) error {
-	if err := s.put(ctx, db.New(s.sql), userID, one); err != nil {
+	// Cancelling could report an error although it's saved, and then memory and the database would differ.
+	if err := s.put(context.WithoutCancel(ctx), db.New(s.sql), userID, one); err != nil {
 		return err
 	}
 	s.people.byID[userID] = one
 	return nil
 }
 
-// ChecksDevices is whether the household has anyone's identity yet.
+// ChecksDevices is whether the household only lets in devices that it knows.
 func (s *Store) ChecksDevices() bool {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	return len(s.people.byID) > 0
+	return s.people.areChecked()
 }
 
-// Knows is whether a device is one of the person's. Until the household has anyone's identity, it's always true.
+// Knows is whether a device is one of the person's. It's always true while ChecksDevices is false.
 func (s *Store) Knows(userID string, device []byte) bool {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	if len(s.people.byID) == 0 {
-		return true
-	}
-	one := s.people.byID[userID]
-	return one.identity != nil && one.identity.Has(device)
+	return !s.people.areChecked() || s.people.has(userID, device)
 }
 
 // Meet is for a device that has just connected, and showed that it's on the list of shown. That's nil for an app that
@@ -110,10 +126,11 @@ func (s *Store) Meet(ctx context.Context, m member.Member, device []byte, shown 
 	defer s.people.mu.Unlock()
 	one := s.people.byID[m.UserID]
 	switch {
-	case len(s.people.byID) == 0:
+	case !s.people.areChecked():
 		if shown == nil || m.Role != homev1.Role_ROLE_OWNER {
 			return false, nil
 		}
+		one.knownSince = s.now().UnixMilli()
 	case shown == nil || one.identity == nil:
 		return false, ErrUnknownDevice
 	case one.identity.Includes(shown.Newest()):
@@ -128,7 +145,19 @@ func (s *Store) Meet(ctx context.Context, m member.Member, device []byte, shown 
 	return true, s.save(ctx, m.UserID, one)
 }
 
-func (s *Store) CreateInvite(ctx context.Context, key []byte) error {
+// Owner is one who asks for something that only owners with a known device may do. ErrUnknownDevice means that they have
+// none, which is also so while ChecksDevices is false.
+type Owner struct {
+	UserID string
+	Device []byte
+}
+
+func (s *Store) CreateInvite(ctx context.Context, by Owner, key []byte) error {
+	s.people.mu.RLock()
+	defer s.people.mu.RUnlock()
+	if !s.people.has(by.UserID, by.Device) {
+		return ErrUnknownDevice
+	}
 	now := s.now()
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
@@ -140,12 +169,15 @@ func (s *Store) CreateInvite(ctx context.Context, key []byte) error {
 }
 
 // Admit is what AdmitPersonRequest asks for.
-func (s *Store) Admit(ctx context.Context, userID string, joining *identity.Identity, invite, signature []byte) error {
+func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *identity.Identity, invite, signature []byte) error {
 	if err := joining.IsInvited(invite, signature); err != nil {
 		return errors.Join(ErrNotInvited, err)
 	}
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()
+	if !s.people.has(by.UserID, by.Device) {
+		return ErrUnknownDevice
+	}
 	one := s.people.byID[userID]
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
@@ -158,7 +190,8 @@ func (s *Store) Admit(ctx context.Context, userID string, joining *identity.Iden
 		}
 		// Their devices may have changed since the owner's app looked.
 		isUpToDate := one.identity != nil && one.identity.Includes(joining.Newest())
-		isSame := isUpToDate || one.identity != nil && joining.Includes(one.identity.Newest())
+		// Without an identity, the cloud was late to say that they were removed before this invite.
+		isSame := isUpToDate || one.identity == nil || joining.Includes(one.identity.Newest())
 		if row.UsedBy != nil && (*row.UsedBy != userID || !isSame) {
 			return ErrNoInvite
 		}
@@ -166,7 +199,7 @@ func (s *Store) Admit(ctx context.Context, userID string, joining *identity.Iden
 			return err
 		}
 		if !isUpToDate {
-			one.identity = joining
+			one.identity, one.knownSince = joining, s.now().UnixMilli()
 		}
 		return s.put(ctx, q, userID, one)
 	})
@@ -181,7 +214,7 @@ func (s *Store) Recover(ctx context.Context, userID string, shown *identity.Iden
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()
 	one := s.people.byID[userID]
-	one.identity = shown
+	one.identity, one.knownSince = shown, s.now().UnixMilli()
 	return s.save(ctx, userID, one)
 }
 
@@ -190,18 +223,19 @@ func (s *Store) Recover(ctx context.Context, userID string, shown *identity.Iden
 func (s *Store) Forget(ctx context.Context, userID string, at time.Time) error {
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()
-	one, isKnown := s.people.byID[userID]
-	if !isKnown || at.UnixMilli() <= one.removedAt {
+	one := s.people.byID[userID]
+	if at.UnixMilli() <= one.removedAt {
 		return nil
 	}
-	return s.save(ctx, userID, person{removedAt: at.UnixMilli()})
+	one.identity, one.removedAt = nil, at.UnixMilli()
+	return s.save(ctx, userID, one)
 }
 
-// peopleVersion is "" while the household has nobody's identity.
+// peopleVersion is "" while ChecksDevices is false.
 func (s *Store) peopleVersion() string {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	if len(s.people.byID) == 0 {
+	if !s.people.areChecked() {
 		return ""
 	}
 	sum := sha256.New()
@@ -215,8 +249,29 @@ func (s *Store) peopleVersion() string {
 	return hex.EncodeToString(sum.Sum(nil)[:8])
 }
 
-// KeepPeople is for records that are about to replace these, such as a backup's. Whoever is known or was removed since
-// stays that way. Others come back with the backup, which is how a new computer gets to know them again.
+// mergePerson is what holds for a person that two copies of the records have, either of which can be the older one. The copy that
+// knows of a later removal knows what came after it too.
+func mergePerson(a, b person) person {
+	newer := a
+	switch {
+	case a.removedAt != b.removedAt:
+		if b.removedAt > a.removedAt {
+			newer = b
+		}
+	case a.identity == nil:
+		newer = b
+	case b.identity == nil:
+	case b.identity.Includes(a.identity.Newest()):
+		newer = b
+	case !a.identity.Includes(b.identity.Newest()) && b.knownSince > a.knownSince:
+		newer = b
+	}
+	newer.knownSince = max(a.knownSince, b.knownSince)
+	return newer
+}
+
+// KeepPeople is for records that are about to replace these, such as a backup's. They get what these know about people and
+// invites, except where they know something newer, such as when the backup is from a computer that had the household since.
 func (s *Store) KeepPeople(ctx context.Context, path string) (err error) {
 	invites, err := db.New(s.sql).ListInvites(ctx)
 	if err != nil {
@@ -227,23 +282,27 @@ func (s *Store) KeepPeople(ctx context.Context, path string) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, conn.Close()) }()
+	other := &Store{sql: conn}
+	if err := other.loadPeople(ctx); err != nil {
+		return err
+	}
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	return (&Store{sql: conn}).inTx(ctx, func(tx *sql.Tx) error {
+	if err := other.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
 		for userID, one := range s.people.byID {
-			if err := s.put(ctx, q, userID, one); err != nil {
+			if err := other.put(ctx, q, userID, mergePerson(one, other.people.byID[userID])); err != nil {
 				return err
 			}
 		}
-		if err := q.DeleteInvites(ctx); err != nil {
-			return err
-		}
 		for _, invite := range invites {
-			if err := q.InsertInvite(ctx, db.InsertInviteParams(invite)); err != nil {
+			if err := q.MergeInvite(ctx, db.MergeInviteParams(invite)); err != nil {
 				return err
 			}
 		}
 		return nil
-	})
+	}); err != nil {
+		return err
+	}
+	return other.finishFile(ctx)
 }

@@ -14,6 +14,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
+	"github.com/ty2huang/moneymap/apps/server/internal/identity"
 	"github.com/ty2huang/moneymap/apps/server/internal/identity/identitytest"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -79,8 +80,8 @@ func (p *people) wantGone(conn channel.Conn) {
 	ctx, cancel := context.WithTimeout(p.t.Context(), 10*time.Second)
 	defer cancel()
 	_ = conn.Write(ctx, data)
-	if data, err := conn.Read(ctx); err == nil {
-		p.t.Errorf("still connected, and got %q", data)
+	if data, err := conn.Read(ctx); err == nil || ctx.Err() != nil {
+		p.t.Errorf("still connected: got %q, %v", data, err)
 	}
 }
 
@@ -250,6 +251,9 @@ func TestAnOwnerWhoLostTheirDevicesUsesTheHomeComputer(t *testing.T) {
 		t.Errorf("got %v with a wrong code", answer)
 	}
 	p.wantRefused("jordan", "owner", found, found.Start())
+	if !p.home.IsInUse() {
+		t.Error("an update could stop the server while its code is on the screen")
+	}
 
 	if answer := p.recover("owner", code, found); answer.GetDone() == nil {
 		t.Fatalf("got %v", answer)
@@ -276,4 +280,47 @@ func TestPeopleMoveAlongWithTheHousehold(t *testing.T) {
 	to := &people{t, m.to, m.toURL, m.public, m.key}
 	to.wantRefused("jordan", "owner", laptop, laptop.Start())
 	to.wantIn("jordan", "owner", phone, phone.Start())
+}
+
+func TestAnOwnerWithoutADeviceCantLetPeopleIn(t *testing.T) {
+	p := withPeople(t)
+	phone := identitytest.NewDevice(t)
+	conn, _ := signInTo(t, p.home, p.url, p.key, oneHousehold)
+	link := identitytest.NewInvite([]byte("the link's secret"))
+	for _, message := range []*homev1.ClientMessage{invite(link.Public()), admit("sam", phone.Start(), link)} {
+		if answer := ask(t, conn, message); answer.GetError().GetCode() != homev1.Error_CODE_NOT_ALLOWED {
+			t.Errorf("got %v", answer)
+		}
+	}
+	if _, answer := signInTo(t, p.home, p.url, p.key, oneHousehold); answer.GetWelcome() == nil {
+		t.Errorf("locked out: %v", answer)
+	}
+}
+
+func TestADeviceStaysKnownWithANewToken(t *testing.T) {
+	p := withPeople(t)
+	phone := identitytest.NewDevice(t)
+	conn := p.wantIn("jordan", "owner", phone, phone.Start())
+	renew := &homev1.ClientMessage{Message: &homev1.ClientMessage_RenewToken{RenewToken: &homev1.RenewToken{AccessToken: p.token("jordan", "owner")}}}
+	if answer := ask(t, conn, renew); answer.GetWelcome() == nil {
+		t.Errorf("got %v", answer)
+	}
+	if answer := ask(t, conn, load()); answer.GetLoadPage() == nil {
+		t.Errorf("got %v", answer)
+	}
+}
+
+func TestTheLongestIdentityFits(t *testing.T) {
+	p := withPeople(t)
+	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)
+	longest := phone.Start()
+	for len(longest.GetStatements()) < identity.MaxStatements {
+		tablet := identitytest.NewDevice(t)
+		longest = phone.Add(longest, tablet)
+		if len(longest.GetStatements()) < identity.MaxStatements {
+			longest = phone.Remove(longest, tablet)
+		}
+	}
+	p.wantIn("jordan", "owner", phone, longest)
+	p.wantRefused("jordan", "owner", laptop, phone.Add(longest, laptop))
 }

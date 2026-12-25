@@ -83,10 +83,14 @@ func TestWrongCodesRunOut(t *testing.T) {
 		if isRight {
 			t.Fatal("a wrong code looks right")
 		}
+		if now, _ := r.Status(); now != code {
+			t.Error("the code is gone before the last attempt is over")
+		}
 		err = attempt.Finish(confirmation(key, "app"), "Thief", func() error { t.Error("let in with a wrong code"); return nil })
 		if !errors.Is(err, ErrWrongCode) {
 			t.Errorf("got %v", err)
 		}
+		attempt.Close()
 	}
 	message, _ := start(t, code)
 	if _, err := r.Try(message, binding); !errors.Is(err, ErrNoCode) {
@@ -158,6 +162,9 @@ func TestTheExampleInTheContract(t *testing.T) {
 		}
 		return data
 	}
+	r := &Recovery{}
+	r.Start()
+	r.code = want.Code
 	real := rand.Reader
 	t.Cleanup(func() { rand.Reader = real })
 	rand.Reader = bytes.NewReader(append(unhex(want.AppRandom), unhex(want.ServerRandom)...))
@@ -167,7 +174,6 @@ func TestTheExampleInTheContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := &Recovery{code: want.Code, triesLeft: 1, ends: time.Now().Add(time.Minute)}
 	attempt, err := r.Try(message, connection)
 	if err != nil {
 		t.Fatal(err)

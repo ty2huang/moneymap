@@ -16,7 +16,7 @@ import (
 )
 
 const (
-	maxStatements = 1000
+	MaxStatements = 1000
 	signatureSize = 64
 
 	forStatements  = "moneymap-identity\n"
@@ -35,7 +35,7 @@ type Identity struct {
 
 func Read(message *identityv1.Identity) (*Identity, error) {
 	statements := message.GetStatements()
-	if len(statements) == 0 || len(statements) > maxStatements {
+	if len(statements) == 0 || len(statements) > MaxStatements {
 		return nil, fmt.Errorf("an identity with %d statements", len(statements))
 	}
 	identity := &Identity{message: message, devices: map[string]bool{}}

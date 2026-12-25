@@ -267,8 +267,11 @@ func (h *Home) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	household.ServeHTTP(w, r)
 }
 
-// IsInUse is whether any app has the household's records open.
+// IsInUse is whether any app has the household's records open, or an owner is on their way back in.
 func (h *Home) IsInUse() bool {
+	if code, _ := h.options.Recovery.Status(); code != "" {
+		return true
+	}
 	household := h.current()
 	return household != nil && household.IsInUse()
 }

@@ -105,7 +105,7 @@ type ControlServiceClient interface {
 	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
 	UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error)
 	// Shows a code that lets an owner in who lost all their devices. They type it on a new one. It replaces the last code.
-	// FAILED_PRECONDITION if the server isn't paired.
+	// FAILED_PRECONDITION if the server isn't paired, or doesn't check devices yet.
 	StartOwnerRecovery(context.Context, *v1.StartOwnerRecoveryRequest) (*v1.StartOwnerRecoveryResponse, error)
 	// For the screen with the code. Call it every second or two.
 	GetOwnerRecovery(context.Context, *v1.GetOwnerRecoveryRequest) (*v1.GetOwnerRecoveryResponse, error)
@@ -367,7 +367,7 @@ type ControlServiceHandler interface {
 	// goes. The server stops during an update, so calls fail for a moment. UNIMPLEMENTED if can_update is false.
 	UpdateNow(context.Context, *v1.UpdateNowRequest) (*v1.UpdateNowResponse, error)
 	// Shows a code that lets an owner in who lost all their devices. They type it on a new one. It replaces the last code.
-	// FAILED_PRECONDITION if the server isn't paired.
+	// FAILED_PRECONDITION if the server isn't paired, or doesn't check devices yet.
 	StartOwnerRecovery(context.Context, *v1.StartOwnerRecoveryRequest) (*v1.StartOwnerRecoveryResponse, error)
 	// For the screen with the code. Call it every second or two.
 	GetOwnerRecovery(context.Context, *v1.GetOwnerRecoveryRequest) (*v1.GetOwnerRecoveryResponse, error)

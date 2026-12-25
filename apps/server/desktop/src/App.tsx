@@ -9,7 +9,7 @@ import { appName } from "./edition";
 import { Hero } from "./Hero";
 import { Home } from "./Home";
 import { moment } from "./moment";
-import { OwnerRecovery, useOwnerRecovery } from "./OwnerRecovery";
+import { OwnerRecovery, type Recovery, useOwnerRecovery } from "./OwnerRecovery";
 import { RecoveryKey } from "./RecoveryKey";
 import type { ScreenName } from "./Screen";
 import { SecurityCode } from "./SecurityCode";
@@ -38,13 +38,14 @@ export function App() {
   // moment.
   const backUp = useBackUpNow();
   const folder = useBackupFolder();
+  const recovery = useOwnerRecovery();
   const finish = () => {
     setOpen(null);
     backUp.reset();
   };
   return (
     <>
-      <Page backUp={backUp} folder={folder} open={open} onOpen={setOpen} />
+      <Page backUp={backUp} folder={folder} recovery={recovery} open={open} onOpen={setOpen} />
       {!backUp.isIdle && !backUp.isPending && <BackUpResult backUp={backUp} onClose={finish} />}
       <FolderResult folder={folder} />
     </>
@@ -117,6 +118,7 @@ function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => v
 interface PageProps {
   backUp: BackUpNow;
   folder: BackupFolder;
+  recovery: Recovery;
   open: ScreenName | null;
   onOpen: (name: ScreenName | null) => void;
 }
@@ -157,11 +159,11 @@ function Running({
   status,
   backUp,
   folder,
+  recovery,
   open,
   onOpen,
 }: PageProps & { status: GetStatusResponse }) {
   const [lastOpen, setLastOpen] = useState<ScreenName | null>(null);
-  const recovery = useOwnerRecovery();
   const show = (name: ScreenName) => {
     // The code is made when someone asks for it, not when the screen appears again.
     if (name === "owner-recovery") recovery.mutate();

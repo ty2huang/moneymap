@@ -145,30 +145,49 @@ test("shows the security code only when asked", async () => {
   expect(document.activeElement?.textContent).toBe("Show security code");
 });
 
+const checking = () => ({ ...paired(), securityCode: "7KQF-29XN", checksDevices: true });
+const lasts = { seconds: 600n };
+
 test("lets an owner back in, with a new code if the first one ran out", async () => {
-  stub.getStatus?.mockResolvedValue({
-    ...paired(),
-    securityCode: "7KQF-29XN",
-    checksDevices: true,
-  });
-  const lasts = { seconds: 600n };
+  stub.getStatus?.mockImplementation(async () => checking());
   stub.startOwnerRecovery?.mockResolvedValueOnce({ code: "ABC234", lasts });
+  stub.startOwnerRecovery?.mockRejectedValueOnce(new Error("no answer"));
   stub.startOwnerRecovery?.mockResolvedValueOnce({ code: "DEF567", lasts });
-  stub.getOwnerRecovery?.mockResolvedValueOnce({ code: "ABC234", recovered: "" });
-  stub.getOwnerRecovery?.mockResolvedValueOnce({ code: "", recovered: "" });
-  stub.getOwnerRecovery?.mockResolvedValueOnce({ code: "DEF567", recovered: "" });
-  stub.getOwnerRecovery?.mockResolvedValue({ code: "", recovered: "Sam Lee" });
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "ABC234", recovered: "" });
   await open("Let an owner back in");
   expect((await screen.findByLabelText("Code")).textContent).toBe("ABC234");
   expect(screen.getByText(/works for 10 minutes/)).toBeDefined();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Show a new code" }, { timeout: 5000 }),
-  );
-  await waitFor(() => expect(screen.getByLabelText("Code").textContent).toBe("DEF567"));
-  expect(await screen.findByText("Sam Lee is back in", undefined, { timeout: 5000 })).toBeDefined();
+  // With another window or the command line.
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "XYZ789", recovered: "" });
+  const again = await screen.findByRole("button", { name: "Show a new code" }, { timeout: 5000 });
+  fireEvent.click(again);
+  expect((await screen.findByRole("alert")).textContent).toContain("no answer");
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "DEF567", recovered: "" });
+  await click("Show a new code");
+  const code = await screen.findByLabelText("Code");
+  expect(code.textContent).toBe("DEF567");
+  expect(document.activeElement).toBe(code);
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "", recovered: "Sam Lee" });
+  const done = await screen.findByText("Sam Lee is back in", undefined, { timeout: 5000 });
+  expect(document.activeElement).toBe(done);
   await click("Done");
   expect(document.activeElement?.textContent).toBe("Let an owner back in");
-});
+}, 15_000);
+
+test("keeps showing the code when the server doesn’t answer for a moment", async () => {
+  stub.getStatus?.mockImplementation(async () => checking());
+  stub.startOwnerRecovery?.mockResolvedValueOnce({ code: "ABC234", lasts });
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "ABC234", recovered: "" });
+  await open("Let an owner back in");
+  await screen.findByLabelText("Code");
+  stub.getStatus?.mockRejectedValueOnce(new Error("no answer"));
+  expect(
+    await screen.findByText("Something went wrong", undefined, { timeout: 5000 }),
+  ).toBeDefined();
+  expect((await screen.findByLabelText("Code", undefined, { timeout: 5000 })).textContent).toBe(
+    "ABC234",
+  );
+}, 15_000);
 
 test("says when the cloud can’t be reached", async () => {
   stub.getStatus?.mockResolvedValue({ ...paired(), connected: false });

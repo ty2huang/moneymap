@@ -1063,7 +1063,7 @@ export const ControlService: GenService<{
   },
   /**
    * Shows a code that lets an owner in who lost all their devices. They type it on a new one. It replaces the last code.
-   * FAILED_PRECONDITION if the server isn't paired.
+   * FAILED_PRECONDITION if the server isn't paired, or doesn't check devices yet.
    *
    * @generated from rpc moneymap.control.v1.ControlService.StartOwnerRecovery
    */

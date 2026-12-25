@@ -1,21 +1,17 @@
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { errorText, server } from "./api";
 import { Hero } from "./Hero";
-import { Screen } from "./Screen";
+import { Screen, takeFocus } from "./Screen";
 
 const POLL_MS = 1500;
 
+export type Recovery = ReturnType<typeof useOwnerRecovery>;
 export const useOwnerRecovery = () =>
   useMutation({ mutationFn: () => server.startOwnerRecovery({}) });
 
-interface Props {
-  recovery: ReturnType<typeof useOwnerRecovery>;
-  onBack: () => void;
-}
-
-export function OwnerRecovery({ recovery, onBack }: Props) {
+export function OwnerRecovery({ recovery, onBack }: { recovery: Recovery; onBack: () => void }) {
   const code = recovery.data?.code;
-  const { data } = useQuery({
+  const { data: now } = useQuery({
     queryKey: ["owner-recovery", code],
     queryFn: ({ signal }) => server.getOwnerRecovery({}, { signal }),
     enabled: code !== undefined,
@@ -23,10 +19,10 @@ export function OwnerRecovery({ recovery, onBack }: Props) {
   });
   const minutes = Number(recovery.data?.lasts?.seconds ?? 0) / 60;
 
-  if (data?.recovered) {
+  if (now?.recovered) {
     return (
       <>
-        <Hero mood="good" title={`${data.recovered} is back in`}>
+        <Hero mood="good" title={`${now.recovered} is back in`} isFocused>
           Their old devices can’t open your records any more.
         </Hero>
         <button type="button" className="btn btn-primary btn-block" onClick={onBack}>
@@ -35,42 +31,43 @@ export function OwnerRecovery({ recovery, onBack }: Props) {
       </>
     );
   }
+  // Someone can also make another one with the command line.
+  const isOver = now !== undefined && now.code !== code;
   return (
     <Screen title="Let an owner back in" onBack={onBack}>
       <p>
-        For an owner who lost all their devices. Sign in to MoneyMap on a new one and type this code
-        there.
+        For an owner who lost all their devices. Sign in to MoneyMap on a new one, choose “I’ve lost
+        all my other devices” and type this code there.
       </p>
-      {recovery.error ? (
-        <p className="problem" role="alert">
-          {errorText(recovery.error)}
-        </p>
-      ) : data?.code === "" ? (
+      {code && !isOver ? (
         <>
-          <p role="status">The code no longer works.</p>
+          <output className="pairing-code" aria-label="Code" tabIndex={-1} ref={takeFocus}>
+            {code}
+          </output>
+          <div className="notes">
+            <p>
+              Whoever types it gets in as that owner, so keep it to yourself. It works for {minutes}{" "}
+              minutes.
+            </p>
+          </div>
+        </>
+      ) : (
+        <>
+          {recovery.error && (
+            <p className="problem" role="alert">
+              {errorText(recovery.error)}
+            </p>
+          )}
+          {isOver && <p role="status">The code no longer works.</p>}
           <button
             type="button"
             className="btn btn-primary btn-block"
-            disabled={recovery.isPending}
-            onClick={() => recovery.mutate()}
+            aria-disabled={recovery.isPending}
+            onClick={() => !recovery.isPending && recovery.mutate()}
           >
-            Show a new code
+            {recovery.isPending ? "Making a code…" : "Show a new code"}
           </button>
         </>
-      ) : (
-        code && (
-          <>
-            <output className="pairing-code" aria-label="Code">
-              {code}
-            </output>
-            <div className="notes">
-              <p>
-                Whoever types it gets in as that owner, so keep it to yourself. It works for{" "}
-                {minutes} minutes.
-              </p>
-            </div>
-          </>
-        )
       )}
     </Screen>
   );

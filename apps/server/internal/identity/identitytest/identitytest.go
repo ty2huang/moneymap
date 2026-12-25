@@ -88,7 +88,11 @@ func (d Device) Say(identity *identityv1.Identity, statement *identityv1.Stateme
 
 func (d Device) Prove(identity *identityv1.Identity, binding []byte) *homev1.DeviceProof {
 	d.t.Helper()
-	return &homev1.DeviceProof{Identity: identity, DeviceKey: d.Public(), Signature: d.Sign("moneymap-connect\n", binding)}
+	data, err := proto.Marshal(identity)
+	if err != nil {
+		d.t.Fatal(err)
+	}
+	return &homev1.DeviceProof{Identity: data, DeviceKey: d.Public(), Signature: d.Sign("moneymap-connect\n", binding)}
 }
 
 type Invite struct{ private ed25519.PrivateKey }

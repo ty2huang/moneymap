@@ -25,6 +25,19 @@ func (s *Store) Snapshot(ctx context.Context, path string) error {
 	return err
 }
 
+// finishFile has everything in the database's own file, so that the file can be moved. Closing does that too, but doesn't
+// say if it fails, such as when the drive is full.
+func (s *Store) finishFile(ctx context.Context) error {
+	var isBusy, inLog, copied int
+	if err := s.sql.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&isBusy, &inLog, &copied); err != nil {
+		return err
+	}
+	if isBusy != 0 || inLog != copied {
+		return errors.New("the database is still in use")
+	}
+	return nil
+}
+
 type Description struct {
 	TimeZone *time.Location
 	// IsUntouched is whether nobody has ever saved anything.
@@ -98,9 +111,11 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 		Accounts: row.Accounts, Transactions: row.Transactions, WasOtherHousehold: isOther, Currency: settings.Currency,
 	}
 	if row.LastChangeAt != "" {
-		contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt)
+		if contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt); err != nil {
+			return contents, err
+		}
 	}
-	return contents, err
+	return contents, s.finishFile(ctx)
 }
 
 // adopt keeps the currency and time zone that the records were made with, because amounts and dates depend on them.

@@ -34,14 +34,24 @@ func (f *fixture) meet(m member.Member, device identitytest.Device, shown *ident
 	}
 }
 
+// asOwner is a known owner who isn't otherwise in the test.
+func (f *fixture) asOwner() Owner {
+	f.t.Helper()
+	device := identitytest.NewDevice(f.t)
+	if err := f.Recover(f.t.Context(), "inviter", read(f.t, device.Start())); err != nil {
+		f.t.Fatal(err)
+	}
+	return Owner{UserID: "inviter", Device: device.Public()}
+}
+
 func (f *fixture) admit(user string, joining *identityv1.Identity, with identitytest.Invite) error {
 	f.t.Helper()
-	return f.Admit(f.t.Context(), user, read(f.t, joining), with.Public(), with.Join(joining))
+	return f.Admit(f.t.Context(), f.asOwner(), user, read(f.t, joining), with.Public(), with.Join(joining))
 }
 
 func (f *fixture) newInvite(with identitytest.Invite) {
 	f.t.Helper()
-	if err := f.CreateInvite(f.t.Context(), with.Public()); err != nil {
+	if err := f.CreateInvite(f.t.Context(), f.asOwner(), with.Public()); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -97,7 +107,7 @@ func TestAnInviteLetsOnePersonIn(t *testing.T) {
 	}
 	f.newInvite(invite)
 	other := identitytest.NewInvite([]byte("another link"))
-	if err := f.Admit(t.Context(), editor.UserID, read(t, first), invite.Public(), other.Join(first)); !errors.Is(err, ErrNotInvited) {
+	if err := f.Admit(t.Context(), f.asOwner(), editor.UserID, read(t, first), invite.Public(), other.Join(first)); !errors.Is(err, ErrNotInvited) {
 		t.Errorf("got %v without the link", err)
 	}
 	for range 2 { // The owner's app can lose the answer and ask again.
@@ -154,7 +164,6 @@ func TestSomeoneRemovedNeedsANewInvite(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	forget("a stranger", removedAt)
 	forget(editor.UserID, removedAt)
 	f.meet(editor, laptop, laptop.Start(), ErrUnknownDevice)
 
@@ -259,5 +268,94 @@ func TestPeopleSurviveReopeningAndRestoring(t *testing.T) {
 	defer func() { _ = adopted.Close() }()
 	if !adopted.Knows(owner.UserID, nil) {
 		t.Error("another household's people came along")
+	}
+}
+
+func TestAnOldRemovalDoesntUndoAnInvite(t *testing.T) {
+	f := setUp(t)
+	phone := identitytest.NewDevice(t)
+	removedAt := time.Now()
+	forget := func(at time.Time) {
+		t.Helper()
+		if err := f.Forget(t.Context(), editor.UserID, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	forget(removedAt) // The household never knew their identity.
+	if f.ChecksDevices() {
+		t.Fatal("removing someone unknown shut everyone else out")
+	}
+	f.newInvite(invite)
+	if err := f.admit(editor.UserID, phone.Start(), invite); err != nil {
+		t.Fatal(err)
+	}
+	forget(removedAt)
+	f.meet(editor, phone, phone.Start(), nil)
+
+	forget(removedAt.Add(time.Second)) // The cloud only gets to say it after the invite was used.
+	f.meet(editor, phone, phone.Start(), ErrUnknownDevice)
+	if err := f.admit(editor.UserID, phone.Start(), invite); err != nil {
+		t.Errorf("the owner's app can't ask again: %v", err)
+	}
+	f.meet(editor, phone, phone.Start(), nil)
+}
+
+func TestDevicesAreStillCheckedOnceEveryoneIsRemoved(t *testing.T) {
+	f := setUp(t)
+	phone, thief := identitytest.NewDevice(t), identitytest.NewDevice(t)
+	f.meet(owner, phone, phone.Start(), nil)
+	if err := f.Forget(t.Context(), owner.UserID, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	f.meet(owner, thief, thief.Start(), ErrUnknownDevice)
+}
+
+func TestOnlyAKnownDeviceMakesAndUsesInvites(t *testing.T) {
+	f := setUp(t)
+	phone := identitytest.NewDevice(t)
+	unknown := Owner{UserID: owner.UserID, Device: phone.Public()}
+	joining := read(t, phone.Start())
+	try := func() {
+		t.Helper()
+		if err := f.CreateInvite(t.Context(), unknown, invite.Public()); !errors.Is(err, ErrUnknownDevice) {
+			t.Errorf("made an invite: %v", err)
+		}
+		if err := f.Admit(t.Context(), unknown, editor.UserID, joining, invite.Public(), invite.Join(phone.Start())); !errors.Is(err, ErrUnknownDevice) {
+			t.Errorf("let someone in: %v", err)
+		}
+	}
+	try()
+	f.newInvite(invite)
+	try()
+}
+
+func TestWhichOfTwoCopiesKnowsAPersonBetter(t *testing.T) {
+	phone, laptop, tablet := identitytest.NewDevice(t), identitytest.NewDevice(t), identitytest.NewDevice(t)
+	first := phone.Start()
+	at := func(message *identityv1.Identity, knownSince, removedAt int64) person {
+		one := person{knownSince: knownSince, removedAt: removedAt}
+		if message != nil {
+			one.identity = read(t, message)
+		}
+		return one
+	}
+	old := at(first, 10, 0)
+	for name, c := range map[string]struct{ older, newer person }{
+		"never known":              {person{}, old},
+		"another device":           {old, at(phone.Add(first, laptop), 10, 0)},
+		"removed":                  {old, at(nil, 10, 20)},
+		"removed, but never known": {old, at(nil, 0, 20)},
+		"removed and back":         {at(nil, 10, 20), at(first, 30, 20)},
+		"back before it heard":     {at(tablet.Start(), 40, 0), at(first, 30, 20)},
+		"a new identity":           {old, at(tablet.Start(), 20, 0)},
+	} {
+		for _, got := range []person{mergePerson(c.older, c.newer), mergePerson(c.newer, c.older)} {
+			if got.identity != c.newer.identity || got.removedAt != c.newer.removedAt || got.knownSince < c.newer.knownSince {
+				t.Errorf("%s: got %+v", name, got)
+			}
+		}
+		if got := mergePerson(c.newer, c.older); got.knownSince == 0 {
+			t.Errorf("%s: forgot that anyone was known", name)
+		}
 	}
 }

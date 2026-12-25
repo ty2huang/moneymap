@@ -1,10 +1,11 @@
 -- +goose Up
 
--- Who may open the household, besides what the cloud says about them. People who were removed keep a row, so that a
--- household that knows anyone never goes back to only asking the cloud.
+-- Who may open the household, besides what the cloud says about them. People who were removed have a row too, even if
+-- nobody knew their identity: the cloud repeats a removal, and that mustn't undo a later invite.
 CREATE TABLE people (
   user_id           TEXT PRIMARY KEY CHECK (user_id <> ''),
-  identity          BLOB, -- moneymap.identity.v1.Identity, or NULL once removed
+  identity          BLOB, -- moneymap.identity.v1.Identity, or NULL if they were removed
+  known_since_ms    INTEGER NOT NULL, -- when it first got this identity, or the last one if they were removed. 0 for none
   removed_at_ms     INTEGER NOT NULL -- the last time, by the cloud's clock, or 0
 ) STRICT;
 

@@ -33,6 +33,7 @@ type Recovery struct {
 	mu        sync.Mutex
 	code      string // empty once it no longer works
 	triesLeft int
+	attempts  map[*Attempt]struct{} // with this code, and not closed yet
 	ends      time.Time
 	recovered string
 }
@@ -47,14 +48,15 @@ func (r *Recovery) Start() (code string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.code, r.triesLeft, r.ends, r.recovered = code, tries, time.Now().Add(Lasts), ""
+	r.attempts = map[*Attempt]struct{}{}
 	return code
 }
 
-// Status is the code while it works, and the name of the person it let in.
+// Status is the code while it works or an attempt with it is open, and the name of the person it let in.
 func (r *Recovery) Status() (code, recovered string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.triesLeft == 0 {
+	if r.triesLeft == 0 && len(r.attempts) == 0 {
 		return "", r.recovered
 	}
 	return r.current(), r.recovered
@@ -68,7 +70,7 @@ func (r *Recovery) current() string {
 	return r.code
 }
 
-// Attempt is one person's try, once the server has answered it.
+// Attempt is one person's try, once the server has answered it. Close it afterwards.
 type Attempt struct {
 	recovery  *Recovery
 	code      string
@@ -92,10 +94,18 @@ func (r *Recovery) Try(message, binding []byte) (*Attempt, error) {
 	if err != nil {
 		return nil, errors.Join(ErrWrongCode, err)
 	}
-	return &Attempt{
+	attempt := &Attempt{
 		recovery: r, code: code, confirmed: confirmation(key, "app"),
 		CPace: answer, Confirmation: confirmation(key, "server"),
-	}, nil
+	}
+	r.attempts[attempt] = struct{}{}
+	return attempt, nil
+}
+
+func (a *Attempt) Close() {
+	a.recovery.mu.Lock()
+	defer a.recovery.mu.Unlock()
+	delete(a.recovery.attempts, a)
 }
 
 func confirmation(key []byte, side string) []byte {

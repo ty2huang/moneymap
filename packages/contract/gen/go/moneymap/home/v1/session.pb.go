@@ -1385,9 +1385,10 @@ func (x *Hello) GetDevice() *DeviceProof {
 // Shows that this connection is from one of a person's devices.
 type DeviceProof struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The newest that the app has. The server remembers it if it's newer than the one it knows, and then disconnects devices
-	// that are no longer on it.
-	Identity *v1.Identity `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
+	// An encoded moneymap.identity.v1.Identity: the newest that the app has. The server remembers it if it's newer than the
+	// one it knows, and then disconnects devices that are no longer on it. It's bytes so that the server can check the access
+	// token before it reads something this large.
+	Identity []byte `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
 	// This device's public key.
 	DeviceKey []byte `protobuf:"bytes,2,opt,name=device_key,json=deviceKey,proto3" json:"device_key,omitempty"`
 	// By this device, of "moneymap-connect\n" followed by this connection's Noise handshake hash.
@@ -1426,7 +1427,7 @@ func (*DeviceProof) Descriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{3}
 }
 
-func (x *DeviceProof) GetIdentity() *v1.Identity {
+func (x *DeviceProof) GetIdentity() []byte {
 	if x != nil {
 		return x.Identity
 	}
@@ -3099,7 +3100,8 @@ func (*Done) Descriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{30}
 }
 
-// Owners only. Has the server accept one person who shows that they have the invite link.
+// Owners only. Has the server accept one person who shows that they have the invite link. CODE_NOT_ALLOWED if this app
+// didn't show a DeviceProof.
 type CreateInviteRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// An Ed25519 public key. The link has the 16 random bytes that its private key comes from: their SHA-256 after
@@ -3148,8 +3150,8 @@ func (x *CreateInviteRequest) GetKey() []byte {
 
 // Owners only. Has the server remember a person's identity, in place of any it knew for them, whose devices are then
 // disconnected. Do this before AdmitMember in the cloud, which lets the person get access tokens. Sending it again does
-// nothing. CODE_NOT_FOUND if the invite was used by someone else, is more than 30 days old, or isn't from this server, and
-// CODE_INVALID if the person didn't have its link.
+// nothing. CODE_NOT_FOUND if the invite was used by someone else, is more than 30 days old, or isn't from this server,
+// CODE_INVALID if the person didn't have its link, and CODE_NOT_ALLOWED if this app didn't show a DeviceProof.
 type AdmitPersonRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	UserId    string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
@@ -3223,17 +3225,20 @@ func (x *AdmitPersonRequest) GetSignature() []byte {
 // Lets an owner back in who lost all their devices. It takes the place of Hello, and shows both sides that the other knows
 // the code on the home computer's screen, without giving a server in between more than one guess. That's CPace, the way
 // filippo.io/cpace does it. The app starts. The context is "app", "server", and "moneymap-recover\n" followed by this
-// connection's Noise handshake hash.
+// connection's Noise handshake hash, and the password is the code as the computer shows it: 6 characters from
+// "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".
 //
-// Answered with RecoverResponse, or with Refused.REASON_NO_ACCESS if they aren't an owner. CODE_NOT_FOUND if the computer
-// shows no code, or no longer accepts it after a few wrong ones.
+// Answered with RecoverResponse, or with Refused like Hello, where REASON_NO_ACCESS means that they aren't an owner and
+// REASON_UNKNOWN_DEVICE that the proof is wrong. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it
+// after 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
 type RecoverRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	AccessToken string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
 	// With the new identity.
 	Device *DeviceProof `protobuf:"bytes,2,opt,name=device,proto3" json:"device,omitempty"`
 	Cpace  []byte       `protobuf:"bytes,3,opt,name=cpace,proto3" json:"cpace,omitempty"`
-	// To show on the home computer.
+	// To show on the home computer. CODE_INVALID if it's empty, longer than 200 bytes or has control
+	// characters.
 	PersonName    string `protobuf:"bytes,4,opt,name=person_name,json=personName,proto3" json:"person_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -3351,6 +3356,7 @@ func (x *RecoverResponse) GetConfirmation() []byte {
 }
 
 // Answered with Done once the server knows the new identity instead of the old one. Then connect again with Hello.
+// CODE_NOT_FOUND if the confirmation is wrong, or the code stopped working in the meantime.
 type FinishRecoveryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// HMAC-SHA256 of "app" with the key from CPace.
@@ -3464,9 +3470,9 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\vapp_version\x18\x02 \x01(\tR\n" +
 	"appVersion\x12\x1a\n" +
 	"\bprotocol\x18\x03 \x01(\rR\bprotocol\x125\n" +
-	"\x06device\x18\x04 \x01(\v2\x1d.moneymap.home.v1.DeviceProofR\x06device\"\x86\x01\n" +
-	"\vDeviceProof\x12:\n" +
-	"\bidentity\x18\x01 \x01(\v2\x1e.moneymap.identity.v1.IdentityR\bidentity\x12\x1d\n" +
+	"\x06device\x18\x04 \x01(\v2\x1d.moneymap.home.v1.DeviceProofR\x06device\"f\n" +
+	"\vDeviceProof\x12\x1a\n" +
+	"\bidentity\x18\x01 \x01(\fR\bidentity\x12\x1d\n" +
 	"\n" +
 	"device_key\x18\x02 \x01(\fR\tdeviceKey\x12\x1c\n" +
 	"\tsignature\x18\x03 \x01(\fR\tsignature\"/\n" +
@@ -3738,11 +3744,11 @@ var file_moneymap_home_v1_session_proto_goTypes = []any{
 	(*ListActivityResponse)(nil),        // 56: moneymap.home.v1.ListActivityResponse
 	(*GetRecordHistoryResponse)(nil),    // 57: moneymap.home.v1.GetRecordHistoryResponse
 	(*SearchSecuritiesResponse)(nil),    // 58: moneymap.home.v1.SearchSecuritiesResponse
-	(*v1.Identity)(nil),                 // 59: moneymap.identity.v1.Identity
-	(*Record)(nil),                      // 60: moneymap.home.v1.Record
-	(*timestamppb.Timestamp)(nil),       // 61: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),       // 62: google.protobuf.FieldMask
-	(Page)(0),                           // 63: moneymap.home.v1.Page
+	(*Record)(nil),                      // 59: moneymap.home.v1.Record
+	(*timestamppb.Timestamp)(nil),       // 60: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),       // 61: google.protobuf.FieldMask
+	(Page)(0),                           // 62: moneymap.home.v1.Page
+	(*v1.Identity)(nil),                 // 63: moneymap.identity.v1.Identity
 }
 var file_moneymap_home_v1_session_proto_depIdxs = []int32{
 	8,  // 0: moneymap.home.v1.ClientMessage.hello:type_name -> moneymap.home.v1.Hello
@@ -3790,42 +3796,41 @@ var file_moneymap_home_v1_session_proto_depIdxs = []int32{
 	36, // 42: moneymap.home.v1.ServerMessage.done:type_name -> moneymap.home.v1.Done
 	40, // 43: moneymap.home.v1.ServerMessage.recover:type_name -> moneymap.home.v1.RecoverResponse
 	9,  // 44: moneymap.home.v1.Hello.device:type_name -> moneymap.home.v1.DeviceProof
-	59, // 45: moneymap.home.v1.DeviceProof.identity:type_name -> moneymap.identity.v1.Identity
-	0,  // 46: moneymap.home.v1.Welcome.role:type_name -> moneymap.home.v1.Role
-	2,  // 47: moneymap.home.v1.Refused.reason:type_name -> moneymap.home.v1.Refused.Reason
-	60, // 48: moneymap.home.v1.LoadPage.records:type_name -> moneymap.home.v1.Record
-	15, // 49: moneymap.home.v1.LoadPage.change_sets:type_name -> moneymap.home.v1.ChangeSet
-	61, // 50: moneymap.home.v1.ChangeSet.saved_at:type_name -> google.protobuf.Timestamp
-	16, // 51: moneymap.home.v1.ChangeSet.changes:type_name -> moneymap.home.v1.RecordChange
-	1,  // 52: moneymap.home.v1.RecordChange.operation:type_name -> moneymap.home.v1.Operation
-	60, // 53: moneymap.home.v1.RecordChange.record:type_name -> moneymap.home.v1.Record
-	18, // 54: moneymap.home.v1.CommitRequest.changes:type_name -> moneymap.home.v1.Change
-	1,  // 55: moneymap.home.v1.Change.operation:type_name -> moneymap.home.v1.Operation
-	60, // 56: moneymap.home.v1.Change.record:type_name -> moneymap.home.v1.Record
-	62, // 57: moneymap.home.v1.Change.fields:type_name -> google.protobuf.FieldMask
-	60, // 58: moneymap.home.v1.Change.expected:type_name -> moneymap.home.v1.Record
-	20, // 59: moneymap.home.v1.CommitResponse.results:type_name -> moneymap.home.v1.ChangeResult
-	15, // 60: moneymap.home.v1.CommitResponse.change_set:type_name -> moneymap.home.v1.ChangeSet
-	21, // 61: moneymap.home.v1.ChangeResult.errors:type_name -> moneymap.home.v1.Error
-	3,  // 62: moneymap.home.v1.Error.code:type_name -> moneymap.home.v1.Error.Code
-	63, // 63: moneymap.home.v1.Presence.page:type_name -> moneymap.home.v1.Page
-	22, // 64: moneymap.home.v1.PresenceUpdate.presence:type_name -> moneymap.home.v1.Presence
-	32, // 65: moneymap.home.v1.ServerStatus.backup_schedule:type_name -> moneymap.home.v1.BackupSchedule
-	61, // 66: moneymap.home.v1.ServerStatus.last_backup_at:type_name -> google.protobuf.Timestamp
-	26, // 67: moneymap.home.v1.ServerStatus.backup_task:type_name -> moneymap.home.v1.BackupTask
-	4,  // 68: moneymap.home.v1.BackupTask.state:type_name -> moneymap.home.v1.BackupTask.State
-	5,  // 69: moneymap.home.v1.BackupTask.problem:type_name -> moneymap.home.v1.BackupTask.Problem
-	29, // 70: moneymap.home.v1.BackupTask.replaced:type_name -> moneymap.home.v1.Backup
-	29, // 71: moneymap.home.v1.ListBackupsResponse.backups:type_name -> moneymap.home.v1.Backup
-	61, // 72: moneymap.home.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
-	32, // 73: moneymap.home.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.home.v1.BackupSchedule
-	59, // 74: moneymap.home.v1.AdmitPersonRequest.identity:type_name -> moneymap.identity.v1.Identity
-	9,  // 75: moneymap.home.v1.RecoverRequest.device:type_name -> moneymap.home.v1.DeviceProof
-	76, // [76:76] is the sub-list for method output_type
-	76, // [76:76] is the sub-list for method input_type
-	76, // [76:76] is the sub-list for extension type_name
-	76, // [76:76] is the sub-list for extension extendee
-	0,  // [0:76] is the sub-list for field type_name
+	0,  // 45: moneymap.home.v1.Welcome.role:type_name -> moneymap.home.v1.Role
+	2,  // 46: moneymap.home.v1.Refused.reason:type_name -> moneymap.home.v1.Refused.Reason
+	59, // 47: moneymap.home.v1.LoadPage.records:type_name -> moneymap.home.v1.Record
+	15, // 48: moneymap.home.v1.LoadPage.change_sets:type_name -> moneymap.home.v1.ChangeSet
+	60, // 49: moneymap.home.v1.ChangeSet.saved_at:type_name -> google.protobuf.Timestamp
+	16, // 50: moneymap.home.v1.ChangeSet.changes:type_name -> moneymap.home.v1.RecordChange
+	1,  // 51: moneymap.home.v1.RecordChange.operation:type_name -> moneymap.home.v1.Operation
+	59, // 52: moneymap.home.v1.RecordChange.record:type_name -> moneymap.home.v1.Record
+	18, // 53: moneymap.home.v1.CommitRequest.changes:type_name -> moneymap.home.v1.Change
+	1,  // 54: moneymap.home.v1.Change.operation:type_name -> moneymap.home.v1.Operation
+	59, // 55: moneymap.home.v1.Change.record:type_name -> moneymap.home.v1.Record
+	61, // 56: moneymap.home.v1.Change.fields:type_name -> google.protobuf.FieldMask
+	59, // 57: moneymap.home.v1.Change.expected:type_name -> moneymap.home.v1.Record
+	20, // 58: moneymap.home.v1.CommitResponse.results:type_name -> moneymap.home.v1.ChangeResult
+	15, // 59: moneymap.home.v1.CommitResponse.change_set:type_name -> moneymap.home.v1.ChangeSet
+	21, // 60: moneymap.home.v1.ChangeResult.errors:type_name -> moneymap.home.v1.Error
+	3,  // 61: moneymap.home.v1.Error.code:type_name -> moneymap.home.v1.Error.Code
+	62, // 62: moneymap.home.v1.Presence.page:type_name -> moneymap.home.v1.Page
+	22, // 63: moneymap.home.v1.PresenceUpdate.presence:type_name -> moneymap.home.v1.Presence
+	32, // 64: moneymap.home.v1.ServerStatus.backup_schedule:type_name -> moneymap.home.v1.BackupSchedule
+	60, // 65: moneymap.home.v1.ServerStatus.last_backup_at:type_name -> google.protobuf.Timestamp
+	26, // 66: moneymap.home.v1.ServerStatus.backup_task:type_name -> moneymap.home.v1.BackupTask
+	4,  // 67: moneymap.home.v1.BackupTask.state:type_name -> moneymap.home.v1.BackupTask.State
+	5,  // 68: moneymap.home.v1.BackupTask.problem:type_name -> moneymap.home.v1.BackupTask.Problem
+	29, // 69: moneymap.home.v1.BackupTask.replaced:type_name -> moneymap.home.v1.Backup
+	29, // 70: moneymap.home.v1.ListBackupsResponse.backups:type_name -> moneymap.home.v1.Backup
+	60, // 71: moneymap.home.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
+	32, // 72: moneymap.home.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.home.v1.BackupSchedule
+	63, // 73: moneymap.home.v1.AdmitPersonRequest.identity:type_name -> moneymap.identity.v1.Identity
+	9,  // 74: moneymap.home.v1.RecoverRequest.device:type_name -> moneymap.home.v1.DeviceProof
+	75, // [75:75] is the sub-list for method output_type
+	75, // [75:75] is the sub-list for method input_type
+	75, // [75:75] is the sub-list for extension type_name
+	75, // [75:75] is the sub-list for extension extendee
+	0,  // [0:75] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_session_proto_init() }

@@ -27,16 +27,16 @@ func (noRecords) Household() (store.Household, bool) { return store.Household{},
 
 func startUnpaired(t *testing.T) (dataDir string, c control.Client) {
 	t.Helper()
-	dataDir, _, c = start(t, false, func() error { return errors.New("this test's server can't stop") })
+	dataDir, _, c = start(t, false, false, func() error { return errors.New("this test's server can't stop") })
 	return dataDir, c
 }
 
 func startStoppable(t *testing.T, stop func() error) (dataDir string, backups *backup.Backups, c control.Client) {
 	t.Helper()
-	return start(t, false, stop)
+	return start(t, false, false, stop)
 }
 
-func start(t *testing.T, isPaired bool, stop func() error) (dataDir string, backups *backup.Backups, c control.Client) {
+func start(t *testing.T, isPaired, checksDevices bool, stop func() error) (dataDir string, backups *backup.Backups, c control.Client) {
 	t.Helper()
 	dataDir = t.TempDir()
 	backups, err := backup.New(t.Context(), dataDir)
@@ -49,7 +49,7 @@ func start(t *testing.T, isPaired bool, stop func() error) (dataDir string, back
 		t.Fatal(err)
 	}
 	server := &http.Server{ConnContext: control.ConnContext, Handler: control.CheckCallers(NewHandler(Options{
-		Backups: backups, Recovery: &recovery.Recovery{}, ChecksDevices: func() bool { return isPaired }, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
+		Backups: backups, Recovery: &recovery.Recovery{}, ChecksDevices: func() bool { return checksDevices }, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
 		IsPaired:     func() bool { return isPaired },
 		IsMovingIn:   func() bool { return false },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
@@ -94,10 +94,15 @@ func TestNoPairingCodeForProgramsThatShowNone(t *testing.T) {
 
 func TestTheCodeThatLetsAnOwnerBackInIsShown(t *testing.T) {
 	_, unpaired := startUnpaired(t)
-	if _, err := unpaired.StartOwnerRecovery(t.Context(), &controlv1.StartOwnerRecoveryRequest{}); err == nil {
-		t.Error("got a code without a household")
+	if _, err := unpaired.StartOwnerRecovery(t.Context(), &controlv1.StartOwnerRecoveryRequest{}); control.ProblemOf(err) != controlv1.Problem_KIND_NOT_PAIRED {
+		t.Errorf("got %v without a household", err)
 	}
-	_, _, c := start(t, true, func() error { return nil })
+	stop := func() error { return nil }
+	_, _, unchecked := start(t, true, false, stop)
+	if _, err := unchecked.StartOwnerRecovery(t.Context(), &controlv1.StartOwnerRecoveryRequest{}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("got %v although any device can connect", err)
+	}
+	_, _, c := start(t, true, true, stop)
 	if status, err := c.GetStatus(t.Context(), &controlv1.GetStatusRequest{}); err != nil || !status.GetChecksDevices() {
 		t.Errorf("got %v, %v", status, err)
 	}

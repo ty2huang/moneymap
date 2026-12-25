@@ -4,15 +4,22 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
+	"unicode"
 
 	"github.com/coder/websocket"
+	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/identity"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+	identityv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/identity/v1"
 )
+
+// In bytes, because it goes to the screen of the home computer.
+const maxPersonName = 200
 
 func (h *Hub) stillAllows(access Access) bool {
 	return h.signIn.StillAllows(access) && h.store.Knows(access.Member.UserID, access.Device)
@@ -23,7 +30,11 @@ func (s *session) readProof(proof *homev1.DeviceProof) (*identity.Identity, erro
 	if err := identity.IsFromConnection(proof.GetDeviceKey(), s.channel.Binding(), proof.GetSignature()); err != nil {
 		return nil, err
 	}
-	shown, err := identity.Read(proof.GetIdentity())
+	message := &identityv1.Identity{}
+	if err := proto.Unmarshal(proof.GetIdentity(), message); err != nil {
+		return nil, err
+	}
+	shown, err := identity.Read(message)
 	if err != nil {
 		return nil, err
 	}
@@ -51,24 +62,33 @@ func (s *session) sendDone(requestID uint32) {
 	s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Done{Done: &homev1.Done{}}})
 }
 
-func (s *session) createInvite(ctx context.Context, m member.Member, requestID uint32, request *homev1.CreateInviteRequest) error {
-	if m.Role != homev1.Role_ROLE_OWNER {
-		return errOwnersOnly
+func asOwner(access Access) (store.Owner, error) {
+	if access.Member.Role != homev1.Role_ROLE_OWNER {
+		return store.Owner{}, errOwnersOnly
+	}
+	return store.Owner{UserID: access.Member.UserID, Device: access.Device}, nil
+}
+
+func (s *session) createInvite(ctx context.Context, access Access, requestID uint32, request *homev1.CreateInviteRequest) error {
+	owner, err := asOwner(access)
+	if err != nil {
+		return err
 	}
 	if !identity.IsInviteKey(request.GetKey()) {
 		s.sendError(requestID, homev1.Error_CODE_INVALID, "key")
 		return nil
 	}
-	if err := s.hub.store.CreateInvite(ctx, request.GetKey()); err != nil {
+	if err := s.hub.store.CreateInvite(ctx, owner, request.GetKey()); err != nil {
 		return err
 	}
 	s.sendDone(requestID)
 	return nil
 }
 
-func (s *session) admitPerson(ctx context.Context, m member.Member, requestID uint32, request *homev1.AdmitPersonRequest) error {
-	if m.Role != homev1.Role_ROLE_OWNER {
-		return errOwnersOnly
+func (s *session) admitPerson(ctx context.Context, access Access, requestID uint32, request *homev1.AdmitPersonRequest) error {
+	owner, err := asOwner(access)
+	if err != nil {
+		return err
 	}
 	if request.GetUserId() == "" {
 		s.sendError(requestID, homev1.Error_CODE_INVALID, "user_id")
@@ -79,7 +99,7 @@ func (s *session) admitPerson(ctx context.Context, m member.Member, requestID ui
 		s.sendError(requestID, homev1.Error_CODE_INVALID, "identity")
 		return nil
 	}
-	if err := s.hub.store.Admit(ctx, request.GetUserId(), joining, request.GetInviteKey(), request.GetSignature()); err != nil {
+	if err := s.hub.store.Admit(ctx, owner, request.GetUserId(), joining, request.GetInviteKey(), request.GetSignature()); err != nil {
 		return err
 	}
 	s.hub.DropOutdated()
@@ -114,9 +134,14 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		}
 		return s.writeSoon(ctx, data)
 	}
-	noCode := func() {
-		_ = answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Error{Error: &homev1.Error{Code: homev1.Error_CODE_NOT_FOUND}}})
-		_ = s.socket.Close(websocket.StatusPolicyViolation, "no such code")
+	fail := func(problem *homev1.Error) {
+		_ = answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Error{Error: problem}})
+		_ = s.socket.Close(websocket.StatusPolicyViolation, "can't let them back in")
+	}
+	noCode := func() { fail(&homev1.Error{Code: homev1.Error_CODE_NOT_FOUND}) }
+	if name := request.GetPersonName(); name == "" || len(name) > maxPersonName || strings.ContainsFunc(name, unicode.IsControl) {
+		fail(&homev1.Error{Code: homev1.Error_CODE_INVALID, Field: "person_name"})
+		return
 	}
 	if s.hub.recovery == nil {
 		noCode()
@@ -127,6 +152,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		noCode()
 		return
 	}
+	defer attempt.Close()
 	if err := answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Recover{Recover: &homev1.RecoverResponse{
 		Cpace: attempt.CPace, Confirmation: attempt.Confirmation,
 	}}}); err != nil {

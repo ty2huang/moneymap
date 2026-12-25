@@ -356,8 +356,9 @@ SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last
 SELECT * FROM people;
 
 -- name: PutPerson :exec
-INSERT INTO people (user_id, identity, removed_at_ms) VALUES (?, ?, ?)
-ON CONFLICT (user_id) DO UPDATE SET identity = excluded.identity, removed_at_ms = excluded.removed_at_ms;
+INSERT INTO people (user_id, identity, known_since_ms, removed_at_ms) VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET identity = excluded.identity, known_since_ms = excluded.known_since_ms,
+  removed_at_ms = excluded.removed_at_ms;
 
 -- name: DeletePeople :exec
 DELETE FROM people;
@@ -377,8 +378,9 @@ DELETE FROM invites WHERE made_at < ?;
 -- name: ListInvites :many
 SELECT * FROM invites;
 
--- name: InsertInvite :exec
-INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?);
+-- name: MergeInvite :exec
+INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
+ON CONFLICT (key) DO UPDATE SET used_by = ifnull(used_by, excluded.used_by);
 
 -- name: DeleteInvites :exec
 DELETE FROM invites;

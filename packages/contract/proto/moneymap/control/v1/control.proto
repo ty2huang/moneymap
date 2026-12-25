@@ -43,7 +43,7 @@ service ControlService {
   rpc UpdateNow(UpdateNowRequest) returns (UpdateNowResponse);
 
   // Shows a code that lets an owner in who lost all their devices. They type it on a new one. It replaces the last code.
-  // FAILED_PRECONDITION if the server isn't paired.
+  // FAILED_PRECONDITION if the server isn't paired, or doesn't check devices yet.
   rpc StartOwnerRecovery(StartOwnerRecoveryRequest) returns (StartOwnerRecoveryResponse);
   // For the screen with the code. Call it every second or two.
   rpc GetOwnerRecovery(GetOwnerRecoveryRequest) returns (GetOwnerRecoveryResponse);

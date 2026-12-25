@@ -883,21 +883,6 @@ func (q *Queries) InsertHousehold(ctx context.Context, arg InsertHouseholdParams
 	return err
 }
 
-const insertInvite = `-- name: InsertInvite :exec
-INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
-`
-
-type InsertInviteParams struct {
-	Key    []byte  `json:"key"`
-	MadeAt int64   `json:"made_at"`
-	UsedBy *string `json:"used_by"`
-}
-
-func (q *Queries) InsertInvite(ctx context.Context, arg InsertInviteParams) error {
-	_, err := q.db.ExecContext(ctx, insertInvite, arg.Key, arg.MadeAt, arg.UsedBy)
-	return err
-}
-
 const insertReimbursement = `-- name: InsertReimbursement :exec
 INSERT INTO reimbursements (id, expense_id, deposit_id, amount_cents, version) VALUES (?, ?, ?, ?, ?)
 `
@@ -1562,7 +1547,7 @@ func (q *Queries) ListLinksOf(ctx context.Context, transactionID string) ([]Reim
 }
 
 const listPeople = `-- name: ListPeople :many
-SELECT user_id, identity, removed_at_ms FROM people
+SELECT user_id, identity, known_since_ms, removed_at_ms FROM people
 `
 
 func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
@@ -1574,7 +1559,12 @@ func (q *Queries) ListPeople(ctx context.Context) ([]Person, error) {
 	items := []Person{}
 	for rows.Next() {
 		var i Person
-		if err := rows.Scan(&i.UserID, &i.Identity, &i.RemovedAtMs); err != nil {
+		if err := rows.Scan(
+			&i.UserID,
+			&i.Identity,
+			&i.KnownSinceMs,
+			&i.RemovedAtMs,
+		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2227,6 +2217,22 @@ func (q *Queries) ListValuesOfAsset(ctx context.Context, assetID string) ([]Asse
 	return items, nil
 }
 
+const mergeInvite = `-- name: MergeInvite :exec
+INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
+ON CONFLICT (key) DO UPDATE SET used_by = ifnull(used_by, excluded.used_by)
+`
+
+type MergeInviteParams struct {
+	Key    []byte  `json:"key"`
+	MadeAt int64   `json:"made_at"`
+	UsedBy *string `json:"used_by"`
+}
+
+func (q *Queries) MergeInvite(ctx context.Context, arg MergeInviteParams) error {
+	_, err := q.db.ExecContext(ctx, mergeInvite, arg.Key, arg.MadeAt, arg.UsedBy)
+	return err
+}
+
 const putInvite = `-- name: PutInvite :exec
 INSERT INTO invites (key, made_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING
 `
@@ -2265,18 +2271,25 @@ func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsPa
 }
 
 const putPerson = `-- name: PutPerson :exec
-INSERT INTO people (user_id, identity, removed_at_ms) VALUES (?, ?, ?)
-ON CONFLICT (user_id) DO UPDATE SET identity = excluded.identity, removed_at_ms = excluded.removed_at_ms
+INSERT INTO people (user_id, identity, known_since_ms, removed_at_ms) VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET identity = excluded.identity, known_since_ms = excluded.known_since_ms,
+  removed_at_ms = excluded.removed_at_ms
 `
 
 type PutPersonParams struct {
-	UserID      string `json:"user_id"`
-	Identity    []byte `json:"identity"`
-	RemovedAtMs int64  `json:"removed_at_ms"`
+	UserID       string `json:"user_id"`
+	Identity     []byte `json:"identity"`
+	KnownSinceMs int64  `json:"known_since_ms"`
+	RemovedAtMs  int64  `json:"removed_at_ms"`
 }
 
 func (q *Queries) PutPerson(ctx context.Context, arg PutPersonParams) error {
-	_, err := q.db.ExecContext(ctx, putPerson, arg.UserID, arg.Identity, arg.RemovedAtMs)
+	_, err := q.db.ExecContext(ctx, putPerson,
+		arg.UserID,
+		arg.Identity,
+		arg.KnownSinceMs,
+		arg.RemovedAtMs,
+	)
 	return err
 }
 

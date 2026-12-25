@@ -121,9 +121,10 @@ type MemberSetting struct {
 }
 
 type Person struct {
-	UserID      string `json:"user_id"`
-	Identity    []byte `json:"identity"`
-	RemovedAtMs int64  `json:"removed_at_ms"`
+	UserID       string `json:"user_id"`
+	Identity     []byte `json:"identity"`
+	KnownSinceMs int64  `json:"known_since_ms"`
+	RemovedAtMs  int64  `json:"removed_at_ms"`
 }
 
 type Price struct {
