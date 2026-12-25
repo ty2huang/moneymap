@@ -39,7 +39,7 @@ export function NetWorthPage() {
           Adding it up…
         </p>
       )}
-      {all.length === 1 && today && FIGURES.some(({ of }) => of(today.totals)) && (
+      {all.length === 1 && today && (
         <div className="stats nw-stats">
           <Figures from={null} to={today} home={home} />
         </div>

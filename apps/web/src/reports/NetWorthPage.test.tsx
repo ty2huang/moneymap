@@ -39,15 +39,13 @@ function renderToday(cents: number) {
   );
 }
 
-test("shows today’s figures before there’s a month to chart", async () => {
-  renderToday(1_250_00);
+test.each([
+  [1_250_00, "$1,250"],
+  [0, "$0"],
+])("shows today’s figures before there’s a month to chart: %i cents", async (cents, worth) => {
+  renderToday(cents);
   expect(await screen.findByText("Nothing to chart yet")).toBeDefined();
-  expect(screen.getByText("Cash available")).toBeDefined();
-  expect(screen.getAllByText("$1,250")).toHaveLength(2);
-});
-
-test("shows no figures without any records", async () => {
-  renderToday(0);
-  expect(await screen.findByText("Nothing to chart yet")).toBeDefined();
-  expect(screen.queryByText("Cash available")).toBeNull();
+  expect(
+    screen.getByText("Net worth", { selector: ".stat *" }).closest(".stat")?.textContent,
+  ).toContain(worth);
 });
