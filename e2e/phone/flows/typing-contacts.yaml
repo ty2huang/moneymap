@@ -4,10 +4,10 @@ appId: com.apple.MobileAddressBook
 - tapOn: Add
 - tapOn: First name
 - repeat:
-    times: 40
+    times: 12
     commands:
-      - inputText: "73.35"
+      - inputText: "7.353.353.357.353.353.357.353.353.357.353.353.357.353.353.35"
       - copyTextFrom:
           text: "7.*"
       - evalScript: "${http.post('http://localhost:5999', { body: 'contacts ' + maestro.copiedText })}"
-      - eraseText
+      - eraseText: 70

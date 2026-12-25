@@ -1,0 +1,21 @@
+appId: io.github.ty2huang.moneymap.staging
+---
+- repeat:
+    times: 12
+    commands:
+      - tapOn: Add transaction
+      - extendedWaitUntil:
+          visible:
+            id: Amount
+          timeout: 60000
+      - tapOn:
+          id: Amount
+      - inputText: "1"
+      - tapOn:
+          id: Paid to / from
+      - inputText: "7.353.353.357.353.353.357.353.353.357.353.353.357.353.353.35"
+      - copyTextFrom:
+          id: Paid to / from
+      - evalScript: "${http.post('http://localhost:5999', { body: 'payee ' + maestro.copiedText })}"
+      - tapOn:
+          id: submit

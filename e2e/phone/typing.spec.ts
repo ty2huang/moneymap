@@ -1,5 +1,7 @@
+import { spawn } from "node:child_process";
 import { mkdir } from "node:fs/promises";
 import { createServer } from "node:http";
+import { availableParallelism } from "node:os";
 import type { Page } from "@playwright/test";
 import { addAccount, createHousehold, openPage } from "../pages.ts";
 import { signIn, test } from "../stack.ts";
@@ -46,12 +48,13 @@ test("typing trial", async ({ context, stack }, testInfo) => {
   await phone.share([Number(new URL(ORIGIN).port)]);
   await play(phone, "sign-in", folder);
   await attempt("typing-start");
+  const busy = Array.from({ length: availableParallelism() }, () =>
+    spawn("yes", { stdio: "ignore" }),
+  );
   await attempt("typing-app");
-  await showAmounts(computer);
-  await stack.stopServer();
-  await attempt("typing-app");
-  stack.startServer();
-  await showAmounts(computer);
+  await attempt("typing-payee");
   await attempt("typing-contacts");
+  for (const one of busy) one.kill();
+  await showAmounts(computer);
   listener.close();
 });
