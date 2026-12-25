@@ -1,3 +1,4 @@
+import { runInDurableObject } from "cloudflare:test";
 import { env, exports } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
 import { type Client, Code, ConnectError, createClient } from "@connectrpc/connect";
@@ -240,3 +241,11 @@ export async function admitted(owner: Api, householdId: string, name: string, ro
   await owner.households.admitMember({ householdId, userId: member.id, role });
   return { member, inviteCode };
 }
+
+export const savedAbout = ({ id }: HomeComputer) =>
+  runInDurableObject(exports.HomeServer.getByName(id), async (_, { storage }) => ({
+    keys: [...storage.kv.list()].map(([key]) => key),
+    alarm: await storage.getAlarm(),
+  }));
+
+export const NOTHING = { keys: [], alarm: null };

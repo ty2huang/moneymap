@@ -256,11 +256,13 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       if (!newServerId) throw wrongCode();
       const newServer = exports.HomeServer.getByName(newServerId);
       const next = await newServer.info();
-      if (!withoutRecords && !next.canMove) {
-        throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
-      }
       if (isUpdating(next.updateState) || (!withoutRecords && isUpdating(old.updateState))) {
         throw new ConnectError("a server is updating", Code.Unavailable);
+      }
+      // What it can do isn't kept while it's offline.
+      if (!next.isOnline) throw wrongCode();
+      if (!withoutRecords && !next.canMove) {
+        throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
       }
       await claimServer(tx, newServerId);
       if ((await code.take()) !== newServerId) throw wrongCode();

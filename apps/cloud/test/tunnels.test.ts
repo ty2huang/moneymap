@@ -2,7 +2,7 @@ import { runDurableObjectAlarm, runInDurableObject } from "cloudflare:test";
 import { exports } from "cloudflare:workers";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { assignTunnel, removeTunnel } from "../src/tunnels";
-import { connectedComputer } from "./helpers";
+import { connectedComputer, NOTHING, savedAbout } from "./helpers";
 
 const settings = { domain: "example.com", accountId: "acc", zoneId: "zone", apiToken: "secret" };
 const API = "https://api.cloudflare.com/client/v4";
@@ -151,6 +151,94 @@ test("removes the tunnel of a deleted household", async () => {
   await server.release(id);
   await runDurableObjectAlarm(server);
   expect(cloudflare.tunnels.size).toBe(0);
+});
+
+test("a computer is only erased once its household's tunnel is removed", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  computer.disconnect();
+  await expect.poll(async () => (await server.info()).isOnline).toBe(false);
+  cloudflare.failsOn = "DELETE /zones";
+  await server.release(id);
+  await runDurableObjectAlarm(server);
+  expect((await savedAbout(computer)).keys).toContain("unusedTunnels");
+  cloudflare.failsOn = "";
+  await runDurableObjectAlarm(server);
+  expect(cloudflare.tunnels.size).toBe(0);
+  expect(await savedAbout(computer)).toEqual(NOTHING);
+});
+
+test.each(["", "POST /zones"])(
+  "a tunnel that's left over while tunnels are off is removed once they're on, after failing on '%s'",
+  async (failsOn) => {
+    const { computer, server, id } = await pairedWithTunnels();
+    cloudflare.failsOn = failsOn;
+    await runDurableObjectAlarm(server);
+    cloudflare.failsOn = "";
+    expect(cloudflare.tunnels.size).toBe(1);
+    computer.disconnect();
+    await expect.poll(async () => (await server.info()).isOnline).toBe(false);
+    await changeEnv(server, () => ({ TUNNELS: "off" }));
+    await server.release(id);
+    await runDurableObjectAlarm(server);
+    expect(cloudflare.tunnels.size).toBe(1);
+    await changeEnv(server, () => ({ TUNNELS: JSON.stringify(settings) }));
+    expect(await runDurableObjectAlarm(server)).toBe(true);
+    expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
+    expect(await savedAbout(computer)).toEqual(NOTHING);
+  },
+);
+
+test.each(["", "POST /zones"])(
+  "a tunnel from before mayHaveTunnel was saved is removed too, after failing on '%s'",
+  async (failsOn) => {
+    const { computer, server, id } = await pairedWithTunnels();
+    cloudflare.failsOn = failsOn;
+    await runDurableObjectAlarm(server);
+    cloudflare.failsOn = "";
+    expect(cloudflare.tunnels.size).toBe(1);
+    await runInDurableObject(server, (_, { storage }) => storage.kv.delete("mayHaveTunnel"));
+    expect((await server.leftFor(id)).mayHaveTunnel).toBe(true);
+    await server.release(id);
+    await runDurableObjectAlarm(server);
+    expect(cloudflare.tunnels.size).toBe(0);
+    computer.disconnect();
+    await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+  },
+);
+
+test("a removal that nothing retries any more is retried once the computer disconnects", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  await changeEnv(server, () => ({ TUNNELS: "off" }));
+  await server.release(id);
+  await runInDurableObject(server, (_, { storage }) => storage.deleteAlarm());
+  await changeEnv(server, () => ({ TUNNELS: JSON.stringify(settings) }));
+  computer.disconnect();
+  await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+  expect(cloudflare.tunnels.size).toBe(0);
+});
+
+test("the tunnel of a household that moved while tunnels were off is removed with the household", async () => {
+  const { computer, server, id } = await pairedWithTunnels();
+  await runDurableObjectAlarm(server);
+  await changeEnv(server, () => ({ TUNNELS: "off" }));
+  const next = await connectedComputer();
+  const nextServer = exports.HomeServer.getByName(next.id);
+  const move = { id: crypto.randomUUID(), label: "Attic PC" };
+  const household = await server.startMovingOut(id, { ...move, to: next.id });
+  if (!household) throw new Error("the move didn’t start");
+  await nextServer.startMovingIn({ ...move, household, from: computer.id, isReady: true });
+  await expect.poll(async () => (await server.info()).isPaired).toBe(false);
+  await expect.poll(async () => (await nextServer.info()).movingIn).toBeUndefined();
+  computer.disconnect();
+  await expect.poll(() => savedAbout(computer)).toEqual(NOTHING);
+  expect(cloudflare.tunnels.size).toBe(1);
+
+  await nextServer.release(id);
+  await changeEnv(nextServer, () => ({ TUNNELS: JSON.stringify(settings) }));
+  while (await runDurableObjectAlarm(nextServer));
+  expect(cloudflare.tunnels.size + cloudflare.records.size).toBe(0);
 });
 
 test.each(["", "POST /zones"])(
