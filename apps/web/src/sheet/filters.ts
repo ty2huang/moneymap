@@ -1,14 +1,9 @@
 import { parseMoney } from "@moneymap/client/lib/money";
 import { describeMonths, includesMonth } from "@moneymap/client/lib/months";
+import { containsAll } from "@moneymap/client/lib/words";
 import type { ColumnFilter, FilterItem, FilterSpec, NamedFilter, SheetData } from "./types";
 
 export const BLANK = "";
-
-export const words = (text: string) => text.toLowerCase().split(/\s+/).filter(Boolean);
-export const containsAll = (text: string, q: string) => {
-  const within = text.toLowerCase();
-  return words(q).every((w) => within.includes(w));
-};
 
 function isInRange(cents: number | null, min = "", max = ""): boolean {
   if (cents === null) return false;

@@ -1,6 +1,7 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { OWED, OWNED, owedOf, ownedOf, type Part } from "@moneymap/client/data/totals";
 import { type Currency, money } from "@moneymap/client/lib/money";
+import { shareText } from "@moneymap/client/overview/summary";
 import { percent } from "../ui/Delta";
 import { usePointerTip } from "../ui/usePointerTip";
 
@@ -40,10 +41,6 @@ function Side({ title, parts, totals, total, most, home }: SideProps) {
     value: part.of(totals),
     color: `var(--series-${part.series})`,
   }));
-  const shareText = (value: number) => {
-    if (total <= 0) return "—";
-    return value > 0 && value / total < 0.005 ? "<1%" : percent(value / total, 0);
-  };
   return (
     <div className="bd-block">
       <div className="bd-head">
@@ -87,7 +84,7 @@ function Side({ title, parts, totals, total, most, home }: SideProps) {
             <span className="swatch" style={{ background: color }} />
             <span className="bd-label">{label}</span>
             <span className="bd-value">{whole(value)}</span>
-            <span className="bd-pct">{shareText(value)}</span>
+            <span className="bd-pct">{shareText(value, total)}</span>
           </li>
         ))}
       </ul>

@@ -1,0 +1,43 @@
+import type { Member, Page, Records } from "../data/model";
+import { PLANS } from "../data/plans";
+import type { Holding, Rooms } from "../data/reports";
+
+export interface ToSort {
+  // Where to do it.
+  page: Extract<Page, "contributionLimits" | "holdings" | "transactions">;
+  text: string;
+}
+
+// What someone should look at.
+export function toSort(
+  { transaction, account }: Pick<Records, "transaction" | "account">,
+  people: readonly Member[],
+  // Undefined until the server has worked them out.
+  allHoldings: readonly Holding[] | undefined,
+  rooms: Rooms | undefined,
+): ToSort[] {
+  const holdings = allHoldings?.filter((h) => !account.get(h.accountId)?.disabledOn);
+  const uncategorized = [...transaction.values()].filter((t) => !t.categoryId).length;
+  const missing = new Set(holdings?.filter((h) => h.isMissingTrades).map((h) => h.symbol));
+  const unpriced = new Set(holdings?.filter((h) => h.price === null).map((h) => h.symbol));
+  const over = (rooms?.people ?? []).filter((r) => r.now && r.now.left < 0);
+  const nameOf = (userId: string) =>
+    people.find((p) => p.userId === userId)?.name.split(" ")[0] ?? "Someone";
+
+  const items: (ToSort | false)[] = [
+    ...over.map(({ plan, userId }) => ({
+      page: "contributionLimits" as const,
+      text: `${nameOf(userId)} is over the ${PLANS[plan].label} limit`,
+    })),
+    missing.size > 0 && {
+      page: "holdings",
+      text: `More ${[...missing].join(", ")} sold than bought. A purchase is missing.`,
+    },
+    unpriced.size > 0 && { page: "holdings", text: `No price yet for ${[...unpriced].join(", ")}` },
+    uncategorized > 0 && {
+      page: "transactions",
+      text: `${uncategorized} transaction${uncategorized === 1 ? "" : "s"} without a category`,
+    },
+  ];
+  return items.filter((item) => item !== false);
+}

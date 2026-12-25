@@ -1,4 +1,8 @@
-import { percentText } from "@moneymap/client/accounts/accountFields";
+import {
+  balanceNote,
+  creditUsed,
+  institutionInitials,
+} from "@moneymap/client/accounts/accountList";
 import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import type { Account } from "@moneymap/client/data/model";
 import type { Balance } from "@moneymap/client/data/reports";
@@ -83,47 +87,33 @@ export function AccountRow({ account: a, balance, home, onOpenMenu }: Props) {
 }
 
 function Details({ account: a, balance }: { account: Account; balance: Balance }) {
-  if (a.type === "creditCard" && a.creditLimit) {
-    const used = Math.max(0, balance.amount / a.creditLimit);
+  const used = creditUsed(a, balance);
+  if (used) {
     return (
       <div className="util" title="Credit used">
         <span className="util-bar">
-          <span style={{ width: `${Math.min(1, used) * 100}%` }} />
+          <span style={{ width: `${Math.min(1, used.share) * 100}%` }} />
         </span>
-        {Math.round(used * 100)}% of {money(a.creditLimit, a.currency, { whole: true })}
+        {Math.round(used.share * 100)}% of {used.limit}
       </div>
     );
   }
-  if (!isOwed(groupOf(a))) {
-    // Less than half a dollar would show as $0.
-    return Math.abs(balance.growth) >= 50 ? (
-      <div
-        className="acct-sub"
-        title={`From share prices since ${fmtDate(a.startOn)}, before fees`}
-      >
-        {money(Math.abs(balance.growth), a.currency, { whole: true })}{" "}
-        {balance.growth > 0 ? "gain" : "loss"}
-      </div>
-    ) : null;
-  }
-  const repaid = a.startBalance - balance.amount;
-  const details = [
-    a.interestRate !== null ? `${percentText(a.interestRate)}%` : "",
-    repaid > 0 ? `${money(repaid, a.currency, { whole: true })} paid down` : "",
-  ].filter(Boolean);
-  return details.length ? <div className="acct-sub acct-loan">{details.join(" · ")}</div> : null;
-}
-
-function InstitutionBadge({ name }: { name: string }) {
-  const [first = "", second = ""] = name.trim().split(/\s+/);
-  const text = /^[A-Z]{2,4}$/.test(first) ? first : first.charAt(0) + second.charAt(0);
+  const note = balanceNote(a, balance);
+  if (!note) return null;
+  if (isOwed(groupOf(a))) return <div className="acct-sub acct-loan">{note}</div>;
   return (
-    <span
-      className="inst-badge"
-      style={{ "--av": institutionColor(name) } as CSSProperties}
-      aria-hidden="true"
-    >
-      {text.toUpperCase()}
-    </span>
+    <div className="acct-sub" title={`From share prices since ${fmtDate(a.startOn)}, before fees`}>
+      {note}
+    </div>
   );
 }
+
+const InstitutionBadge = ({ name }: { name: string }) => (
+  <span
+    className="inst-badge"
+    style={{ "--av": institutionColor(name) } as CSSProperties}
+    aria-hidden="true"
+  >
+    {institutionInitials(name)}
+  </span>
+);

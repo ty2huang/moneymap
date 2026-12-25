@@ -1,12 +1,12 @@
 import { makeBook, sortInUse } from "@moneymap/client/categories/book";
 import { sortedAccounts } from "@moneymap/client/data/accounts";
 import type { Records, Transaction } from "@moneymap/client/data/model";
-import { type Currency, centsText, money } from "@moneymap/client/lib/money";
+import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import {
+  blankTransaction,
   makeRowBuilder,
-  NEW_ROW,
-  signedCents,
+  searchTexts,
   type TransactionPatch,
   type TransactionRow,
 } from "@moneymap/client/transactions/rows";
@@ -28,24 +28,6 @@ export interface TransactionSource extends SheetSource<TransactionRow, Transacti
   read: () => TransactionData;
 }
 
-const blankIn =
-  (account: Records["account"]) =>
-  (date: string, accountId: string): TransactionRow => ({
-    id: NEW_ROW,
-    isNew: true,
-    date,
-    type: "expense",
-    accountId,
-    amount: null,
-    payee: "",
-    categoryId: null,
-    description: "",
-    reimbursable: 0,
-    currency: account.get(accountId)?.currency ?? "CAD",
-    linked: 0,
-    owed: 0,
-  });
-
 function copyOf(row: Transaction): TransactionPatch {
   const { date, type, accountId, amount, payee, categoryId, description } = row;
   return { date, type, accountId, amount, payee, categoryId, description };
@@ -64,7 +46,8 @@ export function transactionSource(
       accounts,
       accountName: (id: string) => account.get(id)?.name ?? "",
       accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
-      makeBlank: blankIn(account),
+      makeBlank: (date: string, accountId: string) =>
+        blankTransaction(date, accountId, account.get(accountId)?.currency ?? "CAD"),
     };
   });
   const sheetOf = remember(
@@ -130,17 +113,7 @@ export function transactionSource(
 
     searchIn(row) {
       const { book, accountName } = read().context;
-      const amounts =
-        row.amount === null
-          ? []
-          : [money(signedCents(row) ?? 0, row.currency), centsText(row.amount)];
-      return [
-        row.payee,
-        row.description,
-        accountName(row.accountId),
-        book.pathOf(row.categoryId),
-        ...amounts,
-      ];
+      return searchTexts(row, book, accountName);
     },
 
     open(row, key, typed) {

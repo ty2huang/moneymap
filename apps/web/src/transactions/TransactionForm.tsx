@@ -1,7 +1,14 @@
 import { listedCategories, listedSubs } from "@moneymap/client/categories/book";
 import type { Flow } from "@moneymap/client/data/model";
-import { centsText, currencySymbol, parseMoney } from "@moneymap/client/lib/money";
+import { currencySymbol } from "@moneymap/client/lib/money";
 import { setType } from "@moneymap/client/transactions/categories";
+import {
+  fieldsOf,
+  problemOf,
+  readTransaction,
+  type TransactionFields,
+  type TransactionProblem,
+} from "@moneymap/client/transactions/form";
 import { payeesOf, TYPES, usualCategory } from "@moneymap/client/transactions/payees";
 import type { TransactionPatch, TransactionRow } from "@moneymap/client/transactions/rows";
 import { useId, useState } from "react";
@@ -21,65 +28,33 @@ interface Props {
   onClose: () => void;
 }
 
-type Problem = { field: "amount" | "date" | "account" | "reimbursable"; message: string };
-
 export function TransactionForm({ row, context, onSave, onRemove, onClose }: Props) {
   const { book, accounts, getRows, canEdit } = context;
   const isNew = Boolean(row.isNew);
-  const [amount, setAmount] = useState(row.amount === null ? "" : centsText(row.amount));
-  const [reimbursable, setReimbursable] = useState(
-    row.reimbursable ? centsText(row.reimbursable) : "",
-  );
-  const [fields, setFields] = useState({
-    date: row.date,
-    type: row.type,
-    payee: row.payee,
-    categoryId: row.categoryId,
-    accountId: row.accountId,
-    description: row.description,
-  });
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [fields, setFields] = useState(() => fieldsOf(row));
+  const [problem, setProblem] = useState<TransactionProblem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isShowingHistory, setIsShowingHistory] = useState(false);
   const payeeList = useId();
-  const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
+  const change = (patch: Partial<TransactionFields>) => setFields((now) => ({ ...now, ...patch }));
 
   const isExpense = fields.type === "expense";
   const category = book.categoryOf(fields.categoryId);
   const subs = category ? listedSubs(book, category, fields.categoryId) : [];
   const account = accounts.find((a) => a.id === fields.accountId);
   const symbol = currencySymbol(account?.currency ?? row.currency);
-  const errorOf = (field: Problem["field"]) =>
+  const errorOf = (field: TransactionProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
   function submit(openLinks = false) {
-    const fail = (field: Problem["field"], message: string) => {
-      setProblem({ field, message });
+    const fail = (found: TransactionProblem) => {
+      setProblem(found);
       focusFirstError();
     };
-    const spent = parseMoney(amount);
-    if (!spent?.cents) return fail("amount", "Enter an amount.");
-    if (!fields.date) return fail("date", "Choose a date.");
-    if (account?.disabledOn && (isNew || account.id !== row.accountId)) {
-      return fail("account", `${account.name} is disabled.`);
-    }
-    const back = isExpense && reimbursable.trim() ? parseMoney(reimbursable) : { cents: 0 };
-    if (!back) return fail("reimbursable", "Enter an amount, or leave it empty.");
-    const isLinkedIncome = !isExpense && row.linked > 0;
-    const error = onSave(
-      {
-        ...fields,
-        payee: fields.payee.trim(),
-        description: fields.description.trim(),
-        amount: Math.abs(spent.cents),
-        ...(!isLinkedIncome && { reimbursable: Math.abs(back.cents) }),
-      },
-      openLinks,
-    );
-    if (error) {
-      const isAboutBack = isExpense && /reimbursable|paid back|spent/.test(error);
-      fail(isAboutBack ? "reimbursable" : "amount", error);
-    }
+    const read = readTransaction(fields, row, accounts);
+    if ("problem" in read) return fail(read.problem);
+    const error = onSave(read.patch, openLinks);
+    if (error) fail(problemOf(error, fields));
   }
 
   if (isShowingHistory) {
@@ -135,8 +110,8 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
-                value={amount}
-                onChange={(e) => setAmount(e.target.value)}
+                value={fields.amount}
+                onChange={(e) => change({ amount: e.target.value })}
               />
             )}
           </Field>
@@ -243,8 +218,8 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
                   inputMode="decimal"
                   autoComplete="off"
                   placeholder="0.00"
-                  value={reimbursable}
-                  onChange={(e) => setReimbursable(e.target.value)}
+                  value={fields.reimbursable}
+                  onChange={(e) => change({ reimbursable: e.target.value })}
                 />
               )}
             </Field>
