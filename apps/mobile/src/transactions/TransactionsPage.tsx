@@ -1,6 +1,6 @@
 import { startFor } from "@moneymap/client/data/startDate";
 import { dayText } from "@moneymap/client/lib/dates";
-import { money, sumText } from "@moneymap/client/lib/money";
+import { money, sumTexts } from "@moneymap/client/lib/money";
 import { iconNamed } from "@moneymap/client/look/icons";
 import {
   type LinkState,
@@ -136,7 +136,7 @@ export function TransactionsPage() {
 function Totals({ rows }: { rows: readonly TransactionRow[] }) {
   const home = useHomeCurrency();
   const sum = (cents: (row: TransactionRow) => number) =>
-    sumText(
+    sumTexts(
       rows.map((row) => ({ cents: cents(row), currency: row.currency })),
       home,
     );
@@ -147,12 +147,14 @@ function Totals({ rows }: { rows: readonly TransactionRow[] }) {
   ] as const;
   return (
     <View style={[card, styles.totals]}>
-      {totals.map(([label, text]) => (
+      {totals.map(([label, sums]) => (
         <View key={label} style={styles.total} accessible>
           <Txt look="small">{label}</Txt>
-          <Txt look="strong" isNumber numberOfLines={2} adjustsFontSizeToFit>
-            {text}
-          </Txt>
+          {sums.map((text) => (
+            <Txt key={text} look="strong" isNumber numberOfLines={1} adjustsFontSizeToFit>
+              {text}
+            </Txt>
+          ))}
         </View>
       ))}
     </View>

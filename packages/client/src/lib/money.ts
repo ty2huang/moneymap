@@ -76,7 +76,10 @@ export function parseMoney(text: string): { cents: number; signed: boolean } | n
 }
 
 // Each currency is added up on its own.
-export function sumText(amounts: { cents: number; currency: Currency }[], home: Currency): string {
+export function sumTexts(
+  amounts: { cents: number; currency: Currency }[],
+  home: Currency,
+): string[] {
   const sums = new Map<Currency, number>([[home, 0]]);
   for (const { cents, currency } of amounts) {
     sums.set(currency, (sums.get(currency) ?? 0) + cents);
@@ -86,9 +89,10 @@ export function sumText(amounts: { cents: number; currency: Currency }[], home: 
     .map(([currency, cents], i) => {
       if (i === 0) return money(cents, currency);
       return `${cents < 0 ? "−" : "+"} ${money(Math.abs(cents), currency)}`;
-    })
-    .join(" ");
+    });
 }
+
+export const sumText = (...sum: Parameters<typeof sumTexts>) => sumTexts(...sum).join(" ");
 
 export interface AmountInHome {
   cents: number;

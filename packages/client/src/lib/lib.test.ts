@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
-import { money, parseMoney, sumText, wholeChange } from "./money";
+import { money, parseMoney, sumText, sumTexts, wholeChange } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -102,6 +102,7 @@ describe("money", () => {
     expect(sumText([cad, usd, cad], "CAD")).toBe("$20.00 − US$2.50");
     expect(sumText([usd], "CAD")).toBe("−US$2.50");
     expect(sumText([], "CAD")).toBe("$0.00");
+    expect(sumTexts([cad, usd], "CAD")).toEqual(["$10.00", "− US$2.50"]);
   });
 });
 

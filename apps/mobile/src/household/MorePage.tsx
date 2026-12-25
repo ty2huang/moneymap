@@ -116,7 +116,7 @@ const Line = ({ image, title, detail, note, after, onPress }: LineProps) => (
   >
     {image}
     <View style={styles.text}>
-      <Txt look="strong" numberOfLines={1}>
+      <Txt look="strong" numberOfLines={2}>
         {title}
       </Txt>
       {detail && (
