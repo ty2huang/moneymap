@@ -1,7 +1,8 @@
 import { describe, expect, test } from "vitest";
 import type { Records } from "../data/model";
+import { fieldsOf, readTransaction, type TransactionFields } from "./form";
 import { linkOptions, planLinks } from "./links";
-import { makeRowBuilder, type TransactionPatch } from "./rows";
+import { makeRowBuilder, type TransactionPatch, type TransactionRow } from "./rows";
 import { planEdit } from "./rules";
 import { account, link, records, row, rows, transaction } from "./testTransactions";
 
@@ -62,6 +63,21 @@ describe("saving an edit", () => {
     expect(planEdit("taxi", row("taxi"), { accountId: "old" }, now)).toEqual(refused);
     const kept = transaction("kept", { accountId: "old" });
     expect(planEdit("kept", kept, { payee: "Diner" }, now)).toHaveProperty("edit.op", "update");
+  });
+});
+
+describe("the form", () => {
+  const read = (shown: TransactionRow, changes: Partial<TransactionFields>) =>
+    readTransaction({ ...fieldsOf(shown), ...changes }, shown, [...records.account.values()]);
+  const imported = { ...row("taxi"), amount: null };
+
+  test("needs an amount, except for one that never had any", () => {
+    expect(read(imported, { payee: "Cab" })).toMatchObject({
+      patch: { payee: "Cab", amount: null },
+    });
+    expect(read({ ...imported, isNew: true }, {})).toHaveProperty("problem.field", "amount");
+    expect(read(row("taxi"), { amount: "" })).toHaveProperty("problem.field", "amount");
+    expect(read(imported, { amount: "-12.50" })).toMatchObject({ patch: { amount: 1250 } });
   });
 });
 

@@ -1,7 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
-import { codeOf, kept, PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import { codeOf, kept } from "@moneymap/client/cloud/calls";
 import { withPeople } from "@moneymap/client/cloud/members";
 import { isServerOnline } from "@moneymap/client/cloud/serverStates";
 import {
@@ -19,9 +19,9 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { accessTokens, households } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
-import { Opening } from "../cloud/Gate";
+import { isLate, Opening } from "../cloud/Gate";
 import { knownServers } from "../cloud/knownServers";
-import { signOutNow } from "../cloud/signOutNow";
+import { signOut } from "../cloud/signOut";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
 import { queries } from "../device/queries";
@@ -30,7 +30,7 @@ import { transactionBook } from "../transactions/book";
 import { type View, wholeView } from "../transactions/view";
 import { Button, ButtonRow } from "../ui/Button";
 import { Outside } from "../ui/Outside";
-import { type Household, HouseholdContext, tellRefused } from "./household";
+import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
 import { pageOnScreen } from "./page";
 import { SecurityCode } from "./SecurityCode";
 
@@ -77,7 +77,7 @@ function connect(userId: string, householdId: string) {
     renewEveryMs: RENEW_EVERY_MS,
     appVersion: APP_VERSION,
     page: pageOnScreen,
-    unsaved: { ...unsavedFile(userId, householdId), onRefused: tellRefused },
+    unsaved: { ...unsavedFile(userId, householdId, tellUnsaved), onRefused: tellRefused },
   });
   return { access, client };
 }
@@ -88,14 +88,16 @@ export function OpenHousehold({ household, others, user, children }: Props) {
   const [{ access, client }] = useState(() => connect(user.id, id));
   const [book] = useState(() => transactionBook(user.id));
   const [view] = useState(() => createStore<View>(() => wholeView));
-  const { data: details, failureCount } = useDetails(id);
+  const query = useDetails(id);
+  const details = query.data;
   const isLoaded = useStore(client.store, (s) => s.loaded);
   const refusal = useStore(client.store, (s) => s.refusal);
-  const isLate = useStore(client.store, (s) => s.outage === "long");
+  const isOutageLong = useStore(client.store, (s) => s.outage === "long");
+  const unsaved = useStore(client.store, (s) => s.unsaved);
   const me = details?.people.find((person) => person.userId === user.id);
-  if (!details || !me) return <Opening isLate={failureCount >= PATIENT_RETRIES} />;
+  if (!details || !me) return <Opening isLate={isLate(query)} />;
 
-  const footer = <Elsewhere others={others} />;
+  const footer = <Elsewhere others={others} unsaved={unsaved} />;
   const retry = () => client.retry();
   const server = details.household?.server;
   if (refusal === "server-changed" && access.serverKey) {
@@ -118,7 +120,7 @@ export function OpenHousehold({ household, others, user, children }: Props) {
         name={name}
         server={server}
         owners={me.role === "owner" ? null : ownersIn(details.people)}
-        isLate={isLate}
+        isLate={isOutageLong}
         footer={footer}
       />
     );
@@ -143,8 +145,13 @@ const ownersIn = (people: readonly Member[]) =>
     .map(({ name }) => name)
     .join(" or ");
 
+interface ElsewhereProps {
+  others: readonly HouseholdMessage[];
+  unsaved: number;
+}
+
 // What someone can still do while the household can't be opened.
-const Elsewhere = ({ others }: { others: readonly HouseholdMessage[] }) => (
+const Elsewhere = ({ others, unsaved }: ElsewhereProps) => (
   <>
     {others.map(({ id, name }) => (
       <ButtonRow key={id}>
@@ -152,7 +159,7 @@ const Elsewhere = ({ others }: { others: readonly HouseholdMessage[] }) => (
       </ButtonRow>
     ))}
     <ButtonRow>
-      <Button label="Sign out" look="ghost" onPress={() => void signOutNow()} />
+      <Button label="Sign out" look="ghost" onPress={() => signOut(unsaved)} />
     </ButtonRow>
   </>
 );

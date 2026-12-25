@@ -5,7 +5,7 @@
   "scripts": {
     "start": "expo start",
     "build:android": "expo prebuild --platform android --clean --no-install && cd android && ./gradlew --no-daemon assembleRelease",
-    "build:simulator": "expo prebuild --platform ios --clean && cd ios && xcodebuild -quiet ARCHS=$(uname -m) -workspace MoneyMapStaging.xcworkspace -scheme MoneyMapStaging -configuration Release -sdk iphonesimulator -derivedDataPath build",
+    "build:simulator": "expo prebuild --platform ios --clean && cd ios && xcodebuild -quiet ARCHS=$(uname -m) -workspace *.xcworkspace -scheme \"$(basename *.xcworkspace .xcworkspace)\" -configuration Release -sdk iphonesimulator -derivedDataPath build",
     "typecheck": "tsc",
     "test": "vitest run"
   },

@@ -15,6 +15,7 @@ const CLOUD_PORT = 5176;
 export const SETUP = "http://127.0.0.1:47823";
 const AUTH_SECRET = randomBytes(32).toString("base64url");
 export const STARTS_WITHIN_MS = 60_000;
+const STOPS_WITHIN_MS = 10_000;
 
 const inRepository = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
@@ -42,10 +43,13 @@ function start(command: string, args: string[], cwd: string, env: NodeJS.Process
 }
 
 async function stop(child: ChildProcess) {
-  if (child.exitCode !== null) return;
+  if (child.exitCode !== null || child.signalCode !== null) return;
   const exited = new Promise((resolve) => child.once("exit", resolve));
   child.kill();
+  // A paused one doesn't stop by being asked to.
+  const force = setTimeout(() => child.kill("SIGKILL"), STOPS_WITHIN_MS);
   await exited;
+  clearTimeout(force);
 }
 
 function startCloud(databaseUrl: string) {

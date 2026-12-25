@@ -18,39 +18,50 @@ const problemOf = (error: unknown) =>
 // Joining a household: first its code, then whether to ask the household it's for.
 export function useInvite(onDone?: () => void) {
   const [typed, setTyped] = useState("");
-  const [problem, setProblem] = useState<string>();
+  const [isWrong, setIsWrong] = useState(false);
   const check = useMutation({
     mutationFn: (inviteCode: string) => households.checkInviteCode({ inviteCode }),
-    onError: (error) => setProblem(problemOf(error)),
   });
   const ask = useMutation({
-    mutationFn: (inviteCode: string) => households.askToJoin({ inviteCode }),
-    onError(error) {
-      check.reset();
-      setProblem(problemOf(error));
-    },
-    onSuccess() {
-      toast(`You’ve asked to join ${check.data?.householdName}. An owner has to let you in.`);
+    mutationFn: ({ inviteCode }: { inviteCode: string; householdName: string }) =>
+      households.askToJoin({ inviteCode }),
+    onSuccess(_, { householdName }) {
+      toast(`You’ve asked to join ${householdName}. An owner has to let you in.`);
       void queries.invalidateQueries({ queryKey: ["me"] });
       onDone?.();
     },
   });
+  const isBusy = check.isPending || ask.isPending;
+  const error = ask.error ?? check.error;
+  const problem = isWrong
+    ? "Enter the 8-character code, or paste the whole link."
+    : error
+      ? problemOf(error)
+      : undefined;
   return {
     typed,
     problem,
-    isBusy: check.isPending || ask.isPending,
+    isBusy,
     // Once the code is known to work.
-    householdName: check.data?.householdName,
+    householdName: ask.error ? undefined : check.data?.householdName,
     type(text: string) {
       setTyped(text);
-      setProblem(undefined);
+      setIsWrong(false);
+      // Answers about what was typed before don't show anymore.
       check.reset();
+      ask.reset();
     },
     submit() {
-      const code = inviteCodeIn(typed);
-      if (!code) setProblem("Enter the 8-character code, or paste the whole link.");
-      else if (check.data) ask.mutate(code);
-      else check.mutate(code);
+      if (isBusy) return;
+      const inviteCode = inviteCodeIn(typed);
+      setIsWrong(!inviteCode);
+      if (!inviteCode) return;
+      if (check.data && !ask.error) {
+        ask.mutate({ inviteCode, householdName: check.data.householdName });
+      } else {
+        ask.reset();
+        check.mutate(inviteCode);
+      }
     },
   };
 }

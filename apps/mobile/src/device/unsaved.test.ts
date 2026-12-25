@@ -1,0 +1,107 @@
+import type { UnsavedCommit } from "@moneymap/client/data/client";
+import { beforeEach, expect, test, vi } from "vitest";
+import { unsavedFile } from "./unsaved";
+
+const phone = vi.hoisted(() => ({
+  files: new Map<string, Uint8Array>(),
+  keychain: new Map<string, string>(),
+  isFull: false,
+  isLocked: false,
+}));
+
+vi.mock("./secrets", () => ({
+  secrets: {
+    get(key: string) {
+      if (phone.isLocked) throw new Error("The keychain is locked");
+      return phone.keychain.get(key) ?? null;
+    },
+    set: (key: string, value: string) => phone.keychain.set(key, value),
+  },
+}));
+
+vi.mock("expo-file-system", () => {
+  class File {
+    constructor(
+      _folder: string,
+      readonly name: string,
+    ) {}
+    get exists() {
+      return phone.files.has(this.name);
+    }
+    bytesSync() {
+      return phone.files.get(this.name);
+    }
+    writeSync(bytes: Uint8Array) {
+      if (phone.isFull) throw new Error("The phone is full");
+      phone.files.set(this.name, bytes);
+    }
+    moveSync(to: File) {
+      phone.files.set(to.name, phone.files.get(this.name) as Uint8Array);
+      phone.files.delete(this.name);
+    }
+    delete() {
+      phone.files.delete(this.name);
+    }
+  }
+  class Directory {
+    list = () => [...phone.files.keys()].map((name) => new File("", name));
+  }
+  return { Directory, File, Paths: { document: "" } };
+});
+
+const commit = (commitId: string) => ({ commitId, edits: [] }) as unknown as UnsavedCommit;
+const onProblem = vi.fn();
+const start = (userId = "jordan") => unsavedFile(userId, "h_1", onProblem);
+const idsIn = (commits: UnsavedCommit[]) => commits.map(({ commitId }) => commitId);
+
+beforeEach(() => {
+  phone.files.clear();
+  phone.keychain.clear();
+  phone.isFull = false;
+  phone.isLocked = false;
+  onProblem.mockClear();
+});
+
+test("keeps a person's edits, encrypted, until they're saved", () => {
+  start().write([commit("one"), commit("two")]);
+  expect([...phone.files.values()].map(String).join()).not.toContain("one");
+  expect(start("sam").read()).toEqual([]);
+  const next = start();
+  expect(idsIn(next.read())).toEqual(["one", "two"]);
+  next.write([commit("two")]);
+  expect(idsIn(start().read())).toEqual(["two"]);
+  next.write([]);
+  expect(phone.files.size).toBe(0);
+  expect(onProblem).not.toHaveBeenCalled();
+});
+
+test("never replaces edits that can't be read for now", () => {
+  start().write([commit("one")]);
+  phone.isLocked = true;
+  const locked = start();
+  expect(locked.read()).toEqual([]);
+  expect(onProblem).toHaveBeenLastCalledWith("unreadable");
+  phone.isLocked = false;
+  locked.write([commit("two")]);
+  locked.write([]);
+  locked.write([commit("three")]);
+  expect(idsIn(start().read())).toEqual(["one", "three"]);
+});
+
+test("says so if edits are damaged, and then lets go of them", () => {
+  start().write([commit("one")]);
+  for (const [name, bytes] of phone.files) phone.files.set(name, bytes.fill(0, 30));
+  expect(start().read()).toEqual([]);
+  expect(onProblem).toHaveBeenLastCalledWith("lost");
+  expect(phone.files.size).toBe(0);
+});
+
+test("says so if the phone can't keep an edit, and leaves the ones from before", () => {
+  start().write([commit("one")]);
+  const next = start();
+  next.read();
+  phone.isFull = true;
+  next.write([commit("one"), commit("two")]);
+  expect(onProblem).toHaveBeenLastCalledWith("not-kept");
+  expect(idsIn(start().read())).toEqual(["one"]);
+});

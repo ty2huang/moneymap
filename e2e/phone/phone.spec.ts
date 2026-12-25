@@ -8,7 +8,7 @@ import {
   openTransactionsOnPhone,
 } from "../pages.ts";
 import { signIn, test } from "../stack.ts";
-import { ORIGIN } from "../start.ts";
+import { ORIGIN, STARTS_WITHIN_MS } from "../start.ts";
 import { phoneFor, play } from "./phones.ts";
 
 test("a phone signs in and shares the household's records", async ({
@@ -23,7 +23,11 @@ test("a phone signs in and shares the household's records", async ({
 
   await signIn(stack, context, "Jordan Lee");
   const computer = await context.newPage();
-  const connected = computer.waitForEvent("websocket", (socket) => socket.url().endsWith("/ws"));
+  const connected = computer.waitForEvent("websocket", {
+    predicate: (socket) => socket.url().endsWith("/ws"),
+    // Creating the household comes first.
+    timeout: 2 * STARTS_WITHIN_MS,
+  });
   await createHousehold(computer, stack);
   await addAccount(computer);
   await openPage(computer, "Transactions");

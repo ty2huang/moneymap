@@ -21,7 +21,7 @@ export const categoryOptions = (
     ...listedSubs(book, category, currentId).map(({ id, name }) => ({
       key: id,
       label: name,
-      isSub: true,
+      under: category.name,
       ...(group && { group }),
     })),
   ]);

@@ -62,9 +62,10 @@ const withPoint = (text: string) => text.replace(/^([^,.]*),(\d{1,2})(?![\d,.])/
 const MOST = 1e13;
 
 export function parseMoney(text: string): { cents: number; signed: boolean } | null {
-  const plain = withPoint(text)
-    .replace(/−/g, "-")
-    .replace(/[\s,$]|CA(?=\$)|US(?=\$)/g, "");
+  const pointed = withPoint(text.trim());
+  // Such as "1 234,567", where a comma after spaces between thousands can only be for decimals.
+  if (/\d\s\d.*,/.test(pointed)) return null;
+  const plain = pointed.replace(/−/g, "-").replace(/[\s,$]|CA(?=\$)|US(?=\$)/g, "");
   const inParens = /^\((.+)\)$/.exec(plain);
   const match = /^([+-]?)(\d+\.?\d*|\.\d+)$/.exec(inParens ? `-${inParens[1]}` : plain);
   if (!match) return null;

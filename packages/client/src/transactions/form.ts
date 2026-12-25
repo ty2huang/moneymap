@@ -39,8 +39,10 @@ export function readTransaction(
   });
   const { amount, reimbursable, ...others } = fields;
   const isExpense = fields.type === "expense";
-  const spent = parseMoney(amount);
-  if (!spent?.cents) return fail("amount", "Enter an amount.");
+  // Imported ones can have no amount, which shouldn't keep people from changing the rest.
+  const isAsBefore = !row.isNew && amount === fieldsOf(row).amount;
+  const spent = isAsBefore ? row.amount : Math.abs(parseMoney(amount)?.cents ?? 0);
+  if (!spent && !isAsBefore) return fail("amount", "Enter an amount.");
   if (!fields.date) return fail("date", "Choose a date.");
   const account = accounts.find((a) => a.id === fields.accountId);
   if (account?.disabledOn && (row.isNew || account.id !== row.accountId)) {
@@ -54,7 +56,7 @@ export function readTransaction(
       ...others,
       payee: fields.payee.trim(),
       description: fields.description.trim(),
-      amount: Math.abs(spent.cents),
+      amount: spent,
       ...(!isLinkedIncome && { reimbursable: Math.abs(back.cents) }),
     },
   };

@@ -19,6 +19,7 @@ import {
   useHousehold,
   useHouseholdState,
   useSettings,
+  useToday,
 } from "../household/household";
 import { AddButton } from "../ui/AddButton";
 import { Button, TextLink } from "../ui/Button";
@@ -49,7 +50,11 @@ export function TransactionsPage() {
   const state = useStore(view);
   const startFrom = startFor(useSettings(), "transactions");
   const canEdit = useCanEdit();
-  const shown = useMemo(() => shownIn(data, state, startFrom), [data, state, startFrom]);
+  const today = useToday();
+  const shown = useMemo(
+    () => shownIn(data, state, startFrom, today),
+    [data, state, startFrom, today],
+  );
   const items = useMemo(() => itemsOf(shown), [shown]);
   const canAdd = canEdit && data.accounts.some((a) => !a.disabledOn);
   const add = () => router.navigate("/transaction/new");
@@ -68,7 +73,7 @@ export function TransactionsPage() {
               onChange={(q) => view.setState({ q })}
             />
           </View>
-          <Filters data={data} state={state} startFrom={startFrom} />
+          <Filters data={data} state={state} startFrom={startFrom} today={today} />
           <FlashList
             data={items}
             keyExtractor={({ key }) => key}
@@ -146,15 +151,16 @@ interface FiltersProps {
   data: TransactionData;
   state: ListState;
   startFrom: string | null;
+  today: string;
 }
 
-function Filters({ data, state, startFrom }: FiltersProps) {
+function Filters({ data, state, startFrom, today }: FiltersProps) {
   const { view } = useHousehold();
   const [open, setOpen] = useState<"period" | "category" | "account" | null>(null);
   const { rows, categories, accounts, accountName } = data;
   const { accountId, categoryId } = state;
   const period = periodOf(state, startFrom);
-  const periods = periodOptions(rows, startFrom);
+  const periods = periodOptions(rows, startFrom, today);
   const categoryName =
     categoryId === NO_CATEGORY ? "No category" : (categories.get(categoryId)?.name ?? "Category");
   const isFiltered = Boolean(state.q || accountId || categoryId || state.period);

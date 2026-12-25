@@ -5,13 +5,17 @@ on:
     paths:
       - .github/actions/maestro/**
       - .github/workflows/phone.yml
+      - .node-version
       - apps/**
       - "!apps/*/VERSION"
       - "!apps/server/desktop/**"
       - e2e/**
+      - package.json
       - packages/client/**
       - packages/contract/**
       - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - turbo.json
 
 permissions:
   contents: read
@@ -72,7 +76,7 @@ jobs:
           profile: pixel_7
           cores: 4
           ram-size: 4096M
-          script: pnpm e2e:phone --project android
+          script: pnpm e2e:phone
         env:
           MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
       - if: always()
@@ -153,7 +157,7 @@ jobs:
           exit 1
         env:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
-      - run: pnpm e2e:phone --project ios
+      - run: pnpm e2e:phone
         env:
           MONEYMAP_APP: ${{ runner.temp }}/MoneyMapStaging.app
       - if: always()

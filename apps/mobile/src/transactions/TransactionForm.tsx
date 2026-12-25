@@ -39,23 +39,28 @@ export function TransactionForm() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const { book, view } = useHousehold();
   const data = useHouseholdState(book);
+  const canEdit = useCanEdit();
   // As it was when the form opened, because someone else can change it meanwhile.
   const [row] = useState(() => rowFor(id, data, view.getState().accountId));
-  return row ? <Form row={row} data={data} /> : <Redirect href="/transactions" />;
+  return row && (canEdit || !row.isNew) ? (
+    <Form row={row} data={data} />
+  ) : (
+    <Redirect href="/transactions" />
+  );
 }
 
 // New ones go in the account that the list is filtered to, or else in the one used last.
 function rowFor(id: string, { rows, accounts }: TransactionData, filteredTo: string | null) {
   if (id !== NEW_ROW) return rows.find((row) => row.id === id);
-  const active = accounts.filter((a) => !a.disabledOn);
+  const active = new Map(accounts.filter((a) => !a.disabledOn).map((a) => [a.id, a]));
   const lastUsed = rows.reduce<TransactionRow | undefined>(
-    (last, row) => (!last || row.id > last.id ? row : last),
+    (last, row) => (active.has(row.accountId) && (!last || row.id > last.id) ? row : last),
     undefined,
   );
   const account =
-    active.find((a) => a.id === filteredTo) ??
-    active.find((a) => a.id === lastUsed?.accountId) ??
-    active[0];
+    active.get(filteredTo ?? "") ??
+    active.get(lastUsed?.accountId ?? "") ??
+    [...active.values()][0];
   return account && blankTransaction(todayISO(), account.id, account.currency);
 }
 
@@ -66,6 +71,7 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
   const { rows, categories, accounts } = data;
   const isNew = Boolean(row.isNew);
   const [fields, setFields] = useState(() => fieldsOf(row));
+  const [isTypeChosen, setIsTypeChosen] = useState(false);
   const [isTypingPayee, setIsTypingPayee] = useState(false);
   const [problem, setProblem] = useState<TransactionProblem | null>(null);
   const change = (patch: Partial<TransactionFields>) => {
@@ -86,7 +92,7 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
   };
   const withPayee = (payee: string) => ({
     payee,
-    ...usualCategory(rows, payee, { ...fields, amount: row.amount }),
+    ...usualCategory(rows, payee, { ...fields, amount: row.amount }, isTypeChosen),
   });
 
   function submit() {
@@ -135,7 +141,10 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
         <Segments
           options={FLOWS}
           value={fields.type}
-          onChange={(type) => change(setType(categories, fields, type))}
+          onChange={(type) => {
+            setIsTypeChosen(true);
+            change(setType(categories, fields, type));
+          }}
         />
         <InputField
           label="Amount"

@@ -146,7 +146,8 @@ function Activity() {
       {items?.map((item, i) => {
         const person = people.find(({ userId }) => userId === item.userId);
         return (
-          <Fragment key={`${item.at.getTime()} ${item.action} ${item.recordType} ${item.name}`}>
+          // Two can be the same in every way, and this list has no state that belongs to one of them.
+          <Fragment key={i}>
             {i > 0 && <Divider />}
             <View style={styles.activity} accessible>
               <Avatar person={person} size={30} />

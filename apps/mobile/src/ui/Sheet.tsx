@@ -3,6 +3,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import {
   KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -14,6 +15,7 @@ import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 import { Txt } from "./Txt";
 import { colors } from "./theme";
+import { Toasts } from "./toast";
 
 interface SheetProps {
   title: string;
@@ -49,6 +51,8 @@ export function Sheet({ title, onClose, children }: SheetProps) {
           {children}
         </View>
       </KeyboardAvoidingView>
+      {/* Android puts this over the app's other windows, so the toasts in those are hidden. */}
+      {Platform.OS === "android" && <Toasts />}
     </Modal>
   );
 }
@@ -56,12 +60,11 @@ export function Sheet({ title, onClose, children }: SheetProps) {
 export interface Option<K extends string | null = string> {
   key: K;
   label: string;
-  detail?: string;
   icon?: IconName;
   // Options after each other with the same one are under its name.
   group?: string;
-  // Belongs to the one above it.
-  isSub?: boolean;
+  // The option above that it's a part of.
+  under?: string;
 }
 
 const SEARCH_FROM = 12;
@@ -78,7 +81,9 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
   const { title, options, chosen, onChoose, onClose } = props;
   const [q, setQ] = useState("");
   const text = q.trim().toLowerCase();
-  const shown = options.filter((x) => `${x.label} ${x.group ?? ""}`.toLowerCase().includes(text));
+  const shown = options.filter((x) =>
+    `${x.label} ${x.under ?? ""} ${x.group ?? ""}`.toLowerCase().includes(text),
+  );
   return (
     <Sheet title={title} onClose={onClose}>
       {options.length > SEARCH_FROM && (
@@ -97,7 +102,7 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
               accessibilityState={{ checked: option.key === chosen }}
               style={({ pressed }) => [
                 styles.option,
-                option.isSub && !text && styles.sub,
+                option.under && !text && styles.sub,
                 pressed && styles.pressed,
               ]}
               onPress={() => {
@@ -108,7 +113,7 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
               {option.icon && <Icon name={option.icon} />}
               <View style={styles.optionText}>
                 <Txt>{option.label}</Txt>
-                {option.detail && <Txt look="small">{option.detail}</Txt>}
+                {option.under && text && <Txt look="small">{option.under}</Txt>}
               </View>
               {option.key === chosen && <Icon name="check" color={colors.accent} />}
             </Pressable>

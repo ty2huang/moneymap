@@ -1,13 +1,16 @@
 import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
 import type { GetMeResponse, User } from "@moneymap/contract/cloud";
+import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { OpenHousehold } from "../household/OpenHousehold";
+import { Button } from "../ui/Button";
 import { Outside } from "../ui/Outside";
 import { chosenHousehold } from "./chosenHousehold";
 import { NoHousehold } from "./NoHousehold";
 import { SignIn } from "./SignIn";
 import { session } from "./session";
+import { signOut } from "./signOut";
 import { useMe } from "./useMe";
 
 // Shows the app's own pages only once a household's records are open.
@@ -17,8 +20,9 @@ export function Gate({ children }: { children: ReactNode }) {
 }
 
 function Person({ children }: { children: ReactNode }) {
-  const { data: me, failureCount } = useMe();
-  if (!me?.user) return <Opening isLate={failureCount >= PATIENT_RETRIES} />;
+  const query = useMe();
+  const me = query.data;
+  if (!me?.user) return <Opening isLate={isLate(query)} />;
   return (
     <InHousehold user={me.user} me={me}>
       {children}
@@ -48,6 +52,10 @@ function InHousehold({ user, me: { households, waitingFor }, children }: InHouse
   );
 }
 
+// A paused one waits for the phone to be online.
+export const isLate = ({ failureCount, fetchStatus }: UseQueryResult) =>
+  failureCount >= PATIENT_RETRIES || fetchStatus === "paused";
+
 export const Opening = ({ isLate }: { isLate: boolean }) =>
   isLate ? (
     <Outside
@@ -55,6 +63,7 @@ export const Opening = ({ isLate }: { isLate: boolean }) =>
       isOff
       title="Can’t reach MoneyMap"
       text="Check your internet connection. This page opens as soon as it’s back."
+      footer={<Button label="Sign out" look="ghost" onPress={() => signOut()} />}
     />
   ) : (
     <Outside title="Opening MoneyMap…" />

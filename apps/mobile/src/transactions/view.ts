@@ -25,9 +25,9 @@ export const wholeView: View = { q: "", period: null, accountId: null, categoryI
 export const periodOf = ({ period }: View, startFrom: string | null) =>
   period ?? (startFrom ? START : ALL);
 
-const isIn = (date: string, period: string, startFrom: string | null) => {
+const isIn = (date: string, period: string, startFrom: string | null, today: string) => {
   if (period === ALL) return true;
-  if (period === START) return !startFrom || date.slice(0, 7) >= startMonthOf(startFrom);
+  if (period === START) return !startFrom || date.slice(0, 7) >= startMonthOf(startFrom, today);
   return date.startsWith(period);
 };
 
@@ -35,6 +35,7 @@ export function shownIn(
   { rows, categories, accountName }: TransactionData,
   view: View,
   startFrom: string | null,
+  today = todayISO(),
 ): TransactionRow[] {
   const { q, accountId, categoryId } = view;
   const period = periodOf(view, startFrom);
@@ -47,7 +48,7 @@ export function shownIn(
   };
   return rows.filter(
     (row) =>
-      isIn(row.date, period, startFrom) &&
+      isIn(row.date, period, startFrom, today) &&
       (!accountId || row.accountId === accountId) &&
       isInCategory(row) &&
       (!q.trim() || containsAll(searchTexts(row, categories, accountName).join(" "), q)),
@@ -62,8 +63,13 @@ export function periodOptions(
   today = todayISO(),
 ): { key: string; label: string; group?: string }[] {
   const [year, month] = dateParts(today);
-  const first = Math.min(year, ...rows.map(({ date }) => dateParts(date)[0]));
-  const years = Array.from({ length: year - first + 1 }, (_, i) => String(year - i));
+  let [first, last] = [year, year];
+  for (const { date } of rows) {
+    const [inYear] = dateParts(date);
+    first = Math.min(first, inYear);
+    last = Math.max(last, inYear);
+  }
+  const years = Array.from({ length: last - first + 1 }, (_, i) => String(last - i));
   const months = Array.from({ length: MONTHS_BACK }, (_, i) =>
     dateOn(year, month - i, 1).slice(0, 7),
   );

@@ -14,4 +14,7 @@ if (Platform.OS !== "web") {
   });
 }
 
-export const queries = new QueryClient();
+export const queries = new QueryClient({
+  // Otherwise something that a person does while the phone is offline waits without a word until it's online.
+  defaultOptions: { mutations: { networkMode: "always" } },
+});

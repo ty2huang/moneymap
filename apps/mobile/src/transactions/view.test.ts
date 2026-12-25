@@ -81,6 +81,17 @@ test("offers the last 12 months and every year with transactions", () => {
   expect(keys.slice(12)).toEqual(["2025-03", "2026", "2025"]);
 });
 
+test("offers years ahead that have transactions", () => {
+  const keys = periodOptions(data.rows, null, "2025-02-14").map(({ key }) => key);
+  expect(keys.slice(13)).toEqual(["2026", "2025"]);
+});
+
+test("a rolling start date moves with today", () => {
+  const ids = (today: string) => shownIn(data, wholeView, "this-year", today).map(({ id }) => id);
+  expect(ids("2025-12-31")).toEqual(["4", "3", "2", "1"]);
+  expect(ids("2026-01-01")).toEqual(["4", "3", "2"]);
+});
+
 test("a day's transactions share a card", () => {
   const rows = shownIn(data, { ...wholeView, period: "2026" }, null);
   expect(itemsOf(rows)).toMatchObject([

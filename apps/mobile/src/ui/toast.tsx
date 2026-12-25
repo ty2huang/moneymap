@@ -33,6 +33,8 @@ export function toast(text: string, tone: Tone = "good") {
   setTimeout(() => remove(id), SHOWN_MS[tone]);
 }
 
+export const clearToasts = () => store.setState({ toasts: [] });
+
 export function Toasts() {
   const toasts = useStore(store, (s) => s.toasts);
   const { top } = useSafeAreaInsets();

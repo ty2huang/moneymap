@@ -3,7 +3,7 @@ import { Fragment, type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { openHousehold } from "../cloud/chosenHousehold";
 import { JoinForm } from "../cloud/JoinForm";
-import { signOutNow } from "../cloud/signOutNow";
+import { signOut } from "../cloud/signOut";
 import { APP_VERSION } from "../device/build";
 import { Avatar } from "../ui/Avatar";
 import { Card, Divider, Tile } from "../ui/Card";
@@ -25,7 +25,7 @@ export function MorePage() {
   const { serverKey } = client;
 
   const switchTo = (id: string) =>
-    onceSaved(client, "switch", () => {
+    onceSaved(client, () => {
       router.navigate("/");
       openHousehold(id);
     });
@@ -79,7 +79,7 @@ export function MorePage() {
         <Line
           image={<Tile icon="logout" />}
           title="Sign out"
-          onPress={() => onceSaved(client, "sign out", () => void signOutNow())}
+          onPress={() => signOut(client.store.getState().unsaved)}
         />
       </Card>
       <Txt look="small" style={styles.version}>

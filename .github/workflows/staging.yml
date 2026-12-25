@@ -210,7 +210,7 @@ jobs:
 
   app-publish:
     name: Publish the staging app for Android
-    needs: [checks, app-build]
+    needs: [deploy, app-build]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:

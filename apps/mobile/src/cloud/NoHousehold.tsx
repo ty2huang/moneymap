@@ -1,6 +1,6 @@
 import type { Household, User } from "@moneymap/contract/cloud";
 import { useMutation } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { StyleSheet, View } from "react-native";
 import { queries } from "../device/queries";
 import { Button, ButtonRow } from "../ui/Button";
 import { Outside } from "../ui/Outside";
@@ -8,7 +8,7 @@ import { Txt } from "../ui/Txt";
 import { toast } from "../ui/toast";
 import { households } from "./api";
 import { JoinForm } from "./JoinForm";
-import { signOutNow } from "./signOutNow";
+import { signOut } from "./signOut";
 
 interface Props {
   user: User;
@@ -16,9 +16,23 @@ interface Props {
 }
 
 export function NoHousehold({ user, waitingFor }: Props) {
-  const footer = <Button label="Sign out" look="ghost" onPress={() => void signOutNow()} />;
-  const [household] = waitingFor;
-  if (household) return <Waiting household={household} footer={footer} />;
+  const footer = <Button label="Sign out" look="ghost" onPress={() => signOut()} />;
+  const [first, ...rest] = waitingFor;
+  if (first) {
+    const many = rest.length > 0;
+    return (
+      <Outside
+        icon="clock"
+        title={`Waiting for ${many ? `${waitingFor.length} households` : first.name}`}
+        text={`You’ll have access once one of ${many ? "their" : "its"} owners lets you in. This page changes when they do.`}
+        footer={footer}
+      >
+        {waitingFor.map((household) => (
+          <Request key={household.id} household={household} isNamed={many} />
+        ))}
+      </Outside>
+    );
+  }
   return (
     <Outside
       icon="key"
@@ -35,19 +49,20 @@ export function NoHousehold({ user, waitingFor }: Props) {
   );
 }
 
-function Waiting({ household: { id, name }, footer }: { household: Household; footer: ReactNode }) {
+interface RequestProps {
+  household: Household;
+  isNamed: boolean;
+}
+
+function Request({ household: { id, name }, isNamed }: RequestProps) {
   const cancel = useMutation({
     mutationFn: () => households.cancelJoinRequest({ householdId: id }),
     onError: () => toast("That couldn’t be cancelled. Try again.", "bad"),
     onSettled: () => queries.invalidateQueries({ queryKey: ["me"] }),
   });
   return (
-    <Outside
-      icon="clock"
-      title={`Waiting for ${name}`}
-      text="You’ll have access once one of its owners lets you in. This page changes when they do."
-      footer={footer}
-    >
+    <View style={styles.request}>
+      {isNamed && <Txt look="strong">{name}</Txt>}
       <ButtonRow>
         <Button
           label="Cancel request"
@@ -56,6 +71,8 @@ function Waiting({ household: { id, name }, footer }: { household: Household; fo
           onPress={() => cancel.mutate()}
         />
       </ButtonRow>
-    </Outside>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ request: { gap: 8 } });

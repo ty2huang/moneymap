@@ -2,6 +2,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { connectCloud } from "@moneymap/client/cloud/calls";
 import { CLOUD } from "../device/build";
 import { queries } from "../device/queries";
+import { clearToasts } from "../ui/toast";
 import { session, setSession } from "./session";
 
 const withSession = (headers?: HeadersInit) => {
@@ -28,14 +29,9 @@ export async function postAuth(path: string, body: object): Promise<Response> {
   });
 }
 
-export async function signOut() {
-  const response = await postAuth("sign-out", {});
-  if (!response.ok) throw new Error(`Signing out failed with ${response.status}`);
-  forgetPerson();
-}
-
-// Nothing of the household may stay in memory for the next person.
+// Nothing of the household may stay in memory or on screen for the next person.
 export function forgetPerson() {
   setSession(null);
   queries.clear();
+  clearToasts();
 }

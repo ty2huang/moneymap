@@ -14,6 +14,7 @@ import { Redirect, useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   saveEdits,
+  useCanEdit,
   useHomeCurrency,
   useHousehold,
   useHouseholdState,
@@ -36,7 +37,8 @@ export function AccountForm() {
   const found = useHouseholdState((s) => s.records.account.get(id));
   // As it was when the form opened, because someone else can change it meanwhile.
   const [account] = useState(found);
-  if (id !== NEW && !account) return <Redirect href="/accounts" />;
+  const canEdit = useCanEdit();
+  if (!canEdit || (id !== NEW && !account)) return <Redirect href="/accounts" />;
   return <Form account={account ?? null} />;
 }
 

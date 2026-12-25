@@ -1,12 +1,20 @@
 import type { ExpoConfig } from "expo/config";
-import { AndroidConfig, withAndroidStyles } from "expo/config-plugins";
+import {
+  AndroidConfig,
+  type ConfigPlugin,
+  withAndroidStyles,
+  withAppBuildGradle,
+} from "expo/config-plugins";
 
 // MONEYMAP_CLOUD is where the web app and the cloud are, such as "https://moneymap.example.com". It isn't in the
 // repository, because the address names a person.
-const cloud = process.env.MONEYMAP_CLOUD ?? "http://localhost:5174";
 // Each edition has an id of its own, so that both can be on one phone. The cloud only signs in apps with these ids, see
 // apps/cloud/src/phoneSignIn.ts.
 const isStaging = process.env.MONEYMAP_EDITION !== "release";
+const cloud = process.env.MONEYMAP_CLOUD ?? (isStaging ? "http://localhost:5174" : "");
+if (!isStaging && !cloud.startsWith("https://")) {
+  throw new Error("The real app needs MONEYMAP_CLOUD, with HTTPS");
+}
 const id = `io.github.ty2huang.moneymap${isStaging ? ".staging" : ""}`;
 const color = isStaging ? "#5b3fa8" : "#0f6b62";
 const icons = `./assets/${isStaging ? "staging" : "release"}`;
@@ -65,12 +73,25 @@ const config: ExpoConfig = {
 };
 
 // Android's own dialogs, such as for picking a date, use the accent color.
-export default withAndroidStyles(config, (styled) => {
-  styled.modResults = AndroidConfig.Styles.assignStylesValue(styled.modResults, {
-    add: true,
-    parent: AndroidConfig.Styles.getAppThemeGroup(),
-    name: "colorAccent",
-    value: "@color/colorPrimary",
+const withAccentColor: ConfigPlugin = (app) =>
+  withAndroidStyles(app, (styled) => {
+    styled.modResults = AndroidConfig.Styles.assignStylesValue(styled.modResults, {
+      add: true,
+      parent: AndroidConfig.Styles.getAppThemeGroup(),
+      name: "colorAccent",
+      value: "@color/colorPrimary",
+    });
+    return styled;
   });
-  return styled;
-});
+
+// Expo signs every build with Android's debug key, which everyone has. That's fine for staging, but anyone could make an
+// "update" to the real app, so that one isn't signed and phones refuse it until it is, with a key of its own.
+const withoutDebugKey: ConfigPlugin = (app) =>
+  withAppBuildGradle(app, (built) => {
+    const signed = /(\n {8}release \{[^}]*?)\n\s*signingConfig signingConfigs\.debug/;
+    if (!signed.test(built.modResults.contents)) throw new Error("Expo signs builds another way");
+    built.modResults.contents = built.modResults.contents.replace(signed, "$1");
+    return built;
+  });
+
+export default withAccentColor(isStaging ? config : withoutDebugKey(config));

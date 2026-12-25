@@ -31,4 +31,4 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 Every merge into `main` puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for Android phones from about 2017 on. Opening it on the phone installs or updates the app. It only connects to staging.
 
-**It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app needs a key of its own.
+**It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app needs a key of its own. Until it has one, builds with `MONEYMAP_EDITION=release` aren't signed, and phones refuse them.

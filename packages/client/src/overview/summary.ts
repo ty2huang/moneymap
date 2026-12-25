@@ -33,8 +33,10 @@ export const totalsNow = (
 export const wholeText = (cents: number | undefined, home: Currency) =>
   cents === undefined ? "…" : money(cents, home, { whole: true });
 
+const percent = new Intl.NumberFormat("en-CA", { style: "percent", maximumFractionDigits: 0 });
+
 // How much of the total something is, such as "19%".
 export function shareText(value: number, total: number): string {
   if (total <= 0) return "—";
-  return value > 0 && value / total < 0.005 ? "<1%" : `${Math.round((value / total) * 100)}%`;
+  return value > 0 && value / total < 0.005 ? "<1%" : percent.format(value / total);
 }

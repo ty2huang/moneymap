@@ -15,7 +15,7 @@ const SECRET = "signing-in";
 
 export const signingIn = createStore<{
   isBusy: boolean;
-  // "refused" is by Google or the person, and "unreachable" by the network.
+  // "refused" is by Google or the person, and "unreachable" by the network or the cloud.
   problem: "refused" | "unreachable" | "no-browser" | null;
 }>(() => ({ isBusy: false, problem: null }));
 
@@ -65,6 +65,7 @@ export async function finishSignIn(returnedTo: string) {
 async function tradeForSession(code: string, secret: string) {
   try {
     const response = await postAuth("phone/session", { code, secret });
+    if (response.status === 429 || response.status >= 500) return "unreachable";
     if (!response.ok) return "refused";
     const { token } = (await response.json()) as { token: string };
     setSession(token);
