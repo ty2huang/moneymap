@@ -146,7 +146,7 @@ test("a server that can’t update itself has to be installed again", async () =
 });
 
 test.each([
-  ["0.5.0", /0\.5\.0 is ready/, 1],
+  ["0.5.0", /version 0\.4\.0, 0\.5\.0 is ready/, 1],
   ["0.4.0", /version 0\.4\.0, up to date/, 0],
   ["", /version 0\.4\.0$/, 0],
 ])(

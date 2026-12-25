@@ -60,8 +60,10 @@ export function CodeInput(props: Props) {
             length,
             isWrong,
           });
-          // Drawn at once, because drawing another text than what was typed moves the caret to the end.
+          // All before the caret is set, because giving the input another text moves it to the end. React only does that
+          // for a code that has changed.
           flushSync(() => onType(code));
+          input.value = code;
           input.setSelectionRange(caret, caret);
           setSelection([caret, caret]);
         }}

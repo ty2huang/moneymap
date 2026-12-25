@@ -44,10 +44,7 @@ export function NetWorthPage() {
             <Icon name="lineChart" size={22} />
           </div>
           <h2>Nothing to chart yet</h2>
-          <p>
-            Once there’s a month of transactions, transfers or trades, net worth is charted here
-            month by month.
-          </p>
+          <p>Net worth is charted here month by month, starting with your first account.</p>
         </div>
       )}
       {all.length > 1 && (

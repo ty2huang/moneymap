@@ -100,7 +100,7 @@ export const PairingFields = ({ pairing, isBusy }: FieldsProps) => (
             length={CODE_LENGTH}
             value={pairing.code}
             isFound={pairing.isFound}
-            isWrong={!!pairing.errors.code}
+            isWrong={pairing.code.length === CODE_LENGTH && !!pairing.errors.code}
             isReadOnly={isBusy}
             onType={pairing.typeCode}
           />

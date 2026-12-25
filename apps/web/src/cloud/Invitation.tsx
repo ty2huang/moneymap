@@ -56,7 +56,12 @@ export function Invitation({ user, code, onCorrect, onClose }: Props) {
   let content: ReactNode;
   if (problem === Code.ResourceExhausted) {
     content = (
-      <Step icon="users" title="That’s too many tries" text="Wait a minute, then try again.">
+      <Step
+        key="limited"
+        icon="users"
+        title="That’s too many tries"
+        text="Wait a minute, then try again."
+      >
         <div className="step-actions">
           <button
             type="button"
@@ -72,6 +77,7 @@ export function Invitation({ user, code, onCorrect, onClose }: Props) {
   } else if (problem) {
     content = (
       <Step
+        key="wrong"
         icon="users"
         title="This invite doesn’t work"
         text="It may have been replaced by a new one. Ask an owner of the household for its link."
@@ -90,6 +96,7 @@ export function Invitation({ user, code, onCorrect, onClose }: Props) {
     const isLate = invite.failureCount >= PATIENT_RETRIES;
     content = (
       <Step
+        key="opening"
         icon="users"
         title={isLate ? "Can’t reach MoneyMap. Still trying…" : "Opening your invite…"}
         isWorking
@@ -100,6 +107,7 @@ export function Invitation({ user, code, onCorrect, onClose }: Props) {
   } else {
     content = (
       <Step
+        key="join"
         icon="users"
         title={`Join ${name}?`}
         text={`Its owners see your name and ${user.email}, and one of them has to let you in.`}

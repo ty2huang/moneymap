@@ -2,7 +2,7 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { hasNewer, isServerOnline, needsUpdate } from "@moneymap/client/cloud/serverStates";
 import { type HomeServer, MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { OnlineState } from "../backups/OnlineState";
 import { ServerCard, ServerRow } from "../backups/ServerCard";
 import { Icon } from "../ui/Icon";
@@ -140,14 +140,21 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
 
 function Version({ server }: { server: HomeServer }) {
   const { state, version, latestVersion } = server;
+  const isInstalling = state === ServerState.UPDATING;
+  let note: ReactNode = null;
   if (state === ServerState.UPDATE_FAILED) {
-    return <span className="is-late">the update to {latestVersion || "a new version"} failed</span>;
+    note = <span className="is-late">update failed</span>;
+  } else if (hasNewer(server) && (isInstalling || isServerOnline(server))) {
+    note = `${latestVersion} is ${isInstalling ? "being installed" : "ready"}`;
+  } else if (latestVersion && isServerOnline(server) && !needsUpdate(server)) {
+    note = "up to date";
   }
-  if (hasNewer(server) && (state === ServerState.UPDATING || isServerOnline(server))) {
-    return `${latestVersion} is ${state === ServerState.UPDATING ? "being installed" : "ready"}`;
-  }
-  const isNewest = isServerOnline(server) && !needsUpdate(server) && latestVersion;
-  return `version ${version}${isNewest ? ", up to date" : ""}`;
+  return (
+    <>
+      version {version}
+      {note && <>, {note}</>}
+    </>
+  );
 }
 
 interface MovingProps {
