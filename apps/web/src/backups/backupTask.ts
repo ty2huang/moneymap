@@ -34,8 +34,9 @@ const PROBLEMS: Record<pb.BackupTask_Problem, string> = {
 
 // Its message is for people.
 export class BackupProblem extends Error {
-  readonly title: string;
-  constructor(message: string, title = "Backup failed") {
+  // Instead of that it failed.
+  readonly title: string | undefined;
+  constructor(message: string, title?: string) {
     super(message);
     this.title = title;
   }

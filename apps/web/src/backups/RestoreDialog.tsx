@@ -1,10 +1,9 @@
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import type { Backup, ListBackupsResponse } from "@moneymap/contract/home";
 import { useId, useState } from "react";
 import { ago } from "../lib/dates";
 import { Dialog } from "../ui/Dialog";
-import { momentText } from "./times";
-import { useBackupList, useRestore } from "./useBackups";
+import { BackupTime, madeAt } from "./BackupTime";
+import { useBackupList, useBackupTask } from "./useBackups";
 
 interface Props {
   timeZone: string;
@@ -14,19 +13,9 @@ interface Props {
 export function RestoreDialog({ timeZone, onClose }: Props) {
   const { data: list, isError } = useBackupList();
   const [chosen, setChosen] = useState<Backup>();
-  const restore = useRestore();
+  const restore = useBackupTask();
   const backup = chosen ?? list?.backups[0];
-  const when = backup && <b>{momentText(madeAt(backup), timeZone)}</b>;
 
-  if (restore.isSuccess)
-    return (
-      <Dialog title="Backup restored" size="sm" onClose={onClose}>
-        <p className="confirm-text">
-          Everyone’s records are back to how they were at {when}.
-          {restore.data.backupTask?.canUndo && " To undo this, restore the latest backup."}
-        </p>
-      </Dialog>
-    );
   return (
     <Dialog
       title="Restore a backup"
@@ -37,7 +26,8 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
       onSubmit={() => {
         if (!backup) return;
         setChosen(backup);
-        restore.mutate(backup.id);
+        // Then BackupResult says how it went.
+        restore.mutate(backup, { onSettled: onClose });
       }}
       onClose={onClose}
     >
@@ -46,13 +36,9 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
           <Choices list={list} chosen={backup} timeZone={timeZone} onChoose={setChosen} />
           {backup && (
             <p className="confirm-text">
-              Everyone’s records go back to how they were at {when}. Anything added, changed or
-              deleted since is undone. The current records are backed up first.
-            </p>
-          )}
-          {restore.isError && (
-            <p className="field-error" role="alert">
-              {restore.error.message}
+              Everyone’s records go back to how they were at{" "}
+              <BackupTime backup={backup} timeZone={timeZone} />. Anything added, changed or deleted
+              since is undone. The current records are backed up first.
             </p>
           )}
         </fieldset>
@@ -64,9 +50,6 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
     </Dialog>
   );
 }
-
-// The server always sends it.
-const madeAt = ({ madeAt }: Backup) => (madeAt ? timestampDate(madeAt) : new Date(0));
 
 interface ChoicesProps {
   list: ListBackupsResponse;
@@ -100,7 +83,7 @@ function Choices({ list: { backups, folderMissing }, chosen, timeZone, onChoose 
                 onChange={() => onChoose(backup)}
               />
               <span>
-                <b>{momentText(madeAt(backup), timeZone)}</b>
+                <BackupTime backup={backup} timeZone={timeZone} />
                 <small>
                   {[
                     i === 0 && "Latest",

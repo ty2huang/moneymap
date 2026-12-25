@@ -222,14 +222,18 @@ test("doesn’t claim that a backup worked if the server forgot about it", async
 });
 
 test.each(["before", "after"])("a restore cuts the connection %s it’s answered", async (cutOff) => {
-  const canUndo = cutOff === "after";
-  const started = serve({ state: BackupTask_State.DONE, canUndo }, { cutOff });
+  const madeAt = { seconds: BigInt(Date.UTC(2026, 11, 24, 21) / 1000) };
+  const started = serve({ state: BackupTask_State.DONE, replaced: { madeAt } }, { cutOff });
   await press("Restore a backup");
   expect(await screen.findAllByRole("radio")).toHaveLength(1);
   await press("Replace and restore");
+  expect(await screen.findByRole("button", { name: "Restoring…", hidden: false })).toBeDefined();
+  // As with the browser's Back button.
+  fireEvent.click(screen.getByRole("button", { name: "Another page", hidden: true }));
+  expect(screen.queryByRole("dialog")).toBeNull();
   const dialog = await screen.findByRole("dialog", { name: "Backup restored" }, SOON);
   expect(dialog.textContent).toContain("3:00am on Dec 24, 2026");
-  expect(dialog.textContent?.includes("To undo this")).toBe(canUndo);
+  expect(dialog.textContent).toContain("To undo this, restore the backup from 4:00pm on Dec 24");
   expect(started).toMatchObject([{ case: "startRestore", value: { backupId: "new" } }]);
 });
 
@@ -240,7 +244,9 @@ test("an owner restores an older backup", async () => {
   expect(screen.getByRole("radio", { name: /Dec 23.*Before a restore/ })).toBeDefined();
   fireEvent.click(screen.getByRole("radio", { name: /Dec 22/ }));
   await press("Replace and restore");
-  expect((await screen.findByRole("alert", undefined, SOON)).textContent).toContain("recovery key");
+  const dialog = await screen.findByRole("dialog", { name: "Restore failed" }, SOON);
+  expect(dialog.textContent).toContain("recovery key");
+  expect(screen.getAllByRole("dialog")).toHaveLength(1);
   expect(started).toMatchObject([{ value: { backupId: "old" } }]);
 });
 

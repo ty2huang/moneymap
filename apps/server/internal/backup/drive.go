@@ -1,42 +1,36 @@
 package backup
 
-import "time"
+import (
+	"context"
+	"time"
+
+	"golang.org/x/sync/singleflight"
+)
 
 const driveTimeout = 2 * time.Second
 
-// driveCheck finds out if a folder is on the records' drive. A drive that doesn't answer can block it for as long as it
-// likes, so only one runs at a time.
-type driveCheck struct {
-	folder string
-	done   chan struct{}
-	isSame bool // once done, false for a folder that's known to sync
+// soon does something with a folder, but only waits for it until ctx is done, because a drive that doesn't answer can take
+// as long as it likes and can't be cancelled. While that goes on, others with the same key wait for the same answer, so that
+// they don't pile up. They get the same value, so nobody may change it.
+func soon[T any](ctx context.Context, group *singleflight.Group, key string, do func() (T, error)) (T, error) {
+	answer := group.DoChan(key, func() (any, error) { return do() })
+	select {
+	case got := <-answer:
+		return got.Val.(T), got.Err
+	case <-ctx.Done():
+		var none T
+		return none, ctx.Err()
+	}
 }
 
-// isOnSameDrive is false if the folder's drive isn't there or doesn't answer soon, because then it's another one.
+// isOnSameDrive is false if the folder's drive isn't there or doesn't answer soon, because then it's another one. It's also
+// false for a folder that's known to sync.
 func (b *Backups) isOnSameDrive(folder string) bool {
-	b.mu.Lock()
-	check := b.drive
-	if check == nil || check.folder != folder {
-		check = &driveCheck{folder: folder, done: make(chan struct{})}
-		b.drive = check
-		go func() {
-			isSame, _ := sameDrive(b.dir, folder)
-			check.isSame = isSame && !isKnownToSync(folder)
-			close(check.done)
-			b.mu.Lock()
-			defer b.mu.Unlock()
-			if b.drive == check {
-				b.drive = nil
-			}
-		}()
-	}
-	b.mu.Unlock()
-	timeout := time.NewTimer(driveTimeout)
-	defer timeout.Stop()
-	select {
-	case <-check.done:
-		return check.isSame
-	case <-timeout.C:
-		return false
-	}
+	ctx, cancel := context.WithTimeout(context.Background(), driveTimeout)
+	defer cancel()
+	isSame, err := soon(ctx, &b.slow, "drive "+folder, func() (bool, error) {
+		isSame, err := sameDrive(b.dir, folder)
+		return isSame && !isKnownToSync(folder), err
+	})
+	return err == nil && isSame
 }

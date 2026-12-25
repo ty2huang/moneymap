@@ -68,8 +68,10 @@ func TestAnAppStartsABackupAndRestoresIt(t *testing.T) {
 		if err := f.result(); err != nil {
 			t.Fatal(err)
 		}
-		if !f.LatestTask(household.ID).CanUndo {
-			t.Error("it doesn't say that the replaced records are backed up")
+		if replaced := f.LatestTask(household.ID).Replaced; replaced == nil || !slices.ContainsFunc(f.list(), func(one Backup) bool {
+			return one.ID() == replaced.ID() && one.MadeAt.Equal(replaced.MadeAt) && one.IsBeforeRestore == replaced.IsBeforeRestore
+		}) {
+			t.Errorf("it says that the replaced records are in %v", replaced)
 		}
 		if state, err := f.records.State(t.Context(), owner); err != nil || state.Seq != wantChanges {
 			t.Errorf("got %v and %v, want records with %d changes", state, err, wantChanges)
@@ -240,7 +242,7 @@ func TestRestoringOnAnUntouchedServerCantBeUndone(t *testing.T) {
 	replacement.setFolder(folder)
 	replacement.run()
 	replacement.start(made.ID())
-	if err := replacement.result(); err != nil || replacement.LatestTask(household.ID).CanUndo {
+	if err := replacement.result(); err != nil || replacement.LatestTask(household.ID).Replaced != nil {
 		t.Errorf("got %v and %v", err, replacement.LatestTask(household.ID))
 	}
 }

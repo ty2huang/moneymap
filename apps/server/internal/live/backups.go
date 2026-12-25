@@ -82,7 +82,15 @@ func describeTask(task *backup.Task) *homev1.BackupTask {
 			Id: task.ID, State: homev1.BackupTask_STATE_FAILED, Problem: taskProblems[backup.ProblemOf(task.Err)],
 		}
 	}
-	return &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_DONE, Unchanged: task.IsUnchanged, CanUndo: task.CanUndo}
+	done := &homev1.BackupTask{Id: task.ID, State: homev1.BackupTask_STATE_DONE, Unchanged: task.IsUnchanged}
+	if task.Replaced != nil {
+		done.Replaced = describeBackup(*task.Replaced)
+	}
+	return done
+}
+
+func describeBackup(one backup.Backup) *homev1.Backup {
+	return &homev1.Backup{Id: one.ID(), MadeAt: timestamppb.New(one.MadeAt), BeforeRestore: one.IsBeforeRestore}
 }
 
 // startTask starts a restore, or a backup if backupID is empty.
@@ -110,9 +118,7 @@ func (s *session) listBackups(ctx context.Context, m member.Member, requestID ui
 		}
 		response := &homev1.ListBackupsResponse{FolderMissing: !isWhole}
 		for _, one := range backups {
-			response.Backups = append(response.Backups, &homev1.Backup{
-				Id: one.ID(), MadeAt: timestamppb.New(one.MadeAt), BeforeRestore: one.IsBeforeRestore,
-			})
+			response.Backups = append(response.Backups, describeBackup(one))
 		}
 		s.send(requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Backups{Backups: response}})
 	})

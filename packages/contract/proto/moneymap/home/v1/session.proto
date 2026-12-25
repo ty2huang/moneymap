@@ -326,8 +326,8 @@ message BackupTask {
   Problem problem = 3;
   // Only for a backup that's done. No new one was made, because nothing has changed since the last.
   bool unchanged = 4;
-  // Only for a restore that's done. The records that it replaced are in the latest backup. False if there were none.
-  bool can_undo = 5;
+  // Only for a restore that's done. The backup that has the records that it replaced. Missing if there were none.
+  Backup replaced = 5;
 
   enum State {
     STATE_UNSPECIFIED = 0;

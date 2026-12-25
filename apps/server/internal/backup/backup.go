@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"filippo.io/age"
+	"golang.org/x/sync/singleflight"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
@@ -55,6 +56,7 @@ type Backups struct {
 	started chan struct{} // a task
 
 	startWithin time.Duration
+	slow        singleflight.Group // for soon
 
 	mu       sync.Mutex
 	settings settings
@@ -62,7 +64,6 @@ type Backups struct {
 	failure  failure
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
-	drive           *driveCheck
 	task            *Task // the latest one, or nil
 }
 
@@ -778,7 +779,7 @@ func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Ba
 	if chosen == "" || chosen == b.standardFolder() {
 		return backups, true, nil
 	}
-	more, err := listSoon(ctx, chosen, householdID, now)
+	more, err := b.listSoon(ctx, chosen, householdID, now)
 	if err != nil {
 		slog.Warn("listing backups", "error", err)
 	}
@@ -792,29 +793,18 @@ func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Ba
 	return backups, err == nil, nil
 }
 
-// listSoon gives up on a drive that doesn't answer, because reading a folder can't be cancelled. It can return backups
-// and an error, if the folder may not be the right one.
-func listSoon(ctx context.Context, folder, householdID string, now time.Time) ([]Backup, error) {
+// listSoon gives up on a drive that doesn't answer. It can return backups and an error, if the folder may not be the right
+// one.
+func (b *Backups) listSoon(ctx context.Context, folder, householdID string, now time.Time) ([]Backup, error) {
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	type result struct {
-		backups []Backup
-		err     error
-	}
-	listed := make(chan result, 1)
-	go func() {
+	return soon(ctx, &b.slow, "list "+householdID+" "+folder, func() ([]Backup, error) {
 		backups, err := list(folder, householdID, now)
 		if err == nil {
 			err = recogniseFolder(folder)
 		}
-		listed <- result{backups, err}
-	}()
-	select {
-	case found := <-listed:
-		return found.backups, found.err
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
+		return backups, err
+	})
 }
 
 // Inspect opens a backup and checks it. key is only needed if it was made with a recovery key that this server never had.
@@ -843,26 +833,27 @@ func (b *Backups) Restore(ctx context.Context, path, key string) error {
 	return err
 }
 
-// restore is for a caller that has started. hasCopy is false if there were no records to back up first.
-func (b *Backups) restore(ctx context.Context, path, key string) (hasCopy bool, err error) {
+// restore is for a caller that has started. replaced is the backup that has the records from before, or nil
+// if there were none.
+func (b *Backups) restore(ctx context.Context, path, key string) (replaced *Backup, err error) {
 	work, done, err := b.workspace(ctx)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	defer done()
 	_, typed, err := b.prepare(ctx, path, key, work)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	if typed != nil {
 		b.mu.Lock()
 		err := b.keys.add(ctx, typed)
 		b.mu.Unlock()
 		if err != nil {
-			return false, err
+			return nil, err
 		}
 		if err := b.ConfirmKey(ctx); err != nil {
-			return false, err
+			return nil, err
 		}
 	}
 	if err := b.records.Replace(ctx, work, func() error {
@@ -877,16 +868,22 @@ func (b *Backups) restore(ctx context.Context, path, key string) (hasCopy bool, 
 		if err != nil {
 			return fmt.Errorf("backing up the records that would be replaced: %w", err)
 		}
-		hasCopy = true
+		b.mu.Lock()
+		newest := *b.settings.latestFor("")
+		b.mu.Unlock()
+		_, isBeforeRestore, _ := parseName(newest.File, household.ID)
+		replaced = &Backup{
+			Path: filepath.Join(b.standardFolder(), newest.File), MadeAt: newest.At, IsBeforeRestore: isBeforeRestore,
+		}
 		return nil
 	}); err != nil {
-		return false, err
+		return nil, err
 	}
 	slog.Info("restored a backup")
-	if hasCopy {
+	if replaced != nil {
 		b.tidy(ctx, "")
 	}
-	return hasCopy, nil
+	return replaced, nil
 }
 
 // prepare returns the typed key if that's the one that opened the backup.
