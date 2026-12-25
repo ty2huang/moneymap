@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { queries } from "../device/queries";
 import { toast } from "../ui/toast";
 import { forgetPerson, users } from "./api";
+import { chooseFrom } from "./chosenHousehold";
 
 const LOOK_FOR_ANSWER_MS = 15_000;
 
@@ -16,9 +17,14 @@ export const useMe = () =>
       const before = queries.getQueryData<GetMeResponse>(["me"]);
       const now = await fetchMe(users, signal);
       if (!now) {
-        forgetPerson();
+        const { lostEdits } = forgetPerson();
+        if (lostEdits) {
+          const changes = lostEdits === 1 ? "change" : `${lostEdits} changes`;
+          toast(`You’re signed out, and your last ${changes} couldn’t be saved.`, "bad");
+        }
         throw new Error("The session has ended");
       }
+      chooseFrom(now.households);
       if (before)
         for (const { text, isGood } of newsIn(before, now)) toast(text, isGood ? "good" : "info");
       return now;

@@ -42,9 +42,29 @@ function open(file: File): Kept | null {
   }
 }
 
+function tryOpen(file: File): { kept?: Kept; problem?: UnsavedProblem } {
+  try {
+    const kept = open(file);
+    return kept ? { kept } : { problem: "lost" };
+  } catch (error) {
+    console.error("Couldn't read unsaved edits", error);
+    return { problem: "unreadable" };
+  }
+}
+
 // What can go wrong with a person's edits: the latest ones aren't kept, such as because the phone is full, so they're only
 // sent if the app keeps running. Or ones from before can't be read, for now or for good.
 export type UnsavedProblem = "not-kept" | "unreadable" | "lost";
+
+// Of the household that was opened last.
+let countUnkept = () => 0;
+
+// For when its person is signed out. Gives back how many edits are lost, because they were only in memory.
+export function letGoOfUnsaved(): number {
+  const count = countUnkept();
+  countUnkept = () => 0;
+  return count;
+}
 
 // A person's edits that their home server doesn't have yet. They're records, so they're encrypted, with a key in the
 // phone's keychain. They don't go there themselves, because it's only meant for a few KB.
@@ -106,56 +126,47 @@ export function unsavedFile(
     } catch (error) {
       console.error("Couldn't keep the unsaved edits", error);
       isKeySaved = false;
-      // With no edits left, it's enough if the old files are gone.
-      if (!commits.length) files = removeAll(files);
+      // With no edits left, it's enough if the old files are gone. The oldest go first, because the newest says that it
+      // replaces them.
+      while (!commits.length && files.length && !removeAll(files.slice(-1)).length) files.pop();
       notKept = commits.length || files.length ? commits : null;
       if (commits.length) onProblem("not-kept");
     }
   }
 
+  function isKept(): boolean {
+    if (notKept) write(notKept);
+    return !notKept;
+  }
+  countUnkept = () => (isKept() ? 0 : (notKept?.length ?? 0));
+
   return {
     write,
     // Whether the edits are still there after the app ends. Tries again if the last ones couldn't be kept.
-    isKept(): boolean {
-      if (notKept) write(notKept);
-      return !notKept;
-    },
+    isKept,
     read(): UnsavedCommit[] {
-      const lists: UnsavedCommit[][] = [];
-      const replaced = new Set<string>();
-      const old: File[] = [];
       const found = new Directory(Paths.document)
         .list()
         .filter((entry): entry is File => entry instanceof File && entry.name.startsWith(start))
-        .sort((a, b) => (a.name > b.name ? -1 : 1));
-      for (const file of found) {
-        if (replaced.has(file.name)) {
-          old.push(file);
-          continue;
-        }
-        try {
-          const kept = open(file);
-          if (kept) {
-            files.push(file);
-            lists.unshift(kept.commits);
-            for (const name of kept.replaces) replaced.add(name);
-          } else {
-            onProblem("lost");
-            removeAll([file]);
-          }
-        } catch (error) {
-          console.error("Couldn't read unsaved edits", error);
-          onProblem("unreadable");
-        }
+        .sort((a, b) => (a.name < b.name ? -1 : 1))
+        .map((file) => ({ file, ...tryOpen(file) }));
+      // Not by their order, because the phone's clock can have been set back.
+      const replaced = new Set(found.flatMap(({ kept }) => kept?.replaces ?? []));
+      const old = found.filter(({ file }) => replaced.has(file.name));
+      const current = found.filter(({ file }) => !replaced.has(file.name));
+      for (const { file, problem } of current) {
+        if (problem) onProblem(problem);
+        if (problem === "lost") removeAll([file]);
       }
+      const readable = current.filter(({ problem }) => !problem);
+      files = [...readable.map(({ file }) => file), ...removeAll(old.map(({ file }) => file))];
       // While the phone still has room for it.
       try {
         if (!knownKey()) newKey();
       } catch (error) {
         console.error("Couldn't make a key for unsaved edits", error);
       }
-      files.push(...removeAll(old));
-      return lists.flat();
+      return readable.flatMap(({ kept }) => kept?.commits ?? []);
     },
   };
 }

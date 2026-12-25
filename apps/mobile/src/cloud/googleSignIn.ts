@@ -61,10 +61,26 @@ export async function signInWithGoogle() {
 
 export const isReturnAddress = (url: string) => url.startsWith(RETURN_ADDRESS);
 
+// Null for an address that isn't from the cloud. Other apps can open any.
+function answerIn(address: string): { code: string | null } | null {
+  try {
+    const { searchParams } = new URL(address);
+    const code = searchParams.get("code");
+    return code || searchParams.has("error") ? { code } : null;
+  } catch {
+    return null;
+  }
+}
+
 let isFinishing = false;
 
 // The app can get an address more than once, and from other apps. Only the first one that comes back for a secret counts.
 export async function finishSignIn(returnedTo: string) {
+  const answer = answerIn(returnedTo);
+  if (!answer) {
+    if (!isFinishing) signingIn.setState({ isBusy: false });
+    return;
+  }
   let secret: string | null;
   try {
     secret = secrets.get(SECRET);
@@ -80,8 +96,7 @@ export async function finishSignIn(returnedTo: string) {
   }
   isFinishing = true;
   signingIn.setState({ isBusy: true, problem: null });
-  const code = new URL(returnedTo).searchParams.get("code");
-  const problem = code ? await tradeForSession(code, secret) : "refused";
+  const problem = answer.code ? await tradeForSession(answer.code, secret) : "refused";
   isFinishing = false;
   signingIn.setState({ isBusy: false, problem });
 }

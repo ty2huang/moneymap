@@ -1,6 +1,6 @@
 import type { UnsavedCommit } from "@moneymap/client/data/client";
 import { beforeEach, expect, test, vi } from "vitest";
-import { unsavedFile } from "./unsaved";
+import { letGoOfUnsaved, unsavedFile } from "./unsaved";
 
 const phone = vi.hoisted(() => ({
   files: new Map<string, Uint8Array>(),
@@ -158,4 +158,28 @@ test("lets go of answered edits on a full phone", () => {
   expect(phone.files.size).toBe(0);
   expect(first.isKept()).toBe(true);
   expect(onProblem).not.toHaveBeenCalled();
+});
+
+test("doesn't bring back answered edits if the phone's clock was set back", () => {
+  const first = start();
+  first.write([commit("refused"), commit("two")]);
+  phone.isEnding = true;
+  first.write([commit("two")]);
+  phone.isEnding = false;
+  const [older, newer] = [...phone.files.keys()].sort() as [string, string];
+  phone.files.set(older.slice(0, -36), phone.files.get(newer) as Uint8Array);
+  phone.files.delete(newer);
+  expect(idsIn(start().read())).toEqual(["two"]);
+});
+
+test("says how many edits are lost when someone is signed out", () => {
+  const file = start();
+  file.write([commit("one")]);
+  expect(letGoOfUnsaved()).toBe(0);
+  const next = start();
+  next.read();
+  phone.isFull = true;
+  next.write([commit("one"), commit("two")]);
+  expect(letGoOfUnsaved()).toBe(2);
+  expect(letGoOfUnsaved()).toBe(0);
 });

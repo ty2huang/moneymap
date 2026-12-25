@@ -83,10 +83,9 @@ test("doesn't open the session of whoever was signed in before", async () => {
   expect((await start()).session.getState().token).toBeNull();
 });
 
-test("says so if nothing on the phone could forget someone", async () => {
+test("says so if someone may be signed in again", async () => {
   const { beginSession, endSession } = await start();
   beginSession("jordan");
-  phone.isKeychainStuck = true;
   phone.isFileStuck = true;
   expect(endSession()).toBe(false);
 });

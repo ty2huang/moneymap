@@ -37,10 +37,11 @@ export function beginSession(token: string) {
   session.setState({ token });
 }
 
-// Whether the phone also forgot it for the next start.
+// Whether the phone also forgot it for the next start. That's up to the mark, because Android's keychain doesn't say if it
+// couldn't remove something.
 export function endSession(): boolean {
   session.setState({ token: null });
-  const isUnmarked = attempt(signInMark.remove);
-  const isRemoved = attempt(() => secrets.remove(KEY));
-  return isUnmarked || isRemoved;
+  const isForgotten = attempt(signInMark.remove);
+  attempt(() => secrets.remove(KEY));
+  return isForgotten;
 }

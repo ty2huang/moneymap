@@ -112,8 +112,12 @@ export function OpenHousehold({ household, others, user, children }: Props) {
       <ServerChanged
         serverKey={serverKey}
         onTrust={() => {
-          access.trust(serverKey);
-          retry();
+          try {
+            access.trust(serverKey);
+            retry();
+          } catch (error) {
+            console.error("Couldn't remember the computer", error);
+          }
         }}
         footer={footer}
       />

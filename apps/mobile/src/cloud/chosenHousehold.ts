@@ -18,6 +18,14 @@ export const chosenHousehold = createStore<{ id: string | null }>(() => ({
   id: attempt(() => secrets.get(KEY)),
 }));
 
+// Keeps to the household that's shown because the person isn't in the chosen one. Otherwise being let into that one again
+// would switch to it, in the middle of what they're doing.
+export function chooseFrom(households: readonly { id: string }[]) {
+  const { id } = chosenHousehold.getState();
+  const [first] = households;
+  if (first && !households.some((household) => household.id === id)) openHousehold(first.id);
+}
+
 export function openHousehold(id: string) {
   attempt(() => secrets.set(KEY, id));
   chosenHousehold.setState({ id });
