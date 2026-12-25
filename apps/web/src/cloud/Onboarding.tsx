@@ -1,16 +1,25 @@
+import type { IconName } from "@moneymap/client/look/icons";
 import type { Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import type { ReactNode } from "react";
+import { type ReactNode, type SubmitEvent, useState } from "react";
 import { Avatar } from "../app/Avatar";
 import { Brand } from "../app/Brand";
+import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { households } from "./api";
-import { CreateHousehold } from "./CreateHousehold";
+import { NameFields, useNewHousehold } from "./CreateHousehold";
 import { JoinHousehold } from "./JoinHousehold";
+import { PairingFields } from "./pairing";
 import { SignOut } from "./SignOut";
+import { Step } from "./Step";
 
 const firstWordOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+
+const submitting = (submit: () => void) => (e: SubmitEvent) => {
+  e.preventDefault();
+  submit();
+};
 
 interface Props {
   user: User;
@@ -19,47 +28,122 @@ interface Props {
   onCreated: (householdId: string) => void;
 }
 
+// On "start", people who asked to join a household see that they're waiting, and others choose what to do.
+type StepName = "start" | "choose" | "name" | "computer" | "join";
+
 export function Onboarding({ user, waitingFor, onInvite, onCreated }: Props) {
-  return (
-    <OnboardLayout user={user}>
-      <div className="onboard-intro">
-        <h1>Welcome, {firstWordOf(user.name)}</h1>
-        <p>
-          Everything here lives in a <strong>household</strong>: a shared space for accounts, assets
-          and transactions. Create one, or ask to join one someone has already set up.
-        </p>
-      </div>
-      {!!waitingFor.length && (
-        <div className="stack waiting-list">
-          {waitingFor.map((household) => (
-            <Waiting key={household.id} household={household} />
-          ))}
+  const [{ step, hasMoved }, setAt] = useState<{ step: StepName; hasMoved: boolean }>({
+    step: "start",
+    hasMoved: false,
+  });
+  // Here, so that it's kept when someone goes back a step.
+  const made = useNewHousehold(onCreated);
+  const go = (to: StepName) => () => setAt({ step: to, hasMoved: true });
+  const isWaiting = !!waitingFor.length;
+
+  let content: ReactNode;
+  if (step === "name") {
+    content = (
+      <Step
+        key="name"
+        title="Name your household"
+        text="Everyone you invite sees this name."
+        place={{ step: 1, of: 2 }}
+        onBack={go("choose")}
+      >
+        <form
+          className="form-stack"
+          noValidate
+          onSubmit={submitting(() => made.hasName() && go("computer")())}
+        >
+          <NameFields made={made} nameRef={focusOnMount} />
+          <button type="submit" className="btn btn-primary btn-lg btn-block">
+            Continue
+          </button>
+        </form>
+      </Step>
+    );
+  } else if (step === "computer") {
+    content = (
+      <Step
+        key="computer"
+        title="Connect your home computer"
+        text="Your records are kept there, not with us."
+        place={{ step: 2, of: 2 }}
+        onBack={go("name")}
+        isFocused
+      >
+        <form className="form-stack" noValidate onSubmit={submitting(made.submit)}>
+          <PairingFields pairing={made.pairing} />
+          <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={made.isBusy}>
+            {made.isBusy ? "Creating…" : "Create household"}
+          </button>
+        </form>
+      </Step>
+    );
+  } else if (step === "join") {
+    content = (
+      <Step
+        key="join"
+        title="Join a household"
+        text="Ask one of its owners for the code or link."
+        onBack={go("choose")}
+      >
+        <JoinHousehold onInvite={onInvite} />
+      </Step>
+    );
+  } else if (step === "start" && isWaiting) {
+    content = (
+      <Waiting key="waiting" waitingFor={waitingFor} isFocused={hasMoved} onOther={go("choose")} />
+    );
+  } else {
+    content = (
+      <Step
+        key="choose"
+        title={`Welcome, ${firstWordOf(user.name)}`}
+        text="Start a household, or join one."
+        onBack={isWaiting ? go("start") : undefined}
+        isFocused={hasMoved}
+      >
+        <div className="choices">
+          <Choice
+            icon="home"
+            title="Start a household"
+            text="Just you, or people you invite"
+            onClick={go("name")}
+          />
+          <Choice
+            icon="key"
+            title="Join a household"
+            text="With an invite code or link"
+            onClick={go("join")}
+          />
         </div>
-      )}
-      <div className="onboard-grid">
-        <section className="card onboard-card">
-          <div className="onboard-icon">
-            <Icon name="home" size={22} />
-          </div>
-          <h2>Create a household</h2>
-          <p>Start fresh. You’ll be the owner and can invite others whenever you’re ready.</p>
-          <CreateHousehold user={user} onCreated={onCreated} />
-        </section>
-        <section className="card onboard-card">
-          <div className="onboard-icon">
-            <Icon name="key" size={22} />
-          </div>
-          <h2>Join with an invite code</h2>
-          <p>
-            Ask a household owner for their code or invite link. Once you’ve asked to join, one of
-            its owners lets you in.
-          </p>
-          <JoinHousehold onInvite={onInvite} />
-        </section>
-      </div>
-    </OnboardLayout>
-  );
+      </Step>
+    );
+  }
+  return <OnboardLayout user={user}>{content}</OnboardLayout>;
 }
+
+interface ChoiceProps {
+  icon: IconName;
+  title: string;
+  text: string;
+  onClick: () => void;
+}
+
+const Choice = ({ icon, title, text, onClick }: ChoiceProps) => (
+  <button type="button" className="choice" onClick={onClick}>
+    <span className="choice-icon">
+      <Icon name={icon} size={24} />
+    </span>
+    <span className="choice-text">
+      <strong>{title}</strong>
+      <span>{text}</span>
+    </span>
+    <Icon name="chevronRight" size={20} />
+  </button>
+);
 
 export const BackButton = ({ onClick }: { onClick: () => void }) => (
   <button type="button" className="btn btn-ghost btn-sm onboard-back" onClick={onClick}>
@@ -69,13 +153,13 @@ export const BackButton = ({ onClick }: { onClick: () => void }) => (
 
 interface LayoutProps {
   user: User;
-  // For a single card, or a page of the app.
-  width?: "card" | "page";
+  // For a page of the app, instead of a step.
+  isPage?: boolean;
   children: ReactNode;
 }
 
-export const OnboardLayout = ({ user, width, children }: LayoutProps) => (
-  <div className="onboard">
+export const OnboardLayout = ({ user, isPage = false, children }: LayoutProps) => (
+  <div className={`onboard ${isPage ? "is-page" : ""}`}>
     <header className="onboard-top">
       <Brand />
       <div className="onboard-user">
@@ -84,7 +168,7 @@ export const OnboardLayout = ({ user, width, children }: LayoutProps) => (
         <SignOut />
       </div>
     </header>
-    <main className={`onboard-main ${width ? `is-${width}` : ""}`}>{children}</main>
+    <main className="onboard-main">{children}</main>
   </div>
 );
 
@@ -100,30 +184,51 @@ export function useCancelRequest(householdId: string) {
   });
 }
 
-function Waiting({ household: { id, name } }: { household: Household }) {
+interface WaitingProps {
+  waitingFor: Household[];
+  isFocused: boolean;
+  onOther: () => void;
+}
+
+function Waiting({ waitingFor, isFocused, onOther }: WaitingProps) {
+  const [first, ...others] = waitingFor;
+  return (
+    <Step
+      icon="clock"
+      title={first && !others.length ? `Waiting for ${first.name}` : "Waiting to be let in"}
+      text="This page opens the household once an owner lets you in."
+      isFocused={isFocused}
+    >
+      {others.length ? (
+        <ul className="card waiting-list">
+          {waitingFor.map((household) => (
+            <li key={household.id}>
+              <span>{household.name}</span>
+              <CancelRequest household={household} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        first && <CancelRequest household={first} />
+      )}
+      <button type="button" className="link" onClick={onOther}>
+        Start or join another household
+      </button>
+    </Step>
+  );
+}
+
+function CancelRequest({ household: { id, name } }: { household: Household }) {
   const cancel = useCancelRequest(id);
   return (
-    <section className="card waiting-card">
-      <div className="onboard-icon">
-        <Icon name="clock" size={22} />
-      </div>
-      <div className="waiting-text">
-        <h2>Waiting for {name}</h2>
-        <p>
-          You’ll have access once one of its owners lets you in. This page changes when they do.
-        </p>
-      </div>
-      <div className="waiting-actions">
-        <button
-          type="button"
-          className="btn btn-ghost btn-sm"
-          aria-label={`Cancel your request to join ${name}`}
-          disabled={cancel.isPending || cancel.isSuccess}
-          onClick={() => cancel.mutate()}
-        >
-          Cancel request
-        </button>
-      </div>
-    </section>
+    <button
+      type="button"
+      className="btn btn-secondary"
+      aria-label={`Cancel your request to join ${name}`}
+      disabled={cancel.isPending || cancel.isSuccess}
+      onClick={() => cancel.mutate()}
+    >
+      Cancel request
+    </button>
   );
 }

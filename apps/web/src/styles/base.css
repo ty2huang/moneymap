@@ -289,7 +289,7 @@ code {
   gap: 6px;
   min-width: 0;
 }
-.field > label {
+.field > :is(label, .field-label) {
   display: flex;
   justify-content: space-between;
   align-items: baseline;

@@ -1,0 +1,26 @@
+.computer-rules {
+  padding: 14px 16px;
+  border-radius: 12px;
+  background: var(--accent-soft);
+}
+.computer-rules strong {
+  font-weight: 650;
+  color: var(--accent-ink);
+}
+.computer-rules ul {
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-weight: 550;
+}
+.computer-rules li {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.computer-rules .icon {
+  color: var(--accent);
+}

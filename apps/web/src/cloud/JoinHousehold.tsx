@@ -1,6 +1,7 @@
 import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
-import { type SubmitEvent, useState } from "react";
+import { type Ref, type SubmitEvent, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
+import { focusOnMount } from "../ui/focus";
 
 type OnInvite = (code: string) => void;
 
@@ -22,15 +23,21 @@ function useTypedInvite(onInvite: OnInvite) {
   };
 }
 
-const InviteField = ({ invite }: { invite: ReturnType<typeof useTypedInvite> }) => (
+interface FieldProps {
+  invite: ReturnType<typeof useTypedInvite>;
+  inputRef?: Ref<HTMLInputElement>;
+}
+
+const InviteField = ({ invite, inputRef }: FieldProps) => (
   <Field label="Invite code or link" error={invite.error}>
     {(field) => (
       <input
         {...field}
+        ref={inputRef}
         className="input"
         autoComplete="off"
         spellCheck={false}
-        placeholder="XXXX-XXXX"
+        placeholder="ABCD-1234"
         value={invite.typed}
         onChange={(e) => invite.type(e.target.value)}
       />
@@ -46,8 +53,8 @@ export function JoinHousehold({ onInvite }: { onInvite: OnInvite }) {
   };
   return (
     <form className="form-stack" noValidate onSubmit={submit}>
-      <InviteField invite={invite} />
-      <button type="submit" className="btn btn-secondary btn-block">
+      <InviteField invite={invite} inputRef={focusOnMount} />
+      <button type="submit" className="btn btn-primary btn-lg btn-block">
         Continue
       </button>
     </form>

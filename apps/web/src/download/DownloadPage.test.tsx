@@ -6,17 +6,19 @@ import { DownloadPage } from "./DownloadPage";
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+  vi.unstubAllEnvs();
+  vi.resetModules();
 });
 
 const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0.0.0";
 const LINUX = "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/143.0.0.0";
 const PHONE = "Mozilla/5.0 (Linux; Android 10; K) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile";
 
-function renderIn(userAgent: string, writeText = async (_text: string) => {}) {
+function renderIn(userAgent: string, writeText = async (_text: string) => {}, Page = DownloadPage) {
   vi.stubGlobal("navigator", { userAgent, clipboard: { writeText } });
   render(
     <>
-      <DownloadPage />
+      <Page />
       <Toasts />
     </>,
   );
@@ -48,6 +50,22 @@ test.each([
 ])("links “%s” to %s", (name, file) => {
   renderIn(PHONE);
   expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`${LATEST}/${file}`);
+});
+
+test("only offers the staging server on staging", async () => {
+  vi.resetModules();
+  vi.stubEnv("VITE_STAGING", "true");
+  const { DownloadPage: StagingPage } = await import("./DownloadPage");
+  renderIn(LINUX, undefined, StagingPage);
+  screen.getByRole("heading", { name: "Download MoneyMap Server (Staging)" });
+  screen.getByText("Open this page on a Windows computer.");
+  expect(screen.queryByRole("heading", { name: "Command line" })).toBeNull();
+  const files = screen
+    .getAllByRole("link", { name: /^Download/ })
+    .map((link) => link.getAttribute("href"));
+  expect(files).toEqual([
+    "https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe",
+  ]);
 });
 
 test("sends people on a phone to a computer", () => {

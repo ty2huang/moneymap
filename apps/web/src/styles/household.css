@@ -283,13 +283,6 @@
 .onboard-back {
   margin-bottom: 16px;
 }
-.invitation h1 {
-  margin: 14px 0 4px;
-  font-size: 20px;
-}
-.invitation .btn + .btn {
-  margin-top: 8px;
-}
 .outside-actions {
   display: flex;
   flex-wrap: wrap;
