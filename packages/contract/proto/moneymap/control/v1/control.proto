@@ -171,8 +171,8 @@ message SetBackupFolderResponse {
   BackupStatus backup = 1;
   // The old folder, if it still has backups that couldn't be moved, such as when its drive isn't plugged in. Otherwise empty.
   string backups_left_in = 2;
-  // How many of the old folder's backups are in the new one. If backups_left_in isn't empty, the old folder can still have
-  // copies of them.
+  // How many of the old folder's backups are in the new one for sure. If backups_left_in isn't empty, the old folder can
+  // still have copies of them.
   uint32 backups_moved = 3;
 }
 

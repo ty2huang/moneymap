@@ -440,8 +440,8 @@ export type SetBackupFolderResponse = Message<"moneymap.control.v1.SetBackupFold
   backupsLeftIn: string;
 
   /**
-   * How many of the old folder's backups are in the new one. If backups_left_in isn't empty, the old folder can still have
-   * copies of them.
+   * How many of the old folder's backups are in the new one for sure. If backups_left_in isn't empty, the old folder can
+   * still have copies of them.
    *
    * @generated from field: uint32 backups_moved = 3;
    */

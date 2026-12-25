@@ -36,7 +36,7 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 	f.backUpAndList()
 	f.edit()
 	f.clock = f.clock.Add(time.Hour)
-	f.backUpAndList()
+	made := f.backUpAndList()
 	others := []string{"holiday.jpg", fileName("another", f.clock, "")}
 	for _, name := range others {
 		if err := os.WriteFile(filepath.Join(standard, name), nil, 0o600); err != nil {
@@ -48,9 +48,13 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 	if err != nil || moved != (Moved{Count: 2}) || f.countIn(standard) != 0 || f.countIn(folder) != 14 {
 		t.Errorf("%d are in the new folder, after %+v, %v", f.countIn(folder), moved, err)
 	}
-	for _, backup := range f.list()[:2] {
-		if info, err := os.Stat(backup.Path); err != nil || !info.ModTime().Truncate(time.Millisecond).Equal(backup.MadeAt.Truncate(time.Millisecond)) {
-			t.Errorf("one from %v has the date %v, %v", backup.MadeAt, info.ModTime(), err)
+	for _, backup := range made {
+		info, err := os.Stat(filepath.Join(folder, filepath.Base(backup.Path)))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if off := info.ModTime().Sub(backup.MadeAt).Abs(); off > time.Millisecond {
+			t.Errorf("the file of one from %v is from %v", backup.MadeAt, info.ModTime())
 		}
 	}
 	for _, name := range others {

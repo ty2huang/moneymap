@@ -718,8 +718,8 @@ type SetBackupFolderResponse struct {
 	Backup *BackupStatus          `protobuf:"bytes,1,opt,name=backup,proto3" json:"backup,omitempty"`
 	// The old folder, if it still has backups that couldn't be moved, such as when its drive isn't plugged in. Otherwise empty.
 	BackupsLeftIn string `protobuf:"bytes,2,opt,name=backups_left_in,json=backupsLeftIn,proto3" json:"backups_left_in,omitempty"`
-	// How many of the old folder's backups are in the new one. If backups_left_in isn't empty, the old folder can still have
-	// copies of them.
+	// How many of the old folder's backups are in the new one for sure. If backups_left_in isn't empty, the old folder can
+	// still have copies of them.
 	BackupsMoved  uint32 `protobuf:"varint,3,opt,name=backups_moved,json=backupsMoved,proto3" json:"backups_moved,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

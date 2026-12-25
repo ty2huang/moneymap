@@ -295,7 +295,7 @@ func (s settings) latestOf(householdID string) (at time.Time, ok bool) {
 
 // Moved is what became of the backups in the old folder.
 type Moved struct {
-	// Count is how many are in the new folder.
+	// Count is how many are in the new folder for sure.
 	Count int
 	// LeftIn is the old folder if it still has some, which can be copies of ones that are in the new folder too.
 	LeftIn string
