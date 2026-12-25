@@ -146,9 +146,9 @@ test("a server that can’t update itself has to be installed again", async () =
 });
 
 test.each([
-  ["0.5.0", "MoneyMap Server 0.4.0 · 0.5.0 is available", 1],
-  ["0.4.0", "MoneyMap Server 0.4.0 · up to date", 0],
-  ["", "MoneyMap Server 0.4.0", 0],
+  ["0.5.0", /0\.5\.0 is ready/, 1],
+  ["0.4.0", /version 0\.4\.0, up to date/, 0],
+  ["", /version 0\.4\.0$/, 0],
 ])(
   "the Household page says how the version compares with %j",
   async (latestVersion, text, count) => {
@@ -185,7 +185,6 @@ test("the Household page works meanwhile", async () => {
   const nav = await screen.findByRole("complementary");
   fireEvent.click(within(nav).getByRole("link", { name: "Household" }));
   expect(await screen.findByText("Needs an update")).toBeDefined();
-  expect(screen.getByText("update required")).toBeDefined();
   expect(screen.getByText("Sam Park")).toBeDefined();
   fireEvent.click(await button("Update now"));
   await waitFor(() => expect(update).toHaveBeenCalledOnce());

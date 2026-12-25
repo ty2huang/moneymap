@@ -13,10 +13,12 @@ const FINAL = [Code.NotFound, Code.ResourceExhausted];
 interface Props {
   user: User;
   code: string;
+  // For a code that was typed here.
+  onCorrect?: (() => void) | undefined;
   onClose: () => void;
 }
 
-export function Invitation({ user, code, onClose }: Props) {
+export function Invitation({ user, code, onCorrect, onClose }: Props) {
   const queries = useQueryClient();
   const invite = useQuery({
     queryKey: ["invite", code],
@@ -74,7 +76,14 @@ export function Invitation({ user, code, onClose }: Props) {
         title="This invite doesn’t work"
         text="It may have been replaced by a new one. Ask an owner of the household for its link."
       >
-        {later}
+        <div className="step-actions">
+          {onCorrect && (
+            <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onCorrect}>
+              Check the code
+            </button>
+          )}
+          {later}
+        </div>
       </Step>
     );
   } else if (name === undefined) {

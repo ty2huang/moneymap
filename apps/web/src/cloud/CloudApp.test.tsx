@@ -59,7 +59,7 @@ const press = (name: string) => fireEvent.click(screen.getByRole("button", { nam
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const start = async () =>
-  fireEvent.click(await screen.findByRole("button", { name: /^Start a household/ }));
+  fireEvent.click(await screen.findByRole("button", { name: /^Create a household/ }));
 const startPairing = async () => {
   await start();
   type("Household name", "The Lee Household");
@@ -193,6 +193,48 @@ test("shows the computer of the newest code, until it’s given another name", a
   expect(created.mock.calls[0]?.[0]).toMatchObject({ pairingCode: "BBBBBB", serverLabel: "Den" });
 });
 
+test("a code that was wrong is replaced by typing the next one", async () => {
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: ({ code }) =>
+      code === "ABC234" ? refusal(404, "not_found") : { computerName: "DEN-PC" },
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  await screen.findByText(/No computer shows this code/);
+  type("Enter the code it shows", "ABC234X");
+  expect(screen.getByLabelText("Enter the code it shows")).toHaveProperty("value", "X");
+  expect(screen.queryByText(/No computer shows this code/)).toBeNull();
+  type("Enter the code it shows", "XYZ789");
+  expect(await screen.findByText("DEN-PC")).toBeDefined();
+});
+
+test("nothing can be changed while the household is being created", async () => {
+  let fail = () => {};
+  stubCloud({
+    GetMe: () => ({ user }),
+    CheckPairingCode: () => ({ computerName: "DEN-PC" }),
+    CreateHousehold: () =>
+      new Promise<Response>((resolve) => {
+        fail = () => resolve(refusal(404, "not_found"));
+      }),
+  });
+  renderApp();
+  await startPairing();
+  type("Enter the code it shows", "ABC234");
+  expect(screen.getByRole("button", { name: "Create household" })).toHaveProperty("disabled", true);
+  await screen.findByText("DEN-PC");
+  press("Create household");
+  await screen.findByRole("button", { name: "Creating…" });
+  expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", true);
+  expect(screen.getByRole("button", { name: "Rename" })).toHaveProperty("disabled", true);
+  expect(screen.getByLabelText("Enter the code it shows")).toHaveProperty("readOnly", true);
+  fail();
+  expect(await screen.findByText(/No computer shows this code/)).toBeDefined();
+  expect(screen.getByRole("button", { name: "Back" })).toHaveProperty("disabled", false);
+});
+
 test("a computer that can’t be looked up can be named by hand", async () => {
   stubCloud({ GetMe: () => ({ user }), CheckPairingCode: () => refusal(503, "unavailable") });
   renderApp();
@@ -208,7 +250,7 @@ test("joins with a code that’s typed, and can do something else while waiting"
   });
   renderApp();
   expect(await screen.findByText("Waiting for Cottage")).toBeDefined();
-  press("Start or join another household");
+  press("Create or join another household");
   fireEvent.click(screen.getByRole("button", { name: /^Join a household/ }));
   press("Continue");
   expect(screen.getByText(/^Enter the 8-character code/)).toBeDefined();
@@ -217,6 +259,39 @@ test("joins with a code that’s typed, and can do something else while waiting"
   expect(await screen.findByText("Join The Lee Household?")).toBeDefined();
   press("Not now");
   expect(screen.getByText("Waiting for Cottage")).toBeDefined();
+});
+
+test("someone waiting for two households can cancel one, and goes on from the title", async () => {
+  vi.stubGlobal("navigator", { ...navigator, userActivation: { hasBeenActive: true } });
+  let waitingFor = [
+    { id: "h_1", name: "The Lee Household" },
+    { id: "h_2", name: "Cottage" },
+  ];
+  stubCloud({
+    GetMe: () => ({ user, waitingFor }),
+    CancelJoinRequest: ({ householdId }) => {
+      waitingFor = waitingFor.filter(({ id }) => id !== householdId);
+      return {};
+    },
+  });
+  renderApp();
+  expect(await screen.findByText("Waiting to be let in")).toBeDefined();
+  press("Cancel your request to join Cottage");
+  expect(await screen.findByText("Waiting for The Lee Household")).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("heading"));
+  press("Cancel your request to join The Lee Household");
+  expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
+  expect(document.activeElement).toBe(screen.getByRole("heading"));
+});
+
+test("an invite code that was mistyped can be corrected", async () => {
+  stubCloud({ GetMe: () => ({ user }), CheckInviteCode: () => refusal(404, "not_found") });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: /^Join a household/ }));
+  type("Invite code or link", "abcd2345");
+  press("Continue");
+  fireEvent.click(await screen.findByRole("button", { name: "Check the code" }));
+  expect(screen.getByLabelText("Invite code or link")).toHaveProperty("value", "ABCD2345");
 });
 
 const accessToHousehold = () =>

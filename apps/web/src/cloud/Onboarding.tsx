@@ -24,6 +24,8 @@ const submitting = (submit: () => void) => (e: SubmitEvent) => {
 interface Props {
   user: User;
   waitingFor: Household[];
+  // An invite code that didn't work, to correct.
+  typedInvite?: string | undefined;
   onInvite: (code: string) => void;
   onCreated: (householdId: string) => void;
 }
@@ -31,14 +33,11 @@ interface Props {
 // On "start", people who asked to join a household see that they're waiting, and others choose what to do.
 type StepName = "start" | "choose" | "name" | "computer" | "join";
 
-export function Onboarding({ user, waitingFor, onInvite, onCreated }: Props) {
-  const [{ step, hasMoved }, setAt] = useState<{ step: StepName; hasMoved: boolean }>({
-    step: "start",
-    hasMoved: false,
-  });
+export function Onboarding({ user, waitingFor, typedInvite, onInvite, onCreated }: Props) {
+  const [step, setStep] = useState<StepName>(typedInvite === undefined ? "start" : "join");
   // Here, so that it's kept when someone goes back a step.
   const made = useNewHousehold(onCreated);
-  const go = (to: StepName) => () => setAt({ step: to, hasMoved: true });
+  const go = (to: StepName) => () => setStep(to);
   const isWaiting = !!waitingFor.length;
 
   let content: ReactNode;
@@ -71,11 +70,15 @@ export function Onboarding({ user, waitingFor, onInvite, onCreated }: Props) {
         text="Your records are kept there, not with us."
         place={{ step: 2, of: 2 }}
         onBack={go("name")}
-        isFocused
+        isBusy={made.isBusy}
       >
         <form className="form-stack" noValidate onSubmit={submitting(made.submit)}>
-          <PairingFields pairing={made.pairing} />
-          <button type="submit" className="btn btn-primary btn-lg btn-block" disabled={made.isBusy}>
+          <PairingFields pairing={made.pairing} isBusy={made.isBusy} />
+          <button
+            type="submit"
+            className="btn btn-primary btn-lg btn-block"
+            disabled={made.isBusy || made.pairing.isLooking}
+          >
             {made.isBusy ? "Creating…" : "Create household"}
           </button>
         </form>
@@ -89,26 +92,23 @@ export function Onboarding({ user, waitingFor, onInvite, onCreated }: Props) {
         text="Ask one of its owners for the code or link."
         onBack={go("choose")}
       >
-        <JoinHousehold onInvite={onInvite} />
+        <JoinHousehold typedInvite={typedInvite} onInvite={onInvite} />
       </Step>
     );
   } else if (step === "start" && isWaiting) {
-    content = (
-      <Waiting key="waiting" waitingFor={waitingFor} isFocused={hasMoved} onOther={go("choose")} />
-    );
+    content = <Waiting key={waitingFor.length} waitingFor={waitingFor} onOther={go("choose")} />;
   } else {
     content = (
       <Step
         key="choose"
         title={`Welcome, ${firstWordOf(user.name)}`}
-        text="Start a household, or join one."
+        text="Create a household, or join one."
         onBack={isWaiting ? go("start") : undefined}
-        isFocused={hasMoved}
       >
         <div className="choices">
           <Choice
             icon="home"
-            title="Start a household"
+            title="Create a household"
             text="Just you, or people you invite"
             onClick={go("name")}
           />
@@ -186,18 +186,16 @@ export function useCancelRequest(householdId: string) {
 
 interface WaitingProps {
   waitingFor: Household[];
-  isFocused: boolean;
   onOther: () => void;
 }
 
-function Waiting({ waitingFor, isFocused, onOther }: WaitingProps) {
+function Waiting({ waitingFor, onOther }: WaitingProps) {
   const [first, ...others] = waitingFor;
   return (
     <Step
       icon="clock"
       title={first && !others.length ? `Waiting for ${first.name}` : "Waiting to be let in"}
       text="This page opens the household once an owner lets you in."
-      isFocused={isFocused}
     >
       {others.length ? (
         <ul className="card waiting-list">
@@ -212,7 +210,7 @@ function Waiting({ waitingFor, isFocused, onOther }: WaitingProps) {
         first && <CancelRequest household={first} />
       )}
       <button type="button" className="link" onClick={onOther}>
-        Start or join another household
+        Create or join another household
       </button>
     </Step>
   );

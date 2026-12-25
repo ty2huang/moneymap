@@ -11,6 +11,8 @@ interface Props {
   isDanger?: boolean;
   // It can't be closed or submitted meanwhile.
   isBusy?: boolean;
+  // Something it needs is still loading.
+  isWaiting?: boolean;
   onSubmit?: () => void;
   onClose: () => void;
   // What gets focus once it's closed. Needed if a menu opened it, because the menu item that had
@@ -27,6 +29,7 @@ export function Dialog({
   cancelLabel = submitLabel ? "Cancel" : "Close",
   isDanger = false,
   isBusy = false,
+  isWaiting = false,
   onSubmit,
   onClose,
   returnFocus,
@@ -36,7 +39,7 @@ export function Dialog({
     e.preventDefault();
     // Another form may have opened this one, and React passes the event on to it.
     e.stopPropagation();
-    if (!isBusy) onSubmit?.();
+    if (!isBusy && !isWaiting) onSubmit?.();
   };
   return (
     <ModalOverlay
@@ -83,7 +86,7 @@ export function Dialog({
                 <button
                   type="submit"
                   className={`btn ${isDanger ? "btn-danger" : "btn-primary"}`}
-                  disabled={isBusy}
+                  disabled={isBusy || isWaiting}
                 >
                   {submitLabel}
                 </button>

@@ -99,6 +99,7 @@ export const NameFields = ({ made, nameRef }: NameFieldsProps) => (
           className="input"
           maxLength={MAX_NAME}
           placeholder="Maple Street"
+          readOnly={made.isBusy}
           value={made.name}
           onChange={(e) => made.setName(e.target.value)}
         />
@@ -112,6 +113,7 @@ export const NameFields = ({ made, nameRef }: NameFieldsProps) => (
         options={CURRENCIES}
         value={made.currency}
         onChange={made.setCurrency}
+        isDisabled={made.isBusy}
       />
       <p className="field-hint">Used for totals. Can’t be changed later.</p>
     </div>
@@ -132,6 +134,7 @@ export function CreateHouseholdDialog({ onCreated, onClose, returnFocus }: Dialo
       size="sm"
       submitLabel={made.isBusy ? "Creating…" : "Create household"}
       isBusy={made.isBusy}
+      isWaiting={made.pairing.isLooking}
       onSubmit={made.submit}
       onClose={() => {
         made.close();
@@ -141,7 +144,7 @@ export function CreateHouseholdDialog({ onCreated, onClose, returnFocus }: Dialo
     >
       <div className="form-stack">
         <NameFields made={made} />
-        <PairingFields pairing={made.pairing} />
+        <PairingFields pairing={made.pairing} isBusy={made.isBusy} />
       </div>
     </Dialog>
   );

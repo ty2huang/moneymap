@@ -48,7 +48,7 @@
   width: fit-content;
   margin: 24px auto 0;
   padding: 14px 22px;
-  background: rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.08);
 }
 .download-intro .computer-rules :is(strong, .icon) {
   color: inherit;

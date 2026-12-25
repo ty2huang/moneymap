@@ -94,7 +94,7 @@ message ReportCell {
 
 message GetNetWorthRequest {}
 
-// The end of each month since the first record, then today.
+// The end of each month since the first account's start date, then today.
 message GetNetWorthResponse {
   repeated NetWorthPoint points = 1;
   // Accounts and transfers in these currencies are missing from the totals, because the server has no exchange rates yet.

@@ -52,11 +52,7 @@ export function usePairing() {
     explain,
     request: { pairingCode: code, serverLabel: label.trim() },
     typeLabel: setTypedLabel,
-    typeCode(typed: string) {
-      const next = typed
-        .toUpperCase()
-        .replace(/[^A-Z0-9]/g, "")
-        .slice(0, CODE_LENGTH);
+    typeCode(next: string) {
       if (next === code) return;
       setCode(next);
       setErrors(({ code: _, ...others }) => others);
@@ -65,7 +61,6 @@ export function usePairing() {
     },
     // Shows what's missing.
     isComplete(): boolean {
-      if (check.isPending) return false;
       if (code.length === CODE_LENGTH && errors.code) {
         look(code);
         return false;
@@ -82,7 +77,13 @@ export function usePairing() {
   };
 }
 
-export const PairingFields = ({ pairing }: { pairing: ReturnType<typeof usePairing> }) => (
+interface FieldsProps {
+  pairing: ReturnType<typeof usePairing>;
+  // While they're being sent.
+  isBusy: boolean;
+}
+
+export const PairingFields = ({ pairing, isBusy }: FieldsProps) => (
   <div className="pairing">
     <ComputerRules />
     <Part icon="computer">
@@ -99,11 +100,13 @@ export const PairingFields = ({ pairing }: { pairing: ReturnType<typeof usePairi
             length={CODE_LENGTH}
             value={pairing.code}
             isFound={pairing.isFound}
+            isWrong={!!pairing.errors.code}
+            isReadOnly={isBusy}
             onType={pairing.typeCode}
           />
         )}
       </Field>
-      <Computer pairing={pairing} />
+      <Computer pairing={pairing} isBusy={isBusy} />
     </Part>
   </div>
 );
@@ -117,7 +120,7 @@ const Part = ({ icon, children }: { icon: IconName; children: ReactNode }) => (
   </div>
 );
 
-function Computer({ pairing }: { pairing: ReturnType<typeof usePairing> }) {
+function Computer({ pairing, isBusy }: FieldsProps) {
   const { label, errors, isFound, isLooking, isNaming, typeLabel } = pairing;
   if (isLooking) {
     return (
@@ -141,6 +144,7 @@ function Computer({ pairing }: { pairing: ReturnType<typeof usePairing> }) {
             className="input"
             autoComplete="off"
             maxLength={MAX_NAME}
+            readOnly={isBusy}
             value={label}
             onChange={(e) => typeLabel(e.target.value)}
           />
@@ -154,7 +158,12 @@ function Computer({ pairing }: { pairing: ReturnType<typeof usePairing> }) {
       <span role="status">
         <strong>{label}</strong> found
       </span>
-      <button type="button" className="btn btn-ghost btn-sm" onClick={() => typeLabel(label)}>
+      <button
+        type="button"
+        className="btn btn-ghost btn-sm"
+        disabled={isBusy}
+        onClick={() => typeLabel(label)}
+      >
         Rename
       </button>
     </div>

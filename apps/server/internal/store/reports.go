@@ -78,15 +78,10 @@ func (l *ledger) balances() *homev1.GetBalancesResponse {
 func (l *ledger) netWorth() *homev1.GetNetWorthResponse {
 	answer := &homev1.GetNetWorthResponse{}
 	first := l.today
+	// Nothing in an account counts before its start date. Assets don't count here, because one may have been bought decades
+	// before the household's accounts begin.
 	for _, account := range l.accounts {
 		first = min(first, account.StartOn)
-	}
-	for _, asset := range l.assets {
-		if asset.PurchasedOn != nil {
-			first = min(first, *asset.PurchasedOn)
-		} else if values := l.assetValues[asset.ID]; len(values) > 0 {
-			first = min(first, values[0].ValuedOn)
-		}
 	}
 	leftOut := map[string]bool{}
 	add := func(on string) {

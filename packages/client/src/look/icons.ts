@@ -263,6 +263,14 @@ const ICONS = {
     ["path", { d: "m12 17.5 4.5-5" }],
     ["circle", { cx: 12, cy: 17.5, r: 1.4, fill: "currentColor", stroke: "none" }],
   ],
+  folder: [
+    [
+      "path",
+      {
+        d: "M3.5 6.5a2 2 0 0 1 2-2h4l2.2 2.5h6.8a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z",
+      },
+    ],
+  ],
   drive: [
     ["rect", { x: 3, y: 13, width: 18, height: 7, rx: 2 }],
     ["path", { d: "M4 13.5 6.4 5.6a2 2 0 0 1 1.9-1.4h7.4a2 2 0 0 1 1.9 1.4L20 13.5" }],

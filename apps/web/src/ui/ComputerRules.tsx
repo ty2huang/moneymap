@@ -9,7 +9,10 @@ export const ComputerRules = () => (
         <Icon name="power" /> Is always on and online
       </li>
       <li>
-        <Icon name="wifi" /> Never leaves your home Wi-Fi
+        <Icon name="wifi" />{" "}
+        <span>
+          Never leaves your home <span className="nowrap">Wi-Fi</span>
+        </span>
       </li>
     </ul>
   </div>

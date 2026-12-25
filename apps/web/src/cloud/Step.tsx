@@ -1,6 +1,6 @@
 import type { IconName } from "@moneymap/client/look/icons";
 import type { ReactNode } from "react";
-import { focusOnMount } from "../ui/focus";
+import { focusIfLost } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 
 interface Props {
@@ -12,28 +12,31 @@ interface Props {
   place?: { step: number; of: number };
   // While the title is about something that's still going on.
   isWorking?: boolean;
-  // For a step that opened in place of another, so that the keyboard and screen readers go on from it.
-  isFocused?: boolean;
+  // While what was entered is being sent.
+  isBusy?: boolean;
   children?: ReactNode;
 }
 
+// So that the keyboard and screen readers go on from a step that took the place of another. A page that was only just
+// opened is read from its top.
+const focusStep = (title: HTMLElement | null) => {
+  if (navigator.userActivation?.hasBeenActive) focusIfLost(title);
+};
+
 // A page with one thing to do, before someone is in a household.
 export const Step = (props: Props) => {
-  const {
-    title,
-    text,
-    icon,
-    onBack,
-    place,
-    isWorking = false,
-    isFocused = false,
-    children,
-  } = props;
+  const { title, text, icon, onBack, place, isWorking = false, isBusy = false, children } = props;
   return (
     <section className="step">
       {onBack && (
         <div className="step-top">
-          <button type="button" className="icon-btn" aria-label="Back" onClick={onBack}>
+          <button
+            type="button"
+            className="icon-btn"
+            aria-label="Back"
+            disabled={isBusy}
+            onClick={onBack}
+          >
             <Icon name="arrowLeft" size={20} />
           </button>
           {place && <Place {...place} />}
@@ -45,7 +48,7 @@ export const Step = (props: Props) => {
         </div>
       )}
       <header>
-        <h1 tabIndex={-1} ref={isFocused ? focusOnMount : null}>
+        <h1 tabIndex={-1} ref={focusStep}>
           {isWorking ? <span role="status">{title}</span> : title}
         </h1>
         {text && <p>{text}</p>}

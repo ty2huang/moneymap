@@ -15,14 +15,18 @@ export function BackupActions({ timeZone }: { timeZone: string }) {
     title: isOnline ? undefined : "Can’t be done while the server is offline",
   } as const;
   return (
-    <div className="backup-actions">
+    <>
+      {latest?.isPending && latest.restored ? (
+        <button {...button}>Restoring…</button>
+      ) : (
+        <button {...button} aria-label="Restore a backup" onClick={() => setIsRestoring(true)}>
+          Restore
+        </button>
+      )}
       <button {...button} onClick={() => task.mutate(null)}>
         {latest?.isPending && !latest.restored ? "Backing up…" : "Back up now"}
       </button>
-      <button {...button} onClick={() => setIsRestoring(true)}>
-        {latest?.isPending && latest.restored ? "Restoring…" : "Restore a backup"}
-      </button>
       {isRestoring && <RestoreDialog timeZone={timeZone} onClose={() => setIsRestoring(false)} />}
-    </div>
+    </>
   );
 }

@@ -41,6 +41,14 @@ describe("columns", () => {
       patch: { categoryId: "income.gifts" },
     });
   });
+  test("the categories to choose from have no subcategories", () => {
+    const labels = column("category")
+      .options?.(row("lunch"))
+      .map(({ label }) => label);
+    expect(labels).toContain("Food");
+    expect(labels).not.toContain("Restaurants");
+  });
+
   test("choosing the category it’s in keeps the subcategory", () => {
     expect(read("category", "Food", "lunch")).toEqual({ patch: {} });
     expect(column("subcategory").clear(row("lunch"), { signed: false, given: [] })).toEqual({

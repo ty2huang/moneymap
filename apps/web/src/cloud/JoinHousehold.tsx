@@ -5,8 +5,8 @@ import { focusOnMount } from "../ui/focus";
 
 type OnInvite = (code: string) => void;
 
-function useTypedInvite(onInvite: OnInvite) {
-  const [typed, setTyped] = useState("");
+function useTypedInvite(onInvite: OnInvite, before = "") {
+  const [typed, setTyped] = useState(before);
   const [error, setError] = useState<string>();
   return {
     typed,
@@ -45,8 +45,13 @@ const InviteField = ({ invite, inputRef }: FieldProps) => (
   </Field>
 );
 
-export function JoinHousehold({ onInvite }: { onInvite: OnInvite }) {
-  const invite = useTypedInvite(onInvite);
+interface JoinProps {
+  typedInvite: string | undefined;
+  onInvite: OnInvite;
+}
+
+export function JoinHousehold({ typedInvite, onInvite }: JoinProps) {
+  const invite = useTypedInvite(onInvite, typedInvite);
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     invite.submit();

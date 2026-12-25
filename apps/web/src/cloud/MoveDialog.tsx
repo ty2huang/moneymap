@@ -55,6 +55,7 @@ export function MoveDialog(props: Props) {
       size="sm"
       submitLabel={canMove ? (move.isPending ? "Starting…" : "Move") : undefined}
       isBusy={move.isPending}
+      isWaiting={pairing.isLooking}
       isDanger={withoutRecords}
       onSubmit={() => {
         if (canMove && pairing.isComplete()) move.mutate();
@@ -83,7 +84,7 @@ export function MoveDialog(props: Props) {
             </span>
           </label>
         )}
-        {canMove && <PairingFields pairing={pairing} />}
+        {canMove && <PairingFields pairing={pairing} isBusy={move.isPending} />}
       </div>
     </Dialog>
   );

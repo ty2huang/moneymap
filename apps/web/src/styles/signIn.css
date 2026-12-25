@@ -195,8 +195,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  padding: 24px 24px 80px;
+  /* Not in the middle, because a step would move whenever something appears in it. */
+  padding: clamp(24px, 14vh, 140px) 24px 80px;
 }
 .onboard.is-page .onboard-main {
   display: block;
@@ -469,7 +469,6 @@
 }
 @media (max-width: 720px) {
   .onboard-main {
-    justify-content: flex-start;
     padding-top: 40px;
   }
   .onboard.is-page .onboard-main {

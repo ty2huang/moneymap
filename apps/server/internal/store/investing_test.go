@@ -362,6 +362,24 @@ func TestNetWorthByMonth(t *testing.T) {
 	}
 }
 
+func TestNetWorthStartsWithTheFirstAccount(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	f.open(taxable, cadCurrency, "2026-02-15", 100_00, "")
+	house := newID()
+	f.save(assetChange(create, house, &homev1.Asset{
+		Name: "House", Type: homev1.AssetType_ASSET_TYPE_REAL_ESTATE, PurchasedOn: proto.String("1998-06-01"),
+		PurchasePriceCents: proto.Int64(500_00),
+	}))
+	report, err := f.NetWorth(t.Context(), viewer)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := report.GetPoints()[0]
+	if first.GetOn() != "2026-01-31" || first.GetTotals().GetAssets()[0].GetValueCents() != 500_00 {
+		t.Errorf("got %v", first)
+	}
+}
+
 func TestAnAssetWithoutAnyDayCountsInNetWorth(t *testing.T) {
 	f := setUpOn(t, "2026-04-10")
 	piano, value := newID(), newID()
