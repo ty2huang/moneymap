@@ -223,7 +223,10 @@ test("doesn’t claim that a backup worked if the server forgot about it", async
 
 test.each(["before", "after"])("a restore cuts the connection %s it’s answered", async (cutOff) => {
   const madeAt = { seconds: BigInt(Date.UTC(2026, 11, 24, 21) / 1000) };
-  const started = serve({ state: BackupTask_State.DONE, replaced: { madeAt } }, { cutOff });
+  const started = serve(
+    { state: BackupTask_State.DONE, replaced: { madeAt, beforeRestore: true } },
+    { cutOff },
+  );
   await press("Restore a backup");
   expect(await screen.findAllByRole("radio")).toHaveLength(1);
   await press("Replace and restore");
@@ -233,8 +236,22 @@ test.each(["before", "after"])("a restore cuts the connection %s it’s answered
   expect(screen.queryByRole("dialog")).toBeNull();
   const dialog = await screen.findByRole("dialog", { name: "Backup restored" }, SOON);
   expect(dialog.textContent).toContain("3:00am on Dec 24, 2026");
-  expect(dialog.textContent).toContain("To undo this, restore the backup from 4:00pm on Dec 24");
+  expect(dialog.textContent).toContain(
+    "To undo this, restore the backup from 4:00pm on Dec 24, 2026 that says “Before a restore”.",
+  );
   expect(started).toMatchObject([{ case: "startRestore", value: { backupId: "new" } }]);
+});
+
+test.each([
+  ["there were no records before", undefined],
+  ["the records were the same", { id: "new" }],
+])("a restore has nothing to undo if %s", async (_, replaced) => {
+  serve({ state: BackupTask_State.DONE, replaced });
+  await press("Restore a backup");
+  await screen.findAllByRole("radio");
+  await press("Replace and restore");
+  const dialog = await screen.findByRole("dialog", { name: "Backup restored" }, SOON);
+  expect(dialog.textContent).not.toContain("undo");
 });
 
 test("an owner restores an older backup", async () => {

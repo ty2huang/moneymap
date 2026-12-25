@@ -43,7 +43,7 @@ function Restored({ backup, status }: { backup: Backup; status: ServerStatus }) 
         <>
           {" "}
           To undo this, restore the backup from <BackupTime backup={replaced} timeZone={timeZone} />
-          .
+          {replaced.beforeRestore && " that says “Before a restore”"}.
         </>
       )}
     </>
