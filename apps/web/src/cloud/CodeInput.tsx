@@ -60,8 +60,8 @@ export function CodeInput(props: Props) {
             length,
             isWrong,
           });
-          // All before the caret is set, because giving the input another text moves it to the end. React only does that
-          // for a code that has changed.
+          // Set before the caret, because giving the input another text moves it to the end. For a code that hasn't
+          // changed, React would only do so after this handler.
           flushSync(() => onType(code));
           input.value = code;
           input.setSelectionRange(caret, caret);
