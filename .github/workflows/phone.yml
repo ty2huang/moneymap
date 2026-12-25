@@ -57,11 +57,15 @@ jobs:
         with:
           distribution: temurin
           java-version: 17
+      # Otherwise a pull request starts from what main built last, and builds its own changes again with each push.
       - uses: gradle/actions/setup-gradle@v5
+        with:
+          cache-read-only: false
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @moneymap/mobile build:android
         env:
           ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+          GRADLE_OPTS: -Dorg.gradle.caching=true
       - uses: ./.github/actions/maestro
       - name: Let the emulator use the processor's virtualization
         run: |
@@ -87,41 +91,13 @@ jobs:
           path: e2e/test-results/phone
           retention-days: 7
 
-  iphone-build:
-    name: Build the iPhone app
-    runs-on: macos-26
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @moneymap/mobile build:simulator
-      # Artifacts lose which files can be run.
-      - run: tar -cf "$RUNNER_TEMP/app.tar" -C apps/mobile/ios/build/Build/Products/Release-iphonesimulator MoneyMapStaging.app
-      - uses: actions/upload-artifact@v7
-        with:
-          name: iphone-build
-          path: ${{ runner.temp }}/app.tar
-          retention-days: 1
-
-  # Apart from the build, which takes the memory that a simulator needs.
   iphone:
     name: iPhone app in a simulator
-    needs: iphone-build
-    runs-on: macos-26
-    timeout-minutes: 45
+    # GitHub often has none of its newer Macs free, and cancels a job that has waited 15 minutes for one:
+    # https://github.com/orgs/community/discussions/211885
+    runs-on: macos-26-intel
+    timeout-minutes: 60
     steps:
-      - name: Start a simulator
-        run: |
-          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
-          echo "SIMULATOR=$id" >>"$GITHUB_ENV"
-          xcrun simctl boot "$id"
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
@@ -140,11 +116,13 @@ jobs:
           java-version: 17
       - run: pnpm install --frozen-lockfile
       - uses: ./.github/actions/maestro
-      - uses: actions/download-artifact@v8
-        with:
-          name: iphone-build
-          path: ${{ runner.temp }}
-      - run: tar -xf "$RUNNER_TEMP/app.tar" -C "$RUNNER_TEMP"
+      - run: pnpm --filter @moneymap/mobile build:simulator
+      # Not before the build, which needs the memory.
+      - name: Start a simulator
+        run: |
+          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
+          echo "SIMULATOR=$id" >>"$GITHUB_ENV"
+          xcrun simctl boot "$id"
       # Xcode doesn't always get the driver going in a simulator that has just started, and Maestro doesn't notice: it
       # waits until its time is up.
       - name: Start Maestro's driver in the simulator
@@ -160,7 +138,7 @@ jobs:
           MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
       - run: pnpm e2e:phone
         env:
-          MONEYMAP_APP: ${{ runner.temp }}/MoneyMapStaging.app
+          MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/ios/build/Build/Products/Release-iphonesimulator/MoneyMapStaging.app
       - if: always()
         uses: actions/upload-artifact@v7
         with:
