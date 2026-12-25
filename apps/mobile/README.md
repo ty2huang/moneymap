@@ -25,7 +25,10 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 ## Test it
 
-`pnpm e2e:phone`, at the root, taps through the app in an emulator or simulator while the web app, the cloud and a home server run on the same computer. It needs [Maestro](https://maestro.dev), and `MONEYMAP_APP` has to be the path of an `.apk` or `.app` that was built with `MONEYMAP_CLOUD=http://localhost:5175`. The workflow [Phone apps](../../.github/workflows/phone.yml) does it for pull requests that could change the app, and keeps the screenshots.
+`pnpm e2e:phone`, at the root, taps through the app in an emulator or simulator while the web app, the cloud and a home server run on the same computer. It needs [Maestro](https://maestro.dev), and `MONEYMAP_APP` has to be the path of an `.apk` or `.app` that was built with `MONEYMAP_CLOUD=http://localhost:5175`. GitHub keeps the screenshots of both:
+
+- The workflow [Android app](../../.github/workflows/android.yml) does it for each push to a pull request that could change the app.
+- The workflow [iPhone app](../../.github/workflows/iphone.yml) does it when someone adds the label `iphone` to a pull request, and again when it's removed and added. Do that before merging a change to the app, in the evening or on a weekend: at other times GitHub often has no Mac free.
 
 ## Try it on staging
 

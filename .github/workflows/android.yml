@@ -1,10 +1,10 @@
-name: Phone apps
+name: Android app
 
 on:
   pull_request:
     paths:
       - .github/actions/maestro/**
-      - .github/workflows/phone.yml
+      - .github/workflows/android.yml
       - .node-version
       - apps/**
       - "!apps/*/VERSION"
@@ -22,17 +22,12 @@ permissions:
   contents: read
 
 concurrency:
-  group: phone-${{ github.ref }}
+  group: android-${{ github.ref }}
   cancel-in-progress: true
 
 env:
   # Where the test's cloud is, see e2e/start.ts.
   MONEYMAP_CLOUD: http://localhost:5175
-  MAESTRO_VERSION: 2.13.0
-  MAESTRO_CLI_NO_ANALYTICS: 1
-  MAESTRO_DISABLE_UPDATE_CHECK: true
-  # In milliseconds. GitHub's computers can take minutes to start it for the first time.
-  MAESTRO_DRIVER_STARTUP_TIMEOUT: 300000
   EXPO_NO_TELEMETRY: 1
 
 jobs:
@@ -88,60 +83,5 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: android-app
-          path: e2e/test-results/phone
-          retention-days: 7
-
-  iphone:
-    name: iPhone app in a simulator
-    # GitHub often has none of its newer Macs free, and cancels a job that has waited 15 minutes for one:
-    # https://github.com/orgs/community/discussions/211885
-    runs-on: macos-26-intel
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/server/go.mod
-          cache-dependency-path: "**/go.sum"
-      - uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: 17
-      - run: pnpm install --frozen-lockfile
-      - uses: ./.github/actions/maestro
-      - run: pnpm --filter @moneymap/mobile build:simulator
-      # Not before the build, which needs the memory.
-      - name: Start a simulator
-        run: |
-          id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
-          echo "SIMULATOR=$id" >>"$GITHUB_ENV"
-          xcrun simctl boot "$id"
-      # Xcode doesn't always get the driver going in a simulator that has just started, and Maestro doesn't notice: it
-      # waits until its time is up.
-      - name: Start Maestro's driver in the simulator
-        run: |
-          xcrun simctl bootstatus "$SIMULATOR"
-          for _ in 1 2 3; do
-            if maestro hierarchy --no-reinstall-driver >/dev/null; then exit 0; fi
-            find ~/.maestro/tests -name 'xctest_runner*.log' -exec tail -n 40 {} +
-            pkill xcodebuild || true
-          done
-          exit 1
-        env:
-          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
-      - run: pnpm e2e:phone
-        env:
-          MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/ios/build/Build/Products/Release-iphonesimulator/MoneyMapStaging.app
-      - if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: iphone-app
           path: e2e/test-results/phone
           retention-days: 7
