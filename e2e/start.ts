@@ -78,13 +78,13 @@ async function addSession(sql: postgres.Sql, userId: string) {
 }
 
 // What apps/cloud/src/phoneSignIn.ts keeps once Google sends someone back.
-async function addWaitingSession(
+async function addWaitingApp(
   sql: postgres.Sql,
-  { code, challenge, sessionToken }: { code: string; challenge: string; sessionToken: string },
+  { code, challenge, userId }: { code: string; challenge: string; userId: string },
 ) {
   const identifier = `phone-sign-in:${createHash("sha256").update(code).digest("base64url")}`;
   await sql`INSERT INTO verifications (id, identifier, value, expires_at)
-    VALUES (${crypto.randomUUID()}, ${identifier}, ${JSON.stringify({ challenge, sessionToken })},
+    VALUES (${crypto.randomUUID()}, ${identifier}, ${JSON.stringify({ challenge, userId })},
       now() + interval '1 minute')`;
 }
 
@@ -114,8 +114,7 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
       people: () => sql<{ id: string; name: string }[]>`SELECT id, name FROM users ORDER BY name`,
       async codeFor(userId, challenge) {
         const code = randomBytes(32).toString("base64url");
-        const sessionToken = await addSession(sql, userId);
-        await addWaitingSession(sql, { code, challenge, sessionToken });
+        await addWaitingApp(sql, { code, challenge, userId });
         return code;
       },
     });
