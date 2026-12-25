@@ -27,9 +27,10 @@ appId: io.github.ty2huang.moneymap.staging
     element: Delete
 - tapOn: Delete
 - takeScreenshot: 10-delete
+# Not the form's own button, which is behind the question.
 - tapOn:
     text: Delete
-    index: -1
+    rightOf: Cancel
 - assertNotVisible: ".*Corner Coffee.*"
 - tapOn:
     id: More tab
