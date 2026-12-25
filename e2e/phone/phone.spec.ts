@@ -31,12 +31,12 @@ test("a phone signs in and shares the household's records", async ({
 
   await phone.install(app);
   await phone.share([Number(new URL(ORIGIN).port), Number(homeServer.port)]);
-  await play("add", folder);
+  await play(phone, "add", folder);
   await expect(computer.getByText("Corner Coffee")).toBeVisible();
 
   stack.pauseServer();
   try {
-    await play("offline", folder);
+    await play(phone, "offline", folder);
   } finally {
     stack.resumeServer();
   }
@@ -44,7 +44,7 @@ test("a phone signs in and shares the household's records", async ({
   await expect(computer.getByText("Bus fare")).toBeVisible({ timeout: 60_000 });
 
   await addTransaction(await openTransactionsOnPhone(context), "45.67", "Maple Grocer");
-  await play("look", folder);
+  await play(phone, "look", folder);
   await openPage(computer, "Accounts");
   // The phone deleted the coffee.
   await expect(computer.getByText("$950.98").first()).toBeVisible();

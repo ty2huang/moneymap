@@ -18,6 +18,7 @@ interface Phone {
   install: (app: string) => Promise<void>;
   // Has the phone find these ports of this computer at its own "localhost".
   share: (ports: readonly number[]) => Promise<void>;
+  maestroOptions: string[];
 }
 
 const PHONES: Record<string, Phone> = {
@@ -32,11 +33,14 @@ const PHONES: Record<string, Phone> = {
     async share(ports) {
       for (const port of ports) await adb("reverse", `tcp:${port}`, `tcp:${port}`);
     },
+    maestroOptions: [],
   },
   ios: {
     install: (app) => run("xcrun", ["simctl", "install", "booted", app]),
     // A simulator already uses this computer's network.
     share: async () => {},
+    // Starting the driver can take minutes, so every flow uses the same one.
+    maestroOptions: ["--no-reinstall-driver"],
   },
 };
 
@@ -47,11 +51,12 @@ export function phoneFor(project: string): Phone {
 }
 
 // Its screenshots, and what it saw if it fails, go to the folder.
-export const play = (flow: string, folder: string) =>
+export const play = (phone: Phone, flow: string, folder: string) =>
   run(
     "maestro",
     [
       "test",
+      ...phone.maestroOptions,
       "--test-output-dir",
       folder,
       fileURLToPath(new URL(`flows/${flow}.yaml`, import.meta.url)),

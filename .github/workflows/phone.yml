@@ -112,6 +112,18 @@ jobs:
         run: |
           id=$(xcrun simctl list devices available --json | jq -r '[.devices[][] | select(.name | test("^iPhone [0-9]+$"))] | last.udid')
           xcrun simctl bootstatus "$id" -b
+      # Xcode doesn't always get the driver going in a simulator that has just started, and Maestro doesn't notice: it
+      # waits until its time is up.
+      - name: Start Maestro's driver in it
+        run: |
+          for _ in 1 2 3; do
+            if maestro hierarchy --no-reinstall-driver >/dev/null; then exit 0; fi
+            find ~/.maestro/tests -name 'xctest_runner*.log' -exec tail -n 40 {} +
+            pkill xcodebuild || true
+          done
+          exit 1
+        env:
+          MAESTRO_DRIVER_STARTUP_TIMEOUT: 240000
       - run: pnpm e2e:phone --project ios
         env:
           MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/ios/build/Build/Products/Release-iphonesimulator/MoneyMapStaging.app
