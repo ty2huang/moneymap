@@ -1,5 +1,5 @@
+import { type Currency, compactMoney, money, wholeChange } from "@moneymap/client/lib/money";
 import type { MouseEvent, ReactNode } from "react";
-import { type Currency, compactMoney, money, wholeChange } from "../lib/money";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
 import { isToday, type Point, type Step, stepsBetween, whenOf } from "./netWorth";

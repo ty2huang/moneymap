@@ -1,11 +1,11 @@
 import { create } from "@bufbuild/protobuf";
+import type { HouseholdClient } from "@moneymap/client/data/client";
+import { writePage } from "@moneymap/client/data/codec";
+import type { Member, Page } from "@moneymap/client/data/model";
+import { Whereabouts } from "@moneymap/client/data/presence";
 import { PresenceUpdateSchema } from "@moneymap/contract/home";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
-import type { HouseholdClient } from "../data/client";
-import { writePage } from "../data/codec";
-import type { Member, Page } from "../data/model";
-import { Whereabouts } from "../data/presence";
 import { HouseholdContext } from "./household";
 import { OthersHere } from "./OthersHere";
 
@@ -18,7 +18,7 @@ const people = ["Jordan", "Sam", "Dev", "Kim", "Alex", "Robin"].map(
 function show(viewers: [userId: string, page: Page][]) {
   const [me] = people;
   if (!me) throw new Error("Nobody is looking");
-  const presence = new Whereabouts();
+  const presence = new Whereabouts(() => true);
   presence.goTo("accounts");
   for (const [i, [userId, page]] of viewers.entries()) {
     const update = { sessionId: String(i), userId, presence: { page: writePage(page) } };

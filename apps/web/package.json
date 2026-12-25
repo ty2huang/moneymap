@@ -4,7 +4,6 @@
   "type": "module",
   "exports": {
     "./backups/times": "./src/backups/times.ts",
-    "./lib/dates": "./src/lib/dates.ts",
     "./styles/*": "./src/styles/*",
     "./ui/*": "./src/ui/*.tsx"
   },
@@ -21,10 +20,8 @@
     "@bufbuild/protobuf": "^2.17.0",
     "@connectrpc/connect": "^2.4.2",
     "@connectrpc/connect-web": "^2.4.2",
+    "@moneymap/client": "workspace:*",
     "@moneymap/contract": "workspace:*",
-    "@noble/ciphers": "^2.5.0",
-    "@noble/curves": "^2.5.1",
-    "@noble/hashes": "^2.5.1",
     "@tanstack/react-query": "^5.108.9",
     "@tanstack/react-router": "^1.171.0",
     "@tanstack/react-virtual": "^3.15.4",

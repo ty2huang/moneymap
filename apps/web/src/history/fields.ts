@@ -1,14 +1,14 @@
-import { percentText } from "../accounts/accountFields";
-import type { CategoryBook } from "../categories/book";
+import { percentText } from "@moneymap/client/accounts/accountFields";
+import type { CategoryBook } from "@moneymap/client/categories/book";
+import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
+import { ASSET_TYPES } from "@moneymap/client/data/assets";
+import type { Kind, Member, Records, RecordTypes } from "@moneymap/client/data/model";
+import { fmtDate } from "@moneymap/client/lib/dates";
+import { type Currency, money } from "@moneymap/client/lib/money";
+import { priceText, sharesText } from "@moneymap/client/lib/shares";
+import { TYPES } from "@moneymap/client/transactions/payees";
 import { CATEGORY_ICONS } from "../categories/icons";
-import { ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
-import { ASSET_TYPES } from "../data/assets";
-import type { Kind, Member, Records, RecordTypes } from "../data/model";
 import { SIDES } from "../investments/columns";
-import { fmtDate } from "../lib/dates";
-import { type Currency, money } from "../lib/money";
-import { priceText, sharesText } from "../lib/shares";
-import { TYPES } from "../transactions/columns";
 import { ELSEWHERE } from "../transfers/columns";
 import { accountOf, receivedIn, sentIn } from "../transfers/rows";
 

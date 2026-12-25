@@ -1,8 +1,9 @@
+import type { IconName } from "@moneymap/client/look/icons";
 import { Link, type LinkProps, Outlet, useLocation } from "@tanstack/react-router";
 import { type ComponentType, type KeyboardEvent, type ReactNode, useState } from "react";
 import { BackupAlert } from "../backups/BackupAlert";
 import { BackupResult } from "../backups/BackupResult";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
 import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";

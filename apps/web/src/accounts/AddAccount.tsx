@@ -1,6 +1,6 @@
+import type { Account } from "@moneymap/client/data/model";
+import { uuidv7 } from "@moneymap/client/lib/uuid";
 import { saveEdits, useHousehold } from "../app/household";
-import type { Account } from "../data/model";
-import { uuidv7 } from "../lib/uuid";
 import { toast } from "../ui/toast";
 import { AccountForm } from "./AccountForm";
 

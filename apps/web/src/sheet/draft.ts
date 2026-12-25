@@ -1,4 +1,4 @@
-import { parseDate } from "../lib/dates";
+import { parseDate } from "@moneymap/client/lib/dates";
 import { type CalendarState, openCalendar } from "../ui/calendarState";
 import type { Column, Option, SheetRow } from "./types";
 

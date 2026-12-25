@@ -1,10 +1,10 @@
+import { fmtDate } from "@moneymap/client/lib/dates";
+import { type Currency, sumText } from "@moneymap/client/lib/money";
 import type { ReactNode } from "react";
 import { useStore } from "zustand";
 import { useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { ChangeHistory } from "../history/ChangeHistory";
-import { fmtDate } from "../lib/dates";
-import { type Currency, sumText } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
 import { Tip } from "../ui/Tip";

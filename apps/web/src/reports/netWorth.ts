@@ -1,60 +1,9 @@
-import type { AssetType } from "../data/model";
-import type { NetWorth, Totals } from "../data/reports";
-import { assetsOf, owedOf } from "../data/totals";
-import { dayNumber, fmtDate, todayISO } from "../lib/dates";
-import { includesMonth, type Months } from "../sheet/months";
+import type { NetWorth, Totals } from "@moneymap/client/data/reports";
+import { assetsOf, OWED, OWNED, owedOf, type Part } from "@moneymap/client/data/totals";
+import { dayNumber, fmtDate, todayISO } from "@moneymap/client/lib/dates";
+import { includesMonth, type Months } from "@moneymap/client/lib/months";
 
 export type Point = NetWorth["points"][number];
-
-const assetsIn =
-  (...types: AssetType[]) =>
-  ({ assets }: Totals) =>
-    assets.reduce((sum, { type, value }) => sum + (types.includes(type) ? value : 0), 0);
-
-export interface Part {
-  label: string;
-  // For phones.
-  short: string;
-  of: (totals: Totals) => number;
-  color: string;
-}
-
-export const OWNED: Part[] = [
-  { label: "Cash & deposits", short: "Cash", of: (t) => t.cash, color: "var(--series-1)" },
-  {
-    label: "Investments",
-    short: "Investments",
-    of: (t) => t.investments,
-    color: "var(--series-2)",
-  },
-  {
-    label: "Real estate",
-    short: "Real estate",
-    of: assetsIn("realEstate"),
-    color: "var(--series-3)",
-  },
-  { label: "Vehicles", short: "Vehicles", of: assetsIn("vehicle"), color: "var(--series-4)" },
-  {
-    label: "Valuables & other",
-    short: "Valuables",
-    of: assetsIn("valuables", "business", "other"),
-    color: "var(--series-5)",
-  },
-];
-export const OWED: Part[] = [
-  {
-    label: "Credit cards",
-    short: "Credit cards",
-    of: (t) => t.creditCards,
-    color: "var(--series-7)",
-  },
-  {
-    label: "Loans & lines of credit",
-    short: "Loans",
-    of: (t) => t.loans,
-    color: "var(--series-8)",
-  },
-];
 
 export const FIGURES: { label: string; of: (totals: Totals) => number }[] = [
   { label: "Net worth", of: (t) => t.netWorth },

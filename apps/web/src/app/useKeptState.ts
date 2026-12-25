@@ -1,5 +1,5 @@
+import type { HouseholdClient } from "@moneymap/client/data/client";
 import { useState } from "react";
-import type { HouseholdClient } from "../data/client";
 import { useHousehold } from "./household";
 
 const kept = new WeakMap<HouseholdClient, Map<string, unknown>>();

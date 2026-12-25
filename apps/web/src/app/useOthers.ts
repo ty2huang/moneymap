@@ -1,7 +1,7 @@
+import type { Member } from "@moneymap/client/data/model";
+import type { Viewer } from "@moneymap/client/data/presence";
 import { useMemo } from "react";
 import { useStore } from "zustand";
-import type { Member } from "../data/model";
-import type { Viewer } from "../data/presence";
 import { useHousehold } from "./household";
 
 export interface Other extends Viewer {

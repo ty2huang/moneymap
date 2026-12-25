@@ -13,42 +13,54 @@ import {
   UserService,
 } from "@moneymap/contract/cloud";
 import { UnsecuredJWT } from "jose";
+import postgres from "postgres";
 import { vi } from "vitest";
 
 const ORIGIN = env.APP_ORIGIN;
+
+export async function query(text: string, values: string[]) {
+  const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
+  return await sql.unsafe(text, values);
+}
 
 export const callWorker = (path: string, init?: RequestInit) =>
   exports.default.fetch(new Request(`${ORIGIN}${path}`, { redirect: "manual", ...init }));
 
 // Goes through the real sign-in, except that Google's answer is made up.
 export async function signIn(name: string) {
+  const start = await callWorker("/api/auth/sign-in/social", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Origin: ORIGIN },
+    body: JSON.stringify({ provider: "google", callbackURL: "/" }),
+  });
+  const { url } = (await start.json()) as { url: string };
+  const google = new URL(url);
+  const { email, back } = await comeBackFromGoogle(name, google, cookiesOf(start));
+  return { email, cookie: cookiesOf(back), google, landedOn: back };
+}
+
+export async function comeBackFromGoogle(name: string, google: URL, cookie: string) {
   const email = `${name.toLowerCase().replace(" ", ".")}.${crypto.randomUUID()}@example.com`;
   const idToken = new UnsecuredJWT({ name, email, email_verified: true })
     .setSubject(crypto.randomUUID())
     .encode();
-  const google = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
+  const token = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const { url } = new Request(input);
     if (url !== "https://oauth2.googleapis.com/token") throw new Error(`unexpected call: ${url}`);
     return Response.json({ access_token: "google-access", id_token: idToken, expires_in: 3600 });
   });
   try {
-    const start = await callWorker("/api/auth/sign-in/social", {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Origin: ORIGIN },
-      body: JSON.stringify({ provider: "google", callbackURL: "/" }),
-    });
-    const { url } = (await start.json()) as { url: string };
-    const state = new URL(url).searchParams.get("state");
+    const state = google.searchParams.get("state");
     const back = await callWorker(`/api/auth/callback/google?code=a-code&state=${state}`, {
-      headers: { Cookie: cookiesOf(start) },
+      headers: { Cookie: cookie },
     });
-    return { email, cookie: cookiesOf(back), google: new URL(url), landedOn: back };
+    return { email, back };
   } finally {
-    google.mockRestore();
+    token.mockRestore();
   }
 }
 
-const cookiesOf = (response: Response) =>
+export const cookiesOf = (response: Response) =>
   response.headers
     .getSetCookie()
     .map((cookie) => cookie.split(";")[0])
@@ -60,13 +72,15 @@ export interface Api {
   accessTokens: Client<typeof AccessTokenService>;
 }
 
-export function apiFor(cookie = ""): Api {
+export const apiFor = (cookie = "") => apiWith({ Cookie: cookie });
+
+export function apiWith(headers: Record<string, string>): Api {
   const transport = createConnectTransport({
     baseUrl: `${ORIGIN}/api`,
     fetch: (input, init) => {
       // Workers don't support the redirect setting that browsers get.
       const request = new Request(input, { ...init, redirect: "manual" } as RequestInit);
-      request.headers.set("Cookie", cookie);
+      for (const [name, value] of Object.entries(headers)) request.headers.set(name, value);
       return exports.default.fetch(request);
     },
   });

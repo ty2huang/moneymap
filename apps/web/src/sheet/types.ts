@@ -1,9 +1,9 @@
+import type { SheetName } from "@moneymap/client/data/history";
+import type { RecordSpot } from "@moneymap/client/data/presence";
+import type { Currency } from "@moneymap/client/lib/money";
+import type { Months } from "@moneymap/client/lib/months";
+import type { IconName } from "@moneymap/client/look/icons";
 import type { ReactNode } from "react";
-import type { SheetName } from "../data/history";
-import type { RecordSpot } from "../data/presence";
-import type { Currency } from "../lib/money";
-import type { IconName } from "../ui/Icon";
-import type { Months } from "./months";
 
 export interface SheetRow {
   id: string;

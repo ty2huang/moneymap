@@ -1,7 +1,7 @@
+import { type Plan, planOf } from "../data/edits";
 import type { Records, Transaction } from "../data/model";
 import { money } from "../lib/money";
 import { uuidv7 } from "../lib/uuid";
-import { type Plan, planOf } from "../sheet/recordSheet";
 import type { TransactionPatch } from "./rows";
 
 const spentOn = (t: Transaction) => (t.type === "expense" ? (t.amount ?? 0) : 0);

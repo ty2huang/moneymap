@@ -1,7 +1,7 @@
-import { ASSET_TYPES, METHODS, type Worth } from "../data/assets";
-import type { Account, Asset } from "../data/model";
-import { fmtDate } from "../lib/dates";
-import { type Currency, money } from "../lib/money";
+import { ASSET_TYPES, METHODS, type Worth } from "@moneymap/client/data/assets";
+import type { Account, Asset } from "@moneymap/client/data/model";
+import { fmtDate } from "@moneymap/client/lib/dates";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { Delta, percent } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
 

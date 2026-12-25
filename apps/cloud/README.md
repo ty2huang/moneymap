@@ -75,6 +75,7 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | -------------------- | ---------------------------------------------------------------------------- |
 | `src/api`            | The API for apps, described in `packages/contract`                           |
 | `src/auth.ts`        | Signing in, with Better Auth                                                 |
+| `src/phoneSignIn.ts` | How the phone app signs in, through the phone's browser                      |
 | `src/homeServer.ts`  | The connection to each home server, and what's known about it                |
 | `src/pairingCode.ts` | Pairing codes                                                                |
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |

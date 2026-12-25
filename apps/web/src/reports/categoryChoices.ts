@@ -1,4 +1,4 @@
-import type { Category } from "../data/model";
+import type { Category } from "@moneymap/client/data/model";
 import type { FilterItem } from "../sheet/types";
 import type { PivotRow } from "./pivot";
 

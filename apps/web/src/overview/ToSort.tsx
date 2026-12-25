@@ -1,8 +1,8 @@
+import { PLANS } from "@moneymap/client/data/plans";
+import { fetchHoldings, fetchRooms } from "@moneymap/client/data/reports";
 import { Link, type LinkProps } from "@tanstack/react-router";
 import { useHousehold, useHouseholdState } from "../app/household";
 import { useReport } from "../app/useReport";
-import { PLANS } from "../data/plans";
-import { fetchHoldings, fetchRooms } from "../data/reports";
 import { Icon } from "../ui/Icon";
 
 // What someone should look at. Nothing shows if there isn't anything.

@@ -1,8 +1,8 @@
+import { METHODS, type Worth } from "@moneymap/client/data/assets";
+import type { Asset, AssetValue, ValuationMethod } from "@moneymap/client/data/model";
+import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
+import { type Currency, money, parseMoney } from "@moneymap/client/lib/money";
 import { type ReactNode, useState } from "react";
-import { METHODS, type Worth } from "../data/assets";
-import type { Asset, AssetValue, ValuationMethod } from "../data/model";
-import { fmtDate, todayISO } from "../lib/dates";
-import { type Currency, money, parseMoney } from "../lib/money";
 import { DateInput } from "../ui/DateInput";
 import { type ControlProps, Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";

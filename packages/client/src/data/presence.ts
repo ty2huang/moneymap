@@ -34,11 +34,16 @@ type Send = (presence: Presence) => void;
 export class Whereabouts {
   readonly #store = createStore<PresenceState>(() => ({ page: null, viewers: [] }));
   readonly store = this.#store;
+  readonly #isInFront: () => boolean;
   #spot = NOTHING;
   // Null without a connection.
   #send: Send | null = null;
   #sent = "";
   #wait: ReturnType<typeof setTimeout> | undefined;
+
+  constructor(isInFront: () => boolean) {
+    this.#isInFront = isInFront;
+  }
 
   goTo(page: Page | null) {
     if (page === this.#store.getState().page) return;
@@ -96,7 +101,7 @@ export class Whereabouts {
 
   #place(): MessageInitShape<typeof PresenceSchema> {
     const { page } = this.#store.getState();
-    if (!page || document.visibilityState === "hidden") return {};
+    if (!page || !this.#isInFront()) return {};
     return { page: writePage(page), recordId: this.#spot.recordId, field: this.#spot.column };
   }
 }

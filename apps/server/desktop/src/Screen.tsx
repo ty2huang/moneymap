@@ -1,4 +1,4 @@
-import type { IconName } from "@moneymap/web/ui/Icon";
+import type { IconName } from "@moneymap/client/look/icons";
 import { Icon } from "@moneymap/web/ui/Icon";
 import type { ReactNode } from "react";
 

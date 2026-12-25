@@ -39,4 +39,4 @@ Two later steps would close most of the first gap: an installed app, which doesn
 
 Security codes are 100 bits of the SHA-256 hash of the public key in `channel-key.pem`, so two computers never have the same one in practice.
 
-The cryptography comes from [flynn/noise](https://github.com/flynn/noise) and Go's own libraries in the server, and from [noble](https://paulmillr.com/noble/) in the web app, where the handshake is in [`channel.ts`](../apps/web/src/channel/channel.ts). Both are tested against the same example, [`channel.json`](../packages/contract/testdata/channel.json). Nobody outside the project has reviewed how MoneyMap uses them.
+The cryptography comes from [flynn/noise](https://github.com/flynn/noise) and Go's own libraries in the server, and from [noble](https://paulmillr.com/noble/) in the apps, where the handshake is in [`channel.ts`](../packages/client/src/channel/channel.ts). Both are tested against the same example, [`channel.json`](../packages/contract/testdata/channel.json). Nobody outside the project has reviewed how MoneyMap uses them.

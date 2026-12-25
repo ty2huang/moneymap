@@ -1,8 +1,8 @@
+import type { CategoryBook } from "@moneymap/client/categories/book";
+import type { Category } from "@moneymap/client/data/model";
 import { useId, useState } from "react";
-import type { Category } from "../data/model";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
-import type { CategoryBook } from "./book";
 import { MAX_NAME, nameProblem } from "./names";
 
 interface Props {

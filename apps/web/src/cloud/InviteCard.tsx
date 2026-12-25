@@ -1,11 +1,13 @@
+import { spacedCode } from "@moneymap/client/cloud/inviteCode";
+import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
 import { useId, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { households } from "./api";
 import { Card, type CardProps } from "./Card";
-import { ROLE_MESSAGES, roleOf, useHouseholdChange } from "./householdDetails";
-import { inviteLink, spacedCode } from "./invite";
+import { useHouseholdChange } from "./householdDetails";
+import { inviteLink } from "./invite";
 import { RoleSelect, RolesHelp } from "./RoleSelect";
 
 async function copy(what: "code" | "link", text: string) {

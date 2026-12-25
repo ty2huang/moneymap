@@ -1,5 +1,5 @@
+import type { Role } from "@moneymap/client/data/model";
 import { ROLES } from "../app/Shell";
-import type { Role } from "../data/model";
 import { Tip } from "../ui/Tip";
 
 interface Props {

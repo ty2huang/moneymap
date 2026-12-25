@@ -1,4 +1,4 @@
-import { dateOn, dateParts, fmtDate, todayISO, toLocalDate } from "../lib/dates";
+import { dateOn, dateParts, fmtDate, todayISO, toLocalDate } from "@moneymap/client/lib/dates";
 
 const addDays = (date: string, n: number) => {
   const [y, m, d] = dateParts(date);

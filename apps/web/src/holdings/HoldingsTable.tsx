@@ -1,8 +1,8 @@
-import type { Account } from "../data/model";
-import type { Holding } from "../data/reports";
-import { fmtDate } from "../lib/dates";
-import { type Currency, money } from "../lib/money";
-import { priceText, roundedPrice, sharesText } from "../lib/shares";
+import type { Account } from "@moneymap/client/data/model";
+import type { Holding } from "@moneymap/client/data/reports";
+import { fmtDate } from "@moneymap/client/lib/dates";
+import { type Currency, money } from "@moneymap/client/lib/money";
+import { priceText, roundedPrice, sharesText } from "@moneymap/client/lib/shares";
 import { Delta } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
 import {

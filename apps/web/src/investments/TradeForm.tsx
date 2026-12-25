@@ -1,9 +1,9 @@
+import type { Side } from "@moneymap/client/data/model";
+import { centsText, currencySymbol, money, parseMoney } from "@moneymap/client/lib/money";
+import { e8Text, parseE8 } from "@moneymap/client/lib/shares";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
-import type { Side } from "../data/model";
 import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
-import { centsText, currencySymbol, money, parseMoney } from "../lib/money";
-import { e8Text, parseE8 } from "../lib/shares";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";

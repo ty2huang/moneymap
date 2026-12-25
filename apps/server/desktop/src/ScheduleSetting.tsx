@@ -1,5 +1,5 @@
+import { WEEKDAYS } from "@moneymap/client/lib/dates";
 import type { Schedule } from "@moneymap/web/backups/times";
-import { WEEKDAYS } from "@moneymap/web/lib/dates";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => ({
   hour,

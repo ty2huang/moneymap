@@ -1,10 +1,10 @@
+import { parseMoney } from "@moneymap/client/lib/money";
+import type { Months } from "@moneymap/client/lib/months";
 import { useMemo, useRef, useState } from "react";
 import { Dialog, Popover } from "react-aria-components";
-import { parseMoney } from "../lib/money";
 import { Icon } from "../ui/Icon";
 import { hasMouse } from "../ui/media";
 import { containsAll, groupsOf, itemsOf, words } from "./filters";
-import type { Months } from "./months";
 import { Timeline, type TimeUnit } from "./Timeline";
 import type { ColumnFilter, FilterItem, FilterSpec } from "./types";
 

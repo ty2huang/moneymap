@@ -3,14 +3,18 @@ import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Whereabouts } from "./presence";
 
-beforeEach(() => void vi.useFakeTimers());
+let isInFront = true;
+beforeEach(() => {
+  isInFront = true;
+  vi.useFakeTimers();
+});
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
 
 function connect() {
-  const presence = new Whereabouts();
+  const presence = new Whereabouts(() => isInFront);
   const sent: { page: pb.Page; recordId: string; field: string }[] = [];
   presence.goTo("transactions");
   presence.connected(({ page, recordId, field }) => sent.push({ page, recordId, field }));
@@ -53,11 +57,11 @@ test("a page that was left can’t say what’s selected any more", () => {
 test("nobody is anywhere while the app is in the background", () => {
   const { presence, sent } = connect();
   vi.runAllTimers();
-  const visibility = vi.spyOn(document, "visibilityState", "get").mockReturnValue("hidden");
+  isInFront = false;
   presence.update();
   vi.runAllTimers();
   expect(sent.at(-1)).toEqual(at(UNSPECIFIED));
-  visibility.mockReturnValue("visible");
+  isInFront = true;
   presence.update();
   expect(sent.at(-1)).toEqual(at(TRANSACTIONS));
 });

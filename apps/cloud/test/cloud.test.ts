@@ -1,7 +1,6 @@
 import { env, exports } from "cloudflare:workers";
 import { Role, ServerState } from "@moneymap/contract/cloud";
 import { importJWK, jwtVerify } from "jose";
-import postgres from "postgres";
 import { expect, test, vi } from "vitest";
 import { PairingCode } from "../src/pairingCode";
 import {
@@ -12,14 +11,10 @@ import {
   HomeComputer,
   NOTHING,
   newHousehold,
+  query,
   savedAbout,
   signIn,
 } from "./helpers";
-
-async function query(text: string, values: string[]) {
-  const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
-  return await sql.unsafe(text, values);
-}
 
 test("signs people in with Google, and keeps none of Google's tokens", async () => {
   const { email, cookie, google, landedOn } = await signIn("Jordan Lee");

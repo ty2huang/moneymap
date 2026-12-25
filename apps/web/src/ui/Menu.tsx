@@ -1,3 +1,4 @@
+import type { IconName } from "@moneymap/client/look/icons";
 import { Fragment, type ReactNode, type RefObject, useMemo } from "react";
 import {
   Menu as AriaMenu,
@@ -7,7 +8,7 @@ import {
   Popover,
   Separator,
 } from "react-aria-components";
-import { Icon, type IconName } from "./Icon";
+import { Icon } from "./Icon";
 
 export type MenuEntry =
   | {

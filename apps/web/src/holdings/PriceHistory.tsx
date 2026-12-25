@@ -1,8 +1,8 @@
+import type { SharePrice } from "@moneymap/client/data/model";
+import { pricesOf, type Share } from "@moneymap/client/data/prices";
+import { fmtDate } from "@moneymap/client/lib/dates";
+import { priceText } from "@moneymap/client/lib/shares";
 import { useHouseholdState } from "../app/household";
-import type { SharePrice } from "../data/model";
-import { pricesOf, type Share } from "../data/prices";
-import { fmtDate } from "../lib/dates";
-import { priceText } from "../lib/shares";
 import { DatedList } from "../ui/DatedList";
 import { Dialog } from "../ui/Dialog";
 import type { HeldStock } from "./positions";

@@ -1,4 +1,7 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import type { HouseholdClient } from "@moneymap/client/data/client";
+import type { Role } from "@moneymap/client/data/model";
+import { Whereabouts } from "@moneymap/client/data/presence";
 import {
   BackupTask_Problem,
   BackupTask_State,
@@ -14,9 +17,6 @@ import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
-import type { HouseholdClient } from "../data/client";
-import type { Role } from "../data/model";
-import { Whereabouts } from "../data/presence";
 import { BackupAlert } from "./BackupAlert";
 import { BackupResult } from "./BackupResult";
 import { runBackupTask } from "./backupTask";
@@ -43,7 +43,7 @@ function renderClient(role: Role, ask: (message: ClientMessage["message"]) => Pr
     id: role,
     store: createStore(() => ({ status: "live", role })),
     ask,
-    presence: new Whereabouts(),
+    presence: new Whereabouts(() => true),
   } as unknown as HouseholdClient;
   const me = { userId: "u_1", name: "Jordan Lee", role };
   render(

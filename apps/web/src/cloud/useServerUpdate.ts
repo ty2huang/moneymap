@@ -1,8 +1,9 @@
 import { Code } from "@connectrpc/connect";
+import type { HouseholdDetails } from "@moneymap/client/cloud/members";
 import { ServerState } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { households } from "./api";
-import { type HouseholdDetails, householdKey, useHouseholdChange } from "./householdDetails";
+import { householdKey, useHouseholdChange } from "./householdDetails";
 
 export function useServerUpdate(householdId: string) {
   const queries = useQueryClient();

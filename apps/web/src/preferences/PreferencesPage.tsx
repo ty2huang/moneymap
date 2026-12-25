@@ -1,12 +1,13 @@
+import type { DatedPage, HouseholdSettings, Records } from "@moneymap/client/data/model";
+import { startText } from "@moneymap/client/data/startDate";
+import { COUNTRIES, regionOf, zonesByRegion, zoneText } from "@moneymap/client/data/zones";
+import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
+import { monthsOf, startMonthOf } from "@moneymap/client/lib/months";
+import type { IconName } from "@moneymap/client/look/icons";
 import { useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState, useSettings } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
-import type { DatedPage, HouseholdSettings, Records } from "../data/model";
-import { startText } from "../data/startDate";
-import { COUNTRIES, regionOf, zonesByRegion, zoneText } from "../data/zones";
-import { fmtDate, todayISO } from "../lib/dates";
-import { monthsOf, startMonthOf } from "../sheet/months";
-import { Icon, type IconName } from "../ui/Icon";
+import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 
 const PAGES: { page: DatedPage; label: string; icon: IconName }[] = [

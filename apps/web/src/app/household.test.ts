@@ -1,8 +1,8 @@
 import { create } from "@bufbuild/protobuf";
+import type { HouseholdClient, Outcome } from "@moneymap/client/data/client";
+import type { Edit } from "@moneymap/client/data/model";
 import * as pb from "@moneymap/contract/home";
 import { expect, test, vi } from "vitest";
-import type { HouseholdClient, Outcome } from "../data/client";
-import type { Edit } from "../data/model";
 import { toast } from "../ui/toast";
 import { saveEdits } from "./household";
 
