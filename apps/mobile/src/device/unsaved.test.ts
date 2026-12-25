@@ -7,6 +7,7 @@ const phone = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   isFull: false,
   isLocked: false,
+  isFolderStuck: false,
   // The app ends before it deletes a file.
   isEnding: false,
 }));
@@ -52,7 +53,10 @@ vi.mock("expo-file-system", () => {
     }
   }
   class Directory {
-    list = () => [...phone.files.keys()].map((name) => new File("", name));
+    list() {
+      if (phone.isFolderStuck) throw new Error("The folder can't be read");
+      return [...phone.files.keys()].map((name) => new File("", name));
+    }
   }
   return { Directory, File, Paths: { document: "" } };
 });
@@ -67,6 +71,7 @@ beforeEach(() => {
   phone.keychain.clear();
   phone.isFull = false;
   phone.isLocked = false;
+  phone.isFolderStuck = false;
   phone.isEnding = false;
   onProblem.mockClear();
 });
@@ -83,6 +88,17 @@ test("keeps a person's edits, encrypted, until they're saved", () => {
   next.write([]);
   expect(phone.files.size).toBe(0);
   expect(onProblem).not.toHaveBeenCalled();
+});
+
+test("opens without the edits from before if their folder can't be read for now", () => {
+  start().write([commit("one")]);
+  phone.isFolderStuck = true;
+  const next = start();
+  expect(next.read()).toEqual([]);
+  expect(onProblem).toHaveBeenLastCalledWith("unreadable");
+  next.write([commit("two")]);
+  phone.isFolderStuck = false;
+  expect(idsIn(start().read())).toEqual(["one", "two"]);
 });
 
 test("never replaces edits that can't be read for now", () => {

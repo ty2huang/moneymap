@@ -86,7 +86,8 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
   );
   return (
     <Sheet title={title} onClose={onClose}>
-      {options.length > SEARCH_FROM && (
+      {/* Others can remove options while someone searches. */}
+      {(options.length > SEARCH_FROM || q !== "") && (
         <SearchBox label="Search" value={q} onChange={setQ} style={styles.search} />
       )}
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.options}>

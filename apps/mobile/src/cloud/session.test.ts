@@ -5,6 +5,7 @@ const phone = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   isKeychainStuck: false,
   isFileStuck: false,
+  isFull: false,
 }));
 
 vi.mock("../device/secrets", () => {
@@ -31,7 +32,8 @@ vi.mock("expo-file-system", () => ({
       return phone.files.has(this.name);
     }
     textSync = () => phone.files.get(this.name);
-    writeSync = (text: string) => phone.files.set(this.name, text);
+    writeSync = (text: string) =>
+      phone.files.set(this.name, phone.isFull ? text.slice(0, 10) : text);
     delete() {
       if (phone.isFileStuck) throw new Error("The file can't be deleted");
       phone.files.delete(this.name);
@@ -51,6 +53,7 @@ beforeEach(() => {
   phone.keychain.clear();
   phone.isKeychainStuck = false;
   phone.isFileStuck = false;
+  phone.isFull = false;
 });
 
 test("keeps someone signed in until they sign out", async () => {
@@ -81,6 +84,13 @@ test("doesn't open the session of whoever was signed in before", async () => {
   // On a full phone, Android's keychain can still have the old one after the app ends.
   phone.keychain.set("session", "jordan");
   expect((await start()).session.getState().token).toBeNull();
+});
+
+test("doesn't sign someone in if the phone would forget them", async () => {
+  const { beginSession, session } = await start();
+  phone.isFull = true;
+  expect(() => beginSession("jordan")).toThrow();
+  expect(session.getState().token).toBeNull();
 });
 
 test("says so if someone may be signed in again", async () => {

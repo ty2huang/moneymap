@@ -103,6 +103,18 @@ export function unsavedFile(
     return file;
   }
 
+  function filesOnPhone(): File[] {
+    try {
+      return new Directory(Paths.document)
+        .list()
+        .filter((entry): entry is File => entry instanceof File && entry.name.startsWith(start));
+    } catch (error) {
+      console.error("Couldn't look for unsaved edits", error);
+      onProblem("unreadable");
+      return [];
+    }
+  }
+
   // Gives back the ones that are still there.
   const removeAll = (old: readonly File[]) =>
     old.filter((file) => {
@@ -156,9 +168,7 @@ export function unsavedFile(
     // How many edits are gone if the app ends now. Tries again if the last ones couldn't be kept.
     atRisk,
     read(): UnsavedCommit[] {
-      const found = new Directory(Paths.document)
-        .list()
-        .filter((entry): entry is File => entry instanceof File && entry.name.startsWith(start))
+      const found = filesOnPhone()
         .sort((a, b) => (a.name < b.name ? -1 : 1))
         .map((file) => ({ file, ...tryOpen(file) }));
       // Not by their order, because the phone's clock can have been set back.
