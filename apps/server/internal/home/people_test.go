@@ -1,6 +1,7 @@
 package home
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"crypto/hmac"
@@ -323,4 +324,24 @@ func TestTheLongestIdentityFits(t *testing.T) {
 	}
 	p.wantIn("jordan", "owner", phone, longest)
 	p.wantRefused("jordan", "owner", laptop, phone.Add(longest, laptop))
+}
+
+func TestTheCloudHearsWhoIsKnown(t *testing.T) {
+	p := withPeople(t)
+	reports := make(chan *cloudv1.PeopleReport, 10)
+	ctx, stop := context.WithTimeout(t.Context(), 10*time.Second)
+	defer stop()
+	go func() { _ = p.home.WatchPeople(ctx, func(report *cloudv1.PeopleReport) { reports <- report }) }()
+	phone := identitytest.NewDevice(t)
+	p.wantIn("jordan", "owner", phone, phone.Start())
+	select {
+	case report := <-reports:
+		statement := sha256.Sum256(phone.Start().GetStatements()[0].GetStatement())
+		if known := report.GetPeople(); report.GetHouseholdId() != oneHousehold || len(known) != 1 ||
+			known[0].GetUserId() != "jordan" || !bytes.Equal(known[0].GetIdentityId(), statement[:]) {
+			t.Errorf("got %v", report)
+		}
+	case <-ctx.Done():
+		t.Error("it wasn't told")
+	}
 }

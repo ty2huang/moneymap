@@ -16,6 +16,7 @@ syntax = "proto3";
 //   server -> MoveReport
 //   server -> UpdateReport
 //   cloud  -> UpdateRequest
+//   server -> PeopleReport
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -33,6 +34,7 @@ message FromServer {
     MoveSourceRequest move_source_request = 4;
     MoveReport move_report = 5;
     UpdateReport update_report = 6;
+    PeopleReport people_report = 7;
   }
 }
 
@@ -179,6 +181,20 @@ enum UpdateState {
   // again meanwhile. Afterwards it's UPDATE_STATE_UNSPECIFIED, or UPDATE_STATE_FAILED if the old version is back.
   UPDATE_STATE_RESTARTING = 3;
   UPDATE_STATE_FAILED = 4;
+}
+
+// Whose identity the server knows, so that the cloud can say who lost their devices and needs an owner to let them back in.
+// Sent when the server connects and whenever it changes, once the household checks devices.
+message PeopleReport {
+  // The cloud ignores reports about a household that isn't the server's.
+  string household_id = 1;
+  // Everyone. Whoever isn't here can't connect.
+  repeated KnownPerson people = 2;
+}
+message KnownPerson {
+  string user_id = 1;
+  // As in Identity.
+  bytes identity_id = 2;
 }
 
 // Asks the server to look for the newest release and install it now, instead of when nobody is using it. The server

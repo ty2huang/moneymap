@@ -100,6 +100,8 @@ func (i *Identity) Message() *identityv1.Identity { return i.message }
 
 func (i *Identity) Has(device []byte) bool { return i.devices[string(device)] }
 
+func (i *Identity) ID() []byte { return i.hashes[0] }
+
 // Newest is the SHA-256 of the last statement. It's nil before the first.
 func (i *Identity) Newest() []byte {
 	if len(i.hashes) == 0 {

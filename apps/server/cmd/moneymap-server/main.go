@@ -311,6 +311,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 		return link.Run(ctx)
 	})
 	group.Go(func() error { return served.RunMoves(ctx, link) })
+	group.Go(func() error { return served.WatchPeople(ctx, link.SetPeople) })
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{

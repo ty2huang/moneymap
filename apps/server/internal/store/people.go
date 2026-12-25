@@ -101,6 +101,7 @@ func (s *Store) save(ctx context.Context, userID string, one person) error {
 		return err
 	}
 	s.people.byID[userID] = one
+	s.OnPeople()
 	return nil
 }
 
@@ -109,6 +110,22 @@ func (s *Store) ChecksDevices() bool {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
 	return s.people.areChecked()
+}
+
+// KnownPeople has the id of each person's identity by their user id. It's nil while ChecksDevices is false.
+func (s *Store) KnownPeople() map[string][]byte {
+	s.people.mu.RLock()
+	defer s.people.mu.RUnlock()
+	if !s.people.areChecked() {
+		return nil
+	}
+	known := map[string][]byte{}
+	for userID, one := range s.people.byID {
+		if one.identity != nil {
+			known[userID] = one.identity.ID()
+		}
+	}
+	return known
 }
 
 // Knows is whether a device is one of the person's. It's always true while ChecksDevices is false.
@@ -203,10 +220,12 @@ func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *ide
 		}
 		return s.put(ctx, q, userID, one)
 	})
-	if err == nil {
-		s.people.byID[userID] = one
+	if err != nil {
+		return err
 	}
-	return err
+	s.people.byID[userID] = one
+	s.OnPeople()
+	return nil
 }
 
 // Recover replaces the identity of an owner who showed at the home computer that it's them.

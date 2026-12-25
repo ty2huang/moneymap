@@ -18,6 +18,7 @@
 //   server -> MoveReport
 //   server -> UpdateReport
 //   cloud  -> UpdateRequest
+//   server -> PeopleReport
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -32,7 +33,7 @@ import type { Message } from "@bufbuild/protobuf";
  * Describes the file moneymap/cloud/v1/home_server.proto.
  */
 export const file_moneymap_cloud_v1_home_server: GenFile = /*@__PURE__*/
-  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEi8wIKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIABI4Cg11cGRhdGVfcmVwb3J0GAYgASgLMh8ubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlUmVwb3J0SABCCQoHbWVzc2FnZSKnAgoIVG9TZXJ2ZXISMQoJY2hhbGxlbmdlGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuQ2hhbGxlbmdlSAASMwoKYXNzaWdubWVudBgCIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLkFzc2lnbm1lbnRIABI2CgxwYWlyaW5nX2NvZGUYAyABKAsyHi5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZUgAEjQKC21vdmVfc291cmNlGAQgASgLMh0ubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZUgAEjoKDnVwZGF0ZV9yZXF1ZXN0GAUgASgLMiAubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlUmVxdWVzdEgAQgkKB21lc3NhZ2UiGgoJQ2hhbGxlbmdlEg0KBW5vbmNlGAEgASgMIo8BCgVQcm9vZhIRCglzaWduYXR1cmUYASABKAwSFQoNY29tcHV0ZXJfbmFtZRgCIAEoCRIPCgd2ZXJzaW9uGAMgASgJEhMKC2NoYW5uZWxfa2V5GAQgASgMEhAKCGNhbl9tb3ZlGAUgASgIEhAKCHByb3RvY29sGAYgASgNEhIKCmNhbl91cGRhdGUYByABKAgiuQIKCkFzc2lnbm1lbnQSEgoKdG9rZW5fa2V5cxgBIAMoDBI3Cglob3VzZWhvbGQYAiABKAsyJC5tb25leW1hcC5jbG91ZC52MS5Bc3NpZ25lZEhvdXNlaG9sZBIpCgZ0dW5uZWwYAyABKAsyGS5tb25leW1hcC5jbG91ZC52MS5UdW5uZWwSNwoObWVtYmVyX2NoYW5nZXMYBCADKAsyHy5tb25leW1hcC5jbG91ZC52MS5NZW1iZXJDaGFuZ2USMAoKbW92aW5nX291dBgFIAEoCzIcLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmluZ091dBI3Cgltb3ZpbmdfaW4YBiABKAsyJC5tb25leW1hcC5jbG91ZC52MS5Bc3NpZ25lZEhvdXNlaG9sZBIPCgdtb3ZlX2lkGAcgASgJIhwKCU1vdmluZ091dBIPCgdtb3ZlX2lkGAEgASgJImAKDE1lbWJlckNoYW5nZRIPCgd1c2VyX2lkGAEgASgJEi4KCmNoYW5nZWRfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3JlbW92ZWQYAyABKAgiRAoRQXNzaWduZWRIb3VzZWhvbGQSCgoCaWQYASABKAkSEAoIY3VycmVuY3kYAiABKAkSEQoJdGltZV96b25lGAMgASgJIikKBlR1bm5lbBINCgV0b2tlbhgBIAEoCRIQCghob3N0bmFtZRgCIAEoCSIcCg1BZGRyZXNzUmVwb3J0EgsKA3VybBgBIAEoCSIUChJQYWlyaW5nQ29kZVJlcXVlc3QiSwoLUGFpcmluZ0NvZGUSDAoEY29kZRgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCITChFNb3ZlU291cmNlUmVxdWVzdCJOCgpNb3ZlU291cmNlEgsKA3VybBgBIAEoCRITCgtjaGFubmVsX2tleRgCIAEoDBINCgV0b2tlbhgDIAEoCRIPCgdtb3ZlX2lkGAQgASgJIlAKCk1vdmVSZXBvcnQSDwoHbW92ZV9pZBgBIAEoCRIxCghwcm9ncmVzcxgCIAEoDjIfLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVQcm9ncmVzcyJVCgxVcGRhdGVSZXBvcnQSFgoObGF0ZXN0X3ZlcnNpb24YASABKAkSLQoFc3RhdGUYAiABKA4yHi5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVTdGF0ZSIPCg1VcGRhdGVSZXF1ZXN0KsQBCgxNb3ZlUHJvZ3Jlc3MSHQoZTU9WRV9QUk9HUkVTU19VTlNQRUNJRklFRBAAEhkKFU1PVkVfUFJPR1JFU1NfQ09QWUlORxABEhcKE01PVkVfUFJPR1JFU1NfUkVBRFkQAhIkCiBNT1ZFX1BST0dSRVNTX1NPVVJDRV9VTlJFQUNIQUJMRRADEiEKHU1PVkVfUFJPR1JFU1NfUkVDT1JEU19UT09fTkVXEAQSGAoUTU9WRV9QUk9HUkVTU19GQUlMRUQQBSqbAQoLVXBkYXRlU3RhdGUSHAoYVVBEQVRFX1NUQVRFX1VOU1BFQ0lGSUVEEAASGwoXVVBEQVRFX1NUQVRFX0JBQ0tJTkdfVVAQARIbChdVUERBVEVfU1RBVEVfSU5TVEFMTElORxACEhsKF1VQREFURV9TVEFURV9SRVNUQVJUSU5HEAMSFwoTVVBEQVRFX1NUQVRFX0ZBSUxFRBAEQlFaT2dpdGh1Yi5jb20vdHkyaHVhbmcvbW9uZXltYXAvcGFja2FnZXMvY29udHJhY3QvZ2VuL2dvL21vbmV5bWFwL2Nsb3VkL3YxO2Nsb3VkdjFiBnByb3RvMw", [file_google_protobuf_timestamp]);
+  fileDesc("CiNtb25leW1hcC9jbG91ZC92MS9ob21lX3NlcnZlci5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEirQMKCkZyb21TZXJ2ZXISKQoFcHJvb2YYASABKAsyGC5tb25leW1hcC5jbG91ZC52MS5Qcm9vZkgAEjMKB2FkZHJlc3MYAiABKAsyIC5tb25leW1hcC5jbG91ZC52MS5BZGRyZXNzUmVwb3J0SAASRQoUcGFpcmluZ19jb2RlX3JlcXVlc3QYAyABKAsyJS5tb25leW1hcC5jbG91ZC52MS5QYWlyaW5nQ29kZVJlcXVlc3RIABJDChNtb3ZlX3NvdXJjZV9yZXF1ZXN0GAQgASgLMiQubW9uZXltYXAuY2xvdWQudjEuTW92ZVNvdXJjZVJlcXVlc3RIABI0Cgttb3ZlX3JlcG9ydBgFIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVSZXBvcnRIABI4Cg11cGRhdGVfcmVwb3J0GAYgASgLMh8ubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlUmVwb3J0SAASOAoNcGVvcGxlX3JlcG9ydBgHIAEoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLlBlb3BsZVJlcG9ydEgAQgkKB21lc3NhZ2UipwIKCFRvU2VydmVyEjEKCWNoYWxsZW5nZRgBIAEoCzIcLm1vbmV5bWFwLmNsb3VkLnYxLkNoYWxsZW5nZUgAEjMKCmFzc2lnbm1lbnQYAiABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Bc3NpZ25tZW50SAASNgoMcGFpcmluZ19jb2RlGAMgASgLMh4ubW9uZXltYXAuY2xvdWQudjEuUGFpcmluZ0NvZGVIABI0Cgttb3ZlX3NvdXJjZRgEIAEoCzIdLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVTb3VyY2VIABI6Cg51cGRhdGVfcmVxdWVzdBgFIAEoCzIgLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZVJlcXVlc3RIAEIJCgdtZXNzYWdlIhoKCUNoYWxsZW5nZRINCgVub25jZRgBIAEoDCKPAQoFUHJvb2YSEQoJc2lnbmF0dXJlGAEgASgMEhUKDWNvbXB1dGVyX25hbWUYAiABKAkSDwoHdmVyc2lvbhgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDBIQCghjYW5fbW92ZRgFIAEoCBIQCghwcm90b2NvbBgGIAEoDRISCgpjYW5fdXBkYXRlGAcgASgIIrkCCgpBc3NpZ25tZW50EhIKCnRva2VuX2tleXMYASADKAwSNwoJaG91c2Vob2xkGAIgASgLMiQubW9uZXltYXAuY2xvdWQudjEuQXNzaWduZWRIb3VzZWhvbGQSKQoGdHVubmVsGAMgASgLMhkubW9uZXltYXAuY2xvdWQudjEuVHVubmVsEjcKDm1lbWJlcl9jaGFuZ2VzGAQgAygLMh8ubW9uZXltYXAuY2xvdWQudjEuTWVtYmVyQ2hhbmdlEjAKCm1vdmluZ19vdXQYBSABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Nb3ZpbmdPdXQSNwoJbW92aW5nX2luGAYgASgLMiQubW9uZXltYXAuY2xvdWQudjEuQXNzaWduZWRIb3VzZWhvbGQSDwoHbW92ZV9pZBgHIAEoCSIcCglNb3ZpbmdPdXQSDwoHbW92ZV9pZBgBIAEoCSJgCgxNZW1iZXJDaGFuZ2USDwoHdXNlcl9pZBgBIAEoCRIuCgpjaGFuZ2VkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIPCgdyZW1vdmVkGAMgASgIIkQKEUFzc2lnbmVkSG91c2Vob2xkEgoKAmlkGAEgASgJEhAKCGN1cnJlbmN5GAIgASgJEhEKCXRpbWVfem9uZRgDIAEoCSIpCgZUdW5uZWwSDQoFdG9rZW4YASABKAkSEAoIaG9zdG5hbWUYAiABKAkiHAoNQWRkcmVzc1JlcG9ydBILCgN1cmwYASABKAkiFAoSUGFpcmluZ0NvZGVSZXF1ZXN0IksKC1BhaXJpbmdDb2RlEgwKBGNvZGUYASABKAkSLgoKZXhwaXJlc19hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAiEwoRTW92ZVNvdXJjZVJlcXVlc3QiTgoKTW92ZVNvdXJjZRILCgN1cmwYASABKAkSEwoLY2hhbm5lbF9rZXkYAiABKAwSDQoFdG9rZW4YAyABKAkSDwoHbW92ZV9pZBgEIAEoCSJQCgpNb3ZlUmVwb3J0Eg8KB21vdmVfaWQYASABKAkSMQoIcHJvZ3Jlc3MYAiABKA4yHy5tb25leW1hcC5jbG91ZC52MS5Nb3ZlUHJvZ3Jlc3MiVQoMVXBkYXRlUmVwb3J0EhYKDmxhdGVzdF92ZXJzaW9uGAEgASgJEi0KBXN0YXRlGAIgASgOMh4ubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlU3RhdGUiVAoMUGVvcGxlUmVwb3J0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIuCgZwZW9wbGUYAiADKAsyHi5tb25leW1hcC5jbG91ZC52MS5Lbm93blBlcnNvbiIzCgtLbm93blBlcnNvbhIPCgd1c2VyX2lkGAEgASgJEhMKC2lkZW50aXR5X2lkGAIgASgMIg8KDVVwZGF0ZVJlcXVlc3QqxAEKDE1vdmVQcm9ncmVzcxIdChlNT1ZFX1BST0dSRVNTX1VOU1BFQ0lGSUVEEAASGQoVTU9WRV9QUk9HUkVTU19DT1BZSU5HEAESFwoTTU9WRV9QUk9HUkVTU19SRUFEWRACEiQKIE1PVkVfUFJPR1JFU1NfU09VUkNFX1VOUkVBQ0hBQkxFEAMSIQodTU9WRV9QUk9HUkVTU19SRUNPUkRTX1RPT19ORVcQBBIYChRNT1ZFX1BST0dSRVNTX0ZBSUxFRBAFKpsBCgtVcGRhdGVTdGF0ZRIcChhVUERBVEVfU1RBVEVfVU5TUEVDSUZJRUQQABIbChdVUERBVEVfU1RBVEVfQkFDS0lOR19VUBABEhsKF1VQREFURV9TVEFURV9JTlNUQUxMSU5HEAISGwoXVVBEQVRFX1NUQVRFX1JFU1RBUlRJTkcQAxIXChNVUERBVEVfU1RBVEVfRkFJTEVEEARCUVpPZ2l0aHViLmNvbS90eTJodWFuZy9tb25leW1hcC9wYWNrYWdlcy9jb250cmFjdC9nZW4vZ28vbW9uZXltYXAvY2xvdWQvdjE7Y2xvdWR2MWIGcHJvdG8z", [file_google_protobuf_timestamp]);
 
 /**
  * @generated from message moneymap.cloud.v1.FromServer
@@ -77,6 +78,12 @@ export type FromServer = Message<"moneymap.cloud.v1.FromServer"> & {
      */
     value: UpdateReport;
     case: "updateReport";
+  } | {
+    /**
+     * @generated from field: moneymap.cloud.v1.PeopleReport people_report = 7;
+     */
+    value: PeopleReport;
+    case: "peopleReport";
   } | { case: undefined; value?: undefined };
 };
 
@@ -549,6 +556,59 @@ export const UpdateReportSchema: GenMessage<UpdateReport> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_home_server, 15);
 
 /**
+ * Whose identity the server knows, so that the cloud can say who lost their devices and needs an owner to let them back in.
+ * Sent when the server connects and whenever it changes, once the household checks devices.
+ *
+ * @generated from message moneymap.cloud.v1.PeopleReport
+ */
+export type PeopleReport = Message<"moneymap.cloud.v1.PeopleReport"> & {
+  /**
+   * The cloud ignores reports about a household that isn't the server's.
+   *
+   * @generated from field: string household_id = 1;
+   */
+  householdId: string;
+
+  /**
+   * Everyone. Whoever isn't here can't connect.
+   *
+   * @generated from field: repeated moneymap.cloud.v1.KnownPerson people = 2;
+   */
+  people: KnownPerson[];
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.PeopleReport.
+ * Use `create(PeopleReportSchema)` to create a new message.
+ */
+export const PeopleReportSchema: GenMessage<PeopleReport> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 16);
+
+/**
+ * @generated from message moneymap.cloud.v1.KnownPerson
+ */
+export type KnownPerson = Message<"moneymap.cloud.v1.KnownPerson"> & {
+  /**
+   * @generated from field: string user_id = 1;
+   */
+  userId: string;
+
+  /**
+   * As in Identity.
+   *
+   * @generated from field: bytes identity_id = 2;
+   */
+  identityId: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.KnownPerson.
+ * Use `create(KnownPersonSchema)` to create a new message.
+ */
+export const KnownPersonSchema: GenMessage<KnownPerson> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_home_server, 17);
+
+/**
  * Asks the server to look for the newest release and install it now, instead of when nobody is using it. The server
  * decides by itself what to install and whether it's genuine. Ignored while an update is going on.
  *
@@ -562,7 +622,7 @@ export type UpdateRequest = Message<"moneymap.cloud.v1.UpdateRequest"> & {
  * Use `create(UpdateRequestSchema)` to create a new message.
  */
 export const UpdateRequestSchema: GenMessage<UpdateRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_home_server, 16);
+  messageDesc(file_moneymap_cloud_v1_home_server, 18);
 
 /**
  * @generated from enum moneymap.cloud.v1.MoveProgress

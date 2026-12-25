@@ -52,13 +52,14 @@ type Link struct {
 	conn    *websocket.Conn // nil unless the cloud has sent an assignment on it
 	address string
 	update  *cloudv1.UpdateReport
+	people  *cloudv1.PeopleReport // nil until there's one to send
 	code    string
 	askedAt time.Time
 
 	// Holds the latest answer, which can come before MoveSource starts waiting for it.
 	sources chan *cloudv1.MoveSource
 
-	// Held while sending the address or how an update goes, so that an old one is never sent after a new one.
+	// Held while sending a report, so that an old one is never sent after a new one.
 	reporting sync.Mutex
 }
 
@@ -224,6 +225,9 @@ func (l *Link) assigned(ctx context.Context, conn *websocket.Conn, assignment *c
 			return err
 		}
 	}
+	if err := l.reportPeople(ctx, conn); err != nil {
+		return err
+	}
 	return l.reportAddress(ctx, conn)
 }
 
@@ -290,6 +294,30 @@ func (l *Link) reportUpdate(ctx context.Context, conn *websocket.Conn) error {
 	report := l.update
 	l.mu.Unlock()
 	return l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_UpdateReport{UpdateReport: report}})
+}
+
+// SetPeople tells the cloud whose identity the server knows, now and each time it reconnects.
+func (l *Link) SetPeople(report *cloudv1.PeopleReport) {
+	l.mu.Lock()
+	l.people = report
+	conn := l.conn
+	l.mu.Unlock()
+	if conn != nil {
+		// If this fails, the connection is gone, and the next one starts with the report.
+		_ = l.reportPeople(context.Background(), conn)
+	}
+}
+
+func (l *Link) reportPeople(ctx context.Context, conn *websocket.Conn) error {
+	l.reporting.Lock()
+	defer l.reporting.Unlock()
+	l.mu.Lock()
+	report := l.people
+	l.mu.Unlock()
+	if report == nil {
+		return nil
+	}
+	return l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_PeopleReport{PeopleReport: report}})
 }
 
 type Status struct {

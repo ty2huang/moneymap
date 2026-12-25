@@ -43,6 +43,9 @@ type Store struct {
 	now       func() time.Time
 	ledgers   ledgerCache
 	people    people
+
+	// OnPeople is called after a change to what KnownPeople gives. Set it before anything else uses the store.
+	OnPeople func()
 }
 
 func Open(ctx context.Context, path string, household Household) (*Store, error) {
@@ -53,7 +56,7 @@ func Open(ctx context.Context, path string, household Household) (*Store, error)
 	if err != nil {
 		return nil, err
 	}
-	s := &Store{sql: conn, household: household.ID, now: time.Now}
+	s := &Store{sql: conn, household: household.ID, now: time.Now, OnPeople: func() {}}
 	if err := s.prepare(ctx, household); err != nil {
 		return nil, errors.Join(err, conn.Close())
 	}

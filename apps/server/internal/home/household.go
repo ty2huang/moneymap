@@ -32,6 +32,8 @@ type HouseholdOptions struct {
 	Version string
 	// Recovery is nil in local mode, where nobody can lose their devices.
 	Recovery *recovery.Recovery
+	// OnPeople is called after a change to what KnownPeople gives, and has to return right away.
+	OnPeople func()
 	// Origins are the web apps that may connect, besides one that this server serves itself.
 	Origins []string
 }
@@ -65,6 +67,10 @@ func (h *Household) open(ctx context.Context) error {
 	records, err := store.Open(ctx, h.options.Path, h.options.Household)
 	if err != nil {
 		return err
+	}
+	if h.options.OnPeople != nil {
+		records.OnPeople = h.options.OnPeople
+		records.OnPeople()
 	}
 	h.records = records
 	h.letAppsIn()
@@ -174,6 +180,16 @@ func (h *Household) Forget(ctx context.Context, changes []*cloudv1.MemberChange)
 		}
 	}
 	return nil
+}
+
+// KnownPeople is store.Store.KnownPeople. It's also nil if the records aren't open.
+func (h *Household) KnownPeople() map[string][]byte {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.records == nil {
+		return nil
+	}
+	return h.records.KnownPeople()
 }
 
 func (h *Household) ChecksDevices() bool {

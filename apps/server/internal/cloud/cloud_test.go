@@ -395,10 +395,15 @@ func TestUpdates(t *testing.T) {
 		t.Errorf("got %v", got)
 	}
 
+	people := &cloudv1.PeopleReport{HouseholdId: "h_1", People: []*cloudv1.KnownPerson{{UserId: "sam", IdentityId: []byte("id")}}}
+	link.SetPeople(people)
 	_ = first.conn.CloseNow()
 	second := next(t, cloud.conns)
 	second.assign(&cloudv1.Assignment{})
 	if got := report(second); got.GetState() != cloudv1.UpdateState_UPDATE_STATE_FAILED {
+		t.Errorf("got %v", got)
+	}
+	if got := next(t, second.inbox).GetPeopleReport(); !proto.Equal(got, people) {
 		t.Errorf("got %v", got)
 	}
 }

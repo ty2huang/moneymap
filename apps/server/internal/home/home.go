@@ -63,11 +63,13 @@ type Home struct {
 
 	// Has a value once there may be a household to move here.
 	mayMove chan struct{}
+	// Has a value once other people or identities may be known.
+	peopleChanged chan struct{}
 }
 
 // Open serves the last assignment again, so that the household can use the server while the cloud is down.
 func Open(ctx context.Context, options Options) (*Home, error) {
-	h := &Home{options: options, mayMove: make(chan struct{}, 1)}
+	h := &Home{options: options, mayMove: make(chan struct{}, 1), peopleChanged: make(chan struct{}, 1)}
 	h.assignment.Store(&cloudv1.Assignment{})
 	data, err := os.ReadFile(h.path())
 	if errors.Is(err, fs.ErrNotExist) {
@@ -193,7 +195,7 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 	}
 	return OpenHousehold(ctx, HouseholdOptions{
 		Path: path, Household: describe(assigned),
-		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups, Recovery: h.options.Recovery,
+		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups, Recovery: h.options.Recovery, OnPeople: h.notePeople,
 		Rates: h.options.Rates, Prices: h.options.Prices, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
 }
@@ -279,6 +281,37 @@ func (h *Home) IsInUse() bool {
 func (h *Home) ChecksDevices() bool {
 	household := h.current()
 	return household != nil && household.ChecksDevices()
+}
+
+// WatchPeople calls report after each change to whose identity the household knows, until ctx ends.
+func (h *Home) WatchPeople(ctx context.Context, report func(*cloudv1.PeopleReport)) error {
+	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-h.peopleChanged:
+		}
+		household := h.current()
+		if household == nil {
+			continue
+		}
+		known := household.KnownPeople()
+		if known == nil {
+			continue
+		}
+		people := &cloudv1.PeopleReport{HouseholdId: household.options.Household.ID}
+		for userID, identityID := range known {
+			people.People = append(people.People, &cloudv1.KnownPerson{UserId: userID, IdentityId: identityID})
+		}
+		report(people)
+	}
+}
+
+func (h *Home) notePeople() {
+	select {
+	case h.peopleChanged <- struct{}{}:
+	default:
+	}
 }
 
 func (h *Home) IsPaired() bool { return h.current() != nil }
