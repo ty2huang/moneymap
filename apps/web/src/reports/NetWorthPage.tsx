@@ -1,7 +1,7 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
 import type { ReactNode } from "react";
-import { useHomeCurrency, useHouseholdState } from "../app/household";
+import { useHomeCurrency } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { useReport } from "../app/useReport";
 import { Timeline } from "../sheet/Timeline";
@@ -25,9 +25,6 @@ export function NetWorthPage() {
   const [first, last] = [points[0], points.at(-1)];
   const hasChange = points.length > 1;
   const today = all.at(-1);
-  const hasRecords = useHouseholdState(
-    ({ records }) => !!(records.account.size + records.asset.size),
-  );
 
   return (
     <>
@@ -42,7 +39,7 @@ export function NetWorthPage() {
           Adding it up…
         </p>
       )}
-      {all.length === 1 && today && hasRecords && (
+      {all.length === 1 && today && (
         <div className="stats nw-stats">
           <Figures from={null} to={today} home={home} />
         </div>
