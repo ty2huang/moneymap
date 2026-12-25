@@ -12,8 +12,10 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
 type noRecords struct{ backup.Records }
@@ -156,6 +158,49 @@ func TestSettingsAreKept(t *testing.T) {
 	b := response.GetBackup()
 	if b.GetFolder() != folder || b.GetIsStandardFolder() || !b.GetSchedule().GetWeekly() || b.GetSchedule().GetWeekday() != 6 || b.GetSchedule().GetHour() != 23 {
 		t.Errorf("got %v", b)
+	}
+}
+
+type ownRecords struct {
+	noRecords
+	*store.Store
+	household store.Household
+}
+
+func (r ownRecords) Household() (store.Household, bool) { return r.household, true }
+
+func openRecords(t *testing.T, household store.Household) ownRecords {
+	t.Helper()
+	records, err := store.Open(t.Context(), filepath.Join(t.TempDir(), "household.db"), household)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = records.Close() })
+	return ownRecords{Store: records, household: household}
+}
+
+func TestABackupSaysThatItsFromAnotherHousehold(t *testing.T) {
+	_, backups, c := startStoppable(t, func() error { return nil })
+	deleted := openRecords(t, store.Household{ID: "deleted", Currency: "USD", TimeZone: "America/Toronto"})
+	owner := member.Member{UserID: "jordan", HouseholdID: "deleted", Role: homev1.Role_ROLE_OWNER}
+	if _, err := deleted.AddSample(t.Context(), owner); err != nil {
+		t.Fatal(err)
+	}
+	backups.Use(deleted)
+	if _, err := backups.BackUp(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	made, err := c.ListBackups(t.Context(), &controlv1.ListBackupsRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	request := &controlv1.InspectBackupRequest{Path: made.GetBackups()[0].GetPath(), RecoveryKey: backups.RecoveryKey()}
+	for id, isOther := range map[string]bool{"deleted": false, "new": true} {
+		backups.Use(openRecords(t, store.Household{ID: id, Currency: "CAD", TimeZone: "America/Toronto"}))
+		found, err := c.InspectBackup(t.Context(), request)
+		if err != nil || found.GetOtherHousehold() != isOther || found.GetCurrency() != "USD" {
+			t.Errorf("%s: got %v, %v", id, found, err)
+		}
 	}
 }
 

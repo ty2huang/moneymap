@@ -548,6 +548,33 @@ test("says that another owner started a move, and what to do with an old new com
   vi.useRealTimers();
 });
 
+test("shows the main currency of the records, not the cloud’s", async () => {
+  stubCloud({
+    GetHousehold: () => ({
+      household: { id: "h_1", name: "The Lee Household", currency: "CAD" },
+      members: [{ user, role: "ROLE_OWNER" }],
+    }),
+  });
+  const page = <HouseholdPage householdId="h_1" userId="u_1" />;
+  const { unmount } = renderApp(page);
+  expect(await screen.findByText("1 member")).toBeDefined();
+  unmount();
+  const client = new HouseholdClient({ getAccess: () => new Promise(() => {}), appVersion: "" });
+  const { records } = client.store.getState();
+  const settings = {
+    id: "s_1",
+    currency: "USD",
+    timeZone: "America/Toronto",
+    startFrom: null,
+  } as const;
+  client.store.setState({
+    records: { ...records, householdSettings: new Map([["s_1", { ...settings, startSkips: [] }]]) },
+  });
+  const me = { userId: "u_1", name: user.name, role: "owner", hasLeft: false } as const;
+  renderApp(<HouseholdContext value={{ client, me, people: [me] }}>{page}</HouseholdContext>);
+  expect(await screen.findByText("1 member · Totals in USD")).toBeDefined();
+});
+
 test("asks before closing a household with changes that aren’t saved", async () => {
   stubCloud({
     GetHousehold: () => ({

@@ -1249,7 +1249,8 @@ type InspectBackupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// An absolute path.
 	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
-	// Only needed for a backup from another computer. The server tries its own keys first.
+	// Only needed for a backup from another computer or of another household. The server tries its own keys first, and
+	// answers KIND_WRONG_KEY or KIND_OTHER_HOUSEHOLD if it needs this one.
 	RecoveryKey   string `protobuf:"bytes,2,opt,name=recovery_key,json=recoveryKey,proto3" json:"recovery_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1302,9 +1303,14 @@ func (x *InspectBackupRequest) GetRecoveryKey() string {
 type InspectBackupResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Missing if nothing was ever changed.
-	LastChangeAt  *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_change_at,json=lastChangeAt,proto3" json:"last_change_at,omitempty"`
-	Accounts      uint64                 `protobuf:"varint,2,opt,name=accounts,proto3" json:"accounts,omitempty"`
-	Transactions  uint64                 `protobuf:"varint,3,opt,name=transactions,proto3" json:"transactions,omitempty"`
+	LastChangeAt *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=last_change_at,json=lastChangeAt,proto3" json:"last_change_at,omitempty"`
+	Accounts     uint64                 `protobuf:"varint,2,opt,name=accounts,proto3" json:"accounts,omitempty"`
+	Transactions uint64                 `protobuf:"varint,3,opt,name=transactions,proto3" json:"transactions,omitempty"`
+	// They were another household's. Restoring them gives them to this one, which keeps its members, roles and recovery key,
+	// but takes over their main currency and time zone.
+	OtherHousehold bool `protobuf:"varint,4,opt,name=other_household,json=otherHousehold,proto3" json:"other_household,omitempty"`
+	// The main currency, such as "CAD".
+	Currency      string `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1360,10 +1366,24 @@ func (x *InspectBackupResponse) GetTransactions() uint64 {
 	return 0
 }
 
+func (x *InspectBackupResponse) GetOtherHousehold() bool {
+	if x != nil {
+		return x.OtherHousehold
+	}
+	return false
+}
+
+func (x *InspectBackupResponse) GetCurrency() string {
+	if x != nil {
+		return x.Currency
+	}
+	return ""
+}
+
 type RestoreBackupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// These are the same as in InspectBackupRequest. If the recovery key was needed, the server makes its own backups with
-	// it from then on, so that there's one key to keep.
+	// These are the same as in InspectBackupRequest. If the recovery key was needed for a backup of this household, the server
+	// makes its own backups with it from then on, so that there's one key to keep.
 	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
 	RecoveryKey   string `protobuf:"bytes,2,opt,name=recovery_key,json=recoveryKey,proto3" json:"recovery_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
@@ -1703,11 +1723,13 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"size_bytes\x18\x03 \x01(\x04R\tsizeBytes\"M\n" +
 	"\x14InspectBackupRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
-	"\frecovery_key\x18\x02 \x01(\tR\vrecoveryKey\"\x99\x01\n" +
+	"\frecovery_key\x18\x02 \x01(\tR\vrecoveryKey\"\xde\x01\n" +
 	"\x15InspectBackupResponse\x12@\n" +
 	"\x0elast_change_at\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\flastChangeAt\x12\x1a\n" +
 	"\baccounts\x18\x02 \x01(\x04R\baccounts\x12\"\n" +
-	"\ftransactions\x18\x03 \x01(\x04R\ftransactions\"M\n" +
+	"\ftransactions\x18\x03 \x01(\x04R\ftransactions\x12'\n" +
+	"\x0fother_household\x18\x04 \x01(\bR\x0eotherHousehold\x12\x1a\n" +
+	"\bcurrency\x18\x05 \x01(\tR\bcurrency\"M\n" +
 	"\x14RestoreBackupRequest\x12\x12\n" +
 	"\x04path\x18\x01 \x01(\tR\x04path\x12!\n" +
 	"\frecovery_key\x18\x02 \x01(\tR\vrecoveryKey\"R\n" +

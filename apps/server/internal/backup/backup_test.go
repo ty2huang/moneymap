@@ -16,6 +16,8 @@ import (
 
 	"github.com/google/uuid"
 
+	"filippo.io/age"
+
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -376,6 +378,77 @@ func TestOnlyAWholeBackupOfTheSameHouseholdRestores(t *testing.T) {
 	wantProblem(t, f.Restore(t.Context(), made.Path, ""), NotPaired)
 	wantBackUpProblem(t, f, NotPaired)
 	wantBackUpProblem(t, setUp(t), NothingSaved)
+}
+
+func TestAnotherHouseholdsBackupNeedsItsRecoveryKey(t *testing.T) {
+	const newID = "7c1d2c1c-3f0b-4d55-8a0a-2f1b8f1e9a22"
+	old, elsewhere := setUp(t), setUp(t)
+	old.addSample()
+	made, key := old.backUpAndList()[0], old.RecoveryKey()
+
+	pairAgain := func(f *fixture) {
+		t.Helper()
+		if err := f.records.Close(); err != nil {
+			t.Fatal(err)
+		}
+		f.records.household = &store.Household{ID: newID, Currency: "USD", TimeZone: "America/Vancouver"}
+		f.records.path = filepath.Join(t.TempDir(), "new.db")
+		var err error
+		if f.records.Store, err = store.Open(t.Context(), f.records.path, *f.records.household); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, f := range map[string]*fixture{"the same computer": old, "another computer": elsewhere} {
+		pairAgain(f)
+		if _, err := f.records.AddSample(t.Context(), member.Member{UserID: "sam", HouseholdID: newID, Role: homev1.Role_ROLE_OWNER}); err != nil {
+			t.Fatal(err)
+		}
+		own, needed := f.RecoveryKey(), WrongKey
+		if own == key {
+			needed = OtherHousehold
+		}
+		wantProblem(t, f.Restore(t.Context(), made.Path, ""), needed)
+		renamed := filepath.Join(f.standardFolder(), fileName(newID, f.clock.Add(-time.Hour), ""))
+		if err := os.Link(made.Path, renamed); err != nil {
+			t.Fatal(err)
+		}
+		_, err := f.restoreByID(t.Context(), Task{HouseholdID: newID, Restore: filepath.Base(renamed)})
+		wantProblem(t, err, needed)
+		stranger, err := age.GenerateHybridIdentity()
+		if err != nil {
+			t.Fatal(err)
+		}
+		wantProblem(t, f.Restore(t.Context(), made.Path, stranger.String()), WrongKey)
+
+		if contents := f.inspect(made.Path, key); !contents.WasOtherHousehold || contents.Transactions == 0 || contents.Currency != "CAD" {
+			t.Errorf("%s: got %v", name, contents)
+		}
+		if err := f.Restore(t.Context(), made.Path, key); err != nil {
+			t.Fatal(err)
+		}
+		member := member.Member{UserID: "sam", HouseholdID: newID, Role: homev1.Role_ROLE_EDITOR}
+		if state, err := f.records.State(t.Context(), member); err != nil || state.Seq == 0 {
+			t.Errorf("%s: a member of the new household got %v, %v", name, state, err)
+		}
+		inZone := func(want string) {
+			t.Helper()
+			if records, err := f.records.Describe(t.Context()); err != nil || records.TimeZone.String() != want {
+				t.Errorf("%s: the records are in time zone %v, %v", name, records.TimeZone, err)
+			}
+		}
+		inZone(household.TimeZone)
+		if f.RecoveryKey() != own {
+			t.Errorf("%s: it took over the other household's key", name)
+		}
+		before := f.list()[0]
+		if !before.IsBeforeRestore {
+			t.Fatalf("%s: got %v", name, before)
+		}
+		if _, err := f.restoreByID(t.Context(), Task{HouseholdID: newID, Restore: before.ID()}); err != nil {
+			t.Fatal(err)
+		}
+		inZone("America/Vancouver")
+	}
 }
 
 func TestASyncedFolderIsSafeOnTheSameDrive(t *testing.T) {

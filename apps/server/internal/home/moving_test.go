@@ -309,21 +309,29 @@ func TestOnlyTheNewServerCanCopyTheRecords(t *testing.T) {
 	}
 }
 
-func TestRecordsFromANewerServerArentUsed(t *testing.T) {
+func TestRecordsThatCantBeUsedArentMoved(t *testing.T) {
 	t.Parallel()
-	m := startMove(t, t.TempDir())
-	db, err := sql.Open("sqlite", filepath.Join(m.from.options.Dir, "household-"+oneHousehold+".db"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := db.Exec("INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)"); err != nil {
-		t.Fatal(err)
-	}
-	if err := db.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW {
-		t.Errorf("got %v", progress)
+	for change, want := range map[string]cloudv1.MoveProgress{
+		"INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)":    cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW,
+		"UPDATE household SET household_id = '7c1d2c1c-3f0b-4d55-8a0a-2f1b8f1e9a22'": cloudv1.MoveProgress_MOVE_PROGRESS_FAILED,
+	} {
+		t.Run(want.String(), func(t *testing.T) {
+			t.Parallel()
+			m := startMove(t, t.TempDir())
+			db, err := sql.Open("sqlite", filepath.Join(m.from.options.Dir, "household-"+oneHousehold+".db"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.Exec(change); err != nil {
+				t.Fatal(err)
+			}
+			if err := db.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if progress := m.run(t); progress != want {
+				t.Errorf("got %v", progress)
+			}
+		})
 	}
 }
 

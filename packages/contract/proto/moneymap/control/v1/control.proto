@@ -212,7 +212,8 @@ message Backup {
 message InspectBackupRequest {
   // An absolute path.
   string path = 1;
-  // Only needed for a backup from another computer. The server tries its own keys first.
+  // Only needed for a backup from another computer or of another household. The server tries its own keys first, and
+  // answers KIND_WRONG_KEY or KIND_OTHER_HOUSEHOLD if it needs this one.
   string recovery_key = 2;
 }
 message InspectBackupResponse {
@@ -220,11 +221,16 @@ message InspectBackupResponse {
   google.protobuf.Timestamp last_change_at = 1;
   uint64 accounts = 2;
   uint64 transactions = 3;
+  // They were another household's. Restoring them gives them to this one, which keeps its members, roles and recovery key,
+  // but takes over their main currency and time zone.
+  bool other_household = 4;
+  // The main currency, such as "CAD".
+  string currency = 5;
 }
 
 message RestoreBackupRequest {
-  // These are the same as in InspectBackupRequest. If the recovery key was needed, the server makes its own backups with
-  // it from then on, so that there's one key to keep.
+  // These are the same as in InspectBackupRequest. If the recovery key was needed for a backup of this household, the server
+  // makes its own backups with it from then on, so that there's one key to keep.
   string path = 1;
   string recovery_key = 2;
 }

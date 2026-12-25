@@ -5,7 +5,7 @@ import { OthersHere } from "./OthersHere";
 
 interface Props {
   title: string;
-  subtitle?: string;
+  subtitle?: ReactNode;
   canEdit: boolean;
   // For more than one action, which don't fit beside the title on a phone.
   stackActions?: boolean;

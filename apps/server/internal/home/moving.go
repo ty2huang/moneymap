@@ -127,7 +127,7 @@ func (h *Home) copyRecords(
 		}
 		return cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE, err
 	}
-	contents, err := store.PrepareRestored(ctx, arrival+partial, describe(assignment.GetMovingIn()))
+	contents, err := store.PrepareRestored(ctx, arrival+partial, describe(assignment.GetMovingIn()), false)
 	if errors.Is(err, store.ErrNewerVersion) {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW, err
 	}

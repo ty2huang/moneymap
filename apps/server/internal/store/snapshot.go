@@ -52,11 +52,19 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 type Contents struct {
 	LastChange             time.Time // zero if nothing was ever changed
 	Accounts, Transactions int64
+	WasOtherHousehold      bool
+	Currency               string // the household's main one
 }
 
 // PrepareRestored checks a snapshot, updates it to this version, and makes apps load everything again once it's used.
-func PrepareRestored(ctx context.Context, path string, household Household) (contents Contents, err error) {
-	if err := checkSnapshot(ctx, path, household.ID); err != nil {
+// Records of another household become this one's if mayAdopt is true, and are refused with ErrOtherHousehold if not.
+func PrepareRestored(ctx context.Context, path string, household Household, mayAdopt bool) (contents Contents, err error) {
+	err = checkSnapshot(ctx, path, household.ID)
+	isOther := errors.Is(err, ErrOtherHousehold)
+	if isOther && mayAdopt {
+		err = adopt(ctx, path, household.ID)
+	}
+	if err != nil {
 		return Contents{}, err
 	}
 	s, err := Open(ctx, path, household)
@@ -68,15 +76,32 @@ func PrepareRestored(ctx context.Context, path string, household Household) (con
 	if err := q.SetEpoch(ctx, newID()); err != nil {
 		return Contents{}, err
 	}
+	settings, err := q.GetHousehold(ctx)
+	if err != nil {
+		return Contents{}, err
+	}
 	row, err := q.DescribeRecords(ctx)
 	if err != nil {
 		return Contents{}, err
 	}
-	contents = Contents{Accounts: row.Accounts, Transactions: row.Transactions}
+	contents = Contents{
+		Accounts: row.Accounts, Transactions: row.Transactions, WasOtherHousehold: isOther, Currency: settings.Currency,
+	}
 	if row.LastChangeAt != "" {
 		contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt)
 	}
 	return contents, err
+}
+
+// adopt keeps the currency and time zone that the records were made with, because amounts and dates depend on them.
+func adopt(ctx context.Context, path, householdID string) (err error) {
+	conn, err := connect(path)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	_, err = conn.ExecContext(ctx, "UPDATE household SET household_id = ? WHERE only_row = 1", householdID)
+	return err
 }
 
 // checkSnapshot can't use Open, which would make tables in a file that has none of MoneyMap's.

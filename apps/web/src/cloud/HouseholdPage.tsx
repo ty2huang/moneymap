@@ -1,5 +1,5 @@
 import { use, useState } from "react";
-import { HouseholdContext } from "../app/household";
+import { HouseholdContext, useSettings } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { Dialog, Field } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -13,6 +13,12 @@ import { Members } from "./Members";
 import { onceSaved } from "./onceSaved";
 import { RenameDialog } from "./RenameDialog";
 
+// Not the cloud's, which is out of date after restoring another household's backup.
+function MainCurrency() {
+  const settings = useSettings();
+  return settings && ` · Totals in ${settings.currency}`;
+}
+
 export function HouseholdPage({ householdId, userId }: { householdId: string; userId: string }) {
   const { data: details } = useHouseholdDetails(householdId, { isWatched: true });
   const { change } = useHouseholdChange(householdId);
@@ -22,7 +28,7 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
   const close = () => setOpen(null);
   if (!details?.household) return null;
 
-  const { name, currency } = details.household;
+  const { name } = details.household;
   const members = details.people.filter(({ hasLeft }) => !hasLeft);
   const isOwner = members.some((p) => p.userId === userId && p.role === "owner");
   const isOnly = members.length === 1;
@@ -32,7 +38,12 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
     <div className="hh-page">
       <PageHeader
         title={name}
-        subtitle={`${members.length} member${isOnly ? "" : "s"} · Totals in ${currency}`}
+        subtitle={
+          <>
+            {members.length} member{!isOnly && "s"}
+            {client && <MainCurrency />}
+          </>
+        }
         canEdit
       >
         {isOwner && (
