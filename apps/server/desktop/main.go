@@ -62,10 +62,16 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	dataDir := flag.String("data", installed, "data folder of the server to control")
+	typed := flag.String("data", installed, "data folder of the server to control")
 	flag.Parse()
-	if *dataDir != installed {
-		suffix := suffixFor(*dataDir)
+	dataDir, err := filepath.Abs(*typed)
+	if err != nil {
+		return err
+	}
+	if pathKey(dataDir) == pathKey(installed) {
+		dataDir = installed
+	} else {
+		suffix := suffixFor(dataDir)
 		appID += suffix
 		folderName += suffix
 	}
@@ -85,7 +91,7 @@ func run() error {
 	if !*isInBackground {
 		letOthersTakeFocus()
 	}
-	client, err := control.NewClient(*dataDir)
+	client, err := control.NewClient(dataDir)
 	if err != nil {
 		return err
 	}
@@ -106,7 +112,7 @@ func run() error {
 		windowsOptions.AdditionalBrowserArgs = []string{"--remote-debugging-port=" + debuggingPort}
 	}
 
-	desktop := &Desktop{server: client, isInstalledServer: *dataDir == installed}
+	desktop := &Desktop{server: client, dataDir: dataDir, isInstalledServer: dataDir == installed}
 	window := &desktopWindow{}
 	started := make(chan struct{})
 	app := application.New(application.Options{
@@ -138,7 +144,7 @@ func run() error {
 }
 
 func suffixFor(dataDir string) string {
-	sum := sha256.Sum256([]byte(dataDir))
+	sum := sha256.Sum256([]byte(pathKey(dataDir)))
 	return fmt.Sprintf("-%x", sum[:4])
 }
 

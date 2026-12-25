@@ -11,3 +11,5 @@ func checkPlatform() error { return nil }
 func showError(err error) { _, _ = fmt.Fprintln(os.Stderr, err) }
 
 func letOthersTakeFocus() {}
+
+func pathKey(path string) string { return path }

@@ -160,7 +160,7 @@ func (t *tray) watch(ctx context.Context) {
 		t.update(watcher.Look(time.Now(), status, err, installed), status.GetWebOrigin())
 		if t.wasReplaced() && !t.window.isOpen() {
 			// The new one waits until this one has ended.
-			if err := exec.Command(t.program, "-tray", "-after", strconv.Itoa(os.Getpid())).Start(); err != nil {
+			if err := exec.Command(t.program, "-tray", "-data", t.desktop.dataDir, "-after", strconv.Itoa(os.Getpid())).Start(); err != nil {
 				slog.Error("starting the new version of this app", "error", err)
 			} else {
 				t.app.Quit()

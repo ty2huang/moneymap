@@ -259,7 +259,7 @@ test("an owner restores an older backup", async () => {
   await press("Restore a backup");
   await press("Choose an older one");
   expect(screen.getByRole("radio", { name: /Dec 23.*Before a restore/ })).toBeDefined();
-  fireEvent.click(screen.getByRole("radio", { name: /Dec 22/ }));
+  fireEvent.click(screen.getByRole("radio", { name: /Dec 22.*Before an update/ }));
   await press("Replace and restore");
   const dialog = await screen.findByRole("dialog", { name: "Restore failed" }, SOON);
   expect(dialog.textContent).toContain("recovery key");

@@ -6,6 +6,12 @@ import (
 	"testing"
 )
 
+func TestAnotherServersAppHasItsOwnName(t *testing.T) {
+	if one := suffixFor("/a"); one == suffixFor("/b") || one != suffixFor("/a") {
+		t.Errorf("got %q for /a and %q for /b", one, suffixFor("/b"))
+	}
+}
+
 func TestDialogsStartInTheBackupFolderIfItOpens(t *testing.T) {
 	home, backups := t.TempDir(), t.TempDir()
 	missing, file := filepath.Join(backups, "missing"), filepath.Join(backups, "file")

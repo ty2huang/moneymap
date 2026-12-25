@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"strings"
 
 	"golang.org/x/sys/windows"
 	"golang.org/x/sys/windows/registry"
@@ -35,6 +36,9 @@ func letOthersTakeFocus() {
 	const anyProcess = 0xFFFFFFFF
 	_, _, _ = windows.NewLazySystemDLL("user32.dll").NewProc("AllowSetForegroundWindow").Call(anyProcess)
 }
+
+// pathKey is the same for all ways to spell a full path with small letters and capitals.
+func pathKey(path string) string { return strings.ToLower(path) }
 
 func installedVersion(root registry.Key, path string) string {
 	key, err := registry.OpenKey(root, path, registry.QUERY_VALUE)

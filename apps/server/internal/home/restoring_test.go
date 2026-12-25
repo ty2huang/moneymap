@@ -77,4 +77,8 @@ func TestAnOwnerRestoresABackupFromAnApp(t *testing.T) {
 	if names := accountNames(t, conn); !slices.Equal(names, []string{"Backed up"}) {
 		t.Errorf("got accounts %v", names)
 	}
+	made = ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_ListBackups{}}).GetBackups().GetBackups()
+	if len(made) != 2 || !made[0].GetBeforeRestore() || made[0].GetBeforeUpdate() || made[1].GetBeforeRestore() {
+		t.Errorf("got %v", made)
+	}
 }

@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"connectrpc.com/connect"
@@ -194,9 +196,6 @@ func TestABackupSaysThatItsFromAnotherHousehold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if one := made.GetBackups()[0]; one.GetBeforeRestore() || one.GetBeforeUpdate() {
-		t.Errorf("someone asked for it, but got %v", one)
-	}
 	request := &controlv1.InspectBackupRequest{Path: made.GetBackups()[0].GetPath(), RecoveryKey: backups.RecoveryKey()}
 	for id, isOther := range map[string]bool{"deleted": false, "new": true} {
 		backups.Use(openRecords(t, store.Household{ID: id, Currency: "CAD", TimeZone: "America/Toronto"}))
@@ -204,6 +203,42 @@ func TestABackupSaysThatItsFromAnotherHousehold(t *testing.T) {
 		if err != nil || found.GetOtherHousehold() != isOther || found.GetCurrency() != "USD" {
 			t.Errorf("%s: got %v, %v", id, found, err)
 		}
+	}
+}
+
+func TestBackupsSayWhyTheyWereMadeAndHowManyMoved(t *testing.T) {
+	_, backups, c := startStoppable(t, func() error { return nil })
+	records := openRecords(t, store.Household{ID: "home", Currency: "CAD", TimeZone: "America/Toronto"})
+	backups.Use(records)
+	owner := member.Member{UserID: "jordan", HouseholdID: "home", Role: homev1.Role_ROLE_OWNER}
+	if _, err := records.AddSample(t.Context(), owner); err != nil {
+		t.Fatal(err)
+	}
+	if err := backups.BackUpBeforeUpdate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	list := func() []*controlv1.Backup {
+		t.Helper()
+		made, err := c.ListBackups(t.Context(), &controlv1.ListBackupsRequest{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return made.GetBackups()
+	}
+	made := list()
+	if len(made) != 1 || !made[0].GetBeforeUpdate() || made[0].GetBeforeRestore() {
+		t.Fatalf("before an update: got %v", made)
+	}
+	moved, err := c.SetBackupFolder(t.Context(), &controlv1.SetBackupFolderRequest{Folder: t.TempDir()})
+	if err != nil || moved.GetBackupsMoved() != 1 || moved.GetBackupsLeftIn() != "" {
+		t.Fatalf("got %v, %v", moved, err)
+	}
+	path := list()[0].GetPath()
+	if err := os.Rename(path, strings.Replace(path, "before-update", "before-restore", 1)); err != nil {
+		t.Fatal(err)
+	}
+	if made := list(); len(made) != 1 || !made[0].GetBeforeRestore() || made[0].GetBeforeUpdate() {
+		t.Errorf("before a restore: got %v", made)
 	}
 }
 

@@ -26,7 +26,7 @@ The result is in `bin`. Without a version, it's `0.0.0`.
 To try it with made-up records, start a server in `apps/server` and give the app the same data folder:
 
 ```
-go run ./cmd/moneymap-server -local -sample -data /tmp/try
+go run ./cmd/moneymap-server -local -sample -data /tmp/try -addr 127.0.0.1:47890
 desktop/bin/moneymap-server-desktop -data /tmp/try
 ```
 
