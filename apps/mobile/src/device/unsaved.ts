@@ -50,13 +50,15 @@ export function unsavedFile(
   // The files with these edits, or with older ones that aren't needed anymore.
   let files: File[] = [];
   let notKept: UnsavedCommit[] | null = null;
+  let isKeySaved = false;
 
   // Always in a new file: Expo deletes a file before it moves another one over it, and the phone can end the app between
   // the two. That way one that couldn't be read isn't replaced either.
   function keep(commits: UnsavedCommit[]) {
     const key = knownKey() ?? newKey();
-    // Android's keychain doesn't say so when a full phone keeps it from saving the key.
-    if (notKept) secrets.set(KEY, bytesToHex(key));
+    // Android's keychain doesn't say so when a full phone keeps it from saving the key, and still returns it until the app
+    // ends. So it's saved again until there was room for the edits too.
+    if (!isKeySaved) secrets.set(KEY, bytesToHex(key));
     const nonce = random(NONCE_BYTES);
     const text = utf8ToBytes(JSON.stringify(commits));
     const bytes = concatBytes(nonce, xchacha20poly1305(key, nonce).encrypt(text));
@@ -67,6 +69,7 @@ export function unsavedFile(
     // UUIDv7s sort by time.
     const file = new File(Paths.document, `${start}${uuidv7()}`);
     unfinished.moveSync(file);
+    isKeySaved = true;
     return file;
   }
 
@@ -90,6 +93,7 @@ export function unsavedFile(
     } catch (error) {
       console.error("Couldn't keep the unsaved edits", error);
       notKept = commits;
+      isKeySaved = false;
       onProblem("not-kept");
     }
   }

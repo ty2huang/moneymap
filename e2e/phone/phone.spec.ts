@@ -48,7 +48,7 @@ test("a phone signs in and shares the household's records", async ({
   await play(phone, "sign-in", folder);
   await phone.endInBack?.(APP);
   await play(phone, "add", folder);
-  await expect(computer.getByText("Corner Coffee")).toBeVisible();
+  await expect(computer.getByText("Corner Coffee", { exact: true })).toBeVisible();
 
   await stack.stopServer();
   await play(phone, "offline", folder);
@@ -56,7 +56,9 @@ test("a phone signs in and shares the household's records", async ({
   stack.startServer();
   await phone.share([await backOnline]);
   // The app was closed before the server got it, so it sent what it had kept.
-  await expect(computer.getByText("Bus fare")).toBeVisible({ timeout: 2 * STARTS_WITHIN_MS });
+  await expect(computer.getByText("Bus fare", { exact: true })).toBeVisible({
+    timeout: 2 * STARTS_WITHIN_MS,
+  });
 
   await addTransaction(await openTransactionsOnPhone(context), "45.67", "Maple Grocer");
   await play(phone, "look", folder);

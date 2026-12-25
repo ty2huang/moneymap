@@ -1,4 +1,4 @@
-import type { Edit, Flow } from "@moneymap/client/data/model";
+import type { Flow } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { currencySymbol } from "@moneymap/client/lib/money";
 import { setType } from "@moneymap/client/transactions/categories";
@@ -16,13 +16,11 @@ import {
   type TransactionPatch,
   type TransactionRow,
 } from "@moneymap/client/transactions/rows";
-import { planEdit } from "@moneymap/client/transactions/rules";
+import { planFormEdit } from "@moneymap/client/transactions/rules";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../household/household";
-import { Button, ButtonRow } from "../ui/Button";
-import { confirm } from "../ui/confirm";
 import { DateField } from "../ui/DateField";
 import { InputField, Segments, SelectField } from "../ui/Field";
 import { FormPage, NothingToEdit } from "../ui/FormPage";
@@ -53,9 +51,11 @@ export function TransactionForm() {
     <NothingToEdit
       title="Transaction"
       text={
-        canEdit
+        id !== NEW_ROW
           ? "Someone has deleted this transaction."
-          : "You can see this household’s records, but you can’t change them."
+          : canEdit
+            ? "Add an account first."
+            : "You can see this household’s records, but you can’t change them."
       }
       onClose={close}
     />
@@ -79,13 +79,6 @@ function rowFor(id: string, { rows, accounts }: TransactionData, filteredTo: str
 
 const problemOrNull = (error: string | undefined, fields: TransactionFields) =>
   error === undefined ? null : problemOf(error, fields);
-
-// So that it's refused if someone else changed the same fields since the form opened, instead of overwriting them.
-function expecting(edit: Edit, row: TransactionRow): Edit {
-  if (edit.op !== "update" || edit.kind !== "transaction") return edit;
-  const fields = Object.keys(edit.patch) as (keyof typeof edit.patch)[];
-  return { ...edit, expected: Object.fromEntries(fields.map((field) => [field, row[field]])) };
-}
 
 function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
   const router = useRouter();
@@ -129,30 +122,23 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
   }
 
   function save(patch: TransactionPatch): string | undefined {
-    const planned = planEdit(isNew ? null : row.id, row, patch, client.store.getState().records);
+    const planned = planFormEdit(row, patch, client.store.getState().records);
     if ("error" in planned) return planned.error;
     close();
     if (planned.edit) {
-      void saveEdits(client, [expecting(planned.edit, row)]).then((isSaved) => {
+      void saveEdits(client, [planned.edit]).then((isSaved) => {
         if (isSaved) toast(isNew ? "Transaction added" : "Transaction saved");
       });
     }
     return undefined;
   }
 
-  const askToDelete = () =>
-    confirm({
-      title: "Delete this transaction?",
-      text: `${row.payee || "It"} will be removed for everyone in the household.${row.linked > 0 ? " Its reimbursement links will be removed too." : ""}`,
-      action: "Delete",
-      isDanger: true,
-      onConfirm() {
-        close();
-        void saveEdits(client, [{ op: "delete", kind: "transaction", id: row.id }]).then(
-          (isSaved) => isSaved && toast("Transaction deleted"),
-        );
-      },
-    });
+  function remove() {
+    close();
+    void saveEdits(client, [{ op: "delete", kind: "transaction", id: row.id }]).then(
+      (isSaved) => isSaved && toast("Transaction deleted"),
+    );
+  }
 
   return (
     <FormPage
@@ -160,6 +146,15 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
       submitLabel={isNew ? "Add transaction" : "Save"}
       onSubmit={submit}
       onClose={close}
+      deletion={
+        isNew
+          ? undefined
+          : {
+              title: "Delete this transaction?",
+              text: `${row.payee || "It"} will be removed for everyone in the household.${row.linked > 0 ? " Its reimbursement links will be removed too." : ""}`,
+              onConfirm: remove,
+            }
+      }
     >
       <View style={styles.fields}>
         <Segments
@@ -236,11 +231,6 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
           />
         )}
       </View>
-      {!isNew && (
-        <ButtonRow>
-          <Button label="Delete" look="danger" icon="trash" onPress={askToDelete} />
-        </ButtonRow>
-      )}
     </FormPage>
   );
 }

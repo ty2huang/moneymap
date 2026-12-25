@@ -9,8 +9,8 @@ function watch(onChange: () => void) {
   const inFront = AppState.addEventListener("change", onChange);
   let last = "";
   // Android also calls this when only the strength of the Wi-Fi changes.
-  const network = addNetworkStateListener(({ isConnected, type }) => {
-    const now = isConnected ? String(type) : "";
+  const network = addNetworkStateListener(({ isConnected, isInternetReachable, type }) => {
+    const now = isConnected ? `${type} ${isInternetReachable}` : "";
     if (now && now !== last) onChange();
     last = now;
   });

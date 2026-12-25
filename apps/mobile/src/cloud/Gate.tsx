@@ -1,4 +1,5 @@
-import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import { Code } from "@connectrpc/connect";
+import { codeOf, PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
 import type { GetMeResponse, User } from "@moneymap/contract/cloud";
 import type { UseQueryResult } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -52,9 +53,11 @@ function InHousehold({ user, me: { households, waitingFor }, children }: InHouse
   );
 }
 
-// A paused one waits for the phone to be online.
-export const isLate = ({ failureCount, fetchStatus }: UseQueryResult) =>
-  failureCount >= PATIENT_RETRIES || fetchStatus === "paused";
+// A paused one waits for the phone to be online. One that got no answer has already taken long.
+export const isLate = ({ failureCount, failureReason, fetchStatus }: UseQueryResult) =>
+  failureCount >= PATIENT_RETRIES ||
+  fetchStatus === "paused" ||
+  (failureCount > 0 && codeOf(failureReason) === Code.DeadlineExceeded);
 
 interface OpeningProps {
   isLate: boolean;

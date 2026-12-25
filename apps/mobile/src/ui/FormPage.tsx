@@ -8,7 +8,8 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { Button, IconButton } from "./Button";
+import { Button, ButtonRow, IconButton } from "./Button";
+import { confirm } from "./confirm";
 import { FormContext, revealer } from "./form";
 import { Txt } from "./Txt";
 import { colors, GAP } from "./theme";
@@ -22,10 +23,12 @@ interface Props {
   // Whether that closes the page.
   onSubmit?: () => boolean;
   onClose: () => void;
+  // For a button that asks first. Going ahead has to close the page.
+  deletion?: { title: string; text: string; onConfirm: () => void } | undefined;
   children: ReactNode;
 }
 
-export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Props) {
+export function FormPage({ title, submitLabel, onSubmit, onClose, deletion, children }: Props) {
   const { top, bottom } = useSafeAreaInsets();
   const footerSpace = Math.max(bottom, FOOTER_SPACE);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -39,10 +42,10 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Pr
     setAttempt((n) => n + 1);
     isClosed.current = onSubmit();
   };
-  const close = () => {
+  const closeWith = (how: () => void) => {
     if (isClosed.current) return;
     isClosed.current = true;
-    onClose();
+    how();
   };
   return (
     <KeyboardAvoidingView
@@ -55,11 +58,28 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, children }: Pr
         <Txt look="heading" style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {title}
         </Txt>
-        <IconButton icon="x" label="Close" onPress={close} />
+        <IconButton icon="x" label="Close" onPress={() => closeWith(onClose)} />
       </View>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled">
         <View ref={content} style={styles.content}>
           <FormContext value={{ attempt, reveal }}>{children}</FormContext>
+          {deletion && (
+            <ButtonRow>
+              <Button
+                label="Delete"
+                look="danger"
+                icon="trash"
+                onPress={() =>
+                  confirm({
+                    ...deletion,
+                    action: "Delete",
+                    isDanger: true,
+                    onConfirm: () => closeWith(deletion.onConfirm),
+                  })
+                }
+              />
+            </ButtonRow>
+          )}
         </View>
       </ScrollView>
       {submitLabel && (

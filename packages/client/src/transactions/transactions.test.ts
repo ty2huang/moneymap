@@ -3,7 +3,7 @@ import type { Records } from "../data/model";
 import { fieldsOf, problemOf, readTransaction, type TransactionFields } from "./form";
 import { linkOptions, planLinks } from "./links";
 import { makeRowBuilder, type TransactionPatch, type TransactionRow } from "./rows";
-import { planEdit } from "./rules";
+import { planEdit, planFormEdit } from "./rules";
 import { account, link, records, row, rows, transaction } from "./testTransactions";
 
 describe("rows", () => {
@@ -63,6 +63,40 @@ describe("saving an edit", () => {
     expect(planEdit("taxi", row("taxi"), { accountId: "old" }, now)).toEqual(refused);
     const kept = transaction("kept", { accountId: "old" });
     expect(planEdit("kept", kept, { payee: "Diner" }, now)).toHaveProperty("edit.op", "update");
+  });
+});
+
+describe("saving a form that was open while someone else changed the transaction", () => {
+  const opened = row("taxi");
+  const meanwhile = (changes: TransactionPatch): Records => ({
+    ...records,
+    transaction: new Map(records.transaction).set("taxi", transaction("taxi", changes)),
+  });
+  const save = (values: TransactionPatch, now: Records) =>
+    planFormEdit(opened, { ...opened, ...values }, now);
+
+  test("keeps their other changes", () => {
+    expect(save({ payee: "Cab" }, meanwhile({ amount: 3000, reimbursable: 1000 }))).toMatchObject({
+      edit: { patch: { payee: "Cab" }, expected: { payee: opened.payee } },
+    });
+  });
+  test("leaves out what they changed to the same", () => {
+    expect(save({ payee: "Cab" }, meanwhile({ payee: "Cab" }))).toMatchObject({ edit: null });
+  });
+  test("is refused if they changed the same thing", () => {
+    expect(save({ payee: "Cab" }, meanwhile({ payee: "Bus" }))).toMatchObject({
+      edit: { patch: { payee: "Cab" }, expected: { payee: opened.payee } },
+    });
+  });
+  test("goes by the rules for how it is now", () => {
+    const now = meanwhile({ amount: 3000, reimbursable: 1000 });
+    expect(save({ type: "income" }, now)).toMatchObject({
+      edit: {
+        patch: { type: "income", reimbursable: 0 },
+        expected: { type: "expense", reimbursable: 1000 },
+      },
+    });
+    expect(save({ amount: 500 }, now)).toHaveProperty("error");
   });
 });
 

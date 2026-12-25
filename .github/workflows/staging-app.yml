@@ -11,10 +11,28 @@ permissions:
   contents: read
 
 jobs:
+  online:
+    name: Check that it's online
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      commit: ${{ steps.online.outputs.commit }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: online
+        uses: ./.github/actions/newest-staged
+
   build:
     name: Build it
-    # Only what's online on staging, so that the app never needs something that isn't there yet.
-    if: github.event.workflow_run.conclusion == 'success'
+    needs: online
+    # The app could need something that isn't on staging yet. The rest of that workflow can fail without keeping its commit
+    # off staging, so its result doesn't say enough.
+    if: needs.online.outputs.commit == github.event.workflow_run.head_sha
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # If more commits come while one is built, only the newest of them is next.
@@ -61,16 +79,19 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      deployments: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - id: online
+        uses: ./.github/actions/newest-staged
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: staging-app
-      # Phones refuse an older build over a newer one, so once main has moved on this is left to the run for that.
-      - run: |
-          if [[ $(gh api "repos/$GH_REPO/commits/main" --jq .sha) == "$BUILT" ]]; then
-            gh release upload staging MoneyMap-Staging.apk --clobber
-          fi
+      # Phones refuse an older build over a newer one, so once a newer commit is online this is left to the run for that.
+      - if: steps.online.outputs.commit == github.event.workflow_run.head_sha
+        run: gh release upload staging MoneyMap-Staging.apk --clobber
         env:
-          BUILT: ${{ github.event.workflow_run.head_sha }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
