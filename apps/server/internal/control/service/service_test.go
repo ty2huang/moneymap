@@ -194,6 +194,9 @@ func TestABackupSaysThatItsFromAnotherHousehold(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if one := made.GetBackups()[0]; one.GetBeforeRestore() || one.GetBeforeUpdate() {
+		t.Errorf("someone asked for it, but got %v", one)
+	}
 	request := &controlv1.InspectBackupRequest{Path: made.GetBackups()[0].GetPath(), RecoveryKey: backups.RecoveryKey()}
 	for id, isOther := range map[string]bool{"deleted": false, "new": true} {
 		backups.Use(openRecords(t, store.Household{ID: id, Currency: "CAD", TimeZone: "America/Toronto"}))

@@ -12,11 +12,11 @@ import (
 
 func (f *fixture) setFolder(folder string) (leftIn string) {
 	f.t.Helper()
-	leftIn, err := f.SetFolder(f.t.Context(), folder)
+	moved, err := f.SetFolder(f.t.Context(), folder)
 	if err != nil {
 		f.t.Fatal(err)
 	}
-	return leftIn
+	return moved.LeftIn
 }
 
 func (f *fixture) countIn(folder string) int {
@@ -44,8 +44,14 @@ func TestBackupsMoveToANewFolder(t *testing.T) {
 		}
 	}
 
-	if leftIn := f.setFolder(folder); leftIn != "" || f.countIn(standard) != 0 || f.countIn(folder) != 14 {
-		t.Errorf("%d are in the new folder, and some left in %q", f.countIn(folder), leftIn)
+	moved, err := f.SetFolder(t.Context(), folder)
+	if err != nil || moved != (Moved{Count: 2}) || f.countIn(standard) != 0 || f.countIn(folder) != 14 {
+		t.Errorf("%d are in the new folder, after %+v, %v", f.countIn(folder), moved, err)
+	}
+	for _, backup := range f.list()[:2] {
+		if info, err := os.Stat(backup.Path); err != nil || !info.ModTime().Truncate(time.Millisecond).Equal(backup.MadeAt.Truncate(time.Millisecond)) {
+			t.Errorf("one from %v has the date %v, %v", backup.MadeAt, info.ModTime(), err)
+		}
 	}
 	for _, name := range others {
 		if _, err := os.Stat(filepath.Join(standard, name)); err != nil {

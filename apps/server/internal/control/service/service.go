@@ -172,12 +172,12 @@ func timestamp(t time.Time) *timestamppb.Timestamp {
 }
 
 func (s service) SetBackupFolder(ctx context.Context, request *controlv1.SetBackupFolderRequest) (*controlv1.SetBackupFolderResponse, error) {
-	leftIn, err := s.options.Backups.SetFolder(ctx, request.GetFolder())
+	moved, err := s.options.Backups.SetFolder(ctx, request.GetFolder())
 	if err != nil {
 		return nil, err
 	}
 	status, err := s.backupStatus(ctx)
-	return &controlv1.SetBackupFolderResponse{Backup: status, BackupsLeftIn: leftIn}, err
+	return &controlv1.SetBackupFolderResponse{Backup: status, BackupsMoved: uint32(moved.Count), BackupsLeftIn: moved.LeftIn}, err
 }
 
 func (s service) SetBackupSchedule(ctx context.Context, request *controlv1.SetBackupScheduleRequest) (*controlv1.SetBackupScheduleResponse, error) {
@@ -221,6 +221,7 @@ func (s service) ListBackups(context.Context, *controlv1.ListBackupsRequest) (*c
 	for _, b := range backups {
 		response.Backups = append(response.Backups, &controlv1.Backup{
 			Path: b.Path, MadeAt: timestamppb.New(b.MadeAt), SizeBytes: uint64(b.Size),
+			BeforeRestore: b.Reason == backup.BeforeRestore, BeforeUpdate: b.Reason == backup.BeforeUpdate,
 		})
 	}
 	return response, nil

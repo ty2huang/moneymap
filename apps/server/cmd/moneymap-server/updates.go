@@ -41,7 +41,7 @@ func newUpdates(c config, served *home.Home, backups *backup.Backups, onChange f
 	}
 	return update.New(update.Options{
 		Version: httpapi.Version, Package: updatePackage, Source: source, Dir: data, Inbox: background.UpdateInbox(data),
-		BackUp: backups.BackUpHere, IsInUse: served.IsInUse, IsMoving: served.IsMoving,
+		BackUp: backups.BackUpBeforeUpdate, IsInUse: served.IsInUse, IsMoving: served.IsMoving,
 		Start: background.StartUpdater, Resume: background.ResumeUpdater, LastUpdate: func() (updater.State, error) { return updater.ReadState(folder) },
 		OnChange: onChange, IsStaging: edition.Current.IsStaging,
 	}), nil

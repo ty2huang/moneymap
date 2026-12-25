@@ -133,7 +133,7 @@ function serve(result: Result, { cutOff = "", startError = 0, folderMissing = fa
       const backups = [
         { id: "new", madeAt: at(24) },
         { id: "replaced", madeAt: at(23), beforeRestore: true },
-        { id: "old", madeAt: at(22) },
+        { id: "old", madeAt: at(22), beforeUpdate: true },
       ];
       return { case: "backups", value: create(ListBackupsResponseSchema, { backups }) };
     }

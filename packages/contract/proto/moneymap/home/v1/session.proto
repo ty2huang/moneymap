@@ -375,6 +375,8 @@ message Backup {
   google.protobuf.Timestamp made_at = 2;
   // It has the records that a restore replaced.
   bool before_restore = 3;
+  // The server made it just before it updated itself.
+  bool before_update = 4;
 }
 
 // Owners only. Answered with ServerStatus as soon as it has started. Ask for ServerStatus again to see how it went.

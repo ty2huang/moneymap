@@ -77,6 +77,8 @@ export function useBackupFolder() {
     error: pick.error ?? set.error,
     // The old folder, if some backups couldn't be moved out of it.
     leftIn: set.data?.backupsLeftIn,
+    moved: set.data?.backupsMoved ?? 0,
+    movedTo: set.data?.backup?.folder,
     choose: (current: string) => pick.mutate(current),
     revert: () => set.mutate(""),
     clear: () => {

@@ -243,7 +243,7 @@ func (t *tray) show() error {
 // hiddenNote is a file that's there while this person doesn't want the icon.
 func hiddenNote() (string, error) {
 	settings, err := os.UserConfigDir()
-	return filepath.Join(settings, name, "tray-hidden"), err
+	return filepath.Join(settings, folderName, "tray-hidden"), err
 }
 
 func isTrayHidden() bool {

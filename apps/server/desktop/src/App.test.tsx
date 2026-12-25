@@ -224,6 +224,7 @@ test("changes the folder, and says why one doesn’t work", async () => {
     change({ folder, isStandardFolder: false, onSameDrive: false }),
   );
   await open("Backups");
+  expect(screen.queryByText(/your backups move there/)).toBeNull();
   await click("Choose…");
   expect((await screen.findByRole("dialog")).textContent).toContain("isn’t allowed to write");
   await click("OK");
@@ -231,6 +232,23 @@ test("changes the folder, and says why one doesn’t work", async () => {
   expect(await screen.findByText("/usb")).toBeDefined();
   expect(screen.queryByRole("dialog")).toBeNull();
   expect(screen.queryByText(/same drive/)).toBeNull();
+});
+
+test("says that backups move along to another folder, before and after", async () => {
+  change({ lastFileAt: timestampFromMs(Date.now()), lastBackupAt: timestampFromMs(Date.now()) });
+  vi.mocked(pickFolder).mockResolvedValue("/usb");
+  stub.setBackupFolder?.mockImplementation(async ({ folder }) => ({
+    ...change({ folder }),
+    backupsMoved: 13,
+  }));
+  await open("Backups");
+  expect(screen.getByText(/your backups move there/)).toBeDefined();
+  await click("Choose…");
+  expect((await screen.findByRole("dialog")).textContent).toContain(
+    "Your 13 backups are now in /usb",
+  );
+  await click("OK");
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
 });
 
 test("says when a backup worked, and goes back home", async () => {
@@ -326,13 +344,20 @@ test("offers the latest backup first, and older ones when asked", async () => {
   const made = (day: number) => ({
     path: `/data/backups/${day}`,
     madeAt: timestampFromMs(Date.UTC(2026, 0, day, 8)),
-    sizeBytes: 1_000_000n,
+    sizeBytes: 37_800n,
   });
-  stub.listBackups?.mockResolvedValue({ backups: [made(9), made(8), made(7)] });
+  stub.listBackups?.mockResolvedValue({
+    backups: [
+      { ...made(9), beforeUpdate: true },
+      { ...made(8), beforeRestore: true },
+      { ...made(7), sizeBytes: 4_200_000n },
+    ],
+  });
   stub.inspectBackup?.mockResolvedValue({ accounts: 1n, transactions: 2n });
   await open("Backups");
   await click("Restore a backup…");
   expect(await screen.findByText("January 9, 2026 at 3:00 AM")).toBeDefined();
+  expect(screen.getByText(/, before an update\./)).toBeDefined();
   expect(screen.queryByText("January 8, 2026 at 3:00 AM")).toBeNull();
   await click("Restore the latest");
   expect(await screen.findByText("Replace your records?")).toBeDefined();
@@ -340,6 +365,12 @@ test("offers the latest backup first, and older ones when asked", async () => {
   await click("Cancel");
   await click("Restore a backup…");
   await click("Choose an older one");
+  const rows = screen.getAllByRole("listitem").map((row) => row.textContent);
+  expect(rows).toEqual([
+    "January 9, 2026 at 3:00 AMLatest · Before an update38 KB",
+    "January 8, 2026 at 3:00 AMBefore a restore38 KB",
+    "January 7, 2026 at 3:00 AM4.2 MB",
+  ]);
   await click(/January 7, 2026/);
   await waitFor(() =>
     expect(stub.inspectBackup).toHaveBeenLastCalledWith({

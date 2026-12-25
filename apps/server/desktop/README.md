@@ -30,6 +30,8 @@ go run ./cmd/moneymap-server -local -sample -data /tmp/try
 desktop/bin/moneymap-server-desktop -data /tmp/try
 ```
 
+That leaves an installed server and its app alone, and works while they run.
+
 ## Test it
 
 | Command             | What it does                                                                         |

@@ -1,4 +1,5 @@
 import { type Backup, type InspectBackupResponse, Problem_Kind } from "@moneymap/contract/control";
+import { reasonText } from "@moneymap/web/backups/times";
 import { Dialog, Field } from "@moneymap/web/ui/Dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
@@ -152,7 +153,9 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
     pick.reset();
     onPick(path);
   };
-  const [latest, ...older] = data?.backups ?? [];
+  const backups = data?.backups ?? [];
+  const [latest] = backups;
+  const reason = latest && reasonText(latest);
   const isLatest = latest && !isOlder;
   const problem = pick.error ?? error ?? listError;
   return (
@@ -165,7 +168,8 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
       {isLatest && (
         <>
           <p>
-            The latest backup is from <b>{latest.madeAt && moment(latest.madeAt, timeZone)}</b>.
+            The latest backup is from <b>{latest.madeAt && moment(latest.madeAt, timeZone)}</b>
+            {reason && `, ${reason.toLowerCase()}`}.
           </p>
           <button
             type="button"
@@ -179,8 +183,13 @@ function PickBackup({ folder, timeZone, isBusy, error, onPick, onClose }: PickPr
       )}
       {!isLatest && (
         <>
-          {older.length > 0 ? (
-            <BackupList backups={older} timeZone={timeZone} isDisabled={isBusy} onChoose={choose} />
+          {backups.length > 1 ? (
+            <BackupList
+              backups={backups}
+              timeZone={timeZone}
+              isDisabled={isBusy}
+              onChoose={choose}
+            />
           ) : (
             data && <p>There are no {latest && "older "}backups in your backup folder.</p>
           )}
@@ -212,13 +221,23 @@ interface ListProps {
 
 const BackupList = ({ backups, timeZone, isDisabled, onChoose }: ListProps) => (
   <ul className="backup-list">
-    {backups.map(({ path, madeAt, sizeBytes }) => (
-      <li key={path}>
-        <button type="button" disabled={isDisabled} onClick={() => onChoose(path)}>
-          <span>{madeAt && moment(madeAt, timeZone)}</span>
-          <span className="muted">{(Number(sizeBytes) / 1e6).toFixed(1)} MB</span>
-        </button>
-      </li>
-    ))}
+    {backups.map((backup, i) => {
+      const { path, madeAt, sizeBytes } = backup;
+      const hint = [i === 0 && "Latest", reasonText(backup)].filter(Boolean).join(" · ");
+      return (
+        <li key={path}>
+          <button type="button" disabled={isDisabled} onClick={() => onChoose(path)}>
+            <span>
+              {madeAt && moment(madeAt, timeZone)}
+              {hint && <small className="muted">{hint}</small>}
+            </span>
+            <span className="muted">{sizeText(Number(sizeBytes))}</span>
+          </button>
+        </li>
+      );
+    })}
   </ul>
 );
+
+const sizeText = (bytes: number) =>
+  bytes < 1e6 ? `${Math.ceil(bytes / 1e3)} KB` : `${(bytes / 1e6).toFixed(1)} MB`;

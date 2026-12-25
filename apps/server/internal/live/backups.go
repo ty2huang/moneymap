@@ -90,7 +90,10 @@ func describeTask(task *backup.Task) *homev1.BackupTask {
 }
 
 func describeBackup(one backup.Backup) *homev1.Backup {
-	return &homev1.Backup{Id: one.ID(), MadeAt: timestamppb.New(one.MadeAt), BeforeRestore: one.IsBeforeRestore}
+	return &homev1.Backup{
+		Id: one.ID(), MadeAt: timestamppb.New(one.MadeAt),
+		BeforeRestore: one.Reason == backup.BeforeRestore, BeforeUpdate: one.Reason == backup.BeforeUpdate,
+	}
 }
 
 // startTask starts a restore, or a backup if backupID is empty.

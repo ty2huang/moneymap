@@ -27,3 +27,12 @@ export const scheduleText = ({ weekly, weekday, hour }: Schedule) =>
 // Two days are allowed for a computer that was off.
 export const isOverdue = (last: Date, { weekly }: Schedule, now = Date.now()) =>
   now - last.getTime() > ((weekly ? 7 : 1) + 2) * DAY_MS;
+
+interface Reason {
+  beforeRestore: boolean;
+  beforeUpdate: boolean;
+}
+
+// Why the server made a backup that wasn't scheduled and that nobody asked for.
+export const reasonText = ({ beforeRestore, beforeUpdate }: Reason) =>
+  beforeRestore ? "Before a restore" : beforeUpdate ? "Before an update" : undefined;

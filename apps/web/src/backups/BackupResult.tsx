@@ -2,6 +2,7 @@ import type { Backup, ServerStatus } from "@moneymap/contract/home";
 import { Dialog } from "../ui/Dialog";
 import { BackupTime } from "./BackupTime";
 import { BackupProblem } from "./backupTask";
+import { reasonText } from "./times";
 import { useLatestTask } from "./useBackups";
 
 // Says how a backup or restore went, also to someone who has gone to another page since.
@@ -35,6 +36,7 @@ export function BackupResult() {
 function Restored({ backup, status }: { backup: Backup; status: ServerStatus }) {
   const { timeZone, backupTask } = status;
   const replaced = backupTask?.replaced;
+  const reason = replaced && reasonText(replaced);
   return (
     <>
       Everyone’s records are back to how they were at{" "}
@@ -43,7 +45,7 @@ function Restored({ backup, status }: { backup: Backup; status: ServerStatus }) 
         <>
           {" "}
           To undo this, restore the backup from <BackupTime backup={replaced} timeZone={timeZone} />
-          {replaced.beforeRestore && " that says “Before a restore”"}.
+          {reason && ` that says “${reason}”`}.
         </>
       )}
     </>

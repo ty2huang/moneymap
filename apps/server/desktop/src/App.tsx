@@ -54,11 +54,11 @@ export function App() {
 const startOfPage = () => document.querySelector<HTMLElement>(".screen h1, .row");
 
 function FolderResult({ folder }: { folder: BackupFolder }) {
-  const { error, leftIn, clear } = folder;
-  if (!error && !leftIn) return null;
+  const { error, leftIn, moved, movedTo, clear } = folder;
+  if (!error && !leftIn && !moved) return null;
   return (
     <Dialog
-      title={error ? "Folder not changed" : "Some backups weren’t moved"}
+      title={error ? "Folder not changed" : leftIn ? "Some backups weren’t moved" : "Backups moved"}
       size="sm"
       cancelLabel="OK"
       onClose={clear}
@@ -67,7 +67,9 @@ function FolderResult({ folder }: { folder: BackupFolder }) {
       <p className="path">
         {error
           ? errorText(error)
-          : `The folder is changed, but some backups are still in ${leftIn}`}
+          : leftIn
+            ? `The folder is changed, but some backups are still in ${leftIn}`
+            : `Your ${moved === 1 ? "backup is" : `${moved} backups are`} now in ${movedTo}`}
       </p>
     </Dialog>
   );

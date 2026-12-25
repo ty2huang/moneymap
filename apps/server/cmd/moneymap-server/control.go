@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"os"
 	"os/signal"
 	"path/filepath"
@@ -357,9 +358,26 @@ func (t terminal) list(ctx context.Context) error {
 	}
 	table := tabwriter.NewWriter(os.Stdout, 0, 0, 2, ' ', 0)
 	for _, b := range response.GetBackups() {
-		_, _ = fmt.Fprintf(table, "%s\t%.1f MB\t%s\n", moment(b.GetMadeAt()), float64(b.GetSizeBytes())/1e6, b.GetPath())
+		_, _ = fmt.Fprintf(table, "%s\t%s\t%s\t%s\n", moment(b.GetMadeAt()), reasonText(b), sizeText(b.GetSizeBytes()), b.GetPath())
 	}
 	return table.Flush()
+}
+
+func reasonText(b *controlv1.Backup) string {
+	switch {
+	case b.GetBeforeRestore():
+		return "before a restore"
+	case b.GetBeforeUpdate():
+		return "before an update"
+	}
+	return ""
+}
+
+func sizeText(bytes uint64) string {
+	if bytes < 1e6 {
+		return fmt.Sprintf("%.0f KB", math.Ceil(float64(bytes)/1e3))
+	}
+	return fmt.Sprintf("%.1f MB", float64(bytes)/1e6)
 }
 
 func (t terminal) setFolder(ctx context.Context, folder string) error {
@@ -376,7 +394,11 @@ func (t terminal) setFolder(ctx context.Context, folder string) error {
 		return err
 	}
 	printBackupStatus(response.GetBackup())
-	if leftIn := response.GetBackupsLeftIn(); leftIn != "" {
+	leftIn := response.GetBackupsLeftIn()
+	if moved := response.GetBackupsMoved(); moved > 0 && leftIn == "" {
+		fmt.Printf("Earlier backups moved there: %d\n", moved)
+	}
+	if leftIn != "" {
 		fmt.Printf("Some earlier backups couldn't be moved, and are still in %s\n", leftIn)
 	}
 	return nil

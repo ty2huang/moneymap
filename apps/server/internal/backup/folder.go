@@ -22,8 +22,6 @@ const (
 	timeInName       = "20060102T150405.000000Z"
 	// Servers up to 0.3.0 wrote no fractions. Parse takes those with this layout too.
 	timeWithSeconds = "20060102T150405Z"
-	// beforeRestore marks a backup of the records that a restore replaced.
-	beforeRestore = "before-restore-"
 
 	keep = 10
 
@@ -37,19 +35,27 @@ Keep this file here. MoneyMap Server looks for it to be sure that it found the r
 `
 )
 
+// Reason is why the server made a backup that wasn't scheduled and that nobody asked for. It's part of the file's name.
+type Reason string
+
+const (
+	// BeforeRestore is for the records that a restore replaced.
+	BeforeRestore Reason = "before-restore-"
+	BeforeUpdate  Reason = "before-update-"
+)
+
 // Backup is a file in a backup folder.
 type Backup struct {
 	Path   string
 	MadeAt time.Time
 	Size   int64
-	// IsBeforeRestore is whether it has the records that a restore replaced.
-	IsBeforeRestore bool
+	Reason Reason // often empty
 }
 
 // fileName has the household's id, because several households can back up to the same folder. It's different each time, so
-// that no backup can replace another. mark is beforeRestore or empty.
-func fileName(householdID string, at time.Time, mark string) string {
-	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + mark + rand.Text() + extension
+// that no backup can replace another.
+func fileName(householdID string, at time.Time, reason Reason) string {
+	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + string(reason) + rand.Text() + extension
 }
 
 func prefix(householdID string) string { return "moneymap-" + householdID + "-" }
@@ -59,12 +65,17 @@ func madeAt(name, householdID string) (at time.Time, ok bool) {
 	return at, ok
 }
 
-func parseName(name, householdID string) (at time.Time, isBeforeRestore, ok bool) {
+func parseName(name, householdID string) (at time.Time, reason Reason, ok bool) {
 	rest, ours := strings.CutPrefix(name, prefix(householdID))
 	rest, whole := strings.CutSuffix(rest, extension)
 	timestamp, ending, unique := strings.Cut(rest, "-")
 	at, err := time.Parse(timeWithSeconds, timestamp)
-	return at, strings.HasPrefix(ending, beforeRestore), ours && whole && unique && err == nil
+	for _, one := range []Reason{BeforeRestore, BeforeUpdate} {
+		if strings.HasPrefix(ending, string(one)) {
+			reason = one
+		}
+	}
+	return at, reason, ours && whole && unique && err == nil
 }
 
 // list returns the household's backups, newest first. Ones from the future come last, because they were made while the clock
@@ -76,7 +87,7 @@ func list(folder, householdID string, now time.Time) ([]Backup, error) {
 	}
 	var backups []Backup
 	for _, entry := range entries {
-		at, isBeforeRestore, ok := parseName(entry.Name(), householdID)
+		at, reason, ok := parseName(entry.Name(), householdID)
 		if !ok {
 			continue
 		}
@@ -88,7 +99,7 @@ func list(folder, householdID string, now time.Time) ([]Backup, error) {
 			return nil, err
 		}
 		backups = append(backups, Backup{
-			Path: filepath.Join(folder, entry.Name()), MadeAt: at, Size: info.Size(), IsBeforeRestore: isBeforeRestore,
+			Path: filepath.Join(folder, entry.Name()), MadeAt: at, Size: info.Size(), Reason: reason,
 		})
 	}
 	newestFirst(backups, now)
