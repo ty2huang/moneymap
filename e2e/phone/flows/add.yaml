@@ -18,6 +18,10 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     id: Amount
 - inputText: "5.45"
+# Typing into a simulator once lost a digit, which otherwise only shows up as a wrong balance at the end.
+- assertVisible:
+    id: Amount
+    text: "5[.]45"
 - tapOn:
     id: Paid to / from
 - inputText: Corner Coffee
@@ -29,6 +33,9 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     id: Reimbursable
 - inputText: "2"
+- assertVisible:
+    id: Reimbursable
+    text: "2"
 - waitForAnimationToEnd
 - takeScreenshot: 4-add
 - tapOn:

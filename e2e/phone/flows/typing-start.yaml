@@ -1,8 +1,0 @@
-appId: io.github.ty2huang.moneymap.staging
----
-- tapOn: Continue as Jordan Lee
-- extendedWaitUntil:
-    visible: Net worth breakdown
-    timeout: 180000
-- tapOn:
-    id: Transactions tab

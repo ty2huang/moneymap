@@ -5,6 +5,9 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     id: Amount
 - inputText: "3.35"
+- assertVisible:
+    id: Amount
+    text: "3[.]35"
 - tapOn:
     id: Paid to / from
 - inputText: Bus fare

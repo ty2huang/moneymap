@@ -105,6 +105,9 @@ jobs:
           script: pnpm e2e:phone
         env:
           MONEYMAP_APP: ${{ github.workspace }}/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+      - name: Show what the web app had on screen
+        if: failure()
+        run: find e2e/test-results/phone -name error-context.md -exec cat {} +
       - if: always()
         uses: actions/upload-artifact@v7
         with:
