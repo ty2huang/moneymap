@@ -1,4 +1,5 @@
 # Signs in and adds a transaction.
+# The long waits are for GitHub's Macs, where a simulator is slow at first.
 # An iPhone reads all of a row's text as one, so rows are matched by a part of it.
 appId: io.github.ty2huang.moneymap.staging
 ---
@@ -7,7 +8,7 @@ appId: io.github.ty2huang.moneymap.staging
     clearKeychain: true
 - extendedWaitUntil:
     visible: Continue with Google
-    timeout: 60000
+    timeout: 180000
 - takeScreenshot: 1-sign-in
 - tapOn: Continue with Google
 # iPhones ask if the app may use the website.
@@ -18,11 +19,11 @@ appId: io.github.ty2huang.moneymap.staging
       - tapOn: Continue
 - extendedWaitUntil:
     visible: Continue as Jordan Lee
-    timeout: 60000
+    timeout: 180000
 - tapOn: Continue as Jordan Lee
 - extendedWaitUntil:
     visible: Net worth breakdown
-    timeout: 60000
+    timeout: 180000
 - takeScreenshot: 2-overview
 - tapOn:
     id: Accounts tab
