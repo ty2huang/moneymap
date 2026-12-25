@@ -21,6 +21,8 @@ export interface Household {
   id: string;
   name: string;
   client: HouseholdClient;
+  // Asks first if it has unsaved changes.
+  signOut: () => void;
   user: User;
   me: Member;
   people: Member[];

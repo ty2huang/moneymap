@@ -7,6 +7,8 @@ const phone = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   isFull: false,
   isLocked: false,
+  // The app ends when it deletes a file.
+  isEnding: false,
 }));
 
 vi.mock("./secrets", () => ({
@@ -23,10 +25,13 @@ vi.mock("expo-file-system", () => {
   class File {
     constructor(
       _folder: string,
-      readonly name: string,
+      public name: string,
     ) {}
     get exists() {
       return phone.files.has(this.name);
+    }
+    get size() {
+      return phone.files.get(this.name)?.length;
     }
     bytesSync() {
       return phone.files.get(this.name);
@@ -36,10 +41,13 @@ vi.mock("expo-file-system", () => {
       phone.files.set(this.name, bytes);
     }
     moveSync(to: File) {
+      if (to.exists) to.delete();
       phone.files.set(to.name, phone.files.get(this.name) as Uint8Array);
       phone.files.delete(this.name);
+      this.name = to.name;
     }
     delete() {
+      if (phone.isEnding) throw new Error("The app ended");
       phone.files.delete(this.name);
     }
   }
@@ -59,6 +67,7 @@ beforeEach(() => {
   phone.keychain.clear();
   phone.isFull = false;
   phone.isLocked = false;
+  phone.isEnding = false;
   onProblem.mockClear();
 });
 
@@ -69,6 +78,7 @@ test("keeps a person's edits, encrypted, until they're saved", () => {
   const next = start();
   expect(idsIn(next.read())).toEqual(["one", "two"]);
   next.write([commit("two")]);
+  expect(phone.files.size).toBe(1);
   expect(idsIn(start().read())).toEqual(["two"]);
   next.write([]);
   expect(phone.files.size).toBe(0);
@@ -104,4 +114,21 @@ test("says so if the phone can't keep an edit, and leaves the ones from before",
   next.write([commit("one"), commit("two")]);
   expect(onProblem).toHaveBeenLastCalledWith("not-kept");
   expect(idsIn(start().read())).toEqual(["one"]);
+
+  expect(next.isKept()).toBe(false);
+  phone.isFull = false;
+  expect(next.isKept()).toBe(true);
+  expect(idsIn(start().read())).toEqual(["one", "two"]);
+});
+
+test("has every edit once if the app ends while it replaces a file", () => {
+  const first = start();
+  first.write([commit("one")]);
+  phone.isEnding = true;
+  first.write([commit("one"), commit("two")]);
+  phone.isEnding = false;
+  const next = start();
+  expect(idsIn(next.read())).toEqual(["one", "two"]);
+  next.write([]);
+  expect(phone.files.size).toBe(0);
 });

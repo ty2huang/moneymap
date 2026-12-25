@@ -22,7 +22,7 @@ export function Gate({ children }: { children: ReactNode }) {
 function Person({ children }: { children: ReactNode }) {
   const query = useMe();
   const me = query.data;
-  if (!me?.user) return <Opening isLate={isLate(query)} />;
+  if (!me?.user) return <Opening isLate={isLate(query)} onSignOut={() => signOut()} />;
   return (
     <InHousehold user={me.user} me={me}>
       {children}
@@ -56,14 +56,19 @@ function InHousehold({ user, me: { households, waitingFor }, children }: InHouse
 export const isLate = ({ failureCount, fetchStatus }: UseQueryResult) =>
   failureCount >= PATIENT_RETRIES || fetchStatus === "paused";
 
-export const Opening = ({ isLate }: { isLate: boolean }) =>
+interface OpeningProps {
+  isLate: boolean;
+  onSignOut: () => void;
+}
+
+export const Opening = ({ isLate, onSignOut }: OpeningProps) =>
   isLate ? (
     <Outside
       icon="alert"
       isOff
       title="Can’t reach MoneyMap"
       text="Check your internet connection. This page opens as soon as it’s back."
-      footer={<Button label="Sign out" look="ghost" onPress={() => signOut()} />}
+      footer={<Button label="Sign out" look="ghost" onPress={onSignOut} />}
     />
   ) : (
     <Outside title="Opening MoneyMap…" />

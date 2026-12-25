@@ -3,7 +3,6 @@ import { Fragment, type ReactNode, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { openHousehold } from "../cloud/chosenHousehold";
 import { JoinForm } from "../cloud/JoinForm";
-import { signOut } from "../cloud/signOut";
 import { APP_VERSION } from "../device/build";
 import { Avatar } from "../ui/Avatar";
 import { Card, Divider, Tile } from "../ui/Card";
@@ -19,7 +18,7 @@ const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 
 export function MorePage() {
   const router = useRouter();
-  const { client, user, me, name, others } = useHousehold();
+  const { client, signOut, user, me, name, others } = useHousehold();
   const [open, setOpen] = useState<"join" | "check" | null>(null);
   const close = () => setOpen(null);
   const { serverKey } = client;
@@ -76,11 +75,7 @@ export function MorePage() {
             <Divider />
           </>
         )}
-        <Line
-          image={<Tile icon="logout" />}
-          title="Sign out"
-          onPress={() => signOut(client.store.getState().unsaved)}
-        />
+        <Line image={<Tile icon="logout" />} title="Sign out" onPress={signOut} />
       </Card>
       <Txt look="small" style={styles.version}>
         MoneyMap {APP_VERSION}

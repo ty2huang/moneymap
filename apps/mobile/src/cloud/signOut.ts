@@ -7,13 +7,23 @@ function signOutNow() {
   forgetPerson();
 }
 
-// Works without a connection too. device/unsaved.ts keeps the edits that the home server doesn't have yet.
-export function signOut(unsaved = 0) {
-  if (!unsaved) return signOutNow();
+interface Unsaved {
+  count: number;
+  // Whether this phone keeps them until the person signs in again.
+  isKept: boolean;
+}
+
+// Works without a connection too.
+export function signOut({ count, isKept }: Unsaved = { count: 0, isKept: true }) {
+  if (!count) return signOutNow();
+  const [changes, them] = count === 1 ? ["change", "it"] : [`${count} changes`, "them"];
   confirm({
-    title: "Sign out before your changes are saved?",
-    text: `This phone keeps ${unsaved === 1 ? "your last change" : `your last ${unsaved} changes`}, encrypted, and saves ${unsaved === 1 ? "it" : "them"} once you sign in here again.`,
+    title: isKept ? "Sign out before your changes are saved?" : "Sign out and lose your changes?",
+    text: isKept
+      ? `This phone keeps your last ${changes}, encrypted, and saves ${them} once you sign in here again.`
+      : `Your last ${changes} didn’t reach your home server, and this phone couldn’t keep ${them}.`,
     action: "Sign out",
+    isDanger: !isKept,
     onConfirm: signOutNow,
   });
 }

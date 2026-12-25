@@ -47,52 +47,80 @@ export function unsavedFile(
   onProblem: (problem: UnsavedProblem) => void,
 ) {
   const start = `unsaved-${userId}-${householdId}-`;
-  // Each opening of the household writes to a file of its own, so that it never replaces edits that it couldn't read.
-  // UUIDv7s sort by time.
-  const file = new File(Paths.document, `${start}${uuidv7()}`);
-  let earlier: File[] = [];
+  // The files with these edits, or with older ones that aren't needed anymore.
+  let files: File[] = [];
+  let notKept: UnsavedCommit[] | null = null;
+
+  // Always in a new file: Expo deletes a file before it moves another one over it, and the phone can end the app between
+  // the two. That way one that couldn't be read isn't replaced either.
+  function keep(commits: UnsavedCommit[]) {
+    const key = knownKey() ?? newKey();
+    const nonce = random(NONCE_BYTES);
+    const text = utf8ToBytes(JSON.stringify(commits));
+    const bytes = concatBytes(nonce, xchacha20poly1305(key, nonce).encrypt(text));
+    const unfinished = new File(Paths.document, `new-${start}`);
+    unfinished.writeSync(bytes);
+    // On a full phone, Android can stop partway without an error.
+    if (unfinished.size !== bytes.length) throw new Error("Only a part was written");
+    // UUIDv7s sort by time.
+    const file = new File(Paths.document, `${start}${uuidv7()}`);
+    unfinished.moveSync(file);
+    return file;
+  }
+
+  function removeAll(old: readonly File[]) {
+    for (const file of old) {
+      try {
+        if (file.exists) file.delete();
+      } catch (error) {
+        // The server doesn't save an edit twice, so it's only in the way.
+        console.error("Couldn't delete old unsaved edits", error);
+      }
+    }
+  }
+
+  function write(commits: UnsavedCommit[]) {
+    try {
+      const old = files;
+      files = commits.length ? [keep(commits)] : [];
+      notKept = null;
+      removeAll(old);
+    } catch (error) {
+      console.error("Couldn't keep the unsaved edits", error);
+      notKept = commits;
+      onProblem("not-kept");
+    }
+  }
+
   return {
+    write,
+    // Whether the edits are still there after the app ends. Tries again if the last ones couldn't be kept.
+    isKept(): boolean {
+      if (notKept) write(notKept);
+      return !notKept;
+    },
     read(): UnsavedCommit[] {
-      const commits: UnsavedCommit[] = [];
+      const commits = new Map<string, UnsavedCommit>();
       const found = new Directory(Paths.document)
         .list()
         .filter((entry): entry is File => entry instanceof File && entry.name.startsWith(start))
         .sort((a, b) => (a.name < b.name ? -1 : 1));
-      for (const one of found) {
+      for (const file of found) {
         try {
-          const kept = open(one);
-          if (kept) {
-            commits.push(...kept);
-            earlier.push(one);
-          } else {
+          const kept = open(file);
+          // The app can end before it deletes the file that a newer one replaced.
+          for (const commit of kept ?? []) commits.set(commit.commitId, commit);
+          if (kept) files.push(file);
+          else {
             onProblem("lost");
-            one.delete();
+            removeAll([file]);
           }
         } catch (error) {
           console.error("Couldn't read unsaved edits", error);
           onProblem("unreadable");
         }
       }
-      return commits;
-    },
-    write(commits: UnsavedCommit[]) {
-      try {
-        if (commits.length) {
-          const key = knownKey() ?? newKey();
-          const nonce = random(NONCE_BYTES);
-          const text = utf8ToBytes(JSON.stringify(commits));
-          const next = new File(Paths.document, `new-${start}`);
-          next.writeSync(concatBytes(nonce, xchacha20poly1305(key, nonce).encrypt(text)));
-          // The phone can end the app halfway through writing, but not halfway through this.
-          next.moveSync(file, { overwrite: true });
-        } else if (file.exists) file.delete();
-        // What was in these is in the commits, unless the server has it.
-        for (const one of earlier) one.delete();
-        earlier = [];
-      } catch (error) {
-        console.error("Couldn't keep the unsaved edits", error);
-        if (commits.length) onProblem("not-kept");
-      }
+      return [...commits.values()];
     },
   };
 }

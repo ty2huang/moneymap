@@ -71,21 +71,26 @@ function connect(userId: string, householdId: string) {
       throw error;
     }
   };
+  const file = unsavedFile(userId, householdId, tellUnsaved);
   const client = new HouseholdClient({
     device: phone,
     getAccess,
     renewEveryMs: RENEW_EVERY_MS,
     appVersion: APP_VERSION,
     page: pageOnScreen,
-    unsaved: { ...unsavedFile(userId, householdId, tellUnsaved), onRefused: tellRefused },
+    unsaved: { ...file, onRefused: tellRefused },
   });
-  return { access, client };
+  const leave = () => {
+    const { unsaved: count } = client.store.getState();
+    signOut({ count, isKept: file.isKept() });
+  };
+  return { access, client, leave };
 }
 
 // Give it a key that changes with the household, because it keeps the first one's connection.
 export function OpenHousehold({ household, others, user, children }: Props) {
   const { id, name } = household;
-  const [{ access, client }] = useState(() => connect(user.id, id));
+  const [{ access, client, leave }] = useState(() => connect(user.id, id));
   const [book] = useState(() => transactionBook(user.id));
   const [view] = useState(() => createStore<View>(() => wholeView));
   const query = useDetails(id);
@@ -93,11 +98,10 @@ export function OpenHousehold({ household, others, user, children }: Props) {
   const isLoaded = useStore(client.store, (s) => s.loaded);
   const refusal = useStore(client.store, (s) => s.refusal);
   const isOutageLong = useStore(client.store, (s) => s.outage === "long");
-  const unsaved = useStore(client.store, (s) => s.unsaved);
   const me = details?.people.find((person) => person.userId === user.id);
-  if (!details || !me) return <Opening isLate={isLate(query)} />;
+  if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leave} />;
 
-  const footer = <Elsewhere others={others} unsaved={unsaved} />;
+  const footer = <Elsewhere others={others} onSignOut={leave} />;
   const retry = () => client.retry();
   const server = details.household?.server;
   if (refusal === "server-changed" && access.serverKey) {
@@ -129,6 +133,7 @@ export function OpenHousehold({ household, others, user, children }: Props) {
     id,
     name,
     client,
+    signOut: leave,
     user,
     me,
     people: details.people,
@@ -147,11 +152,11 @@ const ownersIn = (people: readonly Member[]) =>
 
 interface ElsewhereProps {
   others: readonly HouseholdMessage[];
-  unsaved: number;
+  onSignOut: () => void;
 }
 
 // What someone can still do while the household can't be opened.
-const Elsewhere = ({ others, unsaved }: ElsewhereProps) => (
+const Elsewhere = ({ others, onSignOut }: ElsewhereProps) => (
   <>
     {others.map(({ id, name }) => (
       <ButtonRow key={id}>
@@ -159,7 +164,7 @@ const Elsewhere = ({ others, unsaved }: ElsewhereProps) => (
       </ButtonRow>
     ))}
     <ButtonRow>
-      <Button label="Sign out" look="ghost" onPress={() => signOut(unsaved)} />
+      <Button label="Sign out" look="ghost" onPress={onSignOut} />
     </ButtonRow>
   </>
 );

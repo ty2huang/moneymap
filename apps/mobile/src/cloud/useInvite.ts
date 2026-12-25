@@ -6,6 +6,7 @@ import { useState } from "react";
 import { queries } from "../device/queries";
 import { toast } from "../ui/toast";
 import { households } from "./api";
+import { session } from "./session";
 
 const PROBLEMS: Partial<Record<Code, string>> = {
   [Code.NotFound]: "This invite doesn’t work. Ask an owner of the household for a new one.",
@@ -26,8 +27,10 @@ export function useInvite(onDone?: () => void) {
     mutationFn: ({ inviteCode }: { inviteCode: string; householdName: string }) =>
       households.askToJoin({ inviteCode }),
     onSuccess(_, { householdName }) {
-      toast(`You’ve asked to join ${householdName}. An owner has to let you in.`);
       void queries.invalidateQueries({ queryKey: ["me"] });
+      // The name isn't for whoever uses the phone next.
+      if (!session.getState().token) return;
+      toast(`You’ve asked to join ${householdName}. An owner has to let you in.`);
       onDone?.();
     },
   });
