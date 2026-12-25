@@ -206,6 +206,15 @@ test("a household can't move to a computer that another one was just created on"
   expect((await household())?.move).toBeUndefined();
 });
 
+test("a new computer that went offline isn't mistaken for one that's too old", async () => {
+  const { jordan, householdId, newPc } = await moving();
+  const pairingCode = await newPc.pairingCode();
+  newPc.disconnect();
+  await expect.poll(() => savedAbout(newPc)).toEqual(NOTHING);
+  const request = { householdId, pairingCode, serverLabel: "Attic PC" };
+  expect(await codeOf(jordan.households.moveServer(request))).toBe("NotFound");
+});
+
 test("computers that are too old to copy records are refused, and keep their code", async () => {
   const { jordan, householdId, oldPc, newPc, household } = await moving();
   const reconnect = async (computer: HomeComputer, canMove: boolean) => {
