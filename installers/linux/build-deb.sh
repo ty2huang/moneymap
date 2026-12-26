@@ -34,6 +34,7 @@ ln -s "../lib/$folder/$command" "../lib/$folder/$command-desktop" "$root/usr/bin
 for unit in service socket; do
   fill_in "$here/updater.$unit" 644 "$root/usr/lib/systemd/system/$command-updater.$unit"
 done
+fill_in "$here/apparmor" 644 "$root/etc/apparmor.d/$command-desktop"
 fill_in "$packaging/app.desktop" 644 "$root/usr/share/applications/$app.desktop"
 install -Dm644 "$icons/icon.svg" "$root/usr/share/icons/hicolor/scalable/apps/$app.svg"
 install -Dm644 "$icons/icon.png" "$root/usr/share/icons/hicolor/512x512/apps/$app.png"

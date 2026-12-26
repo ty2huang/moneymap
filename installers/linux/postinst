@@ -1,6 +1,11 @@
 #!/bin/sh
 set -e
 
+if [ "$1" = configure ] && aa-enabled --quiet 2>/dev/null; then
+  apparmor_parser --replace --skip-read-cache --write-cache /etc/apparmor.d/@COMMAND@-desktop ||
+    echo "The desktop app may not open, because its AppArmor profile couldn't be loaded." >&2
+fi
+
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
   # Not started here, because it may be what is installing this.

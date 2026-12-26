@@ -43,10 +43,15 @@ step "Open the desktop app"
 sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes xvfb
 xvfb-run --auto-servernum moneymap-server-desktop &
 app=$!
-sleep 10
+# The app has this once its window shows a page. It can take half a minute, because GTK waits for a desktop that GitHub's
+# computers don't have. The system cuts off names after 15 characters.
+for _ in $(seq 60); do
+  if pgrep --exact WebKitWebProces >/dev/null; then break; fi
+  sleep 1
+done
+pgrep --exact WebKitWebProces >/dev/null || fail "the desktop app didn't show its page"
 kill -0 "$app" || fail "the desktop app closed by itself"
-# xvfb-run doesn't pass signals on, but ends by itself when the app does. The app misses SIGTERM while it's starting, which
-# can take half a minute here, because GTK waits for a desktop that GitHub's computers don't have.
+# xvfb-run doesn't pass signals on, but ends by itself when the app does.
 pkill -KILL -f '^moneymap-server-desktop$' || fail "the desktop app wasn't running"
 timeout 30 tail --pid="$app" -f /dev/null || fail "the desktop app didn't close"
 

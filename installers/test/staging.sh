@@ -3,6 +3,7 @@
 #   staging.sh <folder with the real package> <folder with a staging one> <its version> <folder with a newer one> <its version>
 # They all have to look for updates on port 47950. See publish.sh for the key.
 set -euo pipefail
+shopt -s inherit_errexit
 
 real=$1 old=$2 old_version=$3 new=$4 new_version=$5
 publish=$(dirname "$0")/publish.sh
@@ -56,10 +57,16 @@ expect_unchanged() { # <what everything said before> <the same as everything>
 }
 
 app_pid() { pgrep -f "^$1-desktop\$"; }
-open_app() { # <command>
+open_app() { # <command> <how many apps are open then>
   xvfb-run --auto-servernum "$1-desktop" &
-  sleep 10
-  app_pid "$1" >/dev/null || fail "the desktop app $1-desktop closed by itself"
+  # The app has this once its window shows a page. It can take half a minute, because GTK waits for a desktop that GitHub's
+  # computers don't have. The system cuts off names after 15 characters.
+  for _ in $(seq 60); do
+    [ "$(pgrep --count --exact WebKitWebProces || true)" = "$2" ] && break
+    sleep 1
+  done
+  [ "$(pgrep --count --exact WebKitWebProces || true)" = "$2" ] || fail "$1-desktop didn't show its page"
+  app_pid "$1" >/dev/null || fail "$1-desktop closed by itself"
 }
 close_apps() { pkill -KILL -f '^moneymap-server(-staging)?-desktop$' || true; }
 
@@ -68,7 +75,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes xvfb
 install_package "$real" moneymap-server
 [ -n "$(running_version 47821)" ] || fail "the real server isn't running"
 real_before=$(everything "${real_server[@]}")
-open_app moneymap-server
+open_app moneymap-server 1
 
 step "Install the staging one beside it"
 "$publish" "$old" "$old_version" "$served"
@@ -79,7 +86,7 @@ install_package "$old" moneymap-server-staging
 expect_version 47824 "$old_version"
 expect_unchanged "$real_before" "${real_server[@]}"
 # It would close again if it took itself for the real one, because an app only runs once.
-open_app moneymap-server-staging
+open_app moneymap-server-staging 2
 
 step "Wait for it to update itself"
 key=$(key_of moneymap-staging)
