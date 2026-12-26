@@ -2,7 +2,7 @@ import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
 import { brief, isToday, type Point, stepsBetween } from "@moneymap/client/reports/netWorth";
 import { scaleOf } from "@moneymap/client/reports/scale";
-import { StyleSheet, View } from "react-native";
+import { StyleSheet, useWindowDimensions, View } from "react-native";
 import { Card, Divider } from "../ui/Card";
 import { changeColor } from "../ui/change";
 import { Txt } from "../ui/Txt";
@@ -19,8 +19,13 @@ const dateOf = (point: Point) =>
     ? "Today"
     : fmtDate(point.date, { month: "long", day: "numeric", year: "numeric" });
 
+// Fit the longest ones in the normal text size.
+const LABEL = 96;
+const AMOUNT = 72;
+
 // How net worth went from one to the other. Each bar starts where the one above ends.
 export function Changes({ from, to, home }: Props) {
+  const { fontScale } = useWindowDimensions();
   let end = from.totals.netWorth;
   const bars = stepsBetween(from.totals, to.totals).map((step) => {
     const start = end;
@@ -41,7 +46,7 @@ export function Changes({ from, to, home }: Props) {
             accessible
             accessibilityLabel={`${part.label}, ${wholeChange(change, home)}`}
           >
-            <Txt look="label" numberOfLines={1} style={styles.label}>
+            <Txt look="label" numberOfLines={1} style={{ width: LABEL * fontScale }}>
               {part.short}
             </Txt>
             <View style={styles.track}>
@@ -56,7 +61,12 @@ export function Changes({ from, to, home }: Props) {
                 ]}
               />
             </View>
-            <Txt isNumber numberOfLines={1} color={changeColor(change)} style={styles.amount}>
+            <Txt
+              isNumber
+              numberOfLines={1}
+              color={changeColor(change)}
+              style={[styles.amount, { width: AMOUNT * fontScale }]}
+            >
               {brief(change, home, true)}
             </Txt>
           </View>
@@ -87,8 +97,7 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
   },
   row: { minHeight: 26, flexDirection: "row", alignItems: "center", gap: 8 },
-  label: { width: 96 },
   track: { flex: 1, height: 18 },
   bar: { position: "absolute", top: 0, bottom: 0, minWidth: 3, borderRadius: 5 },
-  amount: { width: 72, textAlign: "right", fontWeight: "600" },
+  amount: { textAlign: "right", fontWeight: "600" },
 });
