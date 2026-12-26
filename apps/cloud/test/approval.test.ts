@@ -1,13 +1,19 @@
 import { create } from "@bufbuild/protobuf";
 import {
   type DeviceStore,
+  isSameKey,
   type KeptDevice,
   type Linked,
   PersonsDevices,
   type TrustedIdentity,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
-import { addDevice, CheckedIdentity, startIdentity } from "@moneymap/client/identity/identity";
+import {
+  addDevice,
+  CheckedIdentity,
+  type DeviceKey,
+  startIdentity,
+} from "@moneymap/client/identity/identity";
 import { DeviceKind, type GetDevicesResponse } from "@moneymap/contract/cloud";
 import { IdentitySchema } from "@moneymap/contract/identity";
 import { expect, test, vi } from "vitest";
@@ -22,8 +28,9 @@ class MemoryStore implements DeviceStore {
     this.kept = { key: await newDeviceKey(), trusted: null };
     return this.kept;
   };
-  trust = async (_: string, { id, newest }: TrustedIdentity) => {
-    if (this.kept) this.kept = { ...this.kept, trusted: { id, newest } };
+  trust = async (_: string, key: DeviceKey, { id, newest }: TrustedIdentity) => {
+    if (this.kept && isSameKey(this.kept.key.publicKey, key.publicKey))
+      this.kept = { ...this.kept, trusted: { id, newest } };
   };
 }
 
@@ -178,6 +185,88 @@ test("a code isn't tried on the next request of a device that left its page and 
   expect(back).toBeDefined();
   expect(answers).toHaveBeenCalledTimes(1);
   (await back)?.stop();
+});
+
+const offline = () => new Error("offline");
+
+test("a device is approved although the connection was lost for a moment", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const { codes, approved } = await showCodes(await deviceOf(first.account));
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const { devices } = first.api;
+  vi.spyOn(devices, "getApproval").mockRejectedValueOnce(offline());
+  const { changeDevices } = devices;
+  vi.spyOn(devices, "changeDevices").mockImplementationOnce(async (request) => {
+    const changed = await changeDevices(request);
+    vi.spyOn(devices, "getDevices").mockRejectedValueOnce(offline());
+    return changed;
+  });
+  expect(await type(first, codes[0] ?? "")).toBe("approved");
+  expect(await approved).toBe("approved");
+});
+
+test("a device that waits for an approval that broke off can be approved again", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const second = await deviceOf(first.account);
+  const { codes, approved } = await showCodes(second);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const breakOff = new AbortController();
+  const { confirmApproval } = second.api.devices;
+  vi.spyOn(second.api.devices, "confirmApproval").mockImplementationOnce(async (request) => {
+    breakOff.abort(offline());
+    return confirmApproval(request);
+  });
+  const { key } = await unlinked(second);
+  const [code = ""] = codes;
+  await expect(first.own.approve(key.publicKey, code, breakOff.signal)).rejects.toThrow("offline");
+  await expect
+    .poll(async () => {
+      const [{ id: approvalId = "" } = {}] = (await linked(first)).approvals;
+      return (await first.api.devices.getApproval({ approvalId })).confirmation.length;
+    })
+    .toBeGreaterThan(0);
+  expect(await type(first, code)).toBe("approved");
+  expect(await approved).toBe("approved");
+}, 40_000);
+
+test("a right code isn't called wrong when the new device sent its request twice", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const second = await deviceOf(first.account);
+  const { askForApproval } = second.api.devices;
+  vi.spyOn(second.api.devices, "askForApproval").mockImplementationOnce(async (request) => {
+    await askForApproval(request);
+    throw offline();
+  });
+  const { codes, approved } = await showCodes(second);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  expect(await type(first, codes[0] ?? "")).toBe("approved");
+  expect(await approved).toBe("approved");
+});
+
+test("a late answer to an earlier key doesn't change what a new one trusts", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const second = await deviceOf(first.account);
+  const { getApproval } = second.api.devices;
+  let startAgain = async () => {};
+  vi.spyOn(second.api.devices, "getApproval").mockImplementation(async (request) => {
+    const found = await getApproval(request);
+    if (found.answer.length) await startAgain();
+    return found;
+  });
+  const waiting = await unlinked(second);
+  const { codes, stop, approved } = await showCodes(second);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  startAgain = async () => {
+    stop();
+    await second.own.startAgain(waiting);
+  };
+  await type(first, codes[0] ?? "").catch(() => {});
+  await approved;
+  expect((await linked(second)).identity.id).not.toEqual((await linked(first)).identity.id);
 });
 
 test("a device that asks again just after it was approved finds that out", async () => {

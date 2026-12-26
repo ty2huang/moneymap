@@ -3,6 +3,7 @@ import type {
   DeviceApproval,
   DeviceKind,
   DeviceService,
+  GetApprovalResponse,
   GetDevicesResponse,
 } from "@moneymap/contract/cloud";
 import { equalBytes } from "@noble/curves/utils.js";
@@ -43,7 +44,8 @@ export interface DeviceStore {
   get: (userId: string) => Promise<KeptDevice | null>;
   // Replaces the key, unless another tab did since it was `replaces`. Gives the one that's kept.
   make: (userId: string, replaces: DeviceKey | null) => Promise<KeptDevice>;
-  trust: (userId: string, identity: TrustedIdentity) => Promise<void>;
+  // Does nothing if another key is kept by now.
+  trust: (userId: string, key: DeviceKey, identity: TrustedIdentity) => Promise<void>;
 }
 
 export interface LinkedDevice {
@@ -87,6 +89,8 @@ export const OTHER_DEVICE_MS = 20_000;
 // A new device asks again about a second after its last request is over.
 const NEXT_REQUEST_MS = 5000;
 const MAX_TRIES = 4;
+// How long approving a device can take: until its next request, and then for its answer.
+export const APPROVES_WITHIN_MS = 60_000;
 
 // For telling keys apart, such as in a list.
 export const keyId = (key: Uint8Array) => bytesToHex(key);
@@ -167,7 +171,7 @@ export class PersonsDevices {
       }
       // Another tab may have started or found it since.
       if (!isTrusted) continue;
-      if (!isSameKey(trusted.newest, newest)) await store.trust(userId, { id, newest });
+      if (!isSameKey(trusted.newest, newest)) await store.trust(userId, key, { id, newest });
       if (!isLinked) {
         const signature = await signSession(key, sessionId);
         await api.linkSession({ deviceKey: key.publicKey, signature }, options);
@@ -203,7 +207,7 @@ export class PersonsDevices {
     const signature = await signSession(key, sessionId);
     // Before the cloud has it, because this device wouldn't believe it otherwise.
     const id = sha256(statement.statement);
-    await store.trust(userId, { id, newest: id });
+    await store.trust(userId, key, { id, newest: id });
     try {
       await api.startIdentity({ statement, signature, name, kind, replaces });
     } catch (error) {
@@ -244,13 +248,14 @@ export class PersonsDevices {
       });
       if (!approvalId) return "approved";
       const withdraw = () => api.withdrawApproval({ approvalId });
-      const outcome = await this.#answered(approvalId, started, { patiently, signal }).catch(
-        (error) => {
-          // So that the other devices stop asking for a code that nobody can see any more.
-          if (signal.aborted) withdraw().catch(() => {});
-          throw error;
-        },
-      );
+      const outcome = await this.#answered(key, approvalId, started, {
+        patiently,
+        signal,
+      }).catch((error) => {
+        // So that the other devices stop asking for a code that nobody can see any more.
+        if (signal.aborted) withdraw().catch(() => {});
+        throw error;
+      });
       if (outcome === "approved") return outcome;
       if (outcome === "wrong" && ++wrong === WRONG_CODES) {
         // It tells the other device that the code was wrong. After earlier ones, the next request does.
@@ -265,6 +270,7 @@ export class PersonsDevices {
   }
 
   async #answered(
+    key: DeviceKey,
     approvalId: string,
     started: Started,
     { patiently, signal }: { patiently: ReturnType<typeof patient>; signal: AbortSignal },
@@ -291,7 +297,7 @@ export class PersonsDevices {
       if (!equalBytes(confirmationOf(shared, "linked", identityId), answerConfirmation)) {
         return "wrong";
       }
-      await store.trust(userId, { id: identityId, newest: identityId });
+      await store.trust(userId, key, { id: identityId, newest: identityId });
       const confirmation = confirmationOf(shared, "new");
       const confirmed = { approvalId, identityId, answer: found.answer, confirmation };
       if (await patiently(() => unlessGone(api.confirmApproval(confirmed)))) {
@@ -317,39 +323,65 @@ export class PersonsDevices {
     if (!(await unlessGone(sent))) return "too-late";
 
     const endsAt = Date.now() + OTHER_DEVICE_MS;
+    let failure: unknown;
     while (Date.now() < endsAt) {
       await sleep(POLL_MS, signal);
-      const found = await unlessGone(api.getApproval({ approvalId }, { signal }));
+      let found: GetApprovalResponse | null;
+      try {
+        found = await unlessGone(api.getApproval({ approvalId }, { signal }));
+        failure = undefined;
+      } catch (error) {
+        if (codeOf(error) === Code.Unauthenticated) throw error;
+        // The new device can have the answer already, and then only waits for this one for so long.
+        failure = error;
+        continue;
+      }
       if (!found) {
         // The new device asks again if the code was wrong, but not after too many of them, or if someone left its page.
         const { approvals } = await this.#lookLinked(signal);
-        return approvals.some((one) => isSameKey(one.deviceKey, deviceKey)) ? "wrong-code" : "over";
+        const next = approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
+        if (!next) return "over";
+        // It hadn't heard that the cloud got its request, so it sent it again without seeing the answer.
+        return equalBytes(next.cpace, approval.cpace) ? "too-late" : "wrong-code";
       }
       if (!found.confirmation.length) continue;
       if (!equalBytes(confirmationOf(key, "new"), found.confirmation)) return "wrong-code";
       const added = this.#change(linked, deviceKey, { isAdded: true, approvalId, signal });
       return (await unlessGone(added)) ? "approved" : "over";
     }
+    if (failure) throw failure;
     return "no-answer";
   }
 
   // On a linked device, with the code that the person read from the new one. That one replaces its request now and then, so
   // this waits for the next if one is over before it's answered. After that, the next one can have another code.
   async approve(deviceKey: Uint8Array, code: string, signal: AbortSignal): Promise<Approved> {
-    const endsAt = Date.now() + NEXT_REQUEST_MS;
-    let outcome: Approved | "too-late" = "too-late";
+    const startedAt = Date.now();
+    let lateId = "";
     // The cloud could use each try to guess a code.
     let triesLeft = 2;
     for (;;) {
       const now = await this.#lookLinked(signal);
       if (now.identity.has(deviceKey)) return "approved";
-      if (outcome !== "too-late") return outcome;
-      if (!triesLeft || Date.now() > endsAt) return "over";
       const approval = now.approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
-      if (approval) {
+      if (approval && approval.id !== lateId) {
+        if (!triesLeft) return "over";
         triesLeft--;
-        outcome = await this.#approve(now, approval, code, signal);
-      } else await sleep(POLL_MS, signal);
+        const outcome = await this.#approve(now, approval, code, signal);
+        if (outcome === "approved") return outcome;
+        if (outcome !== "too-late") {
+          // Another of the person's devices can have approved it.
+          const after = await this.#lookLinked(signal).catch(() => null);
+          return after?.identity.has(deviceKey) ? "approved" : outcome;
+        }
+        lateId = approval.id;
+        continue;
+      }
+      // While its request is still there, the new device waits for a linked one that it confirmed, such as this one before the
+      // connection was lost.
+      const waitsMs = NEXT_REQUEST_MS + (approval ? OTHER_DEVICE_MS : 0);
+      if (Date.now() - startedAt > waitsMs) return approval ? "no-answer" : "over";
+      await sleep(POLL_MS, signal);
     }
   }
 
@@ -407,11 +439,12 @@ export class PersonsDevices {
         const change = { statement, ...(approvalId && { approvalId }) };
         await api.changeDevices(change, signal ? { signal } : {});
         const changed = identity.with(statement);
-        await store.trust(userId, changed);
+        await store.trust(userId, key, changed);
         return changed;
       } catch (error) {
-        // Another device can have changed the list first, or it worked without the answer getting here.
-        const now = await this.#lookLinked(signal).catch((reason) => {
+        // Another device can have changed the list first, or it worked without the answer getting here. That's also worth
+        // knowing if the signal ended it.
+        const now = await this.#lookLinked().catch((reason) => {
           const isOut = codeOf(reason) === Code.Unauthenticated;
           const wasOut = codeOf(error) === Code.Unauthenticated;
           if (isOut && !wasOut && isSameKey(deviceKey, key.publicKey)) return null;

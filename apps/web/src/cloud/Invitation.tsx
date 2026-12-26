@@ -36,10 +36,7 @@ export function Invitation({ secret, onCorrect, onClose }: Props) {
     ({ id, needsInvite }) => needsInvite && id === invite.data?.householdId,
   );
   const verb = lockedOut ? "rejoin" : "join";
-  const closeUpdated = async () => {
-    await queries.invalidateQueries({ queryKey: ["me"] });
-    onClose();
-  };
+  const lookAtMe = () => queries.invalidateQueries({ queryKey: ["me"] });
   const ask = useMutation({
     async mutationFn() {
       const device = await devicesOf(user.id).look();
@@ -51,15 +48,25 @@ export function Invitation({ secret, onCorrect, onClose }: Props) {
       const problem = codeOf(error);
       if (problem === Code.AlreadyExists) {
         toast(`You’re already in ${name}.`, "info");
-        await closeUpdated();
-      } else if (FINAL.includes(problem)) void invite.refetch();
+        await lookAtMe();
+        return;
+      }
+      // It can have worked without the answer getting here.
+      void lookAtMe();
+      if (FINAL.includes(problem)) void invite.refetch();
       else toast("That couldn’t be sent. Check your connection and try again.", "error");
     },
     async onSuccess() {
       toast(`You’ve asked to ${verb} ${name}. An owner has to let you in.`);
-      await closeUpdated();
+      await lookAtMe();
     },
   });
+  // Not called anymore once this page is closed.
+  const submit = () =>
+    ask.mutate(undefined, {
+      onSuccess: onClose,
+      onError: (error) => codeOf(error) === Code.AlreadyExists && onClose(),
+    });
   const problem = isWhole ? invite.error && codeOf(invite.error) : Code.NotFound;
 
   const later = (
@@ -135,7 +142,7 @@ export function Invitation({ secret, onCorrect, onClose }: Props) {
             type="button"
             className="btn btn-primary btn-lg btn-block"
             disabled={ask.isPending || ask.isSuccess}
-            onClick={() => ask.mutate()}
+            onClick={submit}
           >
             Ask to {verb}
           </button>

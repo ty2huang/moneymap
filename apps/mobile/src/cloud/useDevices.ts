@@ -6,8 +6,9 @@ import {
   StorageFailed,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
+import { isMeOutdated } from "@moneymap/client/cloud/me";
 import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
-import type { Household, User } from "@moneymap/contract/cloud";
+import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { createContext, use } from "react";
 import { APP_VERSION } from "../device/build";
@@ -39,9 +40,8 @@ export function useDevices(userId: string) {
       const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
-        // What the cloud says about the person's households depends on this. A phone that isn't linked any more doesn't wait
-        // for that, because its app still shows them.
-        if (now.is === "linked" && (now.isNew || before?.is === "unlinked")) await lookAtMe();
+        const me = queries.getQueryData<GetMeResponse | null>(["me"]);
+        if (isMeOutdated(me, before, now)) await lookAtMe();
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) void lookAtMe();

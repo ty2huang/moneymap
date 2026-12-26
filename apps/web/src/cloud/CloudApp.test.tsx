@@ -5,7 +5,7 @@ import { HouseholdClient } from "@moneymap/client/data/client";
 import { inviteKeyOf } from "@moneymap/client/identity/invite";
 import type { GetMeResponse, Household } from "@moneymap/contract/cloud";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browser } from "../app/browser";
@@ -496,6 +496,53 @@ test("someone who opens an invite link asks to join, and can take it back", asyn
   );
   await waitFor(() => expect(screen.queryByText(/^Waiting for/)).toBeNull());
   expect(cancelled).toHaveBeenCalledWith({ householdId: "h_1" });
+});
+
+test("an invite that was closed doesn’t close the next one once its answer is in", async () => {
+  window.history.replaceState(null, "", `/join#${secret}`);
+  let answer: ((me: object) => void) | undefined;
+  let isSlow = false;
+  stubCloud({
+    GetMe: () => (isSlow ? new Promise((resolve) => (answer = resolve)) : { user }),
+    CheckInvite: (request) => ({
+      householdName: request.inviteKey === inviteKey ? "The Lee Household" : "Cottage",
+    }),
+    AskToJoin() {
+      isSlow = true;
+      return {};
+    },
+  });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
+  await waitFor(() => expect(answer).toBeDefined());
+  press("Not now");
+  fireEvent.click(screen.getByRole("button", { name: /^Join a household/ }));
+  type("Invite link", inviteLink.replace(secret, "BBBBBBBBBBBBBBBBBBBBBA"));
+  press("Continue");
+  expect(await screen.findByText("Join Cottage?")).toBeDefined();
+  answer?.({ user, waitingFor: [{ id: "h_1", name: "The Lee Household" }] });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.getByText("Join Cottage?")).toBeDefined();
+});
+
+test("a request to join that got no answer shows once the person goes on", async () => {
+  window.history.replaceState(null, "", `/join#${secret}`);
+  let waitingFor: object[] = [];
+  stubCloud({
+    GetMe: () => ({ user, waitingFor }),
+    CheckInvite: () => ({ householdName: "The Lee Household" }),
+    AskToJoin() {
+      waitingFor = [{ id: "h_1", name: "The Lee Household" }];
+      return refusal(503, "unavailable");
+    },
+  });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Ask to join" })).toHaveProperty("disabled", false),
+  );
+  press("Not now");
+  expect(await screen.findByText("Waiting for The Lee Household")).toBeDefined();
 });
 
 test("someone who’s already in the household sees it after opening an invite", async () => {

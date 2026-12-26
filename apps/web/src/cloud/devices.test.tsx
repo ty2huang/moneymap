@@ -3,6 +3,7 @@ import { timestampFromDate, timestampNow } from "@bufbuild/protobuf/wkt";
 import { PersonsDevices, StorageFailed } from "@moneymap/client/cloud/devices";
 import { HouseholdClient } from "@moneymap/client/data/client";
 import { start } from "@moneymap/client/identity/cpace";
+import { addDevice } from "@moneymap/client/identity/identity";
 import { inviteKeyOf, inviteSecretIn, signJoining } from "@moneymap/client/identity/invite";
 import { testKey } from "@moneymap/client/identity/testKeys";
 import { DeviceApprovalSchema, DeviceKind, DeviceSchema } from "@moneymap/contract/cloud";
@@ -109,12 +110,17 @@ const approvalInJson = ({ id, deviceKey, name, cpace }: typeof newPhone) => ({
 
 test("says when the code was wrong, or the device stopped waiting", async () => {
   let approvals = [newPhone];
+  const { message: cpace } = start("123456", {
+    starter: "new",
+    answerer: "linked",
+    about: new Uint8Array(),
+  });
   const fetch = stubCloud({
     GetDevices: () => ({ ...linkedAnswer, approvals: approvals.map(approvalInJson) }),
     AnswerApproval: () => ({}),
     // The new device asks again after a wrong code, but not after the fifth.
     GetApproval() {
-      approvals = approvals[0]?.id === "a_2" ? [] : [{ ...newPhone, id: "a_2" }];
+      approvals = approvals[0]?.id === "a_2" ? [] : [{ ...newPhone, id: "a_2", cpace }];
       return refusal(404, "not_found");
     },
   });
@@ -207,11 +213,79 @@ test("keeps edits that aren’t saved yet when this device would be removed", as
   ).toBeDefined();
   expect(changed).not.toHaveBeenCalled();
   unsaved = 0;
-  await press("Remove Chrome on Linux");
   await press("Remove device");
   await waitFor(() => expect(changed).toHaveBeenCalled());
   leave();
 });
+
+test("keeps the page closed until this device is signed out after it was removed", async () => {
+  const both = identity.with(await addDevice(key, identity, testKey(2).publicKey));
+  let isRemoved = false;
+  let answer: ((response: Response) => void) | undefined;
+  const signedOut = () => refusal(401, "unauthenticated");
+  stubCloud({
+    GetMe: () => (isRemoved ? new Promise((resolve) => (answer = resolve)) : { user: jordan }),
+    GetDevices: () =>
+      isRemoved
+        ? signedOut()
+        : {
+            ...linkedAnswer,
+            identity: inJson(both),
+            devices: [
+              ...linkedAnswer.devices,
+              { publicKey: base64(testKey(2).publicKey), name: "Work laptop" },
+            ],
+          },
+    ChangeDevices() {
+      isRemoved = true;
+      return {};
+    },
+  });
+  renderWithQueries(<CloudApp />);
+  await press("Your devices");
+  await press("Remove Chrome on Linux");
+  await press("Remove device");
+  await waitFor(() => expect(answer).toBeDefined());
+  expect(screen.getByRole("dialog", { name: "Remove Chrome on Linux?" })).toBeDefined();
+  expect(screen.getByRole("button", { name: "Remove device" })).toHaveProperty("disabled", true);
+  answer?.(signedOut());
+  expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
+});
+
+test("doesn’t ask someone to get back in if their household was looked up too early", async () => {
+  let isLinked = false;
+  let isDown = false;
+  stubCloud({
+    GetMe: () => ({
+      user: jordan,
+      households: [
+        {
+          id: "h_1",
+          name: "Maple Street",
+          myRole: "ROLE_OWNER",
+          ...(!isLinked && { needsInvite: true }),
+        },
+      ],
+    }),
+    GetDevices() {
+      if (!isDown) return { ...linkedAnswer, isLinked };
+      isDown = false;
+      return refusal(503, "unavailable");
+    },
+    LinkSession() {
+      isLinked = true;
+      isDown = true;
+      return {};
+    },
+    GetHousehold: () => ({ members: [{ user: jordan, role: "ROLE_OWNER" }] }),
+    CreateAccessToken: () => ({ accessToken: "token" }),
+  });
+  renderWithQueries(<CloudApp />);
+  expect(
+    await screen.findByText("Connecting to your home server…", {}, { timeout: 5000 }),
+  ).toBeDefined();
+  expect(screen.queryByText("Get back in")).toBeNull();
+}, 10_000);
 
 test("shows the code in one window at a time, and not in the next once the device is approved", async () => {
   kept.device = { key: testKey(7), trusted: null };

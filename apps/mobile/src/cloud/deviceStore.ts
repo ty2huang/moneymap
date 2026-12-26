@@ -60,10 +60,10 @@ export const deviceStore: DeviceStore = {
       secrets.keep(keyOf(userId), textOf(made));
       return deviceIn(made);
     }),
-  trust: (userId, { id, newest }) =>
+  trust: (userId, key, { id, newest }) =>
     storing(() => {
       const kept = read(userId);
-      if (!kept) return;
+      if (!kept || !isSameKey(deviceIn(kept).key.publicKey, key.publicKey)) return;
       const text = textOf({ ...kept, trusted: { id, newest } });
       // A full phone may lose this one, and then goes back to an earlier list of the same identity. That's better than not
       // opening at all.

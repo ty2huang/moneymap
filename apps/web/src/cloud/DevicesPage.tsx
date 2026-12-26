@@ -23,7 +23,7 @@ export function DevicesPage() {
   const { linked } = useLinked();
   const isNarrow = useMedia(NARROW);
   const { change } = useDevicesChange();
-  const { remove } = useRemoveDevice();
+  const { remove, isSaving: isRemoving } = useRemoveDevice();
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
   const { devices } = linked;
@@ -132,15 +132,16 @@ export function DevicesPage() {
           size="sm"
           submitLabel="Remove device"
           isDanger
+          isBusy={isRemoving}
           onSubmit={() => {
             const { device } = open;
-            close();
             const removeIt = () =>
               remove(
                 device.publicKey,
                 <>
                   Removed <strong>{device.name}</strong>
                 </>,
+                close,
               );
             if (isThis(device)) onceSaved("remove this device", removeIt);
             else removeIt();

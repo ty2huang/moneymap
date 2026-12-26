@@ -14,7 +14,10 @@ export const deviceStore: DeviceStore = {
     }
     return kept.device as KeptDevice;
   },
-  async trust(_, { id, newest }) {
-    if (kept.device) kept.device = { ...kept.device, trusted: { id, newest } };
+  async trust(_, key, { id, newest }) {
+    const { device } = kept;
+    if (device && isSameKey(device.key.publicKey, key.publicKey)) {
+      kept.device = { ...device, trusted: { id, newest } };
+    }
   },
 };

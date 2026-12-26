@@ -1,4 +1,4 @@
-import { CODE_LENGTH, isSameKey, keyId } from "@moneymap/client/cloud/devices";
+import { APPROVES_WITHIN_MS, CODE_LENGTH, isSameKey, keyId } from "@moneymap/client/cloud/devices";
 import {
   APPROVE_PROBLEMS,
   approvedElsewhereText,
@@ -114,9 +114,6 @@ export function Approvals({ children }: { children: ReactNode }) {
   );
 }
 
-// Longer than it waits for the new device.
-const TAKES_MS = 45_000;
-
 interface SheetProps {
   approval: DeviceApproval;
   isDeclining: boolean;
@@ -131,7 +128,8 @@ function ApproveSheet({ approval, isDeclining, onTry, onDecline, onClose }: Shee
   const [code, setCode] = useState("");
   const [problem, setProblem] = useState<string>();
   const approve = useMutation({
-    mutationFn: () => devicesOf(user.id).approve(deviceKey, code, AbortSignal.timeout(TAKES_MS)),
+    mutationFn: () =>
+      devicesOf(user.id).approve(deviceKey, code, AbortSignal.timeout(APPROVES_WITHIN_MS)),
     onMutate: untilSignedOut,
     onSuccess(outcome, _, isSignedIn) {
       if (!isSignedIn()) return;

@@ -95,7 +95,9 @@ export const deviceStore: DeviceStore = {
     keepWhenFull();
     return deviceIn(kept ?? made);
   },
-  async trust(userId, { id, newest }) {
-    await update(userId, (now) => now && { ...now, trusted: { id, newest } });
+  async trust(userId, key, { id, newest }) {
+    await update(userId, (now) =>
+      now && isSame(now.publicKey, key.publicKey) ? { ...now, trusted: { id, newest } } : now,
+    );
   },
 };

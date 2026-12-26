@@ -49,8 +49,9 @@ export function useInvite(onDone?: () => void) {
       if (!isSignedIn()) return;
       toast(`You’ve asked to ${verb} ${householdName}. An owner has to let you in.`);
     },
-    onError(error) {
-      if (codeOf(error) === Code.AlreadyExists) void lookAtMe();
+    onError() {
+      // It can have worked without the answer getting here.
+      void lookAtMe();
     },
   });
   const isBusy = check.isPending || ask.isPending;

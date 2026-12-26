@@ -1,4 +1,19 @@
 import type { GetMeResponse } from "@moneymap/contract/cloud";
+import type { Linked, Unlinked } from "./devices";
+
+// Whether to call GetMe again after a look at the person's devices. It can have answered before this device was linked, and
+// then says that it isn't let in to households. A device that isn't linked any more doesn't need the new answer, because its
+// page still shows them.
+export const isMeOutdated = (
+  me: GetMeResponse | null | undefined,
+  before: Linked | Unlinked | undefined,
+  now: Linked | Unlinked,
+): boolean =>
+  now.is === "linked" &&
+  (now.isNew ||
+    before?.is === "unlinked" ||
+    // Another tab may have linked it, or a look that didn't end.
+    (!before && !!me?.households.some(({ needsInvite }) => needsInvite)));
 
 export interface News {
   text: string;

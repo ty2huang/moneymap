@@ -1,13 +1,15 @@
 import { Code } from "@connectrpc/connect";
 import { codeOf } from "@moneymap/client/cloud/calls";
 import {
+  isSameKey,
   type Linked,
   PersonsDevices,
   StorageFailed,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
+import { isMeOutdated } from "@moneymap/client/cloud/me";
 import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
-import type { Household, User } from "@moneymap/contract/cloud";
+import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, use } from "react";
 import version from "../../VERSION?raw";
@@ -34,9 +36,8 @@ export function useDevices(userId: string) {
       const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
-        // What the cloud says about the person's households depends on this. A device that isn't linked any more doesn't wait
-        // for that, because its page still shows them.
-        if (now.is === "linked" && (now.isNew || before?.is === "unlinked")) {
+        const me = queries.getQueryData<GetMeResponse | null>(["me"]);
+        if (isMeOutdated(me, before, now)) {
           await queries.invalidateQueries({ queryKey: ["me"] });
         }
         return now;
@@ -107,9 +108,10 @@ export function useDevicesChange() {
 
 // Also has the home computers of the person's other households hear of it, which otherwise happens when each is opened.
 export function useRemoveDevice() {
-  const { linked, households } = useLinked();
+  const { user, linked, households } = useLinked();
+  const lookAgain = useLookAtDevices(user.id);
   const { change, isSaving } = useDevicesChange();
-  const remove = (deviceKey: Uint8Array, done: ReactNode) =>
+  const remove = (deviceKey: Uint8Array, done: ReactNode, onSaved: () => void) =>
     change({
       async save(own) {
         const device = await own.remove(linked, deviceKey);
@@ -120,8 +122,11 @@ export function useRemoveDevice() {
           servers: knownServers,
           appVersion,
         });
+        // If it's this one, the page goes on with the records until then, and anything typed there would be lost.
+        if (isSameKey(deviceKey, linked.key.publicKey)) await lookAgain();
       },
       done,
+      onSaved,
     });
   return { remove, isSaving };
 }
