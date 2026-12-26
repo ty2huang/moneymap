@@ -26,7 +26,8 @@ function bySize(rows: readonly PivotRow[]): { row: PivotRow; size: number }[] {
 }
 
 // `everything` is the section with all months and categories, and `shown` with only the chosen ones.
-// Colours go by everything, so that a category keeps its own when others are filtered out.
+// Colours go by everything, so that a category keeps its own when others are filtered out. Past as
+// many as there are colours, they share: the larger one has it if both show.
 export function segmentsOf(
   flow: Flow,
   everything: PivotRow | undefined,
@@ -34,24 +35,28 @@ export function segmentsOf(
 ): Segment[] {
   const ranked = bySize(shown?.rows ?? []).filter(({ size }) => size);
   const least = ranked.reduce((sum, { size }) => sum + size, 0) * LEAST_SHARE;
-  const named = ranked.slice(0, COLORS.length).filter(({ size }) => size >= least);
-  const small = ranked.slice(named.length).map(({ row }) => row);
+  const large = ranked.slice(0, COLORS.length).filter(({ size }) => size >= least).length;
+  // A single small one has its own name, so it also has its own colour if there's one left.
+  const isLone = ranked.length === large + 1;
+  const count = isLone ? Math.min(ranked.length, COLORS.length) : large;
+  const rows = ranked.map(({ row }) => row);
+  const small = rows.slice(count);
 
   const usual = bySize(everything?.rows ?? []).map(({ row }) => row.id);
   const placeOf = ({ id }: PivotRow) => usual.indexOf(id);
-  const own = new Set(named.map(({ row }) => placeOf(row)));
-  const free = COLORS.filter((_, i) => !own.has(i));
-  const segments = named
-    .map(({ row }) => row)
-    .sort((a, b) => placeOf(a) - placeOf(b))
-    .map((row): Segment => {
-      const color = COLORS[placeOf(row)] ?? free.shift() ?? OTHER_COLOR;
-      return { row, color, isOther: false };
-    })
-    .sort((a, b) => COLORS.indexOf(a.color) - COLORS.indexOf(b.color));
+  const byColor = new Map<string, PivotRow>();
+  for (const row of rows.slice(0, count).sort((a, b) => placeOf(a) - placeOf(b))) {
+    const own = COLORS[placeOf(row) % COLORS.length];
+    const color = [own, ...COLORS].find((x) => x && !byColor.has(x));
+    if (color) byColor.set(color, row);
+  }
+  const segments = COLORS.flatMap((color): Segment[] => {
+    const row = byColor.get(color);
+    return row ? [{ row, color, isOther: false }] : [];
+  });
 
   const [only] = small;
-  if (only && small.length === 1) segments.push({ row: only, color: OTHER_COLOR, isOther: false });
+  if (only && isLone) segments.push({ row: only, color: OTHER_COLOR, isOther: false });
   else if (only) {
     const row = mergeRows(`${flow}:other`, "Other", small);
     segments.push({ row, color: OTHER_COLOR, isOther: true });
