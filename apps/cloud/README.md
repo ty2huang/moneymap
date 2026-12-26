@@ -6,13 +6,13 @@ A Cloudflare Worker that serves the web app, signs people in with Google, and pa
 
 You need a Google client to sign in. In the [Google Cloud console](https://console.cloud.google.com/auth/clients), create a client of type "Web application" with the authorized redirect URI `http://localhost:5173/api/auth/callback/google`.
 
-Then, in this folder, make a `.env` and add the client's id and secret to it:
+In this folder, generate a new `.env` once. The command overwrites any existing secrets.
 
 ```
 node scripts/newSecrets.ts > .env
 ```
 
-From the repository's root:
+Fill in `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `.env`. Then run this from the repository's root.
 
 ```
 pnpm dev:cloud
@@ -81,6 +81,8 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | `src/homeServer.ts`  | The connection to each home server, and what's known about it                |
 | `src/pairingCode.ts` | Pairing codes                                                                |
 | `src/api/devices.ts` | People's lists of devices, and messages between two of them for an approval  |
+| `src/api/members.ts` | Invitations, requests to join or rejoin, and changes to membership           |
+| `src/api/access.ts`  | Issuing tokens for connections to the home server                            |
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |
 | `src/db`             | The tables. After changing them, run `pnpm generate` and commit `migrations` |
 

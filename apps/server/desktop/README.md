@@ -23,7 +23,7 @@ The result is in `bin`. Without a version, it's `0.0.0`.
 | Windows | Nothing more                                            | [WebView2](https://developer.microsoft.com/microsoft-edge/webview2), which Windows 11 has |
 | Linux   | `libgtk-4-dev`, `libwebkitgtk-6.0-dev` and a C compiler | `libgtk-4-1` and `libwebkitgtk-6.0-4`, which Ubuntu 24.04 and Debian 13 or later have     |
 
-To try it with made-up records, start a server in `apps/server` and give the app the same data folder:
+To try it with made-up records on Linux, run these commands in separate terminals, both in `apps/server`. The server stays in the foreground.
 
 ```
 go run ./cmd/moneymap-server -local -sample -data /tmp/try -addr 127.0.0.1:47890
@@ -32,7 +32,7 @@ desktop/bin/moneymap-server-desktop -data /tmp/try
 
 That leaves an installed server and its app alone, and works while they run.
 
-Ubuntu 24.04 and newer only let the installed app open, because its package has an AppArmor profile. For one that you built, first run `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`, which lasts until the computer restarts.
+Ubuntu 24.04 and newer only let the installed app open, because its package has an AppArmor profile. For one that you built, use a test machine if you need to run `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`. This relaxes the restriction system-wide until reboot.
 
 ## Test it
 
