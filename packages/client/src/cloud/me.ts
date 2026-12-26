@@ -28,7 +28,8 @@ export function newsIn(before: GetMeResponse, now: GetMeResponse): News[] {
     if (isLetIn.has(id)) {
       return isSameIdentity ? [{ text: `You’re now in ${name}.`, isGood: true }] : [];
     }
-    if (isWaiting.has(id)) return [];
+    // A device that isn't linked can't tell if they were let in.
+    if (isWaiting.has(id) || (isIn.has(id) && !now.identityId.length)) return [];
     return [{ text: `You’re no longer asking to join ${name}.`, isGood: false }];
   });
   return [...lost, ...answered];

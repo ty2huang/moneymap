@@ -23,6 +23,8 @@ import { untilSignedOut } from "./session";
 
 // So that a new device's question comes up soon after someone signs in on it.
 const LOOK_EVERY_MS = 15_000;
+// While GetMe's answer is about another identity than this device's, because either can be out of date.
+const LOOK_EVERY_MS_IF_OUTDATED = 1000;
 
 export const devicesOf = (userId: string) =>
   new PersonsDevices({ api: devices, store: deviceStore, userId, ...thisDevice });
@@ -33,7 +35,7 @@ export const lookAtMe = () => queries.invalidateQueries({ queryKey: ["me"] });
 export const lookAtDevices = (userId: string) =>
   queries.invalidateQueries({ queryKey: devicesKey(userId) });
 
-export function useDevices(userId: string) {
+export function useDevices(userId: string, me: GetMeResponse) {
   const queryKey = devicesKey(userId);
   return useQuery({
     queryKey,
@@ -41,10 +43,10 @@ export function useDevices(userId: string) {
       const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
-        const me = queries.getQueryData<GetMeResponse>(["me"]);
-        if (me && isMeOutdated(me, now)) {
+        const newest = queries.getQueryData<GetMeResponse>(["me"]);
+        if (newest && isMeOutdated(newest, now)) {
           // What was asked before then can be outdated too. After that, it may need longer than until the next look.
-          const cancelRefetch = !before || !isMeOutdated(me, before);
+          const cancelRefetch = !before || !isMeOutdated(newest, before);
           // Not waited for, because until it's answered, the app has to know that it can't go by what it had.
           void queries.invalidateQueries({ queryKey: ["me"] }, { cancelRefetch });
         }
@@ -58,7 +60,8 @@ export function useDevices(userId: string) {
     retryDelay: 3000,
     // An app that comes back to the front asks at once.
     staleTime: 0,
-    refetchInterval: LOOK_EVERY_MS,
+    refetchInterval: ({ state: { data } }) =>
+      data && isMeOutdated(me, data) ? LOOK_EVERY_MS_IF_OUTDATED : LOOK_EVERY_MS,
   });
 }
 
