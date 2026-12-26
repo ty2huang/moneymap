@@ -33,10 +33,16 @@ export function money(
 export const wholeChange = (cents: number, currency: Currency) =>
   money(cents, currency, { whole: true, signed: true });
 
+const SIZES = [
+  { size: 1e3, letter: "K" },
+  { size: 1e6, letter: "M" },
+  { size: 1e9, letter: "B" },
+];
+
 const compactFormats = new Map<string, Intl.NumberFormat>();
 
 // Such as "$1.25M". The steps of a chart can be close together, so by default this has enough
-// digits to tell them apart.
+// digits to tell them apart. Not with Intl's compact notation, because Hermes leaves that out for currencies.
 export function compactMoney(cents: number, currency: Currency, mostDigits = 5): string {
   const key = `${currency} ${mostDigits}`;
   let format = compactFormats.get(key);
@@ -44,13 +50,20 @@ export function compactMoney(cents: number, currency: Currency, mostDigits = 5):
     format = new Intl.NumberFormat("en-CA", {
       style: "currency",
       currency,
-      notation: "compact",
       minimumFractionDigits: 0,
       maximumFractionDigits: mostDigits,
     });
     compactFormats.set(key, format);
   }
-  return `${cents < 0 ? "−" : ""}${format.format(Math.abs(cents) / 100)}`;
+  const amount = Math.abs(cents) / 100;
+  const rounded = (x: number) => Number(x.toFixed(mostDigits));
+  let [shown, letter] = [amount, ""];
+  for (const next of SIZES) {
+    // $999,999.99 can round to $1,000K, which is $1M.
+    if (rounded(shown) < 1000) break;
+    [shown, letter] = [amount / next.size, next.letter];
+  }
+  return `${cents < 0 ? "−" : ""}${format.format(shown)}${letter}`;
 }
 
 export const currencySymbol = (currency: Currency) => money(0, currency).replace("0.00", "");
@@ -90,6 +103,12 @@ export function sumTexts(
       if (i === 0) return money(cents, currency);
       return `${cents < 0 ? "−" : "+"} ${money(Math.abs(cents), currency)}`;
     });
+}
+
+// A sum over a list, such as "Income", before it's added up.
+export interface Total {
+  label: string;
+  amounts: { cents: number; currency: Currency }[];
 }
 
 export const sumText = (...sum: Parameters<typeof sumTexts>) => sumTexts(...sum).join(" ");

@@ -1,7 +1,8 @@
 import type { Page } from "@moneymap/client/data/model";
+import { isInvesting } from "@moneymap/client/investments/stocks";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
-import { useCanEdit, useTrades } from "../household/household";
+import { useCanEdit, useHouseholdState } from "../household/household";
 import { useShownAs } from "../household/page";
 import { TradeList } from "../investments/TradeList";
 import { TransactionList } from "../transactions/TransactionList";
@@ -21,7 +22,8 @@ export function ActivityPage() {
   const { page } = useLocalSearchParams<{ page?: string }>();
   const router = useRouter();
   const canEdit = useCanEdit();
-  const { accounts } = useTrades();
+  const records = useHouseholdState((s) => s.records.account);
+  const active = [...records.values()].filter((a) => !a.disabledOn);
   const open: Tab = TABS.find(({ key }) => key === page)?.key ?? "transactions";
   useShownAs(open);
   return (
@@ -31,13 +33,13 @@ export function ActivityPage() {
       {open === "transactions" && <TransactionList />}
       {open === "transfers" && <TransferList />}
       {open === "investments" && <TradeList />}
-      {open === "transactions" && canEdit && (
+      {open === "transactions" && canEdit && active.length > 0 && (
         <Fab label="Add transaction" onPress={() => router.navigate("/transaction-form/new")} />
       )}
-      {open === "transfers" && canEdit && (
+      {open === "transfers" && canEdit && active.length > 0 && (
         <Fab label="Add transfer" onPress={() => router.navigate("/transfer-form/new")} />
       )}
-      {open === "investments" && canEdit && accounts.some((a) => !a.disabledOn) && (
+      {open === "investments" && canEdit && active.some(isInvesting) && (
         <Fab label="Add trade" onPress={() => router.navigate("/trade-form/new")} />
       )}
     </View>

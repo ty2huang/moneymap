@@ -73,3 +73,9 @@ export function planLinks(
   // The server checks its rules after each edit, and this order never breaks one on the way.
   return [...lowered, ...raised];
 }
+
+// How much is linked to an expense, or to the income that pays expenses back.
+export const linkedTo = (id: string, reimbursement: Records["reimbursement"]): number =>
+  [...reimbursement.values()]
+    .filter((link) => link.expenseId === id || link.depositId === id)
+    .reduce((sum, link) => sum + link.amount, 0);

@@ -1,3 +1,4 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import { householdKey } from "@moneymap/client/cloud/household";
 import { type HouseholdDetails, withPeople } from "@moneymap/client/cloud/members";
 import { PAIRING_CODE_LENGTH, whyNotMoved } from "@moneymap/client/cloud/moving";
@@ -9,7 +10,6 @@ import { Button, ButtonRow } from "../ui/Button";
 import { Card } from "../ui/Card";
 import { CodeField } from "../ui/CodeField";
 import { InputField } from "../ui/Field";
-import { LONGEST_NAME } from "../ui/RenameSheet";
 import { Sheet, SheetBody } from "../ui/Sheet";
 import { Toggle } from "../ui/Toggle";
 import { Txt } from "../ui/Txt";
@@ -69,7 +69,7 @@ export function MoveSheet({ householdId, oldComputer, isOldOnline, onClose }: Pr
           <Card>
             <Toggle
               label="That computer is lost or broken"
-              text="Start without its records, and restore a backup on the new computer afterwards."
+              text="Start without its records, and restore a backup on the new computer afterwards. That takes your recovery key."
               isOn={isOldLost}
               isDisabled={move.isPending}
               onChange={setIsOldLost}
@@ -103,7 +103,7 @@ export function MoveSheet({ householdId, oldComputer, isOldOnline, onClose }: Pr
                 label="Computer name"
                 hint="Only used in MoneyMap."
                 autoComplete="off"
-                maxLength={LONGEST_NAME}
+                maxLength={MAX_NAME}
                 readOnly={move.isPending}
                 error={pairing.problems.name}
                 value={pairing.name}

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { accountOptions } from "../accounts/options";
 import { useHousehold } from "../household/household";
-import { periodOf, periodOptions, quickPeriods } from "../lists/period";
+import { periodOf, periodOptions, periodText, quickPeriods } from "../lists/period";
 import { Button, ButtonRow, TextLink } from "../ui/Button";
 import { Choices } from "../ui/Choices";
 import { Fields, InputField, SelectField } from "../ui/Field";
@@ -52,9 +52,8 @@ export function Filters({ data, view, count, startFrom, today, onClose }: Props)
   const change = (patch: Partial<TransactionView>) => transactions.setState(patch);
   const period = periodOf(view.period, startFrom);
   const quick = quickPeriods(startFrom, today);
-  const periods = periodOptions(data.rows, startFrom, today);
   const other = quick.every(({ key }) => key !== period)
-    ? periods.find(({ key }) => key === period)
+    ? { key: period, label: periodText(period, startFrom, today) }
     : undefined;
   return (
     <Sheet
@@ -127,7 +126,7 @@ export function Filters({ data, view, count, startFrom, today, onClose }: Props)
       {isChoosingDates && (
         <Chooser
           title="Dates"
-          options={periods}
+          options={periodOptions(data.rows, startFrom, today)}
           chosen={period}
           onChoose={(key) => change({ period: key })}
           onClose={() => setIsChoosingDates(false)}

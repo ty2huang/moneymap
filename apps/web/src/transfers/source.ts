@@ -1,13 +1,11 @@
 import { sortedAccounts } from "@moneymap/client/data/accounts";
 import type { Records } from "@moneymap/client/data/model";
-import { type Currency, centsText, money } from "@moneymap/client/lib/money";
+import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import { blankTransfer } from "@moneymap/client/transfers/form";
 import {
-  ELSEWHERE,
   makeRowBuilder,
-  receivedIn,
-  sentIn,
+  searchTexts,
   type TransferPatch,
   type TransferRow,
 } from "@moneymap/client/transfers/rows";
@@ -71,15 +69,6 @@ export function transferSource(household: Household): TransferSource {
       return { date, receivedOn, fromId, toId, sent, received, description };
     },
 
-    searchIn(row) {
-      const { home } = read().context;
-      const amounts = [
-        ...(row.sent === null ? [] : [money(row.sent, sentIn(row, home)), centsText(row.sent)]),
-        ...(row.received === null
-          ? []
-          : [money(row.received, receivedIn(row, home)), centsText(row.received)]),
-      ];
-      return [row.from?.name ?? ELSEWHERE, row.to?.name ?? ELSEWHERE, row.description, ...amounts];
-    },
+    searchIn: (row) => searchTexts(row, read().context.home),
   };
 }

@@ -14,6 +14,7 @@ import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
 import { queries } from "../device/queries";
 import { toast } from "../ui/toast";
 import { households } from "./api";
+import { untilClosed } from "./chosenHousehold";
 import { untilSignedOut } from "./session";
 import { lookAtMe } from "./useDevices";
 
@@ -61,19 +62,19 @@ export function useHouseholdChange(householdId: string) {
     // One at a time, because the last of two changes to a role has to win.
     scope: { id: queryKey.join(" ") },
     mutationFn: ({ save }: Change) => save(),
-    onMutate: untilSignedOut,
-    async onSuccess(_, { expect, after = expect, done }, isSignedIn) {
+    onMutate: () => ({ isSignedIn: untilSignedOut(), canTell: untilClosed() }),
+    async onSuccess(_, { expect, after = expect, done }, { isSignedIn, canTell }) {
       if (!isSignedIn()) return;
-      if (done) toast(done);
+      if (done && canTell()) toast(done);
       if (!after) return;
       // An answer from before it was saved would undo this.
       await queries.cancelQueries({ queryKey });
       queries.setQueryData<HouseholdDetails>(queryKey, (now) => now && withPeople(after(now)));
     },
-    onError: (error, { problems }, isSignedIn) =>
-      isSignedIn?.() && toast(whyNotSaved(error, problems), "bad"),
-    onSettled(_, _error, _change, isSignedIn) {
-      if (!isSignedIn?.()) return;
+    onError: (error, { problems }, during) =>
+      during?.canTell() && toast(whyNotSaved(error, problems), "bad"),
+    onSettled(_, _error, _change, during) {
+      if (!during?.isSignedIn()) return;
       // Not returned, because it would stay busy for as long as the cloud can't be reached.
       void lookAtMe();
       void queries.invalidateQueries({ queryKey });

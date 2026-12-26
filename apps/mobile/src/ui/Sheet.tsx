@@ -144,7 +144,7 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
   const [q, setQ] = useState("");
   const text = q.trim().toLowerCase();
   const shown = options.filter((x) =>
-    `${x.label} ${x.under ?? ""} ${x.group ?? ""}`.toLowerCase().includes(text),
+    `${x.label} ${x.under ?? ""} ${x.text ?? ""} ${x.group ?? ""}`.toLowerCase().includes(text),
   );
   return (
     <Sheet title={title} onClose={onClose}>

@@ -1,8 +1,13 @@
 import type { Filters } from "@moneymap/client/lib/filters";
 import { money, sumText } from "@moneymap/client/lib/money";
 import { iconNamed } from "@moneymap/client/look/icons";
-import { type LinkChange, linkOptions, planLinks } from "@moneymap/client/transactions/links";
-import type { TransactionRow } from "@moneymap/client/transactions/rows";
+import {
+  type LinkChange,
+  linkedTo,
+  linkOptions,
+  planLinks,
+} from "@moneymap/client/transactions/links";
+import { type TransactionRow, totalsOf } from "@moneymap/client/transactions/rows";
 import { useState, useSyncExternalStore } from "react";
 import { saveEdits, useHousehold } from "../app/household";
 import { Need } from "../sheet/cells";
@@ -31,9 +36,7 @@ export function TransactionsPage({ filters }: { filters: Filters | undefined }) 
     const { client } = household;
     const edits = planLinks(row, changes, client.store.getState().records.reimbursement);
     if (!edits.length || !(await saveEdits(client, edits, { allOrNothing: true }))) return;
-    const total = [...client.store.getState().records.reimbursement.values()]
-      .filter((link) => link.expenseId === row.id || link.depositId === row.id)
-      .reduce((sum, link) => sum + link.amount, 0);
+    const total = linkedTo(row.id, client.store.getState().records.reimbursement);
     toast(
       total ? (
         <>
@@ -53,18 +56,9 @@ export function TransactionsPage({ filters }: { filters: Filters | undefined }) 
         title="Transactions"
         subtitle="Your household’s income and expenses."
         home={home}
-        totals={(shown) => {
-          const sum = (cents: (row: TransactionRow) => number) =>
-            sumText(
-              shown.map((row) => ({ cents: cents(row), currency: row.currency })),
-              home,
-            );
-          return [
-            ["Income", sum((row) => (row.type === "income" ? (row.amount ?? 0) : 0))],
-            ["Expenses", sum((row) => (row.type === "expense" ? (row.amount ?? 0) : 0))],
-            ["Owed back", sum((row) => row.owed)],
-          ];
-        }}
+        totals={(shown) =>
+          totalsOf(shown).map(({ label, amounts }) => [label, sumText(amounts, home)])
+        }
         rowMenu={(row) =>
           row.amount
             ? [

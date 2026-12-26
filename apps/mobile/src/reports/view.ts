@@ -3,7 +3,7 @@ import type { ReportMode } from "@moneymap/client/data/reports";
 import { BLANK } from "@moneymap/client/lib/filters";
 import { type Months, monthsOf } from "@moneymap/client/lib/months";
 import { type BarUnit, barsOf } from "@moneymap/client/reports/breakdown";
-import type { Point } from "@moneymap/client/reports/netWorth";
+import { type Point, pointsIn } from "@moneymap/client/reports/netWorth";
 import { amountIn, type Period, type Pivot, type PivotRow } from "@moneymap/client/reports/pivot";
 import { ALL, type Period as Dates, isIn, periodText, START } from "../lists/period";
 import { type ListView, wholeListView } from "../lists/view";
@@ -27,6 +27,16 @@ export const monthsShown = (
   startFrom: string | null,
   today?: string,
 ): Months => monthsOf(dates).filter((month) => isIn(month, period, startFrom, today));
+
+export const pointsShown = (
+  points: readonly Point[],
+  period: string,
+  startFrom: string | null,
+  today?: string,
+): Point[] => {
+  const dates = points.map(({ date }) => date);
+  return pointsIn(points, period === ALL ? null : monthsShown(dates, period, startFrom, today));
+};
 
 // Such as "Net for 2026" or "Net since Sep 2025".
 export function titleFor(

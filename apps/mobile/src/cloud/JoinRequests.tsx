@@ -17,7 +17,7 @@ import { colors } from "../ui/theme";
 import { households } from "./api";
 import { useHouseholdChange } from "./householdDetails";
 import { useConnectedClient, useWhenInvitesWork } from "./invites";
-import { FirstRoleField } from "./RoleField";
+import { RoleField } from "./RoleField";
 
 interface Props {
   householdId: string;
@@ -83,7 +83,7 @@ function Request({ householdId, details, request }: Props & { request: JoinReque
             ? "They used the link you sent."
             : "They used an invite link. Check that it’s the email address you expect."}
       </Txt>
-      {!currentRole && <FirstRoleField label="Role" value={role} onChange={setChosenRole} />}
+      {!currentRole && <RoleField label="Role" value={role} onChange={setChosenRole} />}
       {when && (
         <Txt look="small" color={colors.warning}>
           You can let them in {when}.

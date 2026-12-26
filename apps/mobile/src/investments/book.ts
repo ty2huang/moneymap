@@ -1,8 +1,7 @@
 import type { HouseholdState } from "@moneymap/client/data/client";
 import type { Account } from "@moneymap/client/data/model";
-import { cashChange, makeRowBuilder, type TradeRow } from "@moneymap/client/investments/rows";
+import { makeRowBuilder, searchTexts, type TradeRow } from "@moneymap/client/investments/rows";
 import { isInvesting } from "@moneymap/client/investments/stocks";
-import { centsText, money } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import { accountsKept, searchTextsKept } from "../household/kept";
 import { latestFirst } from "../lists/days";
@@ -23,19 +22,6 @@ export type TradeBook = (
   // By stockKey.
   names: ReadonlyMap<string, string>,
 ) => TradeData;
-
-function searchTexts(row: TradeRow, accountName: TradeData["accountName"]): string[] {
-  const cents = cashChange(row);
-  const amounts = cents === null ? [] : [money(cents, row.currency), centsText(cents)];
-  return [
-    row.symbol,
-    row.exchange,
-    row.name,
-    accountName(row.accountId),
-    row.description,
-    ...amounts,
-  ];
-}
 
 export function tradeBook(): TradeBook {
   const buildRows = makeRowBuilder();

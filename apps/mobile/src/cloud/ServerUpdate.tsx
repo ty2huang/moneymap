@@ -1,5 +1,5 @@
 import { moveText } from "@moneymap/client/cloud/moving";
-import { isServerOnline, needsUpdate, updateSteps } from "@moneymap/client/cloud/serverStates";
+import { updateSteps } from "@moneymap/client/cloud/serverStates";
 import { type HomeServer, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
@@ -11,10 +11,6 @@ import { Outside } from "../ui/Outside";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { useServerUpdate } from "./householdDetails";
-
-// Whether the household can't be opened because its server is updating, or has to. While it's offline, that comes first.
-export const blocksRecords = (server: HomeServer) =>
-  server.state === ServerState.UPDATING || (isServerOnline(server) && needsUpdate(server));
 
 interface Props {
   householdId: string;

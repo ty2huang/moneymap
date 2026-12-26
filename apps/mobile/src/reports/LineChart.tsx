@@ -3,6 +3,7 @@ import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import { monthYearText } from "@moneymap/client/lib/months";
 import { dayOf, isToday, type Point, whenOf } from "@moneymap/client/reports/netWorth";
 import { scaleOf, ticksFor } from "@moneymap/client/reports/scale";
+import { useRef } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
 import { Txt } from "../ui/Txt";
@@ -17,7 +18,11 @@ const [NET_WORTH] = LINES;
 
 const TOP = 14;
 const BOTTOM = 194;
-const LEFT = 52;
+// For the labels on the left.
+const LEAST_LEFT = 52;
+const LABEL_GAP = 6;
+// At most, with larger text.
+const LETTER = 7.8;
 const RIGHT = 14;
 const LABEL_WIDTH = 80;
 // The labels have fixed places, so they can't grow as much as other text.
@@ -34,13 +39,16 @@ interface Props {
 // Touching it anywhere picks the point closest to there.
 export function LineChart({ points, home, picked, onPick }: Props) {
   const width = useWindowDimensions().width - 2 * GAP;
+  const pickedBefore = useRef(picked);
   const [first, last] = [points[0], points.at(-1)];
   if (!first || !last) return null;
 
-  const xOf = scaleOf(dayOf(first), dayOf(last), LEFT, width - RIGHT);
-  const xs = points.map((point) => xOf(dayOf(point)));
   const values = points.flatMap(({ totals }) => LINES.map(({ of }) => of(totals)));
   const ticks = ticksFor(Math.min(0, ...values), Math.max(0, ...values) * 1.04, 4);
+  const tickTexts = ticks.map((tick) => compactMoney(tick, home));
+  const left = Math.max(LEAST_LEFT, ...tickTexts.map((text) => text.length * LETTER + LABEL_GAP));
+  const xOf = scaleOf(dayOf(first), dayOf(last), left, width - RIGHT);
+  const xs = points.map((point) => xOf(dayOf(point)));
   const yOf = scaleOf(ticks[0] ?? 0, ticks.at(-1) ?? 0, BOTTOM, TOP);
 
   const lastAt = points.length - 1;
@@ -57,11 +65,11 @@ export function LineChart({ points, home, picked, onPick }: Props) {
     onPick(next === lastAt ? null : next);
   };
 
-  const middleOf = gapTo((LEFT + width - RIGHT) / 2);
+  const middleOf = gapTo((left + width - RIGHT) / 2);
   const middle = xs.reduce((best, _, i) => (middleOf(i) < middleOf(best) ? i : best), 0);
   const middleX = xs[middle] ?? 0;
   const hasMiddle =
-    middleX - LEFT > LABEL_WIDTH * 1.5 && width - RIGHT - middleX > LABEL_WIDTH * 1.5;
+    middleX - left > LABEL_WIDTH * 1.5 && width - RIGHT - middleX > LABEL_WIDTH * 1.5;
   const dateOf = (point: Point) =>
     isToday(point) ? "Today" : monthYearText(point.date.slice(0, 7));
 
@@ -84,8 +92,13 @@ export function LineChart({ points, home, picked, onPick }: Props) {
           step(nativeEvent.actionName === "increment" ? 1 : -1)
         }
         onStartShouldSetResponder={() => true}
-        onResponderGrant={({ nativeEvent }) => pick(nativeEvent.locationX)}
+        onResponderGrant={({ nativeEvent }) => {
+          pickedBefore.current = picked;
+          pick(nativeEvent.locationX);
+        }}
         onResponderMove={({ nativeEvent }) => pick(nativeEvent.locationX)}
+        // It turned out to be for scrolling the page.
+        onResponderTerminate={() => onPick(pickedBefore.current)}
       >
         {/* So that the places of touches are always inside the view that asks for them. */}
         <View style={styles.plot} pointerEvents="none">
@@ -93,7 +106,7 @@ export function LineChart({ points, home, picked, onPick }: Props) {
             {ticks.map((tick) => (
               <Line
                 key={tick}
-                x1={LEFT}
+                x1={left}
                 x2={width - RIGHT}
                 y1={yOf(tick)}
                 y2={yOf(tick)}
@@ -138,18 +151,18 @@ export function LineChart({ points, home, picked, onPick }: Props) {
               ),
             )}
           </Svg>
-          {ticks.map((tick) => (
+          {ticks.map((tick, i) => (
             <Txt
               key={tick}
               look="small"
               isNumber
               maxFontSizeMultiplier={LARGEST_LABEL}
-              style={[styles.tick, { top: yOf(tick) - 9 }]}
+              style={[styles.tick, { top: yOf(tick) - 9, width: left - LABEL_GAP }]}
             >
-              {compactMoney(tick, home)}
+              {tickTexts[i]}
             </Txt>
           ))}
-          <View style={styles.dates}>
+          <View style={[styles.dates, { marginLeft: left }]}>
             <Txt look="small" style={styles.date} maxFontSizeMultiplier={LARGEST_LABEL}>
               {dateOf(first)}
             </Txt>
@@ -160,7 +173,7 @@ export function LineChart({ points, home, picked, onPick }: Props) {
               <Txt
                 look="small"
                 maxFontSizeMultiplier={LARGEST_LABEL}
-                style={[styles.date, styles.middle, { left: middleX - LEFT - LABEL_WIDTH / 2 }]}
+                style={[styles.date, styles.middle, { left: middleX - left - LABEL_WIDTH / 2 }]}
               >
                 {dateOf(points[middle])}
               </Txt>
@@ -187,7 +200,6 @@ const styles = StyleSheet.create({
   tick: {
     position: "absolute",
     left: 0,
-    width: LEFT - 6,
     marginTop: 6,
     textAlign: "right",
     fontSize: 12.5,
@@ -195,7 +207,6 @@ const styles = StyleSheet.create({
   dates: {
     flexDirection: "row",
     justifyContent: "space-between",
-    marginLeft: LEFT,
     marginRight: RIGHT,
   },
   date: { fontSize: 12.5 },

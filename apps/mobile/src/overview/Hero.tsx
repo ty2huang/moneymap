@@ -1,7 +1,7 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { startFor } from "@moneymap/client/data/startDate";
+import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { monthYearText } from "@moneymap/client/lib/months";
 import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
 import { useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
@@ -105,16 +105,17 @@ function Household() {
 
 function Change({ trend: { change, since }, home }: { trend: Trend; home: Currency }) {
   const amount = money(Math.abs(change), home, { whole: true });
+  const day = fmtDate(since, { month: "short", day: "numeric", year: "numeric" });
   return (
     <View
       style={styles.change}
-      accessibilityLabel={`${change < 0 ? "Down" : "Up"} ${amount} since ${monthYearText(since, "long")}`}
+      accessibilityLabel={`${change < 0 ? "Down" : "Up"} ${amount} since ${day}`}
     >
       {change !== 0 && (
         <Icon name={change < 0 ? "arrowDown" : "arrowUp"} size={17} color={colors.trail} />
       )}
       <Txt isNumber color={colors.trail} style={styles.changeText}>
-        {change ? amount : "No change"} since {monthYearText(since, "long")}
+        {change ? amount : "No change"} since {day}
       </Txt>
     </View>
   );

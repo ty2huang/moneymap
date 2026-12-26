@@ -2,6 +2,7 @@ import type { IconName } from "@moneymap/client/look/icons";
 import { Tabs } from "expo-router";
 import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useBackupsFail } from "../../backups/useBackupsFail";
 import { useHouseholdDetails } from "../../cloud/householdDetails";
 import { useLinked } from "../../cloud/useDevices";
 import { useHousehold } from "../../household/household";
@@ -26,6 +27,7 @@ export default function TabsLayout() {
   const devices = useLinked().linked.approvals.length;
   const people = useHouseholdDetails(useHousehold().id).data?.joinRequests.length ?? 0;
   const waiting = devices + people;
+  const backupsFail = useBackupsFail();
   return (
     <Tabs
       screenOptions={{
@@ -42,8 +44,12 @@ export default function TabsLayout() {
       }}
     >
       {TABS.map(({ name, title, icon }, i) => {
-        const hasNews = name === "setup" && waiting > 0;
-        const label = hasNews ? `${title}, ${waiting} waiting` : title;
+        const news = [
+          waiting > 0 && `${waiting} waiting`,
+          backupsFail && "backups aren’t working",
+        ].filter(Boolean);
+        const hasNews = name === "setup" && news.length > 0;
+        const label = hasNews ? [title, ...news].join(", ") : title;
         return (
           <Tabs.Screen
             key={name}

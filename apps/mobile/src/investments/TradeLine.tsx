@@ -75,7 +75,9 @@ export function TradeLine({ row, account }: Props) {
     <Row
       image={<SymbolTile symbol={row.symbol} hue={hueOf(row)} />}
       title={row.name || (row.symbol ? stockLabel(row) : "No symbol")}
-      text={quantityText(row)}
+      text={[row.name && row.isUnclear && (row.exchange || "Exchange?"), quantityText(row)]
+        .filter(Boolean)
+        .join(" · ")}
       value={text}
       valueColor={color}
       note={account}

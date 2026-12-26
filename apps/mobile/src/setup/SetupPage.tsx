@@ -3,6 +3,7 @@ import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
+import { useBackupsFail } from "../backups/useBackupsFail";
 import { useHouseholdDetails } from "../cloud/householdDetails";
 import { useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
@@ -29,6 +30,7 @@ export function SetupPage() {
   const { id, client, signOut, user, me } = useHousehold();
   const joining = useHouseholdDetails(id).data?.joinRequests.length ?? 0;
   const waiting = useLinked().linked.approvals.length;
+  const backupsFail = useBackupsFail();
   const [isChecking, setIsChecking] = useState(false);
   const { serverKey } = client;
   return (
@@ -55,7 +57,9 @@ export function SetupPage() {
             </>
           }
           onPress={() => router.navigate("/household")}
-        />
+        >
+          {backupsFail && <Pill parts={["Backups aren’t working"]} tone="warning" />}
+        </Row>
         <Row
           image={<Tile icon="tag" />}
           title="Categories"

@@ -1,6 +1,6 @@
 import { groupOf } from "../data/accounts";
 import type { Account, Records, Transfer } from "../data/model";
-import type { Currency } from "../lib/money";
+import { type Currency, centsText, money, type Total } from "../lib/money";
 
 export interface TransferRow extends Transfer {
   isNew?: boolean;
@@ -61,4 +61,44 @@ export function costOf(row: TransferRow): Cost | null {
   if (row.sent === null || row.received === null || isExchange(row)) return null;
   const isLoan = row.to !== null && groupOf(row.to) === "loan";
   return { what: isLoan ? "interest" : "fee", cents: row.sent - row.received };
+}
+
+// What a search looks through.
+export function searchTexts(row: TransferRow, home: Currency): string[] {
+  const received = receivedOf(row);
+  return [
+    row.from?.name ?? ELSEWHERE,
+    row.to?.name ?? ELSEWHERE,
+    row.description,
+    ...(row.sent === null ? [] : [money(row.sent, sentIn(row, home)), centsText(row.sent)]),
+    ...(received === null ? [] : [money(received, receivedIn(row, home)), centsText(received)]),
+  ];
+}
+
+export function totalsOf(
+  rows: readonly TransferRow[],
+  // The only account that's shown, whose money then came in or went out.
+  accountId: string | null,
+  home: Currency,
+): Total[] {
+  const sent = (row: TransferRow) => ({ cents: row.sent ?? 0, currency: sentIn(row, home) });
+  const received = (row: TransferRow) => ({
+    cents: receivedOf(row) ?? 0,
+    currency: receivedIn(row, home),
+  });
+  const loans = rows.filter(({ to }) => to && groupOf(to) === "loan");
+  const costs = rows.flatMap((row) => {
+    const { cents = 0 } = costOf(row) ?? {};
+    return cents ? [{ cents, currency: sentIn(row, home) }] : [];
+  });
+  return [
+    ...(accountId
+      ? [
+          { label: "In", amounts: rows.filter(({ toId }) => toId === accountId).map(received) },
+          { label: "Out", amounts: rows.filter(({ fromId }) => fromId === accountId).map(sent) },
+        ]
+      : [{ label: "Transferred", amounts: rows.map(sent) }]),
+    ...(loans.length ? [{ label: "Loan principal", amounts: loans.map(received) }] : []),
+    ...(costs.length ? [{ label: "Interest & fees", amounts: costs }] : []),
+  ];
 }

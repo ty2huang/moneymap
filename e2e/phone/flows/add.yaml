@@ -51,5 +51,5 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     id: submit
 - assertVisible: ".*Corner Coffee.*"
-- assertVisible: ".*owed back.*"
+- assertVisible: ".*2[.]00.*"
 - takeScreenshot: 6-added

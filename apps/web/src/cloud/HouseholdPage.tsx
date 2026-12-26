@@ -1,10 +1,11 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import { whyStay } from "@moneymap/client/cloud/members";
 import { use, useState } from "react";
 import { HouseholdContext, useSettings } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { Dialog, Field } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { households, MAX_NAME } from "./api";
+import { households } from "./api";
 import { Card } from "./Card";
 import { HomeComputer } from "./HomeComputer";
 import { useHouseholdChange, useHouseholdDetails } from "./householdDetails";

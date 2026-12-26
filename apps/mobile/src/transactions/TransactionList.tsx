@@ -1,7 +1,5 @@
 import { startFor } from "@moneymap/client/data/startDate";
-import { sumTexts } from "@moneymap/client/lib/money";
-import type { TransactionRow } from "@moneymap/client/transactions/rows";
-import { useRouter } from "expo-router";
+import { totalsOf } from "@moneymap/client/transactions/rows";
 import { useDeferredValue, useMemo, useState } from "react";
 import { useStore } from "zustand";
 import { accountOptions } from "../accounts/options";
@@ -16,18 +14,17 @@ import {
 import { DatedList } from "../lists/DatedList";
 import { AccountChip, ChooserChip, DatesChip } from "../lists/filters";
 import { NothingFound } from "../lists/Nothing";
-import { Button } from "../ui/Button";
-import { Empty } from "../ui/Card";
+import { NothingYet } from "../lists/NothingYet";
+import { ALL } from "../lists/period";
 import { Chips, IconChip } from "../ui/Chip";
 import { SearchBox } from "../ui/Sheet";
-import { Sums } from "../ui/Sums";
+import { Sums, sumsOf } from "../ui/Sums";
 import { colors } from "../ui/theme";
 import { categoryFilterOptions, Filters } from "./Filters";
 import { TransactionLine } from "./TransactionLine";
 import { isWhole, shownIn, stillThere, wholeView } from "./view";
 
 export function TransactionList() {
-  const router = useRouter();
   const { transactions: store } = useHousehold().views;
   const data = useTransactions();
   const startFrom = startFor(useSettings(), "transactions");
@@ -36,6 +33,7 @@ export function TransactionList() {
   // Typing stays quick while the list catches up.
   const filter = useDeferredValue(view);
   const canEdit = useCanEdit();
+  const home = useHomeCurrency();
   const today = useToday();
   const [isFiltering, setIsFiltering] = useState(false);
   const shown = useMemo(
@@ -48,7 +46,7 @@ export function TransactionList() {
       <DatedList
         rows={shown}
         view={store}
-        hasFab={canEdit}
+        hasFab={canEdit && accounts.some((a) => !a.disabledOn)}
         header={
           <>
             <SearchBox
@@ -84,26 +82,32 @@ export function TransactionList() {
                 onChoose={(categoryId) => store.setState({ categoryId })}
               />
             </Chips>
-            <Totals rows={shown} />
+            <Sums
+              sums={sumsOf(totalsOf(shown), home, {
+                Income: colors.success,
+                "Owed back": colors.warning,
+              })}
+            />
           </>
         }
         empty={
           data.rows.length ? (
-            <NothingFound what="transactions" onClear={() => store.setState(wholeView)} />
+            <NothingFound
+              what="transactions"
+              onClear={() => store.setState({ ...wholeView, period: ALL })}
+            />
           ) : (
-            <Empty
+            <NothingYet
               icon="list"
               title="No transactions yet"
               text="Add what your household spends and earns."
-            >
-              {canEdit && (
-                <Button
-                  label="Add a transaction"
-                  icon="plus"
-                  onPress={() => router.navigate("/transaction-form/new")}
-                />
-              )}
-            </Empty>
+              add={{ label: "Add a transaction", href: "/transaction-form/new" }}
+              accounts={accounts}
+              needs={{
+                title: "Add an account first",
+                text: "Every transaction belongs to one, such as a chequing account or a credit card.",
+              }}
+            />
           )
         }
         renderRow={(row) => (
@@ -126,25 +130,5 @@ export function TransactionList() {
         />
       )}
     </>
-  );
-}
-
-function Totals({ rows }: { rows: readonly TransactionRow[] }) {
-  const home = useHomeCurrency();
-  const sum = (cents: (row: TransactionRow) => number) =>
-    sumTexts(
-      rows.map((row) => ({ cents: cents(row), currency: row.currency })),
-      home,
-    );
-  const of = (type: TransactionRow["type"]) =>
-    sum((row) => (row.type === type ? (row.amount ?? 0) : 0));
-  return (
-    <Sums
-      sums={[
-        { label: "Income", texts: of("income"), color: colors.success },
-        { label: "Expenses", texts: of("expense") },
-        { label: "Owed back", texts: sum((row) => row.owed), color: colors.warning },
-      ]}
-    />
   );
 }

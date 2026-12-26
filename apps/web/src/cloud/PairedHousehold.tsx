@@ -4,7 +4,12 @@ import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
 import { keyId } from "@moneymap/client/cloud/devices";
 import { roleOf } from "@moneymap/client/cloud/members";
 import { ROLES } from "@moneymap/client/cloud/roles";
-import { isServerOnline, issueOf, needsUpdate } from "@moneymap/client/cloud/serverStates";
+import {
+  blocksRecords,
+  isServerOnline,
+  issueOf,
+  needsUpdate,
+} from "@moneymap/client/cloud/serverStates";
 import type { HouseholdClient, Refusal } from "@moneymap/client/data/client";
 import { type Household, ServerState, type User } from "@moneymap/contract/cloud";
 import { useQueryClient } from "@tanstack/react-query";
@@ -66,9 +71,8 @@ export function PairedHousehold(props: Props) {
   const isUpdating = server?.state === ServerState.UPDATING;
   const isOwner = me.role === "owner";
   const owners = details.people.filter(({ role, hasLeft }) => role === "owner" && !hasLeft);
-  // While it's offline, that comes first.
   const serverUpdate =
-    server && (isUpdating || (isServerOnline(server) && needsUpdate(server))) ? (
+    server && blocksRecords(server) ? (
       <ServerUpdate
         householdId={householdId}
         name={household.name}

@@ -1,5 +1,6 @@
 import { type ReactNode, useState } from "react";
 import { BackIn } from "../cloud/BackIn";
+import { CancelRequest } from "../cloud/CancelRequest";
 import { JoinForm } from "../cloud/JoinForm";
 import { useLinked } from "../cloud/useDevices";
 import { Rows, Tile } from "../ui/Card";
@@ -15,14 +16,22 @@ export function useHouseholdChoices() {
   const { others } = useHousehold();
   const { households, waitingFor } = useLinked();
   const lockedOut = households.filter(({ needsInvite }) => needsInvite);
-  return { others, lockedOut, waitingFor, hasOthers: others.length + lockedOut.length > 0 };
+  // The locked out ones can be waiting too.
+  const asked = waitingFor.filter(({ id }) => !lockedOut.some((one) => one.id === id));
+  return {
+    others,
+    lockedOut,
+    asked,
+    waitingFor,
+    hasOthers: others.length + lockedOut.length + asked.length > 0,
+  };
 }
 
 // For going to another household.
 export function Households({ onClose }: { onClose: () => void }) {
   const { name, switchTo } = useHousehold();
-  const { others, lockedOut, waitingFor } = useHouseholdChoices();
-  const [step, setStep] = useState<"list" | "join" | "back in">("list");
+  const { others, lockedOut, asked, waitingFor } = useHouseholdChoices();
+  const [step, setStep] = useState<"list" | "join" | "back in" | { askedId: string }>("list");
   const toList = () => setStep("list");
 
   if (step === "join") {
@@ -55,6 +64,17 @@ export function Households({ onClose }: { onClose: () => void }) {
           </Sheet>
         )}
       />
+    );
+  }
+  const waiting = typeof step === "object" && asked.find(({ id }) => id === step.askedId);
+  if (waiting) {
+    return (
+      <Sheet title={`Waiting for ${waiting.name}`} onBack={toList} onClose={onClose}>
+        <SheetBody>
+          <Txt look="label">You’ll have access once one of its owners lets you in.</Txt>
+          <CancelRequest household={waiting} />
+        </SheetBody>
+      </Sheet>
     );
   }
   const home: ReactNode = <Tile icon="home" />;
@@ -93,6 +113,16 @@ export function Households({ onClose }: { onClose: () => void }) {
               }
               after={<Chevron />}
               onPress={() => setStep("back in")}
+            />
+          ))}
+          {asked.map(({ id, name }) => (
+            <Row
+              key={id}
+              image={<Tile icon="clock" />}
+              title={name}
+              text="Waiting for an owner to let you in"
+              after={<Chevron />}
+              onPress={() => setStep({ askedId: id })}
             />
           ))}
           <Row

@@ -21,7 +21,7 @@ function pillOf(row: TransactionRow): { parts: string[]; tone: Tone } | null {
 }
 
 // Says what's owed back or paid back, if anything.
-export function LinkPill({ row, isLarge = false }: { row: TransactionRow; isLarge?: boolean }) {
+export function LinkPill({ row }: { row: TransactionRow }) {
   const pill = pillOf(row);
-  return pill && <Pill {...pill} isLarge={isLarge} />;
+  return pill && <Pill {...pill} />;
 }

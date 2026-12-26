@@ -116,6 +116,7 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
       )}
       <BigAmount
         label="Room left"
+        canBeNegative
         currency="CAD"
         error={problems.amount}
         autoFocus={Boolean(whose)}

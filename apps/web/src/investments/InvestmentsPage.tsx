@@ -1,4 +1,10 @@
-import { cashChange, isSameStock, isSplit, type TradeRow } from "@moneymap/client/investments/rows";
+import {
+  cashChange,
+  isSameStock,
+  isSplit,
+  type TradeRow,
+  totalsOf,
+} from "@moneymap/client/investments/rows";
 import { stockLabel, titleOf } from "@moneymap/client/investments/stocks";
 import type { Filters } from "@moneymap/client/lib/filters";
 import { sumText } from "@moneymap/client/lib/money";
@@ -44,22 +50,13 @@ export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
       title="Investments"
       subtitle="Stocks and funds your household has bought and sold."
       home={home}
-      totals={(shown) => {
-        const sum = (cents: (row: TradeRow) => number) =>
-          sumText(
-            shown.map((row) => ({ cents: cents(row), currency: row.currency })),
-            home,
-          );
-        const traded = (side: TradeRow["side"]) => (row: TradeRow) =>
-          row.side === side ? Math.abs(cashChange(row) ?? 0) : 0;
-        const totals: [label: string, value: string][] = [
-          ...sharesLeft(shown),
-          ["Bought", sum(traded("buy"))],
-          ["Sold", sum(traded("sell"))],
-        ];
-        if (shown.some(({ fee }) => fee)) totals.push(["Fees", sum(({ fee }) => fee)]);
-        return totals;
-      }}
+      totals={(shown) => [
+        ...sharesLeft(shown),
+        ...totalsOf(shown).map(({ label, amounts }): [string, string] => [
+          label,
+          sumText(amounts, home),
+        ]),
+      ]}
       rowMenu={() => []}
       itemOf={(row) => ({
         icon: "trending",

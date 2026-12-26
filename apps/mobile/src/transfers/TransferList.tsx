@@ -1,14 +1,5 @@
-import { groupOf } from "@moneymap/client/data/accounts";
 import { startFor } from "@moneymap/client/data/startDate";
-import { type Currency, sumTexts } from "@moneymap/client/lib/money";
-import {
-  costOf,
-  receivedIn,
-  receivedOf,
-  sentIn,
-  type TransferRow,
-} from "@moneymap/client/transfers/rows";
-import { useRouter } from "expo-router";
+import { totalsOf } from "@moneymap/client/transfers/rows";
 import { useDeferredValue, useMemo } from "react";
 import { useStore } from "zustand";
 import { accountOptions } from "../accounts/options";
@@ -22,17 +13,16 @@ import {
 import { DatedList } from "../lists/DatedList";
 import { AccountChip, DatesChip } from "../lists/filters";
 import { NothingFound } from "../lists/Nothing";
+import { NothingYet } from "../lists/NothingYet";
+import { ALL } from "../lists/period";
 import { wholeListView } from "../lists/view";
-import { Button } from "../ui/Button";
-import { Empty } from "../ui/Card";
 import { Chips } from "../ui/Chip";
 import { SearchBox } from "../ui/Sheet";
-import { type Sum, Sums } from "../ui/Sums";
+import { Sums, sumsOf } from "../ui/Sums";
 import { BESIDE_BADGES, TransferLine } from "./TransferLine";
 import { transfersShown, transfersStillThere } from "./view";
 
 export function TransferList() {
-  const router = useRouter();
   const { transfers: store } = useHousehold().views;
   const data = useTransfers();
   const startFrom = startFor(useSettings(), "transfers");
@@ -55,7 +45,7 @@ export function TransferList() {
       rows={shown}
       view={store}
       inset={BESIDE_BADGES}
-      hasFab={canEdit}
+      hasFab={canEdit && accounts.some((a) => !a.disabledOn)}
       header={
         <>
           <SearchBox
@@ -77,62 +67,30 @@ export function TransferList() {
               onChoose={(accountId) => store.setState({ accountId })}
             />
           </Chips>
-          <Sums sums={totalsOf(shown, filter.accountId, home)} />
+          <Sums sums={sumsOf(totalsOf(shown, filter.accountId, home), home)} />
         </>
       }
       empty={
         rows.length ? (
-          <NothingFound what="transfers" onClear={() => store.setState(wholeListView)} />
+          <NothingFound
+            what="transfers"
+            onClear={() => store.setState({ ...wholeListView, period: ALL })}
+          />
         ) : (
-          <Empty
+          <NothingYet
             icon="transfer"
             title="No transfers yet"
             text="Add money that you move between accounts, such as to savings or to pay off a card."
-          >
-            {canEdit && (
-              <Button
-                label="Add a transfer"
-                icon="plus"
-                onPress={() => router.navigate("/transfer-form/new")}
-              />
-            )}
-          </Empty>
+            add={{ label: "Add a transfer", href: "/transfer-form/new" }}
+            accounts={accounts}
+            needs={{
+              title: "Add an account first",
+              text: "A transfer moves money into or out of one, such as to pay off a credit card.",
+            }}
+          />
         )
       }
       renderRow={(row) => <TransferLine row={row} home={home} />}
     />
   );
-}
-
-function totalsOf(
-  rows: readonly TransferRow[],
-  // The only account that's shown, whose money then came in or went out.
-  accountId: string | null,
-  home: Currency,
-): Sum[] {
-  const sent = (row: TransferRow) => ({ cents: row.sent ?? 0, currency: sentIn(row, home) });
-  const received = (row: TransferRow) => ({
-    cents: receivedOf(row) ?? 0,
-    currency: receivedIn(row, home),
-  });
-  const sum = (label: string, amounts: { cents: number; currency: Currency }[]) => ({
-    label,
-    texts: sumTexts(amounts, home),
-  });
-  const loans = rows.filter(({ to }) => to && groupOf(to) === "loan");
-  const costs = rows.flatMap((row) => {
-    const { cents = 0 } = costOf(row) ?? {};
-    return cents ? [{ cents, currency: sentIn(row, home) }] : [];
-  });
-  const moved = accountId
-    ? [
-        sum("In", rows.filter(({ toId }) => toId === accountId).map(received)),
-        sum("Out", rows.filter(({ fromId }) => fromId === accountId).map(sent)),
-      ]
-    : [sum("Moved", rows.map(sent))];
-  return [
-    ...moved,
-    ...(loans.length ? [sum("Loan principal", loans.map(received))] : []),
-    ...(costs.length ? [sum("Interest & fees", costs)] : []),
-  ];
 }

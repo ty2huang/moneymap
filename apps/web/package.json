@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./backups/times": "./src/backups/times.ts",
     "./styles/*": "./src/styles/*",
     "./ui/*": "./src/ui/*.tsx"
   },

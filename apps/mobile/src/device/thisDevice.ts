@@ -1,3 +1,4 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import { DeviceKind } from "@moneymap/contract/cloud";
 import { Platform } from "react-native";
 
@@ -8,11 +9,8 @@ function model(): string {
   return Model.toLowerCase().startsWith(Brand.toLowerCase()) ? Model : `${brand} ${Model}`;
 }
 
-// The cloud refuses longer names.
-const LONGEST_NAME = 80;
-
 // "App" tells it apart from a browser on the same phone.
 export const thisDevice = {
-  name: `App on ${model()}`.slice(0, LONGEST_NAME),
+  name: `App on ${model()}`.slice(0, MAX_NAME),
   kind: DeviceKind.PHONE,
 };

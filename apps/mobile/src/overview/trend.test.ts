@@ -1,6 +1,6 @@
-import type { NetWorth, ReportCell, Totals } from "@moneymap/client/data/reports";
+import type { NetWorth, Totals } from "@moneymap/client/data/reports";
 import { expect, test } from "vitest";
-import { flowsIn, lineOf, trendOf } from "./trend";
+import { lineOf, trendOf } from "./trend";
 
 const point = (date: string, netWorth: number) => ({ date, totals: { netWorth } as Totals });
 const netWorth: NetWorth = {
@@ -13,34 +13,18 @@ const netWorth: NetWorth = {
   leftOut: [],
 };
 
-test("compares today with the first month", () => {
+test("compares today with the first point", () => {
   expect(trendOf(netWorth, null)).toEqual({
     values: [100, 300, 250, 700],
     change: 600,
-    since: "2025-11",
+    since: "2025-11-30",
   });
 });
 
-test("starts with the household's start date", () => {
-  expect(trendOf(netWorth, "2026-01")).toMatchObject({ change: 450, since: "2026-01" });
-  expect(trendOf(netWorth, "2026-02")).toBeNull();
-});
-
-test("adds up what came in and went out in a month", () => {
-  const cell = (month: string, section: ReportCell["section"], amount: number): ReportCell => ({
-    month,
-    section,
-    categoryId: null,
-    accountId: null,
-    amount,
-  });
-  const cells = [
-    cell("2026-02", "income", 500),
-    cell("2026-02", "expenses", 200),
-    cell("2026-02", "loanInterest", 40),
-    cell("2026-01", "expenses", 900),
-  ];
-  expect(flowsIn("2026-02", cells)).toEqual({ cameIn: 500, wentOut: 240 });
+test("starts at the end of the month before the household's start date", () => {
+  expect(trendOf(netWorth, "2026-01")).toMatchObject({ change: 400, since: "2025-12-31" });
+  expect(trendOf(netWorth, "2026-02")).toMatchObject({ change: 450, since: "2026-01-31" });
+  expect(trendOf(netWorth, "2026-03")).toBeNull();
 });
 
 test("a line goes from the lowest to the highest", () => {

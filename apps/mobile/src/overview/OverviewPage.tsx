@@ -1,8 +1,9 @@
-import { fetchActivity, fetchIncomeExpenses, fetchNetWorth } from "@moneymap/client/data/reports";
+import { fetchActivity, fetchNetWorth } from "@moneymap/client/data/reports";
 import { ago, fmtDate } from "@moneymap/client/lib/dates";
 import { money } from "@moneymap/client/lib/money";
 import { activityText } from "@moneymap/client/overview/activity";
 import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
+import { makePivot } from "@moneymap/client/reports/pivot";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -16,7 +17,10 @@ import {
   useReport,
   useToday,
 } from "../household/household";
+import { LeftOut } from "../household/LeftOut";
 import { useShownAs } from "../household/page";
+import { useSections } from "../reports/useSections";
+import { flowsIn } from "../reports/view";
 import { Avatar } from "../ui/Avatar";
 import { Bar } from "../ui/Bar";
 import { TextLink } from "../ui/Button";
@@ -29,7 +33,6 @@ import { Breakdown } from "./Breakdown";
 import { Hero } from "./Hero";
 import { QuickAdd } from "./QuickAdd";
 import { ToSort } from "./ToSort";
-import { flowsIn } from "./trend";
 
 const RECENT = 6;
 
@@ -72,11 +75,12 @@ function ThisMonth() {
   const router = useRouter();
   const today = useToday();
   const home = useHomeCurrency();
-  const report = useReport(["incomeExpenses", "net"], (client) =>
-    fetchIncomeExpenses(client, "net"),
-  );
+  const { report, sections, hidden } = useSections("net");
   if (!report) return null;
-  const { cameIn, wentOut } = flowsIn(today.slice(0, 7), report.cells);
+  const month = today.slice(0, 7);
+  const months = [month];
+  const pivot = makePivot(sections, { months, hiddenIds: new Set(hidden) }, "");
+  const { cameIn, wentOut } = flowsIn(pivot, { id: month, label: "", months });
   const most = Math.max(cameIn, wentOut);
   const net = cameIn - wentOut;
   const stats = [
@@ -110,6 +114,7 @@ function ThisMonth() {
           </View>
         )}
       </Card>
+      <LeftOut currencies={report.leftOut} what="Some amounts" />
     </Part>
   );
 }

@@ -10,6 +10,7 @@ import {
 import { type Schedule, scheduleText } from "@moneymap/client/backups/times";
 import type { Backup, ServerStatus } from "@moneymap/contract/home";
 import { useMutation, useMutationState, useQuery } from "@tanstack/react-query";
+import { untilClosed } from "../cloud/chosenHousehold";
 import { queries } from "../device/queries";
 import { useHousehold, useHouseholdState } from "../household/household";
 import { toast } from "../ui/toast";
@@ -34,12 +35,16 @@ export function useScheduleChange() {
   const queryKey = statusKey(client.id);
   return useMutation({
     mutationFn: (schedule: Schedule) => setSchedule(client, schedule),
-    onMutate: () => queries.cancelQueries({ queryKey }),
-    onSuccess(status, schedule) {
+    onMutate: untilClosed,
+    async onSuccess(status, schedule, canTell) {
+      if (canTell()) toast(`Backs up ${scheduleText(schedule)}`);
+      // An answer from before it was saved would undo this.
+      await queries.cancelQueries({ queryKey });
       queries.setQueryData<ServerStatus>(queryKey, status);
-      toast(`Backs up ${scheduleText(schedule)}`);
     },
-    onError: () => toast("The schedule couldn’t be saved. Try again.", "bad"),
+    // Closing the household ends what it was asked too.
+    onError: (_error, _schedule, canTell) =>
+      canTell?.() && toast("The schedule couldn’t be saved. Try again.", "bad"),
   });
 }
 

@@ -190,6 +190,12 @@ function Backups({ isOwner, computer }: { isOwner: boolean; computer: string }) 
         <>
           <Divider inset={16} />
           <FactRow {...folderFact(status)} />
+          <Divider inset={16} />
+          <FactRow
+            label="Recovery key"
+            text="In MoneyMap Server"
+            note="Restoring a backup on another computer takes this key. Keep a copy somewhere safe: MoneyMap doesn’t have it."
+          />
         </>
       )}
       {status.canManageBackups && (

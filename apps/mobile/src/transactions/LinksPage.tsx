@@ -1,5 +1,10 @@
 import { currencySymbol, money } from "@moneymap/client/lib/money";
-import { type LinkOption, linkOptions, planLinks } from "@moneymap/client/transactions/links";
+import {
+  type LinkOption,
+  linkedTo,
+  linkOptions,
+  planLinks,
+} from "@moneymap/client/transactions/links";
 import {
   aboutLinked,
   isExactMatch,
@@ -105,9 +110,7 @@ function Links({ row }: { row: TransactionRow }) {
 
   async function save(edits: ReturnType<typeof planLinks>) {
     if (!(await saveEdits(client, edits, { allOrNothing: true }))) return;
-    const total = [...client.store.getState().records.reimbursement.values()]
-      .filter((link) => link.expenseId === row.id || link.depositId === row.id)
-      .reduce((sum, link) => sum + link.amount, 0);
+    const total = linkedTo(row.id, client.store.getState().records.reimbursement);
     toast(total ? `Linked ${money(total, row.currency)}` : "Links removed");
   }
 

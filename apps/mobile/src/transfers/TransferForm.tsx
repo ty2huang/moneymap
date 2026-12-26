@@ -47,8 +47,8 @@ type Params = {
   // For a new one.
   fromId?: string;
   toId?: string;
-  // Cents.
-  sent?: string;
+  // What the account that it goes to should get, in cents.
+  owed?: string;
 };
 
 export function TransferForm() {
@@ -59,14 +59,13 @@ export function TransferForm() {
   const records = useHouseholdState((s) => s.records.account);
   // As it was when the form opened, because someone else can change it meanwhile.
   const [row] = useState(() => {
-    const { id, toId, sent } = params;
+    const { id, toId, owed } = params;
     if (id !== NEW_ROW) return data.rows.find((r) => r.id === id);
     if (!data.accounts.some((a) => !a.disabledOn)) return undefined;
     const from = params.fromId ?? usualSource(data, toId ?? null, view.getState().accountId);
-    return {
-      ...blankTransfer(records, todayISO(), from, toId ?? null),
-      ...(sent && { sent: Number(sent) }),
-    };
+    const blank = blankTransfer(records, todayISO(), from, toId ?? null);
+    if (!owed) return blank;
+    return { ...blank, [isExchange(blank) ? "received" : "sent"]: Number(owed) };
   });
   if (canEdit && row) {
     return <Form row={row} data={data} isToChosen={!row.isNew || row.toId !== null} />;

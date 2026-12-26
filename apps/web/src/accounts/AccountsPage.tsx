@@ -1,9 +1,14 @@
-import { accountOrder, searchText, sumsOf, totalOf } from "@moneymap/client/accounts/accountList";
+import {
+  accountOrder,
+  goesWith,
+  searchText,
+  sumsOf,
+  totalOf,
+} from "@moneymap/client/accounts/accountList";
 import { ACCOUNT_GROUPS, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { changesTo } from "@moneymap/client/data/changes";
 import type { Account, Edit, Patch } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
-import { inWords } from "@moneymap/client/lib/words";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
@@ -356,18 +361,7 @@ interface DeleteDialogProps {
 }
 
 function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
-  const { transaction, transfer, trade } = useHouseholdState((s) => s.records);
-  const counted = [
-    counts(
-      [...transaction.values()].filter((t) => t.accountId === account.id).length,
-      "transaction",
-    ),
-    counts(
-      [...transfer.values()].filter((t) => t.fromId === account.id || t.toId === account.id).length,
-      "transfer",
-    ),
-    counts([...trade.values()].filter((t) => t.accountId === account.id).length, "trade"),
-  ].flat();
+  const gone = useHouseholdState((s) => goesWith(account.id, s.records));
   return (
     <Dialog
       title={`Delete ${account.name}?`}
@@ -378,9 +372,9 @@ function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
       {...dialog}
     >
       <p className="confirm-text">
-        {counted.length > 0 && (
+        {gone && (
           <>
-            This also deletes its <strong>{inWords(counted)}</strong>.{" "}
+            This also deletes its <strong>{gone}</strong>.{" "}
           </>
         )}
         This can’t be undone.
@@ -388,5 +382,3 @@ function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
     </Dialog>
   );
 }
-
-const counts = (n: number, noun: string) => (n ? [`${n} ${noun}${n === 1 ? "" : "s"}`] : []);

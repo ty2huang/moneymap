@@ -16,6 +16,9 @@ export const connectCloud = (transport: Transport) => ({
 
 // Browsers and phones wait for minutes or forever by themselves, such as on a Wi-Fi that lets nothing through.
 export const ANSWERS_WITHIN_MS = 20_000;
+// For names of people's devices, households and computers. The cloud refuses longer ones.
+export const MAX_NAME = 80;
+
 export const PATIENT_RETRIES = 3;
 // For what a page can't do without. Someone else may change it, so it's asked for again when the person comes back to the
 // page.

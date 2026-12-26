@@ -1,3 +1,4 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import {
   PAIRING_CODE_LENGTH,
   PAIRING_LOOKUP_TIMEOUT_MS,
@@ -11,7 +12,7 @@ import { ComputerRules } from "../ui/ComputerRules";
 import { Field } from "../ui/Dialog";
 import { focusIfLost } from "../ui/focus";
 import { Icon } from "../ui/Icon";
-import { households, MAX_NAME } from "./api";
+import { households } from "./api";
 import { CodeInput } from "./CodeInput";
 
 type Errors = { [field in "code" | "label"]?: string };

@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
-import { money, parseMoney, sumText, sumTexts, wholeChange } from "./money";
+import { compactMoney, money, parseMoney, sumText, sumTexts, wholeChange } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -111,4 +111,14 @@ test("ids are UUIDs that sort in the order they were made", () => {
   expect(ids[0]).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
   expect([...ids].sort()).toEqual(ids);
   expect(new Set(ids).size).toBe(200);
+});
+
+test("shortens amounts", () => {
+  expect(compactMoney(0, "CAD")).toBe("$0");
+  expect(compactMoney(950_00, "CAD")).toBe("$950");
+  expect(compactMoney(25_412_40, "CAD", 1)).toBe("$25.4K");
+  expect(compactMoney(-1_250_000_00, "CAD")).toBe("−$1.25M");
+  expect(compactMoney(999_999_00, "CAD", 0)).toBe("$1M");
+  expect(compactMoney(999_400_00, "CAD", 0)).toBe("$999K");
+  expect(compactMoney(2_000_000_000_00, "USD")).toBe("US$2B");
 });

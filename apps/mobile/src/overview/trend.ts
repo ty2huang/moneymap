@@ -1,10 +1,11 @@
-import type { NetWorth, ReportCell } from "@moneymap/client/data/reports";
-import { isIn, START } from "../lists/period";
+import type { NetWorth } from "@moneymap/client/data/reports";
+import { periodOf } from "../lists/period";
+import { pointsShown } from "../reports/view";
 
 export interface Trend {
   values: readonly number[];
   change: number;
-  // The first month, such as "2026-05".
+  // The day that the change is from.
   since: string;
 }
 
@@ -14,30 +15,15 @@ export function trendOf(
   startFrom: string | null,
   today?: string,
 ): Trend | null {
-  const shown = points.filter(({ date }) => isIn(date, START, startFrom, today));
+  const shown = pointsShown(points, periodOf(null, startFrom), startFrom, today);
   const [first] = shown;
   const last = shown.at(-1);
   if (!first || !last || first === last) return null;
   return {
     values: shown.map(({ totals }) => totals.netWorth),
     change: last.totals.netWorth - first.totals.netWorth,
-    since: first.date.slice(0, 7),
+    since: first.date,
   };
-}
-
-export interface Flows {
-  cameIn: number;
-  wentOut: number;
-}
-
-export function flowsIn(month: string, cells: readonly ReportCell[]): Flows {
-  const flows = { cameIn: 0, wentOut: 0 };
-  for (const { month: on, section, amount } of cells) {
-    if (on !== month) continue;
-    if (section === "income") flows.cameIn += amount;
-    else flows.wentOut += amount;
-  }
-  return flows;
 }
 
 // Points for a line through them, from the left edge to x = width.

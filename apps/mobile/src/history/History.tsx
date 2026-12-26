@@ -84,13 +84,22 @@ const Note = ({ text }: { text: string }) => (
 
 function Event({ event: { userId, at, what, lines } }: { event: HistoryEvent }) {
   const person = useHousehold().people.find((p) => p.userId === userId);
+  const name = person?.name ?? "Former member";
   return (
-    <View style={styles.event} accessible>
+    <View
+      style={styles.event}
+      accessible
+      // Its lines only show what was taken out by crossing it out.
+      accessibilityLabel={[
+        `${name} ${VERBS[what]} ${ago(at)}`,
+        ...lines.map((line) => `${line.label}: ${spoken(line)}`),
+      ].join(". ")}
+    >
       <Avatar person={person} size={34} />
       <View style={styles.texts}>
         <View style={styles.head}>
           <Txt look="label" style={styles.who}>
-            <Txt style={styles.name}>{person?.name ?? "Former member"}</Txt> {VERBS[what]}
+            <Txt style={styles.name}>{name}</Txt> {VERBS[what]}
           </Txt>
           <Txt look="small">{ago(at)}</Txt>
         </View>
@@ -102,6 +111,13 @@ function Event({ event: { userId, at, what, lines } }: { event: HistoryEvent }) 
       </View>
     </View>
   );
+}
+
+function spoken({ from, to }: Line): string {
+  if (from === undefined) return to || "Empty";
+  return to === undefined
+    ? `Removed ${from || "Empty"}`
+    : `From ${from || "Empty"} to ${to || "Empty"}`;
 }
 
 const Values = ({ from, to }: Line) => (

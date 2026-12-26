@@ -1,4 +1,4 @@
-import { balanceNote, creditUsed } from "@moneymap/client/accounts/accountList";
+import { balanceNote, creditUsed, goesWith } from "@moneymap/client/accounts/accountList";
 import { groupOf, isOwed } from "@moneymap/client/data/accounts";
 import type { Account, Patch } from "@moneymap/client/data/model";
 import type { Balance } from "@moneymap/client/data/reports";
@@ -104,6 +104,7 @@ function Found({ account, onBack }: { account: Account; onBack: () => void }) {
       {open === "menu" && (
         <Menu
           account={account}
+          onBack={onBack}
           onHistory={() => setOpen("history")}
           onClose={() => setOpen((now) => (now === "menu" ? null : now))}
         />
@@ -179,7 +180,7 @@ function AddTo({ account, balance }: AboutProps) {
         id: "new",
         toId: id,
         // Most people pay a card's whole balance, but not a loan's.
-        ...(group === "credit" && balance && balance.amount > 0 && { sent: balance.amount }),
+        ...(group === "credit" && balance && balance.amount > 0 && { owed: balance.amount }),
       },
     });
   return (
@@ -249,11 +250,12 @@ function TransferIn({ row, account }: { row: TransferRow; account: Account }) {
 
 interface MenuProps {
   account: Account;
+  onBack: () => void;
   onHistory: () => void;
   onClose: () => void;
 }
 
-function Menu({ account: a, onHistory, onClose }: MenuProps) {
+function Menu({ account: a, onBack, onHistory, onClose }: MenuProps) {
   const router = useRouter();
   const { client } = useHousehold();
   const canEdit = useCanEdit();
@@ -286,6 +288,28 @@ function Menu({ account: a, onHistory, onClose }: MenuProps) {
             }),
         },
   ];
+  if (a.disabledOn) {
+    edits.push({
+      label: "Delete permanently",
+      icon: "trash",
+      isDanger: true,
+      onPress() {
+        const gone = goesWith(a.id, client.store.getState().records);
+        confirm({
+          title: `Delete ${a.name}?`,
+          text: `${gone && `This also deletes its ${gone}. `}This can’t be undone.`,
+          action: "Delete",
+          isDanger: true,
+          onConfirm() {
+            onBack();
+            void saveEdits(client, [{ op: "delete", kind: "account", id: a.id }]).then(
+              (isSaved) => isSaved && toast(`Deleted ${a.name}`),
+            );
+          },
+        });
+      },
+    });
+  }
   return (
     <Actions
       title={a.name}

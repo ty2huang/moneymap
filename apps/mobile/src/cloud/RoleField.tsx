@@ -10,17 +10,16 @@ const optionOf = (role: Role): Option<Role> => ({
 });
 
 export const ROLE_OPTIONS = (["owner", "editor", "viewer"] as const).map(optionOf);
-// Owners are made afterwards, from the list of members.
-const FIRST_ROLES = ROLE_OPTIONS.filter(({ key }) => key !== "owner");
+const WITHOUT_OWNER = ROLE_OPTIONS.filter(({ key }) => key !== "owner");
 
 interface Props {
   label: string;
   value: Role;
-  hint?: string;
+  // Leaves out Owner.
+  withoutOwner?: boolean;
   onChange: (role: Role) => void;
 }
 
-// The role that someone starts with.
-export const FirstRoleField = (props: Props) => (
-  <SelectField {...props} isTinted options={props.value === "owner" ? ROLE_OPTIONS : FIRST_ROLES} />
+export const RoleField = ({ withoutOwner = false, ...field }: Props) => (
+  <SelectField {...field} isTinted options={withoutOwner ? WITHOUT_OWNER : ROLE_OPTIONS} />
 );

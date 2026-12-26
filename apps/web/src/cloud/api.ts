@@ -1,9 +1,6 @@
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { ANSWERS_WITHIN_MS, connectCloud } from "@moneymap/client/cloud/calls";
 
-// The cloud refuses longer names.
-export const MAX_NAME = 80;
-
 export const { accessTokens, devices, households, users } = connectCloud(
   createConnectTransport({ baseUrl: "/api", defaultTimeoutMs: ANSWERS_WITHIN_MS }),
 );

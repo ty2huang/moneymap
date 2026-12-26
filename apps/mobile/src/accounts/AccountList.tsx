@@ -99,10 +99,11 @@ interface SummaryProps {
 
 function Summary({ accounts, balances, home }: SummaryProps) {
   const { held, owed } = sumsOf(accounts, balances, home);
+  const active = accounts.filter((a) => !a.disabledOn);
+  // Without an exchange rate for all of them, it would show a wrong share.
+  const isWhole = active.every((a) => balances?.get(a.id)?.home != null);
   const sizeOf = (isIn: (a: Account) => boolean) =>
-    accounts
-      .filter((a) => !a.disabledOn && isIn(a))
-      .reduce((sum, a) => sum + Math.max(0, balances?.get(a.id)?.home ?? 0), 0);
+    active.filter(isIn).reduce((sum, a) => sum + Math.max(0, balances?.get(a.id)?.home ?? 0), 0);
   const heldSize = sizeOf((a) => !isOwed(groupOf(a)));
   const owedSize = sizeOf((a) => isOwed(groupOf(a)));
   return (
@@ -113,7 +114,7 @@ function Summary({ accounts, balances, home }: SummaryProps) {
           { label: "Owed", texts: [owed] },
         ]}
       />
-      {heldSize + owedSize > 0 && (
+      {isWhole && heldSize + owedSize > 0 && (
         // The amounts above say the same.
         <View
           style={styles.bar}

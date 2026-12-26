@@ -12,7 +12,6 @@ import { currencySymbol } from "@moneymap/client/lib/money";
 import { uuidv7 } from "@moneymap/client/lib/uuid";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { Platform } from "react-native";
 import {
   saveEdits,
   useCanEdit,
@@ -25,6 +24,7 @@ import { CantEdit } from "../records/CantEdit";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField, SelectField } from "../ui/Field";
 import { FormPage } from "../ui/FormPage";
+import { SIGNED_KEYBOARD } from "../ui/signedKeyboard";
 import { toast } from "../ui/toast";
 import { typeOptions } from "./typeOptions";
 
@@ -143,10 +143,7 @@ function Form({ account, type }: FormProps) {
           }
           error={problems.startBalance}
           prefix={currencySymbol(fields.currency)}
-          // iOS's keyboards for numbers have no minus, and Android doesn't have the one with punctuation.
-          keyboardType={
-            owed ? "decimal-pad" : Platform.OS === "ios" ? "numbers-and-punctuation" : "numeric"
-          }
+          keyboardType={owed ? "decimal-pad" : SIGNED_KEYBOARD}
           placeholder="0.00"
           autoComplete="off"
           value={fields.startBalance}

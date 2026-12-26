@@ -1,6 +1,6 @@
 import type { CategoryBook } from "../categories/book";
 import type { Records, Reimbursement, Transaction } from "../data/model";
-import { type Currency, centsText, money } from "../lib/money";
+import { type Currency, centsText, money, type Total } from "../lib/money";
 
 export interface TransactionRow extends Transaction {
   isNew?: boolean;
@@ -107,4 +107,16 @@ export function linkStateOf(row: TransactionRow): LinkState | null {
   return row.type === "income" && row.amount && row.linked
     ? { is: "paysBack", amount: row.linked }
     : null;
+}
+
+export function totalsOf(rows: readonly TransactionRow[]): Total[] {
+  const each = (cents: (row: TransactionRow) => number) =>
+    rows.map((row) => ({ cents: cents(row), currency: row.currency }));
+  const of = (type: TransactionRow["type"]) =>
+    each((row) => (row.type === type ? (row.amount ?? 0) : 0));
+  return [
+    { label: "Income", amounts: of("income") },
+    { label: "Expenses", amounts: of("expense") },
+    { label: "Owed back", amounts: each(({ owed }) => owed) },
+  ];
 }

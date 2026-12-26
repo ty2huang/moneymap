@@ -1,3 +1,4 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import { whyStay } from "@moneymap/client/cloud/members";
 import { isServerOnline } from "@moneymap/client/cloud/serverStates";
 import { ServerState } from "@moneymap/contract/cloud";
@@ -9,7 +10,7 @@ import { confirm } from "../ui/confirm";
 import { InputField } from "../ui/Field";
 import { RED } from "../ui/hues";
 import { Page } from "../ui/Page";
-import { LONGEST_NAME, RenameSheet } from "../ui/RenameSheet";
+import { RenameSheet } from "../ui/RenameSheet";
 import { Chevron, Row } from "../ui/Row";
 import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
@@ -41,6 +42,8 @@ export function HouseholdPage({ householdId, unsaved, onBack }: Props) {
   if (!details || !household) return null;
 
   const { name, server, move } = household;
+  // Another owner started one, or this phone did but didn't get the answer.
+  if (open === "move" && move) close();
   const isOwner = details.people.some(
     (one) => one.userId === user.id && one.role === "owner" && !one.hasLeft,
   );
@@ -125,8 +128,7 @@ export function HouseholdPage({ householdId, unsaved, onBack }: Props) {
           onClose={close}
         />
       )}
-      {/* Another owner can start a move meanwhile. */}
-      {open === "move" && server && !move && (
+      {open === "move" && server && (
         <MoveSheet
           householdId={householdId}
           oldComputer={server.label}
@@ -178,7 +180,7 @@ function DeleteSheet({ name, losing, onDelete, onClose }: DeleteProps) {
           label={`Type “${name}” to confirm`}
           autoComplete="off"
           autoCorrect={false}
-          maxLength={LONGEST_NAME}
+          maxLength={MAX_NAME}
           value={typed}
           error={error}
           onChange={(text) => {

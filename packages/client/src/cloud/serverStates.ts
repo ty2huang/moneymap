@@ -8,6 +8,10 @@ export const isServerOnline = ({ state }: HomeServer) =>
 export const needsUpdate = ({ protocol, channelKey }: HomeServer) =>
   isTooOld(protocol) || !channelKey.length;
 
+// Whether the household can't be opened because its server is updating, or has to. While it's offline, that comes first.
+export const blocksRecords = (server: HomeServer) =>
+  server.state === ServerState.UPDATING || (isServerOnline(server) && needsUpdate(server));
+
 export const hasNewer = ({ version, latestVersion }: HomeServer) =>
   latestVersion.localeCompare(version, "en", { numeric: true }) > 0;
 

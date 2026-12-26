@@ -7,7 +7,7 @@ import { CLOUD } from "../device/build";
 import { HouseholdContext } from "../household/household";
 import { toast } from "../ui/toast";
 import { households } from "./api";
-import { untilSignedOut } from "./session";
+import { untilClosed } from "./chosenHousehold";
 
 // Null while the household's computer can't be reached.
 export function useConnectedClient(): HouseholdClient | null {
@@ -31,9 +31,9 @@ export function useNewInvite(householdId: string, onMade: (invite: Invite) => vo
   const client = useConnectedClient();
   const { mutate, isPending } = useMutation({
     mutationFn: () => makeInvite({ households, householdId, client }, CLOUD),
-    onMutate: untilSignedOut,
-    onError: (_error, _nothing, isSignedIn) =>
-      isSignedIn?.() &&
+    onMutate: untilClosed,
+    onError: (_error, _nothing, canTell) =>
+      canTell?.() &&
       toast("The link couldn’t be created. Check your connection and try again.", "bad"),
   });
   // Not called anymore once whatever shows the link is gone.

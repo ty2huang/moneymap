@@ -10,7 +10,7 @@ import { households } from "./api";
 import { useHouseholdChange } from "./householdDetails";
 import { InviteLink } from "./InviteLink";
 import { useNewInvite, useWhenInvitesWork } from "./invites";
-import { FirstRoleField } from "./RoleField";
+import { RoleField } from "./RoleField";
 
 interface Props {
   householdId: string;
@@ -57,7 +57,8 @@ export function InviteCard({ householdId, details }: Props) {
           </>
         )}
         {when && <Txt look="small">You can {when}.</Txt>}
-        <FirstRoleField
+        <RoleField
+          withoutOwner
           label="Suggested role"
           value={roleOf(suggestedRole)}
           onChange={(role) =>

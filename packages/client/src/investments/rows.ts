@@ -1,5 +1,5 @@
 import type { Records, Trade } from "../data/model";
-import type { Currency } from "../lib/money";
+import { type Currency, centsText, money, type Total } from "../lib/money";
 import { worth } from "../lib/shares";
 
 export interface TradeRow extends Trade {
@@ -95,4 +95,29 @@ export function readStock(text: string): { symbol: string; exchange?: string } {
   const [, own, suffix] = /^(.+)\.(TO|V)$/.exec(plain) ?? [];
   if (!own) return { symbol: dotted(plain) };
   return { symbol: dotted(own), exchange: suffix === "TO" ? "TSX" : "TSXV" };
+}
+
+// What a search looks through.
+export function searchTexts(row: TradeRow, accountName: (id: string) => string): string[] {
+  const cents = cashChange(row);
+  return [
+    row.symbol,
+    row.exchange,
+    row.name,
+    accountName(row.accountId),
+    row.description,
+    ...(cents === null ? [] : [money(cents, row.currency), centsText(cents)]),
+  ];
+}
+
+export function totalsOf(rows: readonly TradeRow[]): Total[] {
+  const each = (cents: (row: TradeRow) => number) =>
+    rows.map((row) => ({ cents: cents(row), currency: row.currency }));
+  const traded = (side: TradeRow["side"]) =>
+    each((row) => (row.side === side ? Math.abs(cashChange(row) ?? 0) : 0));
+  return [
+    { label: "Bought", amounts: traded("buy") },
+    { label: "Sold", amounts: traded("sell") },
+    ...(rows.some(({ fee }) => fee) ? [{ label: "Fees", amounts: each(({ fee }) => fee) }] : []),
+  ];
 }

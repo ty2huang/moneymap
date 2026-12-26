@@ -1,13 +1,14 @@
 import { dateOn, dateParts, todayISO } from "@moneymap/client/lib/dates";
 import { monthYearText, startMonthOf } from "@moneymap/client/lib/months";
 
-// Which dates a page shows: "all", a year or month such as "2026" or "2026-05", "from-2026-05", or "start", which is from
-// the household's start date on. Null until someone chooses, which is the start date if there is one.
+// Which dates a page shows: "all", a year or month such as "2026" or "2026-05", "from-2026-05", "2026-05/2026-12", or
+// "start", which is from the household's start date on. Null until someone chooses, which is the start date if there is one.
 export type Period = string | null;
 
 export const START = "start";
 export const ALL = "all";
 const FROM = "from-";
+const TO = "/";
 
 export const periodOf = (period: Period, startFrom: string | null) =>
   period ?? (startFrom ? START : ALL);
@@ -20,6 +21,10 @@ export function isIn(date: string, period: string, startFrom: string | null, tod
   if (period === ALL) return true;
   if (period === START) return !startFrom || date.slice(0, 7) >= startMonthOf(startFrom, today);
   if (period.startsWith(FROM)) return date.slice(0, 7) >= period.slice(FROM.length);
+  if (period.includes(TO)) {
+    const [first = "", last = ""] = period.split(TO);
+    return date.slice(0, 7) >= first && date.slice(0, 7) <= last;
+  }
   return date.startsWith(period);
 }
 
@@ -33,6 +38,12 @@ export const periodFor = (
   period === START && startFrom && !otherStartFrom
     ? `${FROM}${startMonthOf(startFrom, today)}`
     : period;
+
+// A year such as "2026", without the months before the household's start date.
+export function yearFrom(year: string, startFrom: string | null, today = todayISO()): string {
+  const start = startFrom && startMonthOf(startFrom, today);
+  return start && start > `${year}-01` && start <= `${year}-12` ? `${start}${TO}${year}-12` : year;
+}
 
 const MONTHS_BACK = 12;
 
@@ -79,5 +90,11 @@ export const quickPeriods = (startFrom: string | null, today = todayISO()) => [
 export function periodText(period: string, startFrom: string | null, today = todayISO()): string {
   const quick = quickPeriods(startFrom, today).find(({ key }) => key === period);
   if (period.startsWith(FROM)) return `Since ${monthYearText(period.slice(FROM.length))}`;
+  if (period.includes(TO)) {
+    return period
+      .split(TO)
+      .map((month) => monthYearText(month))
+      .join(" to ");
+  }
   return quick?.label ?? (period.length > 4 ? monthYearText(period) : period);
 }

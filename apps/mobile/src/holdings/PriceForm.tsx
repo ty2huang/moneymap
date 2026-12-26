@@ -11,24 +11,39 @@ import { currencySymbol } from "@moneymap/client/lib/money";
 import { priceText } from "@moneymap/client/lib/shares";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { saveEdits, useCanEdit, useHousehold } from "../household/household";
+import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField } from "../ui/Field";
 import { FormPage } from "../ui/FormPage";
 import { Txt } from "../ui/Txt";
 import { toast } from "../ui/toast";
-import { usePositions } from "./usePositions";
+import { usePositionsAnswer } from "./usePositions";
 
 export function PriceForm() {
   // Its shareKey. Left out for every one without a price that comes by itself.
   const { share } = useLocalSearchParams<{ share?: string }>();
   const canEdit = useCanEdit();
-  const stocks = stocksIn(usePositions() ?? []).filter((h) =>
-    share === undefined ? !isDownloaded(h) : shareKey(h) === share,
-  );
-  if (canEdit && stocks.length) return <Form stocks={stocks} />;
-  return <CantEdit what="price" id="new" needs="You don’t hold this anymore." />;
+  const isLive = useHouseholdState((s) => s.status === "live");
+  const { positions, isError } = usePositionsAnswer();
+  // As they were when the form opened, because working them out again can fail while someone types.
+  const [stocks, setStocks] = useState<readonly Position[]>();
+  if (!stocks && positions) {
+    setStocks(
+      stocksIn(positions).filter((h) =>
+        share === undefined ? !isDownloaded(h) : shareKey(h) === share,
+      ),
+    );
+  }
+  if (canEdit && stocks?.length) return <Form stocks={stocks} />;
+  const why = stocks
+    ? "You don’t hold this anymore."
+    : !isLive
+      ? "You can do this once you’re connected to your home server again."
+      : isError
+        ? "Your home server couldn’t say what you hold. Try again."
+        : "Loading what you hold…";
+  return <CantEdit what="price" id="new" needs={why} />;
 }
 
 function Form({ stocks }: { stocks: readonly Position[] }) {

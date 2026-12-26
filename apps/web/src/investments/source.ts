@@ -3,14 +3,14 @@ import type { Records } from "@moneymap/client/data/model";
 import { blankTrade } from "@moneymap/client/investments/form";
 import { lookupsOf, withExchange } from "@moneymap/client/investments/lookups";
 import {
-  cashChange,
   makeRowBuilder,
+  searchTexts,
   type TradePatch,
   type TradeRow,
 } from "@moneymap/client/investments/rows";
 import { planEdit } from "@moneymap/client/investments/rules";
 import { isInvesting } from "@moneymap/client/investments/stocks";
-import { type Currency, centsText, money } from "@moneymap/client/lib/money";
+import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import type { Household } from "../app/household";
 import { recordSheet, sheetSettings } from "../sheet/recordSheet";
@@ -113,11 +113,6 @@ export function tradeSource(household: Household): TradeSource {
       return { date, side, accountId, symbol, exchange, shares, price, fee, description };
     },
 
-    searchIn(row) {
-      const cents = cashChange(row);
-      const amounts = cents === null ? [] : [money(cents, row.currency), centsText(cents)];
-      const account = read().context.accountName(row.accountId);
-      return [row.symbol, row.exchange, row.name, account, row.description, ...amounts];
-    },
+    searchIn: (row) => searchTexts(row, read().context.accountName),
   };
 }

@@ -3,7 +3,7 @@ import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
 import { wholeText } from "@moneymap/client/overview/summary";
-import { FIGURES, isToday, type Point, pointsIn } from "@moneymap/client/reports/netWorth";
+import { FIGURES, isToday, type Point } from "@moneymap/client/reports/netWorth";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
@@ -16,6 +16,7 @@ import {
 } from "../household/household";
 import { LeftOut } from "../household/LeftOut";
 import { ChooserChip, DatesChip } from "../lists/filters";
+import { NothingFound } from "../lists/Nothing";
 import { ALL, periodOf, periodStill } from "../lists/period";
 import { Card, Empty, Part } from "../ui/Card";
 import { Chips } from "../ui/Chip";
@@ -26,7 +27,7 @@ import { Txt } from "../ui/Txt";
 import { card } from "../ui/theme";
 import { Changes } from "./Changes";
 import { LineChart } from "./LineChart";
-import { monthsShown, yearEnds } from "./view";
+import { pointsShown, yearEnds } from "./view";
 
 const UNITS = [
   { key: "months", label: "By month" },
@@ -56,10 +57,8 @@ export function NetWorth() {
     );
   }
   const all = report.points;
-  const dates = all.map(({ date }) => date);
   const period = periodOf(periodStill(chosen, startFrom), startFrom);
-  const months = period === ALL ? null : monthsShown(dates, period, startFrom, today);
-  const monthly = pointsIn(all, months);
+  const monthly = pointsShown(all, period, startFrom, today);
   const yearly = yearEnds(monthly);
   const canBeYearly = yearly.length > 2;
   const points = canBeYearly && unit === "years" ? yearly : monthly;
@@ -87,6 +86,9 @@ export function NetWorth() {
       )}
       <LeftOut currencies={report.leftOut} what="Accounts" />
       {points.length > 0 && <Worth key={`${period} ${unit}`} points={points} />}
+      {all.length > 1 && !points.length && (
+        <NothingFound what="amounts" onClear={() => views.netWorth.setState({ dates: ALL })} />
+      )}
       {all.length < 2 && (
         <Empty
           icon="lineChart"

@@ -1,6 +1,6 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import { useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
-import { MAX_NAME } from "./api";
 
 interface Props {
   title: string;

@@ -1,15 +1,8 @@
 import type { HouseholdState } from "@moneymap/client/data/client";
 import type { Account } from "@moneymap/client/data/model";
-import { type Currency, centsText, money } from "@moneymap/client/lib/money";
+import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
-import {
-  ELSEWHERE,
-  makeRowBuilder,
-  receivedIn,
-  receivedOf,
-  sentIn,
-  type TransferRow,
-} from "@moneymap/client/transfers/rows";
+import { makeRowBuilder, searchTexts, type TransferRow } from "@moneymap/client/transfers/rows";
 import { accountsKept, searchTextsKept } from "../household/kept";
 import { latestFirst } from "../lists/days";
 
@@ -24,17 +17,6 @@ export interface TransferData {
 
 // The household's transfers. It gives the same object back until something in it changes.
 export type TransferBook = (state: HouseholdState) => TransferData;
-
-function searchTexts(row: TransferRow, home: Currency): string[] {
-  const received = receivedOf(row);
-  return [
-    row.from?.name ?? ELSEWHERE,
-    row.to?.name ?? ELSEWHERE,
-    row.description,
-    ...(row.sent === null ? [] : [money(row.sent, sentIn(row, home)), centsText(row.sent)]),
-    ...(received === null ? [] : [money(received, receivedIn(row, home)), centsText(received)]),
-  ];
-}
 
 export function transferBook(): TransferBook {
   const buildRows = makeRowBuilder();

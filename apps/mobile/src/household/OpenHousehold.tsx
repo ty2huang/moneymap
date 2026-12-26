@@ -1,8 +1,11 @@
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
 import type { LinkedDevice } from "@moneymap/client/cloud/devices";
+import type { HouseholdDetails } from "@moneymap/client/cloud/members";
 import { moveText } from "@moneymap/client/cloud/moving";
-import { HouseholdClient, type Refusal } from "@moneymap/client/data/client";
+import { blocksRecords, isServerOnline } from "@moneymap/client/cloud/serverStates";
+import { HouseholdClient, type Refusal, type UnsavedCommit } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
+import { lookupsOf } from "@moneymap/client/investments/lookups";
 import type {
   HomeServer,
   Household as HouseholdMessage,
@@ -15,11 +18,13 @@ import { BackupResult } from "../backups/BackupResult";
 import { accessTokens, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
 import { DevicesButton } from "../cloud/DevicesButton";
-import { HouseholdButton } from "../cloud/HouseholdButton";
+import { DevicesPage } from "../cloud/DevicesPage";
+import { HouseholdPage } from "../cloud/HouseholdPage";
 import { useHouseholdDetails } from "../cloud/householdDetails";
 import { knownServers, tellNoKeychain } from "../cloud/knownServers";
 import { isLate, Opening } from "../cloud/Opening";
-import { blocksRecords, ServerUpdate } from "../cloud/ServerUpdate";
+import { PageOver } from "../cloud/PageOver";
+import { ServerUpdate } from "../cloud/ServerUpdate";
 import { lookAtDevices, lookAtMe, useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
@@ -32,6 +37,7 @@ import { leave } from "./leave";
 import { pageOnScreen } from "./page";
 import { SecurityCode } from "./SecurityCode";
 import { Unreachable } from "./Unreachable";
+import { useRetryOnceUpdated } from "./useRetryOnceUpdated";
 
 interface Props {
   household: HouseholdMessage;
@@ -47,6 +53,7 @@ function connect(
 ) {
   const access = new HouseholdAccess({ householdId, device, accessTokens, servers: knownServers });
   const file = unsavedFile(userId, householdId, tellUnsaved);
+  let kept: UnsavedCommit[] = [];
   const client = new HouseholdClient({
     device: phone,
     getAccess: access.get,
@@ -57,8 +64,19 @@ function connect(
     renewEveryMs: RENEW_EVERY_MS,
     appVersion: APP_VERSION,
     page: pageOnScreen,
-    unsaved: { ...file, onRefused: tellRefused },
+    unsaved: {
+      ...file,
+      read() {
+        kept = file.read();
+        return kept;
+      },
+      onRefused: tellRefused,
+    },
   });
+  // The app ended before it could look up the exchanges of these trades.
+  const edits = kept.flatMap((commit) => commit.edits);
+  const trades = edits.filter(({ kind }) => kind === "trade");
+  if (trades.length) lookupsOf(client).finder.find(trades.map(({ id }) => id));
   const unsaved = () => ({ count: client.store.getState().unsaved, atRisk: file.atRisk() });
   const leaving = {
     signOut: () => leave(unsaved(), name, "Sign out", signOut),
@@ -110,26 +128,93 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
   const { access, client, leaving } = connected;
   const [books] = useState(() => newBooks(user.id));
   const [views] = useState(newViews);
-  const query = useHouseholdDetails(id);
+  const isOpen = useStore(client.store, (s) => s.loaded && !s.refusal);
+  const query = useHouseholdDetails(id, { isWatched: !isOpen });
+  useRetryOnceUpdated(id, client);
+  // Over the household and over what's there instead of it, so that it stays when one replaces the other.
+  const [page, setPage] = useState<"household" | "devices" | null>(null);
+  const closePage = () => setPage(null);
   const details = query.data;
-  const isLoaded = useStore(client.store, (s) => s.loaded);
-  const refusal = useStore(client.store, (s) => s.refusal);
-  const unsaved = useStore(client.store, (s) => s.unsaved);
-  const isOutageLong = useStore(client.store, (s) => s.outage === "long");
   const me = details?.people.find((person) => person.userId === user.id);
   if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />;
 
-  const footer = (
-    <Elsewhere
-      others={others}
-      manage={<HouseholdButton householdId={id} unsaved={unsaved} />}
-      {...leaving}
-    />
+  const { server } = details.household ?? {};
+  const opened: Household | null = isOpen
+    ? {
+        id,
+        name,
+        client,
+        ...leaving,
+        user,
+        me,
+        people: details.people,
+        computer: server?.label || "your home computer",
+        others,
+        books,
+        views,
+      }
+    : null;
+  return (
+    <HouseholdContext value={opened}>
+      {opened ? (
+        <>
+          {children}
+          <BackupResult />
+        </>
+      ) : (
+        <Closed
+          id={id}
+          name={name}
+          details={details}
+          me={me}
+          client={client}
+          access={access}
+          footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
+        />
+      )}
+      {page && (
+        <PageOver onBack={closePage}>
+          {page === "devices" ? (
+            <DevicesPage onBack={closePage} />
+          ) : (
+            <ManageHousehold id={id} client={client} onBack={closePage} />
+          )}
+        </PageOver>
+      )}
+    </HouseholdContext>
   );
-  const retry = () => client.retry();
+}
+
+interface ManageProps {
+  id: string;
+  client: HouseholdClient;
+  onBack: () => void;
+}
+
+function ManageHousehold({ id, client, onBack }: ManageProps) {
+  const unsaved = useStore(client.store, (s) => s.unsaved);
+  return <HouseholdPage householdId={id} unsaved={unsaved} onBack={onBack} />;
+}
+
+interface ClosedProps {
+  id: string;
+  name: string;
+  details: HouseholdDetails;
+  me: Member;
+  client: HouseholdClient;
+  access: HouseholdAccess;
+  footer: ReactNode;
+}
+
+// In place of the household while it can't be opened.
+function Closed({ id, name, details, me, client, access, footer }: ClosedProps) {
+  const refusal = useStore(client.store, (s) => s.refusal);
+  const unsaved = useStore(client.store, (s) => s.unsaved);
+  const isOutageLong = useStore(client.store, (s) => s.outage === "long");
   const { server, move } = details.household ?? {};
   const owners = me.role === "owner" ? null : ownersIn(details.people);
-  if (server && (!isLoaded || refusal) && blocksRecords(server)) {
+  const retry = () => client.retry();
+  if (server && blocksRecords(server)) {
     return (
       <ServerUpdate
         householdId={id}
@@ -160,39 +245,22 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
       />
     );
   }
-  if (refusal) return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
-  if (!isLoaded) {
-    return (
-      <Finding
-        name={name}
-        server={server}
-        move={move}
-        owners={owners}
-        unsaved={unsaved}
-        isLate={isOutageLong}
-        onRetry={retry}
-        footer={footer}
-      />
-    );
+  const hasGoneOffline =
+    refusal === "server-too-old" && server !== undefined && !isServerOnline(server);
+  if (refusal && !hasGoneOffline) {
+    return <Refused refusal={refusal} onRetry={retry} footer={footer} />;
   }
-  const opened: Household = {
-    id,
-    name,
-    client,
-    ...leaving,
-    user,
-    me,
-    people: details.people,
-    computer: server?.label || "your home computer",
-    others,
-    books,
-    views,
-  };
   return (
-    <HouseholdContext value={opened}>
-      {children}
-      <BackupResult />
-    </HouseholdContext>
+    <Finding
+      name={name}
+      server={server}
+      move={move}
+      owners={owners}
+      unsaved={unsaved}
+      isLate={isOutageLong || hasGoneOffline}
+      onRetry={retry}
+      footer={footer}
+    />
   );
 }
 
@@ -204,22 +272,32 @@ const ownersIn = (people: readonly Member[]) =>
 
 interface ElsewhereProps {
   others: readonly HouseholdMessage[];
-  // A button for the household's own page.
-  manage?: ReactNode;
+  // Left out while the household's own page can't be shown.
+  onPage?: (page: "household" | "devices") => void;
   signOut: () => void;
   switchTo: (id: string) => void;
 }
 
 // What someone can still do while the household can't be opened.
-const Elsewhere = ({ others, manage, signOut, switchTo }: ElsewhereProps) => (
+const Elsewhere = ({ others, onPage, signOut, switchTo }: ElsewhereProps) => (
   <>
     {others.map(({ id, name }) => (
       <ButtonRow key={id}>
         <Button label={`Open ${name}`} look="secondary" onPress={() => switchTo(id)} />
       </ButtonRow>
     ))}
-    {manage}
-    <DevicesButton />
+    {onPage ? (
+      <>
+        <ButtonRow>
+          <Button label="Manage household" look="ghost" onPress={() => onPage("household")} />
+        </ButtonRow>
+        <ButtonRow>
+          <Button label="Your devices" look="ghost" onPress={() => onPage("devices")} />
+        </ButtonRow>
+      </>
+    ) : (
+      <DevicesButton />
+    )}
     <ButtonRow>
       <Button label="Sign out" look="ghost" onPress={signOut} />
     </ButtonRow>

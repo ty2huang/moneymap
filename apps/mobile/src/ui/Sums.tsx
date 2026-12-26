@@ -1,3 +1,4 @@
+import { type Currency, sumTexts, type Total } from "@moneymap/client/lib/money";
 import { StyleSheet, View } from "react-native";
 import { Txt } from "./Txt";
 
@@ -7,6 +8,17 @@ export interface Sum {
   texts: readonly string[];
   color?: string;
 }
+
+export const sumsOf = (
+  totals: readonly Total[],
+  home: Currency,
+  // By label.
+  colors: Readonly<Record<string, string>> = {},
+): Sum[] =>
+  totals.map(({ label, amounts }) => {
+    const color = colors[label];
+    return { label, texts: sumTexts(amounts, home), ...(color && { color }) };
+  });
 
 // A few totals beside each other.
 export const Sums = ({ sums }: { sums: readonly Sum[] }) => (

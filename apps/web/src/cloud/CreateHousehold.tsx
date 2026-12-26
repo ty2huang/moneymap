@@ -1,10 +1,11 @@
+import { MAX_NAME } from "@moneymap/client/cloud/calls";
 import type { GetMeResponse } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type Ref, useRef, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
 import { Segmented } from "../ui/Segmented";
 import { toast } from "../ui/toast";
-import { households, MAX_NAME } from "./api";
+import { households } from "./api";
 import { PairingFields, usePairing } from "./pairing";
 
 const CURRENCIES = [

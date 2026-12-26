@@ -1,7 +1,8 @@
 import { ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
-import type { Account } from "../data/model";
+import type { Account, Records } from "../data/model";
 import type { Balance } from "../data/reports";
 import { type AmountInHome, type Currency, money, totalText } from "../lib/money";
+import { inWords } from "../lib/words";
 import { percentText } from "./accountFields";
 
 // Undefined until the server has worked them out.
@@ -82,4 +83,19 @@ export function institutionInitials(name: string): string {
   const [first = "", second = ""] = name.trim().split(/\s+/);
   const text = /^[A-Z]{2,4}$/.test(first) ? first : first.charAt(0) + second.charAt(0);
   return text.toUpperCase();
+}
+
+// What's deleted along with an account, such as "3 transactions and 1 transfer". Empty if there's nothing.
+export function goesWith(id: string, { transaction, transfer, trade }: Records): string {
+  const counts = [
+    { noun: "transaction", n: [...transaction.values()].filter((t) => t.accountId === id).length },
+    {
+      noun: "transfer",
+      n: [...transfer.values()].filter((t) => t.fromId === id || t.toId === id).length,
+    },
+    { noun: "trade", n: [...trade.values()].filter((t) => t.accountId === id).length },
+  ];
+  return inWords(
+    counts.filter(({ n }) => n).map(({ noun, n }) => `${n} ${noun}${n === 1 ? "" : "s"}`),
+  );
 }
