@@ -12,10 +12,12 @@ interface Props {
   others: Household[];
   onOpen: (householdId: string) => void;
   onManage: () => void;
+  onDevices: () => void;
 }
 
 // What the person can do while the household can't be shown.
-export function OutsideActions({ householdId, others, onOpen, onManage }: Props) {
+export function OutsideActions(props: Props) {
+  const { householdId, others, onOpen, onManage, onDevices } = props;
   const { client } = useHousehold();
   // Another owner may start a move, which is why the household can't be shown then.
   const { data: details } = useHouseholdDetails(householdId, { isWatched: true });
@@ -46,6 +48,9 @@ export function OutsideActions({ householdId, others, onOpen, onManage }: Props)
       ))}
       <button type="button" className="btn btn-ghost btn-sm" onClick={askFirst(onManage)}>
         <Icon name="users" size={16} /> Manage household
+      </button>
+      <button type="button" className="btn btn-ghost btn-sm" onClick={askFirst(onDevices)}>
+        <Icon name="laptop" size={16} /> Your devices
       </button>
       <SignOut />
       {losing && (

@@ -1,58 +1,46 @@
-import { spacedCode } from "@moneymap/client/cloud/inviteCode";
+import { isSameKey } from "@moneymap/client/cloud/devices";
 import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
 import { useId, useState } from "react";
-import { Dialog, Field } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { toast } from "../ui/toast";
 import { households } from "./api";
 import { Card, type CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
-import { inviteLink } from "./invite";
+import { InviteField } from "./InviteField";
+import { type Invite, useNewInvite, useWhenInvitesWork } from "./invites";
 import { RoleSelect, RolesHelp } from "./RoleSelect";
 
-async function copy(what: "code" | "link", text: string) {
-  try {
-    await navigator.clipboard.writeText(text);
-    toast(`Invite ${what} copied`);
-  } catch {
-    toast(`Your browser didn’t allow copying. Select the ${what} and copy it yourself.`, "error");
-  }
-}
-
-export function InviteCard({ householdId, details: { inviteCode, suggestedRole } }: CardProps) {
+export function InviteCard({ householdId, details }: CardProps) {
+  const { joinRequests, suggestedRole } = details;
   const roleId = useId();
-  const { change, isSaving } = useHouseholdChange(householdId);
-  const [isReplacing, setIsReplacing] = useState(false);
-  const makeCode = (done: string) =>
-    change({ save: () => households.regenerateInviteCode({ householdId }), done });
+  const { change } = useHouseholdChange(householdId);
+  const [invite, setInvite] = useState<Invite | null>(null);
+  const { create, isCreating } = useNewInvite(householdId, setInvite);
+  const when = useWhenInvitesWork(details);
+  // Nobody else can use it any more.
+  if (invite && joinRequests.some(({ inviteKey }) => isSameKey(inviteKey, invite.key))) {
+    setInvite(null);
+  }
 
   return (
     <Card
       title="Invite people"
-      text="Share the code or link. Anyone who has it can ask to join, and an owner lets them in."
+      text="Each link lets one person ask to join, and an owner lets them in."
     >
-      {inviteCode ? (
-        <div className="card-body invite-share">
-          <Copyable
-            what="code"
-            label="Invite code"
-            className="input-code code-field"
-            value={spacedCode(inviteCode)}
-          />
-          <Copyable what="link" label="Invite link" value={inviteLink(inviteCode)} />
-        </div>
-      ) : (
-        <div className="card-body">
+      <div className="card-body">
+        {invite ? (
+          <InviteField label="Invite link" invite={invite} />
+        ) : (
           <button
             type="button"
             className="btn btn-primary"
-            disabled={isSaving}
-            onClick={() => makeCode("Your invite code is ready to share")}
+            disabled={isCreating || !!when}
+            onClick={create}
           >
-            <Icon name="key" size={16} /> Create an invite code
+            <Icon name="link" size={16} /> Create an invite link
           </button>
-        </div>
-      )}
+        )}
+        {when && <p className="field-hint">You can {when}.</p>}
+      </div>
       <div className="card-foot">
         <div className="join-role">
           <label htmlFor={roleId}>Suggested role</label>
@@ -71,65 +59,17 @@ export function InviteCard({ householdId, details: { inviteCode, suggestedRole }
           />
           <RolesHelp />
         </div>
-        {inviteCode && (
+        {invite && (
           <button
             type="button"
             className="btn btn-ghost btn-sm"
-            disabled={isSaving}
-            onClick={() => setIsReplacing(true)}
+            disabled={isCreating || !!when}
+            onClick={create}
           >
-            <Icon name="refresh" size={15} /> Generate a new code
+            <Icon name="plus" size={15} /> Create another link
           </button>
         )}
       </div>
-      {isReplacing && (
-        <Dialog
-          title="Generate a new invite code?"
-          size="sm"
-          submitLabel="Generate new code"
-          onSubmit={() => {
-            setIsReplacing(false);
-            makeCode("The old code and link don’t work any more");
-          }}
-          onClose={() => setIsReplacing(false)}
-        >
-          <p className="confirm-text">
-            The current code <code>{spacedCode(inviteCode)}</code> and its link will stop working.
-            Members keep their access, and anyone waiting to join can still be let in.
-          </p>
-        </Dialog>
-      )}
     </Card>
   );
 }
-
-interface CopyableProps {
-  what: "code" | "link";
-  label: string;
-  className?: string;
-  value: string;
-}
-
-const Copyable = ({ what, label, className = "", value }: CopyableProps) => (
-  <Field label={label}>
-    {(field) => (
-      <div className="input-group">
-        <input
-          {...field}
-          className={`input ${className}`}
-          readOnly
-          value={value}
-          onFocus={(e) => e.currentTarget.select()}
-        />
-        <button
-          type="button"
-          className="btn btn-secondary"
-          aria-label={`Copy the invite ${what}`}
-          onClick={() => void copy(what, value)}
-        >
-          <Icon name="copy" size={15} /> Copy
-        </button>
-      </div>
-    )}
-  </Field>
-);

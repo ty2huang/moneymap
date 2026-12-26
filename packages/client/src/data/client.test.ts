@@ -13,7 +13,7 @@ class FakeServer {
   sockets = new Set<FakeSocket>();
   isUp = true;
   isLosingAnswers = false;
-  protocol = 2;
+  protocol = 3;
   readonly refusedTokens = new Set<string>();
   isForgetful = false;
   renewed: string[] = [];
@@ -426,7 +426,7 @@ test("says when the server is too old, before asking it for anything", async () 
   const client = await join("jordan");
   expect(client.store.getState()).toMatchObject({ status: "refused", refusal: "server-too-old" });
   expect(server.sockets.size).toBe(0);
-  server.protocol = 2;
+  server.protocol = 3;
   client.retry();
   await settle();
   expect(client.store.getState()).toMatchObject({ status: "live", refusal: null });

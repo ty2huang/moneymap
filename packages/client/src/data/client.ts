@@ -31,10 +31,10 @@ import {
 import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
 
-const PROTOCOL = 2;
+export const PROTOCOL = 3;
 // The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
 // that knows a newer one, and give people a few days to get it, before releasing an app that needs it.
-const OLDEST_SERVER_PROTOCOL = 2;
+const OLDEST_SERVER_PROTOCOL = 3;
 // Servers from before there were numbers say 0.
 export const isTooOld = (protocol: number) => Math.max(protocol, 1) < OLDEST_SERVER_PROTOCOL;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
@@ -45,7 +45,14 @@ const SHORT_OUTAGE_MS = 3000;
 const LONG_OUTAGE_MS = 60_000;
 
 export type Refusal =
-  "no-access" | "server-too-old" | "server-changed" | "app-too-old" | "bad-token" | "signed-out";
+  | "no-access"
+  // The home server or the cloud doesn't know this device, or not any more.
+  | "unknown-device"
+  | "server-too-old"
+  | "server-changed"
+  | "app-too-old"
+  | "bad-token"
+  | "signed-out";
 
 // Thrown by getAccess when trying again wouldn't help.
 export class AccessRefused extends Error {
@@ -62,6 +69,8 @@ export interface Access {
   token: string;
   // The home server's public key, to encrypt to. Null only for one in local mode, which has no encryption.
   serverKey: Uint8Array | null;
+  // Shows that this connection is from one of the person's devices. Missing in local mode, which has no sign-in.
+  prove?: (binding: Uint8Array) => Promise<pb.DeviceProof>;
 }
 
 export type GetAccess = (options: { isRefused: boolean }) => Access | Promise<Access>;
@@ -149,6 +158,8 @@ interface Options {
   // Called for each connection, and each time the token needs renewing. isRefused means that the server refused the last
   // one, so it has to be a new one.
   getAccess: GetAccess;
+  // Called each time getAccess or the home server refuses this device.
+  onRefusal?: (refusal: Refusal) => void;
   // Leave this out if tokens don't expire.
   renewEveryMs?: number;
   appVersion: string;
@@ -164,6 +175,7 @@ const REFUSALS: Partial<Record<pb.Refused_Reason, Refusal>> = {
   [pb.Refused_Reason.SERVER_TOO_OLD]: "server-too-old",
   [pb.Refused_Reason.APP_TOO_OLD]: "app-too-old",
   [pb.Refused_Reason.BAD_TOKEN]: "bad-token",
+  [pb.Refused_Reason.UNKNOWN_DEVICE]: "unknown-device",
 };
 
 export class HouseholdClient {
@@ -345,22 +357,13 @@ export class HouseholdClient {
       return;
     }
     if (attempt !== this.#connecting) return;
-    const { appVersion, openSocket } = this.#options;
+    const { openSocket } = this.#options;
     this.#serverKey = access.serverKey;
     this.#connection = connect({
       url: access.url,
       serverKey: access.serverKey,
       openSocket,
-      onOpen: () => {
-        this.#request({
-          case: "hello",
-          value: create(pb.HelloSchema, {
-            accessToken: access.token,
-            appVersion,
-            protocol: PROTOCOL,
-          }),
-        });
-      },
+      onOpen: (binding) => void this.#sayHello(access, binding),
       onMessage: (message) => {
         try {
           this.#receive(fromBinary(pb.ServerMessageSchema, message));
@@ -370,6 +373,28 @@ export class HouseholdClient {
         }
       },
       onClose: () => this.#lost(),
+    });
+  }
+
+  async #sayHello({ token, prove }: Access, binding: Uint8Array | null) {
+    const connection = this.#connection;
+    let device: pb.DeviceProof | undefined;
+    try {
+      device = binding && prove ? await prove(binding) : undefined;
+    } catch (error) {
+      console.error("Couldn't show which device this is", error);
+      if (connection === this.#connection) this.#lost();
+      return;
+    }
+    if (connection !== this.#connection) return;
+    this.#request({
+      case: "hello",
+      value: create(pb.HelloSchema, {
+        accessToken: token,
+        appVersion: this.#options.appVersion,
+        protocol: PROTOCOL,
+        ...(device && { device }),
+      }),
     });
   }
 
@@ -495,8 +520,9 @@ export class HouseholdClient {
     let access: Access;
     try {
       access = await this.#options.getAccess({ isRefused: false });
-    } catch {
+    } catch (error) {
       // The server hangs up when the old token runs out, and connecting again deals with the error.
+      if (error instanceof AccessRefused) this.#options.onRefusal?.(error.refusal);
       return;
     }
     if (!connection || connection !== this.#connection) return;
@@ -525,6 +551,7 @@ export class HouseholdClient {
     this.#drop();
     this.#endOutage();
     this.#store.setState({ status: "refused", refusal });
+    this.#options.onRefusal?.(refusal);
   }
 
   #failed(requestId: number, error: pb.Error) {

@@ -11,12 +11,13 @@ import {
   ServerStatusSchema,
   SetBackupScheduleRequestSchema,
 } from "@moneymap/contract/home";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
+import { newQueryClient } from "../app/queries";
 import { BackupAlert } from "./BackupAlert";
 import { BackupResult } from "./BackupResult";
 import { runBackupTask } from "./backupTask";
@@ -47,7 +48,7 @@ function renderClient(role: Role, ask: (message: ClientMessage["message"]) => Pr
   } as unknown as HouseholdClient;
   const me = { userId: "u_1", name: "Jordan Lee", role };
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={newQueryClient()}>
       <HouseholdContext value={{ client, me, people: [me] }}>
         <Page />
       </HouseholdContext>

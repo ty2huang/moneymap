@@ -1,4 +1,5 @@
 import type { IconName } from "@moneymap/client/look/icons";
+import { requireNativeView } from "expo";
 import { Fragment, type ReactNode, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -13,49 +14,70 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { IconButton } from "./Button";
 import { Icon } from "./Icon";
+import { sheetIsOpen } from "./inUse";
 import { Txt } from "./Txt";
 import { colors } from "./theme";
 import { Toasts } from "./toast";
 
+// Without it, an input with autoFocus has the focus on Android, but the keyboard stays closed.
+const SheetKeyboard = Platform.OS === "android" ? requireNativeView("SheetKeyboard") : null;
+
 interface SheetProps {
   title: string;
+  // Keeps it open.
+  isBusy?: boolean;
+  // For the phone's own back button, which otherwise closes it.
+  onBack?: (() => void) | undefined;
   onClose: () => void;
   children: ReactNode;
 }
 
 // Comes up from the bottom, over what's on screen.
-export function Sheet({ title, onClose, children }: SheetProps) {
+export function Sheet({ title, isBusy = false, onBack, onClose, children }: SheetProps) {
   const { bottom, top } = useSafeAreaInsets();
+  const unlessBusy = (go: () => void) => () => {
+    if (!isBusy) go();
+  };
+  const close = unlessBusy(onClose);
   return (
     <Modal
       transparent
       animationType="fade"
       statusBarTranslucent
       navigationBarTranslucent
-      onRequestClose={onClose}
+      onRequestClose={unlessBusy(onBack ?? onClose)}
     >
       <KeyboardAvoidingView
+        ref={sheetIsOpen}
         behavior="padding"
         // The keyboard covers the phone's own bar, which the sheet leaves room for.
         keyboardVerticalOffset={-bottom}
         style={[styles.screen, { paddingTop: top + 40 }]}
       >
-        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={onClose} />
+        <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={close} />
         <View style={[styles.sheet, { paddingBottom: bottom }]}>
           <View style={styles.header}>
-            <Txt look="heading" style={styles.title} numberOfLines={1} accessibilityRole="header">
+            <Txt look="heading" style={styles.title} numberOfLines={2} accessibilityRole="header">
               {title}
             </Txt>
-            <IconButton icon="x" label="Close" onPress={onClose} />
+            <IconButton icon="x" label="Close" isDisabled={isBusy} onPress={close} />
           </View>
           {children}
         </View>
       </KeyboardAvoidingView>
+      {SheetKeyboard && <SheetKeyboard />}
       {/* Android puts this over the app's other windows, so the toasts in those are hidden. */}
       {Platform.OS === "android" && <Toasts />}
     </Modal>
   );
 }
+
+// For a sheet with text, fields and buttons.
+export const SheetBody = ({ children }: { children: ReactNode }) => (
+  <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.body}>
+    {children}
+  </ScrollView>
+);
 
 export interface Option<K extends string | null = string> {
   key: K;
@@ -210,6 +232,7 @@ const styles = StyleSheet.create({
     paddingBottom: 6,
   },
   title: { flex: 1 },
+  body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 20, gap: 14 },
   search: { marginHorizontal: 16, marginBottom: 6 },
   options: { paddingBottom: 16 },
   group: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4, fontWeight: "600" },

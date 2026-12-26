@@ -1,9 +1,10 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
 import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import { keyId } from "@moneymap/client/cloud/devices";
 import { roleOf } from "@moneymap/client/cloud/members";
 import { isServerOnline, issueOf, needsUpdate } from "@moneymap/client/cloud/serverStates";
-import { AccessRefused, type GetAccess, type HouseholdClient } from "@moneymap/client/data/client";
+import type { HouseholdClient, Refusal } from "@moneymap/client/data/client";
 import { type Household, ServerState, type User } from "@moneymap/contract/cloud";
 import { useQueryClient } from "@tanstack/react-query";
 import { type ComponentProps, useState } from "react";
@@ -12,6 +13,7 @@ import { ROLES, type Switcher } from "../app/Shell";
 import type { MenuEntry } from "../ui/Menu";
 import { accessTokens } from "./api";
 import { CreateHouseholdDialog } from "./CreateHousehold";
+import { DevicesPage } from "./DevicesPage";
 import { HouseholdPage } from "./HouseholdPage";
 import { useHouseholdDetails } from "./householdDetails";
 import { JoinHouseholdDialog } from "./JoinHousehold";
@@ -26,26 +28,32 @@ import { SecurityCodeDialog } from "./SecurityCodeDialog";
 import { ServerChanged } from "./ServerChanged";
 import { ServerUpdate } from "./ServerUpdate";
 import { SignOut } from "./SignOut";
+import { useLinked, useLookAtDevices } from "./useDevices";
 
 interface Props {
   household: Household;
-  // All of the person's households, this one included.
+  // All that the person can open, this one included.
   households: Household[];
+  // The ones whose computers don't know this device.
+  lockedOut: Household[];
   user: User;
   // The ones the person asked to join.
   waitingFor: Household[];
   onOpen: (householdId: string) => void;
-  onInvite: (code: string) => void;
+  onInvite: (secret: string) => void;
+  onLockedOut: () => void;
 }
 
 const switcherButton = () => document.querySelector<HTMLElement>(".hh-switcher");
 
 export function PairedHousehold(props: Props) {
-  const { household, households, user, waitingFor, onOpen, onInvite } = props;
+  const { household, households, lockedOut, user, waitingFor, onOpen, onInvite, onLockedOut } =
+    props;
   const householdId = household.id;
   const queries = useQueryClient();
-  // The household page is also here for when its computer can't be reached.
-  const [isManaging, setIsManaging] = useState(false);
+  const { linked } = useLinked();
+  // These pages are also here for when the household's computer can't be reached.
+  const [page, setPage] = useState<"household" | "devices" | null>(null);
   const [open, setOpen] = useState<"create" | "join" | { waitingFor: Household } | null>(null);
   const close = () => setOpen(null);
   const [keyToCheck, setKeyToCheck] = useState<Uint8Array | null>(null);
@@ -69,59 +77,65 @@ export function PairedHousehold(props: Props) {
       />
     ) : null;
   const householdPage = <HouseholdPage householdId={householdId} userId={user.id} />;
-  if (isManaging) {
+  if (page) {
     return (
       <OnboardLayout user={user} isPage>
-        <BackButton onClick={() => setIsManaging(false)} />
-        {householdPage}
+        <BackButton onClick={() => setPage(null)} />
+        {page === "devices" ? <DevicesPage /> : householdPage}
       </OnboardLayout>
     );
   }
 
-  function switcherOf(client: HouseholdClient): Switcher {
-    return {
-      current: household.name,
-      issue: serverUpdate
-        ? `its server ${isUpdating ? "is updating" : move ? "is moving" : "needs an update"}`
-        : undefined,
-      onOpen: () => void queries.invalidateQueries({ queryKey: ["me"] }),
-      entries: [
-        ...households.map((one) => {
-          const isOpen = one.id === householdId;
-          // Otherwise its records are open, whatever the cloud last said.
-          const issue = isOpen ? serverUpdate && server && issueOf(server) : issueIn(one);
-          return {
-            id: one.id,
-            label: one.name,
-            meta: issue ? <span className="state is-off">{issue}</span> : ROLES[roleOf(one.myRole)],
-            isActive: isOpen,
-            onAction: () => {
-              if (!isOpen) onceSaved(client, "switch", () => onOpen(one.id));
-            },
-          };
-        }),
-        ...(waitingFor.length ? [{ divider: "waiting", header: "Waiting to be let in" }] : []),
-        ...waitingFor.map((asked) => ({
-          id: asked.id,
-          label: asked.name,
-          icon: "clock" as const,
-          meta: "Waiting",
-          onAction: () => setOpen({ waitingFor: asked }),
+  const switcher: Switcher = {
+    current: household.name,
+    issue: serverUpdate
+      ? `its server ${isUpdating ? "is updating" : move ? "is moving" : "needs an update"}`
+      : undefined,
+    onOpen: () => void queries.invalidateQueries({ queryKey: ["me"] }),
+    entries: [
+      ...households.map((one) => {
+        const isOpen = one.id === householdId;
+        // Otherwise its records are open, whatever the cloud last said.
+        const issue = isOpen ? serverUpdate && server && issueOf(server) : issueIn(one);
+        return {
+          id: one.id,
+          label: one.name,
+          meta: issue ? <span className="state is-off">{issue}</span> : ROLES[roleOf(one.myRole)],
+          isActive: isOpen,
+          onAction: () => {
+            if (!isOpen) onceSaved("switch", () => onOpen(one.id));
+          },
+        };
+      }),
+      ...lockedOut
+        .filter(({ id }) => !waitingFor.some((asked) => asked.id === id))
+        .map((one) => ({
+          id: one.id,
+          label: one.name,
+          meta: <span className="state is-off">Get back in</span>,
+          onAction: () => onceSaved("switch", onLockedOut),
         })),
-        { divider: "add" },
-        {
-          label: "Create a household",
-          icon: "plus",
-          onAction: () => onceSaved(client, "do that", () => setOpen("create")),
-        },
-        {
-          label: "Join with a code",
-          icon: "key",
-          onAction: () => onceSaved(client, "do that", () => setOpen("join")),
-        },
-      ],
-    };
-  }
+      ...(waitingFor.length ? [{ divider: "waiting", header: "Waiting to be let in" }] : []),
+      ...waitingFor.map((asked) => ({
+        id: asked.id,
+        label: asked.name,
+        icon: "clock" as const,
+        meta: "Waiting",
+        onAction: () => setOpen({ waitingFor: asked }),
+      })),
+      { divider: "add" },
+      {
+        label: "Create a household",
+        icon: "plus",
+        onAction: () => onceSaved("do that", () => setOpen("create")),
+      },
+      {
+        label: "Join with a link",
+        icon: "link",
+        onAction: () => onceSaved("do that", () => setOpen("join")),
+      },
+    ],
+  };
 
   function menuOf(client: HouseholdClient): MenuEntry[] {
     const { serverKey } = client;
@@ -138,7 +152,7 @@ export function PairedHousehold(props: Props) {
       {
         label: "Sign out",
         icon: "logout",
-        onAction: () => onceSaved(client, "sign out", () => void leave()),
+        onAction: () => onceSaved("sign out", () => void leave()),
       },
     ];
   }
@@ -146,11 +160,12 @@ export function PairedHousehold(props: Props) {
   return (
     <>
       <Connected
+        key={keyId(linked.key.publicKey)}
         householdId={householdId}
         me={me}
         people={details.people}
         name={household.name}
-        switcher={switcherOf}
+        switcher={switcher}
         server={
           server && {
             label: server.label,
@@ -164,7 +179,8 @@ export function PairedHousehold(props: Props) {
             householdId={householdId}
             others={households.filter(({ id }) => id !== householdId)}
             onOpen={onOpen}
-            onManage={() => setIsManaging(true)}
+            onManage={() => setPage("household")}
+            onDevices={() => setPage("devices")}
           />
         }
         serverUpdate={serverUpdate}
@@ -172,7 +188,9 @@ export function PairedHousehold(props: Props) {
           content: householdPage,
           waiting: details.joinRequests.length,
         }}
+        devicesPage={<DevicesPage />}
         userMenu={(client) => ({
+          waitingDevices: linked.approvals.length,
           detail: user.email,
           label: "Your account",
           header: (
@@ -209,25 +227,23 @@ const issueIn = ({ server }: Household) => server && issueOf(server);
 
 type ConnectedProps = { householdId: string } & Omit<
   ComponentProps<typeof OpenHousehold>,
-  "getAccess" | "renewEveryMs" | "onServerChanged"
+  "getAccess" | "onRefusal" | "renewEveryMs" | "onServerChanged"
 >;
 
 function Connected({ householdId, ...props }: ConnectedProps) {
   const queries = useQueryClient();
+  const { user, linked } = useLinked();
+  const lookAtDevices = useLookAtDevices(user.id);
   const [access] = useState(
-    () => new HouseholdAccess({ householdId, accessTokens, servers: knownServers }),
+    () => new HouseholdAccess({ householdId, device: linked, accessTokens, servers: knownServers }),
   );
 
-  const getAccess: GetAccess = async (options) => {
-    try {
-      return await access.get(options);
-    } catch (error) {
-      if (error instanceof AccessRefused && error.refusal === "no-access") {
-        void queries.invalidateQueries({ queryKey: ["me"] });
-      }
-      throw error;
+  function lookAgain(refusal: Refusal) {
+    if (refusal === "unknown-device") void lookAtDevices();
+    if (["no-access", "unknown-device", "signed-out"].includes(refusal)) {
+      void queries.invalidateQueries({ queryKey: ["me"] });
     }
-  };
+  }
 
   function serverChanged(retry: () => void) {
     const { serverKey } = access;
@@ -242,7 +258,8 @@ function Connected({ householdId, ...props }: ConnectedProps) {
   return (
     <OpenHousehold
       {...props}
-      getAccess={getAccess}
+      getAccess={access.get}
+      onRefusal={lookAgain}
       renewEveryMs={RENEW_EVERY_MS}
       onServerChanged={serverChanged}
     />

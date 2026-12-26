@@ -6,7 +6,7 @@ interface Props {
   title: string;
   description?: string;
   size?: "sm" | "md" | "lg";
-  submitLabel?: string | undefined;
+  submitLabel?: ReactNode;
   cancelLabel?: string;
   isDanger?: boolean;
   // It can't be closed or submitted meanwhile.
@@ -18,6 +18,8 @@ interface Props {
   // What gets focus once it's closed. Needed if a menu opened it, because the menu item that had
   // focus is gone by then.
   returnFocus?: () => HTMLElement | null;
+  // For when that button does more than close it. It's then apart from the others.
+  onCancel?: () => void;
   children: ReactNode;
 }
 
@@ -33,6 +35,7 @@ export function Dialog({
   onSubmit,
   onClose,
   returnFocus,
+  onCancel,
   children,
 }: Props) {
   const submit = (e: SubmitEvent) => {
@@ -76,9 +79,9 @@ export function Dialog({
             <footer className="modal-footer">
               <button
                 type="button"
-                className="btn btn-secondary"
+                className={`btn btn-secondary ${onCancel ? "is-apart" : ""}`}
                 disabled={isBusy}
-                onClick={onClose}
+                onClick={onCancel ?? onClose}
               >
                 {cancelLabel}
               </button>
@@ -116,13 +119,15 @@ interface FieldProps {
   isWide?: boolean;
   hint?: ReactNode;
   error?: string | undefined;
+  // For an error that comes while focus stays in the field, which screen readers wouldn't say otherwise.
+  isAnnounced?: boolean;
   prefix?: ReactNode;
   suffix?: string;
   children: (props: ControlProps) => ReactNode;
 }
 
 export function Field(props: FieldProps) {
-  const { label, isOptional, isWide, hint, error, prefix, suffix, children } = props;
+  const { label, isOptional, isWide, hint, error, isAnnounced, prefix, suffix, children } = props;
   const id = useId();
   const describedBy = error ? `${id}-error` : hint ? `${id}-hint` : undefined;
   const control = children({
@@ -146,7 +151,7 @@ export function Field(props: FieldProps) {
         control
       )}
       {error ? (
-        <div className="field-error" id={`${id}-error`}>
+        <div className="field-error" id={`${id}-error`} {...(isAnnounced && { role: "alert" })}>
           {error}
         </div>
       ) : (

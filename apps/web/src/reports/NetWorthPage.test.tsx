@@ -3,11 +3,12 @@ import type { HouseholdClient } from "@moneymap/client/data/client";
 import { Whereabouts } from "@moneymap/client/data/presence";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { GetNetWorthResponseSchema } from "@moneymap/contract/home";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, expect, test } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
+import { newQueryClient } from "../app/queries";
 import { NetWorthPage } from "./NetWorthPage";
 
 afterEach(cleanup);
@@ -31,7 +32,7 @@ function renderToday(cents: number) {
   } as unknown as HouseholdClient;
   const me = { userId: "u_1", name: "Jordan Lee", role: "owner" as const };
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={newQueryClient()}>
       <HouseholdContext value={{ client, me, people: [me] }}>
         <NetWorthPage />
       </HouseholdContext>

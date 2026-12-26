@@ -1,6 +1,6 @@
 import type { Household } from "@moneymap/contract/cloud";
 import { Dialog } from "../ui/Dialog";
-import { useCancelRequest } from "./Onboarding";
+import { useCancelRequest } from "./CancelRequest";
 
 interface Props {
   household: Household;

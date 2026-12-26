@@ -3,13 +3,15 @@ import { expect, type Page } from "@playwright/test";
 import {
   addAccount,
   addTransaction,
+  approve,
+  codeOn,
   createHousehold,
   openPage,
   openTransactionsOnPhone,
 } from "../pages.ts";
 import { signIn, test } from "../stack.ts";
 import { ORIGIN, STARTS_WITHIN_MS } from "../start.ts";
-import { phoneFor, play } from "./phones.ts";
+import { codeOnPhone, phoneFor, play } from "./phones.ts";
 
 const APP = "io.github.ty2huang.moneymap.staging";
 
@@ -47,8 +49,21 @@ test("a phone signs in and shares the household's records", async ({
   await phone.share([portOf(ORIGIN), await connected]);
   await play(phone, "sign-in", folder);
   await phone.endInBack?.(APP);
+  await play(phone, "choose", folder);
+  await approve(computer, await codeOnPhone(phone));
   await play(phone, "add", folder);
   await expect(computer.getByText("Corner Coffee", { exact: true })).toBeVisible();
+
+  const browser = context.browser();
+  if (!browser) throw new Error("There's no browser for another device");
+  const laptop = await browser.newContext({ baseURL: ORIGIN });
+  await signIn(stack, laptop, "Jordan Lee");
+  const newDevice = await laptop.newPage();
+  await newDevice.goto("/");
+  await play(phone, "approve", folder, { CODE: await codeOn(newDevice) });
+  await expect(newDevice.getByRole("navigation")).toBeVisible();
+  // Otherwise nextServer could find this one's connection to the server.
+  await laptop.close();
 
   await stack.stopServer();
   await play(phone, "offline", folder);

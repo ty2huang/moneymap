@@ -57,28 +57,38 @@ interface IconButtonProps {
   icon: IconName;
   label: string;
   color?: string;
+  isDisabled?: boolean;
   onPress: () => void;
 }
 
-export const IconButton = ({ icon, label, color = colors.text2, onPress }: IconButtonProps) => (
-  <Pressable
-    accessibilityRole="button"
-    accessibilityLabel={label}
-    hitSlop={6}
-    onPress={onPress}
-    style={({ pressed }) => [styles.icon, pressed && styles.pressed]}
-  >
-    <Icon name={icon} color={color} />
-  </Pressable>
-);
+export const IconButton = (props: IconButtonProps) => {
+  const { icon, label, color = colors.text2, isDisabled, onPress } = props;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      disabled={isDisabled}
+      hitSlop={6}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.icon,
+        pressed && styles.pressed,
+        isDisabled && styles.disabled,
+      ]}
+    >
+      <Icon name={icon} color={color} />
+    </Pressable>
+  );
+};
 
 interface LinkProps {
   label: string;
+  isDisabled?: boolean;
   onPress: () => void;
 }
 
-export const TextLink = ({ label, onPress }: LinkProps) => (
-  <Pressable accessibilityRole="link" hitSlop={10} onPress={onPress}>
+export const TextLink = ({ label, isDisabled, onPress }: LinkProps) => (
+  <Pressable accessibilityRole="link" hitSlop={10} disabled={isDisabled} onPress={onPress}>
     <Txt look="label" color={colors.accent} style={styles.link}>
       {label}
     </Txt>

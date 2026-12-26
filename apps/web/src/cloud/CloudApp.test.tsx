@@ -1,16 +1,18 @@
 import { securityCode } from "@moneymap/client/channel/securityCode";
 import { HouseholdAccess } from "@moneymap/client/cloud/access";
 import { fetchMe } from "@moneymap/client/cloud/calls";
-import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
 import { HouseholdClient } from "@moneymap/client/data/client";
+import { inviteKeyOf } from "@moneymap/client/identity/invite";
 import type { GetMeResponse, Household } from "@moneymap/contract/cloud";
-import { onlineManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import type { ReactNode } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { browser } from "../app/browser";
 import { HouseholdContext } from "../app/household";
+import { newQueryClient } from "../app/queries";
 import { Toasts } from "../ui/toast";
+import { kept } from "./__mocks__/deviceStore";
 import { accessTokens, users } from "./api";
 import { CloudApp } from "./CloudApp";
 import { CreateHouseholdDialog } from "./CreateHousehold";
@@ -18,11 +20,13 @@ import { HouseholdPage } from "./HouseholdPage";
 import { knownServers } from "./knownServers";
 import { OutsideActions } from "./OutsideActions";
 import { RequestDialog } from "./RequestDialog";
-import { refusal, renderWithQueries, stubCloud } from "./testCloud";
+import { base64, identity, refusal, renderWithQueries, stubCloud, thisDevice } from "./testCloud";
 import { useMe } from "./useMe";
 
+vi.mock("./deviceStore");
+
 const keyOf = (n: number) => new Uint8Array(32).fill(n);
-const channelKey = btoa(String.fromCharCode(...keyOf(1)));
+const channelKey = base64(keyOf(1));
 const signedOut = () => refusal(401, "unauthenticated");
 const renderApp = (page = <CloudApp />) => renderWithQueries(page);
 
@@ -33,12 +37,21 @@ function WithMe({ children }: { children: ReactNode }) {
 
 const user = { id: "u_1", name: "Jordan Lee", email: "jordan@example.com" };
 
+const secret = "AAAAAAAAAAAAAAAAAAAAAA";
+const inviteLink = `https://moneymap.example/join#${secret}`;
+const inviteKey = base64(inviteKeyOf(secret));
+
+beforeEach(() => {
+  kept.device = thisDevice;
+});
+
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
   onlineManager.setOnline(true);
   vi.unstubAllGlobals();
   localStorage.clear();
+  sessionStorage.clear();
   window.history.replaceState(null, "", "/");
 });
 
@@ -124,7 +137,7 @@ test.each([
       return fails ? refusal(500, "internal") : { household: cottage };
     },
   });
-  const client = new QueryClient();
+  const client = newQueryClient();
   const onCreated = vi.fn((id: string) => {
     const me = client.getQueryData<GetMeResponse>(["me"]);
     expect(me?.households.map((household) => household.id)).toContain(id);
@@ -281,18 +294,18 @@ test("a computer that can’t be looked up can be named by hand", async () => {
   expect(await screen.findByLabelText("Computer name")).toBeDefined();
 });
 
-test("joins with a code that’s typed, and can do something else while waiting", async () => {
+test("joins with a link that’s pasted, and can do something else while waiting", async () => {
   stubCloud({
     GetMe: () => ({ user, waitingFor: [{ id: "h_1", name: "Cottage" }] }),
-    CheckInviteCode: () => ({ householdName: "The Lee Household" }),
+    CheckInvite: () => ({ householdName: "The Lee Household" }),
   });
   renderApp();
   expect(await screen.findByText("Waiting for Cottage")).toBeDefined();
   press("Create or join another household");
   fireEvent.click(screen.getByRole("button", { name: /^Join a household/ }));
   press("Continue");
-  expect(screen.getByText(/^Enter the 8-character code/)).toBeDefined();
-  type("Invite code or link", "abcd-2345");
+  expect(screen.getByText(/^That’s not a whole invite link/)).toBeDefined();
+  type("Invite link", inviteLink);
   press("Continue");
   expect(await screen.findByText("Join The Lee Household?")).toBeDefined();
   press("Not now");
@@ -340,18 +353,23 @@ test("a request that takes the place of a cancelled one can be cancelled too", a
   ).toHaveProperty("disabled", false);
 });
 
-test("an invite code that was mistyped can be corrected", async () => {
-  stubCloud({ GetMe: () => ({ user }), CheckInviteCode: () => refusal(404, "not_found") });
+test("an invite link that doesn’t work can be corrected", async () => {
+  stubCloud({ GetMe: () => ({ user }), CheckInvite: () => refusal(404, "not_found") });
   renderApp();
   fireEvent.click(await screen.findByRole("button", { name: /^Join a household/ }));
-  type("Invite code or link", "abcd2345");
+  type("Invite link", inviteLink);
   press("Continue");
-  fireEvent.click(await screen.findByRole("button", { name: "Check the code" }));
-  expect(screen.getByLabelText("Invite code or link")).toHaveProperty("value", "ABCD2345");
+  fireEvent.click(await screen.findByRole("button", { name: "Check the link" }));
+  expect((screen.getByLabelText("Invite link") as HTMLInputElement).value).toContain(secret);
 });
 
 const accessToHousehold = () =>
-  new HouseholdAccess({ householdId: "h_1", accessTokens, servers: knownServers });
+  new HouseholdAccess({
+    householdId: "h_1",
+    device: { key: thisDevice.key, identity },
+    accessTokens,
+    servers: knownServers,
+  });
 
 test("access is asked for again when it’s old, or to look for an offline home server", async () => {
   vi.useFakeTimers();
@@ -381,7 +399,7 @@ test("access is asked for again when it’s old, or to look for an offline home 
   });
   key = { channelKey };
   const asked = fetch.mock.calls.length;
-  expect(await getAccess({ isRefused: false })).toEqual({
+  expect(await getAccess({ isRefused: false })).toMatchObject({
     url,
     token: "token",
     serverKey: keyOf(1),
@@ -451,18 +469,8 @@ test("asks before connecting to another computer than last time", async () => {
   await waitFor(() => expect(opened).toHaveBeenCalledTimes(2));
 });
 
-test.each([
-  ["https://moneymap.example/join/ABCD2345", "ABCD2345"],
-  ["moneymap.example/join/abcd2345?from=chat", "ABCD2345"],
-  [" abcd 2345 ", "ABCD2345"],
-  ["https://moneymap.example/join/ABCD", null],
-  ["https://moneymap.example/", null],
-])("reads the invite code in %j", (text, code) => {
-  expect(inviteCodeIn(text)).toBe(code);
-});
-
 test("someone who opens an invite link asks to join, and can take it back", async () => {
-  window.history.replaceState(null, "", "/join/ABCD2345");
+  window.history.replaceState(null, "", `/join#${secret}`);
   let waitingFor: object[] = [];
   const asked = vi.fn(() => {
     waitingFor = [{ id: "h_1", name: "The Lee Household" }];
@@ -474,14 +482,14 @@ test("someone who opens an invite link asks to join, and can take it back", asyn
   });
   stubCloud({
     GetMe: () => ({ user, waitingFor }),
-    CheckInviteCode: () => ({ householdName: "The Lee Household" }),
+    CheckInvite: () => ({ householdName: "The Lee Household" }),
     AskToJoin: asked,
     CancelJoinRequest: cancelled,
   });
   renderApp();
   fireEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
   expect(await screen.findByText("Waiting for The Lee Household")).toBeDefined();
-  expect(asked).toHaveBeenCalledWith({ inviteCode: "ABCD2345" });
+  expect(asked).toHaveBeenCalledWith({ inviteKey, signature: expect.any(String) });
   await waitFor(() => expect(window.location.pathname).not.toContain("join"));
   fireEvent.click(
     screen.getByRole("button", { name: "Cancel your request to join The Lee Household" }),
@@ -490,12 +498,59 @@ test("someone who opens an invite link asks to join, and can take it back", asyn
   expect(cancelled).toHaveBeenCalledWith({ householdId: "h_1" });
 });
 
+test("an invite that was closed doesn’t close the next one once its answer is in", async () => {
+  window.history.replaceState(null, "", `/join#${secret}`);
+  let answer: ((me: object) => void) | undefined;
+  let isSlow = false;
+  stubCloud({
+    GetMe: () => (isSlow ? new Promise((resolve) => (answer = resolve)) : { user }),
+    CheckInvite: (request) => ({
+      householdName: request.inviteKey === inviteKey ? "The Lee Household" : "Cottage",
+    }),
+    AskToJoin() {
+      isSlow = true;
+      return {};
+    },
+  });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
+  await waitFor(() => expect(answer).toBeDefined());
+  press("Not now");
+  fireEvent.click(screen.getByRole("button", { name: /^Join a household/ }));
+  type("Invite link", inviteLink.replace(secret, "BBBBBBBBBBBBBBBBBBBBBA"));
+  press("Continue");
+  expect(await screen.findByText("Join Cottage?")).toBeDefined();
+  answer?.({ user, waitingFor: [{ id: "h_1", name: "The Lee Household" }] });
+  await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+  expect(screen.getByText("Join Cottage?")).toBeDefined();
+});
+
+test("a request to join that got no answer shows once the person goes on", async () => {
+  window.history.replaceState(null, "", `/join#${secret}`);
+  let waitingFor: object[] = [];
+  stubCloud({
+    GetMe: () => ({ user, waitingFor }),
+    CheckInvite: () => ({ householdName: "The Lee Household" }),
+    AskToJoin() {
+      waitingFor = [{ id: "h_1", name: "The Lee Household" }];
+      return refusal(503, "unavailable");
+    },
+  });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: "Ask to join" }));
+  await waitFor(() =>
+    expect(screen.getByRole("button", { name: "Ask to join" })).toHaveProperty("disabled", false),
+  );
+  press("Not now");
+  expect(await screen.findByText("Waiting for The Lee Household")).toBeDefined();
+});
+
 test("someone who’s already in the household sees it after opening an invite", async () => {
-  window.history.replaceState(null, "", "/join/ABCD2345");
+  window.history.replaceState(null, "", `/join#${secret}`);
   let households: object[] = [];
   stubCloud({
     GetMe: () => ({ user, households }),
-    CheckInviteCode: () => ({ householdName: "The Lee Household" }),
+    CheckInvite: () => ({ householdName: "The Lee Household" }),
     AskToJoin: () => {
       households = [{ id: "h_1", name: "The Lee Household" }];
       return refusal(409, "already_exists");
@@ -508,9 +563,9 @@ test("someone who’s already in the household sees it after opening an invite",
   expect(await screen.findByText("Connecting to your home server…")).toBeDefined();
 });
 
-test("says when an invite was replaced", async () => {
-  window.history.replaceState(null, "", "/join/ABCD2345");
-  stubCloud({ GetMe: () => ({ user }), CheckInviteCode: () => refusal(404, "not_found") });
+test("says when an invite was used", async () => {
+  window.history.replaceState(null, "", `/join#${secret}`);
+  stubCloud({ GetMe: () => ({ user }), CheckInvite: () => refusal(404, "not_found") });
   renderApp();
   expect(await screen.findByText("This invite doesn’t work")).toBeDefined();
   fireEvent.click(screen.getByRole("button", { name: "Continue to MoneyMap" }));
@@ -518,28 +573,6 @@ test("says when an invite was replaced", async () => {
 });
 
 const sam = { id: "u_2", name: "Sam Park", email: "sam@example.com" };
-
-test("an owner lets someone in with the suggested role", async () => {
-  const members = [{ user, role: "ROLE_OWNER" }];
-  const admitted = vi.fn((_: Record<string, unknown>) => {
-    members.push({ user: sam, role: "ROLE_EDITOR" });
-    return {};
-  });
-  stubCloud({
-    GetHousehold: () => ({
-      household: { id: "h_1", name: "The Lee Household" },
-      members,
-      joinRequests: members.length === 1 ? [{ user: sam }] : [],
-      suggestedRole: "ROLE_EDITOR",
-    }),
-    AdmitMember: admitted,
-  });
-  renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
-  fireEvent.click(await screen.findByRole("button", { name: "Admit Sam Park" }));
-  expect(await screen.findByRole("button", { name: "Remove Sam Park" })).toBeDefined();
-  expect(screen.queryByText("Waiting to join")).toBeNull();
-  expect(admitted).toHaveBeenCalledWith({ householdId: "h_1", userId: "u_2", role: "ROLE_EDITOR" });
-});
 
 test("a new role shows while it’s being saved, and is taken back if it can’t be", async () => {
   let isReachable = true;
@@ -748,7 +781,13 @@ test("says that another owner started a move, and what to do with an old new com
   renderApp(
     <HouseholdContext value={{ client, me, people: [me] }}>
       <HouseholdPage householdId="h_1" userId="u_1" />
-      <OutsideActions householdId="h_1" others={[]} onOpen={() => {}} onManage={() => {}} />
+      <OutsideActions
+        householdId="h_1"
+        others={[]}
+        onOpen={() => {}}
+        onManage={() => {}}
+        onDevices={() => {}}
+      />
       <Toasts />
     </HouseholdContext>,
   );
@@ -817,7 +856,13 @@ test("asks before closing a household with changes that aren’t saved", async (
   renderApp(
     <HouseholdContext value={{ client, me, people: [me] }}>
       <HouseholdPage householdId="h_1" userId="u_1" />
-      <OutsideActions householdId="h_1" others={[]} onOpen={() => {}} onManage={onManage} />
+      <OutsideActions
+        householdId="h_1"
+        others={[]}
+        onOpen={() => {}}
+        onManage={onManage}
+        onDevices={() => {}}
+      />
     </HouseholdContext>,
   );
   for (const name of ["Leave household", "Delete household"]) {

@@ -9,9 +9,11 @@ interface Props {
   name: string;
   onSave: (name: string) => void;
   onClose: () => void;
+  returnFocus?: () => HTMLElement | null;
 }
 
-export function RenameDialog({ title, label, hint, name, onSave, onClose }: Props) {
+export function RenameDialog(props: Props) {
+  const { title, label, hint, name, onSave, onClose, returnFocus } = props;
   const [typed, setTyped] = useState(name);
   const [isMissing, setIsMissing] = useState(false);
   return (
@@ -29,6 +31,7 @@ export function RenameDialog({ title, label, hint, name, onSave, onClose }: Prop
         if (next !== name) onSave(next);
       }}
       onClose={onClose}
+      {...(returnFocus && { returnFocus })}
     >
       <Field
         label={label}

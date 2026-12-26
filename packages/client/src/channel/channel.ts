@@ -46,9 +46,12 @@ function hkdf2(chainingKey: Uint8Array, input: Uint8Array): [Uint8Array, Uint8Ar
 export class Channel {
   readonly #send: CipherState;
   readonly #receive: CipherState;
-  constructor(send: CipherState, receive: CipherState) {
+  // What both sides, and nobody in between, know this connection by. It's Noise's handshake hash.
+  readonly binding: Uint8Array;
+  constructor(send: CipherState, receive: CipherState, binding: Uint8Array) {
     this.#send = send;
     this.#receive = receive;
+    this.binding = binding;
   }
 
   seal(message: Uint8Array): Uint8Array {
@@ -114,11 +117,13 @@ export function startHandshake(
     finish(answer) {
       const re = answer.subarray(0, KEY_LENGTH);
       mixHash(re);
-      if (mixKey(re).decrypt(answer.subarray(KEY_LENGTH), hash).length) {
+      const sealed = answer.subarray(KEY_LENGTH);
+      if (mixKey(re).decrypt(sealed, hash).length) {
         throw new Error("The server's answer has something extra");
       }
+      mixHash(sealed);
       const [send, receive] = hkdf2(chainingKey, NOTHING);
-      return new Channel(new CipherState(send), new CipherState(receive));
+      return new Channel(new CipherState(send), new CipherState(receive), hash);
     },
   };
 }

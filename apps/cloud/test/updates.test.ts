@@ -103,7 +103,7 @@ test("a server that updates for long can still be gone for a moment", async () =
 
 test("only owners can update, and only a server that's able to", async () => {
   const { owner, householdId, computer, update, server } = await household();
-  const { member } = await admitted(owner, householdId, "Sam Lee");
+  const member = await admitted(owner, { householdId, computer }, "Sam Lee");
   const asMember = member.households.updateServer({ householdId });
   expect(await codeOf(asMember)).toBe(Code[Code.PermissionDenied]);
   computer.disconnect();

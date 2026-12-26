@@ -30,6 +30,8 @@ There are two of everything online, a Worker and a database: staging and product
 
 To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too, and first waits for any other release that isn't approved or rejected yet.
 
+Don't put a database back to an earlier point in time. Changes that people made to their lists of devices since then would be gone, and devices that saw a newer list refuse the older one. Those people could only start again on a new device, as if they'd lost all of theirs.
+
 Both workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
 
 ### What GitHub needs
@@ -78,6 +80,7 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | `src/phoneSignIn.ts` | How the phone app signs in, through the phone's browser                      |
 | `src/homeServer.ts`  | The connection to each home server, and what's known about it                |
 | `src/pairingCode.ts` | Pairing codes                                                                |
+| `src/api/devices.ts` | People's lists of devices, and messages between two of them for an approval  |
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |
 | `src/db`             | The tables. After changing them, run `pnpm generate` and commit `migrations` |
 

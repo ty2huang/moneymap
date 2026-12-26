@@ -20,9 +20,12 @@ const STOPS_WITHIN_MS = 10_000;
 const inRepository = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
 
 export interface Stack {
-  // Goes on from after Google's part of signing in. Gives back the value of the session's cookie.
+  // Goes on from after Google's part of signing in, each time as if on another device. Gives back the value of the session's
+  // cookie.
   signIn: (name: string) => Promise<string>;
   pairingCode: () => Promise<string>;
+  // Shown on the home computer to let an owner back in.
+  recoveryCode: () => Promise<string>;
   // Cuts off the home server, as if its computer lost power. It listens on another port once it's back.
   stopServer: () => Promise<void>;
   startServer: () => void;
@@ -40,6 +43,17 @@ async function eventually<T>(what: string, attempt: () => Promise<T | undefined>
 
 function start(command: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}) {
   return spawn(command, args, { cwd, stdio: "inherit", env: { ...process.env, ...env } });
+}
+
+// What the program says after the label, on a line of its own.
+async function readLine(child: ChildProcess, label: string): Promise<string> {
+  let said = "";
+  for await (const chunk of child.stdout ?? []) {
+    said += chunk;
+    const found = new RegExp(`^${label}: (.+)$`, "m").exec(said)?.[1];
+    if (found) return found;
+  }
+  throw new Error(`The program ended without saying its ${label}`);
 }
 
 async function stop(child: ChildProcess, signal?: NodeJS.Signals) {
@@ -66,11 +80,13 @@ function startCloud(databaseUrl: string) {
   });
 }
 
-async function addUser(sql: postgres.Sql, name: string) {
-  const id = crypto.randomUUID();
+async function userNamed(sql: postgres.Sql, name: string) {
+  const email = `${name.toLowerCase().replaceAll(" ", ".")}@example.com`;
   await sql`INSERT INTO users (id, name, email, email_verified)
-    VALUES (${id}, ${name}, ${`${name.toLowerCase().replaceAll(" ", ".")}@example.com`}, true)`;
-  return id;
+    VALUES (${crypto.randomUUID()}, ${name}, ${email}, true) ON CONFLICT DO NOTHING`;
+  const [user] = await sql<{ id: string }[]>`SELECT id FROM users WHERE email = ${email}`;
+  if (!user) throw new Error("The user wasn't added");
+  return user.id;
 }
 
 async function addSession(sql: postgres.Sql, userId: string) {
@@ -136,7 +152,7 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
         homeServer = startServer();
       },
       async signIn(name) {
-        const token = await addSession(sql, await addUser(sql, name));
+        const token = await addSession(sql, await userNamed(sql, name));
         return encodeURIComponent(`${token}.${await makeSignature(token, AUTH_SECRET)}`);
       },
       pairingCode: () =>
@@ -144,6 +160,13 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
           const setup = (await (await fetch(`${SETUP}/api/setup`)).json()) as { code?: string };
           return setup.code;
         }),
+      async recoveryCode() {
+        const recovering = spawn(program, ["recover", "-data", data], {
+          stdio: ["ignore", "pipe", "inherit"],
+        });
+        cleanUps.unshift(() => stop(recovering));
+        return readLine(recovering, "Code");
+      },
     };
   } catch (error) {
     await stopAll();
