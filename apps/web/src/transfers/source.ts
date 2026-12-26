@@ -2,26 +2,20 @@ import { sortedAccounts } from "@moneymap/client/data/accounts";
 import type { Records } from "@moneymap/client/data/model";
 import { type Currency, centsText, money } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
-import type { Household } from "../app/household";
-import { recordSheet, sheetSettings } from "../sheet/recordSheet";
-import type { SheetData, SheetSource } from "../sheet/types";
+import { blankTransfer } from "@moneymap/client/transfers/form";
 import {
   ELSEWHERE,
-  feePayerFilter,
-  ownAccountFilter,
-  type SheetContext,
-  transferColumns,
-} from "./columns";
-import {
-  accountOf,
   makeRowBuilder,
-  NEW_ROW,
   receivedIn,
   sentIn,
   type TransferPatch,
   type TransferRow,
-} from "./rows";
-import { planEdit } from "./rules";
+} from "@moneymap/client/transfers/rows";
+import { planEdit } from "@moneymap/client/transfers/rules";
+import type { Household } from "../app/household";
+import { recordSheet, sheetSettings } from "../sheet/recordSheet";
+import type { SheetData, SheetSource } from "../sheet/types";
+import { feePayerFilter, ownAccountFilter, type SheetContext, transferColumns } from "./columns";
 
 export interface TransferData extends SheetData<TransferRow, TransferPatch> {
   rows: TransferRow[];
@@ -31,22 +25,6 @@ export interface TransferData extends SheetData<TransferRow, TransferPatch> {
 export interface TransferSource extends SheetSource<TransferRow, TransferPatch> {
   read: () => TransferData;
 }
-
-const blankIn =
-  (account: Records["account"]) =>
-  (date: string, fromId: string): TransferRow => ({
-    id: NEW_ROW,
-    isNew: true,
-    date,
-    receivedOn: date,
-    fromId,
-    toId: null,
-    sent: null,
-    received: null,
-    description: "",
-    from: accountOf(account, fromId),
-    to: null,
-  });
 
 export function transferSource(household: Household): TransferSource {
   const rowsOf = remember(makeRowBuilder());
@@ -68,7 +46,7 @@ export function transferSource(household: Household): TransferSource {
         columns: transferColumns(context),
         hiddenFilters: [ownAccountFilter(accounts), feePayerFilter(accounts)],
         accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
-        makeBlank: blankIn(account),
+        makeBlank: (date: string, accountId: string) => blankTransfer(account, date, accountId),
       };
     },
   );

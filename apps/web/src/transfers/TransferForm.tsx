@@ -1,20 +1,29 @@
-import type { Account } from "@moneymap/client/data/model";
-import { centsText, currencySymbol, parseMoney } from "@moneymap/client/lib/money";
+import { currencySymbol } from "@moneymap/client/lib/money";
+import {
+  fieldsOf,
+  problemOf,
+  readTransfer,
+  receivingOf,
+  type TransferFields,
+  type TransferProblem,
+  titleOf,
+  withDate,
+} from "@moneymap/client/transfers/form";
+import {
+  ELSEWHERE,
+  isExchange,
+  receivedIn,
+  sentIn,
+  type TransferPatch,
+  type TransferRow,
+} from "@moneymap/client/transfers/rows";
 import { useState } from "react";
 import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
-import { ELSEWHERE, type SheetContext } from "./columns";
-import {
-  costOf,
-  isExchange,
-  receivedIn,
-  sentIn,
-  type TransferPatch,
-  type TransferRow,
-} from "./rows";
+import type { SheetContext } from "./columns";
 
 interface Props {
   row: TransferRow;
@@ -25,67 +34,33 @@ interface Props {
   onClose: () => void;
 }
 
-type Problem = { field: "sent" | "received" | "date" | "to" | "receivedOn"; message: string };
-
 export function TransferForm({ row, context, onSave, onRemove, onClose }: Props) {
   const { accounts, home, canEdit } = context;
   const isNew = Boolean(row.isNew);
-  const [sent, setSent] = useState(row.sent === null ? "" : centsText(row.sent));
-  const [received, setReceived] = useState(row.received === null ? "" : centsText(row.received));
-  const [fields, setFields] = useState({
-    date: row.date,
-    receivedOn: row.receivedOn,
-    fromId: row.fromId,
-    toId: row.toId,
-    description: row.description,
-  });
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [fields, setFields] = useState(() => fieldsOf(row));
+  const [problem, setProblem] = useState<TransferProblem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isShowingHistory, setIsShowingHistory] = useState(false);
-  const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
+  const change = (patch: Partial<TransferFields>) => setFields((now) => ({ ...now, ...patch }));
 
-  const find = (id: string | null): Account | null => accounts.find((a) => a.id === id) ?? null;
-  const sides = { from: find(fields.fromId), to: find(fields.toId) };
-  const now = {
-    ...row,
-    ...sides,
-    sent: parseMoney(sent)?.cents ?? null,
-    received: received.trim() ? (parseMoney(received)?.cents ?? null) : null,
-  };
-  const cost = costOf(now);
-  const toLoan = costOf({ ...now, sent: 0, received: 0 })?.what === "interest";
-  const errorOf = (field: Problem["field"]) =>
+  const { sides, label, hint } = receivingOf(fields, row, accounts, home);
+  const errorOf = (field: TransferProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
   function submit() {
-    const fail = (field: Problem["field"], message: string) => {
-      setProblem({ field, message });
+    const fail = (found: TransferProblem) => {
+      setProblem(found);
       focusFirstError();
     };
-    if (!now.sent) return fail("sent", "Enter an amount.");
-    if (received.trim() && now.received === null) {
-      return fail("received", "Enter an amount, or leave it empty.");
-    }
-    if (!fields.date) return fail("date", "Choose a date.");
-    if (!fields.receivedOn || fields.receivedOn < fields.date) {
-      return fail("receivedOn", "Choose the day it was sent, or a later one.");
-    }
-    const error = onSave({
-      ...fields,
-      description: fields.description.trim(),
-      sent: Math.abs(now.sent),
-      received: now.received === null ? null : Math.abs(now.received),
-    });
-    if (error) fail(/arrive/.test(error) ? "received" : "to", error);
+    const read = readTransfer(fields);
+    if ("problem" in read) return fail(read.problem);
+    const error = onSave(read.patch);
+    if (error) fail(problemOf(error));
   }
 
   if (isShowingHistory) {
     return (
-      <ChangeHistory
-        id={row.id}
-        name={`To ${row.to?.name ?? ELSEWHERE}`}
-        onClose={() => setIsShowingHistory(false)}
-      />
+      <ChangeHistory id={row.id} name={titleOf(row)} onClose={() => setIsShowingHistory(false)} />
     );
   }
   if (isDeleting) {
@@ -115,14 +90,6 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
       )}
     </Field>
   );
-  const receivedHint = isExchange(sides)
-    ? "Leave this empty to estimate it from the exchange rate."
-    : cost && cost.cents > 0
-      ? `The other ${currencySymbol(sentIn(sides, home))}${centsText(cost.cents)} is ${cost.what === "fee" ? "a fee" : "interest"}.`
-      : toLoan
-        ? "The part that lowers what you owe. The rest is interest."
-        : "Leave this empty if all of it arrived.";
-
   return (
     <Dialog
       title={isNew ? "Add transfer" : canEdit ? "Edit transfer" : "Transfer"}
@@ -147,16 +114,16 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
                 inputMode="decimal"
                 autoComplete="off"
                 placeholder="0.00"
-                value={sent}
-                onChange={(e) => setSent(e.target.value)}
+                value={fields.sent}
+                onChange={(e) => change({ sent: e.target.value })}
               />
             )}
           </Field>
           <Field
-            label={toLoan ? "Principal paid" : "Amount received"}
+            label={label}
             prefix={currencySymbol(receivedIn(sides, home))}
             isOptional
-            hint={receivedHint}
+            hint={hint}
             error={errorOf("received")}
           >
             {(field) => (
@@ -165,9 +132,9 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
                 className="input"
                 inputMode="decimal"
                 autoComplete="off"
-                placeholder={isExchange(sides) ? "" : sent}
-                value={received}
-                onChange={(e) => setReceived(e.target.value)}
+                placeholder={isExchange(sides) ? "" : fields.sent}
+                value={fields.received}
+                onChange={(e) => change({ received: e.target.value })}
               />
             )}
           </Field>
@@ -177,10 +144,7 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
                 <DateInput
                   field={field}
                   value={fields.date}
-                  onChange={(date) => {
-                    const isSameDay = fields.receivedOn === fields.date;
-                    change({ date, ...(isSameDay && { receivedOn: date }) });
-                  }}
+                  onChange={(date) => change(withDate(fields, date))}
                 />
               )}
             </Field>

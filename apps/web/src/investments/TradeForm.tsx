@@ -1,6 +1,21 @@
 import type { Side } from "@moneymap/client/data/model";
-import { centsText, currencySymbol, money, parseMoney } from "@moneymap/client/lib/money";
-import { e8Text, parseE8 } from "@moneymap/client/lib/shares";
+import {
+  fieldsOf,
+  guessStock,
+  readTrade,
+  suggestedStocks,
+  type TradeFields,
+  type TradeProblem,
+  tidyStock,
+  totalOf,
+  withExchangeTyped,
+  withStock,
+  withSymbol,
+} from "@moneymap/client/investments/form";
+import type { TradePatch, TradeRow } from "@moneymap/client/investments/rows";
+import { MOST_SYMBOL } from "@moneymap/client/investments/rules";
+import { EXCHANGES, SIDES } from "@moneymap/client/investments/stocks";
+import { currencySymbol, money } from "@moneymap/client/lib/money";
 import { useQuery } from "@tanstack/react-query";
 import { useId, useState } from "react";
 import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
@@ -8,9 +23,7 @@ import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
-import { EXCHANGES, inOrder, notASymbol, type SheetContext, SIDES, stocksIn } from "./columns";
-import { cashChange, type Stock, stockKey, type TradePatch, type TradeRow } from "./rows";
-import { MOST_SYMBOL } from "./rules";
+import type { SheetContext } from "./columns";
 
 interface Props {
   row: TradeRow;
@@ -23,37 +36,21 @@ interface Props {
 
 const SEARCH_AFTER_MS = 250;
 
-type Problem = {
-  field: "symbol" | "shares" | "price" | "fee" | "date" | "account";
-  message: string;
-};
-
 export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   const { accounts, getRows, securities, canEdit } = context;
   const isNew = Boolean(row.isNew);
-  const [fields, setFields] = useState({
-    side: row.side,
-    symbol: row.symbol,
-    exchange: row.exchange,
-    isExchangeTyped: false,
-    shares: row.shares === null ? "" : e8Text(row.shares),
-    price: row.price === null ? "" : e8Text(row.price, 2),
-    fee: row.fee ? centsText(row.fee) : "",
-    date: row.date,
-    accountId: row.accountId,
-    description: row.description,
-  });
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [fields, setFields] = useState(() => fieldsOf(row));
+  const [problem, setProblem] = useState<TradeProblem | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [isShowingHistory, setIsShowingHistory] = useState(false);
   const symbols = useId();
   const exchanges = useId();
   const rows = getRows();
-  const stocks = stocksIn(rows);
-  const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
+  const change = (patch: Partial<TradeFields>) => setFields((now) => ({ ...now, ...patch }));
 
   const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
   const prefix = currencySymbol(currency);
+  const stockContext = { row, rows, securities, currency };
   const { data: found = [] } = useQuery({
     queryKey: ["securities", fields.symbol],
     // A newer key aborts this one, so only what's typed before a pause is looked up.
@@ -67,77 +64,28 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
     networkMode: "always",
     retry: false,
   });
-  const suggested = new Map(
-    [
-      ...stocks.map((x) => ({ ...x, name: securities.nameOf(x) })),
-      ...inOrder(found, fields.symbol, currency),
-    ].map((x) => [stockKey(x), x]),
-  );
-  const typedStock = readFields();
-  const exchangeGuess = typedStock ? securities.exchangeFor(typedStock.symbol, currency, rows) : "";
-  const name = typedStock
-    ? securities.nameOf({ ...typedStock, exchange: typedStock.exchange || exchangeGuess })
-    : "";
-  const isUnclear = typedStock && !typedStock.exchange && !exchangeGuess;
-  const listings = isUnclear ? securities.listingsOf(typedStock.symbol) : [];
+  const suggested = suggestedStocks(fields.symbol, found, stockContext);
+  const guess = guessStock(fields, stockContext);
+  const total = totalOf(fields);
 
   function changeSymbol(text: string, inputType: string | undefined) {
     // Typing TSX:TD goes past TSX:T, which can be a suggestion.
     const isChosen = !inputType || inputType === "insertReplacementText";
     const chosen = isChosen ? suggested.get(text) : undefined;
-    const symbol = chosen ? chosen.symbol : text;
-    if (chosen?.exchange) {
-      change({ symbol, exchange: chosen.exchange, isExchangeTyped: false });
-    } else change({ symbol, ...(!fields.isExchangeTyped && { exchange: "" }) });
+    change(chosen ? withStock(fields, chosen) : withSymbol(fields, text));
   }
-  function finishSymbol() {
-    const stock = readFields();
-    if (!stock) return;
-    const isSame = stock.exchange === fields.exchange.trim().toUpperCase();
-    change({ ...stock, isExchangeTyped: fields.isExchangeTyped && isSame });
-  }
-  // An exchange that's typed in the symbol field counts before one in its own field.
-  function readFields(): Stock | null {
-    const exchange = fields.exchange.trim().toUpperCase();
-    if (row.symbol && fields.symbol === row.symbol) return { symbol: row.symbol, exchange };
-    const stock = securities.read(fields.symbol, currency, stocks);
-    return stock && { symbol: stock.symbol, exchange: stock.exchange || exchange };
-  }
-  const shares = parseE8(fields.shares);
-  const price = parseE8(fields.price);
-  const fee = fields.fee.trim() ? parseMoney(fields.fee) : { cents: 0 };
-  const total = cashChange({
-    side: fields.side,
-    shares: shares?.size ?? null,
-    price: price?.size ?? null,
-    fee: Math.abs(fee?.cents ?? 0),
-  });
-  const errorOf = (field: Problem["field"]) =>
+  const errorOf = (field: TradeProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
   function submit() {
-    const fail = (field: Problem["field"], message: string) => {
-      setProblem({ field, message });
+    const fail = (found: TradeProblem) => {
+      setProblem(found);
       focusFirstError();
     };
-    if (!fields.symbol.trim()) return fail("symbol", "Enter a symbol.");
-    const stock = readFields();
-    if (!stock) return fail("symbol", notASymbol(fields.symbol.trim()));
-    if (!shares?.size) return fail("shares", "Enter how many shares.");
-    if (!price || price.isNegative) return fail("price", "Enter a price. Use 0 for a split.");
-    if (!fee) return fail("fee", "Enter an amount, or leave it empty.");
-    if (!fields.date) return fail("date", "Choose a date.");
-    const error = onSave({
-      side: fields.side,
-      ...stock,
-      shares: shares.size,
-      price: price.size,
-      fee: Math.abs(fee.cents),
-      date: fields.date,
-      accountId: fields.accountId,
-      description: fields.description.trim(),
-    });
-    if (error) fail("account", error);
+    const read = readTrade(fields, stockContext);
+    if ("problem" in read) return fail(read.problem);
+    const error = onSave(read.patch);
+    if (error) fail({ field: "account", message: error });
   }
 
   if (isShowingHistory) {
@@ -206,7 +154,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
             ))}
           </div>
           <div className="form-pair">
-            <Field label="Symbol" error={errorOf("symbol")} hint={name}>
+            <Field label="Symbol" error={errorOf("symbol")} hint={guess.name}>
               {(field) => (
                 <>
                   <input
@@ -221,7 +169,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                     onChange={(e) =>
                       changeSymbol(e.target.value, (e.nativeEvent as InputEvent).inputType)
                     }
-                    onBlur={finishSymbol}
+                    onBlur={() => change(tidyStock(fields, stockContext))}
                   />
                   <datalist id={symbols}>
                     {[...suggested].map(([key, x]) => (
@@ -233,7 +181,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                 </>
               )}
             </Field>
-            <Field label="Exchange" isOptional hint={listings.map((x) => x.exchange).join(" or ")}>
+            <Field label="Exchange" isOptional hint={guess.exchanges.join(" or ")}>
               {(field) => (
                 <>
                   <input
@@ -242,11 +190,9 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
                     list={exchanges}
                     autoComplete="off"
                     maxLength={MOST_SYMBOL}
-                    placeholder={exchangeGuess}
+                    placeholder={guess.exchange}
                     value={fields.exchange}
-                    onChange={(e) =>
-                      change({ exchange: e.target.value, isExchangeTyped: e.target.value !== "" })
-                    }
+                    onChange={(e) => change(withExchangeTyped(e.target.value))}
                   />
                   <datalist id={exchanges}>
                     {EXCHANGES.map((x) => (

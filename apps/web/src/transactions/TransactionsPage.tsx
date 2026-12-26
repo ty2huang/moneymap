@@ -122,7 +122,7 @@ export function TransactionsPage({ filters }: { filters: Filters | undefined }) 
           options={linkOptions(linkingRow, rows, reimbursement)}
           canEdit={canEdit}
           accountName={accountName}
-          categoryOf={(row) => book.categoryOf(row.categoryId)?.id}
+          book={book}
           onSave={(changes) => void saveLinks(linkingRow, changes)}
           onClose={() => setLinking(null)}
         />

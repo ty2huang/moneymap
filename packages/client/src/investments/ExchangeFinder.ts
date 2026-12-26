@@ -1,5 +1,5 @@
-import type { HouseholdClient } from "@moneymap/client/data/client";
-import type { Edit } from "@moneymap/client/data/model";
+import type { HouseholdClient } from "../data/client";
+import type { Edit } from "../data/model";
 import type { SecurityList } from "./SecurityList";
 
 const FIRST_RETRY_MS = 60_000;

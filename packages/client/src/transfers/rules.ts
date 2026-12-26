@@ -1,8 +1,8 @@
-import { type Plan, planOf } from "@moneymap/client/data/edits";
-import type { Records, Transfer } from "@moneymap/client/data/model";
-import { dateOn, dateParts, daysSince } from "@moneymap/client/lib/dates";
-import { money } from "@moneymap/client/lib/money";
-import { uuidv7 } from "@moneymap/client/lib/uuid";
+import { type Plan, planOf } from "../data/edits";
+import type { Records, Transfer } from "../data/model";
+import { dateOn, dateParts, daysSince } from "../lib/dates";
+import { money } from "../lib/money";
+import { uuidv7 } from "../lib/uuid";
 import { accountOf, isExchange, sentIn, type TransferPatch } from "./rows";
 
 // The same rules as the server's, which has the last word, except that it also takes a transfer

@@ -1,11 +1,9 @@
 import type { CategoryBook } from "@moneymap/client/categories/book";
 import { money } from "@moneymap/client/lib/money";
 import type { IconName } from "@moneymap/client/look/icons";
+import { REFUNDS } from "@moneymap/client/transactions/picking";
 import { linkStateOf, type TransactionRow } from "@moneymap/client/transactions/rows";
 import { Icon } from "../ui/Icon";
-
-// The id of a built-in category.
-export const REFUNDS = "income.refunds";
 
 interface Props {
   row: TransactionRow;

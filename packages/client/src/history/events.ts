@@ -1,8 +1,8 @@
-import { METHODS } from "@moneymap/client/data/assets";
-import type { Kind, RecordTypes, SavedRecord } from "@moneymap/client/data/model";
-import type { HistoryEntry, RecordHistory } from "@moneymap/client/data/reports";
-import { fmtDate } from "@moneymap/client/lib/dates";
-import { type Currency, money } from "@moneymap/client/lib/money";
+import { METHODS } from "../data/assets";
+import type { Kind, RecordTypes, SavedRecord } from "../data/model";
+import type { HistoryEntry, RecordHistory } from "../data/reports";
+import { fmtDate } from "../lib/dates";
+import { type Currency, money } from "../lib/money";
 import { type Context, differencesOf } from "./fields";
 
 export interface Line {

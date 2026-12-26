@@ -1,6 +1,6 @@
-import type { Records, Trade } from "@moneymap/client/data/model";
-import type { Currency } from "@moneymap/client/lib/money";
-import { worth } from "@moneymap/client/lib/shares";
+import type { Records, Trade } from "../data/model";
+import type { Currency } from "../lib/money";
+import { worth } from "../lib/shares";
 
 export interface TradeRow extends Trade {
   isNew?: boolean;

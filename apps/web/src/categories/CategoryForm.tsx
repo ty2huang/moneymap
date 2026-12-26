@@ -1,10 +1,10 @@
 import type { CategoryBook } from "@moneymap/client/categories/book";
+import { CATEGORY_ICONS } from "@moneymap/client/categories/icons";
 import type { Category, Flow } from "@moneymap/client/data/model";
 import { useState } from "react";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
-import { CATEGORY_ICONS } from "./icons";
 import { MAX_NAME, nameProblem } from "./names";
 
 export interface CategoryValues {

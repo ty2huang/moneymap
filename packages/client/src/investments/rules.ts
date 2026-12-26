@@ -1,7 +1,7 @@
-import { groupOf } from "@moneymap/client/data/accounts";
-import { type Plan, planOf } from "@moneymap/client/data/edits";
-import type { Records, Trade } from "@moneymap/client/data/model";
-import { uuidv7 } from "@moneymap/client/lib/uuid";
+import { groupOf } from "../data/accounts";
+import { type Plan, planOf } from "../data/edits";
+import type { Records, Trade } from "../data/model";
+import { uuidv7 } from "../lib/uuid";
 import type { TradePatch } from "./rows";
 
 export const MOST_SYMBOL = 20;

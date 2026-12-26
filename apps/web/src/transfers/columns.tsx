@@ -2,10 +2,9 @@ import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
 import { same } from "@moneymap/client/lib/words";
-import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, NamedFilter, Parsed } from "../sheet/types";
 import {
   costOf,
+  ELSEWHERE,
   feePayerOf,
   isExchange,
   receivedIn,
@@ -13,9 +12,10 @@ import {
   sentIn,
   type TransferPatch,
   type TransferRow,
-} from "./rows";
+} from "@moneymap/client/transfers/rows";
+import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
+import type { Column, NamedFilter, Parsed } from "../sheet/types";
 
-export const ELSEWHERE = "Elsewhere";
 const COSTS = { fee: "Fee", interest: "Interest" };
 
 export interface SheetContext {

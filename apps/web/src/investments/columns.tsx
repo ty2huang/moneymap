@@ -1,28 +1,29 @@
-import { groupOf } from "@moneymap/client/data/accounts";
 import type { Account, Side } from "@moneymap/client/data/model";
 import type { Security } from "@moneymap/client/data/securities";
+import {
+  cashChange,
+  isComplete,
+  isSplit,
+  stockKey,
+  type TradePatch,
+  type TradeRow,
+} from "@moneymap/client/investments/rows";
+import type { SecurityList } from "@moneymap/client/investments/SecurityList";
+import {
+  inOrder,
+  notASymbol,
+  SIDES,
+  stockLabel,
+  stocksIn,
+} from "@moneymap/client/investments/stocks";
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import { E8, e8Text, parseE8, priceFor, priceText, sharesText } from "@moneymap/client/lib/shares";
 import { same } from "@moneymap/client/lib/words";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
 import type { Column, NamedFilter } from "../sheet/types";
-import {
-  cashChange,
-  isComplete,
-  isSplit,
-  type Stock,
-  stockKey,
-  type TradePatch,
-  type TradeRow,
-} from "./rows";
-import { isAtHome, type SecurityList } from "./SecurityList";
 
-export const SIDES: Record<Side, string> = { buy: "Buy", sell: "Sell" };
 const SIDE_LIST: Side[] = ["buy", "sell"];
-// The home server finds prices for shares on these, and on a few more in the US.
-export const EXCHANGES = ["TSX", "TSXV", "NYSE", "NASDAQ", "NYSE Arca", "Cboe Canada", "CSE"];
-
 export interface SheetContext {
   // Investment accounts only.
   accounts: Account[];
@@ -35,25 +36,7 @@ export interface SheetContext {
 
 type TradeColumn = Column<TradeRow, TradePatch>;
 
-// Each stock traded before, the latest first.
-export function stocksIn(rows: readonly TradeRow[]): Stock[] {
-  const latest = new Map<string, TradeRow>();
-  for (const row of rows) {
-    if (!row.symbol) continue;
-    const key = stockKey(row);
-    const was = latest.get(key);
-    if (!was || row.date > was.date) latest.set(key, row);
-  }
-  return [...latest.values()].sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0));
-}
-
 const about = ({ exchange, name }: Security) => [exchange, name].filter(Boolean).join(" · ");
-
-// The listing that fits the account's currency comes before the same symbol elsewhere. The rest is as it was found.
-export function inOrder(found: readonly Security[], text: string, currency: Currency): Security[] {
-  const isBest = (x: Security) => same(x.symbol, text) && isAtHome(x, currency);
-  return [...found.filter(isBest), ...found.filter((x) => !isBest(x))];
-}
 
 // What the number filters compare.
 const inHundredths = (e8: number | null) => (e8 === null ? null : (e8 * 100) / E8);
@@ -78,12 +61,6 @@ const StockName = ({ row, canEdit }: { row: TradeRow; canEdit: boolean }) => {
     </span>
   );
 };
-
-export const notASymbol = (text: string) =>
-  `“${text}” isn’t a symbol. Use one such as XEQT or SHOP.`;
-
-export const stockLabel = ({ symbol, exchange, isUnclear }: TradeRow) =>
-  isUnclear ? `${symbol} ${exchange || "(exchange?)"}` : symbol;
 
 export function tradeColumns(context: SheetContext): TradeColumn[] {
   const { accounts, accountName, getRows, securities, canEdit } = context;
@@ -315,5 +292,3 @@ export function reportFilters(accountName: SheetContext["accountName"]): NamedFi
     },
   ];
 }
-
-export const isInvesting = (account: Account) => groupOf(account) === "investment";

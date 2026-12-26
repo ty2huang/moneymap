@@ -1,4 +1,4 @@
-import type { IconName } from "@moneymap/client/look/icons";
+import type { IconName } from "../look/icons";
 
 export const CATEGORY_ICONS: [IconName, string][] = [
   ["tag", "Tag"],

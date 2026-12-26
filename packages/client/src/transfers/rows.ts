@@ -1,6 +1,6 @@
-import { groupOf } from "@moneymap/client/data/accounts";
-import type { Account, Records, Transfer } from "@moneymap/client/data/model";
-import type { Currency } from "@moneymap/client/lib/money";
+import { groupOf } from "../data/accounts";
+import type { Account, Records, Transfer } from "../data/model";
+import type { Currency } from "../lib/money";
 
 export interface TransferRow extends Transfer {
   isNew?: boolean;
@@ -10,6 +10,7 @@ export interface TransferRow extends Transfer {
 export type TransferPatch = Partial<Omit<Transfer, "id">>;
 
 export const NEW_ROW = "new";
+export const ELSEWHERE = "Elsewhere";
 
 // Unchanged rows stay the same objects, so only the others are drawn again.
 export function makeRowBuilder() {

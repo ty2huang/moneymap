@@ -1,14 +1,14 @@
-import { makeBook } from "@moneymap/client/categories/book";
+import { describe, expect, test } from "vitest";
+import { makeBook } from "../categories/book";
 import {
   type Account,
   noRecords,
   type Records,
   type SavedRecord,
   type Transaction,
-} from "@moneymap/client/data/model";
-import type { HistoryEntry } from "@moneymap/client/data/reports";
-import { account, byId } from "@moneymap/client/data/testRecords";
-import { describe, expect, test } from "vitest";
+} from "../data/model";
+import type { HistoryEntry } from "../data/reports";
+import { account, byId } from "../data/testRecords";
 import { eventsOf } from "./events";
 import type { Context } from "./fields";
 

@@ -1,3 +1,5 @@
+import { cashChange, isSameStock, isSplit, type TradeRow } from "@moneymap/client/investments/rows";
+import { stockLabel, titleOf } from "@moneymap/client/investments/stocks";
 import { sumText } from "@moneymap/client/lib/money";
 import { E8, priceText, sharesText } from "@moneymap/client/lib/shares";
 import { useState, useSyncExternalStore } from "react";
@@ -6,8 +8,7 @@ import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
 import type { Filters } from "../sheet/types";
-import { Amount, stockLabel } from "./columns";
-import { cashChange, isSameStock, isSplit, type TradeRow } from "./rows";
+import { Amount } from "./columns";
 import { tradeSource } from "./source";
 import { TradeForm } from "./TradeForm";
 
@@ -62,7 +63,7 @@ export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
       rowMenu={() => []}
       itemOf={(row) => ({
         icon: "trending",
-        title: `${row.side === "buy" ? "Bought" : "Sold"} ${row.symbol ? stockLabel(row) : "…"}`,
+        title: titleOf(row),
         detail: quantityText(row, accountName(row.accountId)),
         amount: cashChange(row) === null ? <Need text="Not complete" /> : <Amount row={row} />,
         extra: null,

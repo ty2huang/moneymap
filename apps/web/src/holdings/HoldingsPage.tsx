@@ -1,13 +1,13 @@
 import type { Edit } from "@moneymap/client/data/model";
 import { shareKey } from "@moneymap/client/data/prices";
 import { fetchHoldings } from "@moneymap/client/data/reports";
+import { stockKey, unclearSymbols } from "@moneymap/client/investments/rows";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { useKeptState } from "../app/useKeptState";
 import { useReport } from "../app/useReport";
-import { stockKey, unclearSymbols } from "../investments/rows";
 import { mainButton } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";

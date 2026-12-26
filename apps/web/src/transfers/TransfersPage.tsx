@@ -1,6 +1,15 @@
 import { groupOf } from "@moneymap/client/data/accounts";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { money, sumText } from "@moneymap/client/lib/money";
+import { titleOf } from "@moneymap/client/transfers/form";
+import {
+  costOf,
+  ELSEWHERE,
+  receivedIn,
+  receivedOf,
+  sentIn,
+  type TransferRow,
+} from "@moneymap/client/transfers/rows";
 import { useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import { useHousehold } from "../app/household";
@@ -8,8 +17,6 @@ import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
 import type { Filters } from "../sheet/types";
-import { ELSEWHERE } from "./columns";
-import { costOf, receivedIn, receivedOf, sentIn, type TransferRow } from "./rows";
 import { transferSource } from "./source";
 import { TransferForm } from "./TransferForm";
 
@@ -54,7 +61,7 @@ export function TransfersPage({ filters }: { filters: Filters | undefined }) {
         const arrived = fmtDate(row.receivedOn, { month: "short", day: "numeric" });
         return {
           icon: "transfer",
-          title: `To ${row.to?.name ?? ELSEWHERE}`,
+          title: titleOf(row),
           detail: [
             row.receivedOn === row.date ? "" : `Received ${arrived}`,
             `From ${row.from?.name ?? ELSEWHERE}`,
