@@ -202,6 +202,27 @@ function withoutHidden(row: PivotRow, hiddenIds: ReadonlySet<string>): PivotRow 
   return makeRow(id, label, level, rows, drill && { ...drill, filters });
 }
 
+// Categories of one section as one row, which opens the transactions of them all.
+export function mergeRows(id: string, label: string, rows: readonly PivotRow[]): PivotRow {
+  const [first] = rows;
+  const merged = makeRow(id, label, "category", [...rows], first?.drill);
+  if (!first?.drill) return merged;
+  // If a subcategory is left out of one of them, those of the others have to be named too.
+  const isCut = rows.some(({ drill }) => drill?.filters.subcategory);
+  const subs = rows.flatMap(({ drill, rows }) => {
+    if (drill?.filters.subcategory) return drill.filters.subcategory.keys ?? [];
+    return rows.length
+      ? rows.flatMap((sub) => sub.drill?.filters.subcategory?.keys ?? [])
+      : [BLANK];
+  });
+  const filters: Filters = {
+    ...first.drill.filters,
+    ...keysIn(rows, "category"),
+    ...(isCut && { subcategory: { keys: [...new Set(subs)] } }),
+  };
+  return { ...merged, drill: { ...first.drill, filters } };
+}
+
 interface Shown {
   months: Months;
   // Categories and subcategories left out.
@@ -238,10 +259,13 @@ export function makePivot(
   };
 }
 
-export interface PivotColumn {
+// A month or more that amounts are added up over.
+export interface Period {
   id: string;
   label: string;
   months: Months;
+}
+export interface PivotColumn extends Period {
   kind: "month" | "firstMonth" | "total" | "latestTotal" | "grandTotal";
 }
 export interface PivotYear {
@@ -291,12 +315,12 @@ export function columnsOf(
 }
 
 // Null if there's nothing in those months.
-export function amountIn({ cells }: PivotRow, { months }: PivotColumn): number | null {
+export function amountIn({ cells }: PivotRow, { months }: Period): number | null {
   const own = months.flatMap((month) => cells.get(month) ?? []);
   return own.length ? own.reduce((sum, amount) => sum + amount, 0) : null;
 }
 
-export function filtersBehind({ drill, cells }: PivotRow, { months }: PivotColumn): Filters {
+export function filtersBehind({ drill, cells }: PivotRow, { months }: Period): Filters {
   if (!drill) return {};
   // Loan interest opens all payments to the loan, so there it's only the months with interest.
   const own = drill.page === "/transactions" ? months : months.filter((month) => cells.has(month));

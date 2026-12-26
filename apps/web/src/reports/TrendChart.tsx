@@ -6,7 +6,7 @@ import { useKeptState } from "../app/useKeptState";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
 import { dayOf, isToday, type Point, whenOf } from "./netWorth";
-import { scaleOf, ticksFor } from "./scale";
+import { labelledOf, scaleOf, ticksFor } from "./scale";
 
 interface Line {
   label: string;
@@ -23,7 +23,6 @@ const LINES: Line[] = [
 ];
 
 const NARROW = 480;
-const LABEL_SPACE = 46;
 const TOP = 12;
 const RIGHT = 14;
 
@@ -80,19 +79,6 @@ export function TrendChart({ points, home }: Props) {
       </div>
     </>
   );
-}
-
-// The months that have room for their name, counted from the latest, which always has one.
-function labelledOf(xs: readonly number[]): number[] {
-  const labelled: number[] = [];
-  let last = Number.POSITIVE_INFINITY;
-  for (let i = xs.length - 1; i >= 0; i--) {
-    const x = xs[i] ?? 0;
-    if (last - x < LABEL_SPACE) continue;
-    labelled.unshift(i);
-    last = x;
-  }
-  return labelled;
 }
 
 function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: number }) {

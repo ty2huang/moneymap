@@ -1,7 +1,8 @@
 import { type Currency, money } from "@moneymap/client/lib/money";
 import type { Months } from "@moneymap/client/lib/months";
-import { type CSSProperties, type FocusEvent, type KeyboardEvent, useState } from "react";
+import type { CSSProperties, FocusEvent } from "react";
 import { Icon } from "../ui/Icon";
+import { useGridKeys } from "../ui/useGridKeys";
 import {
   amountIn,
   columnsOf,
@@ -36,13 +37,6 @@ const COLUMN_CLASS: Record<PivotColumn["kind"], string> = {
   grandTotal: "is-grand",
 };
 
-const ARROWS: Record<string, [down: number, right: number]> = {
-  ArrowUp: [-1, 0],
-  ArrowDown: [1, 0],
-  ArrowLeft: [0, -1],
-  ArrowRight: [0, 1],
-};
-
 const LEAST_YEAR_ROOM = 20;
 
 // Marks whether columns are under the frozen totals (is-cut), and whether none of the latest year's
@@ -75,8 +69,6 @@ function followScroll(box: HTMLElement | null) {
 }
 
 export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen }: Props) {
-  // The amount in the tab order. The arrow keys move between the others.
-  const [tabStop, setTabStop] = useState("");
   const { years, columns } = columnsOf(
     months,
     (year, isLatest) => folds.years.get(year) ?? isLatest,
@@ -108,48 +100,26 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
   const toggleYear = ({ year, isOpen }: PivotYear) =>
     onFold({ ...folds, years: new Map(folds.years).set(year, !isOpen) });
 
-  const placeOf = (r: number, c: number) => `${rows[r]?.row.id} ${columns[c]?.id}`;
-  const isButton = ({ row }: { row: PivotRow }, column: PivotColumn) =>
-    Boolean(row.drill) && amountIn(row, column) !== null;
-  const places = rows.flatMap((at, r) =>
-    columns.flatMap((column, c) => (isButton(at, column) ? [placeOf(r, c)] : [])),
+  const { propsOf, move } = useGridKeys(
+    rows.map(({ row }) =>
+      columns.map((column) =>
+        row.drill && amountIn(row, column) !== null ? `${row.id} ${column.id}` : null,
+      ),
+    ),
   );
-  const stop = places.includes(tabStop) ? tabStop : places[0];
-
-  function move(e: KeyboardEvent<HTMLElement>) {
-    const arrow = ARROWS[e.key];
-    const { place } = (e.target as HTMLElement).dataset;
-    if (!arrow || !place) return;
-    e.preventDefault();
-    let r = rows.findIndex(({ row }) => place.startsWith(`${row.id} `));
-    let c = columns.findIndex((_, i) => placeOf(r, i) === place);
-    for (;;) {
-      r += arrow[0];
-      c += arrow[1];
-      if (!rows[r] || !columns[c]) return;
-      const next = placeOf(r, c);
-      const button = e.currentTarget.querySelector<HTMLElement>(
-        `[data-place="${CSS.escape(next)}"]`,
-      );
-      if (button) return button.focus();
-    }
-  }
-  function follow({ target }: FocusEvent<HTMLElement>) {
-    const { place } = target.dataset;
-    if (!place) return;
-    setTabStop(place);
-    if (target.matches(":focus-visible") && !target.closest(".is-latest, .is-grand")) {
-      target.closest("td")?.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
+  function reveal({ target }: FocusEvent<HTMLElement>) {
+    if (!target.dataset.place || !target.matches(":focus-visible")) return;
+    if (target.closest(".is-latest, .is-grand")) return;
+    target.closest("td")?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }
 
-  const amounts = (row: PivotRow, r: number | null) =>
-    columns.map((column, c) => {
+  const amounts = (row: PivotRow) =>
+    columns.map((column) => {
       const amount = amountIn(row, column);
       const className = COLUMN_CLASS[column.kind];
       if (amount === null) return <td key={column.id} className={className} />;
       const text = money(amount, home, { whole: true });
-      if (!row.drill || r === null) {
+      if (!row.drill) {
         return (
           <td key={column.id} className={className} title={money(amount, home)}>
             {text}
@@ -161,8 +131,7 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
           <button
             type="button"
             className="pivot-value"
-            tabIndex={placeOf(r, c) === stop ? 0 : -1}
-            data-place={placeOf(r, c)}
+            {...propsOf(`${row.id} ${column.id}`)}
             title={money(amount, home)}
             onClick={() => onOpen(row, column)}
           >
@@ -192,7 +161,7 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
 
   return (
     // biome-ignore lint/a11y/noStaticElementInteractions: the amounts in it are the buttons
-    <div className="pivot-scroll" ref={followScroll} onKeyDown={move} onFocus={follow}>
+    <div className="pivot-scroll" ref={followScroll} onKeyDown={move} onFocus={reveal}>
       <table
         className={`pivot ${years.length > 1 ? "has-grand" : ""} ${years.length ? "" : "is-month"}`}
       >
@@ -228,7 +197,7 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
           )}
         </thead>
         <tbody>
-          {rows.map(({ row, depth }, r) => {
+          {rows.map(({ row, depth }) => {
             const isOpen = row.rows.length > 0 && !folds.rows.has(row.id);
             const label = (
               <span className="pivot-label" title={row.label}>
@@ -252,7 +221,7 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
                     <span className="pivot-fold">{label}</span>
                   )}
                 </th>
-                {amounts(row, r)}
+                {amounts(row)}
               </tr>
             );
           })}
@@ -262,7 +231,7 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
             <th scope="row">
               <span className="pivot-fold">{pivot.net.label}</span>
             </th>
-            {amounts(pivot.net, null)}
+            {amounts(pivot.net)}
           </tr>
         </tfoot>
       </table>
