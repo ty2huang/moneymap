@@ -16,8 +16,9 @@ const HEIGHT = BOTTOM + 36;
 const LEAST_SLOT = 26;
 const MOST_BAR = 56;
 const LEAST_PIECE = 5;
-// In a bar that's too short for that.
-const LEAST_IN_SHORT = 2;
+// The same for every bar, so that none is higher than one with a larger amount.
+const LEAST_BAR = 2;
+const LEAST_TARGET = 4;
 const GAP = 1.5;
 // At most, in the labels.
 const LETTER = 7.6;
@@ -37,6 +38,8 @@ interface Piece extends Segment {
   amount: number;
   top: number;
   height: number;
+  // Where it can be clicked, which is more than what's drawn if that's thin.
+  target: { top: number; height: number };
   isEnd: boolean;
 }
 
@@ -52,6 +55,16 @@ const reachOf = (amounts: readonly { amount: number }[]) => ({
   down: amounts.reduce((sum, { amount }) => sum + Math.min(0, amount), 0),
 });
 
+// Puts these next to each other from `start`, and gives the top of each.
+function topsFrom(start: number, heights: readonly number[], isUp: boolean): number[] {
+  let edge = start;
+  return heights.map((height) => {
+    const top = isUp ? edge - height : edge;
+    edge = isUp ? top : top + height;
+    return top;
+  });
+}
+
 // What takes away from the total, such as refunds, goes down from zero. What comes to zero is thin,
 // but still there to open.
 function stack(
@@ -64,20 +77,30 @@ function stack(
   const side = (isUp: boolean) => {
     const own = amounts.filter(({ amount }) => (amount ? amount > 0 : isUpward) === isUp);
     const total = Math.abs(yOf(isUp ? up : down) - zero);
-    const height = Math.max(total, LEAST_PIECE, own.length * LEAST_IN_SHORT);
+    const height = Math.max(total, LEAST_BAR);
     const heights = withLeast(
       own.map(({ amount }) =>
         total ? (Math.abs(yOf(amount) - zero) / total) * height : height / own.length,
       ),
       LEAST_PIECE,
     );
-    let edge = zero;
-    return own.map((segment, i): Piece => {
-      const height = heights[i] ?? 0;
-      const top = isUp ? edge - height : edge;
-      edge = isUp ? top : top + height;
-      return { ...segment, top, height, isEnd: i === own.length - 1 };
-    });
+    const targets = heights.map((height) => Math.max(height, LEAST_TARGET));
+    const tops = topsFrom(zero, heights, isUp);
+    const targetTops = topsFrom(zero, targets, isUp);
+    // The highest one is clicked where it's drawn, and what the thin ones need goes past the ends of
+    // the bar. If it has another side, there's no room for that at zero.
+    const highest = heights.indexOf(Math.max(...heights));
+    const isAlone = own.length === amounts.length;
+    const shift = isAlone ? (tops[highest] ?? 0) - (targetTops[highest] ?? 0) : 0;
+    return own.map(
+      (segment, i): Piece => ({
+        ...segment,
+        top: tops[i] ?? 0,
+        height: heights[i] ?? 0,
+        target: { top: (targetTops[i] ?? 0) + shift, height: targets[i] ?? 0 },
+        isEnd: i === own.length - 1,
+      }),
+    );
   };
   return [...side(true), ...side(false)];
 }
@@ -170,7 +193,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
     const parts = isOther
       ? row.rows
           .map((part) => ({ part, amount: amountIn(part, bar) ?? 0 }))
-          .filter((part) => part.amount)
+          .filter(({ part }) => hasAmounts(part, bar))
           .sort((a, b) => b.amount - a.amount)
       : [];
     return (
@@ -268,7 +291,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
           })}
           {columns.flatMap(({ bar, pieces }, i) =>
             pieces.map((piece) => {
-              const { row, color, amount, top, height, isEnd } = piece;
+              const { row, color, amount, top, height, target, isEnd } = piece;
               const content = placeOf(piece, bar);
               const place = propsOf(content);
               return (
@@ -279,9 +302,10 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                   style={
                     {
                       left: (centers[i] ?? 0) - barWidth / 2,
-                      top,
                       width: barWidth,
-                      height,
+                      ...target,
+                      "--top": `${top - target.top}px`,
+                      "--height": `${height}px`,
                       "--color": color,
                       "--gap": `${height < LEAST_PIECE - 1 ? 0 : GAP}px`,
                     } as CSSProperties

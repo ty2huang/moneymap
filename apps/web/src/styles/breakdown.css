@@ -94,21 +94,30 @@
   position: absolute;
   padding: 0;
   border: 0;
-  border-top: var(--gap) solid transparent;
-  background: var(--color);
-  background-clip: padding-box;
+  background: none;
   cursor: pointer;
   transition: opacity 0.12s;
 }
-.breakdown-piece.is-down {
+.breakdown-piece::before {
+  content: "";
+  position: absolute;
+  inset: var(--top) 0 auto;
+  height: var(--height);
+  border-top: var(--gap) solid transparent;
+  background: var(--color);
+  background-clip: padding-box;
+  /* A thin one is drawn over the button of another. */
+  pointer-events: none;
+}
+.breakdown-piece.is-down::before {
   border-top: 0;
   border-bottom: var(--gap) solid transparent;
 }
-.breakdown-piece.is-end {
+.breakdown-piece.is-end::before {
   border-width: 0;
   border-radius: 4px 4px 0 0;
 }
-.breakdown-piece.is-down.is-end {
+.breakdown-piece.is-down.is-end::before {
   border-radius: 0 0 4px 4px;
 }
 .breakdown-scroll:has(.breakdown-piece:hover) .breakdown-piece:not(:hover) {
@@ -180,7 +189,7 @@
 
 /* High contrast mode would take the colours away. */
 @media (forced-colors: active) {
-  .breakdown-piece,
+  .breakdown-piece::before,
   .breakdown-legend .swatch,
   .ranked-track span {
     forced-color-adjust: none;

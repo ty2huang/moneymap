@@ -114,10 +114,37 @@ test("ranks the categories of a single month, and can’t be folded away then", 
   expect(opened(onOpen)).toEqual(["Rent", "2025-12"]);
 });
 
+test("draws no bar higher than one with a larger amount", () => {
+  const months = ["2025-11", "2025-12", "2026-01"];
+  const names = ["Rent", "Food", "Trips", "Pets", "Gym"];
+  const rows = names.map((name) => row(name, { "2025-11": 2000_00, "2025-12": 1_00 }));
+  renderCard(months, row("expense", {}, [...rows, row("Car", { "2026-01": 100_00 })]));
+  const heightIn = (month: string) =>
+    screen
+      .getAllByRole("button", { name: new RegExp(month) })
+      .reduce((sum, { style }) => sum + Number.parseFloat(style.getPropertyValue("--height")), 0);
+  expect(heightIn("Dec 2025")).toBeLessThanOrEqual(heightIn("Jan 2026"));
+});
+
+test("opens the largest where it’s drawn, also with thin ones below it", () => {
+  const thin = ["Rent", "Food", "Trips", "Pets"].map((name) =>
+    row(name, { "2025-11": 10_000_00, "2025-12": 10_00 }),
+  );
+  renderCard(
+    ["2025-11", "2025-12"],
+    row("expense", {}, [...thin, row("Car", { "2025-12": 5000_00 })]),
+  );
+  const { style } = screen.getByRole("button", { name: "Car, Dec 2025, $5,000" });
+  expect(Number.parseFloat(style.getPropertyValue("--top"))).toBeCloseTo(0);
+  const drawn = Number.parseFloat(style.getPropertyValue("--height"));
+  expect(Number.parseFloat(style.height)).toBeCloseTo(drawn);
+  expect(drawn).toBeGreaterThan(4);
+});
+
 test("shows a refund in a single month as less than nothing", () => {
   renderCard(["2026-01"]);
   const rows = screen.getAllByRole("listitem").map(({ textContent }) => textContent);
-  expect(rows).toEqual(["Rent$1,00077%", "Food$30023%", "Trips−$200-15%"]);
+  expect(rows).toEqual(["Rent$1,00067%", "Food$30020%", "Trips−$200-13%"]);
   const [rent, , trips] = [...document.querySelectorAll<HTMLElement>(".ranked-track span")];
   expect(rent?.style.marginLeft).toBe(trips?.style.width);
 });

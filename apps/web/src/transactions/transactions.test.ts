@@ -69,8 +69,9 @@ describe("columns", () => {
 test("tells a category from its subcategories, and from what has neither", () => {
   const { filter } = categoryIdFilter(makeBook(records.category, "default"));
   const itemOf = (categoryId: string | null) => filter?.item?.({ ...row("lunch"), categoryId });
-  expect(itemOf("food")).toEqual({ key: "food", label: "Food", group: "Food" });
-  expect(itemOf("food.out")).toEqual({ key: "food.out", label: "Restaurants", group: "Food" });
+  expect(itemOf("food")).toEqual({ key: "food", label: "Food (no subcategory)" });
+  expect(itemOf("food.out")).toEqual({ key: "food.out", label: "Food › Restaurants" });
+  expect(itemOf("gifts")).toEqual({ key: "gifts", label: "Gifts" });
   expect(itemOf(null)).toBeNull();
   expect(itemOf("gone")).toBeNull();
 });

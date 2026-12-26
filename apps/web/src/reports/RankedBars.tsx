@@ -22,9 +22,8 @@ export function RankedBars({ segments, period, home, onOpen }: Props) {
   const sizes = amounts.map(({ amount }) => amount);
   const [least, most] = [Math.min(0, ...sizes), Math.max(0, ...sizes)];
   const percent = (amount: number) => `${(amount / (most - least || 1)) * 100}%`;
-  // Of what was spent before refunds, so that no share is above 100%.
-  const added = sizes.reduce((sum, amount) => sum + Math.max(0, amount), 0);
-  const total = added || -sizes.reduce((sum, amount) => sum + amount, 0);
+  // Without signs, so that no share is above 100% when there are refunds.
+  const total = sizes.reduce((sum, amount) => sum + Math.abs(amount), 0);
   return (
     <PlainList className="ranked">
       {amounts.map(({ row, color, amount }) => (
