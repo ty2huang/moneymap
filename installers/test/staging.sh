@@ -59,9 +59,9 @@ expect_unchanged() { # <what everything said before> <the same as everything>
 app_pid() { pgrep -f "^$1-desktop\$"; }
 open_app() { # <command> <how many apps are open then>
   xvfb-run --auto-servernum "$1-desktop" &
-  # The app has this once its window shows a page. It can take half a minute, because GTK waits for a desktop that GitHub's
+  # The app has this once its window shows a page. It can take a minute, because GTK waits for a desktop that GitHub's
   # computers don't have. The system cuts off names after 15 characters.
-  for _ in $(seq 60); do
+  for _ in $(seq 120); do
     [ "$(pgrep --count --exact WebKitWebProces || true)" = "$2" ] && break
     sleep 1
   done

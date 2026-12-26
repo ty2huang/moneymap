@@ -43,9 +43,9 @@ step "Open the desktop app"
 sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes xvfb
 xvfb-run --auto-servernum moneymap-server-desktop &
 app=$!
-# The app has this once its window shows a page. It can take half a minute, because GTK waits for a desktop that GitHub's
+# The app has this once its window shows a page. It can take a minute, because GTK waits for a desktop that GitHub's
 # computers don't have. The system cuts off names after 15 characters.
-for _ in $(seq 60); do
+for _ in $(seq 120); do
   if pgrep --exact WebKitWebProces >/dev/null; then break; fi
   sleep 1
 done

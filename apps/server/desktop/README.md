@@ -32,6 +32,8 @@ desktop/bin/moneymap-server-desktop -data /tmp/try
 
 That leaves an installed server and its app alone, and works while they run.
 
+Ubuntu 24.04 and newer only let the installed app open, because its package has an AppArmor profile. For one that you built, first run `sudo sysctl kernel.apparmor_restrict_unprivileged_userns=0`, which lasts until the computer restarts.
+
 ## Test it
 
 | Command             | What it does                                                                         |
