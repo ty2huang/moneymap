@@ -94,21 +94,29 @@
   position: absolute;
   padding: 0;
   border: 0;
-  border-top: var(--gap) solid transparent;
-  background: var(--color);
-  background-clip: padding-box;
+  background: none;
   cursor: pointer;
   transition: opacity 0.12s;
 }
-.breakdown-piece.is-down {
+/* What's drawn is part of the button, also where the rest of the button is somewhere else. */
+.breakdown-piece::before {
+  content: "";
+  position: absolute;
+  inset: var(--top) 0 auto;
+  height: var(--height);
+  border-top: var(--gap) solid transparent;
+  background: var(--color);
+  background-clip: padding-box;
+}
+.breakdown-piece.is-down::before {
   border-top: 0;
   border-bottom: var(--gap) solid transparent;
 }
-.breakdown-piece.is-end {
+.breakdown-piece.is-end::before {
   border-width: 0;
   border-radius: 4px 4px 0 0;
 }
-.breakdown-piece.is-down.is-end {
+.breakdown-piece.is-down.is-end::before {
   border-radius: 0 0 4px 4px;
 }
 .breakdown-scroll:has(.breakdown-piece:hover) .breakdown-piece:not(:hover) {
@@ -116,6 +124,11 @@
 }
 .breakdown-piece:focus-visible {
   z-index: 1;
+  outline: none;
+}
+.breakdown-piece:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .tip-line.is-part {
   padding-left: 16px;
@@ -180,10 +193,13 @@
 
 /* High contrast mode would take the colours away. */
 @media (forced-colors: active) {
-  .breakdown-piece,
+  .breakdown-piece::before,
   .breakdown-legend .swatch,
   .ranked-track span {
     forced-color-adjust: none;
+  }
+  .breakdown-piece:focus-visible::before {
+    outline-color: Highlight;
   }
 }
 

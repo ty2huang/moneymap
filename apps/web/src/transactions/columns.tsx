@@ -316,16 +316,18 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
 
 // Exactly these categories and subcategories, for opening this page from an amount in a report. A
 // category is only what's in none of its subcategories.
-export const categoryIdFilter = (book: CategoryBook): NamedFilter<TransactionRow> => ({
-  key: "categoryId",
-  label: "Categories",
-  filter: {
-    item({ categoryId }) {
-      const category = book.categoryOf(categoryId);
-      if (!category) return null;
-      const { id, name } = book.subOf(categoryId) ?? category;
-      return { key: id, label: name, group: category.name };
+export function categoryIdFilter(book: CategoryBook): NamedFilter<TransactionRow> {
+  const nameOf = (id: string) => {
+    const category = book.get(id);
+    const hasSubs = category && book.subsOf(category).length > 0;
+    return hasSubs ? `${category.name} (no subcategory)` : book.pathOf(id);
+  };
+  return {
+    key: "categoryId",
+    label: "Categories",
+    filter: {
+      item: ({ categoryId: id }) => (id && book.get(id) ? { key: id, label: nameOf(id) } : null),
+      nameOf,
     },
-    nameOf: (key) => book.pathOf(key),
-  },
-});
+  };
+}

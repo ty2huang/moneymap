@@ -114,10 +114,45 @@ test("ranks the categories of a single month, and can’t be folded away then", 
   expect(opened(onOpen)).toEqual(["Rent", "2025-12"]);
 });
 
+test("draws no bar higher than one with a larger amount", () => {
+  const months = ["2025-11", "2025-12", "2026-01"];
+  const names = ["Rent", "Food", "Trips", "Pets", "Gym"];
+  const rows = names.map((name) => row(name, { "2025-11": 2000_00, "2025-12": 1_00 }));
+  renderCard(months, row("expense", {}, [...rows, row("Car", { "2026-01": 100_00 })]));
+  const heightIn = (month: string) =>
+    screen
+      .getAllByRole("button", { name: new RegExp(month) })
+      .reduce((sum, { style }) => sum + Number.parseFloat(style.getPropertyValue("--height")), 0);
+  expect(heightIn("Dec 2025")).toBeLessThanOrEqual(heightIn("Jan 2026"));
+});
+
+test("has a place to click for each, apart from what’s drawn of the others", () => {
+  const thin = ["Rent", "Food", "Trips", "Pets"].map((name) =>
+    row(name, { "2025-11": 10_000_00, "2025-12": 10_00 }),
+  );
+  const months = ["2025-11", "2025-12"];
+  renderCard(months, row("expense", {}, [...thin, row("Car", { "2025-12": 5000_00 })]));
+  const boxes = screen.getAllByRole("button", { name: /Dec 2025/ }).map(({ style }) => {
+    const px = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+    const [top, bottom] = [px("top"), px("top") + px("height")];
+    const drawn = { top: top + px("--top"), bottom: top + px("--top") + px("--height") };
+    return { target: { top, bottom }, drawn };
+  });
+  expect(boxes).toHaveLength(5);
+  const rounding = 0.01;
+  for (const { target } of boxes) {
+    expect(target.bottom - target.top).toBeGreaterThanOrEqual(4 - rounding);
+    const others = boxes.filter((box) => box.target !== target);
+    for (const { top, bottom } of others.flatMap((box) => [box.target, box.drawn])) {
+      expect(top >= target.bottom - rounding || bottom <= target.top + rounding).toBe(true);
+    }
+  }
+});
+
 test("shows a refund in a single month as less than nothing", () => {
   renderCard(["2026-01"]);
   const rows = screen.getAllByRole("listitem").map(({ textContent }) => textContent);
-  expect(rows).toEqual(["Rent$1,00077%", "Food$30023%", "Trips−$200-15%"]);
+  expect(rows).toEqual(["Rent$1,00067%", "Food$30020%", "Trips−$200-13%"]);
   const [rent, , trips] = [...document.querySelectorAll<HTMLElement>(".ranked-track span")];
   expect(rent?.style.marginLeft).toBe(trips?.style.width);
 });
