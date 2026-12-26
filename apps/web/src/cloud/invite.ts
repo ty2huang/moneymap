@@ -12,7 +12,8 @@ export function openedInvite(): string | null {
   const secret = inviteSecretIn(hash.slice(1));
   // Google sends the person back to the address without the part after "#", because that isn't for the cloud.
   if (secret) sessionStorage.setItem(KEPT, secret);
-  return secret ?? (hash ? "" : (sessionStorage.getItem(KEPT) ?? ""));
+  else if (hash) forgetInvite();
+  return sessionStorage.getItem(KEPT) ?? "";
 }
 
 // Someone can open another link in this tab, which changes nothing but the part after "#", so the page stays as it is.

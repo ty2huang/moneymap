@@ -94,10 +94,9 @@ export function useDevicesChange() {
     onSuccess(_, { done, onSaved }) {
       if (done) toast(done);
       onSaved?.();
-      return lookAgain();
     },
-    onError(error) {
-      toast(problemOf(error, "That couldn’t be saved."), "error");
+    onError: (error) => toast(problemOf(error, "That couldn’t be saved."), "error"),
+    onSettled() {
       // Not returned, because it would stay busy for as long as the cloud can't be reached.
       void lookAgain();
     },

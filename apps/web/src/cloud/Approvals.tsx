@@ -1,6 +1,7 @@
 import { CODE_LENGTH, isSameKey, keyId } from "@moneymap/client/cloud/devices";
 import {
   APPROVE_PROBLEMS,
+  approvedElsewhereText,
   signedInText,
   someoneElseText,
 } from "@moneymap/client/cloud/deviceWords";
@@ -25,6 +26,12 @@ interface Actions {
   isDeclining: boolean;
 }
 
+interface Question {
+  approval: DeviceApproval;
+  // Then it stays, to say what came of it.
+  hasTried: boolean;
+}
+
 const ApprovalsContext = createContext<Actions | null>(null);
 
 export function useApprovals(): Actions {
@@ -38,38 +45,39 @@ export function useApprovals(): Actions {
 export function Approvals({ children }: { children: ReactNode }) {
   const { user, linked } = useLinked();
   const lookAgain = useLookAtDevices(user.id);
-  const [asking, setAsking] = useState<DeviceApproval | null>(null);
+  const [asking, setAsking] = useState<Question | null>(null);
   const [dismissed, setDismissed] = useState<Uint8Array[]>([]);
   const [isSomeoneElse, setIsSomeoneElse] = useState(false);
-  // Then the question stays, to say what came of it.
-  const [hasTried, setHasTried] = useState(false);
   const isPageInUse = useIsPageInUse();
 
   const isIn = (keys: Uint8Array[], { deviceKey }: DeviceApproval) =>
     keys.some((key) => isSameKey(key, deviceKey));
   const waiting = linked.approvals.map(({ deviceKey }) => deviceKey);
-  if (asking && (linked.identity.has(asking.deviceKey) || (!hasTried && !isIn(waiting, asking)))) {
-    setAsking(null);
-    setHasTried(false);
+  if (asking) {
+    const { approval, hasTried } = asking;
+    const isOver = !hasTried && !isIn(waiting, approval);
+    if (isOver || linked.identity.has(approval.deviceKey)) setAsking(null);
   }
   // So that it's asked about again if it comes back.
   if (dismissed.some((key) => !waiting.some((one) => isSameKey(one, key)))) {
     setDismissed(dismissed.filter((key) => waiting.some((one) => isSameKey(one, key))));
   }
+  const ask = (approval: DeviceApproval) => setAsking({ approval, hasTried: false });
   const next = linked.approvals.find((one) => !isIn(dismissed, one));
-  if (next && !asking && !isSomeoneElse && !isPageInUse) setAsking(next);
+  if (next && !asking && !isSomeoneElse && !isPageInUse) ask(next);
 
   function close(approval: DeviceApproval) {
     setDismissed((before) => [...before, approval.deviceKey]);
-    setAsking(null);
-    setHasTried(false);
+    // It can be about another device by now.
+    setAsking((now) => (now && isSameKey(now.approval.deviceKey, approval.deviceKey) ? null : now));
   }
 
   const declining = useMutation({
     mutationFn: ({ deviceKey }: DeviceApproval) => devicesOf(user.id).decline(deviceKey),
-    onSuccess(_, approval) {
+    onSuccess(outcome, approval) {
       close(approval);
-      setIsSomeoneElse(true);
+      if (outcome === "declined") setIsSomeoneElse(true);
+      else toast(approvedElsewhereText(approval.name), "info");
     },
     onError: () =>
       toast("That device is still waiting. Check your connection and try again.", "error"),
@@ -81,18 +89,16 @@ export function Approvals({ children }: { children: ReactNode }) {
   const { mutate: decline, isPending: isDeclining } = declining;
 
   return (
-    <ApprovalsContext
-      value={{ isAsking: !!asking || !!next, ask: setAsking, decline, isDeclining }}
-    >
+    <ApprovalsContext value={{ isAsking: !!asking || !!next, ask, decline, isDeclining }}>
       {children}
       {asking && (
         <ApproveDialog
-          key={keyId(asking.deviceKey)}
-          approval={asking}
+          key={keyId(asking.approval.deviceKey)}
+          approval={asking.approval}
           isDeclining={isDeclining}
-          onTry={() => setHasTried(true)}
-          onDecline={() => decline(asking)}
-          onClose={() => close(asking)}
+          onTry={() => setAsking({ ...asking, hasTried: true })}
+          onDecline={() => decline(asking.approval)}
+          onClose={() => close(asking.approval)}
         />
       )}
       {isSomeoneElse && <SomeoneElse households={[]} onClose={() => setIsSomeoneElse(false)} />}

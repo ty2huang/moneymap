@@ -43,7 +43,7 @@ export function NewerIdentity() {
     setIsAsking(false);
   };
   function joinIt() {
-    const join = () => change({ save: (own) => own.leaveIdentity(linked) });
+    const join = () => change({ save: (own) => own.leaveIdentity(linked), onSaved: close });
     const text = losingText();
     if (!text) return join();
     confirm({

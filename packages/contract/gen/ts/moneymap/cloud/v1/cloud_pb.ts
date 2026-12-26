@@ -2527,7 +2527,7 @@ export const DeviceService: GenService<{
     output: typeof AnswerApprovalResponseSchema;
   },
   /**
-   * Signs the new device out.
+   * Signs the new device out. NOT_FOUND like GetApproval.
    *
    * @generated from rpc moneymap.cloud.v1.DeviceService.DeclineApproval
    */

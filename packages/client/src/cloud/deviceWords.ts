@@ -38,6 +38,10 @@ export function wayIn({ otherOwners }: Household, how: "open" | "paste"): string
 export const givesUp = (households: string[]) =>
   households.length ? ` You’d then have to get back in to ${inWords(households)}.` : "";
 
+// After "It's not me".
+export const approvedElsewhereText = (name: string) =>
+  `${name} was just approved on another of your devices. If it isn’t yours, remove it in Your devices.`;
+
 // About someone else who signed in as the person, and which households let them in.
 export const someoneElseText = (households: string[]) =>
   households.length

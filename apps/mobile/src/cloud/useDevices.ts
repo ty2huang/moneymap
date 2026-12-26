@@ -93,13 +93,12 @@ export function useDevicesChange() {
       if (!isSignedIn()) return;
       if (done) toast(done);
       onSaved?.();
-      return lookAtDevices(user.id);
     },
-    onError(error, _, isSignedIn) {
-      if (!isSignedIn?.()) return;
-      toast(problemOf(error, "That couldn’t be saved."), "bad");
+    onError: (error, _, isSignedIn) =>
+      isSignedIn?.() && toast(problemOf(error, "That couldn’t be saved."), "bad"),
+    onSettled(_, _error, _change, isSignedIn) {
       // Not returned, because it would stay busy for as long as the cloud can't be reached.
-      void lookAtDevices(user.id);
+      if (isSignedIn?.()) void lookAtDevices(user.id);
     },
   });
   return { change: mutate, isSaving: isPending };

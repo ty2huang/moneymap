@@ -39,7 +39,9 @@ export function NewerIdentity() {
     setIsAsking(false);
   };
   const joinIt = () =>
-    onceSaved("approve this device", () => change({ save: (own) => own.leaveIdentity(linked) }));
+    onceSaved("approve this device", () =>
+      change({ save: (own) => own.leaveIdentity(linked), onSaved: close }),
+    );
   // Also if it was them. The other device then offers to be approved from this one.
   const keepThis = (wasMe: boolean) =>
     change({

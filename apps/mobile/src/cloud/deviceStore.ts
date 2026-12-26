@@ -23,9 +23,9 @@ function read(userId: string): Kept | null {
   return { secret: hexToBytes(secret), trusted };
 }
 
-function keep(userId: string, { secret, trusted }: Kept) {
+function textOf({ secret, trusted }: Kept): string {
   const all = trusted ? [secret, trusted.id, trusted.newest] : [secret];
-  secrets.keep(keyOf(userId), all.map((bytes) => bytesToHex(bytes)).join("."));
+  return all.map((bytes) => bytesToHex(bytes)).join(".");
 }
 
 const deviceIn = ({ secret, trusted }: Kept): KeptDevice => ({
@@ -57,12 +57,17 @@ export const deviceStore: DeviceStore = {
         if (!replaces || !isSameKey(device.key.publicKey, replaces.publicKey)) return device;
       }
       const made: Kept = { secret: newSecretKey(), trusted: null };
-      keep(userId, made);
+      secrets.keep(keyOf(userId), textOf(made));
       return deviceIn(made);
     }),
   trust: (userId, { id, newest }) =>
     storing(() => {
       const kept = read(userId);
-      if (kept) keep(userId, { ...kept, trusted: { id, newest } });
+      if (!kept) return;
+      const text = textOf({ ...kept, trusted: { id, newest } });
+      // A full phone may lose this one, and then goes back to an earlier list of the same identity. That's better than not
+      // opening at all.
+      if (kept.trusted && isSameKey(kept.trusted.id, id)) secrets.set(keyOf(userId), text);
+      else secrets.keep(keyOf(userId), text);
     }),
 };

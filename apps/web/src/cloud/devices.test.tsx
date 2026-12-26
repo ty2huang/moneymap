@@ -433,6 +433,8 @@ test("keeps an invite’s secret while Google signs the person in", () => {
   expect(open(`/join#${secret}`)).toBe(secret);
   expect(open("/join")).toBe(secret);
   expect(open("/join#cut-off")).toBe("");
+  expect(open("/join")).toBe("");
+  expect(open(`/join#${secret}`)).toBe(secret);
   forgetInvite();
   expect(open("/join/ABCD2345")).toBe("");
 });

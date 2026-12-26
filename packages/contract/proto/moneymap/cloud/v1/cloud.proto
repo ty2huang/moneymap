@@ -378,7 +378,7 @@ service DeviceService {
 
   // From the device where the person typed the code, in place of an earlier answer. NOT_FOUND like GetApproval.
   rpc AnswerApproval(AnswerApprovalRequest) returns (AnswerApprovalResponse);
-  // Signs the new device out.
+  // Signs the new device out. NOT_FOUND like GetApproval.
   rpc DeclineApproval(DeclineApprovalRequest) returns (DeclineApprovalResponse);
   // Adds a device whose confirmation was right, or removes one, which signs it out. ABORTED if the list changed since this
   // device got it. Get it again then.

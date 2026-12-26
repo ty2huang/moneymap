@@ -324,8 +324,8 @@ export class PersonsDevices {
       if (!found) return "wrong-code";
       if (!found.confirmation.length) continue;
       if (!equalBytes(confirmationOf(key, "new"), found.confirmation)) return "wrong-code";
-      await this.#change(linked, deviceKey, { isAdded: true, approvalId, signal });
-      return "approved";
+      const added = this.#change(linked, deviceKey, { isAdded: true, approvalId, signal });
+      return (await unlessGone(added)) ? "approved" : "over";
     }
     return "no-answer";
   }
@@ -355,11 +355,18 @@ export class PersonsDevices {
     return now;
   }
 
-  // Also if the new device replaced its request since.
-  async decline(deviceKey: Uint8Array): Promise<void> {
-    const { approvals } = await this.#lookLinked();
-    const approval = approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
-    if (approval) await this.#options.api.declineApproval({ approvalId: approval.id });
+  // The new device can have replaced its request since, or stopped asking. Another of the person's devices can also have
+  // approved it.
+  async decline(deviceKey: Uint8Array): Promise<"declined" | "approved"> {
+    for (let i = 0; i < MAX_TRIES; i++) {
+      const { identity, approvals } = await this.#lookLinked();
+      if (identity.has(deviceKey)) return "approved";
+      const approval = approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
+      if (!approval) return "declined";
+      const sent = this.#options.api.declineApproval({ approvalId: approval.id });
+      if (await unlessGone(sent)) return "declined";
+    }
+    throw new Error("The new device keeps replacing its request");
   }
 
   async rename(deviceKey: Uint8Array, name: string): Promise<void> {
@@ -392,10 +399,13 @@ export class PersonsDevices {
         await store.trust(userId, changed);
         return changed;
       } catch (error) {
-        // Another device changed the list first.
-        if (codeOf(error) !== Code.Aborted || i === MAX_TRIES) throw error;
+        // Another device can have changed the list first, or it worked without the answer getting here.
+        const now = await this.#lookLinked(signal).catch(() => null);
+        const isDone = now?.identity.devices.get(bytesToHex(deviceKey)) === isAdded;
+        const canGoOn = codeOf(error) === Code.Aborted && i < MAX_TRIES;
+        if (!now || !(isDone || canGoOn)) throw error;
+        ({ identity } = now);
       }
-      ({ identity } = await this.#lookLinked(signal));
     }
     return identity;
   }

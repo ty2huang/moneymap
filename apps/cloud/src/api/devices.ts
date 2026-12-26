@@ -466,7 +466,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
 
   async declineApproval({ approvalId }, context) {
     const { id: userId } = linked(context);
-    if (!isUuid(approvalId)) return {};
+    if (!isUuid(approvalId)) throw isOver();
     const db = context.values.get(databaseKey)();
     await db.transaction(async (tx) => {
       await takePersonsTurn(tx, userId);
@@ -474,7 +474,11 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
         .select({ id: deviceApprovals.sessionId })
         .from(deviceApprovals)
         .where(and(eq(deviceApprovals.userId, userId), eq(deviceApprovals.id, approvalId)));
-      await tx.delete(sessions).where(inArray(sessions.id, asking));
+      const ended = await tx
+        .delete(sessions)
+        .where(inArray(sessions.id, asking))
+        .returning({ id: sessions.id });
+      if (!ended.length) throw isOver();
     });
     return {};
   },

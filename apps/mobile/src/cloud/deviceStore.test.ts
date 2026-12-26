@@ -2,7 +2,11 @@ import { StorageFailed } from "@moneymap/client/cloud/devices";
 import { beforeEach, expect, test, vi } from "vitest";
 import { deviceStore } from "./deviceStore";
 
-const phone = vi.hoisted(() => ({ keychain: new Map<string, string>(), isStuck: false }));
+const phone = vi.hoisted(() => ({
+  keychain: new Map<string, string>(),
+  isStuck: false,
+  isFull: false,
+}));
 
 vi.mock("../device/secrets", () => {
   const unlessStuck = () => {
@@ -14,8 +18,13 @@ vi.mock("../device/secrets", () => {
         unlessStuck();
         return phone.keychain.get(key) ?? null;
       },
+      set(key: string, value: string) {
+        unlessStuck();
+        phone.keychain.set(key, value);
+      },
       keep(key: string, value: string) {
         unlessStuck();
+        if (phone.isFull) throw new Error("The phone is full");
         phone.keychain.set(key, value);
       },
     },
@@ -28,6 +37,7 @@ const identity = { id: new Uint8Array(32).fill(7), newest: new Uint8Array(32).fi
 beforeEach(() => {
   phone.keychain.clear();
   phone.isStuck = false;
+  phone.isFull = false;
 });
 
 test("keeps a key for each person, and the identity that it's for", async () => {
@@ -48,6 +58,17 @@ test("only replaces the key that it's asked to", async () => {
   expect(second.key.publicKey).not.toEqual(first.key.publicKey);
   expect(second.trusted).toBeNull();
   expect((await make("jordan", first.key)).key.publicKey).toEqual(second.key.publicKey);
+});
+
+test("a full phone goes on with newer lists of the same identity, but not with another", async () => {
+  await make("jordan", null);
+  await trust("jordan", identity);
+  phone.isFull = true;
+  const newer = { ...identity, newest: new Uint8Array(32).fill(9) };
+  await trust("jordan", newer);
+  expect((await get("jordan"))?.trusted).toEqual(newer);
+  const other = { ...identity, id: new Uint8Array(32).fill(9) };
+  await expect(trust("jordan", other)).rejects.toThrow(StorageFailed);
 });
 
 test("doesn't take a keychain that can't be used for one without a key", async () => {
