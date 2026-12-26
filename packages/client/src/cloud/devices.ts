@@ -174,9 +174,7 @@ export class PersonsDevices {
         isNew = true;
         continue;
       }
-      // The cloud can have looked for these before one of them was added.
-      const approvals = found.approvals.filter(({ deviceKey }) => !identity.has(deviceKey));
-      return { ...found, approvals, is: "linked", isNew, key, identity };
+      return { ...found, is: "linked", isNew, key, identity };
     }
     throw new Error("The list of devices keeps changing, or isn't the one this device knows");
   }

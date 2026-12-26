@@ -141,20 +141,6 @@ test("a device that asks again just after it was approved finds that out", async
   expect((await linked(second)).devices).toHaveLength(2);
 });
 
-test("a device that's on the list already isn't waiting any more", async () => {
-  const first = await deviceOf();
-  await linked(first);
-  const { approved, codes } = await showCodes(await deviceOf(first.account));
-  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
-  const { approvals } = await linked(first);
-  await type(first, codes[0] ?? "");
-  await approved;
-  const late = answering(first, (answer) => {
-    answer.approvals = approvals;
-  });
-  expect(await late.look()).toMatchObject({ is: "linked", approvals: [], devices: [{}, {}] });
-});
-
 test("a device that's declined is signed out", async () => {
   const first = await deviceOf();
   await linked(first);
