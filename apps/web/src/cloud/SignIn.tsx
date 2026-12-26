@@ -1,7 +1,8 @@
+import type { Hill } from "@moneymap/client/look/contours";
 import { useMutation } from "@tanstack/react-query";
 import { Avatar } from "../app/Avatar";
 import { Brand } from "../app/Brand";
-import { Contours, type Hill } from "../ui/Contours";
+import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
 import { signInWithGoogle } from "./api";
 

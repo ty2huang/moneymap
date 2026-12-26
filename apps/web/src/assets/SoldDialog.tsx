@@ -1,6 +1,7 @@
+import { readSale, type SaleFields } from "@moneymap/client/assets/form";
 import type { Account, Asset } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
-import { type Currency, centsText, parseMoney } from "@moneymap/client/lib/money";
+import { type Currency, centsText } from "@moneymap/client/lib/money";
 import { useState } from "react";
 import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
@@ -13,30 +14,25 @@ interface Props {
   worth: number | null;
   loan: Account | undefined;
   home: Currency;
-  onSave: (soldOn: string, soldPrice: number) => void;
+  onSave: (sale: Pick<Asset, "soldOn" | "soldPrice">) => void;
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
 }
 
 export function SoldDialog({ asset, worth, loan, home, onSave, ...dialog }: Props) {
   const today = todayISO();
-  const [text, setText] = useState(worth === null ? "" : centsText(worth));
-  const [date, setDate] = useState(today);
+  const [fields, setFields] = useState<SaleFields>({
+    price: worth === null ? "" : centsText(worth),
+    soldOn: today,
+  });
   const [isChecked, setIsChecked] = useState(false);
-  const cents = parseMoney(text)?.cents;
-  const textError = cents === undefined || cents < 0 ? "Enter what you sold it for." : undefined;
-  const isTooEarly = asset.purchasedOn !== null && date < asset.purchasedOn;
-  const dateError =
-    !date || date > today
-      ? "Choose today or an earlier day."
-      : isTooEarly
-        ? "That’s before you bought it."
-        : undefined;
+  const read = readSale(fields, asset, today);
+  const problems = isChecked && "problems" in read ? read.problems : null;
 
   function submit() {
     setIsChecked(true);
-    if (textError || dateError || cents === undefined) focusFirstError();
-    else onSave(date, cents);
+    if ("problems" in read) focusFirstError();
+    else onSave(read.sale);
   }
 
   return (
@@ -49,7 +45,7 @@ export function SoldDialog({ asset, worth, loan, home, onSave, ...dialog }: Prop
       {...dialog}
     >
       <div className="form-stack">
-        <Field label="Sale price" prefix={home} error={isChecked ? textError : undefined}>
+        <Field label="Sale price" prefix={home} error={problems?.price}>
           {(field) => (
             <input
               {...field}
@@ -58,13 +54,20 @@ export function SoldDialog({ asset, worth, loan, home, onSave, ...dialog }: Prop
               inputMode="decimal"
               autoComplete="off"
               placeholder="0.00"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
+              value={fields.price}
+              onChange={(e) => setFields({ ...fields, price: e.target.value })}
             />
           )}
         </Field>
-        <Field label="Sale date" error={isChecked ? dateError : undefined}>
-          {(field) => <DateInput field={field} max={today} value={date} onChange={setDate} />}
+        <Field label="Sale date" error={problems?.soldOn}>
+          {(field) => (
+            <DateInput
+              field={field}
+              max={today}
+              value={fields.soldOn}
+              onChange={(soldOn) => setFields({ ...fields, soldOn })}
+            />
+          )}
         </Field>
         <div className="note-row">
           <Icon name="info" size={16} />

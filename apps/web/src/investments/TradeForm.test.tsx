@@ -1,13 +1,13 @@
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import { account } from "@moneymap/client/data/testRecords";
+import type { TradeRow } from "@moneymap/client/investments/rows";
+import { SecurityList } from "@moneymap/client/investments/SecurityList";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { newQueryClient } from "../app/queries";
 import type { SheetContext } from "./columns";
-import type { TradeRow } from "./rows";
-import { SecurityList } from "./SecurityList";
 import { TradeForm } from "./TradeForm";
 
 afterEach(cleanup);

@@ -9,7 +9,7 @@ appId: io.github.ty2huang.moneymap.staging
     id: Amount
     text: "3[.]35"
 - tapOn:
-    id: Paid to / from
+    id: Payee
 - inputText: Bus fare
 - tapOn:
     id: submit

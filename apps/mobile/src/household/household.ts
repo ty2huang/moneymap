@@ -3,6 +3,7 @@ import type { Edit, HouseholdSettings, Member } from "@moneymap/client/data/mode
 import { refusedText } from "@moneymap/client/data/refusals";
 import { reportQuery } from "@moneymap/client/data/reportQuery";
 import { fetchBalances } from "@moneymap/client/data/reports";
+import { lookupsOf } from "@moneymap/client/investments/lookups";
 import { msUntilTomorrow, todayISO } from "@moneymap/client/lib/dates";
 import type { Currency } from "@moneymap/client/lib/money";
 import { whileUsed } from "@moneymap/client/lib/whileUsed";
@@ -13,9 +14,8 @@ import { AppState } from "react-native";
 import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import type { UnsavedProblem } from "../device/unsaved";
-import type { TransactionBook } from "../transactions/book";
-import type { ListView } from "../transactions/view";
 import { toast } from "../ui/toast";
+import type { Books, Views } from "./books";
 
 export interface Household {
   id: string;
@@ -27,11 +27,12 @@ export interface Household {
   user: User;
   me: Member;
   people: Member[];
+  // What the computer with its records is called.
+  computer: string;
   // The person's other households.
   others: readonly HouseholdMessage[];
-  book: TransactionBook;
-  // How the list of transactions is searched and filtered.
-  view: ListView;
+  books: Books;
+  views: Views;
 }
 
 export const HouseholdContext = createContext<Household | null>(null);
@@ -44,6 +45,14 @@ export function useHousehold(): Household {
 
 export const useHouseholdState = <T>(select: (state: HouseholdState) => T): T =>
   useStore(useHousehold().client.store, select);
+
+export const useTransactions = () => useHouseholdState(useHousehold().books.transactions);
+export const useTransfers = () => useHouseholdState(useHousehold().books.transfers);
+export function useTrades() {
+  const { client, books } = useHousehold();
+  const names = useStore(lookupsOf(client).securities.names);
+  return useHouseholdState((s) => books.trades(s, names));
+}
 
 export const useCanEdit = () => useHouseholdState((s) => s.role !== "viewer");
 
@@ -77,17 +86,22 @@ export function useToday(): string {
 }
 
 // Undefined until the server first answers. After that it stays up to date by itself.
-export function useReport<T>(
+export const useReport = <T>(...report: Parameters<typeof useAnswer<T>>): T | undefined =>
+  useAnswer(...report).data;
+
+// For when it matters that the server can't answer.
+export function useAnswer<T>(
   key: readonly (string | number)[],
   fetchReport: (client: HouseholdClient) => Promise<T>,
-): T | undefined {
+): { data: T | undefined; isError: boolean } {
   const { client } = useHousehold();
   const reportsVersion = useHouseholdState((s) => s.reportsVersion);
   const status = useHouseholdState((s) => s.status);
-  return useQuery({
+  const { data, isError } = useQuery({
     ...reportQuery(client, { reportsVersion, status }, key, fetchReport),
     placeholderData: keepPreviousData,
-  }).data;
+  });
+  return { data, isError };
 }
 
 export const useBalances = () => useReport(["balances"], fetchBalances);
@@ -105,9 +119,13 @@ export function tellUnsaved(problem: UnsavedProblem) {
 }
 
 // The edits show before this resolves. If the server refuses any, they're taken back with a message.
-export async function saveEdits(client: HouseholdClient, edits: Edit[]): Promise<boolean> {
+export async function saveEdits(
+  client: HouseholdClient,
+  edits: Edit[],
+  options?: Parameters<HouseholdClient["save"]>[1],
+): Promise<boolean> {
   if (!edits.length) return true;
-  const { refused } = await client.save(edits);
+  const { refused } = await client.save(edits, options);
   if (refused.length) tellRefused(refused);
   return !refused.length;
 }

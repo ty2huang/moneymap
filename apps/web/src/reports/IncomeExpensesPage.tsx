@@ -1,6 +1,15 @@
 import { makeBook, sortInUse } from "@moneymap/client/categories/book";
 import { fetchIncomeExpenses, type ReportMode } from "@moneymap/client/data/reports";
+import type { ColumnFilter, FilterItem } from "@moneymap/client/lib/filters";
 import { includesMonth, monthsOf } from "@moneymap/client/lib/months";
+import { choicesOf, hiddenAfter } from "@moneymap/client/reports/categoryChoices";
+import {
+  filtersBehind,
+  makePivot,
+  type Period,
+  type PivotRow,
+  sectionsOf,
+} from "@moneymap/client/reports/pivot";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
@@ -9,15 +18,12 @@ import { useKeptState } from "../app/useKeptState";
 import { useReport } from "../app/useReport";
 import { ColumnFilterPopup } from "../sheet/ColumnFilterPopup";
 import { Timeline } from "../sheet/Timeline";
-import type { ColumnFilter, FilterItem } from "../sheet/types";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Segmented } from "../ui/Segmented";
 import { Tip } from "../ui/Tip";
 import { BreakdownCard } from "./BreakdownCard";
-import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Folds, NO_FOLDS, PivotTable } from "./PivotTable";
-import { filtersBehind, makePivot, type Period, type PivotRow, sectionsOf } from "./pivot";
 import { useTimeline } from "./useTimeline";
 
 const MODES = [

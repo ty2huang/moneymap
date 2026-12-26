@@ -1,12 +1,12 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
+import { dayOf, isToday, type Point, whenOf } from "@moneymap/client/reports/netWorth";
+import { labelledOf, scaleOf, ticksFor } from "@moneymap/client/reports/scale";
 import { type MouseEvent, useState } from "react";
 import { useKeptState } from "../app/useKeptState";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
-import { dayOf, isToday, type Point, whenOf } from "./netWorth";
-import { labelledOf, scaleOf, ticksFor } from "./scale";
 
 interface Line {
   label: string;

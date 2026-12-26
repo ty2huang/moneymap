@@ -3,7 +3,10 @@ import { Button } from "../ui/Button";
 import { Outside } from "../ui/Outside";
 
 // Each try can take long, so this doesn't wait for more of them. A paused one waits for the phone to be online.
-export const isLate = ({ failureCount, fetchStatus }: UseQueryResult) =>
+export const isLate = ({
+  failureCount,
+  fetchStatus,
+}: Pick<UseQueryResult, "failureCount" | "fetchStatus">) =>
   failureCount >= 2 || fetchStatus === "paused";
 
 interface OpeningProps {

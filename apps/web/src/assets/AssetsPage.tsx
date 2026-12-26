@@ -1,8 +1,11 @@
-import { METHODS, valueEdit, valuesOf, worthOf } from "@moneymap/client/data/assets";
+import type { AssetValues } from "@moneymap/client/assets/form";
+import { assetOrder, assetTotals, owedOn, valueHistory } from "@moneymap/client/assets/worth";
+import { valueEdit, worthOf } from "@moneymap/client/data/assets";
 import { changesTo } from "@moneymap/client/data/changes";
 import type { Asset, Edit } from "@moneymap/client/data/model";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
+import { percent } from "@moneymap/client/lib/percent";
 import { useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
@@ -11,7 +14,6 @@ import { useBalances } from "../app/useReport";
 import { ChangeHistory } from "../history/ChangeHistory";
 import { ConfirmDelete } from "../ui/ConfirmDelete";
 import { DatedList } from "../ui/DatedList";
-import { percent } from "../ui/Delta";
 import { Dialog } from "../ui/Dialog";
 import { menuButtonOrMain } from "../ui/focus";
 import { Icon } from "../ui/Icon";
@@ -20,7 +22,7 @@ import { Stat } from "../ui/Stat";
 import { toast } from "../ui/toast";
 import { AddAsset } from "./AddAsset";
 import { AssetCard } from "./AssetCard";
-import { AssetForm, type AssetValues } from "./AssetForm";
+import { AssetForm } from "./AssetForm";
 import { LoanDialog } from "./loan";
 import { SoldDialog } from "./SoldDialog";
 import { ValueDialog } from "./ValueDialog";
@@ -31,15 +33,6 @@ type Open =
   // As it was when the form opened, because someone else can change it meanwhile.
   | { what: "edit"; id: string; opened: Asset }
   | { what: "value" | "values" | "changes" | "loan" | "sold" | "delete"; id: string };
-
-function sumOf(amounts: readonly (number | null | undefined)[]): number | null | undefined {
-  let sum = 0;
-  for (const cents of amounts) {
-    if (cents == null) return cents;
-    sum += cents;
-  }
-  return sum;
-}
 
 export function AssetsPage() {
   const { client, people } = useHousehold();
@@ -63,14 +56,7 @@ export function AssetsPage() {
   const nameOf = (userId: string | null) =>
     userId ? (people.find((p) => p.userId === userId)?.name ?? "Former member") : "Joint";
   const whole = (cents: number) => money(cents, home, { whole: true });
-  const worth = (a: Asset) => worthOf(a, records)?.value ?? 0;
-  const value = owned.reduce((sum, a) => sum + worth(a), 0);
-  // A loan on two assets counts once.
-  const loanIds = new Set(owned.flatMap((a) => a.loanId ?? []));
-  // Null without an exchange rate, and undefined until the server has worked it out.
-  const owedOn = (loanId: string | null) => (loanId ? balances?.get(loanId)?.home : 0);
-  const amounts = [...loanIds].map(owedOn);
-  const owed = sumOf(amounts);
+  const { value, owed } = assetTotals(owned, records, balances);
   const owedText = (of: (cents: number) => number) =>
     owed === undefined ? "…" : owed === null ? "Unknown" : whole(of(owed));
 
@@ -144,14 +130,7 @@ export function AssetsPage() {
       <Icon name="plus" size={16} /> {label}
     </button>
   );
-  const shown = assets
-    .filter((a) => isShowingSold || !a.soldOn)
-    .sort(
-      (a, b) =>
-        Number(Boolean(a.soldOn)) - Number(Boolean(b.soldOn)) ||
-        worth(b) - worth(a) ||
-        a.name.localeCompare(b.name),
-    );
+  const shown = assets.filter((a) => isShowingSold || !a.soldOn).sort(assetOrder(records));
 
   return (
     <>
@@ -224,7 +203,7 @@ export function AssetsPage() {
                 ownerName={nameOf(a.ownerId)}
                 worth={worthOf(a, records)}
                 loan={a.loanId ? records.account.get(a.loanId) : undefined}
-                owed={owedOn(a.loanId)}
+                owed={owedOn(a.loanId, balances)}
                 home={home}
                 onLinkLoan={canEdit ? () => setOpen({ what: "loan", id: a.id }) : undefined}
                 onOpenMenu={(anchor) => setOpen({ what: "menu", id: a.id, anchor })}
@@ -294,9 +273,7 @@ export function AssetsPage() {
           worth={worthOf(chosen, records)?.value ?? null}
           loan={chosen.loanId ? records.account.get(chosen.loanId) : undefined}
           home={home}
-          onSave={(soldOn, soldPrice) =>
-            update(chosen, { soldOn, soldPrice }, `Marked ${chosen.name} as sold`)
-          }
+          onSave={(sale) => update(chosen, sale, `Marked ${chosen.name} as sold`)}
           {...fromMenu}
         />
       )}
@@ -329,24 +306,14 @@ function History({ asset, home }: { asset: Asset; home: Currency }) {
   const { client } = useHousehold();
   const records = useHouseholdState((s) => s.records);
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
-  const { purchasedOn, purchasePrice, soldOn, soldPrice } = asset;
-  const fixed = (what: string, date: string | null, cents: number | null) =>
-    date && cents !== null
-      ? [{ id: what, date, text: money(cents, home, { whole: true }), note: what }]
-      : [];
-  const items = [
-    ...fixed("Sold", soldOn, soldPrice),
-    ...valuesOf(asset.id, records).map((v) => ({
-      id: v.id,
-      date: v.date,
-      text: money(v.value, home, { whole: true }),
-      note: METHODS[v.method],
-      ...(canEdit && {
-        onDelete: () => void saveEdits(client, [{ op: "delete", kind: "assetValue", id: v.id }]),
-        deleteLabel: `Delete the value from ${fmtDate(v.date)}`,
+  const items = valueHistory(asset, records, home).map(({ saved, ...point }) => ({
+    ...point,
+    ...(saved &&
+      canEdit && {
+        onDelete: () =>
+          void saveEdits(client, [{ op: "delete", kind: "assetValue", id: saved.id }]),
+        deleteLabel: `Delete the value from ${fmtDate(point.date)}`,
       }),
-    })),
-    ...fixed("Purchased", purchasedOn, purchasePrice),
-  ];
+  }));
   return <DatedList title="Valuation history" amount="Value" items={items} />;
 }

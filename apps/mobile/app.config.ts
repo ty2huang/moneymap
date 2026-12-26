@@ -23,6 +23,13 @@ const build = Number(process.env.MONEYMAP_BUILD ?? 1);
 // Only the clouds that run on a computer for development and tests have no HTTPS.
 const isPlain = cloud.startsWith("http:");
 
+const FONTS = Object.entries({ 400: "Regular", 500: "Medium", 600: "SemiBold", 700: "Bold" }).map(
+  ([weight, name]) => ({
+    weight: Number(weight),
+    path: `./node_modules/@expo-google-fonts/figtree/${weight}${name}/Figtree_${weight}${name}.ttf`,
+  }),
+);
+
 const config: ExpoConfig = {
   name: isStaging ? "MoneyMap Staging" : "MoneyMap",
   slug: "moneymap",
@@ -62,7 +69,15 @@ const config: ExpoConfig = {
     ["expo-secure-store", { faceIDPermission: false, configureAndroidBackup: false }],
     [
       "expo-splash-screen",
-      { image: `${icons}/splash.png`, imageWidth: 96, backgroundColor: "#f5f6f8" },
+      { image: `${icons}/splash.png`, imageWidth: 96, backgroundColor: "#f1f5f3" },
+    ],
+    [
+      "expo-font",
+      {
+        android: { fonts: [{ fontFamily: "Figtree", fontDefinitions: FONTS }] },
+        // iOS finds them by the name inside the files, which is the same.
+        ios: { fonts: FONTS.map(({ path }) => path) },
+      },
     ],
     ["expo-build-properties", { android: { usesCleartextTraffic: isPlain } }],
     "expo-web-browser",

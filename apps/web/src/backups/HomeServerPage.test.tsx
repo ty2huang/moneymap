@@ -1,4 +1,5 @@
 import { create, type MessageInitShape } from "@bufbuild/protobuf";
+import { runBackupTask } from "@moneymap/client/backups/backupTask";
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Role } from "@moneymap/client/data/model";
 import { Whereabouts } from "@moneymap/client/data/presence";
@@ -20,7 +21,6 @@ import { HouseholdContext } from "../app/household";
 import { newQueryClient } from "../app/queries";
 import { BackupAlert } from "./BackupAlert";
 import { BackupResult } from "./BackupResult";
-import { runBackupTask } from "./backupTask";
 import { HomeServerPage } from "./HomeServerPage";
 
 afterEach(cleanup);

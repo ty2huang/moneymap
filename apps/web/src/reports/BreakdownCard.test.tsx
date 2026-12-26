@@ -1,9 +1,9 @@
 import type { HouseholdClient } from "@moneymap/client/data/client";
+import type { PivotRow } from "@moneymap/client/reports/pivot";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { HouseholdContext } from "../app/household";
 import { BreakdownCard } from "./BreakdownCard";
-import type { PivotRow } from "./pivot";
 
 beforeEach(() => {
   // What jsdom doesn't have.

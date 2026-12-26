@@ -25,10 +25,13 @@ interface Props {
   onClose: () => void;
   // For a button that asks first. Going ahead has to close the page.
   deletion?: { title: string; text: string; onConfirm: () => void } | undefined;
+  // Above the button, so it stays in sight.
+  summary?: ReactNode;
   children: ReactNode;
 }
 
-export function FormPage({ title, submitLabel, onSubmit, onClose, deletion, children }: Props) {
+export function FormPage(props: Props) {
+  const { title, submitLabel, onSubmit, onClose, deletion, summary, children } = props;
   const { top, bottom } = useSafeAreaInsets();
   const footerSpace = Math.max(bottom, FOOTER_SPACE);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -55,10 +58,10 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, deletion, chil
       style={styles.page}
     >
       <View style={[styles.header, { paddingTop: top + 6 }]}>
-        <Txt look="heading" style={styles.title} accessibilityRole="header" numberOfLines={1}>
+        <IconButton icon="x" label="Close" onPress={() => closeWith(onClose)} />
+        <Txt look="subtitle" style={styles.title} accessibilityRole="header" numberOfLines={1}>
           {title}
         </Txt>
-        <IconButton icon="x" label="Close" onPress={() => closeWith(onClose)} />
       </View>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled">
         <View ref={content} style={styles.content}>
@@ -84,7 +87,10 @@ export function FormPage({ title, submitLabel, onSubmit, onClose, deletion, chil
       </ScrollView>
       {submitLabel && (
         <View style={[styles.footer, { paddingBottom: footerSpace }]}>
-          <Button testID="submit" label={submitLabel} onPress={submit} />
+          {summary}
+          <ButtonRow>
+            <Button testID="submit" label={submitLabel} onPress={submit} />
+          </ButtonRow>
         </View>
       )}
     </KeyboardAvoidingView>
@@ -109,21 +115,16 @@ const styles = StyleSheet.create({
   header: {
     flexDirection: "row",
     alignItems: "center",
-    paddingLeft: GAP + 4,
-    paddingRight: 8,
-    paddingBottom: 6,
-    backgroundColor: colors.surface,
-    borderBottomWidth: 1,
-    borderBottomColor: colors.border,
+    gap: 4,
+    paddingHorizontal: 8,
+    paddingBottom: 4,
   },
   title: { flex: 1 },
-  content: { padding: GAP, paddingBottom: 32, gap: 18 },
+  content: { padding: GAP, paddingBottom: 32, gap: GAP },
   footer: {
-    flexDirection: "row",
+    gap: 12,
     paddingHorizontal: GAP,
     paddingTop: 10,
-    backgroundColor: colors.surface,
-    borderTopWidth: 1,
-    borderTopColor: colors.border,
+    backgroundColor: colors.background,
   },
 });

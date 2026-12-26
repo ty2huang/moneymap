@@ -1,4 +1,5 @@
 import type { RecordSpot } from "@moneymap/client/data/presence";
+import type { ColumnFilter, Filters } from "@moneymap/client/lib/filters";
 import { startMonths } from "@moneymap/client/lib/months";
 import { whileUsed } from "@moneymap/client/lib/whileUsed";
 import { flushSync } from "react-dom";
@@ -11,16 +12,7 @@ import type { Draft } from "./draft";
 import { filtersIn, matchesFilter } from "./filters";
 import { deletedText } from "./messages";
 import { followRows, nothing, type Selected } from "./selection";
-import type {
-  Change,
-  ColumnFilter,
-  Edited,
-  Filters,
-  SheetData,
-  SheetRow,
-  SheetSource,
-  Sort,
-} from "./types";
+import type { Change, Edited, SheetData, SheetRow, SheetSource, Sort } from "./types";
 
 const BY_DATE: Sort = { key: "date", dir: "asc" };
 const NEWEST_FIRST: Sort = { key: "date", dir: "desc" };

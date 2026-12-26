@@ -1,27 +1,21 @@
 import { sortedAccounts } from "@moneymap/client/data/accounts";
 import type { Records } from "@moneymap/client/data/model";
-import { type Currency, centsText, money } from "@moneymap/client/lib/money";
+import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
-import type { Household } from "../app/household";
-import { recordSheet, sheetSettings } from "../sheet/recordSheet";
-import type { SheetData, SheetSource } from "../sheet/types";
+import { blankTransfer } from "@moneymap/client/transfers/form";
 import {
-  ELSEWHERE,
-  feePayerFilter,
-  ownAccountFilter,
-  type SheetContext,
-  transferColumns,
-} from "./columns";
-import {
-  accountOf,
   makeRowBuilder,
-  NEW_ROW,
-  receivedIn,
-  sentIn,
+  REPORT_FILTERS,
+  searchTexts,
   type TransferPatch,
   type TransferRow,
-} from "./rows";
-import { planEdit } from "./rules";
+} from "@moneymap/client/transfers/rows";
+import { planEdit } from "@moneymap/client/transfers/rules";
+import type { Household } from "../app/household";
+import { namedFilters } from "../sheet/filters";
+import { recordSheet, sheetSettings } from "../sheet/recordSheet";
+import type { SheetData, SheetSource } from "../sheet/types";
+import { nameIn, ownAccountFilter, type SheetContext, transferColumns } from "./columns";
 
 export interface TransferData extends SheetData<TransferRow, TransferPatch> {
   rows: TransferRow[];
@@ -31,22 +25,6 @@ export interface TransferData extends SheetData<TransferRow, TransferPatch> {
 export interface TransferSource extends SheetSource<TransferRow, TransferPatch> {
   read: () => TransferData;
 }
-
-const blankIn =
-  (account: Records["account"]) =>
-  (date: string, fromId: string): TransferRow => ({
-    id: NEW_ROW,
-    isNew: true,
-    date,
-    receivedOn: date,
-    fromId,
-    toId: null,
-    sent: null,
-    received: null,
-    description: "",
-    from: accountOf(account, fromId),
-    to: null,
-  });
 
 export function transferSource(household: Household): TransferSource {
   const rowsOf = remember(makeRowBuilder());
@@ -66,9 +44,12 @@ export function transferSource(household: Household): TransferSource {
         startFrom,
         context,
         columns: transferColumns(context),
-        hiddenFilters: [ownAccountFilter(accounts), feePayerFilter(accounts)],
+        hiddenFilters: [
+          ownAccountFilter(accounts),
+          ...namedFilters(REPORT_FILTERS, nameIn(accounts)),
+        ],
         accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
-        makeBlank: blankIn(account),
+        makeBlank: (date: string, accountId: string) => blankTransfer(account, date, accountId),
       };
     },
   );
@@ -93,15 +74,6 @@ export function transferSource(household: Household): TransferSource {
       return { date, receivedOn, fromId, toId, sent, received, description };
     },
 
-    searchIn(row) {
-      const { home } = read().context;
-      const amounts = [
-        ...(row.sent === null ? [] : [money(row.sent, sentIn(row, home)), centsText(row.sent)]),
-        ...(row.received === null
-          ? []
-          : [money(row.received, receivedIn(row, home)), centsText(row.received)]),
-      ];
-      return [row.from?.name ?? ELSEWHERE, row.to?.name ?? ELSEWHERE, row.description, ...amounts];
-    },
+    searchIn: (row) => searchTexts(row, read().context.home),
   };
 }

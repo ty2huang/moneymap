@@ -1,10 +1,10 @@
+import type { AssetValues, NewValue } from "@moneymap/client/assets/form";
 import { valueEdit } from "@moneymap/client/data/assets";
 import type { Asset } from "@moneymap/client/data/model";
 import { uuidv7 } from "@moneymap/client/lib/uuid";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { toast } from "../ui/toast";
-import { AssetForm, type AssetValues } from "./AssetForm";
-import type { NewValue } from "./ValueDialog";
+import { AssetForm } from "./AssetForm";
 
 export function AddAsset({ onClose }: { onClose: () => void }) {
   const { client } = useHousehold();

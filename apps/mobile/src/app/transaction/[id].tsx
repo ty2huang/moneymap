@@ -1,1 +1,1 @@
-export { TransactionForm as default } from "../../transactions/TransactionForm";
+export { TransactionPage as default } from "../../transactions/TransactionPage";

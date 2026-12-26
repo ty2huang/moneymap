@@ -57,8 +57,6 @@ const NAV: { label?: string; items: NavItem[] }[] = [
 // Pages that open without the household's records.
 const NO_RECORDS = ["/household", "/home-server"];
 
-export const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
-
 export interface UserMenu {
   // Under the person's name.
   detail: string;

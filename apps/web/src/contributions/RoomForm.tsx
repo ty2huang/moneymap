@@ -1,8 +1,14 @@
+import {
+  blankRoom,
+  type RoomFields,
+  readRoom,
+  withPlan,
+} from "@moneymap/client/contributions/form";
+import type { Whose } from "@moneymap/client/contributions/rooms";
 import type { Plan, RoomEntry } from "@moneymap/client/data/model";
-import { cad, FHSA_LIFETIME, PLAN_KEYS, PLANS, roomDay } from "@moneymap/client/data/plans";
+import { cad, PLAN_KEYS, PLANS } from "@moneymap/client/data/plans";
 import type { Room } from "@moneymap/client/data/reports";
 import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
-import { parseMoney } from "@moneymap/client/lib/money";
 import { type ReactNode, useState } from "react";
 import { useHousehold } from "../app/household";
 import { DateInput } from "../ui/DateInput";
@@ -11,7 +17,7 @@ import { focusOnMount } from "../ui/focus";
 
 interface Props {
   // Null to let the person choose.
-  whose: { plan: Plan; userId: string } | null;
+  whose: Whose | null;
   room: Room | undefined;
   onSave: (entry: Omit<RoomEntry, "id">) => void;
   onClose: () => void;
@@ -24,40 +30,23 @@ export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
   const { people, me } = useHousehold();
   const members = people.filter((p) => !p.hasLeft);
   const today = todayISO();
-  const [fields, setFields] = useState({
-    plan: whose?.plan ?? ("tfsa" as Plan),
-    userId: whose?.userId ?? me.userId,
-    asOf: roomDay(whose?.plan ?? "tfsa", today),
-    amount: "",
-    lifetimeLeft: "",
-  });
+  const [fields, setFields] = useState(() =>
+    blankRoom(whose ?? { plan: "tfsa", userId: me.userId }, today),
+  );
   const [isChecked, setIsChecked] = useState(false);
-  const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
+  const change = (patch: Partial<RoomFields>) => setFields((now) => ({ ...now, ...patch }));
   const { plan, userId, asOf } = fields;
-  const amount = parseMoney(fields.amount)?.cents;
-  const lifetimeLeft = plan === "fhsa" ? parseMoney(fields.lifetimeLeft)?.cents : null;
-
-  const errors = {
-    asOf: !asOf || asOf > today ? "Pick a date that isn’t in the future." : undefined,
-    amount: amount === undefined ? "Enter the room left, such as 7000." : undefined,
-    lifetimeLeft:
-      lifetimeLeft === undefined || (lifetimeLeft ?? 0) < 0 || (lifetimeLeft ?? 0) > FHSA_LIFETIME
-        ? "Enter what’s left of the $40,000."
-        : undefined,
-  };
-  const error = (key: keyof typeof errors) => (isChecked ? errors[key] : undefined);
+  const read = readRoom(fields, today);
+  const problems = isChecked && "problems" in read ? read.problems : null;
 
   function submit() {
     setIsChecked(true);
-    if (Object.values(errors).some(Boolean) || amount === undefined || lifetimeLeft === undefined) {
-      focusFirstError();
-      return;
-    }
-    onSave({ plan, userId, asOf, amount, lifetimeLeft });
+    if ("problems" in read) focusFirstError();
+    else onSave(read.values);
   }
 
   const amountField = (label: string, key: "amount" | "lifetimeLeft", placeholder: string) => (
-    <Field label={label} prefix="CAD" error={error(key)}>
+    <Field label={label} prefix="CAD" error={problems?.[key]}>
       {(field) => (
         <input
           {...field}
@@ -108,10 +97,7 @@ export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
                   {...field}
                   className="select"
                   value={plan}
-                  onChange={(e) => {
-                    const next = e.target.value as Plan;
-                    change({ plan: next, asOf: roomDay(next, today) });
-                  }}
+                  onChange={(e) => change(withPlan(e.target.value as Plan, today))}
                 >
                   {PLAN_KEYS.map((key) => (
                     <option key={key} value={key}>
@@ -141,7 +127,7 @@ export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
         )}
         {amountField("Room left", "amount", "0")}
         {plan === "fhsa" && amountField("Lifetime room left", "lifetimeLeft", "40000")}
-        <Field label="As of" error={error("asOf")}>
+        <Field label="As of" error={problems?.asOf}>
           {(field) => (
             <DateInput
               field={field}

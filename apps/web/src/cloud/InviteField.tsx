@@ -1,7 +1,7 @@
+import type { Invite } from "@moneymap/client/cloud/invites";
 import { Field } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
-import type { Invite } from "./invites";
 
 async function copy(text: string) {
   try {

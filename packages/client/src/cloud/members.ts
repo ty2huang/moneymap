@@ -29,3 +29,24 @@ export const withPeople = (details: GetHouseholdResponse): HouseholdDetails => (
   ...details,
   people: details.members.map(toMember),
 });
+
+// How many there are besides this person, and how many of them the household's computer lets in. An owner has to stay if
+// that's none, because nobody could let the others back in.
+export function otherOwners({ members }: HouseholdDetails, userId: string) {
+  const others = members.filter(
+    ({ user, role, leftAt }) => user?.id !== userId && roleOf(role) === "owner" && !leftAt,
+  );
+  return { all: others.length, letIn: others.filter(({ needsInvite }) => !needsInvite).length };
+}
+
+// Why someone can't leave the household. Null if they can.
+export function whyStay(details: HouseholdDetails, userId: string): string | null {
+  const members = details.people.filter(({ hasLeft }) => !hasLeft);
+  if (members.length === 1) return "You’re the only member. Delete the household instead.";
+  const isOwner = members.some((one) => one.userId === userId && one.role === "owner");
+  const others = otherOwners(details, userId);
+  if (!isOwner || others.letIn) return null;
+  return others.all
+    ? "The other owners can’t get in now. Let one of them back in first."
+    : "You’re the only owner. Make someone else an owner first.";
+}

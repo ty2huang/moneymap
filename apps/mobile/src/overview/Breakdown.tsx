@@ -3,9 +3,9 @@ import { OWED, OWNED, owedOf, ownedOf, type Part } from "@moneymap/client/data/t
 import type { Currency } from "@moneymap/client/lib/money";
 import { shareText, wholeText } from "@moneymap/client/overview/summary";
 import { StyleSheet, View } from "react-native";
-import { Divider } from "../ui/Card";
+import { Card, Divider } from "../ui/Card";
 import { Txt } from "../ui/Txt";
-import { colors, seriesColor } from "../ui/theme";
+import { seriesColor } from "../ui/theme";
 
 interface Props {
   totals: Totals;
@@ -17,17 +17,11 @@ export function Breakdown({ totals, home }: Props) {
   const most = Math.max(ownedOf(totals), owedOf(totals));
   const side = { totals, home, most };
   return (
-    <View style={styles.breakdown}>
-      <Side title="What you own" parts={OWNED} total={ownedOf(totals)} {...side} />
-      <Side title="What you owe" parts={OWED} total={owedOf(totals)} {...side} />
+    <Card style={styles.breakdown}>
+      <Side title="Own" parts={OWNED} total={ownedOf(totals)} {...side} />
       <Divider />
-      <View style={styles.line}>
-        <Txt look="strong">Net worth</Txt>
-        <Txt look="heading" isNumber>
-          {wholeText(totals.netWorth, home)}
-        </Txt>
-      </View>
-    </View>
+      <Side title="Owe" parts={OWED} total={owedOf(totals)} {...side} />
+    </Card>
   );
 }
 
@@ -39,16 +33,14 @@ interface SideProps extends Props {
 }
 
 function Side({ title, parts, totals, total, most, home }: SideProps) {
-  const amounts = parts.map(({ label, of, series }) => ({
-    label,
-    value: of(totals),
-    color: seriesColor(series),
-  }));
+  const amounts = parts
+    .map(({ label, of, series }) => ({ label, value: of(totals), color: seriesColor(series) }))
+    .filter(({ value }) => value);
   return (
     <View style={styles.side}>
-      <View style={styles.line}>
+      <View style={styles.line} accessible>
         <Txt look="strong">{title}</Txt>
-        <Txt look="strong" isNumber>
+        <Txt look="heading" isNumber style={styles.total}>
           {wholeText(total, home)}
         </Txt>
       </View>
@@ -70,15 +62,15 @@ function Side({ title, parts, totals, total, most, home }: SideProps) {
         </View>
       )}
       {amounts.map(({ label, value, color }) => (
-        <View key={label} style={[styles.row, !value && styles.none]} accessible>
-          <View style={[styles.swatch, { backgroundColor: color }]} />
+        <View key={label} style={styles.row} accessible>
+          <View style={[styles.dot, { backgroundColor: color }]} />
           <Txt look="label" style={styles.label}>
             {label}
           </Txt>
-          <Txt look="label" isNumber color={colors.text}>
+          <Txt isNumber style={styles.value}>
             {wholeText(value, home)}
           </Txt>
-          <Txt look="label" isNumber color={colors.text3} style={styles.share}>
+          <Txt look="small" isNumber style={styles.share}>
             {shareText(value, total)}
           </Txt>
         </View>
@@ -88,22 +80,22 @@ function Side({ title, parts, totals, total, most, home }: SideProps) {
 }
 
 const styles = StyleSheet.create({
-  breakdown: { paddingHorizontal: 18, paddingTop: 10, paddingBottom: 16, gap: 18 },
-  side: { gap: 8 },
+  breakdown: { padding: 16, gap: 16 },
+  side: { gap: 10 },
   line: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
+  total: { fontSize: 18 },
   bar: {
-    height: 14,
+    height: 12,
     minWidth: 6,
     flexDirection: "row",
     gap: 2,
-    marginBottom: 2,
-    borderRadius: 4,
+    borderRadius: 6,
     overflow: "hidden",
   },
   part: { flexBasis: 0, minWidth: 3 },
   row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  none: { opacity: 0.5 },
-  swatch: { width: 10, height: 10, borderRadius: 3 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
   label: { flex: 1 },
-  share: { minWidth: 42, textAlign: "right" },
+  value: { fontWeight: "600" },
+  share: { minWidth: 36, textAlign: "right" },
 });

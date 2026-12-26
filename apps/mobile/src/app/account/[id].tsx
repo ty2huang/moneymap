@@ -1,1 +1,1 @@
-export { AccountForm as default } from "../../accounts/AccountForm";
+export { AccountPage as default } from "../../accounts/AccountPage";

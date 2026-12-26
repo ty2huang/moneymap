@@ -20,50 +20,50 @@ import { planFormEdit } from "@moneymap/client/transactions/rules";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../household/household";
+import { accountOptions } from "../accounts/options";
+import { saveEdits, useCanEdit, useHousehold, useTransactions } from "../household/household";
+import { CantEdit } from "../records/CantEdit";
+import { DescriptionField } from "../records/DescriptionField";
+import { BigAmount } from "../ui/BigAmount";
 import { DateField } from "../ui/DateField";
-import { InputField, Segments, SelectField } from "../ui/Field";
-import { FormPage, NothingToEdit } from "../ui/FormPage";
+import { Fields, InputField, Problem, SelectField } from "../ui/Field";
+import { FormPage } from "../ui/FormPage";
+import { Segments } from "../ui/Segments";
+import { Toggle } from "../ui/Toggle";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { toast } from "../ui/toast";
 import type { TransactionData } from "./book";
-import { accountOptions, categoryOptions } from "./options";
-import { TransactionDetails } from "./TransactionDetails";
+import { CategoryPicker } from "./CategoryPicker";
+import { suggestedCategories } from "./suggestions";
 
 const FLOWS = (["expense", "income"] satisfies Flow[]).map((key) => ({ key, label: TYPES[key] }));
 const MOST_SUGGESTIONS = 4;
 
+type Params = {
+  id: string;
+  // For a new one.
+  type?: Flow;
+  accountId?: string;
+};
+
 export function TransactionForm() {
-  const { id } = useLocalSearchParams<{ id: string }>();
-  const { book, view } = useHousehold();
-  const data = useHouseholdState(book);
+  const params = useLocalSearchParams<Params>();
+  const { transactions: view } = useHousehold().views;
+  const data = useTransactions();
   const canEdit = useCanEdit();
   // As it was when the form opened, because someone else can change it meanwhile.
-  const [row] = useState(() => rowFor(id, data, view.getState().accountId));
-  const router = useRouter();
-  const close = () => router.back();
-  if (canEdit && row) return <Form row={row} data={data} />;
-  // Someone who can't change it sees it as it is now.
-  const now = data.rows.find((r) => r.id === id);
-  if (now) return <TransactionDetails row={now} data={data} onClose={close} />;
-  return (
-    <NothingToEdit
-      title="Transaction"
-      text={
-        id !== NEW_ROW
-          ? "Someone has deleted this transaction."
-          : canEdit
-            ? "Add an account first."
-            : "You can see this household’s records, but you can’t change them."
-      }
-      onClose={close}
-    />
-  );
+  const [row] = useState(() => rowFor(params, data, view.getState().accountId));
+  if (canEdit && row) return <Form row={row} data={data} isTypeGiven={Boolean(params.type)} />;
+  return <CantEdit what="transaction" id={params.id} needs="Add an account first." />;
 }
 
-// New ones go in the account that the list is filtered to, or else in the one used last.
-function rowFor(id: string, { rows, accounts }: TransactionData, filteredTo: string | null) {
+// Unless it's given, a new one goes in the account that the list is filtered to, or else in the one used last.
+function rowFor(
+  { id, type = "expense", accountId }: Params,
+  { rows, accounts }: TransactionData,
+  filteredTo: string | null,
+) {
   if (id !== NEW_ROW) return rows.find((row) => row.id === id);
   const active = new Map(accounts.filter((a) => !a.disabledOn).map((a) => [a.id, a]));
   const lastUsed = rows.reduce<TransactionRow | undefined>(
@@ -71,23 +71,31 @@ function rowFor(id: string, { rows, accounts }: TransactionData, filteredTo: str
     undefined,
   );
   const account =
+    active.get(accountId ?? "") ??
     active.get(filteredTo ?? "") ??
     active.get(lastUsed?.accountId ?? "") ??
     [...active.values()][0];
-  return account && blankTransaction(todayISO(), account.id, account.currency);
+  return account && { ...blankTransaction(todayISO(), account.id, account.currency), type };
 }
 
 const problemOrNull = (error: string | undefined, fields: TransactionFields) =>
   error === undefined ? null : problemOf(error, fields);
 
-function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
+interface FormProps {
+  row: TransactionRow;
+  data: TransactionData;
+  isTypeGiven: boolean;
+}
+
+function Form({ row, data, isTypeGiven }: FormProps) {
   const router = useRouter();
   const { client } = useHousehold();
   const { rows, categories, accounts } = data;
   const isNew = Boolean(row.isNew);
   const [fields, setFields] = useState(() => fieldsOf(row));
-  const [isTypeChosen, setIsTypeChosen] = useState(false);
+  const [isTypeChosen, setIsTypeChosen] = useState(isTypeGiven);
   const [isTypingPayee, setIsTypingPayee] = useState(false);
+  const [isOwedBack, setIsOwedBack] = useState(row.reimbursable > 0);
   const [problem, setProblem] = useState<TransactionProblem | null>(null);
   const change = (patch: Partial<TransactionFields>) => {
     setFields((now) => ({ ...now, ...patch }));
@@ -96,8 +104,7 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
   const close = () => router.back();
 
   const isExpense = fields.type === "expense";
-  const account = accounts.find((a) => a.id === fields.accountId);
-  const symbol = currencySymbol(account?.currency ?? row.currency);
+  const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
   const errorOf = (field: TransactionProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
@@ -105,13 +112,27 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
     setIsTypingPayee(false);
     change(withPayee(payee, isTypeChosen));
   };
-  const withPayee = (payee: string, isTypeGiven: boolean): Partial<TransactionFields> => {
+  const withPayee = (payee: string, isTypeKept: boolean): Partial<TransactionFields> => {
     if (!payee.trim() || payee === row.payee) return { payee };
     const now = { ...fields, amount: row.amount };
-    return { payee, ...usualCategory(rows, payee, now, isTypeGiven) };
+    return { payee, ...usualCategory(rows, payee, now, isTypeKept) };
+  };
+  const changeAmount = (amount: string) =>
+    change({
+      amount,
+      // Someone usually pays back all of it, until something else is typed there.
+      ...(isOwedBack && fields.reimbursable === fields.amount && { reimbursable: amount }),
+    });
+  const changeOwedBack = (isOn: boolean) => {
+    setIsOwedBack(isOn);
+    change({ reimbursable: isOn ? fields.amount : "" });
   };
 
   function submit(): boolean {
+    if (isExpense && isOwedBack && !fields.reimbursable.trim()) {
+      setProblem({ field: "reimbursable", message: "Enter how much, or turn this off." });
+      return false;
+    }
     // Pressing the button doesn't take the keyboard away from the payee first. The page closes right after, so this
     // can't change the type anymore: nobody would see it.
     const now = isTypingPayee ? { ...fields, ...withPayee(fields.payee, true) } : fields;
@@ -133,75 +154,53 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
     return undefined;
   }
 
-  function remove() {
-    close();
-    void saveEdits(client, [{ op: "delete", kind: "transaction", id: row.id }]).then(
-      (isSaved) => isSaved && toast("Transaction deleted"),
-    );
-  }
-
   return (
     <FormPage
-      title={isNew ? "Add transaction" : "Edit transaction"}
-      submitLabel={isNew ? "Add transaction" : "Save"}
+      title={isNew ? "Add a transaction" : "Edit transaction"}
+      submitLabel={isNew ? `Save ${isExpense ? "expense" : "income"}` : "Save"}
       onSubmit={submit}
       onClose={close}
-      deletion={
-        isNew
-          ? undefined
-          : {
-              title: "Delete this transaction?",
-              text: `${row.payee || "It"} will be removed for everyone in the household.${row.linked > 0 ? " Its reimbursement links will be removed too." : ""}`,
-              onConfirm: remove,
-            }
-      }
     >
-      <View style={styles.fields}>
-        <Segments
-          options={FLOWS}
-          value={fields.type}
-          onChange={(type) => {
-            setIsTypeChosen(true);
-            change(setType(categories, fields, type));
-          }}
-        />
-        <InputField
-          label="Amount"
-          prefix={symbol}
-          error={errorOf("amount")}
-          inputMode="decimal"
-          autoComplete="off"
-          placeholder="0.00"
-          autoFocus={isNew}
-          value={fields.amount}
-          onChange={(amount) => change({ amount })}
-        />
-        <Payee
-          value={fields.payee}
-          rows={rows}
-          isTyping={isTypingPayee}
-          onChange={(payee) => {
-            setIsTypingPayee(true);
-            change({ payee });
-          }}
-          onChoose={choosePayee}
-        />
-        <SelectField<string | null>
-          label="Category"
-          options={[
-            { key: null, label: "Uncategorized" },
-            ...categoryOptions(categories, fields.type, fields.categoryId),
-          ]}
-          text={categories.pathOf(fields.categoryId) || "Uncategorized"}
-          value={fields.categoryId}
-          onChange={(categoryId) => change({ categoryId })}
-        />
-        <DateField
-          label="Date"
-          error={errorOf("date")}
-          value={fields.date}
-          onChange={(date) => change({ date })}
-        />
+      <Segments
+        options={FLOWS}
+        value={fields.type}
+        onChange={(type) => {
+          setIsTypeChosen(true);
+          change(setType(categories, fields, type));
+        }}
+      />
+      <BigAmount
+        label="Amount"
+        currency={currency}
+        error={errorOf("amount")}
+        autoFocus={isNew}
+        value={fields.amount}
+        onChange={changeAmount}
+      />
+      <Payee
+        label={isExpense ? "Paid to" : "Received from"}
+        value={fields.payee}
+        rows={rows}
+        isTyping={isTypingPayee}
+        onChange={(payee) => {
+          setIsTypingPayee(true);
+          change({ payee });
+        }}
+        onChoose={choosePayee}
+      />
+      <CategoryPicker
+        book={categories}
+        type={fields.type}
+        suggested={suggestedCategories(
+          rows,
+          categories,
+          fields.type,
+          isTypingPayee ? "" : fields.payee,
+        )}
+        categoryId={fields.categoryId}
+        onChange={(categoryId) => change({ categoryId })}
+      />
+      <Fields>
         <SelectField
           label="Account"
           error={errorOf("account")}
@@ -209,33 +208,55 @@ function Form({ row, data }: { row: TransactionRow; data: TransactionData }) {
           value={fields.accountId}
           onChange={(accountId) => change({ accountId })}
         />
-        <InputField
-          label="Description"
-          isOptional
-          maxLength={5000}
+        <DateField
+          label="Date"
+          error={errorOf("date")}
+          value={fields.date}
+          onChange={(date) => change({ date })}
+        />
+        {isExpense && (
+          <View>
+            <Toggle
+              label="Someone will pay me back"
+              testID="Reimbursable"
+              isOn={isOwedBack}
+              onChange={changeOwedBack}
+            />
+            {isOwedBack ? (
+              <View style={styles.back}>
+                <InputField
+                  label="How much of it"
+                  testID="Reimbursable amount"
+                  isTinted
+                  prefix={currencySymbol(currency)}
+                  error={errorOf("reimbursable")}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0.00"
+                  value={fields.reimbursable}
+                  onChange={(reimbursable) => change({ reimbursable })}
+                />
+              </View>
+            ) : (
+              errorOf("reimbursable") && (
+                <View style={styles.back}>
+                  <Problem text={errorOf("reimbursable") ?? ""} />
+                </View>
+              )
+            )}
+          </View>
+        )}
+        <DescriptionField
           value={fields.description}
           onChange={(description) => change({ description })}
         />
-        {isExpense && (
-          <InputField
-            label="Reimbursable"
-            isOptional
-            hint="The part someone will pay you back."
-            prefix={symbol}
-            error={errorOf("reimbursable")}
-            inputMode="decimal"
-            autoComplete="off"
-            placeholder="0.00"
-            value={fields.reimbursable}
-            onChange={(reimbursable) => change({ reimbursable })}
-          />
-        )}
-      </View>
+      </Fields>
     </FormPage>
   );
 }
 
 interface PayeeProps {
+  label: string;
   value: string;
   rows: readonly TransactionRow[];
   isTyping: boolean;
@@ -244,7 +265,7 @@ interface PayeeProps {
   onChoose: (payee: string) => void;
 }
 
-function Payee({ value, rows, isTyping, onChange, onChoose }: PayeeProps) {
+function Payee({ label, value, rows, isTyping, onChange, onChoose }: PayeeProps) {
   const text = value.trim().toLowerCase();
   const suggestions =
     isTyping && text
@@ -255,7 +276,8 @@ function Payee({ value, rows, isTyping, onChange, onChoose }: PayeeProps) {
       : [];
   return (
     <InputField
-      label="Paid to / from"
+      label={label}
+      testID="Payee"
       autoComplete="off"
       autoCapitalize="words"
       maxLength={500}
@@ -284,14 +306,14 @@ function Payee({ value, rows, isTyping, onChange, onChoose }: PayeeProps) {
 }
 
 const styles = StyleSheet.create({
-  fields: { gap: 18 },
-  suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 2 },
+  back: { paddingHorizontal: 16, paddingBottom: 14 },
+  suggestions: { flexDirection: "row", flexWrap: "wrap", gap: 8, marginTop: 6, marginBottom: 2 },
   suggestion: {
     maxWidth: "100%",
-    paddingHorizontal: 12,
-    paddingVertical: 7,
-    borderRadius: 16,
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 18,
     backgroundColor: colors.surface3,
   },
-  pressed: { backgroundColor: colors.border },
+  pressed: { backgroundColor: colors.borderStrong },
 });

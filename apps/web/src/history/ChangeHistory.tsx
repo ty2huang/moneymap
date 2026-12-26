@@ -1,12 +1,12 @@
 import { makeBook } from "@moneymap/client/categories/book";
 import { fetchRecordHistory } from "@moneymap/client/data/reports";
+import { eventsOf, type HistoryEvent, type Line } from "@moneymap/client/history/events";
 import { ago, fmtMoment } from "@moneymap/client/lib/dates";
 import { Avatar } from "../app/Avatar";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { useAnswer } from "../app/useReport";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
-import { eventsOf, type HistoryEvent, type Line } from "./events";
 
 interface Props {
   id: string;

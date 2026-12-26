@@ -1,8 +1,5 @@
 import { type Currency, money } from "@moneymap/client/lib/money";
 import type { Months } from "@moneymap/client/lib/months";
-import type { CSSProperties, FocusEvent } from "react";
-import { Icon } from "../ui/Icon";
-import { useGridKeys } from "../ui/useGridKeys";
 import {
   amountIn,
   columnsOf,
@@ -10,7 +7,10 @@ import {
   type PivotColumn,
   type PivotRow,
   type PivotYear,
-} from "./pivot";
+} from "@moneymap/client/reports/pivot";
+import type { CSSProperties, FocusEvent } from "react";
+import { Icon } from "../ui/Icon";
+import { useGridKeys } from "../ui/useGridKeys";
 
 // What's folded: the ids of rows, and the years changed from only the latest being open.
 export interface Folds {

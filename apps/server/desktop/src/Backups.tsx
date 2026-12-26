@@ -1,6 +1,6 @@
 import { timestampMs } from "@bufbuild/protobuf/wkt";
+import type { Schedule as ScheduleChoice } from "@moneymap/client/backups/times";
 import type { BackupSchedule, BackupStatus } from "@moneymap/contract/control";
-import type { Schedule as ScheduleChoice } from "@moneymap/web/backups/times";
 import { useState } from "react";
 import { errorText, problemText, server } from "./api";
 import { moment } from "./moment";

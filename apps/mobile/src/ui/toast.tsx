@@ -16,7 +16,7 @@ interface Toast {
 
 const SHOWN_MS: Record<Tone, number> = { good: 3200, info: 5000, bad: 6000 };
 const ICONS: Record<Tone, IconName> = { good: "check", info: "info", bad: "alert" };
-const INKS: Record<Tone, string> = { good: "#7ee2b8", info: "#b9c0cb", bad: "#fda29b" };
+const INKS: Record<Tone, string> = { good: "#7ee2b8", info: "#b9c5c1", bad: "#fda29b" };
 
 const store = createStore<{ toasts: Toast[] }>(() => ({ toasts: [] }));
 let lastId = 0;
@@ -74,9 +74,10 @@ const styles = StyleSheet.create({
     maxWidth: 420,
     paddingVertical: 12,
     paddingHorizontal: 16,
-    borderRadius: 12,
-    backgroundColor: "#1d242d",
-    boxShadow: "0 8px 24px rgba(16, 24, 40, 0.25)",
+    borderRadius: 16,
+    borderCurve: "continuous",
+    backgroundColor: "#12302b",
+    boxShadow: "0 8px 24px rgba(8, 28, 25, 0.3)",
   },
   text: { flexShrink: 1 },
 });

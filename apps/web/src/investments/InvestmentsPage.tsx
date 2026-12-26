@@ -1,3 +1,12 @@
+import {
+  cashChange,
+  isSameStock,
+  isSplit,
+  type TradeRow,
+  totalsOf,
+} from "@moneymap/client/investments/rows";
+import { stockLabel, titleOf } from "@moneymap/client/investments/stocks";
+import type { Filters } from "@moneymap/client/lib/filters";
 import { sumText } from "@moneymap/client/lib/money";
 import { E8, priceText, sharesText } from "@moneymap/client/lib/shares";
 import { useState, useSyncExternalStore } from "react";
@@ -5,9 +14,7 @@ import { useHousehold } from "../app/household";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import type { Filters } from "../sheet/types";
-import { Amount, stockLabel } from "./columns";
-import { cashChange, isSameStock, isSplit, type TradeRow } from "./rows";
+import { Amount } from "./columns";
 import { tradeSource } from "./source";
 import { TradeForm } from "./TradeForm";
 
@@ -43,26 +50,17 @@ export function InvestmentsPage({ filters }: { filters: Filters | undefined }) {
       title="Investments"
       subtitle="Stocks and funds your household has bought and sold."
       home={home}
-      totals={(shown) => {
-        const sum = (cents: (row: TradeRow) => number) =>
-          sumText(
-            shown.map((row) => ({ cents: cents(row), currency: row.currency })),
-            home,
-          );
-        const traded = (side: TradeRow["side"]) => (row: TradeRow) =>
-          row.side === side ? Math.abs(cashChange(row) ?? 0) : 0;
-        const totals: [label: string, value: string][] = [
-          ...sharesLeft(shown),
-          ["Bought", sum(traded("buy"))],
-          ["Sold", sum(traded("sell"))],
-        ];
-        if (shown.some(({ fee }) => fee)) totals.push(["Fees", sum(({ fee }) => fee)]);
-        return totals;
-      }}
+      totals={(shown) => [
+        ...sharesLeft(shown),
+        ...totalsOf(shown).map(({ label, amounts }): [string, string] => [
+          label,
+          sumText(amounts, home),
+        ]),
+      ]}
       rowMenu={() => []}
       itemOf={(row) => ({
         icon: "trending",
-        title: `${row.side === "buy" ? "Bought" : "Sold"} ${row.symbol ? stockLabel(row) : "…"}`,
+        title: titleOf(row),
         detail: quantityText(row, accountName(row.accountId)),
         amount: cashChange(row) === null ? <Need text="Not complete" /> : <Amount row={row} />,
         extra: null,

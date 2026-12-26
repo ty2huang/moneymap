@@ -5,7 +5,7 @@ import { Icon } from "./Icon";
 import { Txt } from "./Txt";
 import { colors } from "./theme";
 
-type Look = "primary" | "secondary" | "ghost" | "danger";
+type Look = "primary" | "soft" | "secondary" | "ghost" | "danger" | "onDeep";
 
 interface Props {
   label: string;
@@ -20,9 +20,19 @@ interface Props {
 
 const INKS: Record<Look, string> = {
   primary: "#ffffff",
+  soft: colors.deep,
   secondary: colors.text,
-  ghost: colors.text2,
+  ghost: colors.accent,
   danger: colors.danger,
+  onDeep: colors.text,
+};
+const BACKS: Record<Look, [back: string, pressed: string]> = {
+  primary: [colors.accent, colors.accentPressed],
+  soft: [colors.accentSoft, "#c9e4dc"],
+  secondary: ["#dfe9e5", "#cddad5"],
+  ghost: ["transparent", colors.surface3],
+  danger: [colors.downSoft, "#f9d8cc"],
+  onDeep: ["#ffffff", colors.onDeep],
 };
 
 export const Button = ({
@@ -41,13 +51,12 @@ export const Button = ({
     onPress={onPress}
     style={({ pressed }) => [
       styles.button,
-      styles[look],
-      pressed && (look === "primary" ? styles.primaryPressed : styles.pressed),
+      { backgroundColor: BACKS[look][pressed ? 1 : 0] },
       isDisabled && styles.disabled,
     ]}
   >
-    {image ?? (icon && <Icon name={icon} size={18} color={INKS[look]} />)}
-    <Txt look="strong" color={INKS[look]} numberOfLines={1}>
+    {image ?? (icon && <Icon name={icon} size={19} color={INKS[look]} />)}
+    <Txt look="strong" color={INKS[look]} numberOfLines={1} style={styles.text}>
       {label}
     </Txt>
   </Pressable>
@@ -57,26 +66,28 @@ interface IconButtonProps {
   icon: IconName;
   label: string;
   color?: string;
+  // Puts it on a circle of its own.
+  isFilled?: boolean;
   isDisabled?: boolean;
   onPress: () => void;
 }
 
 export const IconButton = (props: IconButtonProps) => {
-  const { icon, label, color = colors.text2, isDisabled, onPress } = props;
+  const { icon, label, color = colors.text, isFilled = false, isDisabled, onPress } = props;
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       disabled={isDisabled}
-      hitSlop={6}
       onPress={onPress}
       style={({ pressed }) => [
         styles.icon,
-        pressed && styles.pressed,
+        isFilled && styles.filled,
+        pressed && styles.iconPressed,
         isDisabled && styles.disabled,
       ]}
     >
-      <Icon name={icon} color={color} />
+      <Icon name={icon} size={22} color={color} />
     </Pressable>
   );
 };
@@ -88,8 +99,14 @@ interface LinkProps {
 }
 
 export const TextLink = ({ label, isDisabled, onPress }: LinkProps) => (
-  <Pressable accessibilityRole="link" hitSlop={10} disabled={isDisabled} onPress={onPress}>
-    <Txt look="label" color={colors.accent} style={styles.link}>
+  <Pressable
+    accessibilityRole="button"
+    hitSlop={12}
+    disabled={isDisabled}
+    onPress={onPress}
+    style={({ pressed }) => pressed && styles.linkPressed}
+  >
+    <Txt color={colors.accent} style={styles.link}>
       {label}
     </Txt>
   </Pressable>
@@ -101,27 +118,23 @@ export const ButtonRow = ({ children }: { children: ReactNode }) => (
 
 const styles = StyleSheet.create({
   button: {
-    minHeight: 46,
-    paddingHorizontal: 16,
+    minHeight: 52,
+    paddingHorizontal: 18,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
     gap: 8,
-    borderRadius: 10,
+    borderRadius: 16,
     borderCurve: "continuous",
-    borderWidth: 1,
-    borderColor: "transparent",
     flexGrow: 1,
     flexShrink: 1,
   },
-  primary: { backgroundColor: colors.accent },
-  primaryPressed: { backgroundColor: colors.accentPressed },
-  secondary: { backgroundColor: colors.surface, borderColor: colors.borderStrong },
-  ghost: {},
-  danger: { backgroundColor: colors.surface, borderColor: "#f1c0ba" },
-  pressed: { backgroundColor: colors.surface3 },
+  text: { flexShrink: 1 },
   disabled: { opacity: 0.5 },
-  icon: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: 10 },
+  icon: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 22 },
+  filled: { backgroundColor: colors.surface3 },
+  iconPressed: { backgroundColor: colors.borderStrong },
   row: { flexDirection: "row", gap: 10 },
-  link: { textDecorationLine: "underline" },
+  link: { fontWeight: "600" },
+  linkPressed: { opacity: 0.6 },
 });

@@ -1,7 +1,14 @@
+import {
+  type AssetProblems,
+  type AssetValues,
+  fieldsOf,
+  type NewValue,
+  readAsset,
+} from "@moneymap/client/assets/form";
 import { ASSET_TYPES, worthOf } from "@moneymap/client/data/assets";
-import type { Asset, AssetType, ValuationMethod } from "@moneymap/client/data/model";
+import type { Asset, AssetType } from "@moneymap/client/data/model";
 import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
-import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { useState } from "react";
 import { useHousehold, useHouseholdState } from "../app/household";
 import { DateInput } from "../ui/DateInput";
@@ -9,9 +16,7 @@ import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { LoanSelect } from "./loan";
-import { MethodSelect, type NewValue } from "./ValueDialog";
-
-export type AssetValues = Omit<Asset, "id" | "soldOn" | "soldPrice">;
+import { MethodSelect } from "./ValueDialog";
 
 interface Props {
   // Null to add one.
@@ -22,69 +27,25 @@ interface Props {
   returnFocus?: () => HTMLElement | null;
 }
 
-type Problems = Partial<
-  Record<"name" | "purchasedOn" | "purchasePrice" | "value" | "valuedOn", string>
->;
-
-const optionalCents = (text: string) =>
-  text.trim() ? (parseMoney(text)?.cents ?? Number.NaN) : null;
-const isWrong = (cents: number | null) => cents !== null && !(cents >= 0);
-
 export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   const { people } = useHousehold();
   const records = useHouseholdState((s) => s.records);
   const worth = asset && worthOf(asset, records);
   const today = todayISO();
-  const [fields, setFields] = useState({
-    name: asset?.name ?? "",
-    type: asset?.type ?? ("realEstate" as AssetType),
-    ownerId: asset?.ownerId ?? "",
-    purchasedOn: asset?.purchasedOn ?? "",
-    purchasePrice: asset?.purchasePrice == null ? "" : centsText(asset.purchasePrice),
-    loanId: asset?.loanId ?? "",
-    notes: asset?.notes ?? "",
-    value: "",
-    valuedOn: today,
-    method: "estimate" as ValuationMethod,
-  });
-  const [problems, setProblems] = useState<Problems>({});
+  const [fields, setFields] = useState(() => fieldsOf(asset, today));
+  const [problems, setProblems] = useState<AssetProblems>({});
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
   const owners = people.filter((p) => !p.hasLeft || p.userId === asset?.ownerId);
   const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
-    const found: Problems = {};
-    const name = fields.name.trim();
-    const purchasePrice = optionalCents(fields.purchasePrice);
-    const value = asset ? null : (parseMoney(fields.value)?.cents ?? Number.NaN);
-    if (!name) found.name = "Give this asset a name.";
-    if (fields.purchasedOn > today && fields.purchasedOn !== asset?.purchasedOn) {
-      found.purchasedOn = "The date can’t be in the future.";
-    } else if (asset?.soldOn && fields.purchasedOn > asset.soldOn) {
-      found.purchasedOn = `It was sold on ${fmtDate(asset.soldOn)}, so it was bought by then.`;
-    }
-    if (isWrong(purchasePrice)) found.purchasePrice = "Enter an amount, or leave it empty.";
-    if (isWrong(value)) found.value = "Enter what it’s worth today.";
-    if (!asset && (!fields.valuedOn || fields.valuedOn > today)) {
-      found.valuedOn = "Pick a date that isn’t in the future.";
-    }
-    setProblems(found);
-    if (Object.keys(found).length) {
+    const read = readAsset(fields, asset, today);
+    if ("problems" in read) {
+      setProblems(read.problems);
       focusFirstError();
       return;
     }
-    onSave(
-      {
-        name,
-        type: fields.type,
-        ownerId: fields.ownerId || null,
-        purchasedOn: fields.purchasedOn || null,
-        purchasePrice,
-        loanId: fields.loanId || null,
-        notes: fields.notes.trim(),
-      },
-      value === null ? null : { date: fields.valuedOn, value, method: fields.method },
-    );
+    onSave(read.values, read.now);
   }
 
   const amountField = (label: string, key: "purchasePrice" | "value", isOptional = false) => (

@@ -1,13 +1,13 @@
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import { monthText } from "@moneymap/client/lib/months";
+import { type Segment, yearsIn } from "@moneymap/client/reports/breakdown";
+import { amountIn, hasAmounts, type Period, type PivotRow } from "@moneymap/client/reports/pivot";
+import { labelledOf, scaleOf, ticksFor, withLeast } from "@moneymap/client/reports/scale";
 import type { CSSProperties } from "react";
 import { PlainList } from "../ui/PlainList";
 import { useGridKeys } from "../ui/useGridKeys";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
-import { type Segment, yearsIn } from "./breakdown";
-import { amountIn, hasAmounts, type Period, type PivotRow } from "./pivot";
-import { labelledOf, scaleOf, ticksFor, withLeast } from "./scale";
 
 // Fits the total, or the places to click for eight thin pieces.
 const TOP = 32;

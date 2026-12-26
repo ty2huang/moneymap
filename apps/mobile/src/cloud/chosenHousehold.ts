@@ -1,5 +1,6 @@
 import { createStore } from "zustand/vanilla";
 import { secrets } from "../device/secrets";
+import { untilSignedOut } from "./session";
 
 const KEY = "household";
 
@@ -24,6 +25,14 @@ export function chooseFrom(households: readonly { id: string }[]) {
   const { id } = chosenHousehold.getState();
   const [first] = households;
   if (first && !households.some((household) => household.id === id)) openHousehold(first.id);
+}
+
+// For work that takes a while: call it at the start, and what it returns at the end, to see if the person can still be
+// told how it went.
+export function untilClosed(): () => boolean {
+  const isSignedIn = untilSignedOut();
+  const { id } = chosenHousehold.getState();
+  return () => isSignedIn() && chosenHousehold.getState().id === id;
 }
 
 export function openHousehold(id: string) {

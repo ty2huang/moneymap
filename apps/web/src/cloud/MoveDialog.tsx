@@ -1,12 +1,11 @@
-import { Code } from "@connectrpc/connect";
-import { codeOf } from "@moneymap/client/cloud/calls";
+import { householdKey } from "@moneymap/client/cloud/household";
+import { whyNotMoved } from "@moneymap/client/cloud/moving";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
 import { households } from "./api";
-import { householdKey } from "./householdDetails";
 import { PairingFields, usePairing } from "./pairing";
 
 interface Props {
@@ -15,15 +14,6 @@ interface Props {
   isOldOnline: boolean;
   onClose: () => void;
 }
-
-const problemOf = (code: Code | undefined, oldComputer: string) =>
-  code === Code.FailedPrecondition
-    ? `The records can’t be copied from ${oldComputer} now. Check that it’s on and has the newest MoneyMap Server.`
-    : code === Code.Unimplemented
-      ? "The new computer has an older MoneyMap Server. Install the newest one on it, then try again."
-      : code === Code.Unavailable
-        ? "MoneyMap Server is being updated on one of the computers. Try again in a few minutes."
-        : "The move couldn’t be started. Check your connection and try again.";
 
 export function MoveDialog(props: Props) {
   const { householdId, oldComputer, isOldOnline, onClose } = props;
@@ -36,7 +26,7 @@ export function MoveDialog(props: Props) {
     onSuccess: onClose,
     onError(error) {
       if (pairing.explain(error)) return;
-      toast(problemOf(codeOf(error), oldComputer), "error");
+      toast(whyNotMoved(error, oldComputer), "error");
     },
     onSettled() {
       // Not returned, because the dialog would stay busy for as long as the cloud can't be reached.

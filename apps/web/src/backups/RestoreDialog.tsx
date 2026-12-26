@@ -1,9 +1,9 @@
+import { reasonText } from "@moneymap/client/backups/times";
 import { ago } from "@moneymap/client/lib/dates";
 import type { Backup, ListBackupsResponse } from "@moneymap/contract/home";
 import { useId, useState } from "react";
 import { Dialog } from "../ui/Dialog";
 import { BackupTime, madeAt } from "./BackupTime";
-import { reasonText } from "./times";
 import { useBackupList, useBackupTask } from "./useBackups";
 
 interface Props {

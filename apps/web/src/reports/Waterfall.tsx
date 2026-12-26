@@ -1,9 +1,16 @@
 import { type Currency, compactMoney, money, wholeChange } from "@moneymap/client/lib/money";
+import {
+  brief,
+  isToday,
+  type Point,
+  type Step,
+  stepsBetween,
+  whenOf,
+} from "@moneymap/client/reports/netWorth";
+import { scaleOf, ticksFor } from "@moneymap/client/reports/scale";
 import type { MouseEvent, ReactNode } from "react";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
-import { isToday, type Point, type Step, stepsBetween, whenOf } from "./netWorth";
-import { scaleOf, ticksFor } from "./scale";
 
 interface Props {
   from: Point;
@@ -60,15 +67,6 @@ export function Waterfall({ from, to, home }: Props) {
       </div>
     </>
   );
-}
-
-// For phones, such as "$520K" and "+$25.4K".
-function brief(cents: number, home: Currency, isChange: boolean) {
-  const size = Math.abs(cents);
-  if (size < 1000_00) {
-    return isChange ? wholeChange(cents, home) : money(cents, home, { whole: true });
-  }
-  return `${isChange && cents > 0 ? "+" : ""}${compactMoney(cents, home, size < 100_000_00 ? 1 : 0)}`;
 }
 
 function Bars({ from, to, home, steps, width }: Props & { steps: Step[]; width: number }) {

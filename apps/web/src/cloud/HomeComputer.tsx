@@ -1,8 +1,14 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Code } from "@connectrpc/connect";
-import { hasNewer, isServerOnline, needsUpdate } from "@moneymap/client/cloud/serverStates";
+import { CANCEL_MOVE_PROBLEMS } from "@moneymap/client/cloud/household";
+import { moveText } from "@moneymap/client/cloud/moving";
+import {
+  canUpdateNow,
+  isServerOnline,
+  needsUpdate,
+  versionNote,
+} from "@moneymap/client/cloud/serverStates";
 import { type HomeServer, MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
-import { type ReactNode, useState } from "react";
+import { useState } from "react";
 import { OnlineState } from "../backups/OnlineState";
 import { ServerCard, ServerRow } from "../backups/ServerCard";
 import { Icon } from "../ui/Icon";
@@ -18,14 +24,13 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
   const { update } = useServerUpdate(householdId);
   const [open, setOpen] = useState<"rename" | "move" | null>(null);
   const close = () => setOpen(null);
-  const { server, move } = details.household ?? {};
-  if (!server) return null;
+  const { household } = details;
+  if (!household?.server) return null;
+  const { server, move } = household;
   const { label, state, lastSeenAt } = server;
   const isOnline = isServerOnline(server);
   const isUpdating = state === ServerState.UPDATING;
   const hasFailed = state === ServerState.UPDATE_FAILED;
-  const canUpdate =
-    isOnline && server.canUpdate && !move && (hasFailed || needsUpdate(server) || hasNewer(server));
   return (
     <ServerCard
       computer={<strong>{label}</strong>}
@@ -64,7 +69,7 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
                     Move
                   </button>
                 )}
-                {canUpdate && (
+                {canUpdateNow(household) && (
                   <button type="button" className="btn btn-primary btn-sm" onClick={update}>
                     {hasFailed ? "Try again" : "Update now"}
                   </button>
@@ -102,10 +107,7 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
                   change({
                     save: () => households.cancelServerMove({ householdId }),
                     done: "The move was cancelled",
-                    problems: {
-                      [Code.FailedPrecondition]:
-                        "It’s too late to cancel. The move is almost done.",
-                    },
+                    problems: CANCEL_MOVE_PROBLEMS,
                   })
               : undefined
           }
@@ -139,20 +141,11 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
 }
 
 function Version({ server }: { server: HomeServer }) {
-  const { state, version, latestVersion } = server;
-  const isInstalling = state === ServerState.UPDATING;
-  let note: ReactNode = null;
-  if (state === ServerState.UPDATE_FAILED) {
-    note = <span className="is-late">update failed</span>;
-  } else if (hasNewer(server) && (isInstalling || isServerOnline(server))) {
-    note = `${latestVersion} is ${isInstalling ? "being installed" : "ready"}`;
-  } else if (latestVersion && isServerOnline(server) && !needsUpdate(server)) {
-    note = "up to date";
-  }
+  const note = versionNote(server);
   return (
     <>
-      version {version}
-      {note && <>, {note}</>}
+      version {server.version}
+      {note && <>, {note.isLate ? <span className="is-late">{note.text}</span> : note.text}</>}
     </>
   );
 }
@@ -163,22 +156,15 @@ interface MovingProps {
   onCancel: (() => void) | undefined;
 }
 
-function Moving({ move: { serverLabel, state }, oldComputer, onCancel }: MovingProps) {
-  const progress: Partial<Record<MoveState, string>> = {
-    [MoveState.FINISHING]: "Almost done.",
-    [MoveState.NEW_SERVER_OFFLINE]: `${serverLabel} is offline. Turn it on to continue.`,
-    [MoveState.OLD_SERVER_UNREACHABLE]: `${serverLabel} can’t reach ${oldComputer}. Check that both are on and online.`,
-    [MoveState.NEW_SERVER_TOO_OLD]: `Install the newest MoneyMap Server on ${serverLabel} to continue.`,
-    [MoveState.FAILED]: `${serverLabel} couldn’t save the records. Check that its disk has room. It keeps trying.`,
-  };
+function Moving({ move, oldComputer, onCancel }: MovingProps) {
   return (
     <div className="moving" role="status">
       <Icon name="transfer" size={18} />
       <div>
-        <strong>Moving to {serverLabel}</strong>
-        <p>{progress[state] ?? "Copying the records. Nobody can use them until it’s done."}</p>
+        <strong>Moving to {move.serverLabel}</strong>
+        <p>{moveText(move, oldComputer)}</p>
       </div>
-      {onCancel && state !== MoveState.FINISHING && (
+      {onCancel && move.state !== MoveState.FINISHING && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel}>
           Cancel move
         </button>

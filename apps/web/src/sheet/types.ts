@@ -1,7 +1,7 @@
 import type { SheetName } from "@moneymap/client/data/history";
 import type { RecordSpot } from "@moneymap/client/data/presence";
+import type { FilterItem } from "@moneymap/client/lib/filters";
 import type { Currency } from "@moneymap/client/lib/money";
-import type { Months } from "@moneymap/client/lib/months";
 import type { IconName } from "@moneymap/client/look/icons";
 import type { ReactNode } from "react";
 
@@ -25,12 +25,6 @@ export interface Option<P> {
   isSearchOnly?: boolean;
 }
 
-export interface FilterItem {
-  key: string;
-  label: string;
-  group?: string | undefined;
-}
-
 export interface FilterSpec<R> {
   text?: (row: R) => string;
   // Signs are ignored unless one is typed, so 100 to 200 also finds −150.
@@ -43,16 +37,6 @@ export interface FilterSpec<R> {
   nameOf?: (key: string) => string;
   date?: (row: R) => string;
 }
-
-export interface ColumnFilter {
-  q?: string;
-  min?: string;
-  max?: string;
-  keys?: readonly string[];
-  months?: Months;
-}
-
-export type Filters = Readonly<Record<string, ColumnFilter>>;
 
 export interface NamedFilter<R> {
   key: string;

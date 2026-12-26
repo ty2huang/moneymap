@@ -1,15 +1,14 @@
-import { groupOf } from "@moneymap/client/data/accounts";
 import { fmtDate } from "@moneymap/client/lib/dates";
+import type { Filters } from "@moneymap/client/lib/filters";
 import { money, sumText } from "@moneymap/client/lib/money";
+import { titleOf } from "@moneymap/client/transfers/form";
+import { ELSEWHERE, sentIn, totalsOf } from "@moneymap/client/transfers/rows";
 import { useState, useSyncExternalStore } from "react";
 import { useStore } from "zustand";
 import { useHousehold } from "../app/household";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import type { Filters } from "../sheet/types";
-import { ELSEWHERE } from "./columns";
-import { costOf, receivedIn, receivedOf, sentIn, type TransferRow } from "./rows";
 import { transferSource } from "./source";
 import { TransferForm } from "./TransferForm";
 
@@ -19,7 +18,10 @@ export function TransfersPage({ filters }: { filters: Filters | undefined }) {
   const [model] = useState(() => new SheetModel(source, filters));
   const { context } = useSyncExternalStore(source.subscribe, source.read);
   const { home } = context;
-  const accountIds = useStore(model.store, (s) => s.view.filters.account?.keys);
+  const accountIds = useStore(
+    model.store,
+    (s) => (s.view.filters.account ?? s.view.filters.loan)?.keys,
+  );
   const ownId = accountIds?.length === 1 ? accountIds[0] : undefined;
 
   return (
@@ -28,33 +30,18 @@ export function TransfersPage({ filters }: { filters: Filters | undefined }) {
       title="Transfers"
       subtitle="Money moved between your household’s accounts."
       home={home}
-      totals={(shown) => {
-        const sent = (row: TransferRow) => ({ cents: row.sent ?? 0, currency: sentIn(row, home) });
-        const received = (row: TransferRow) => ({
-          cents: receivedOf(row) ?? 0,
-          currency: receivedIn(row, home),
-        });
-        const loans = shown.filter(({ to }) => to && groupOf(to) === "loan");
-        const costs = shown.flatMap((row) => {
-          const { cents = 0 } = costOf(row) ?? {};
-          return cents ? [{ cents, currency: sentIn(row, home) }] : [];
-        });
-        const moved: [label: string, value: string][] = ownId
-          ? [
-              ["In", sumText(shown.filter(({ toId }) => toId === ownId).map(received), home)],
-              ["Out", sumText(shown.filter(({ fromId }) => fromId === ownId).map(sent), home)],
-            ]
-          : [["Transferred", sumText(shown.map(sent), home)]];
-        if (loans.length) moved.push(["Loan principal", sumText(loans.map(received), home)]);
-        if (costs.length) moved.push(["Interest & fees", sumText(costs, home)]);
-        return moved;
-      }}
+      totals={(shown) =>
+        totalsOf(shown, ownId ?? null, home).map(({ label, amounts }) => [
+          label,
+          sumText(amounts, home),
+        ])
+      }
       rowMenu={() => []}
       itemOf={(row) => {
         const arrived = fmtDate(row.receivedOn, { month: "short", day: "numeric" });
         return {
           icon: "transfer",
-          title: `To ${row.to?.name ?? ELSEWHERE}`,
+          title: titleOf(row),
           detail: [
             row.receivedOn === row.date ? "" : `Received ${arrived}`,
             `From ${row.from?.name ?? ELSEWHERE}`,

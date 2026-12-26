@@ -2,20 +2,19 @@ import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
 import { same } from "@moneymap/client/lib/words";
-import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, NamedFilter, Parsed } from "../sheet/types";
 import {
   costOf,
-  feePayerOf,
+  ELSEWHERE,
   isExchange,
   receivedIn,
   receivedOf,
   sentIn,
   type TransferPatch,
   type TransferRow,
-} from "./rows";
+} from "@moneymap/client/transfers/rows";
+import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
+import type { Column, NamedFilter, Parsed } from "../sheet/types";
 
-export const ELSEWHERE = "Elsewhere";
 const COSTS = { fee: "Fee", interest: "Interest" };
 
 export interface SheetContext {
@@ -31,7 +30,7 @@ function parseAmount(text: string): { cents: number } | { error: string } {
   return cents === undefined ? { error: `“${text}” isn’t an amount.` } : { cents: Math.abs(cents) };
 }
 
-const nameIn = (accounts: Account[]) => (id: string) =>
+export const nameIn = (accounts: Account[]) => (id: string) =>
   accounts.find((a) => a.id === id)?.name ?? "";
 
 function sideColumn(
@@ -197,22 +196,9 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
 // Either end, for opening this page from somewhere that's about one account.
 export const ownAccountFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
   key: "account",
-  label: "Account",
+  label: "To or from",
   filter: {
     keysOf: ({ from, to }) => [from, to].flatMap((account) => account?.id ?? []),
-    nameOf: nameIn(accounts),
-  },
-});
-
-// Only the transfers with a fee, for opening this page from an account's fees.
-export const feePayerFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
-  key: "feePayer",
-  label: "Fee paid from",
-  filter: {
-    keysOf(row) {
-      const payer = feePayerOf(row);
-      return payer ? [payer.id] : [];
-    },
     nameOf: nameIn(accounts),
   },
 });

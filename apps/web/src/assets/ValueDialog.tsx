@@ -1,13 +1,17 @@
+import {
+  blankValue,
+  type NewValue,
+  readValue,
+  type ValueFields,
+} from "@moneymap/client/assets/form";
 import { METHODS, type Worth } from "@moneymap/client/data/assets";
-import type { Asset, AssetValue, ValuationMethod } from "@moneymap/client/data/model";
+import type { Asset, ValuationMethod } from "@moneymap/client/data/model";
 import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
-import { type Currency, money, parseMoney } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { type ReactNode, useState } from "react";
 import { DateInput } from "../ui/DateInput";
 import { type ControlProps, Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
-
-export type NewValue = Pick<AssetValue, "date" | "value" | "method">;
 
 interface Props {
   asset: Asset;
@@ -22,21 +26,16 @@ interface Props {
 
 export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }: Props) {
   const today = todayISO();
-  const [text, setText] = useState("");
-  const [date, setDate] = useState(today);
-  const [method, setMethod] = useState<ValuationMethod>(
-    // What it was bought for says nothing of how it's valued now.
-    worth && worth.method !== "purchasePrice" ? worth.method : "estimate",
-  );
+  const [fields, setFields] = useState(() => blankValue(today, worth?.method));
+  const change = (patch: Partial<ValueFields>) => setFields((now) => ({ ...now, ...patch }));
   const [isChecked, setIsChecked] = useState(false);
-  const cents = parseMoney(text)?.cents;
-  const textError = cents === undefined || cents < 0 ? "Enter what it’s worth." : undefined;
-  const dateError = !date || date > today ? "Pick a date that isn’t in the future." : undefined;
+  const read = readValue(fields, today);
+  const problems = isChecked && "problems" in read ? read.problems : null;
 
   function submit() {
     setIsChecked(true);
-    if (textError || dateError || cents === undefined) focusFirstError();
-    else onSave({ date, value: cents, method });
+    if ("problems" in read) focusFirstError();
+    else onSave(read.now);
   }
 
   return (
@@ -60,7 +59,7 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
         </div>
       )}
       <div className="form-grid">
-        <Field label="New value" prefix={home} error={isChecked ? textError : undefined}>
+        <Field label="New value" prefix={home} error={problems?.value}>
           {(field) => (
             <input
               {...field}
@@ -69,16 +68,29 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
               inputMode="decimal"
               autoComplete="off"
               placeholder="0"
-              value={text}
-              onChange={(e) => setText(e.target.value)}
+              value={fields.value}
+              onChange={(e) => change({ value: e.target.value })}
             />
           )}
         </Field>
-        <Field label="Valued on" error={isChecked ? dateError : undefined}>
-          {(field) => <DateInput field={field} max={today} value={date} onChange={setDate} />}
+        <Field label="Valued on" error={problems?.valuedOn}>
+          {(field) => (
+            <DateInput
+              field={field}
+              max={today}
+              value={fields.valuedOn}
+              onChange={(valuedOn) => change({ valuedOn })}
+            />
+          )}
         </Field>
         <Field label="Source" isWide>
-          {(field) => <MethodSelect field={field} method={method} onChange={setMethod} />}
+          {(field) => (
+            <MethodSelect
+              field={field}
+              method={fields.method}
+              onChange={(method) => change({ method })}
+            />
+          )}
         </Field>
       </div>
       {children}

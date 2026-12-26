@@ -1,9 +1,13 @@
+import {
+  BLANK,
+  type ColumnFilter,
+  type FilterItem,
+  type ReportFilters,
+} from "@moneymap/client/lib/filters";
 import { parseMoney } from "@moneymap/client/lib/money";
 import { describeMonths, includesMonth } from "@moneymap/client/lib/months";
 import { containsAll } from "@moneymap/client/lib/words";
-import type { ColumnFilter, FilterItem, FilterSpec, NamedFilter, SheetData } from "./types";
-
-export const BLANK = "";
+import type { FilterSpec, NamedFilter, SheetData } from "./types";
 
 function isInRange(cents: number | null, min = "", max = ""): boolean {
   if (cents === null) return false;
@@ -26,6 +30,16 @@ export function matchesFilter<R>(spec: FilterSpec<R>, filter: ColumnFilter, row:
     !(filter.min || filter.max) || isInRange(spec.cents?.(row) ?? null, filter.min, filter.max)
   );
 }
+
+export const namedFilters = <R>(
+  filters: ReportFilters<R>,
+  accountName: (id: string) => string,
+): NamedFilter<R>[] =>
+  Object.entries(filters).map(([key, { label, accountsOf }]) => ({
+    key,
+    label,
+    filter: { keysOf: accountsOf, nameOf: accountName },
+  }));
 
 export const filtersIn = <R, P>({
   columns,

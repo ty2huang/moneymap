@@ -1,5 +1,5 @@
+import { reasonText } from "@moneymap/client/backups/times";
 import { type Backup, type InspectBackupResponse, Problem_Kind } from "@moneymap/contract/control";
-import { reasonText } from "@moneymap/web/backups/times";
 import { Dialog, Field } from "@moneymap/web/ui/Dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";

@@ -1,7 +1,8 @@
 import { ACCOUNT_TYPES, groupOf, isOwed } from "../data/accounts";
-import type { Account } from "../data/model";
+import type { Account, Records } from "../data/model";
 import type { Balance } from "../data/reports";
 import { type AmountInHome, type Currency, money, totalText } from "../lib/money";
+import { inWords } from "../lib/words";
 import { percentText } from "./accountFields";
 
 // Undefined until the server has worked them out.
@@ -58,28 +59,43 @@ export const creditUsed = (a: Account, { amount }: Balance) =>
       }
     : null;
 
-// A line for under its balance. Null if there's nothing to say.
-export function balanceNote(a: Account, { amount, growth }: Balance): string | null {
+export const rateText = ({ interestRate }: Account): string =>
+  interestRate === null ? "" : `${percentText(interestRate)}%`;
+
+// What an investment has gained, or what's paid off a loan. Empty if that's nothing.
+export function changeText(a: Account, { amount, growth }: Balance): string {
   const whole = (cents: number) => money(cents, a.currency, { whole: true });
   if (!isOwed(groupOf(a))) {
     // Less than half a dollar would show as $0.
-    if (Math.abs(growth) < 50) return null;
+    if (Math.abs(growth) < 50) return "";
     return `${whole(Math.abs(growth))} ${growth > 0 ? "gain" : "loss"}`;
   }
   const repaid = a.startBalance - amount;
-  return (
-    [
-      a.interestRate !== null ? `${percentText(a.interestRate)}%` : "",
-      repaid > 0 ? `${whole(repaid)} paid down` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ") || null
-  );
+  return repaid > 0 ? `${whole(repaid)} paid down` : "";
 }
+
+// A line for under its balance. Null if there's nothing to say.
+export const balanceNote = (a: Account, balance: Balance): string | null =>
+  [isOwed(groupOf(a)) && rateText(a), changeText(a, balance)].filter(Boolean).join(" · ") || null;
 
 // Up to four letters.
 export function institutionInitials(name: string): string {
   const [first = "", second = ""] = name.trim().split(/\s+/);
   const text = /^[A-Z]{2,4}$/.test(first) ? first : first.charAt(0) + second.charAt(0);
   return text.toUpperCase();
+}
+
+// What's deleted along with an account, such as "3 transactions and 1 transfer". Empty if there's nothing.
+export function goesWith(id: string, { transaction, transfer, trade }: Records): string {
+  const counts = [
+    { noun: "transaction", n: [...transaction.values()].filter((t) => t.accountId === id).length },
+    {
+      noun: "transfer",
+      n: [...transfer.values()].filter((t) => t.fromId === id || t.toId === id).length,
+    },
+    { noun: "trade", n: [...trade.values()].filter((t) => t.accountId === id).length },
+  ];
+  return inWords(
+    counts.filter(({ n }) => n).map(({ noun, n }) => `${n} ${noun}${n === 1 ? "" : "s"}`),
+  );
 }

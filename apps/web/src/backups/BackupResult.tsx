@@ -1,33 +1,20 @@
+import { resultOf } from "@moneymap/client/backups/result";
+import { reasonText } from "@moneymap/client/backups/times";
 import type { Backup, ServerStatus } from "@moneymap/contract/home";
 import { Dialog } from "../ui/Dialog";
 import { BackupTime } from "./BackupTime";
-import { BackupProblem } from "./backupTask";
-import { reasonText } from "./times";
 import { useLatestTask } from "./useBackups";
 
 // Says how a backup or restore went, also to someone who has gone to another page since.
 export function BackupResult() {
   const { latest, forget } = useLatestTask();
   if (!latest || latest.isPending) return null;
-  const { restored, status, error } = latest;
-  const failed = restored ? "Restore failed" : "Backup failed";
-  const worked = restored
-    ? "Backup restored"
-    : status?.backupTask?.unchanged
-      ? "Already backed up"
-      : "Backup successful";
-  const title = !error ? worked : (error instanceof BackupProblem && error.title) || failed;
+  const { title, text } = resultOf(latest);
+  const { restored, status } = latest;
   return (
     <Dialog title={title} size="sm" cancelLabel="OK" onClose={forget}>
       <p className="confirm-text">
-        {error?.message ??
-          (restored && status ? (
-            <Restored backup={restored} status={status} />
-          ) : status?.backupTask?.unchanged ? (
-            "Nothing has changed since the last backup, so no new one was made."
-          ) : (
-            "Your household’s records are backed up."
-          ))}
+        {text ?? (restored && status && <Restored backup={restored} status={status} />)}
       </p>
     </Dialog>
   );

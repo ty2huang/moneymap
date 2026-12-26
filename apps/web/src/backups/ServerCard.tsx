@@ -1,4 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
+import { isOverdue, momentText, scheduleText } from "@moneymap/client/backups/times";
 import { ago, daysSince, todayISO } from "@moneymap/client/lib/dates";
 import type { IconName } from "@moneymap/client/look/icons";
 import type { ServerStatus } from "@moneymap/contract/home";
@@ -11,7 +12,6 @@ import { toast } from "../ui/toast";
 import { BackupActions } from "./BackupActions";
 import { ScheduleDialog } from "./ScheduleDialog";
 import { useScheduleChange, useServerStatus } from "./serverStatus";
-import { isOverdue, momentText, scheduleText } from "./times";
 
 interface Props {
   // What to call the computer in a sentence.

@@ -1,8 +1,10 @@
+import { canHaveLoan, equityShare, type Owed } from "@moneymap/client/assets/worth";
 import { ASSET_TYPES, METHODS, type Worth } from "@moneymap/client/data/assets";
 import type { Account, Asset } from "@moneymap/client/data/model";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { Delta, percent } from "../ui/Delta";
+import { percent } from "@moneymap/client/lib/percent";
+import { Delta } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
 
 interface Props {
@@ -10,8 +12,7 @@ interface Props {
   ownerName: string;
   worth: Worth | null;
   loan: Account | undefined;
-  // Null without an exchange rate, and undefined until the server has worked it out.
-  owed: number | null | undefined;
+  owed: Owed;
   home: Currency;
   // Left out for people who can't edit.
   onLinkLoan?: (() => void) | undefined;
@@ -24,7 +25,6 @@ export function AssetCard(props: Props) {
   const { label, icon } = ASSET_TYPES[type];
   const now = soldOn ? soldPrice : (worth?.value ?? null);
   const whole = (cents: number) => money(cents, home, { whole: true });
-  const canHaveLoan = type === "realEstate" || type === "vehicle";
   return (
     <article className={`card asset-card ${soldOn ? "is-sold" : ""}`} aria-label={name}>
       <header className="asset-head">
@@ -93,7 +93,7 @@ export function AssetCard(props: Props) {
         </div>
       </dl>
       {!soldOn && loan && <Equity value={now} loan={loan} owed={owed} home={home} />}
-      {!soldOn && !loan && canHaveLoan && onLinkLoan && (
+      {!soldOn && !loan && canHaveLoan(asset) && onLinkLoan && (
         <button type="button" className="link-subtle" onClick={onLinkLoan}>
           <Icon name="link" size={14} /> Link a mortgage or loan to see equity
         </button>
@@ -105,7 +105,7 @@ export function AssetCard(props: Props) {
 interface EquityProps {
   value: number | null;
   loan: Account;
-  owed: Props["owed"];
+  owed: Owed;
   home: Currency;
 }
 
@@ -123,13 +123,12 @@ function Equity({ value, loan, owed, home }: EquityProps) {
       </div>
     );
   }
-  const equity = value - owed;
-  const share = value ? Math.max(0, Math.min(1, equity / value)) : 0;
+  const share = equityShare(value, owed);
   return (
     <div className="equity">
       <div className="equity-row">
         <span>Equity</span>
-        <strong>{money(equity, home, { whole: true })}</strong>
+        <strong>{money(value - owed, home, { whole: true })}</strong>
       </div>
       <div className="equity-bar" aria-hidden="true">
         <span style={{ width: `${share * 100}%` }} />
