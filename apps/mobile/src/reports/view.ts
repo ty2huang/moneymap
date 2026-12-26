@@ -101,9 +101,14 @@ export function behind({ drill }: PivotRow): Behind | null {
   const { page, filters } = drill;
   if (page !== "/transactions") {
     const [[filter, { keys: accountIds = [] }] = ["", {}]] = Object.entries(filters);
+    const [only = null, ...others] = accountIds;
+    const isOneAccount = filter === "account" && !others.length;
     return {
       page: page === "/transfers" ? "transfers" : "investments",
-      view: { ...wholeListView, part: { filter, accountIds } },
+      view: {
+        ...wholeListView,
+        ...(isOneAccount ? { accountId: only } : { part: { filter, accountIds } }),
+      },
     };
   }
   const { category, subcategory, type } = filters;

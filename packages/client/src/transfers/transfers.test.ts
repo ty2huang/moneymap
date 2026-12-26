@@ -158,13 +158,9 @@ describe("saving a form that was open for a while", () => {
 });
 
 test("counts for the same accounts as in the reports", () => {
-  const { interest, feePayer, loan } = REPORT_FILTERS;
-  const foundBy = (patch: TransferPatch) => {
-    const saved = transfer(patch);
-    const [row] = makeRowBuilder()(byId([saved]), recordsWith(saved).account);
-    if (!row) throw new Error("There's no row");
-    return [interest, feePayer, loan].map(({ accountsOf }) => accountsOf(row));
-  };
+  const { interest, feePayer, account: eitherEnd } = REPORT_FILTERS;
+  const foundBy = (patch: TransferPatch) =>
+    [interest, feePayer, eitherEnd].map(({ accountsOf }) => accountsOf(rowOf(transfer(patch))));
   const both = ["chequing", "savings"];
   expect(foundBy({ received: 9800 })).toEqual([[], ["chequing"], both]);
   expect(foundBy({ fromId: null, received: 9800 })).toEqual([[], ["savings"], ["savings"]]);
@@ -173,5 +169,4 @@ test("counts for the same accounts as in the reports", () => {
   const payment = ["chequing", "mortgage"];
   expect(foundBy({ toId: "mortgage", received: 4000 })).toEqual([["mortgage"], [], payment]);
   expect(foundBy({ toId: "mortgage", received: 10000 })).toEqual([[], [], payment]);
-  expect(foundBy({ toId: "mortgage", sent: null })).toEqual([[], [], []]);
 });

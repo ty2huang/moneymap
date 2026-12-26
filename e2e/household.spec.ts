@@ -46,6 +46,9 @@ test("a household pairs its home server and keeps its records there", async ({
   await expect(history.getByText("Jordan Lee added it")).toBeVisible();
   await computer.keyboard.press("Escape");
   await expect(history).toBeHidden();
+  await computer.getByRole("button", { name: "Actions for Everyday Chequing" }).click();
+  await computer.getByRole("menuitem", { name: "View transfers" }).click();
+  await expect(computer.getByText("To or from: Everyday Chequing")).toBeVisible();
 
   await openPage(computer, "Income & expenses");
   await expect(computer.getByRole("row", { name: "Expenses $46" })).toBeVisible();

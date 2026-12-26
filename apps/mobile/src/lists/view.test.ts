@@ -51,7 +51,6 @@ const records: Records = {
     transfer("payment", { toId: "loan", received: 4000 }),
     transfer("payment-without-interest", { toId: "loan", received: 10000 }),
     transfer("borrowed", { fromId: "loan", toId: "chequing" }),
-    transfer("unfinished", { toId: "loan", sent: null }),
   ]),
   trade: byId([
     trade("free", {}),
@@ -74,7 +73,7 @@ test("an amount in a report opens only the transfers that count in it", () => {
   expect(shown("feePayer", ["chequing"])).toEqual(["with-fee"]);
   expect(shown("feePayer", ["chequing", "savings"])).toEqual(["with-fee", "with-their-fee"]);
   expect(shown("interest", ["loan"])).toEqual(["payment"]);
-  expect(shown("loan", ["loan"])).toEqual(["borrowed", "payment", "payment-without-interest"]);
+  expect(shown("account", ["loan"])).toEqual(["borrowed", "payment", "payment-without-interest"]);
 });
 
 test("an amount in a report opens only the trades that count in it", () => {

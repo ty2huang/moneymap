@@ -73,10 +73,7 @@ export const REPORT_FILTERS = {
     label: "Fee paid from",
     accountsOf: (row) => costFrom(row, "fee", row.from ?? row.to),
   },
-  loan: {
-    label: "Paid to or from",
-    accountsOf: ({ sent, received, from, to }) => (sent || received ? idsOf([from, to]) : []),
-  },
+  account: { label: "To or from", accountsOf: ({ from, to }) => idsOf([from, to]) },
 } satisfies ReportFilters<TransferRow>;
 
 // What a search looks through.
