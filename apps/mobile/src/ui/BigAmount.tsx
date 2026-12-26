@@ -37,6 +37,8 @@ export const BigAmount = (props: Props) => {
         maxFontSizeMultiplier={1.2}
         placeholder="0.00"
         placeholderTextColor="#8b9a95"
+        // Android would draw it through the middle of the placeholder.
+        caretHidden={!value}
         selectionColor={colors.accent}
         style={[styles.input, value.length > LONG && styles.long]}
         value={value}

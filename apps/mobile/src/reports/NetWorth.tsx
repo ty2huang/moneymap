@@ -116,7 +116,7 @@ function Worth({ points }: { points: readonly Point[] }) {
   return (
     <>
       <Card>
-        <View style={styles.worth} accessible>
+        <View style={[styles.worth, points.length < 2 && styles.worthAlone]} accessible>
           <Txt look="label">Net worth {isToday(last) ? "today" : `on ${whenOf(last)}`}</Txt>
           <Txt look="amount" isNumber numberOfLines={1} adjustsFontSizeToFit>
             {wholeText(is, home)}
@@ -183,6 +183,7 @@ const Figure = ({ label, cents, change, isOwed, home }: FigureProps) => (
 
 const styles = StyleSheet.create({
   worth: { paddingHorizontal: 16, paddingTop: 14, gap: 3 },
+  worthAlone: { paddingBottom: 14 },
   tiles: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
   // Two beside each other.
   tile: { flexGrow: 1, flexBasis: "40%", paddingHorizontal: 14, paddingVertical: 12, gap: 1 },

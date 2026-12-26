@@ -20,33 +20,27 @@ interface Props {
 
 export const Pill = ({ parts, tone, isLarge = false }: Props) => (
   <View style={[styles.pill, isLarge && styles.large, { backgroundColor: TONES[tone].back }]}>
-    {parts.map((part) => (
-      <Txt
-        key={part}
-        isNumber
-        color={TONES[tone].ink}
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[styles.text, isLarge && styles.largeText]}
-      >
-        {part}
-      </Txt>
-    ))}
+    <Txt
+      isNumber
+      color={TONES[tone].ink}
+      numberOfLines={parts.length}
+      adjustsFontSizeToFit
+      style={[styles.text, isLarge && styles.largeText]}
+    >
+      {parts.map((part) => part.replaceAll(" ", "\u00a0")).join(" ")}
+    </Txt>
   </View>
 );
 
 const styles = StyleSheet.create({
   pill: {
     alignSelf: "flex-start",
-    flexDirection: "row",
-    flexWrap: "wrap",
-    columnGap: 3,
     maxWidth: "100%",
     paddingHorizontal: 9,
     paddingVertical: 1,
     borderRadius: 11,
   },
   large: { paddingHorizontal: 11, paddingVertical: 4, borderRadius: 14 },
-  text: { flexShrink: 1, fontSize: 12.5, lineHeight: 18, fontWeight: "600" },
+  text: { fontSize: 12.5, lineHeight: 18, fontWeight: "600" },
   largeText: { fontSize: 14, lineHeight: 19 },
 });

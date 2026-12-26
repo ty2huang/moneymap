@@ -51,7 +51,7 @@ export function StockLine({ stock, accounts, home, canEdit, onOpen }: Props) {
         onPress={onOpen}
       >
         {averagePrice !== null && (
-          <Txt look="small" isNumber numberOfLines={1}>
+          <Txt look="small" isNumber>
             {stock.shares < 0 ? "Sold" : "Bought"} at{" "}
             {priceText(roundedPrice(averagePrice), currency)}
           </Txt>
