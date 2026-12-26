@@ -36,7 +36,7 @@ Each browser profile or phone app creates a private key that stays on that devic
 
 Your list applies across households. Owners approve people. You manage your own devices.
 
-Once device checks begin, the server verifies your identity, the signed list and proof that the connecting device holds its key. For a linked session, the cloud also names the device and identity in the token. The server checks those fields when present. Older tokens can omit them, but the proof is still required. The server remembers the newest list it has seen and won't restore a removed device from an older list. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity.
+Once device checks begin, the server verifies your identity, the signed list and proof that the connecting device holds its key. For a linked session, the cloud also names the device and identity in the token. The server checks those fields when present. Older tokens can omit them, but the proof is still required. The server remembers the newest list it has seen and won't restore a removed device from an older list. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity.
 
 Removing a device signs it out of the cloud. The app tries to notify online home servers right away. Each server disconnects the removed device when it learns of the change. If a server was offline or you removed the device you were using, another device on your list passes the change along when it connects.
 
