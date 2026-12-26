@@ -128,6 +128,7 @@ interface BoxButtonProps extends Omit<FieldProps, "children"> {
   icon?: IconName;
   // For someone who can only look.
   isDisabled?: boolean;
+  isTinted?: boolean;
   onPress: () => void;
 }
 
@@ -141,6 +142,7 @@ export const BoxButton = (props: BoxButtonProps) => {
     isEmpty,
     icon,
     isDisabled,
+    isTinted = false,
     onPress,
   } = props;
   const isInGroup = use(InGroupContext);
@@ -154,6 +156,7 @@ export const BoxButton = (props: BoxButtonProps) => {
         styles.box,
         styles.button,
         !isInGroup && styles.alone,
+        isTinted && styles.tinted,
         !isInGroup && error !== undefined && styles.wrong,
         pressed && styles.pressed,
       ]}
@@ -180,6 +183,7 @@ interface SelectProps<K extends string | null> extends Omit<FieldProps, "childre
   // Whether the value is something that the person chose.
   isChosen?: boolean;
   isDisabled?: boolean;
+  isTinted?: boolean;
 }
 
 export function SelectField<K extends string | null>(props: SelectProps<K>) {

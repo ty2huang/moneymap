@@ -4,15 +4,14 @@ import { KIND_ICONS } from "@moneymap/client/look/devices";
 import type { Device } from "@moneymap/contract/cloud";
 import { Fragment, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { LONGEST_NAME } from "../device/thisDevice";
 import { losingText } from "../household/leave";
 import { Button, ButtonRow, IconButton } from "../ui/Button";
 import { Card, Divider, Part, Tile } from "../ui/Card";
 import { confirm } from "../ui/confirm";
-import { InputField } from "../ui/Field";
 import { Icon } from "../ui/Icon";
 import { Page } from "../ui/Page";
-import { Actions, Sheet, SheetBody } from "../ui/Sheet";
+import { RenameSheet } from "../ui/RenameSheet";
+import { Actions } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { useApprovals } from "./Approvals";
@@ -22,6 +21,7 @@ export function DevicesPage({ onBack }: { onBack: () => void }) {
   const { linked } = useLinked();
   const { devices } = linked;
   const remove = useRemoveDevice();
+  const { change } = useDevicesChange();
   const [open, setOpen] = useState<{ what: "menu" | "rename"; device: Device } | null>(null);
   const isOnly = devices.length === 1;
   const isThis = ({ publicKey }: Device) => isSameKey(publicKey, linked.key.publicKey);
@@ -101,47 +101,20 @@ export function DevicesPage({ onBack }: { onBack: () => void }) {
         />
       )}
       {open?.what === "rename" && (
-        <RenameSheet device={open.device} onClose={() => setOpen(null)} />
+        <RenameSheet
+          title="Rename device"
+          label="Name"
+          name={open.device.name}
+          onSave={(name) =>
+            change({
+              save: (own) => own.rename(open.device.publicKey, name),
+              done: "Device renamed",
+            })
+          }
+          onClose={() => setOpen(null)}
+        />
       )}
     </Page>
-  );
-}
-
-function RenameSheet({ device, onClose }: { device: Device; onClose: () => void }) {
-  const { change } = useDevicesChange();
-  const [name, setName] = useState(device.name);
-  const [error, setError] = useState<string>();
-  const submit = () => {
-    const typed = name.trim();
-    if (!typed) {
-      setError("Enter a name.");
-      return;
-    }
-    onClose();
-    if (typed === device.name) return;
-    change({ save: (own) => own.rename(device.publicKey, typed), done: "Device renamed" });
-  };
-  return (
-    <Sheet title="Rename device" onClose={onClose}>
-      <SheetBody>
-        <InputField
-          label="Name"
-          autoFocus
-          selectTextOnFocus
-          maxLength={LONGEST_NAME}
-          value={name}
-          error={error}
-          onChange={(typed) => {
-            setName(typed);
-            setError(undefined);
-          }}
-          onSubmitEditing={submit}
-        />
-        <ButtonRow>
-          <Button label="Save" onPress={submit} />
-        </ButtonRow>
-      </SheetBody>
-    </Sheet>
   );
 }
 

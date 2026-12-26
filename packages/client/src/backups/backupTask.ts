@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
-import type { HouseholdClient } from "@moneymap/client/data/client";
-import { uuidv7 } from "@moneymap/client/lib/uuid";
 import * as pb from "@moneymap/contract/home";
+import type { HouseholdClient } from "../data/client";
+import { uuidv7 } from "../lib/uuid";
 import { fetchStatus } from "./serverStatus";
 
 const POLL_MS = 1000;

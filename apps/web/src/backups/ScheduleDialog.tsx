@@ -1,7 +1,7 @@
+import { hourText, type Schedule } from "@moneymap/client/backups/times";
 import { WEEKDAYS } from "@moneymap/client/lib/dates";
 import { useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
-import { hourText, type Schedule } from "./times";
 
 const HOURS = Array.from({ length: 24 }, (_, hour) => hour);
 

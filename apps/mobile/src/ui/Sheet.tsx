@@ -87,12 +87,47 @@ export const SheetBody = ({ children }: { children: ReactNode }) => (
 export interface Option<K extends string | null = string> {
   key: K;
   label: string;
+  // Says more about it.
+  text?: string;
   image?: ReactNode;
   // Options after each other with the same one are under its name.
   group?: string;
   // The option above that it's a part of.
   under?: string;
 }
+
+interface OptionRowProps<K extends string | null> {
+  option: Option<K>;
+  isChosen: boolean;
+  // While the option that it's a part of isn't above it.
+  isAlone?: boolean;
+  onPress: () => void;
+}
+
+export const OptionRow = <K extends string | null>(props: OptionRowProps<K>) => {
+  const { option, isChosen, isAlone = false, onPress } = props;
+  const { label, text, image, under } = option;
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: isChosen }}
+      style={({ pressed }) => [
+        styles.option,
+        under && !isAlone && styles.sub,
+        pressed && styles.pressed,
+      ]}
+      onPress={onPress}
+    >
+      {image}
+      <View style={styles.optionText}>
+        <Txt style={styles.optionLabel}>{label}</Txt>
+        {under && isAlone && <Txt look="small">{under}</Txt>}
+        {text && <Txt look="small">{text}</Txt>}
+      </View>
+      {isChosen && <Icon name="check" color={colors.accent} />}
+    </Pressable>
+  );
+};
 
 const SEARCH_FROM = 12;
 
@@ -125,26 +160,15 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
                 {option.group}
               </Txt>
             )}
-            <Pressable
-              accessibilityRole="radio"
-              accessibilityState={{ checked: option.key === chosen }}
-              style={({ pressed }) => [
-                styles.option,
-                option.under && !text && styles.sub,
-                pressed && styles.pressed,
-              ]}
+            <OptionRow
+              option={option}
+              isChosen={option.key === chosen}
+              isAlone={text !== ""}
               onPress={() => {
                 onClose();
                 onChoose(option.key);
               }}
-            >
-              {option.image}
-              <View style={styles.optionText}>
-                <Txt style={styles.optionLabel}>{option.label}</Txt>
-                {option.under && text && <Txt look="small">{option.under}</Txt>}
-              </View>
-              {option.key === chosen && <Icon name="check" color={colors.accent} />}
-            </Pressable>
+            />
           </Fragment>
         ))}
         {!shown.length && <Txt style={styles.none}>Nothing matches.</Txt>}

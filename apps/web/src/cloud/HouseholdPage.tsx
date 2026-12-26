@@ -1,3 +1,4 @@
+import { whyStay } from "@moneymap/client/cloud/members";
 import { use, useState } from "react";
 import { HouseholdContext, useSettings } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
@@ -6,7 +7,7 @@ import { Icon } from "../ui/Icon";
 import { households, MAX_NAME } from "./api";
 import { Card } from "./Card";
 import { HomeComputer } from "./HomeComputer";
-import { otherOwners, useHouseholdChange, useHouseholdDetails } from "./householdDetails";
+import { useHouseholdChange, useHouseholdDetails } from "./householdDetails";
 import { InviteCard } from "./InviteCard";
 import { JoinRequests } from "./JoinRequests";
 import { Members } from "./Members";
@@ -32,8 +33,7 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
   const members = details.people.filter(({ hasLeft }) => !hasLeft);
   const isOwner = members.some((p) => p.userId === userId && p.role === "owner");
   const isOnly = members.length === 1;
-  const others = otherOwners(details, userId);
-  const isLastOwner = isOwner && !others.letIn;
+  const stays = whyStay(details, userId);
   const card = { householdId, details, isOwner };
   return (
     <div className="hh-page">
@@ -62,21 +62,13 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
           <div className="danger-row">
             <div>
               <strong>Leave household</strong>
-              <p>
-                {isOnly
-                  ? "You’re the only member. Delete the household instead."
-                  : isLastOwner
-                    ? !others.all
-                      ? "You’re the only owner. Make someone else an owner first."
-                      : "The other owners can’t get in now. Let one of them back in first."
-                    : "To come back, you’d need a new invite link."}
-              </p>
+              <p>{stays ?? "To come back, you’d need a new invite link."}</p>
             </div>
             <button
               type="button"
               className="btn btn-danger-outline btn-sm"
               aria-label="Leave household"
-              disabled={isOnly || isLastOwner}
+              disabled={!!stays}
               onClick={() => onceSaved("leave", () => setOpen("leave"))}
             >
               Leave

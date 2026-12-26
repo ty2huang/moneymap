@@ -14,10 +14,10 @@ appId: io.github.ty2huang.moneymap.staging
     notVisible: Is this your new device?
     timeout: 60000
 - tapOn:
-    id: More tab
+    id: Setup tab
 - tapOn: ".*Your devices.*"
 - assertVisible: This device
 - takeScreenshot: 8-devices
 - tapOn: Back
 - tapOn:
-    id: Transactions tab
+    id: Activity tab

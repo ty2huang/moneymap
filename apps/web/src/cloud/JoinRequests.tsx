@@ -1,17 +1,18 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError } from "@connectrpc/connect";
-import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
+import { Code } from "@connectrpc/connect";
+import { admit } from "@moneymap/client/cloud/invites";
+import { roleOf } from "@moneymap/client/cloud/members";
+import { aRole, ROLES } from "@moneymap/client/cloud/roles";
 import { ago } from "@moneymap/client/lib/dates";
 import { firstName } from "@moneymap/client/lib/words";
 import type { JoinRequest } from "@moneymap/contract/cloud";
 import { useState } from "react";
 import { Avatar } from "../app/Avatar";
-import { ROLES } from "../app/Shell";
 import { households } from "./api";
 import { Card, type CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
-import { letIn, useConnectedClient, useWhenInvitesWork } from "./invites";
-import { aRole, RoleSelect, RolesHelp } from "./RoleSelect";
+import { useConnectedClient, useWhenInvitesWork } from "./invites";
+import { RoleSelect, RolesHelp } from "./RoleSelect";
 
 export function JoinRequests({ householdId, details }: CardProps) {
   const { joinRequests, members, suggestedRole } = details;
@@ -76,16 +77,6 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
   if (!user) return null;
   const { id: userId, name, email } = user;
   const role = currentRole ? roleOf(currentRole) : chosenRole;
-  const admit = async () => {
-    if (!client) throw new Error("The household's computer can't be reached");
-    // The computer would let in whoever sent it, also after the person said on another device that it wasn't them.
-    const { joinRequests } = await households.getHousehold({ householdId });
-    const latest = joinRequests.find((one) => one.user?.id === userId);
-    if (!latest) throw new ConnectError("the request was withdrawn", Code.NotFound);
-    await letIn(client, latest);
-    const { signature } = latest;
-    await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role], signature });
-  };
   return (
     <li className="member-row request-row">
       <Avatar person={{ userId, name, role }} size={36} />
@@ -111,7 +102,7 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
           disabled={isSaving || !!when}
           onClick={() =>
             change({
-              save: admit,
+              save: () => admit({ households, householdId, client }, userId, role),
               problems: { [Code.NotFound]: `${name} isn’t asking to join any more.` },
               done: currentRole ? (
                 <>

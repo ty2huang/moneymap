@@ -7,9 +7,9 @@ interface Unsaved {
   atRisk: number;
 }
 
-// For before something that takes this phone out of the household that's open. Undefined if no edits are lost with it.
-export function losingText(): string | undefined {
-  const count = unsavedAtRisk();
+// For before something that takes this phone out of the household that's open, about how many edits are lost with it.
+// Undefined if none are.
+export function losingText(count = unsavedAtRisk()): string | undefined {
   if (!count) return;
   const changes = count === 1 ? "change isn’t" : `${count} changes aren’t`;
   return `Your last ${changes} saved yet, and will be lost.`;

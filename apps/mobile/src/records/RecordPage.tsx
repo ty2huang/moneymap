@@ -1,24 +1,15 @@
 import type { ReactNode } from "react";
-import { Pressable, StyleSheet, View } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { History } from "../history/History";
 import { useCanEdit } from "../household/household";
 import { longDate } from "../lists/days";
 import { IconButton } from "../ui/Button";
 import { Part, Rows } from "../ui/Card";
 import { confirm } from "../ui/confirm";
+import { type Fact, FactRow } from "../ui/Fact";
 import { Page } from "../ui/Page";
-import { Chevron } from "../ui/Row";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
-
-export interface Fact {
-  label: string;
-  // Left out if it's empty.
-  text: string;
-  color?: string;
-  // For one that can be changed right there.
-  onPress?: (() => void) | undefined;
-}
 
 interface Props {
   // What it is, such as "Transfer".
@@ -99,49 +90,9 @@ export function RecordPage(props: Props) {
   );
 }
 
-function FactRow({ label, text, color, onPress }: Fact) {
-  const content = (
-    <>
-      <Txt look="label">{label}</Txt>
-      <Txt selectable={!onPress} isNumber color={color} style={styles.factText}>
-        {text}
-      </Txt>
-    </>
-  );
-  if (!onPress) {
-    return (
-      <View style={styles.fact} accessible>
-        {content}
-      </View>
-    );
-  }
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${label}: ${text}`}
-      style={({ pressed }) => [styles.fact, styles.button, pressed && styles.pressed]}
-      onPress={onPress}
-    >
-      {content}
-      <Chevron />
-    </Pressable>
-  );
-}
-
 const styles = StyleSheet.create({
   actions: { flexDirection: "row" },
   top: { alignItems: "center", gap: 6, paddingTop: 4 },
   name: { paddingTop: 6, fontSize: 18, textAlign: "center" },
   amount: { fontSize: 42, lineHeight: 48, fontWeight: "700", letterSpacing: -1.2 },
-  fact: {
-    minHeight: 52,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 16,
-    paddingHorizontal: 16,
-    paddingVertical: 12,
-  },
-  button: { gap: 10 },
-  pressed: { backgroundColor: colors.surface2 },
-  factText: { flex: 1, textAlign: "right", fontWeight: "600" },
 });

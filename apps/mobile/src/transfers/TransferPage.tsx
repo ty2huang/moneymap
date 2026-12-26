@@ -12,8 +12,9 @@ import {
 import { useRouter } from "expo-router";
 import { useTransfers } from "../household/household";
 import { MissingPage } from "../records/MissingPage";
-import { type Fact, RecordPage } from "../records/RecordPage";
+import { RecordPage } from "../records/RecordPage";
 import { useRecord } from "../records/useRecord";
+import type { Fact } from "../ui/Fact";
 import { colors } from "../ui/theme";
 import { Badges, sentText } from "./TransferLine";
 

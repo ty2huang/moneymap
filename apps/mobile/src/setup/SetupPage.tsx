@@ -1,7 +1,9 @@
+import { ROLES } from "@moneymap/client/cloud/roles";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
+import { useHouseholdDetails } from "../cloud/householdDetails";
 import { useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
 import { Households, useHouseholdChoices } from "../household/Households";
@@ -18,14 +20,14 @@ import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { card, colors } from "../ui/theme";
 
-const ROLES = { owner: "Owner", editor: "Editor", viewer: "Viewer" };
 const HILLS = [{ x: 320, y: 20, rings: 8, innermost: 14, gap: 20, seed: 0.4 }];
 const MOST_FACES = 5;
 
 export function SetupPage() {
   useShownAs(null);
   const router = useRouter();
-  const { client, signOut, user, me } = useHousehold();
+  const { id, client, signOut, user, me } = useHousehold();
+  const joining = useHouseholdDetails(id).data?.joinRequests.length ?? 0;
   const waiting = useLinked().linked.approvals.length;
   const [isChecking, setIsChecking] = useState(false);
   const { serverKey } = client;
@@ -42,6 +44,18 @@ export function SetupPage() {
       </Card>
       <HouseholdCard />
       <Rows>
+        <Row
+          image={<Tile icon="users" />}
+          title="Household"
+          text="Members, invites, server"
+          after={
+            <>
+              {joining > 0 && <Pill parts={[`${joining} waiting`]} tone="warning" />}
+              <Chevron />
+            </>
+          }
+          onPress={() => router.navigate("/household")}
+        />
         <Row
           image={<Tile icon="tag" />}
           title="Categories"

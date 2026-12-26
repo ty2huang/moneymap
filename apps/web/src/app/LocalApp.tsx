@@ -1,3 +1,4 @@
+import { ROLES } from "@moneymap/client/cloud/roles";
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
 import { useQuery } from "@tanstack/react-query";
@@ -6,7 +7,6 @@ import { fetchPeople, localToken, rememberedPersonId, rememberPerson } from "../
 import { Toasts, toast } from "../ui/toast";
 import { Avatar } from "./Avatar";
 import { Finding, OpenHousehold, Outside } from "./OpenHousehold";
-import { ROLES } from "./Shell";
 
 const RETRY_MS = 2000;
 // About a minute, because a computer that was just turned on takes a while to start its server.

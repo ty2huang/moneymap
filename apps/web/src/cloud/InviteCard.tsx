@@ -1,4 +1,5 @@
 import { isSameKey } from "@moneymap/client/cloud/devices";
+import type { Invite } from "@moneymap/client/cloud/invites";
 import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
 import { useId, useState } from "react";
 import { Icon } from "../ui/Icon";
@@ -6,7 +7,7 @@ import { households } from "./api";
 import { Card, type CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
 import { InviteField } from "./InviteField";
-import { type Invite, useNewInvite, useWhenInvitesWork } from "./invites";
+import { useNewInvite, useWhenInvitesWork } from "./invites";
 import { RoleSelect, RolesHelp } from "./RoleSelect";
 
 export function InviteCard({ householdId, details }: CardProps) {

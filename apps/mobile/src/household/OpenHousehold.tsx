@@ -1,19 +1,25 @@
-import { Code } from "@connectrpc/connect";
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
-import { codeOf, kept } from "@moneymap/client/cloud/calls";
 import type { LinkedDevice } from "@moneymap/client/cloud/devices";
-import { withPeople } from "@moneymap/client/cloud/members";
+import { moveText } from "@moneymap/client/cloud/moving";
 import { HouseholdClient, type Refusal } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
-import type { HomeServer, Household as HouseholdMessage, User } from "@moneymap/contract/cloud";
-import { useQuery } from "@tanstack/react-query";
+import type {
+  HomeServer,
+  Household as HouseholdMessage,
+  ServerMove,
+  User,
+} from "@moneymap/contract/cloud";
 import { type ReactNode, useState } from "react";
 import { useStore } from "zustand";
-import { accessTokens, households, signOut } from "../cloud/api";
+import { BackupResult } from "../backups/BackupResult";
+import { accessTokens, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
 import { DevicesButton } from "../cloud/DevicesButton";
+import { HouseholdButton } from "../cloud/HouseholdButton";
+import { useHouseholdDetails } from "../cloud/householdDetails";
 import { knownServers, tellNoKeychain } from "../cloud/knownServers";
 import { isLate, Opening } from "../cloud/Opening";
+import { blocksRecords, ServerUpdate } from "../cloud/ServerUpdate";
 import { lookAtDevices, lookAtMe, useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
@@ -32,24 +38,6 @@ interface Props {
   others: readonly HouseholdMessage[];
   user: User;
   children: ReactNode;
-}
-
-function useDetails(householdId: string) {
-  return useQuery({
-    queryKey: ["household", householdId],
-    async queryFn({ signal }) {
-      try {
-        return withPeople(await households.getHousehold({ householdId }, { signal }));
-      } catch (error) {
-        // Signed out, removed or replaced by another identity since the app opened, so it has to look again at who's here.
-        if ([Code.Unauthenticated, Code.NotFound, Code.PermissionDenied].includes(codeOf(error))) {
-          void lookAtMe();
-        }
-        throw error;
-      }
-    },
-    ...kept,
-  });
 }
 
 function connect(
@@ -122,7 +110,7 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
   const { access, client, leaving } = connected;
   const [books] = useState(() => newBooks(user.id));
   const [views] = useState(newViews);
-  const query = useDetails(id);
+  const query = useHouseholdDetails(id);
   const details = query.data;
   const isLoaded = useStore(client.store, (s) => s.loaded);
   const refusal = useStore(client.store, (s) => s.refusal);
@@ -131,9 +119,29 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
   const me = details?.people.find((person) => person.userId === user.id);
   if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />;
 
-  const footer = <Elsewhere others={others} {...leaving} />;
+  const footer = (
+    <Elsewhere
+      others={others}
+      manage={<HouseholdButton householdId={id} unsaved={unsaved} />}
+      {...leaving}
+    />
+  );
   const retry = () => client.retry();
-  const server = details.household?.server;
+  const { server, move } = details.household ?? {};
+  const owners = me.role === "owner" ? null : ownersIn(details.people);
+  if (server && (!isLoaded || refusal) && blocksRecords(server)) {
+    return (
+      <ServerUpdate
+        householdId={id}
+        name={name}
+        server={server}
+        move={move}
+        owners={owners}
+        onRetry={retry}
+        footer={footer}
+      />
+    );
+  }
   if (refusal === "server-changed" && access.serverKey) {
     const { serverKey } = access;
     return (
@@ -158,7 +166,8 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
       <Finding
         name={name}
         server={server}
-        owners={me.role === "owner" ? null : ownersIn(details.people)}
+        move={move}
+        owners={owners}
         unsaved={unsaved}
         isLate={isOutageLong}
         onRetry={retry}
@@ -179,7 +188,12 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
     books,
     views,
   };
-  return <HouseholdContext value={opened}>{children}</HouseholdContext>;
+  return (
+    <HouseholdContext value={opened}>
+      {children}
+      <BackupResult />
+    </HouseholdContext>
+  );
 }
 
 const ownersIn = (people: readonly Member[]) =>
@@ -190,18 +204,21 @@ const ownersIn = (people: readonly Member[]) =>
 
 interface ElsewhereProps {
   others: readonly HouseholdMessage[];
+  // A button for the household's own page.
+  manage?: ReactNode;
   signOut: () => void;
   switchTo: (id: string) => void;
 }
 
 // What someone can still do while the household can't be opened.
-const Elsewhere = ({ others, signOut, switchTo }: ElsewhereProps) => (
+const Elsewhere = ({ others, manage, signOut, switchTo }: ElsewhereProps) => (
   <>
     {others.map(({ id, name }) => (
       <ButtonRow key={id}>
         <Button label={`Open ${name}`} look="secondary" onPress={() => switchTo(id)} />
       </ButtonRow>
     ))}
+    {manage}
     <DevicesButton />
     <ButtonRow>
       <Button label="Sign out" look="ghost" onPress={signOut} />
@@ -212,6 +229,7 @@ const Elsewhere = ({ others, signOut, switchTo }: ElsewhereProps) => (
 interface FindingProps {
   name: string;
   server: HomeServer | undefined;
+  move: ServerMove | undefined;
   // Null for an owner.
   owners: string | null;
   // How many of this person's edits it doesn't have yet.
@@ -222,9 +240,19 @@ interface FindingProps {
 }
 
 function Finding(props: FindingProps) {
-  const { name, server, owners, unsaved, isLate, onRetry, footer } = props;
+  const { name, server, move, owners, unsaved, isLate, onRetry, footer } = props;
   const changes = unsaved === 1 ? "change is" : `${unsaved} changes are`;
   const kept = unsaved ? ` Your last ${changes} safe on this phone.` : "";
+  if (move) {
+    return (
+      <Outside
+        icon="transfer"
+        title={`${name} is moving to ${move.serverLabel}`}
+        text={`${moveText(move, server?.label ?? "the old computer")}${kept}`}
+        footer={footer}
+      />
+    );
+  }
   if (!isLate) {
     return <Outside icon="server" title={`Opening ${name}…`} text={kept.trim()} footer={footer} />;
   }

@@ -9,7 +9,7 @@ function model(): string {
 }
 
 // The cloud refuses longer names.
-export const LONGEST_NAME = 80;
+const LONGEST_NAME = 80;
 
 // "App" tells it apart from a browser on the same phone.
 export const thisDevice = {

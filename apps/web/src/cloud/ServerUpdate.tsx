@@ -1,3 +1,4 @@
+import { updateSteps } from "@moneymap/client/cloud/serverStates";
 import type { Member } from "@moneymap/client/data/model";
 import { type HomeServer, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { Link } from "@tanstack/react-router";
@@ -88,12 +89,7 @@ export function ServerUpdate({ householdId, name, server, move, owners }: Props)
 }
 
 function Updating({ name, server }: Pick<Props, "name" | "server">) {
-  const steps = [
-    "Back up the records",
-    // It isn't known until the server has looked.
-    server.latestVersion ? `Install version ${server.latestVersion}` : "Install the new version",
-    "Restart MoneyMap Server",
-  ];
+  const steps = updateSteps(server);
   return (
     <section className="card unreach">
       <div className="empty-icon">

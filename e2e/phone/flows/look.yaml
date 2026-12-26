@@ -3,10 +3,11 @@ appId: io.github.ty2huang.moneymap.staging
 ---
 - launchApp
 - extendedWaitUntil:
-    visible: Net worth breakdown
+    visible:
+      id: Overview tab
     timeout: 60000
 - tapOn:
-    id: Transactions tab
+    id: Activity tab
 - assertVisible: ".*Maple Grocer.*"
 - takeScreenshot: 10-from-the-computer
 - tapOn: "Category: Category"
@@ -15,38 +16,77 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn: ".*No category.*"
 - assertVisible: ".*Corner Coffee.*"
 - tapOn: ".*Corner Coffee.*"
+- waitForAnimationToEnd
+- takeScreenshot: 12-details
+- tapOn: Edit
 - assertVisible: Edit transaction
+- scrollUntilVisible:
+    element: "Date: .*"
 - tapOn: "Date: .*"
 - waitForAnimationToEnd
-- takeScreenshot: 12-date
+- takeScreenshot: 13-date
 - runFlow:
     when:
       platform: Android
     commands:
       - tapOn: Cancel
-- scrollUntilVisible:
-    element: Delete
+- tapOn: Close
+- waitForAnimationToEnd
 - tapOn: Delete
-- takeScreenshot: 13-delete
-# Not the form's own button, which is behind the question.
+- takeScreenshot: 14-delete
+# Not the page's own button, which is behind the question.
 - tapOn:
     text: Delete
     rightOf: Cancel
 - assertNotVisible: ".*Corner Coffee.*"
 - tapOn:
-    id: More tab
-- takeScreenshot: 14-more
+    id: Reports tab
+- tapOn:
+    id: Net worth page
+- waitForAnimationToEnd
+- takeScreenshot: 15-net-worth
+- tapOn:
+    id: Setup tab
+- takeScreenshot: 16-setup
+- tapOn: ".*Members, invites, server.*"
+- assertVisible: ".*Jordan Lee [(]you[)].*"
+- scrollUntilVisible:
+    element: Create an invite link
+    centerElement: true
+- tapOn: Create an invite link
+- extendedWaitUntil:
+    visible: "Works once, until .*"
+    timeout: 60000
+- takeScreenshot: 17-invite
+- scrollUntilVisible:
+    element: Back up now
+    centerElement: true
+- tapOn: Back up now
+- extendedWaitUntil:
+    visible: Backup successful
+    timeout: 60000
+- takeScreenshot: 18-backup
+- tapOn: OK
+- tapOn: Back
+- scrollUntilVisible:
+    element: ".*Check your connection.*"
 - tapOn: ".*Check your connection.*"
-- takeScreenshot: 15-security-code
+- takeScreenshot: 19-security-code
 - tapOn: Close
+- scrollUntilVisible:
+    element: Join another household
+    direction: UP
+- tapOn: Join another household
 - tapOn: ".*Join a household.*"
 - tapOn:
     id: Invite link
 - inputText: "123"
 - waitForAnimationToEnd
-- takeScreenshot: 16-join
+- takeScreenshot: 20-join
 - assertVisible: Continue
 - tapOn: Close
+- scrollUntilVisible:
+    element: ".*Sign out.*"
 - tapOn: ".*Sign out.*"
 - extendedWaitUntil:
     visible: Continue with Google

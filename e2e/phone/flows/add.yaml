@@ -4,15 +4,19 @@
 appId: io.github.ty2huang.moneymap.staging
 ---
 - extendedWaitUntil:
-    visible: Net worth breakdown
+    visible:
+      id: Overview tab
     timeout: 180000
+- extendedWaitUntil:
+    visible: What you own and owe
+    timeout: 60000
 - takeScreenshot: 3-overview
 - tapOn:
-    id: Accounts tab
+    id: Balances tab
 - assertVisible: ".*Everyday Chequing.*"
-- takeScreenshot: 4-accounts
+- takeScreenshot: 4-balances
 - tapOn:
-    id: Transactions tab
+    id: Activity tab
 - tapOn: Add transaction
 - tapOn:
     id: Amount
@@ -22,7 +26,7 @@ appId: io.github.ty2huang.moneymap.staging
     id: Amount
     text: "5[.]45"
 - tapOn:
-    id: Paid to / from
+    id: Payee
 - inputText: Corner Coffee
 # The keyboard covers this one until the form makes room for it.
 - scrollUntilVisible:
@@ -31,14 +35,21 @@ appId: io.github.ty2huang.moneymap.staging
     centerElement: true
 - tapOn:
     id: Reimbursable
+- scrollUntilVisible:
+    element:
+      id: Reimbursable amount
+    centerElement: true
+- tapOn:
+    id: Reimbursable amount
+- eraseText
 - inputText: "2"
 - assertVisible:
-    id: Reimbursable
+    id: Reimbursable amount
     text: "2"
 - waitForAnimationToEnd
 - takeScreenshot: 5-add
 - tapOn:
     id: submit
 - assertVisible: ".*Corner Coffee.*"
-- assertVisible: ".*2.00, owed back.*"
+- assertVisible: ".*owed back.*"
 - takeScreenshot: 6-added

@@ -2,7 +2,7 @@
 
 An [Expo](https://docs.expo.dev) app. It signs people in and opens the household's records straight from the home computer, with the same code as the web app, from `packages/client`.
 
-It can't do everything that the web app can yet: it shows the overview, transactions and accounts, and adds and changes them. People create a household in the web app, and invite others there.
+It does what the web app does, except that people create a household in the web app.
 
 It's built and tested for iPhones too, but they aren't supported for now, so nothing waits for them. Putting it on a real iPhone still needs an Apple developer account, a way to publish it, and a test with a real Google account. iPhones also show only one sheet at a time over a page, so the question about a new device, which can come up anywhere, has to be tried while other sheets and pages are open.
 

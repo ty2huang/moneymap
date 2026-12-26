@@ -1,17 +1,18 @@
-import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
+import type { Invite } from "@moneymap/client/cloud/invites";
+import { otherOwners, ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
+import { aRole, ROLES } from "@moneymap/client/cloud/roles";
 import type { Role } from "@moneymap/client/data/model";
 import { firstName } from "@moneymap/client/lib/words";
 import { type ReactNode, useState } from "react";
 import { Avatar } from "../app/Avatar";
-import { ROLES } from "../app/Shell";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { households } from "./api";
 import { Card, type CardProps } from "./Card";
-import { otherOwners, useHouseholdChange } from "./householdDetails";
+import { useHouseholdChange } from "./householdDetails";
 import { InviteField } from "./InviteField";
-import { type Invite, useNewInvite, useWhenInvitesWork } from "./invites";
-import { aRole, RoleSelect, RolesHelp } from "./RoleSelect";
+import { useNewInvite, useWhenInvitesWork } from "./invites";
+import { RoleSelect, RolesHelp } from "./RoleSelect";
 
 interface Person {
   userId: string;

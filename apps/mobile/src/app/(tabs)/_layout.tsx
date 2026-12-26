@@ -2,7 +2,9 @@ import type { IconName } from "@moneymap/client/look/icons";
 import { Tabs } from "expo-router";
 import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHouseholdDetails } from "../../cloud/householdDetails";
 import { useLinked } from "../../cloud/useDevices";
+import { useHousehold } from "../../household/household";
 import { Icon } from "../../ui/Icon";
 import { Txt } from "../../ui/Txt";
 import { colors } from "../../ui/theme";
@@ -21,7 +23,9 @@ const TABS: { name: string; title: string; icon: IconName }[] = [
 
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
-  const waiting = useLinked().linked.approvals.length;
+  const devices = useLinked().linked.approvals.length;
+  const people = useHouseholdDetails(useHousehold().id).data?.joinRequests.length ?? 0;
+  const waiting = devices + people;
   return (
     <Tabs
       screenOptions={{

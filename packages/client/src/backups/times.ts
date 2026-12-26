@@ -1,4 +1,4 @@
-import { WEEKDAYS } from "@moneymap/client/lib/dates";
+import { WEEKDAYS } from "../lib/dates";
 
 export interface Schedule {
   weekly: boolean;
