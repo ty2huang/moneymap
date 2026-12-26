@@ -191,7 +191,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/keyfile`    | Private keys on disk                                                            |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 
-The server supplies household activity and up to 200 recent entries in a [record's history](internal/store/record_history.go). Members' personal settings are excluded from record history. It also [shares presence](internal/live/presence.go) with other connected apps so they can show where people are working.
+The server lists changes to financial records and returns up to 200 recent entries in a [record's history](internal/store/record_history.go). Members' personal settings are excluded from record history. It also [shares presence](internal/live/presence.go) with other connected apps so they can show where people are working.
 
 Share prices come from Yahoo Finance, which has no official API: `internal/market` asks what its website asks, without an account or key, so it can stop working any day. Prices that people type in or trade at always work, and are used until there's a newer one. The server asks Yahoo itself, not through the cloud, because then the cloud would learn which shares a household has. The tests use a stand-in for Yahoo. To try the real one, set `MONEYMAP_TEST_YAHOO=1` and run `go test ./internal/market`.
 

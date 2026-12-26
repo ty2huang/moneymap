@@ -86,4 +86,4 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |
 | `src/db`             | The tables. After changing them, run `pnpm generate` and commit `migrations` |
 
-The [home server](../server/README.md#whats-here) supplies the activity feed for a household.
+The [home server](../server/README.md#whats-here) lists changes to financial records. The cloud's separate `ListActivity` for membership, role changes and moves between computers isn't implemented yet.
