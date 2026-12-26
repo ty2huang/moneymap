@@ -45,6 +45,8 @@ export function MoveSheet({ householdId, oldComputer, isOldOnline, onClose }: Pr
       );
     },
     onError(error, _, isSignedIn) {
+      // Only the answer was lost.
+      if (queries.getQueryData<HouseholdDetails>(queryKey)?.household?.move) return;
       if (!isSignedIn?.() || pairing.explain(error)) return;
       toast(whyNotMoved(error, oldComputer), "bad");
     },

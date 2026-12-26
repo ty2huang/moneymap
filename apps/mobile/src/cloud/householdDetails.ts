@@ -72,7 +72,7 @@ export function useHouseholdChange(householdId: string) {
       queries.setQueryData<HouseholdDetails>(queryKey, (now) => now && withPeople(after(now)));
     },
     onError: (error, { problems }, during) =>
-      during?.canTell() && toast(whyNotSaved(error, problems), "bad"),
+      during?.isSignedIn() && toast(whyNotSaved(error, problems), "bad"),
     onSettled(_, _error, _change, during) {
       if (!during?.isSignedIn()) return;
       // Not returned, because it would stay busy for as long as the cloud can't be reached.

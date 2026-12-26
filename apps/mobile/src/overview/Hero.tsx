@@ -4,7 +4,6 @@ import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
 import { useIsFocused, useRouter } from "expo-router";
-import { StatusBar } from "expo-status-bar";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
@@ -20,6 +19,7 @@ import {
 import { Avatar } from "../ui/Avatar";
 import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
+import { LightStatusBar } from "../ui/LightStatusBar";
 import { Place, Trail } from "../ui/Trail";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
@@ -44,7 +44,7 @@ export function Hero() {
   const isOnScreen = useIsFocused();
   return (
     <View style={styles.hero}>
-      {isOnScreen && <StatusBar style="light" />}
+      {isOnScreen && <LightStatusBar />}
       <Contours width={390} height={350} hills={HILLS} />
       <Household />
       <View style={styles.worth} accessible>

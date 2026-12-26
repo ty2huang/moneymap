@@ -30,6 +30,7 @@ import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
 import { unsavedFile } from "../device/unsaved";
 import { Button, ButtonRow } from "../ui/Button";
+import { IsCovered } from "../ui/LightStatusBar";
 import { Outside } from "../ui/Outside";
 import { newBooks, newViews } from "./books";
 import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
@@ -156,22 +157,24 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
     : null;
   return (
     <HouseholdContext value={opened}>
-      {opened ? (
-        <>
-          {children}
-          <BackupResult />
-        </>
-      ) : (
-        <Closed
-          id={id}
-          name={name}
-          details={details}
-          me={me}
-          client={client}
-          access={access}
-          footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
-        />
-      )}
+      <IsCovered value={page !== null}>
+        {opened ? (
+          <>
+            {children}
+            <BackupResult />
+          </>
+        ) : (
+          <Closed
+            id={id}
+            name={name}
+            details={details}
+            me={me}
+            client={client}
+            access={access}
+            footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
+          />
+        )}
+      </IsCovered>
       {page && (
         <PageOver onBack={closePage}>
           {page === "devices" ? (

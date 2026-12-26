@@ -2,7 +2,7 @@ import type { Flow } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { containsAll } from "@moneymap/client/lib/words";
 import type { TransactionRow } from "@moneymap/client/transactions/rows";
-import { isIn, type Period, periodOf, periodStill } from "../lists/period";
+import { ALL, isIn, type Period, periodOf, periodStill } from "../lists/period";
 import type { TransactionData } from "./book";
 
 // Which transactions the list shows. Null is any of them.
@@ -32,7 +32,9 @@ export const wholeView: TransactionView = {
 };
 
 export const isWhole = (view: TransactionView) =>
-  Object.entries(wholeView).every(([key, value]) => view[key as keyof TransactionView] === value);
+  Object.entries({ ...wholeView, period: view.period === ALL ? ALL : null }).every(
+    ([key, value]) => view[key as keyof TransactionView] === value,
+  );
 
 // Without filters by something that was deleted since, which would only hide everything.
 export function stillThere(

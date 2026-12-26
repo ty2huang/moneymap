@@ -5,9 +5,9 @@ import {
   type Transaction,
 } from "@moneymap/client/data/model";
 import { expect, test } from "vitest";
-import { START } from "../lists/period";
+import { ALL, START } from "../lists/period";
 import { transactionBook } from "./book";
-import { NO_CATEGORY, shownIn, stillThere, type TransactionView, wholeView } from "./view";
+import { isWhole, NO_CATEGORY, shownIn, stillThere, type TransactionView, wholeView } from "./view";
 
 const account = { id: "chequing", name: "Everyday Chequing", currency: "CAD" } as Account;
 const category = (id: string, name: string, parentId: string | null = null) => ({
@@ -110,4 +110,10 @@ test("what's owed or paid back", () => {
   expect(ids({ type: "income" })).toEqual(["3"]);
   expect(ids({ least: 500 })).toEqual(["2", "1"]);
   expect(ids({ most: 300 })).toEqual(["3"]);
+});
+
+test("isn't filtered with all dates", () => {
+  expect(isWhole({ ...wholeView, period: ALL })).toBe(true);
+  expect(isWhole({ ...wholeView, period: "2026" })).toBe(false);
+  expect(isWhole({ ...wholeView, type: "income" })).toBe(false);
 });

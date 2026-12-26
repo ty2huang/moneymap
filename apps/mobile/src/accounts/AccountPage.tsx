@@ -51,13 +51,31 @@ import { activityIn } from "./activity";
 export function AccountPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const account = useHouseholdState((s) => s.records.account.get(id));
+  const { client } = useHousehold();
+  const found = useHouseholdState((s) => s.records.account.get(id));
+  // Still shows while the page closes.
+  const [deleted, setDeleted] = useState<Account>();
+  const account = found ?? deleted;
   const back = () => router.back();
   if (!account) return <MissingPage what="account" onBack={back} />;
-  return <Found account={account} onBack={back} />;
+  const remove = () => {
+    if (deleted) return;
+    setDeleted(account);
+    back();
+    void saveEdits(client, [{ op: "delete", kind: "account", id }]).then(
+      (isSaved) => isSaved && toast(`Deleted ${account.name}`),
+    );
+  };
+  return <Found account={account} onBack={back} onDelete={remove} />;
 }
 
-function Found({ account, onBack }: { account: Account; onBack: () => void }) {
+interface FoundProps {
+  account: Account;
+  onBack: () => void;
+  onDelete: () => void;
+}
+
+function Found({ account, onBack, onDelete }: FoundProps) {
   const { bottom } = useSafeAreaInsets();
   const canEdit = useCanEdit();
   const balance = useBalances()?.accounts.get(account.id);
@@ -104,7 +122,7 @@ function Found({ account, onBack }: { account: Account; onBack: () => void }) {
       {open === "menu" && (
         <Menu
           account={account}
-          onBack={onBack}
+          onDelete={onDelete}
           onHistory={() => setOpen("history")}
           onClose={() => setOpen((now) => (now === "menu" ? null : now))}
         />
@@ -250,12 +268,12 @@ function TransferIn({ row, account }: { row: TransferRow; account: Account }) {
 
 interface MenuProps {
   account: Account;
-  onBack: () => void;
+  onDelete: () => void;
   onHistory: () => void;
   onClose: () => void;
 }
 
-function Menu({ account: a, onBack, onHistory, onClose }: MenuProps) {
+function Menu({ account: a, onDelete, onHistory, onClose }: MenuProps) {
   const router = useRouter();
   const { client } = useHousehold();
   const canEdit = useCanEdit();
@@ -300,12 +318,7 @@ function Menu({ account: a, onBack, onHistory, onClose }: MenuProps) {
           text: `${gone && `This also deletes its ${gone}. `}This can’t be undone.`,
           action: "Delete",
           isDanger: true,
-          onConfirm() {
-            onBack();
-            void saveEdits(client, [{ op: "delete", kind: "account", id: a.id }]).then(
-              (isSaved) => isSaved && toast(`Deleted ${a.name}`),
-            );
-          },
+          onConfirm: onDelete,
         });
       },
     });

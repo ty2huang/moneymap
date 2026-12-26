@@ -1,7 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
-import { type HomeServer, type JoinRequest, ServerState } from "@moneymap/contract/cloud";
+import type { HomeServer, JoinRequest } from "@moneymap/contract/cloud";
 import * as pb from "@moneymap/contract/home";
 import type { HouseholdClient } from "../data/client";
 import type { Role } from "../data/model";
@@ -10,7 +10,7 @@ import { fmtDate, todayISO } from "../lib/dates";
 import type { connectCloud } from "./calls";
 import { SaidError } from "./household";
 import { ROLE_MESSAGES } from "./members";
-import { isServerOnline, needsUpdate } from "./serverStates";
+import { blocksRecords, isServerOnline } from "./serverStates";
 
 // The household's computer checks each invite itself, so these need it and not only the cloud.
 
@@ -36,7 +36,7 @@ const reached = (client: HouseholdClient | null): HouseholdClient => {
 // When the person can invite people or let them in, for after "You can" and its like, while the app isn't connected to
 // this server. whenOpen is for one that's online and new enough.
 export function whenInvitesWork(server: HomeServer, whenOpen: string): string {
-  if (server.state === ServerState.UPDATING || (isServerOnline(server) && needsUpdate(server))) {
+  if (blocksRecords(server)) {
     return "once the household’s computer is updated";
   }
   return isServerOnline(server) ? whenOpen : "once the household’s computer is online";

@@ -1,11 +1,11 @@
 import type { IconName } from "@moneymap/client/look/icons";
-import { StatusBar } from "expo-status-bar";
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Brand } from "./Brand";
 import { Contours } from "./Contours";
 import { Icon } from "./Icon";
+import { LightStatusBar } from "./LightStatusBar";
 import { onPhoneBack } from "./phoneBack";
 import { Txt } from "./Txt";
 import { colors } from "./theme";
@@ -38,7 +38,7 @@ export function Outside(props: Props) {
       behavior="padding"
       style={styles.screen}
     >
-      <StatusBar style="light" />
+      <LightStatusBar />
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.content, { paddingBottom: bottom + 20 }]}
