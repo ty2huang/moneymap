@@ -9,6 +9,7 @@ import (
 	"os"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/coder/websocket"
 
@@ -19,16 +20,28 @@ import (
 // MaxDatabaseChunk is how much of a database is in one message.
 const MaxDatabaseChunk = 256 << 10
 
+// The new computer takes over within seconds of getting a copy that it can use. One that can't use it asks for others for
+// as long as the move is on, which mustn't keep an owner from getting back in to cancel it.
+const takesOverWithin = 10 * time.Minute
+
 type moveOut struct {
 	path    string
 	sending sync.Mutex
-	// The new computer has all of the last copy, and will use it unless it asks for another.
-	wasSent atomic.Bool
+	// When the new computer first had all of a copy.
+	sentAt atomic.Pointer[time.Time]
 }
 
 func (m *moveOut) isOn() bool { return m.path != "" }
 
-func (m *moveOut) isSent() bool { return m.wasSent.Load() }
+func (m *moveOut) setSent() {
+	now := time.Now()
+	m.sentAt.CompareAndSwap(nil, &now)
+}
+
+func (m *moveOut) isTakingOver() bool {
+	at := m.sentAt.Load()
+	return at != nil && time.Since(*at) < takesOverWithin
+}
 
 // beforeSending runs a change that the new computer has to get too. It fails with errBusy if it's too late for that.
 func (m *moveOut) beforeSending(change func() error) error {
@@ -36,7 +49,7 @@ func (m *moveOut) beforeSending(change func() error) error {
 		return errBusy
 	}
 	defer m.sending.Unlock()
-	if m.isSent() {
+	if m.isTakingOver() {
 		return errBusy
 	}
 	return change()
@@ -57,13 +70,12 @@ func (s *session) download(ctx context.Context, requestID uint32, request *homev
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BAD_TOKEN)
 		return
 	}
-	move.wasSent.Store(false)
 	if err := s.sendDatabase(ctx, requestID, move.path); err != nil {
 		slog.Error("sending the records to the new computer", "error", err)
 		_ = s.socket.Close(websocket.StatusInternalError, "couldn't send the records")
 		return
 	}
-	move.wasSent.Store(true)
+	move.setSent()
 	slog.Info("sent the records to the new computer")
 	_ = s.socket.Close(websocket.StatusNormalClosure, "")
 }

@@ -200,6 +200,32 @@ func TestAnOwnerWithANewIdentityIsLetBackIn(t *testing.T) {
 	f.meet(owner, lost, lost.Start(), ErrUnknownDevice)
 }
 
+func TestLettingSomeoneInAgainMakesTheirIdentityTheNewest(t *testing.T) {
+	f := setUp(t)
+	phone := identitytest.NewDevice(t)
+	f.newInvite(invite)
+	if err := f.admit(editor.UserID, phone.Start(), invite); err != nil {
+		t.Fatal(err)
+	}
+	first := f.KnownPeople()[editor.UserID].Since
+	later := first.Add(time.Hour)
+	f.now = func() time.Time { return later }
+	if err := f.admit(editor.UserID, phone.Start(), invite); err != nil {
+		t.Fatal(err)
+	}
+	if since := f.KnownPeople()[editor.UserID].Since; !since.Equal(first) {
+		t.Errorf("known since %v after the same invite, want %v", since, first)
+	}
+	another := identitytest.NewInvite([]byte("another link's secret"))
+	f.newInvite(another)
+	if err := f.admit(editor.UserID, phone.Start(), another); err != nil {
+		t.Fatal(err)
+	}
+	if since := f.KnownPeople()[editor.UserID].Since; !since.Equal(later) {
+		t.Errorf("known since %v, want %v", since, later)
+	}
+}
+
 func TestRecoveringDoesntBringBackARemovedDevice(t *testing.T) {
 	f := setUp(t)
 	phone, laptop, tablet := identitytest.NewDevice(t), identitytest.NewDevice(t), identitytest.NewDevice(t)

@@ -243,7 +243,12 @@ func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *ide
 			return err
 		}
 		if !isUpToDate {
-			one.identity, one.knownSince = joining, s.now().UnixMilli()
+			one.identity = joining
+		}
+		// Also for an identity that's known already: the cloud may have heard of one that replaced it since, such as before
+		// an older backup was restored.
+		if !isUpToDate || row.UsedBy == nil {
+			one.knownSince = s.now().UnixMilli()
 		}
 		return s.put(ctx, q, userID, one)
 	})

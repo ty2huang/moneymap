@@ -158,7 +158,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		fail(&homev1.Error{Code: homev1.Error_CODE_INVALID, Field: "person_name"})
 		return
 	}
-	if s.hub.move.isSent() {
+	if s.hub.move.isTakingOver() {
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
 		return
 	}

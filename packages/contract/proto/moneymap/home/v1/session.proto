@@ -494,8 +494,9 @@ message AdmitPersonRequest {
 //
 // Answered with RecoverResponse, or with Refused like Hello. REASON_NO_ACCESS means that they aren't an owner,
 // REASON_UNKNOWN_DEVICE that the proof is wrong or shows an older list of devices, and REASON_BUSY that the household is
-// moving and the new computer has the records already. The last two can also be the answer to FinishRecoveryRequest.
-// CODE_NOT_FOUND if the computer shows no code, or no longer accepts it after 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
+// moving and the new computer is about to take over. Unless it does, trying again helps after 10 minutes. The last two can
+// also be the answer to FinishRecoveryRequest. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it after
+// 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
 message RecoverRequest {
   string access_token = 1;
   // With the new identity.
