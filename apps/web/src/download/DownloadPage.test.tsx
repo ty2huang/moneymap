@@ -58,13 +58,16 @@ test("only offers the staging server on staging", async () => {
   const { DownloadPage: StagingPage } = await import("./DownloadPage");
   renderIn(LINUX, undefined, StagingPage);
   screen.getByRole("heading", { name: "Download MoneyMap Server (Staging)" });
-  screen.getByText("Open this page on a Windows computer.");
   expect(screen.queryByRole("heading", { name: "Command line" })).toBeNull();
   const files = screen
     .getAllByRole("link", { name: /^Download/ })
     .map((link) => link.getAttribute("href"));
+  const newest = "https://github.com/ty2huang/moneymap/releases/download/staging";
   expect(files).toEqual([
-    "https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe",
+    `${newest}/moneymap-server-staging-linux-amd64.deb`,
+    `${newest}/MoneyMap-Server-Staging-Setup.exe`,
+    `${newest}/moneymap-server-staging-linux-amd64.deb`,
+    `${newest}/moneymap-server-staging-linux-arm64.deb`,
   ]);
   expect(screen.getByRole("link", { name: "Setup guide" }).getAttribute("href")).toMatch(
     /#the-staging-server$/,

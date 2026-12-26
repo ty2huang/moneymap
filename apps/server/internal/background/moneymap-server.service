@@ -1,13 +1,13 @@
 [Unit]
-Description=MoneyMap Server
+Description={{.Title}}
 Documentation=https://github.com/ty2huang/moneymap
 # Removing a package leaves this file, because packages can't reach into people's home folders.
-ConditionFileIsExecutable={{.}}
+ConditionFileIsExecutable={{.Program}}
 # Keep restarting it, however often it fails.
 StartLimitIntervalSec=0
 
 [Service]
-ExecStart={{.}} -data %h/.local/share/moneymap
+ExecStart={{.Program}} -data %h/.local/share/{{.LinuxFolder}}
 Restart=on-failure
 RestartSec=5s
 # Only the server gets the signal, so that it can stop cloudflared itself.

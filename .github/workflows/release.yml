@@ -171,7 +171,7 @@ jobs:
               mkdir "$which-server"
               tar -xzf "server-$which/moneymap-server-$PLATFORM.tar.gz" -C "$which-server"
               installers/linux/build-deb.sh "$version" "$which-server/moneymap-server" \
-                apps/server/desktop/bin/moneymap-server-desktop "$which/moneymap-server-$PLATFORM.deb"
+                apps/server/desktop/bin/moneymap-server-desktop "$which"
             fi
           done
         env:

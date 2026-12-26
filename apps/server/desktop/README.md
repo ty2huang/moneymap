@@ -40,4 +40,4 @@ That leaves an installed server and its app alone, and works while they run.
 | `pnpm check:app`    | Checks and tests the Go code. It needs what building needs, so `pnpm check` skips it |
 | `pnpm test:windows` | On Windows, uses the app with a real server and made-up records                      |
 
-`packaging` has the icons, the Linux menu entry and what Windows shows about the program. The staging app has icons of its own, so that nobody mistakes it for the real one. `go run ./packaging/icons` draws the `.ico` files, so change it along with `icon.svg`. In `winres.json` the icon has to be number 3, because that’s the one Wails gives the window.
+`packaging` has the icons, the Linux menu entry and what Windows shows about the program. The staging app has icons of its own, so that nobody mistakes it for the real one. `go run ./packaging/icons` draws the `.ico` files, so change it along with the `icon.svg` files. In `winres.json` the icon has to be number 3, because that’s the one Wails gives the window.

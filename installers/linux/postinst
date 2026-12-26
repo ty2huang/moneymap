@@ -4,14 +4,14 @@ set -e
 if [ "$1" = configure ] && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
   # Not started here, because it may be what is installing this.
-  systemctl enable --quiet moneymap-server-updater.service
-  systemctl enable --quiet --now moneymap-server-updater.socket
+  systemctl enable --quiet @COMMAND@-updater.service
+  systemctl enable --quiet --now @COMMAND@-updater.socket
 
   # The server runs as the person who turned it on, so an update has to restart it for each of them.
   if [ -n "$2" ]; then
     loginctl list-users --no-legend | while read -r uid _; do
-      systemctl --user --machine="$uid@.host" try-restart moneymap-server.service </dev/null ||
-        echo "MoneyMap Server is updated, but still runs the old version for user $uid until the computer restarts." >&2
+      systemctl --user --machine="$uid@.host" try-restart @COMMAND@.service </dev/null ||
+        echo "@TITLE@ is updated, but still runs the old version for user $uid until the computer restarts." >&2
     done
   fi
 fi
