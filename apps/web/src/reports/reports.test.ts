@@ -294,6 +294,12 @@ describe("income and expenses", () => {
       const after = colorsOf(breakDown(all, [later]));
       expect(after.get("gym")).toBe(before.get("gym"));
       expect(after.get("bank")).not.toBe(after.get("gym"));
+      // Past the seven colours too.
+      const largest = Object.keys(sizes);
+      const few = [...spent(sizes), ...spent(small)];
+      const both = colorsOf(breakDown(few, [month], largest));
+      const one = colorsOf(breakDown(few, [month], [...largest, "bank"]));
+      expect(one.get("books")).toBe(both.get("books"));
     });
 
     it("has a bar for each month or year", () => {
