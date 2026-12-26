@@ -108,9 +108,10 @@ type Household struct {
 }
 
 type Invite struct {
-	Key    []byte  `json:"key"`
-	MadeAt int64   `json:"made_at"`
-	UsedBy *string `json:"used_by"`
+	Key          []byte  `json:"key"`
+	MadeAt       int64   `json:"made_at"`
+	UsedBy       *string `json:"used_by"`
+	UsedIdentity []byte  `json:"used_identity"`
 }
 
 type MemberSetting struct {

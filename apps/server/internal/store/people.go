@@ -1,6 +1,7 @@
 package store
 
 import (
+	"bytes"
 	"context"
 	"crypto/sha256"
 	"database/sql"
@@ -135,14 +136,31 @@ func (s *Store) Knows(userID string, device []byte) bool {
 	return !s.people.areChecked() || s.people.has(userID, device)
 }
 
-// Meet is for a device that has just connected, and showed that it's on the list of shown. That's nil for an app that
-// doesn't show one. It fails with ErrUnknownDevice if Knows is still false after it. hasChanged means that Knows may now
-// be false for other devices.
-func (s *Store) Meet(ctx context.Context, m member.Member, device []byte, shown *identity.Identity) (hasChanged bool, err error) {
+// Arrival is a member's device that has just connected.
+type Arrival struct {
+	Member member.Member
+	// RoleAt is when they had this role, by the cloud's clock.
+	RoleAt time.Time
+	// Device showed that it's on the list of Identity. Both are nil for an app that doesn't show one.
+	Device   []byte
+	Identity *identity.Identity
+}
+
+// wasRemoved is for someone who was removed after the cloud looked up their role.
+func (a Arrival) wasRemoved(one person) bool {
+	return one.removedAt > 0 && a.RoleAt.UnixMilli() <= one.removedAt
+}
+
+// Meet fails with ErrUnknownDevice if Knows is still false after it. hasChanged means that Knows may now be false for
+// other devices.
+func (s *Store) Meet(ctx context.Context, arrival Arrival) (hasChanged bool, err error) {
+	m, device, shown := arrival.Member, arrival.Device, arrival.Identity
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()
 	one := s.people.byID[m.UserID]
 	switch {
+	case arrival.wasRemoved(one):
+		return false, ErrUnknownDevice
 	case !s.people.areChecked():
 		if shown == nil || m.Role != homev1.Role_ROLE_OWNER {
 			return false, nil
@@ -207,12 +225,15 @@ func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *ide
 		}
 		// Their devices may have changed since the owner's app looked.
 		isUpToDate := one.identity != nil && one.identity.Includes(joining.Newest())
-		// Without an identity, the cloud was late to say that they were removed before this invite.
-		isSame := isUpToDate || one.identity == nil || joining.Includes(one.identity.Newest())
+		isSame := isUpToDate || one.identity != nil && joining.Includes(one.identity.Newest())
+		if one.identity == nil {
+			// The cloud was late to say that they were removed before this invite.
+			isSame = bytes.Equal(joining.ID(), row.UsedIdentity)
+		}
 		if row.UsedBy != nil && (*row.UsedBy != userID || !isSame) {
 			return ErrNoInvite
 		}
-		if err := q.SetInviteUsed(ctx, db.SetInviteUsedParams{UsedBy: &userID, Key: invite}); err != nil {
+		if err := q.SetInviteUsed(ctx, db.SetInviteUsedParams{UsedBy: &userID, UsedIdentity: joining.ID(), Key: invite}); err != nil {
 			return err
 		}
 		if !isUpToDate {
@@ -228,11 +249,22 @@ func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *ide
 	return nil
 }
 
-// Recover replaces the identity of an owner who showed at the home computer that it's them.
-func (s *Store) Recover(ctx context.Context, userID string, shown *identity.Identity) error {
+// Recover replaces the identity of an owner who showed at the home computer that it's them. It fails with
+// ErrUnknownDevice for a device that was removed from the identity that's known.
+func (s *Store) Recover(ctx context.Context, arrival Arrival) error {
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()
+	shown, userID := arrival.Identity, arrival.Member.UserID
 	one := s.people.byID[userID]
+	if arrival.wasRemoved(one) {
+		return ErrUnknownDevice
+	}
+	if one.identity != nil && bytes.Equal(one.identity.ID(), shown.ID()) && !shown.Includes(one.identity.Newest()) {
+		if !one.identity.Includes(shown.Newest()) || !one.identity.Has(arrival.Device) {
+			return ErrUnknownDevice
+		}
+		shown = one.identity
+	}
 	one.identity, one.knownSince = shown, s.now().UnixMilli()
 	return s.save(ctx, userID, one)
 }
@@ -268,13 +300,17 @@ func (s *Store) peopleVersion() string {
 	return hex.EncodeToString(sum.Sum(nil)[:8])
 }
 
-// mergePerson is what holds for a person that two copies of the records have, either of which can be the older one. The copy that
-// knows of a later removal knows what came after it too.
+// mergePerson is what holds for a person that two copies of the records have, either of which can be the older one.
 func mergePerson(a, b person) person {
 	newer := a
 	switch {
 	case a.removedAt != b.removedAt:
 		if b.removedAt > a.removedAt {
+			a, b = b, a
+		}
+		newer = a
+		// Let back in after a removal that this copy never heard of, such as on a new computer.
+		if b.identity != nil && b.knownSince > max(a.knownSince, a.removedAt) {
 			newer = b
 		}
 	case a.identity == nil:
@@ -286,6 +322,7 @@ func mergePerson(a, b person) person {
 		newer = b
 	}
 	newer.knownSince = max(a.knownSince, b.knownSince)
+	newer.removedAt = max(a.removedAt, b.removedAt)
 	return newer
 }
 

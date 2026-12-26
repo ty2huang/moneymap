@@ -64,7 +64,7 @@ The cloud says who is in the household, and signs a token for each of them. Once
 
 - The first owner whose app shows an identity is remembered. Until then, a token is enough for everyone. From then on, everyone needs an identity that the server knows.
 - Everyone else gets in with an invite that an owner's app made, which works once. The owner's app then passes on the identity of whoever used it. Someone who lost all their devices gets a new identity known the same way.
-- When someone adds or removes a device, the server learns it from the next of their devices that connects. A removed one is disconnected.
+- When someone adds or removes a device, the server learns it from the next of their devices that connects. A removed one is disconnected. The token also names the device that's signed in to the cloud, so a removed one that signs in again can't use an older list to get in before the server learns of its removal.
 - An owner who has nobody to invite them back uses this computer: "Let an owner back in" in the desktop app, or `moneymap-server recover`, shows a code to type on the new device.
 
 One thing still only takes the cloud's word: moving the household to another computer. A changed cloud could have the records copied to a computer of its own.

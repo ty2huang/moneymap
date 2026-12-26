@@ -22,6 +22,7 @@ type accessClaims struct {
 	HouseholdID string `json:"hid"`
 	Role        string `json:"role"`
 	RoleAt      int64  `json:"role_at"`
+	Device      []byte `json:"device"`
 }
 
 func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) error {
@@ -86,6 +87,7 @@ func CheckAccess(token string, keys [][]byte, serverID, householdID string) (liv
 		Member: member.Member{UserID: claims.Subject, HouseholdID: householdID, Role: role},
 		Ends:   claims.ExpiresAt.Add(leeway),
 		RoleAt: time.UnixMilli(claims.RoleAt),
+		Device: claims.Device,
 	}, nil
 }
 

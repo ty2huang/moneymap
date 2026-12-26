@@ -85,11 +85,20 @@ func issue(t *testing.T, key ed25519.PrivateKey, household string, at time.Time)
 	return issueTo(t, key, "jordan", "owner", household, at)
 }
 
+func issueFor(t *testing.T, key ed25519.PrivateKey, device []byte) string {
+	t.Helper()
+	return signClaims(t, key, jwt.MapClaims{"sub": "jordan", "hid": oneHousehold, "role": "owner", "device": device}, time.Now())
+}
+
 func issueTo(t *testing.T, key ed25519.PrivateKey, user, role, household string, at time.Time) string {
 	t.Helper()
-	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-		"sub": user, "hid": household, "aud": "server", "role": role, "role_at": at.UnixMilli(), "iat": at.Unix(), "exp": at.Add(time.Minute).Unix(),
-	}).SignedString(key)
+	return signClaims(t, key, jwt.MapClaims{"sub": user, "hid": household, "role": role}, at)
+}
+
+func signClaims(t *testing.T, key ed25519.PrivateKey, claims jwt.MapClaims, at time.Time) string {
+	t.Helper()
+	claims["aud"], claims["role_at"], claims["iat"], claims["exp"] = "server", at.UnixMilli(), at.Unix(), at.Add(time.Minute).Unix()
+	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims).SignedString(key)
 	if err != nil {
 		t.Fatal(err)
 	}

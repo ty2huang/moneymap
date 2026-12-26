@@ -1,6 +1,7 @@
 package cloud
 
 import (
+	"bytes"
 	"context"
 	"crypto/ed25519"
 	"encoding/base64"
@@ -111,6 +112,12 @@ func TestCheckAccess(t *testing.T) {
 	}
 	if left := time.Until(access.Ends); left < 10*time.Minute || left > 12*time.Minute {
 		t.Errorf("ends in %v", left)
+	}
+	if access.Device != nil {
+		t.Errorf("a token for any device was only for %x", access.Device)
+	}
+	if access, err := CheckAccess(sign(private, set("device", "AQL/")), keys, "server", "household"); err != nil || !bytes.Equal(access.Device, []byte{1, 2, 255}) {
+		t.Errorf("got %x, %v for a device's token", access.Device, err)
 	}
 	if _, err := CheckAccess(sign(otherPrivate, same), keys, "server", "household"); err != nil {
 		t.Errorf("refused the other key: %v", err)

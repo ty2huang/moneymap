@@ -160,6 +160,7 @@ test("lets an owner back in, with a new code if the first one ran out", async ()
   // With another window or the command line.
   stub.getOwnerRecovery?.mockResolvedValue({ code: "XYZ789", recovered: "" });
   const again = await screen.findByRole("button", { name: "Show a new code" }, { timeout: 5000 });
+  expect(document.activeElement?.textContent).toBe("The code no longer works.");
   fireEvent.click(again);
   expect((await screen.findByRole("alert")).textContent).toContain("no answer");
   stub.getOwnerRecovery?.mockResolvedValue({ code: "DEF567", recovered: "" });

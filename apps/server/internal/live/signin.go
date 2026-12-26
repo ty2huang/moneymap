@@ -18,7 +18,7 @@ type Access struct {
 	// RoleAt is when the member had this role, by the clock of whoever issued the token.
 	RoleAt time.Time
 	// Device is the public key of the one that showed whose it is. It's nil if it didn't, which is only allowed while the
-	// household has nobody's identity. Check leaves it out.
+	// household has nobody's identity. From Check, it's the only one that the token is for, or nil for any.
 	Device []byte
 }
 

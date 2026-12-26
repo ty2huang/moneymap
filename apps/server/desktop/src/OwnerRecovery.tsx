@@ -58,7 +58,11 @@ export function OwnerRecovery({ recovery, onBack }: { recovery: Recovery; onBack
               {errorText(recovery.error)}
             </p>
           )}
-          {isOver && <p role="status">The code no longer works.</p>}
+          {isOver && (
+            <p tabIndex={-1} ref={takeFocus}>
+              The code no longer works.
+            </p>
+          )}
           <button
             type="button"
             className="btn btn-primary btn-block"

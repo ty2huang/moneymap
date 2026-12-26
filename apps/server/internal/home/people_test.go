@@ -126,6 +126,21 @@ func TestAProofFromAnotherConnectionIsRefused(t *testing.T) {
 	}
 }
 
+func TestATokenIsOnlyForItsDevice(t *testing.T) {
+	p := withPeople(t)
+	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)
+	both := phone.Add(phone.Start(), laptop)
+	p.wantIn("jordan", "owner", laptop, both)
+	for device, want := range map[*identitytest.Device]bool{&laptop: true, &phone: false} {
+		_, answer := greet(t, p.home, p.url, func(conn channel.Conn) *homev1.Hello {
+			return &homev1.Hello{Protocol: 3, AccessToken: issueFor(t, p.key, laptop.Public()), Device: device.Prove(both, conn.Binding())}
+		})
+		if isIn := answer.GetWelcome() != nil; isIn != want {
+			t.Errorf("got %v, want in %t", answer, want)
+		}
+	}
+}
+
 func TestARemovedDeviceIsDisconnected(t *testing.T) {
 	p := withPeople(t)
 	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)
@@ -281,6 +296,18 @@ func TestPeopleMoveAlongWithTheHousehold(t *testing.T) {
 	to := &people{t, m.to, m.toURL, m.public, m.key}
 	to.wantRefused("jordan", "owner", laptop, laptop.Start())
 	to.wantIn("jordan", "owner", phone, phone.Start())
+}
+
+func TestALockedOutOwnerCanGetBackInToCancelAMove(t *testing.T) {
+	t.Parallel()
+	phone, found := identitytest.NewDevice(t), identitytest.NewDevice(t)
+	m := prepareMove(t, t.TempDir())
+	from := &people{t, m.from, m.fromURL, m.public, m.key}
+	from.wantIn("jordan", "owner", phone, phone.Start())
+	m.start(t)
+	if answer := from.recover("owner", m.from.options.Recovery.Start(), found); answer.GetDone() == nil {
+		t.Fatalf("got %v", answer)
+	}
 }
 
 func TestAnOwnerWithoutADeviceCantLetPeopleIn(t *testing.T) {

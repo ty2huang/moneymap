@@ -1,6 +1,7 @@
 package live
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"log/slog"
@@ -11,7 +12,6 @@ import (
 	"google.golang.org/protobuf/proto"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/identity"
-	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -44,18 +44,25 @@ func (s *session) readProof(proof *homev1.DeviceProof) (*identity.Identity, erro
 	return shown, nil
 }
 
-func (s *session) meet(ctx context.Context, m member.Member, proof *homev1.DeviceProof) (device []byte, err error) {
-	var shown *identity.Identity
+// isFor is whether a device may use the access. Otherwise one that was removed could sign in as another one, and get in
+// before the household hears of its removal.
+func (a Access) isFor(device []byte) bool { return a.Device == nil || bytes.Equal(a.Device, device) }
+
+func (s *session) meet(ctx context.Context, access Access, proof *homev1.DeviceProof) (device []byte, err error) {
+	arrival := store.Arrival{Member: access.Member, RoleAt: access.RoleAt, Device: proof.GetDeviceKey()}
 	if proof != nil {
-		if shown, err = s.readProof(proof); err != nil {
+		if arrival.Identity, err = s.readProof(proof); err != nil {
 			return nil, errors.Join(store.ErrUnknownDevice, err)
 		}
+		if !access.isFor(arrival.Device) {
+			return nil, store.ErrUnknownDevice
+		}
 	}
-	hasChanged, err := s.hub.store.Meet(ctx, m, proof.GetDeviceKey(), shown)
+	hasChanged, err := s.hub.store.Meet(ctx, arrival)
 	if hasChanged {
 		s.hub.DropOutdated()
 	}
-	return proof.GetDeviceKey(), err
+	return arrival.Device, err
 }
 
 func (s *session) sendDone(requestID uint32) {
@@ -109,10 +116,6 @@ func (s *session) admitPerson(ctx context.Context, access Access, requestID uint
 
 // recover takes the place of hello for an owner who lost all their devices.
 func (s *session) recover(ctx context.Context, requestID uint32, request *homev1.RecoverRequest) {
-	if s.hub.move.isOn() {
-		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
-		return
-	}
 	access, err := s.hub.signIn.Check(request.GetAccessToken())
 	if err != nil {
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BAD_TOKEN)
@@ -122,8 +125,9 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		s.refuse(ctx, requestID, homev1.Refused_REASON_NO_ACCESS)
 		return
 	}
+	device := request.GetDevice().GetDeviceKey()
 	shown, err := s.readProof(request.GetDevice())
-	if err != nil {
+	if err != nil || !access.isFor(device) {
 		s.refuse(ctx, requestID, homev1.Refused_REASON_UNKNOWN_DEVICE)
 		return
 	}
@@ -167,10 +171,14 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		if !s.hub.signIn.StillAllows(access) {
 			return recovery.ErrNoCode
 		}
-		return s.hub.store.Recover(ctx, access.Member.UserID, shown)
+		return s.hub.store.Recover(ctx, store.Arrival{Member: access.Member, RoleAt: access.RoleAt, Device: device, Identity: shown})
 	})
 	if errors.Is(err, recovery.ErrNoCode) || errors.Is(err, recovery.ErrWrongCode) {
 		noCode()
+		return
+	}
+	if errors.Is(err, store.ErrUnknownDevice) {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_UNKNOWN_DEVICE)
 		return
 	}
 	if err != nil {

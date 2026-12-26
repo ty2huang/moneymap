@@ -12,5 +12,7 @@ CREATE TABLE people (
 CREATE TABLE invites (
   key               BLOB PRIMARY KEY CHECK (length(key) = 32),
   made_at           INTEGER NOT NULL, -- in seconds since 1970
-  used_by           TEXT -- a user_id
+  used_by           TEXT, -- a user_id
+  used_identity     BLOB, -- the id of the identity that they used it with
+  CHECK ((used_by IS NULL) = (used_identity IS NULL))
 ) STRICT;

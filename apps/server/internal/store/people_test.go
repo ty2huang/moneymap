@@ -23,9 +23,18 @@ func read(t *testing.T, message *identityv1.Identity) *identity.Identity {
 	return read
 }
 
+// arriving has a role from now on.
+func arriving(m member.Member, device identitytest.Device, shown *identity.Identity) Arrival {
+	arrival := Arrival{Member: m, RoleAt: time.Now().Add(time.Hour), Identity: shown}
+	if shown != nil {
+		arrival.Device = device.Public()
+	}
+	return arrival
+}
+
 func (f *fixture) meet(m member.Member, device identitytest.Device, shown *identityv1.Identity, want error) {
 	f.t.Helper()
-	_, err := f.Meet(f.t.Context(), m, device.Public(), read(f.t, shown))
+	_, err := f.Meet(f.t.Context(), arriving(m, device, read(f.t, shown)))
 	if !errors.Is(err, want) {
 		f.t.Errorf("got %v, want %v", err, want)
 	}
@@ -38,7 +47,8 @@ func (f *fixture) meet(m member.Member, device identitytest.Device, shown *ident
 func (f *fixture) asOwner() Owner {
 	f.t.Helper()
 	device := identitytest.NewDevice(f.t)
-	if err := f.Recover(f.t.Context(), "inviter", read(f.t, device.Start())); err != nil {
+	inviter := member.Member{UserID: "inviter"}
+	if err := f.Recover(f.t.Context(), arriving(inviter, device, read(f.t, device.Start()))); err != nil {
 		f.t.Fatal(err)
 	}
 	return Owner{UserID: "inviter", Device: device.Public()}
@@ -59,21 +69,21 @@ func (f *fixture) newInvite(with identitytest.Invite) {
 func TestEveryoneNeedsAKnownDeviceOnceAnOwnerHasOne(t *testing.T) {
 	f := setUp(t)
 	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)
-	if _, err := f.Meet(t.Context(), owner, nil, nil); err != nil || !f.Knows(owner.UserID, nil) {
+	if _, err := f.Meet(t.Context(), arriving(owner, identitytest.Device{}, nil)); err != nil || !f.Knows(owner.UserID, nil) {
 		t.Errorf("an app from before devices were checked got %v", err)
 	}
-	if hasChanged, err := f.Meet(t.Context(), editor, phone.Public(), read(t, phone.Start())); err != nil || hasChanged {
+	if hasChanged, err := f.Meet(t.Context(), arriving(editor, phone, read(t, phone.Start()))); err != nil || hasChanged {
 		t.Errorf("got %v, %v for someone who isn't an owner", hasChanged, err)
 	}
 	if !f.Knows(owner.UserID, nil) {
 		t.Error("someone who isn't an owner shut everyone else out")
 	}
-	if hasChanged, err := f.Meet(t.Context(), owner, laptop.Public(), read(t, laptop.Start())); err != nil || !hasChanged {
+	if hasChanged, err := f.Meet(t.Context(), arriving(owner, laptop, read(t, laptop.Start()))); err != nil || !hasChanged {
 		t.Errorf("got %v, %v for the first owner", hasChanged, err)
 	}
 	f.meet(owner, phone, phone.Start(), ErrUnknownDevice)
 	f.meet(editor, phone, phone.Start(), ErrUnknownDevice)
-	if _, err := f.Meet(t.Context(), owner, nil, nil); !errors.Is(err, ErrUnknownDevice) {
+	if _, err := f.Meet(t.Context(), arriving(owner, identitytest.Device{}, nil)); !errors.Is(err, ErrUnknownDevice) {
 		t.Errorf("got %v without a device", err)
 	}
 	if f.Knows(owner.UserID, nil) || f.Knows(editor.UserID, phone.Public()) || !f.Knows(owner.UserID, laptop.Public()) {
@@ -183,11 +193,51 @@ func TestAnOwnerWithANewIdentityIsLetBackIn(t *testing.T) {
 	f := setUp(t)
 	lost, found := identitytest.NewDevice(t), identitytest.NewDevice(t)
 	f.meet(owner, lost, lost.Start(), nil)
-	if err := f.Recover(t.Context(), owner.UserID, read(t, found.Start())); err != nil {
+	if err := f.Recover(t.Context(), arriving(owner, found, read(t, found.Start()))); err != nil {
 		t.Fatal(err)
 	}
 	f.meet(owner, found, found.Start(), nil)
 	f.meet(owner, lost, lost.Start(), ErrUnknownDevice)
+}
+
+func TestRecoveringDoesntBringBackARemovedDevice(t *testing.T) {
+	f := setUp(t)
+	phone, laptop, tablet := identitytest.NewDevice(t), identitytest.NewDevice(t), identitytest.NewDevice(t)
+	both := phone.Add(phone.Start(), laptop)
+	recover := func(device identitytest.Device, shown *identityv1.Identity) error {
+		return f.Recover(t.Context(), arriving(owner, device, read(t, shown)))
+	}
+	f.meet(owner, laptop, laptop.Remove(both, phone), nil)
+	for name, shown := range map[string]*identityv1.Identity{"an older list": both, "another history": phone.Add(both, tablet)} {
+		if err := recover(phone, shown); !errors.Is(err, ErrUnknownDevice) {
+			t.Errorf("got %v for %s", err, name)
+		}
+	}
+	if err := recover(laptop, both); err != nil {
+		t.Error(err)
+	}
+	if f.Knows(owner.UserID, phone.Public()) || !f.Knows(owner.UserID, laptop.Public()) {
+		t.Error("went back to the older list")
+	}
+}
+
+func TestSomeoneJustRemovedIsntTheFirstOneKnown(t *testing.T) {
+	f := setUp(t)
+	phone := identitytest.NewDevice(t)
+	late := arriving(owner, phone, read(t, phone.Start()))
+	late.RoleAt = time.Now()
+	if err := f.Forget(t.Context(), owner.UserID, late.RoleAt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Meet(t.Context(), late); !errors.Is(err, ErrUnknownDevice) {
+		t.Errorf("met with %v", err)
+	}
+	if err := f.Recover(t.Context(), late); !errors.Is(err, ErrUnknownDevice) {
+		t.Errorf("recovered with %v", err)
+	}
+	if f.ChecksDevices() {
+		t.Error("shut everyone else out")
+	}
 }
 
 func TestPeopleSurviveReopeningAndRestoring(t *testing.T) {
@@ -294,6 +344,9 @@ func TestAnOldRemovalDoesntUndoAnInvite(t *testing.T) {
 
 	forget(removedAt.Add(time.Second)) // The cloud only gets to say it after the invite was used.
 	f.meet(editor, phone, phone.Start(), ErrUnknownDevice)
+	if err := f.admit(editor.UserID, identitytest.NewDevice(t).Start(), invite); !errors.Is(err, ErrNoInvite) {
+		t.Errorf("got %v for another identity with the used invite", err)
+	}
 	if err := f.admit(editor.UserID, phone.Start(), invite); err != nil {
 		t.Errorf("the owner's app can't ask again: %v", err)
 	}
@@ -346,11 +399,11 @@ func TestWhichOfTwoCopiesKnowsAPersonBetter(t *testing.T) {
 		"removed":                  {old, at(nil, 10, 20)},
 		"removed, but never known": {old, at(nil, 0, 20)},
 		"removed and back":         {at(nil, 10, 20), at(first, 30, 20)},
-		"back before it heard":     {at(tablet.Start(), 40, 0), at(first, 30, 20)},
+		"back on a new computer":   {at(first, 30, 20), at(tablet.Start(), 40, 0)},
 		"a new identity":           {old, at(tablet.Start(), 20, 0)},
 	} {
 		for _, got := range []person{mergePerson(c.older, c.newer), mergePerson(c.newer, c.older)} {
-			if got.identity != c.newer.identity || got.removedAt != c.newer.removedAt || got.knownSince < c.newer.knownSince {
+			if got.identity != c.newer.identity || got.removedAt != max(c.older.removedAt, c.newer.removedAt) || got.knownSince < c.newer.knownSince {
 				t.Errorf("%s: got %+v", name, got)
 			}
 		}

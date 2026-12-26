@@ -383,7 +383,7 @@ export const ServerMessageSchema: GenMessage<ServerMessage> = /*@__PURE__*/
  */
 export type Hello = Message<"moneymap.home.v1.Hello"> & {
   /**
-   * From AccessTokenService. Says who this is, their role, and which server it's for.
+   * From AccessTokenService. Says who this is, their role, and which server and device it's for.
    *
    * @generated from field: string access_token = 1;
    */
@@ -1674,7 +1674,8 @@ export const AdmitPersonRequestSchema: GenMessage<AdmitPersonRequest> = /*@__PUR
  * "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".
  *
  * Answered with RecoverResponse, or with Refused like Hello, where REASON_NO_ACCESS means that they aren't an owner and
- * REASON_UNKNOWN_DEVICE that the proof is wrong. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it
+ * REASON_UNKNOWN_DEVICE that the
+ * proof is wrong or shows an older list of devices, which can also be the answer to FinishRecoveryRequest. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it
  * after 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
  *
  * @generated from message moneymap.home.v1.RecoverRequest

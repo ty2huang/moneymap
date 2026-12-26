@@ -1310,7 +1310,7 @@ func (*ServerMessage_Recover) isServerMessage_Message() {}
 // apart can still say so.
 type Hello struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// From AccessTokenService. Says who this is, their role, and which server it's for.
+	// From AccessTokenService. Says who this is, their role, and which server and device it's for.
 	AccessToken string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
 	AppVersion  string `protobuf:"bytes,2,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
 	// The newest version of this contract the app knows. A new one only adds to the earlier ones:
@@ -3229,7 +3229,8 @@ func (x *AdmitPersonRequest) GetSignature() []byte {
 // "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".
 //
 // Answered with RecoverResponse, or with Refused like Hello, where REASON_NO_ACCESS means that they aren't an owner and
-// REASON_UNKNOWN_DEVICE that the proof is wrong. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it
+// REASON_UNKNOWN_DEVICE that the
+// proof is wrong or shows an older list of devices, which can also be the answer to FinishRecoveryRequest. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it
 // after 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
 type RecoverRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
