@@ -1,14 +1,52 @@
-import type { Holding } from "@moneymap/client/data/reports";
-import { stockKey } from "@moneymap/client/investments/rows";
-import { daysSince } from "@moneymap/client/lib/dates";
-import { groupBy } from "@moneymap/client/lib/groupBy";
-import type { Currency } from "@moneymap/client/lib/money";
+import type { Records } from "../data/model";
+import { shareKey } from "../data/prices";
+import type { Holding } from "../data/reports";
+import { stockKey, unclearSymbols } from "../investments/rows";
+import { daysSince, fmtDate } from "../lib/dates";
+import { groupBy } from "../lib/groupBy";
+import type { Currency } from "../lib/money";
 
 export interface Position extends Holding {
   currency: Currency;
   // The household has traded its symbol on several exchanges, or its exchange isn't known.
   isUnclear: boolean;
 }
+
+// What's held in the accounts that are still in use.
+export function positionsIn(
+  holdings: readonly Holding[],
+  { account, trade }: Pick<Records, "account" | "trade">,
+): Position[] {
+  const unclear = unclearSymbols(trade.values());
+  return holdings.flatMap((h) => {
+    const its = account.get(h.accountId);
+    if (!its || its.disabledOn) return [];
+    return { ...h, currency: its.currency, isUnclear: unclear.has(h.symbol) };
+  });
+}
+
+// Each stock once, by symbol.
+export const stocksIn = (positions: readonly Position[]): Position[] =>
+  [...new Map(positions.map((h) => [shareKey(h), h])).values()].sort((a, b) =>
+    a.symbol.localeCompare(b.symbol),
+  );
+
+// What to know about the amounts.
+export function notesOn(positions: readonly Position[], home: Currency): string[] {
+  const unpriced = new Set(positions.filter((h) => h.price === null).map(stockKey)).size;
+  return [
+    positions.some(isDownloaded) && "Prices from Yahoo Finance",
+    positions.some(({ currency }) => currency !== home) && `Values and gains in ${home}`,
+    unpriced > 0 && `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`,
+  ].filter((note) => note !== false);
+}
+
+// Those with a value that couldn't be converted to the household's currency.
+export const leftOutOf = (positions: readonly Position[]): Currency[] => [
+  ...new Set(
+    positions.filter((h) => h.value !== null && h.valueHome === null).map((h) => h.currency),
+  ),
+];
 
 // Cents in the household's currency.
 export interface Sums {
@@ -95,4 +133,35 @@ export function byStock(positions: readonly Position[]): HeldStock[] {
   return [...groups]
     .flatMap(([id, parts]) => stockOf(id, parts) ?? [])
     .sort((a, b) => Math.abs(b.value ?? 0) - Math.abs(a.value ?? 0));
+}
+
+// Something about its trades that makes its amounts wrong.
+export function gapIn(
+  { parts, averagePrice }: HeldStock,
+  accountName: (h: Holding) => string,
+): { label: string; text: string } | null {
+  const missing = parts.filter((h) => h.isMissingTrades).map(accountName);
+  if (missing.length) {
+    return {
+      label: "Missing a purchase?",
+      text: `${missing.join(" and ")} can’t sell shares short, so more was sold than its trades show it had.`,
+    };
+  }
+  return averagePrice === null
+    ? { label: "Missing a price", text: "One of its trades has no share price." }
+    : null;
+}
+
+// Where its price is from.
+export function priceSource(stock: Pick<Holding, "priceFrom">): string {
+  const { priceFrom } = stock;
+  if (!priceFrom) return "There’s no price yet.";
+  const day = fmtDate(priceFrom.date);
+  if (priceFrom.what === "typed") return `Typed in for ${day}.`;
+  if (priceFrom.what === "trade") {
+    return `No current price. This is from the last trade, on ${day}.`;
+  }
+  return isDownloaded(stock)
+    ? `From Yahoo Finance, for ${day}.`
+    : `No current price. This is from Yahoo Finance, for ${day}.`;
 }

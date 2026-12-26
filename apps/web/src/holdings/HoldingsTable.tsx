@@ -1,19 +1,20 @@
 import type { Account } from "@moneymap/client/data/model";
 import type { Holding } from "@moneymap/client/data/reports";
-import { fmtDate } from "@moneymap/client/lib/dates";
-import { type Currency, money } from "@moneymap/client/lib/money";
-import { priceText, roundedPrice, sharesText } from "@moneymap/client/lib/shares";
-import { Delta } from "../ui/Delta";
-import { Icon } from "../ui/Icon";
 import {
   byStock,
+  gapIn,
   type HeldStock,
   isDownloaded,
   knownSums,
   type Position,
+  priceSource,
   type Sums,
   sumsOf,
-} from "./positions";
+} from "@moneymap/client/holdings/positions";
+import { type Currency, money } from "@moneymap/client/lib/money";
+import { priceText, roundedPrice, sharesText } from "@moneymap/client/lib/shares";
+import { Delta } from "../ui/Delta";
+import { Icon } from "../ui/Icon";
 
 interface Props {
   positions: readonly Position[];
@@ -172,7 +173,7 @@ function StockRows(props: StockRowsProps) {
             className="pivot-value"
             aria-haspopup="menu"
             aria-label={`Price of ${symbol}`}
-            title={priceTitle(stock)}
+            title={priceSource(stock)}
             onClick={(e) => onOpenPrice(stock, e.currentTarget)}
           >
             <CurrentPrice stock={stock} canEdit={canEdit} />
@@ -208,21 +209,11 @@ function StockRows(props: StockRowsProps) {
 }
 
 function StockNote({ stock, nameOf }: { stock: HeldStock; nameOf: (h: Holding) => string }) {
-  const missing = stock.parts.filter((h) => h.isMissingTrades).map(nameOf);
-  if (missing.length) {
+  const gap = gapIn(stock, nameOf);
+  if (gap) {
     return (
-      <span
-        className="cell-need"
-        title={`${missing.join(" and ")} can’t sell shares short, so more was sold than its trades show it had.`}
-      >
-        Missing a purchase?
-      </span>
-    );
-  }
-  if (stock.averagePrice === null) {
-    return (
-      <span className="cell-need" title="One of its trades has no share price.">
-        Missing a price
+      <span className="cell-need" title={gap.text}>
+        {gap.label}
       </span>
     );
   }
@@ -241,17 +232,4 @@ function CurrentPrice({ stock, canEdit }: { stock: HeldStock; canEdit: boolean }
   }
   const text = priceText(price, currency);
   return priceFrom?.what === "trade" || isOld ? <span className="muted">{text}</span> : text;
-}
-
-function priceTitle(stock: HeldStock): string {
-  const { priceFrom } = stock;
-  if (!priceFrom) return "There’s no price yet.";
-  const day = fmtDate(priceFrom.date);
-  if (priceFrom.what === "typed") return `Typed in for ${day}.`;
-  if (priceFrom.what === "trade") {
-    return `No current price. This is from the last trade, on ${day}.`;
-  }
-  return isDownloaded(stock)
-    ? `From Yahoo Finance, for ${day}.`
-    : `No current price. This is from Yahoo Finance, for ${day}.`;
 }

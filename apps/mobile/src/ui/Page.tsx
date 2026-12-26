@@ -90,6 +90,19 @@ export const PageBody = ({ children, hasFab = false, bottom = 0 }: BodyProps) =>
 
 export const PAGE_END = 28;
 
+interface ListProps {
+  children: ReactNode;
+  fab?: ReactNode;
+}
+
+// One of the pages that share a header.
+export const ListPage = ({ children, fab }: ListProps) => (
+  <View style={styles.list}>
+    <PageBody hasFab={Boolean(fab)}>{children}</PageBody>
+    {fab}
+  </View>
+);
+
 interface PageProps extends HeaderProps {
   children: ReactNode;
   fab?: ReactNode;
@@ -110,6 +123,7 @@ export function Page({ children, fab, ...header }: PageProps) {
 
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
+  list: { flex: 1 },
   header: {
     minHeight: 56,
     flexDirection: "row",

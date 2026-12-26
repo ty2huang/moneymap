@@ -20,6 +20,11 @@ const FORMS = [
   "transfer-form/[id]",
   "trade-form/[id]",
   "account-form/[id]",
+  "price-form",
+  "asset-form/[id]",
+  "asset-value/[id]",
+  "asset-sale/[id]",
+  "room-form",
   "links/[id]",
 ];
 const form = { presentation: "fullScreenModal", gestureEnabled: false } as const;

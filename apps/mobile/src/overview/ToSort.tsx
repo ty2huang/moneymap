@@ -55,10 +55,12 @@ export function ToSort() {
           image={<Tile icon={ICONS[page]} hue={AMBER} />}
           title={text}
           isLong
-          {...(page === "transactions" && {
-            after: <Chevron />,
-            onPress: () => open({ categoryId: NO_CATEGORY }),
-          })}
+          after={<Chevron />}
+          onPress={() =>
+            page === "transactions"
+              ? open({ categoryId: NO_CATEGORY })
+              : router.navigate({ pathname: "/balances", params: { page } })
+          }
         />
       ))}
       {owed.length > 0 && (

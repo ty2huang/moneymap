@@ -1,5 +1,5 @@
-import { todayISO } from "@moneymap/client/lib/dates";
 import { expect, test } from "vitest";
+import { todayISO } from "../lib/dates";
 import { byStock, isDownloaded, knownSums, type Position } from "./positions";
 
 const position = (patch: Partial<Position> = {}): Position => ({

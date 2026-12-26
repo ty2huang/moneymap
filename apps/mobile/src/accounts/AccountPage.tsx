@@ -15,7 +15,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { History } from "../history/History";
+import { HistorySheet } from "../history/History";
 import {
   saveEdits,
   useBalances,
@@ -27,6 +27,7 @@ import {
   useTransactions,
   useTransfers,
 } from "../household/household";
+import { ownerText } from "../household/owners";
 import { TradeLine } from "../investments/TradeLine";
 import { DatedList } from "../lists/DatedList";
 import { MissingPage } from "../records/MissingPage";
@@ -39,12 +40,12 @@ import { BLUE } from "../ui/hues";
 import { PageHeader } from "../ui/Page";
 import { Pill } from "../ui/Pill";
 import { Row } from "../ui/Row";
-import { type Action, Actions, Sheet, SheetBody } from "../ui/Sheet";
+import { type Action, Actions } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { toast } from "../ui/toast";
 import { AccountBadge } from "./AccountBadge";
-import { colorOfUse, kindText, ownerText } from "./AccountLine";
+import { colorOfUse, kindText } from "./AccountLine";
 import { activityIn } from "./activity";
 
 export function AccountPage() {
@@ -108,11 +109,7 @@ function Found({ account, onBack }: { account: Account; onBack: () => void }) {
         />
       )}
       {open === "history" && (
-        <Sheet title="Changes to this account" onClose={() => setOpen(null)}>
-          <SheetBody>
-            <History id={account.id} />
-          </SheetBody>
-        </Sheet>
+        <HistorySheet what="account" id={account.id} onClose={() => setOpen(null)} />
       )}
     </View>
   );
@@ -136,7 +133,7 @@ function About({ account: a, balance }: AboutProps) {
         <AccountBadge account={a} size={44} />
         <View style={styles.texts}>
           <Txt look="strong">{[a.institution, kindText(a)].filter(Boolean).join(" · ")}</Txt>
-          <Txt look="small">{ownerText(a, people)}</Txt>
+          <Txt look="small">{ownerText(a.ownerId, people)}</Txt>
         </View>
         {a.disabledOn && <Pill parts={["Disabled"]} tone="warning" />}
       </View>

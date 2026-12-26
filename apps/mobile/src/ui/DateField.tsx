@@ -2,6 +2,7 @@ import { fmtDate, isoDate, toLocalDate } from "@moneymap/client/lib/dates";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
+import { TextLink } from "./Button";
 import { BoxButton } from "./Field";
 import { colors } from "./theme";
 
@@ -9,6 +10,8 @@ interface Props {
   label: string;
   isOptional?: boolean;
   hint?: string;
+  // Lets someone take the date out again.
+  canClear?: boolean;
   error?: string | undefined;
   // Empty until one is chosen.
   value: string;
@@ -18,7 +21,7 @@ interface Props {
 }
 
 // Android's calendar is a dialog of its own, and iOS's is a view that goes in the form.
-export function DateField({ value, max, onChange, ...field }: Props) {
+export function DateField({ value, max, canClear = false, onChange, ...field }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const picker = {
     mode: "date" as const,
@@ -43,6 +46,11 @@ export function DateField({ value, max, onChange, ...field }: Props) {
         icon="calendar"
         onPress={open}
       />
+      {canClear && value !== "" && (
+        <View style={styles.clear}>
+          <TextLink label="Clear the date" onPress={() => onChange("")} />
+        </View>
+      )}
       {isOpen && (
         <View style={styles.calendar}>
           <DateTimePicker
@@ -57,4 +65,7 @@ export function DateField({ value, max, onChange, ...field }: Props) {
   );
 }
 
-const styles = StyleSheet.create({ calendar: { padding: 8, alignItems: "center" } });
+const styles = StyleSheet.create({
+  clear: { alignItems: "flex-start", paddingHorizontal: 16, paddingBottom: 14 },
+  calendar: { padding: 8, alignItems: "center" },
+});

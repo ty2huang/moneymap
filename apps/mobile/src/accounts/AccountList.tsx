@@ -13,18 +13,16 @@ import {
   useHousehold,
   useHouseholdState,
 } from "../household/household";
-import { useShownAs } from "../household/page";
 import { Button, TextLink } from "../ui/Button";
 import { Card, Empty, Part, Rows } from "../ui/Card";
 import { Fab } from "../ui/Fab";
-import { Page } from "../ui/Page";
+import { ListPage } from "../ui/Page";
 import { Sums } from "../ui/Sums";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { AccountLine } from "./AccountLine";
 
-export function AccountsPage() {
-  useShownAs("accounts");
+export function AccountList() {
   const router = useRouter();
   const { people } = useHousehold();
   const records = useHouseholdState((s) => s.records.account);
@@ -39,10 +37,7 @@ export function AccountsPage() {
     .sort(accountOrder(balances, home));
   const add = () => router.navigate("/account-form/new");
   return (
-    <Page
-      title="Balances"
-      fab={canEdit && accounts.length > 0 && <Fab label="Add account" onPress={add} />}
-    >
+    <ListPage fab={canEdit && accounts.length > 0 && <Fab label="Add account" onPress={add} />}>
       {accounts.length === 0 ? (
         <Empty
           icon="wallet"
@@ -92,7 +87,7 @@ export function AccountsPage() {
           )}
         </>
       )}
-    </Page>
+    </ListPage>
   );
 }
 

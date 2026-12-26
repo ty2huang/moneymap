@@ -1,4 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
+import { type HoldingView, wholeHoldingView } from "../holdings/view";
 import { type TradeBook, tradeBook } from "../investments/book";
 import { type TradeView, wholeTradeView } from "../investments/view";
 import { type ListView, wholeListView } from "../lists/view";
@@ -23,10 +24,12 @@ export interface Views {
   transactions: StoreApi<TransactionView>;
   transfers: StoreApi<ListView>;
   trades: StoreApi<TradeView>;
+  holdings: StoreApi<HoldingView>;
 }
 
 export const newViews = (): Views => ({
   transactions: createStore(() => wholeView),
   transfers: createStore(() => wholeListView),
   trades: createStore(() => wholeTradeView),
+  holdings: createStore(() => wholeHoldingView),
 });

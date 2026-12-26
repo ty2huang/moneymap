@@ -1,4 +1,5 @@
 import { type Currency, money } from "@moneymap/client/lib/money";
+import { percent } from "@moneymap/client/lib/percent";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -10,13 +11,6 @@ interface Props {
 }
 
 const LEAST = 50;
-
-export const percent = (ratio: number, digits = 1) =>
-  ratio.toLocaleString("en-CA", {
-    style: "percent",
-    minimumFractionDigits: digits,
-    maximumFractionDigits: digits,
-  });
 
 export function Delta({ cents, of, currency }: Props) {
   if (cents === null) return <span className="muted">—</span>;

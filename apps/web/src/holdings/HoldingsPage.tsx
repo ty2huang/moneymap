@@ -1,7 +1,15 @@
 import type { Edit } from "@moneymap/client/data/model";
 import { shareKey } from "@moneymap/client/data/prices";
 import { fetchHoldings } from "@moneymap/client/data/reports";
-import { stockKey, unclearSymbols } from "@moneymap/client/investments/rows";
+import {
+  type HeldStock,
+  isDownloaded,
+  leftOutOf,
+  notesOn,
+  positionsIn,
+  stocksIn,
+} from "@moneymap/client/holdings/positions";
+import { stockKey } from "@moneymap/client/investments/rows";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
@@ -17,7 +25,6 @@ import { toast } from "../ui/toast";
 import { HoldingsTable } from "./HoldingsTable";
 import { PriceHistory } from "./PriceHistory";
 import { PricesDialog } from "./PricesDialog";
-import { type HeldStock, isDownloaded, type Position } from "./positions";
 
 type Open =
   | { what: "menu"; stock: HeldStock; accountIds: string[]; anchor: Element }
@@ -43,29 +50,17 @@ export function HoldingsPage() {
   // A menu item can open a dialog just before its menu closes, and that dialog has to stay.
   const closeMenu = () => setOpen((now) => (now?.what === "menu" ? null : now));
 
-  const unclear = useMemo(() => unclearSymbols(trades.values()), [trades]);
-  const positions = (holdings ?? []).flatMap((h): Position[] => {
-    const account = accounts.get(h.accountId);
-    if (!account || account.disabledOn) return [];
-    return [{ ...h, currency: account.currency, isUnclear: unclear.has(h.symbol) }];
-  });
+  const positions = useMemo(
+    () => positionsIn(holdings ?? [], { account: accounts, trade: trades }),
+    [holdings, accounts, trades],
+  );
   const holding = [...new Set(positions.map((h) => h.accountId))]
     .flatMap((id) => accounts.get(id) ?? [])
     .sort((a, b) => a.name.localeCompare(b.name));
   const chosen = holding.some(({ id }) => id === accountId) ? accountId : ALL;
   const shown = positions.filter((h) => chosen === ALL || h.accountId === chosen);
-  const isForeign = shown.some(({ currency }) => currency !== home);
-  const unpriced = new Set(shown.filter((h) => h.price === null).map(stockKey)).size;
-  const notes = [
-    shown.some(isDownloaded) && "Prices from Yahoo Finance",
-    isForeign && `Values and gains in ${home}`,
-    unpriced > 0 && `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`,
-  ].filter(Boolean);
-  const unconverted = shown.filter((h) => h.value !== null && h.valueHome === null);
-
-  const priced = [...new Map(positions.map((h) => [shareKey(h), h])).values()].sort((a, b) =>
-    a.symbol.localeCompare(b.symbol),
-  );
+  const notes = notesOn(shown, home);
+  const priced = stocksIn(positions);
   const notDownloaded = priced.filter((h) => !isDownloaded(h));
 
   async function savePrices(edits: Edit[]) {
@@ -146,10 +141,7 @@ export function HoldingsPage() {
   return (
     <div className="sheet-page is-page-width">
       {header}
-      <LeftOut
-        currencies={[...new Set(unconverted.map(({ currency }) => currency))]}
-        what="Stocks and funds"
-      />
+      <LeftOut currencies={leftOutOf(shown)} what="Stocks and funds" />
       {(holding.length > 1 || notes.length > 0) && (
         <div className="toolbar">
           {holding.length > 1 && (

@@ -20,6 +20,7 @@ import {
   useHousehold,
   useHouseholdState,
 } from "../household/household";
+import { ownerOptions } from "../household/owners";
 import { CantEdit } from "../records/CantEdit";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField, SelectField } from "../ui/Field";
@@ -28,7 +29,6 @@ import { toast } from "../ui/toast";
 import { typeOptions } from "./typeOptions";
 
 const NEW = "new";
-const JOINT = "";
 const CURRENCIES = [
   { key: "CAD", label: "CAD" },
   { key: "USD", label: "USD" },
@@ -75,8 +75,6 @@ function Form({ account, type }: FormProps) {
   const close = () => router.back();
   const group = groupOf(fields);
   const owed = isOwed(group);
-  const owners = people.filter((p) => !p.hasLeft || p.userId === account?.ownerId);
-  const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
     const read = readAccount(fields, today, account, {
@@ -166,11 +164,7 @@ function Form({ account, type }: FormProps) {
       <Fields>
         <SelectField
           label="Owner"
-          options={[
-            { key: JOINT, label: "Joint (shared)" },
-            ...owners.map(({ userId, name }) => ({ key: userId, label: name })),
-            ...(isFormerOwner ? [{ key: fields.ownerId, label: "Former member" }] : []),
-          ]}
+          options={ownerOptions(people, account?.ownerId ?? null)}
           value={fields.ownerId}
           onChange={(ownerId) => change({ ownerId })}
         />

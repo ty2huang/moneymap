@@ -1,8 +1,8 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { OWED, OWNED, owedOf, ownedOf, type Part } from "@moneymap/client/data/totals";
 import { type Currency, money } from "@moneymap/client/lib/money";
+import { percent } from "@moneymap/client/lib/percent";
 import { shareText } from "@moneymap/client/overview/summary";
-import { percent } from "../ui/Delta";
 import { usePointerTip } from "../ui/usePointerTip";
 
 interface Props {

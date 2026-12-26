@@ -65,6 +65,13 @@ export function QuickAdd({ onClose }: { onClose: () => void }) {
             after={<Chevron />}
             onPress={() => open("/account-form/new")}
           />
+          <Row
+            image={<Tile icon="home" />}
+            title="Asset"
+            text="A home, a vehicle, jewelry…"
+            after={<Chevron />}
+            onPress={() => open("/asset-form/new")}
+          />
         </Rows>
       </SheetBody>
     </Sheet>

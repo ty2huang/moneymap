@@ -3,19 +3,13 @@ import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import type { Account, Member } from "@moneymap/client/data/model";
 import type { Balance } from "@moneymap/client/data/reports";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { firstName } from "@moneymap/client/lib/words";
 import { useRouter } from "expo-router";
 import { StyleSheet, View } from "react-native";
+import { ownerText } from "../household/owners";
 import { Bar } from "../ui/Bar";
 import { Row } from "../ui/Row";
 import { colors } from "../ui/theme";
 import { AccountBadge } from "./AccountBadge";
-
-export function ownerText({ ownerId }: Account, people: readonly Member[]): string {
-  if (!ownerId) return "Joint";
-  const owner = people.find((p) => p.userId === ownerId);
-  return owner ? firstName(owner) : "Former member";
-}
 
 export const kindText = (a: Account) =>
   [ACCOUNT_TYPES[a.type].label, a.last4 && `••${a.last4}`].filter(Boolean).join(" ");
@@ -43,7 +37,9 @@ export function AccountLine({ account: a, people, balance, home }: Props) {
     <Row
       image={<AccountBadge account={a} />}
       title={a.name}
-      text={[a.disabledOn && "Disabled", kind, ownerText(a, people)].filter(Boolean).join(" · ")}
+      text={[a.disabledOn && "Disabled", kind, ownerText(a.ownerId, people)]
+        .filter(Boolean)
+        .join(" · ")}
       value={balance ? money(balance.amount, a.currency) : "…"}
       note={note}
       noteColor={isGrowth ? (isGrowth > 0 ? colors.success : colors.down) : undefined}

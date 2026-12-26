@@ -12,6 +12,7 @@ import {
 } from "../household/household";
 import { Avatar } from "../ui/Avatar";
 import { Card, Divider } from "../ui/Card";
+import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 
@@ -21,6 +22,21 @@ const VERBS: Record<HistoryEvent["what"], string> = {
   deleted: "deleted it",
   restored: "restored it",
 };
+
+interface SheetProps {
+  // Such as "account".
+  what: string;
+  id: string;
+  onClose: () => void;
+}
+
+export const HistorySheet = ({ what, id, onClose }: SheetProps) => (
+  <Sheet title={`Changes to this ${what}`} onClose={onClose}>
+    <SheetBody>
+      <History id={id} />
+    </SheetBody>
+  </Sheet>
+);
 
 // Who changed a record, and what.
 export function History({ id }: { id: string }) {

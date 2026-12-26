@@ -1,1 +1,1 @@
-export { AccountsPage as default } from "../../accounts/AccountsPage";
+export { BalancesPage as default } from "../../balances/BalancesPage";

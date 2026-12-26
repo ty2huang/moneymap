@@ -1,8 +1,9 @@
 import type { Edit } from "@moneymap/client/data/model";
-import { priceEdit, pricesOf, type Share, shareKey } from "@moneymap/client/data/prices";
+import { type Share, shareKey } from "@moneymap/client/data/prices";
+import { readPrices, typedPrice } from "@moneymap/client/holdings/prices";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { currencySymbol } from "@moneymap/client/lib/money";
-import { e8Text, parseE8, priceText } from "@moneymap/client/lib/shares";
+import { priceText } from "@moneymap/client/lib/shares";
 import { useState } from "react";
 import { useHousehold } from "../app/household";
 import { DateInput } from "../ui/DateInput";
@@ -24,35 +25,17 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
   const { records } = client.store.getState();
   const today = todayISO();
   const [date, setDate] = useState(today);
-  const [typed, setTyped] = useState<Readonly<Record<string, string>>>({});
+  const [texts, setTexts] = useState<Readonly<Record<string, string>>>({});
   const [isChecked, setIsChecked] = useState(false);
   const [only] = shares.length === 1 ? shares : [];
 
-  const savedOn = (share: Share) => pricesOf(share, records).find((p) => p.date === date);
-  function textOf(share: Share) {
-    const saved = savedOn(share);
-    return typed[shareKey(share)] ?? (saved ? e8Text(saved.price, 2) : "");
-  }
-  function errorOf(share: Share) {
-    const text = textOf(share).trim();
-    if (!text) return only ? "Enter a price." : undefined;
-    const price = parseE8(text);
-    return price?.size && !price.isNegative ? undefined : "Enter a price above 0.";
-  }
-  const dateError = !date || date > today ? "Choose today or an earlier day." : undefined;
+  const read = readPrices(shares, { date, texts }, records, today);
+  const problems = isChecked && "problems" in read ? read.problems : null;
 
   function submit() {
     setIsChecked(true);
-    if (dateError || shares.some(errorOf)) {
-      focusFirstError();
-      return;
-    }
-    onSave(
-      shares.flatMap((share) => {
-        const price = parseE8(textOf(share).trim());
-        return (price && priceEdit(share, date, price.size, records)) ?? [];
-      }),
-    );
+    if ("problems" in read) focusFirstError();
+    else onSave(read.edits);
   }
 
   return (
@@ -69,7 +52,7 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
       <div className="form-stack">
         <Field
           label="Price at the end of"
-          error={isChecked ? dateError : undefined}
+          error={problems?.date}
           hint="Used for your balances from this day on, until there’s a newer price."
         >
           {(field) => <DateInput field={field} max={today} value={date} onChange={setDate} />}
@@ -79,7 +62,7 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
             key={shareKey(share)}
             label={share.exchange ? `${share.symbol} on ${share.exchange}` : share.symbol}
             prefix={currencySymbol(share.currency)}
-            error={isChecked ? errorOf(share) : undefined}
+            error={problems?.prices[shareKey(share)]}
           >
             {(field) => (
               <input
@@ -92,8 +75,8 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
                     ? "0.00"
                     : `${priceText(share.price, share.currency).replace(/^\D+/, "")} now`
                 }
-                value={textOf(share)}
-                onChange={(e) => setTyped((was) => ({ ...was, [shareKey(share)]: e.target.value }))}
+                value={typedPrice(share, { date, texts }, records)}
+                onChange={(e) => setTexts((was) => ({ ...was, [shareKey(share)]: e.target.value }))}
               />
             )}
           </Field>
