@@ -3,7 +3,7 @@ import type { TransactionPatch, TransactionRow } from "@moneymap/client/transact
 import { records, row, rows } from "@moneymap/client/transactions/testTransactions";
 import { describe, expect, test } from "vitest";
 import type { Column, Option } from "../sheet/types";
-import { transactionColumns } from "./columns";
+import { categoryIdFilter, transactionColumns } from "./columns";
 
 describe("columns", () => {
   const columns = transactionColumns({
@@ -64,4 +64,14 @@ describe("columns", () => {
     expect(read("reimbursable", "50%")).toEqual({ patch: { reimbursable: 1500 } });
     expect(read("reimbursable", "5", "pay")).toHaveProperty("error");
   });
+});
+
+test("tells a category from its subcategories, and from what has neither", () => {
+  const { filter } = categoryIdFilter(makeBook(records.category, "default"));
+  const itemOf = (categoryId: string | null) => filter?.item?.({ ...row("lunch"), categoryId });
+  expect(itemOf("food")).toEqual({ key: "food", label: "Food (no subcategory)" });
+  expect(itemOf("food.out")).toEqual({ key: "food.out", label: "Food › Restaurants" });
+  expect(itemOf("gifts")).toEqual({ key: "gifts", label: "Gifts" });
+  expect(itemOf(null)).toBeNull();
+  expect(itemOf("gone")).toBeNull();
 });

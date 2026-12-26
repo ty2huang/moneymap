@@ -14,9 +14,10 @@ import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Segmented } from "../ui/Segmented";
 import { Tip } from "../ui/Tip";
+import { BreakdownCard } from "./BreakdownCard";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Folds, NO_FOLDS, PivotTable } from "./PivotTable";
-import { filtersBehind, makePivot, sectionsOf } from "./pivot";
+import { filtersBehind, makePivot, type Period, type PivotRow, sectionsOf } from "./pivot";
 import { useTimeline } from "./useTimeline";
 
 const MODES = [
@@ -57,6 +58,12 @@ export function IncomeExpensesPage() {
   function chooseCategories(filter: ColumnFilter | null, choices: FilterItem[]) {
     const ticked = filter?.keys ?? choices.map(({ key }) => key);
     saveHidden(hiddenAfter(ticked, choices, records.category, hidden));
+  }
+
+  const isMonth = months.length === 1 && pivot.sections.length > 0;
+  function open(row: PivotRow, period: Period) {
+    if (!row.drill) return;
+    void navigate({ to: row.drill.page, state: { filters: filtersBehind(row, period) } });
   }
 
   // One mode can be empty when the other isn't, such as after trades without fees.
@@ -121,46 +128,54 @@ export function IncomeExpensesPage() {
           <Timeline {...timeline} />
         </section>
       )}
-      <div className="pivot-area">
-        <section className="card sheet-card pivot-card" aria-label="Amounts by category and month">
-          {!report && (
-            <p className="empty-inline" role="status">
-              Adding it up…
-            </p>
-          )}
-          {report &&
-            (pivot.sections.length ? (
-              <PivotTable
-                pivot={pivot}
-                months={months}
-                home={home}
-                caption={`${shownMode === "net" ? "Net" : "Cashflow"} by category and month`}
-                folds={folds}
-                onFold={setFolds}
-                onOpen={(row, column) => {
-                  if (!row.drill) return;
-                  void navigate({
-                    to: row.drill.page,
-                    state: { filters: filtersBehind(row, column) },
-                  });
-                }}
-              />
-            ) : (
-              <div className="empty-inline">
-                Nothing in these months and categories.{" "}
-                <button
-                  type="button"
-                  className="link"
-                  onClick={() => {
-                    timeline.onChoose(null);
-                    if (hidden.length) saveHidden([]);
-                  }}
-                >
-                  Clear filters
-                </button>
-              </div>
-            ))}
-        </section>
+      <div className={`report-body ${isMonth ? "is-month" : ""}`}>
+        {pivot.sections.length > 0 && (
+          <BreakdownCard
+            sections={sections}
+            pivot={pivot}
+            months={months}
+            home={home}
+            onOpen={open}
+          />
+        )}
+        <div className="pivot-area">
+          <section
+            className="card sheet-card pivot-card"
+            aria-label="Amounts by category and month"
+          >
+            {!report && (
+              <p className="empty-inline" role="status">
+                Adding it up…
+              </p>
+            )}
+            {report &&
+              (pivot.sections.length ? (
+                <PivotTable
+                  pivot={pivot}
+                  months={months}
+                  home={home}
+                  caption={`${shownMode === "net" ? "Net" : "Cashflow"} by category and month`}
+                  folds={folds}
+                  onFold={setFolds}
+                  onOpen={open}
+                />
+              ) : (
+                <div className="empty-inline">
+                  Nothing in these months and categories.{" "}
+                  <button
+                    type="button"
+                    className="link"
+                    onClick={() => {
+                      timeline.onChoose(null);
+                      if (hidden.length) saveHidden([]);
+                    }}
+                  >
+                    Clear filters
+                  </button>
+                </div>
+              ))}
+          </section>
+        </div>
       </div>
     </div>
   );
