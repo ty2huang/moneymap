@@ -17,7 +17,8 @@ Paired servers require this encryption. [Local development mode](../apps/server/
 ## What it doesn't protect against
 
 - **Initial setup and upgrades.** Until the first owner connects with an identity, the server trusts cloud tokens for access, including for other members. It accepts that first owner's identity without independent confirmation. This also applies when upgrading a household that predates device checks.
-- **The first connection on each device.** The app learns the server key from the cloud and remembers it for that household. If the key changes, the app asks before accepting it. Choose **Check your connection** under your name on the web or in **Setup** on the phone. Compare the security code with the one on the home computer, especially after a move or reinstall.
+- **The first connection on each device.** The app learns the server key from the cloud and remembers it for that household. Once the household is open, choose **Check your connection** under your name on the web or in **Setup** on the phone. Compare the code with the one shown by MoneyMap Server on the home computer.
+- **A change of computer.** After a move or reinstall, the app may ask you to trust a new key before it opens the household. Compare the code **in that prompt** with the one on the new installation before accepting. If the codes differ or you didn't expect the change, stop and check with the owner.
 - **Control of the cloud or web app.** The cloud supplies names, email addresses and roles. It could mislabel a request or give an existing member owner privileges. It also coordinates moves and could direct the server to copy the household to another computer. Whoever serves the web app could change its code to send records elsewhere. The phone app is installed separately.
 - **Access to either end.** Someone who can use an approved device may be able to read records or approve another device. The live database on the home computer is unencrypted. Use disk encryption and keep the [backup recovery key](install.md#connect-it-to-your-household) safe.
 - **Metadata.** The cloud knows household names, memberships, device lists and when servers are online. The tunnel can reveal network addresses, timing and message sizes.
@@ -30,7 +31,7 @@ Each browser profile or phone app creates a private key that stays on that devic
 
 ### Approve or remove a device
 
-1. Sign in on the new device and leave the six digits on screen. Clearing browser storage can make a familiar browser count as new.
+1. Sign in on the new device with the same Google account as on your approved device and leave the six digits on screen. Clearing browser storage can make a familiar browser count as new.
 2. On an approved device, enter the digits shown on the new one. Only approve a sign-in you started. The devices use [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/) to check the code without sending it to the cloud. After five wrong attempts, request another code.
 3. Open **Your devices** under your name on the web or in **Setup** on the phone to check recent use, rename devices or remove one. You can't remove the last device. Add a second one while you still have access.
 
@@ -42,7 +43,7 @@ Removing a device signs it out of the cloud. The app tries to notify online home
 
 ### Join a household
 
-An owner opens **Household** while connected to the home computer and chooses **Create an invite link**. Send the link privately. Open it in the browser or paste it into the phone app and choose **Ask to join**. The first person to request access claims the link. Unclaimed links expire after three days. The owner checks the requester's email, chooses a role and selects **Admit**.
+An owner opens **Household** while connected to the home computer and chooses **Create an invite link**. Send the link privately. Open it in the browser or paste it into the phone app and choose **Ask to join**. The first person to request access claims the link. Unclaimed links expire after three days. The owner checks the requester's email, chooses a role and selects **Admit** on the web or **Let in as …** on Android.
 
 The secret after `#` stays out of the browser's HTTP request. The recipient uses it to sign their identity. The home computer checks that signature against the public key registered when the owner made the link. It accepts the invitation for only one person and identity, up to 30 days after creation. This gives the owner time to answer a pending request. Possession of the link alone doesn't identify the intended recipient.
 

@@ -27,10 +27,17 @@ curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install
 1. **Get the pairing code.** The desktop app shows it, and so does http://localhost:47821 on the same computer. Without a screen, run `moneymap-server status`.
 2. **Sign in** to MoneyMap on any device.
 3. **Create your household**, and type the pairing code when it asks for it.
-4. **Set up backups.** Your records are only on that computer, so choose a folder on another drive in the desktop app, or run `moneymap-server backup folder <folder>`. By default the server checks at 3 AM in the household's time zone and backs up changed records. To make the first copy after saving records, run `moneymap-server backup now`.
+4. **Set up backups.** Your records are only on that computer, so choose a folder on another drive in the desktop app, or run `moneymap-server backup folder "FOLDER"`. By default the server checks at 3 AM in the household's time zone and backs up changed records. To make the first copy after saving records, run `moneymap-server backup now`.
 5. **Save your recovery key** somewhere other than that computer. It's in the desktop app, or run `moneymap-server backup key`. Without it, nobody can open your backups, not even you.
 
-To restore a backup on the paired computer, run `moneymap-server backup list`, then `moneymap-server backup restore FILE` with the backup file. Restoring replaces the household's current records. See [how the server handles backups](../apps/server/README.md#backups).
+## Restore a backup
+
+Restoring replaces the household's current records. Run these commands on the paired computer while MoneyMap Server is running. On Windows, sign in with a local administrator account. On Linux, use the account running the service. Household ownership alone doesn't give you access to these commands.
+
+1. Run `moneymap-server backup list` and find the backup you want.
+2. Run `moneymap-server backup restore "FILE"`. Replace `FILE` with the full path from the list and keep the quotes so paths with spaces work.
+
+If you run either command as root on Linux, append `-data "FOLDER"` with the service account's data folder. See [how the server handles backups](../apps/server/README.md#backups).
 
 ## Update it
 

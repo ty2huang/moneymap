@@ -22,7 +22,7 @@ adb reverse tcp:5173 tcp:5173
 adb reverse tcp:PORT tcp:PORT
 ```
 
-Sign in on the phone and approve it from the browser using the [code on the phone](../../docs/encryption.md#people-and-their-devices).
+Sign in on the phone with the **same Google account** you used in the browser. Enter the [code shown on the phone](../../docs/encryption.md#approve-or-remove-a-device) in the browser to approve it. To test a different account, [invite it to the household](../../docs/encryption.md#join-a-household).
 
 The folders `android` and `ios` are generated from `app.config.ts`, so don't change anything in them.
 
