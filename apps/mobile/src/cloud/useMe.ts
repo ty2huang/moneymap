@@ -24,11 +24,14 @@ export const useMe = () =>
         }
         throw new Error("The session has ended");
       }
-      chooseFrom(now.households);
+      chooseFrom(now.households.filter(({ needsInvite }) => !needsInvite));
       if (before)
         for (const { text, isGood } of newsIn(before, now)) toast(text, isGood ? "good" : "info");
       return now;
     },
     ...kept,
-    refetchInterval: ({ state }) => (state.data?.waitingFor.length ? LOOK_FOR_ANSWER_MS : false),
+    refetchInterval: ({ state: { data } }) =>
+      data?.waitingFor.length || data?.households.some(({ needsInvite }) => needsInvite)
+        ? LOOK_FOR_ANSWER_MS
+        : false,
   });

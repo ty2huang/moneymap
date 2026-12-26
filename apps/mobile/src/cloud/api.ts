@@ -1,13 +1,10 @@
 import { createConnectTransport } from "@connectrpc/connect-web";
-import { connectCloud } from "@moneymap/client/cloud/calls";
+import { ANSWERS_WITHIN_MS, connectCloud } from "@moneymap/client/cloud/calls";
 import { CLOUD } from "../device/build";
 import { queries } from "../device/queries";
 import { letGoOfUnsaved } from "../device/unsaved";
 import { clearToasts, toast } from "../ui/toast";
 import { endSession, session } from "./session";
-
-// Phones wait forever by themselves, such as on a Wi-Fi that lets nothing through.
-const ANSWERS_WITHIN_MS = 20_000;
 
 const withSession = (headers?: HeadersInit) => {
   const all = new Headers(headers);
@@ -16,7 +13,7 @@ const withSession = (headers?: HeadersInit) => {
   return all;
 };
 
-export const { accessTokens, households, users } = connectCloud(
+export const { accessTokens, devices, households, users } = connectCloud(
   createConnectTransport({
     baseUrl: `${CLOUD}/api`,
     defaultTimeoutMs: ANSWERS_WITHIN_MS,

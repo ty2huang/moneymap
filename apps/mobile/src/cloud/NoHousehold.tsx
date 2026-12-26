@@ -1,21 +1,42 @@
-import type { Household, User } from "@moneymap/contract/cloud";
-import { useMutation } from "@tanstack/react-query";
+import type { Household } from "@moneymap/contract/cloud";
 import { StyleSheet, View } from "react-native";
-import { queries } from "../device/queries";
-import { Button, ButtonRow } from "../ui/Button";
+import { Button } from "../ui/Button";
 import { Outside } from "../ui/Outside";
 import { Txt } from "../ui/Txt";
-import { toast } from "../ui/toast";
-import { households, signOut } from "./api";
+import { signOut } from "./api";
+import { BackIn } from "./BackIn";
+import { CancelRequest } from "./CancelRequest";
+import { openHousehold } from "./chosenHousehold";
+import { DevicesButton } from "./DevicesButton";
 import { JoinForm } from "./JoinForm";
 
 interface Props {
-  user: User;
+  // The ones whose computers don't know this phone.
+  lockedOut: readonly Household[];
   waitingFor: readonly Household[];
 }
 
-export function NoHousehold({ user, waitingFor }: Props) {
-  const footer = <Button label="Sign out" look="ghost" onPress={signOut} />;
+export function NoHousehold({ lockedOut, waitingFor }: Props) {
+  const footer = (
+    <>
+      <DevicesButton />
+      <Button label="Sign out" look="ghost" onPress={signOut} />
+    </>
+  );
+  if (lockedOut.length) {
+    return (
+      <BackIn
+        lockedOut={lockedOut}
+        waitingFor={waitingFor}
+        onOpen={openHousehold}
+        frame={({ key, title, text, content, onBack }) => (
+          <Outside key={key} title={title} text={text} footer={footer} onBack={onBack}>
+            {content}
+          </Outside>
+        )}
+      />
+    );
+  }
   const [first, ...rest] = waitingFor;
   if (first) {
     const many = rest.length > 0;
@@ -27,7 +48,10 @@ export function NoHousehold({ user, waitingFor }: Props) {
         footer={footer}
       >
         {waitingFor.map((household) => (
-          <Request key={household.id} household={household} isNamed={many} />
+          <View key={household.id} style={styles.request}>
+            {many && <Txt look="strong">{household.name}</Txt>}
+            <CancelRequest household={household} />
+          </View>
         ))}
       </Outside>
     );
@@ -36,41 +60,15 @@ export function NoHousehold({ user, waitingFor }: Props) {
     <Outside
       icon="key"
       title="Join your household"
-      text="Ask an owner of the household for its invite code or link. One of its owners then lets you in."
+      text="Ask one of its owners for an invite link. An owner then lets you in."
       footer={footer}
     >
-      <JoinForm email={user.email} />
+      <JoinForm />
       <Txt look="small">
         To start a new household, open MoneyMap in a browser on the computer that will keep its
         records.
       </Txt>
     </Outside>
-  );
-}
-
-interface RequestProps {
-  household: Household;
-  isNamed: boolean;
-}
-
-function Request({ household: { id, name }, isNamed }: RequestProps) {
-  const cancel = useMutation({
-    mutationFn: () => households.cancelJoinRequest({ householdId: id }),
-    onError: () => toast("That couldn’t be cancelled. Try again.", "bad"),
-    onSettled: () => queries.invalidateQueries({ queryKey: ["me"] }),
-  });
-  return (
-    <View style={styles.request}>
-      {isNamed && <Txt look="strong">{name}</Txt>}
-      <ButtonRow>
-        <Button
-          label="Cancel request"
-          look="secondary"
-          isDisabled={cancel.isPending}
-          onPress={() => cancel.mutate()}
-        />
-      </ButtonRow>
-    </View>
   );
 }
 

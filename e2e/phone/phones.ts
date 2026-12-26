@@ -87,13 +87,30 @@ export function phoneFor(project: string): Phone {
   return phone;
 }
 
+const onScreen = (phone: Phone) => maestro(["hierarchy", "--compact", ...phone.maestroOptions]);
+
+/** While the phone waits to be approved. */
+export async function codeOnPhone(phone: Phone): Promise<string> {
+  const seen = await onScreen(phone);
+  const code = /Code ((?:\d ){5}\d)/.exec(seen)?.[1];
+  if (!code) throw new Error(`The phone shows no code:\n${seen}`);
+  return code.replaceAll(" ", "");
+}
+
 // Its screenshots, and what it saw if it fails, go to the folder.
-export async function play(phone: Phone, flow: string, folder: string) {
+export async function play(
+  phone: Phone,
+  flow: string,
+  folder: string,
+  values: Record<string, string> = {},
+) {
   const file = fileURLToPath(new URL(`flows/${flow}.yaml`, import.meta.url));
   try {
-    await maestro(["test", ...phone.maestroOptions, "--test-output-dir", folder, file], folder);
+    const env = Object.entries(values).flatMap(([name, value]) => ["-e", `${name}=${value}`]);
+    const options = [...phone.maestroOptions, "--test-output-dir", folder, ...env];
+    await maestro(["test", ...options, file], folder);
   } catch (error) {
-    const seen = await maestro(["hierarchy", "--compact", ...phone.maestroOptions]).catch(String);
+    const seen = await onScreen(phone).catch(String);
     const problems = await phone.problems().catch(String);
     throw new Error(
       `${(error as Error).message}\nOn the screen:\n${seen}\nLogged:\n${problems.slice(-10_000)}`,

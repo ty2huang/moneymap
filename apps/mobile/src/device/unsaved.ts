@@ -57,6 +57,9 @@ export type UnsavedProblem = "not-kept" | "lost";
 // Of the household that was opened last.
 let countAtRisk = () => 0;
 
+// How many edits are gone if that household closes now.
+export const unsavedAtRisk = () => countAtRisk();
+
 // For when its person is signed out. Gives back how many edits are lost, because they were only in memory.
 export function letGoOfUnsaved(): number {
   const count = countAtRisk();
