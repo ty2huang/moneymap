@@ -16,6 +16,8 @@ export function newsIn(before: GetMeResponse, now: GetMeResponse): News[] {
   const isIn = new Set(now.households.map(({ id }) => id));
   const isLetIn = new Set(now.households.flatMap((one) => (one.needsInvite ? [] : one.id)));
   const wasLetIn = new Set(before.households.flatMap((one) => (one.needsInvite ? [] : one.id)));
+  // Otherwise another identity can have been let in all along.
+  const isSameIdentity = isSameKey(before.identityId, now.identityId);
   const isWaiting = new Set(now.waitingFor.map(({ id }) => id));
   const lost = before.households
     .filter(({ id }) => !isIn.has(id))
@@ -23,7 +25,9 @@ export function newsIn(before: GetMeResponse, now: GetMeResponse): News[] {
   const answered = before.waitingFor.flatMap(({ id, name }): News[] => {
     // They asked on another device, which started another identity.
     if (wasLetIn.has(id)) return [];
-    if (isLetIn.has(id)) return [{ text: `You’re now in ${name}.`, isGood: true }];
+    if (isLetIn.has(id)) {
+      return isSameIdentity ? [{ text: `You’re now in ${name}.`, isGood: true }] : [];
+    }
     if (isWaiting.has(id)) return [];
     return [{ text: `You’re no longer asking to join ${name}.`, isGood: false }];
   });

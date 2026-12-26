@@ -391,7 +391,7 @@ export type GetMeResponse = Message<"moneymap.cloud.v1.GetMeResponse"> & {
   waitingFor: Household[];
 
   /**
-   * As in GetDevicesResponse.
+   * The session that this is about.
    *
    * @generated from field: string session_id = 4;
    */

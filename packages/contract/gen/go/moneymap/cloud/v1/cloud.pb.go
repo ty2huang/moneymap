@@ -885,7 +885,7 @@ type GetMeResponse struct {
 	Households []*Household           `protobuf:"bytes,2,rep,name=households,proto3" json:"households,omitempty"`
 	// Asked to join, and waiting for an owner. Only the id and name are filled in.
 	WaitingFor []*Household `protobuf:"bytes,3,rep,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
-	// As in GetDevicesResponse.
+	// The session that this is about.
 	SessionId string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// The id of the identity whose device the session was linked to. Empty if it wasn't linked, and then every household whose
 	// computer knows an identity of this person has needs_invite.
