@@ -22,6 +22,7 @@ interface Actions {
   // Asks for the new device's code.
   ask: (approval: DeviceApproval) => void;
   decline: (approval: DeviceApproval) => void;
+  isDeclining: boolean;
 }
 
 const ApprovalsContext = createContext<Actions | null>(null);
@@ -66,6 +67,10 @@ export function Approvals({ children }: { children: ReactNode }) {
 
   const declining = useMutation({
     mutationFn: ({ deviceKey }: DeviceApproval) => devicesOf(user.id).decline(deviceKey),
+    onSuccess(_, approval) {
+      close(approval);
+      setIsSomeoneElse(true);
+    },
     onError: () =>
       toast("That device is still waiting. Check your connection and try again.", "error"),
     onSettled() {
@@ -73,19 +78,18 @@ export function Approvals({ children }: { children: ReactNode }) {
       void lookAgain();
     },
   });
-  function decline(approval: DeviceApproval) {
-    close(approval);
-    setIsSomeoneElse(true);
-    declining.mutate(approval);
-  }
+  const { mutate: decline, isPending: isDeclining } = declining;
 
   return (
-    <ApprovalsContext value={{ isAsking: !!asking || !!next, ask: setAsking, decline }}>
+    <ApprovalsContext
+      value={{ isAsking: !!asking || !!next, ask: setAsking, decline, isDeclining }}
+    >
       {children}
       {asking && (
         <ApproveDialog
           key={keyId(asking.deviceKey)}
           approval={asking}
+          isDeclining={isDeclining}
           onTry={() => setHasTried(true)}
           onDecline={() => decline(asking)}
           onClose={() => close(asking)}
@@ -101,12 +105,13 @@ const TAKES_MS = 45_000;
 
 interface DialogProps {
   approval: DeviceApproval;
+  isDeclining: boolean;
   onTry: () => void;
   onDecline: () => void;
   onClose: () => void;
 }
 
-function ApproveDialog({ approval, onTry, onDecline, onClose }: DialogProps) {
+function ApproveDialog({ approval, isDeclining, onTry, onDecline, onClose }: DialogProps) {
   const { user } = useLinked();
   const lookAgain = useLookAtDevices(user.id);
   const { name, kind, deviceKey } = approval;
@@ -139,7 +144,7 @@ function ApproveDialog({ approval, onTry, onDecline, onClose }: DialogProps) {
       size="sm"
       cancelLabel="It’s not me"
       submitLabel={approve.isPending ? "Approving…" : "Approve"}
-      isBusy={approve.isPending}
+      isBusy={approve.isPending || isDeclining}
       isWaiting={code.length < CODE_LENGTH}
       onSubmit={() => {
         onTry();
@@ -167,7 +172,7 @@ function ApproveDialog({ approval, onTry, onDecline, onClose }: DialogProps) {
             value={code}
             isFound={false}
             isWrong={problem !== undefined}
-            isReadOnly={approve.isPending}
+            isReadOnly={approve.isPending || isDeclining}
             onType={(next) => {
               setCode(next);
               setProblem(undefined);

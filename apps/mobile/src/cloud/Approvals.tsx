@@ -27,6 +27,7 @@ interface Asking {
   // Asks for the new device's code.
   ask: (approval: DeviceApproval) => void;
   decline: (approval: DeviceApproval) => void;
+  isDeclining: boolean;
 }
 
 const ApprovalsContext = createContext<Asking | null>(null);
@@ -70,6 +71,11 @@ export function Approvals({ children }: { children: ReactNode }) {
   const declining = useMutation({
     mutationFn: ({ deviceKey }: DeviceApproval) => devicesOf(user.id).decline(deviceKey),
     onMutate: untilSignedOut,
+    onSuccess(_, approval, isSignedIn) {
+      if (!isSignedIn()) return;
+      close(approval);
+      setIsSomeoneElse(true);
+    },
     onError: (_error, _approval, isSignedIn) =>
       isSignedIn?.() &&
       toast("That device is still waiting. Check your connection and try again.", "bad"),
@@ -78,19 +84,18 @@ export function Approvals({ children }: { children: ReactNode }) {
       void lookAtDevices(user.id);
     },
   });
-  function decline(approval: DeviceApproval) {
-    close(approval);
-    setIsSomeoneElse(true);
-    declining.mutate(approval);
-  }
+  const { mutate: decline, isPending: isDeclining } = declining;
 
   return (
-    <ApprovalsContext value={{ isAsking: !!asking || !!next, ask: setAsking, decline }}>
+    <ApprovalsContext
+      value={{ isAsking: !!asking || !!next, ask: setAsking, decline, isDeclining }}
+    >
       {children}
       {asking && (
         <ApproveSheet
           key={keyId(asking.deviceKey)}
           approval={asking}
+          isDeclining={isDeclining}
           onTry={() => setHasTried(true)}
           onDecline={() => decline(asking)}
           onClose={() => close(asking)}
@@ -106,12 +111,13 @@ const TAKES_MS = 45_000;
 
 interface SheetProps {
   approval: DeviceApproval;
+  isDeclining: boolean;
   onTry: () => void;
   onDecline: () => void;
   onClose: () => void;
 }
 
-function ApproveSheet({ approval, onTry, onDecline, onClose }: SheetProps) {
+function ApproveSheet({ approval, isDeclining, onTry, onDecline, onClose }: SheetProps) {
   const { user } = useLinked();
   const { name, kind, deviceKey } = approval;
   const [code, setCode] = useState("");
@@ -135,14 +141,15 @@ function ApproveSheet({ approval, onTry, onDecline, onClose }: SheetProps) {
       void lookAtDevices(user.id);
     },
   });
+  const isBusy = approve.isPending || isDeclining;
   const isWhole = code.length === CODE_LENGTH;
   const submit = () => {
-    if (!isWhole || approve.isPending) return;
+    if (!isWhole || isBusy) return;
     onTry();
     approve.mutate();
   };
   return (
-    <Sheet title="Is this your new device?" isBusy={approve.isPending} onClose={onClose}>
+    <Sheet title="Is this your new device?" isBusy={isBusy} onClose={onClose}>
       <SheetBody>
         <View style={styles.device}>
           <Tile icon={KIND_ICONS[kind]} />
@@ -157,7 +164,7 @@ function ApproveSheet({ approval, onTry, onDecline, onClose }: SheetProps) {
           isNumeric
           value={code}
           error={problem}
-          isReadOnly={approve.isPending}
+          isReadOnly={isBusy}
           onChange={(typed) => {
             setCode(typed);
             setProblem(undefined);
@@ -165,15 +172,10 @@ function ApproveSheet({ approval, onTry, onDecline, onClose }: SheetProps) {
           onSubmit={submit}
         />
         <ButtonRow>
-          <Button
-            label="It’s not me"
-            look="secondary"
-            isDisabled={approve.isPending}
-            onPress={onDecline}
-          />
+          <Button label="It’s not me" look="secondary" isDisabled={isBusy} onPress={onDecline} />
           <Button
             label={approve.isPending ? "Approving…" : "Approve"}
-            isDisabled={!isWhole || approve.isPending}
+            isDisabled={!isWhole || isBusy}
             onPress={submit}
           />
         </ButtonRow>

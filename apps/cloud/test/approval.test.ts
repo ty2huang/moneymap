@@ -112,6 +112,8 @@ test("a device that signed in again is approved with its latest code", async () 
   const before = await deviceOf(first.account);
   const left = await showCodes(before);
   await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  // As if it ended before it could take its request back.
+  vi.spyOn(before.api.devices, "withdrawApproval").mockRejectedValue(new Error("offline"));
   left.stop();
   await left.approved;
   const [old] = (await linked(first)).approvals;
@@ -120,6 +122,16 @@ test("a device that signed in again is approved with its latest code", async () 
   expect((await linked(first)).approvals).toHaveLength(1);
   expect(await type(first, codes[0] ?? "")).toBe("approved");
   expect(await approved).toBe("approved");
+});
+
+test("a device that stops showing its code isn't asked about any more", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const { stop, approved } = await showCodes(await deviceOf(first.account));
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  stop();
+  await approved;
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(0);
 });
 
 test("a device that asks again just after it was approved finds that out", async () => {

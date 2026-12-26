@@ -169,6 +169,7 @@ service HouseholdService {
   // Fails like CheckInvite does. ALREADY_EXISTS if the person is in the household and doesn't need an invite. An owner has
   // to admit them.
   rpc AskToJoin(AskToJoinRequest) returns (AskToJoinResponse);
+  // Someone can then use the invite again, such as the same person with another account.
   rpc CancelJoinRequest(CancelJoinRequestRequest) returns (CancelJoinRequestResponse);
   // The rest are for owners only, except LeaveHousehold. PERMISSION_DENIED for others.
   // Lets the person get access tokens. Send AdmitPersonRequest to the household's computer first, or it won't let them in.
@@ -287,6 +288,8 @@ message AdmitMemberRequest {
   string user_id = 2;
   // Ignored for someone who's being let back in, who keeps theirs.
   Role role = 3;
+  // Of the JoinRequest that the household's computer accepted. NOT_FOUND if they aren't asking with that one any more.
+  bytes signature = 4;
 }
 message AdmitMemberResponse {
   Member member = 1;

@@ -135,16 +135,25 @@ test("says when the code was wrong, or the device stopped waiting", async () => 
 }, 15_000);
 
 test("declines a device that isn’t theirs, and says what to do about it", async () => {
-  const declined = vi.fn(() => ({}));
+  const declined = vi.fn((_: object) => ({}));
   // It has asked again since the page showed it.
   const approvals = [approvalInJson({ ...newPhone, id: "a_2" })];
-  stubCloud({ GetDevices: () => ({ ...linkedAnswer, approvals }), DeclineApproval: declined });
+  let isDown = true;
+  stubCloud({
+    GetDevices: () => ({ ...linkedAnswer, approvals }),
+    DeclineApproval: (request) => (isDown ? refusal(503, "unavailable") : declined(request)),
+  });
   openDevices({ approvals: [newPhone] });
+  await press("It’s not me");
+  expect(await screen.findByText(/^That device is still waiting/)).toBeDefined();
+  expect(screen.getByRole("dialog", { name: "Is this your new device?" })).toBeDefined();
+
+  isDown = false;
   await press("It’s not me");
   expect(
     await screen.findByRole("dialog", { name: "Someone else signed in as you" }),
   ).toBeDefined();
-  await waitFor(() => expect(declined).toHaveBeenCalledWith({ approvalId: "a_2" }));
+  expect(declined).toHaveBeenCalledWith({ approvalId: "a_2" });
 });
 
 test("renames and removes devices, except the only one", async () => {
@@ -484,6 +493,7 @@ test("has the household’s computer remember someone before the cloud lets them
     householdId: "h_1",
     userId: "u_2",
     role: "ROLE_EDITOR",
+    signature: base64(signature),
   });
   const value = create(pb.AdmitPersonRequestSchema, {
     userId: "u_2",

@@ -9,6 +9,7 @@ import { DeviceKind, Role, ServerState } from "@moneymap/contract/cloud";
 import { decodeJwt } from "jose";
 import { expect, test } from "vitest";
 import {
+  admit,
   admitted,
   anotherDevice,
   apiFor,
@@ -310,11 +311,7 @@ test("someone who lost their devices is let back in by an owner", async () => {
   expect(joinRequests).toMatchObject([{ user: { id: sam.id }, currentRole: Role.EDITOR }]);
   await report(computer, householdId, [jordan, sam]);
   await expect.poll(membersSeen).toEqual([isFine, isFine]);
-  const { member } = await jordan.households.admitMember({
-    householdId,
-    userId: sam.id,
-    role: Role.OWNER,
-  });
+  const { member } = await admit(jordan, { householdId, userId: sam.id, role: Role.OWNER });
   expect(member?.role).toBe(Role.EDITOR);
   await sam.households.getHousehold({ householdId });
   expect(await codeOf(lost.households.getHousehold({ householdId }))).toBe("PermissionDenied");

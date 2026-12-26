@@ -3,7 +3,7 @@ import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type HandlerContext, type ServiceImpl } from "@connectrpc/connect";
 import type { HouseholdService, JoinRequestSchema, MemberSchema } from "@moneymap/contract/cloud";
-import { and, asc, eq, gt, isNotNull, isNull, lte, notExists } from "drizzle-orm";
+import { and, asc, eq, gt, isNotNull, isNull, lte, notExists, or } from "drizzle-orm";
 import { households, invites, joinRequests, members, users } from "../db/schema";
 import type { ServerInfo } from "../homeServer";
 import { type Caller, callerKey, databaseKey } from "./context";
@@ -95,14 +95,19 @@ export async function listJoinRequests(
 
 const wrongInvite = () => new ConnectError("the invite doesn't work", Code.NotFound);
 
-// Someone else's request uses it up, even while an owner hasn't answered.
+// Someone else's request uses it up, even while an owner hasn't answered. This person's own keeps it from running out.
 async function invitedTo(db: Queries, inviteKey: Uint8Array, userId: string) {
   const [found] = await db
     .select({ household: households, askedBy: joinRequests.userId })
     .from(invites)
     .innerJoin(households, eq(households.id, invites.householdId))
     .leftJoin(joinRequests, eq(joinRequests.inviteKey, invites.key))
-    .where(and(eq(invites.key, inviteKey), gt(invites.expiresAt, new Date())));
+    .where(
+      and(
+        eq(invites.key, inviteKey),
+        or(gt(invites.expiresAt, new Date()), eq(joinRequests.userId, userId)),
+      ),
+    );
   if (!found || (found.askedBy && found.askedBy !== userId)) throw wrongInvite();
   return found.household;
 }
@@ -135,11 +140,13 @@ async function changeMember(
     if (before.has(userId) && !(await ownersIn(tx, caller, householdId, server)).size) {
       throw new ConnectError("the household needs an owner", Code.FailedPrecondition);
     }
-    // Before the transaction ends, so that nobody loses access here while the home server goes on letting them in.
+    const member = await memberIn(tx, caller, householdId, server, userId);
+    // Before the transaction ends, so that nobody loses access here while the home server goes on letting them in. Last,
+    // because the home server can't undo it if something here fails.
     await exports.HomeServer.getByName(household.serverId).memberChanged(householdId, userId, {
       removed: !!change.leftAt,
     });
-    return memberIn(tx, caller, householdId, server, userId);
+    return member;
   });
 }
 
@@ -158,11 +165,17 @@ async function memberIn(
 const isRequestOf = (householdId: string, userId: string) =>
   and(eq(joinRequests.householdId, householdId), eq(joinRequests.userId, userId));
 
-// Together with the invite that it used. Undefined if there was none.
-async function endJoinRequest(tx: Transaction, householdId: string, userId: string) {
+// Together with the invite that it used. Undefined if there was none, or not the one with this signature.
+async function endJoinRequest(
+  tx: Transaction,
+  householdId: string,
+  userId: string,
+  signature?: Uint8Array,
+) {
+  const isIt = signature && eq(joinRequests.signature, signature);
   const [removed] = await tx
     .delete(joinRequests)
-    .where(isRequestOf(householdId, readUserId(userId)))
+    .where(and(isRequestOf(householdId, readUserId(userId)), isIt))
     .returning();
   if (removed?.inviteKey) await tx.delete(invites).where(eq(invites.key, removed.inviteKey));
   return removed;
@@ -224,13 +237,13 @@ export const memberService = {
     return {};
   },
 
-  async admitMember({ householdId, userId, role }, { values }) {
+  async admitMember({ householdId, userId, role, signature }, { values }) {
     const db = values.get(databaseKey)();
     const caller = values.get(callerKey)();
     const newRole = readRole(role);
     const member = await changeAsOwner(db, caller, householdId, async (tx, household, server) => {
       await takePersonsTurn(tx, readUserId(userId));
-      const request = await endJoinRequest(tx, householdId, userId);
+      const request = await endJoinRequest(tx, householdId, userId, signature);
       if (!request) {
         throw new ConnectError("they aren't asking to join any more", Code.NotFound);
       }
@@ -244,9 +257,10 @@ export const memberService = {
           set: joined,
           setWhere: isNotNull(members.leftAt),
         });
+      const admitted = await memberIn(tx, caller, householdId, server, userId);
       // Otherwise the home server would go on hearing that they were removed, if they were.
       await exports.HomeServer.getByName(household.serverId).memberChanged(householdId, userId);
-      return memberIn(tx, caller, householdId, server, userId);
+      return admitted;
     });
     return { member };
   },

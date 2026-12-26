@@ -42,10 +42,13 @@ async function update(userId: string, change: (now: Row | undefined) => Row | un
       transaction.onabort = () => reject(transaction.error);
     });
     const table = transaction.objectStore(TABLE);
-    const now = (await answerOf(table.get(userId))) as Row | undefined;
-    const next = change(now);
-    if (next !== now) table.put(next, userId);
-    await saved;
+    const changed = async () => {
+      const now = (await answerOf(table.get(userId))) as Row | undefined;
+      const next = change(now);
+      if (next !== now) table.put(next, userId);
+      return next;
+    };
+    const [next] = await Promise.all([changed(), saved]);
     return next;
   } catch (error) {
     throw new StorageFailed("Couldn't keep this device's key", { cause: error });

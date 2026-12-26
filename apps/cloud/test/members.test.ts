@@ -7,6 +7,7 @@ import { openDatabase } from "../src/db";
 import { HomeServer } from "../src/homeServer";
 import {
   type Api,
+  admit,
   admitted,
   askToJoin,
   codeOf,
@@ -58,12 +59,12 @@ test("someone with an invite joins once an owner admits them", async () => {
     ],
     suggestedRole: Role.VIEWER,
   });
-  const admit = { householdId, userId: sam.id, role: Role.EDITOR };
-  expect((await jordan.households.admitMember(admit)).member).toMatchObject({
+  const editor = { householdId, userId: sam.id, role: Role.EDITOR };
+  expect((await admit(jordan, editor)).member).toMatchObject({
     user: { name: "Sam Lee" },
     role: Role.EDITOR,
   });
-  expect(await codeOf(jordan.households.admitMember(admit))).toBe("NotFound");
+  expect(await codeOf(admit(jordan, editor))).toBe("NotFound");
   expect(await sam.users.getMe({})).toMatchObject({
     households: [{ id: householdId, myRole: Role.EDITOR }],
     waitingFor: [],
@@ -104,10 +105,31 @@ test("an invite stops working after three days, but not for someone who asked be
   await askToJoin(sam, used);
   await query("UPDATE invites SET expires_at = now() WHERE household_id = $1", [householdId]);
   expect(await codeOf(askToJoin(alex, unused))).toBe("NotFound");
+  await sam.households.checkInvite({ inviteKey: inviteKeyOf(used) });
+  expect(await codeOf(alex.households.checkInvite({ inviteKey: inviteKeyOf(used) }))).toBe(
+    "NotFound",
+  );
   // Which also deletes old ones.
   await invite(jordan, householdId);
-  await jordan.households.admitMember({ householdId, userId: sam.id, role: Role.VIEWER });
+  await admit(jordan, { householdId, userId: sam.id, role: Role.VIEWER });
   expect((await sam.users.getMe({})).households).toHaveLength(1);
+});
+
+test("an owner only admits someone with the request that the household's computer accepted", async () => {
+  const jordan = await person("Jordan Lee");
+  const sam = await person("Sam Lee");
+  const { householdId } = await pairedHousehold(jordan);
+  await askToJoin(sam, await invite(jordan, householdId));
+  const [accepted] = (await jordan.households.getHousehold({ householdId })).joinRequests;
+  await askToJoin(sam, await invite(jordan, householdId));
+  const admitting = jordan.households.admitMember({
+    householdId,
+    userId: sam.id,
+    role: Role.EDITOR,
+    signature: accepted?.signature ?? new Uint8Array(),
+  });
+  expect(await codeOf(admitting)).toBe("NotFound");
+  expect((await jordan.households.getHousehold({ householdId })).joinRequests).toHaveLength(1);
 });
 
 test("an invite has to be used with the person's own identity", async () => {
@@ -182,7 +204,7 @@ test("someone who left can come back", async () => {
   await sam.households.leaveHousehold({ householdId });
   await computer.next("assignment");
   await askToJoin(sam, await invite(jordan, householdId));
-  await jordan.households.admitMember({ householdId, userId: sam.id, role: Role.VIEWER });
+  await admit(jordan, { householdId, userId: sam.id, role: Role.VIEWER });
   const { members } = await jordan.households.getHousehold({ householdId });
   expect(members).toHaveLength(2);
   expect(members.every(({ leftAt }) => !leftAt)).toBe(true);
@@ -248,8 +270,11 @@ test("an owner who was just removed can’t let anyone in", async () => {
   const { jordan, sam, householdId } = await householdOfTwo(Role.OWNER);
   const alex = await person("Alex Lee");
   await askToJoin(alex, await invite(jordan, householdId));
+  const [request] = (await jordan.households.getHousehold({ householdId })).joinRequests;
+  const { signature = new Uint8Array() } = request ?? {};
+  const alexJoins = { householdId, userId: alex.id, role: Role.OWNER, signature };
   const [admitted] = await Promise.all([
-    codeOf(jordan.households.admitMember({ householdId, userId: alex.id, role: Role.OWNER })),
+    codeOf(jordan.households.admitMember(alexJoins)),
     sam.households.removeMember({ householdId, userId: jordan.id }),
   ]);
   if (admitted !== "worked") return expect(admitted).toBe("NotFound");

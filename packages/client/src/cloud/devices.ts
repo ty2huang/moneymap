@@ -243,11 +243,18 @@ export class PersonsDevices {
         }
       });
       if (!approvalId) return "approved";
-      const outcome = await this.#answered(approvalId, started, { patiently, signal });
+      const withdraw = () => api.withdrawApproval({ approvalId });
+      const outcome = await this.#answered(approvalId, started, { patiently, signal }).catch(
+        (error) => {
+          // So that the other devices stop asking for a code that nobody can see any more.
+          if (signal.aborted) withdraw().catch(() => {});
+          throw error;
+        },
+      );
       if (outcome === "approved") return outcome;
       if (outcome === "wrong" && ++wrong === WRONG_CODES) {
         // It tells the other device that the code was wrong. After earlier ones, the next request does.
-        await patiently(() => api.withdrawApproval({ approvalId }));
+        await patiently(withdraw);
       }
       if (outcome === "over") {
         code = "";

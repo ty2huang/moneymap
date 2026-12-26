@@ -83,7 +83,8 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
     const latest = joinRequests.find((one) => one.user?.id === userId);
     if (!latest) throw new ConnectError("the request was withdrawn", Code.NotFound);
     await letIn(client, latest);
-    await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role] });
+    const { signature } = latest;
+    await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role], signature });
   };
   return (
     <li className="member-row request-row">

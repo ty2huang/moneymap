@@ -57,6 +57,7 @@ function useApproval(user: User, unlinked: Unlinked) {
       const own = devicesOf(user.id);
       const untilAsked = () =>
         new Promise<void>((resolve, reject) => {
+          signal.throwIfAborted();
           signal.addEventListener("abort", () => reject(signal.reason), { once: true });
           setGoOn(() => resolve);
         }).finally(() => setGoOn(null));

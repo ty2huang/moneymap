@@ -144,7 +144,7 @@ function RenameSheet({ device, onClose }: { device: Device; onClose: () => void 
 
 function Waiting() {
   const { approvals } = useLinked().linked;
-  const { ask, decline } = useApprovals();
+  const { ask, decline, isDeclining } = useApprovals();
   if (!approvals.length) return null;
   return (
     <Card>
@@ -159,7 +159,12 @@ function Waiting() {
             </View>
           </View>
           <ButtonRow>
-            <Button label="It’s not me" look="secondary" onPress={() => decline(approval)} />
+            <Button
+              label="It’s not me"
+              look="secondary"
+              isDisabled={isDeclining}
+              onPress={() => decline(approval)}
+            />
             <Button label="Approve…" onPress={() => ask(approval)} />
           </ButtonRow>
         </View>

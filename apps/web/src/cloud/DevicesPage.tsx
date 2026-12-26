@@ -161,7 +161,7 @@ export function DevicesPage() {
 
 function Waiting() {
   const { approvals } = useLinked().linked;
-  const { ask, decline } = useApprovals();
+  const { ask, decline, isDeclining } = useApprovals();
   if (!approvals.length) return null;
   return (
     <Card title="Waiting for approval" count={approvals.length}>
@@ -190,6 +190,7 @@ function Waiting() {
                 type="button"
                 className="btn btn-ghost btn-sm"
                 aria-label={`It’s not me: ${approval.name}`}
+                disabled={isDeclining}
                 onClick={() => decline(approval)}
               >
                 It’s not me

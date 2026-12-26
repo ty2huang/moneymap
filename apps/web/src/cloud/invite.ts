@@ -18,7 +18,7 @@ export function openedInvite(): string | null {
 // Someone can open another link in this tab, which changes nothing but the part after "#", so the page stays as it is.
 export const watchForInvites = () =>
   window.addEventListener("hashchange", () => {
-    if (openedInvite()) window.location.reload();
+    if (openedInvite() !== null) window.location.reload();
   });
 
 export const forgetInvite = () => sessionStorage.removeItem(KEPT);

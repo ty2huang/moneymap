@@ -321,6 +321,17 @@ export async function askToJoin(who: Person, secret: string) {
   return who.households.askToJoin({ inviteKey: inviteKeyOf(secret), signature });
 }
 
+// As an owner's app does, with the request that it showed.
+export async function admit(
+  owner: Api,
+  { householdId, userId, role }: { householdId: string; userId: string; role: Role },
+) {
+  const { joinRequests } = await owner.households.getHousehold({ householdId });
+  const request = joinRequests.find(({ user }) => user?.id === userId);
+  const signature = request?.signature ?? new Uint8Array();
+  return owner.households.admitMember({ householdId, userId, role, signature });
+}
+
 export async function admitted(
   owner: Api,
   { householdId, computer }: { householdId: string; computer: HomeComputer },
@@ -329,7 +340,7 @@ export async function admitted(
 ) {
   const member = await person(name);
   await askToJoin(member, await invite(owner, householdId));
-  await owner.households.admitMember({ householdId, userId: member.id, role });
+  await admit(owner, { householdId, userId: member.id, role });
   await computer.next("assignment");
   return member;
 }

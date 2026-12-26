@@ -2016,7 +2016,9 @@ type AdmitMemberRequest struct {
 	HouseholdId string                 `protobuf:"bytes,1,opt,name=household_id,json=householdId,proto3" json:"household_id,omitempty"`
 	UserId      string                 `protobuf:"bytes,2,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// Ignored for someone who's being let back in, who keeps theirs.
-	Role          Role `protobuf:"varint,3,opt,name=role,proto3,enum=moneymap.cloud.v1.Role" json:"role,omitempty"`
+	Role Role `protobuf:"varint,3,opt,name=role,proto3,enum=moneymap.cloud.v1.Role" json:"role,omitempty"`
+	// Of the JoinRequest that the household's computer accepted. NOT_FOUND if they aren't asking with that one any more.
+	Signature     []byte `protobuf:"bytes,4,opt,name=signature,proto3" json:"signature,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -2070,6 +2072,13 @@ func (x *AdmitMemberRequest) GetRole() Role {
 		return x.Role
 	}
 	return Role_ROLE_UNSPECIFIED
+}
+
+func (x *AdmitMemberRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
 }
 
 type AdmitMemberResponse struct {
@@ -4812,11 +4821,12 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x0ehousehold_name\x18\x02 \x01(\tR\rhouseholdName\"=\n" +
 	"\x18CancelJoinRequestRequest\x12!\n" +
 	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\"\x1b\n" +
-	"\x19CancelJoinRequestResponse\"}\n" +
+	"\x19CancelJoinRequestResponse\"\x9b\x01\n" +
 	"\x12AdmitMemberRequest\x12!\n" +
 	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\x12\x17\n" +
 	"\auser_id\x18\x02 \x01(\tR\x06userId\x12+\n" +
-	"\x04role\x18\x03 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\x04role\"H\n" +
+	"\x04role\x18\x03 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\x04role\x12\x1c\n" +
+	"\tsignature\x18\x04 \x01(\fR\tsignature\"H\n" +
 	"\x13AdmitMemberResponse\x121\n" +
 	"\x06member\x18\x01 \x01(\v2\x19.moneymap.cloud.v1.MemberR\x06member\"W\n" +
 	"\x19DeclineJoinRequestRequest\x12!\n" +

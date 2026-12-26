@@ -42,4 +42,9 @@ test("says so when a full phone may not have saved something", () => {
   phone.isFull = true;
   expect(() => secrets.keep("device", "another")).toThrow();
   expect(phone.files.size).toBe(0);
+  expect(() => secrets.get("device")).toThrow();
+  phone.isFull = false;
+  expect(secrets.get("device")).toBe("another");
+  phone.isFull = true;
+  expect(secrets.get("device")).toBe("another");
 });
