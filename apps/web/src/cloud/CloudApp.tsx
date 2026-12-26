@@ -10,9 +10,10 @@ import { useMe } from "./useMe";
 export function CloudApp() {
   const { data: me, failureCount } = useMe();
   let page: ReactNode;
-  if (me === undefined) page = <Opening isLate={failureCount >= PATIENT_RETRIES} />;
+  const isLate = failureCount >= PATIENT_RETRIES;
+  if (me === undefined) page = <Opening isLate={isLate} />;
   else if (!me?.user) page = <SignIn isInvited={openedInvite() !== null} />;
-  else page = <DeviceGate key={me.user.id} user={me.user} me={me} />;
+  else page = <DeviceGate key={me.user.id} user={me.user} me={me} isMeLate={isLate} />;
   return (
     <>
       {page}

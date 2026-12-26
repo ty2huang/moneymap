@@ -144,11 +144,9 @@ message GetMeResponse {
   repeated Household households = 2;
   // Asked to join, and waiting for an owner. Only the id and name are filled in.
   repeated Household waiting_for = 3;
-  // The session that this is about.
-  string session_id = 4;
   // The id of the identity whose device the session was linked to. Empty if it wasn't linked, and then every household whose
   // computer knows an identity of this person has needs_invite.
-  bytes identity_id = 5;
+  bytes identity_id = 4;
 }
 message UpdateMeRequest {
   string name = 1;

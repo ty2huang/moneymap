@@ -22,7 +22,7 @@ function Person({ children }: { children: ReactNode }) {
   const me = query.data;
   if (!me?.user) return <Opening isLate={isLate(query)} onSignOut={signOut} />;
   return (
-    <DeviceGate user={me.user} me={me}>
+    <DeviceGate user={me.user} me={me} isMeLate={isLate(query)}>
       <InHousehold>{children}</InHousehold>
     </DeviceGate>
   );
