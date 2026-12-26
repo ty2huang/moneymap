@@ -41,7 +41,7 @@ export const givesUp = (households: string[]) =>
 // About someone else who signed in as the person, and which households let them in.
 export const someoneElseText = (households: string[]) =>
   households.length
-    ? `They can see the records of ${inWords(households)} until an owner lets you back in there. They may know your Google password, so change it first.`
+    ? `They can see the records of ${inWords(households)} until you’re let back in there. They may know your Google password, so change it first.`
     : "They didn’t get in, and can’t see any records. They may know your Google password, so change it.";
 
 export const RECOVERY_CODE_LENGTH = 6;
