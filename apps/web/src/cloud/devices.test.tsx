@@ -250,6 +250,7 @@ test("keeps the page closed until this device is signed out after it was removed
   expect(screen.getByRole("button", { name: "Remove device" })).toHaveProperty("disabled", true);
   answer?.(signedOut());
   expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
+  expect(await screen.findByText(/^Removed/)).toBeDefined();
 });
 
 test("doesn’t ask someone to get back in if their household was looked up too early", async () => {

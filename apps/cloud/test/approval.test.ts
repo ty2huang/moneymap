@@ -246,6 +246,30 @@ test("a right code isn't called wrong when the new device sent its request twice
   expect(await approved).toBe("approved");
 });
 
+test("a right code isn't called wrong when it's typed on two devices", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const second = await deviceOf(first.account);
+  const added = await showCodes(second);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  await type(first, added.codes[0] ?? "");
+  await added.approved;
+  await linked(second);
+  const { codes, approved } = await showCodes(await deviceOf(first.account));
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const [code = ""] = codes;
+  const { answerApproval } = first.api.devices;
+  let other: Promise<string> | undefined;
+  vi.spyOn(first.api.devices, "answerApproval").mockImplementationOnce(async (request) => {
+    const answered = await answerApproval(request);
+    other = type(second, code);
+    return answered;
+  });
+  expect(await type(first, code)).toBe("approved");
+  expect(await other).toBe("approved");
+  expect(await approved).toBe("approved");
+});
+
 test("a late answer to an earlier key doesn't change what a new one trusts", async () => {
   const first = await deviceOf();
   await linked(first);

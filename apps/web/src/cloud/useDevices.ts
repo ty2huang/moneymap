@@ -108,8 +108,8 @@ export function useDevicesChange() {
 
 // Also has the home computers of the person's other households hear of it, which otherwise happens when each is opened.
 export function useRemoveDevice() {
-  const { user, linked, households } = useLinked();
-  const lookAgain = useLookAtDevices(user.id);
+  const { linked, households } = useLinked();
+  const queries = useQueryClient();
   const { change, isSaving } = useDevicesChange();
   const remove = (deviceKey: Uint8Array, done: ReactNode, onSaved: () => void) =>
     change({
@@ -123,7 +123,9 @@ export function useRemoveDevice() {
           appVersion,
         });
         // If it's this one, the page goes on with the records until then, and anything typed there would be lost.
-        if (isSameKey(deviceKey, linked.key.publicKey)) await lookAgain();
+        if (isSameKey(deviceKey, linked.key.publicKey)) {
+          await queries.invalidateQueries({ queryKey: ["me"] });
+        }
       },
       done,
       onSaved,

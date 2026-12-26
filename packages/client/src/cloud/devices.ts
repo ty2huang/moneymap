@@ -345,7 +345,8 @@ export class PersonsDevices {
         return equalBytes(next.cpace, approval.cpace) ? "too-late" : "wrong-code";
       }
       if (!found.confirmation.length) continue;
-      if (!equalBytes(confirmationOf(key, "new"), found.confirmation)) return "wrong-code";
+      // The new device only confirms an answer with the right code, so another of the person's devices answered after this one.
+      if (!equalBytes(confirmationOf(key, "new"), found.confirmation)) return "too-late";
       const added = this.#change(linked, deviceKey, { isAdded: true, approvalId, signal });
       return (await unlessGone(added)) ? "approved" : "over";
     }
