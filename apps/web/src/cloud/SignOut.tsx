@@ -1,8 +1,11 @@
 import { Icon } from "../ui/Icon";
-import { leave } from "./leave";
+import { useLeave } from "./leave";
 
-export const SignOut = () => (
-  <button type="button" className="btn btn-ghost btn-sm" onClick={() => void leave()}>
-    <Icon name="logout" size={16} /> Sign out
-  </button>
-);
+export function SignOut() {
+  const leave = useLeave();
+  return (
+    <button type="button" className="btn btn-ghost btn-sm" onClick={() => void leave()}>
+      <Icon name="logout" size={16} /> Sign out
+    </button>
+  );
+}

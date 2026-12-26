@@ -18,7 +18,7 @@ import { HouseholdPage } from "./HouseholdPage";
 import { useHouseholdDetails } from "./householdDetails";
 import { JoinHouseholdDialog } from "./JoinHousehold";
 import { knownServers } from "./knownServers";
-import { leave } from "./leave";
+import { useLeave } from "./leave";
 import { BackButton, OnboardLayout } from "./Onboarding";
 import { Opening } from "./Opening";
 import { OutsideActions } from "./OutsideActions";
@@ -51,6 +51,7 @@ export function PairedHousehold(props: Props) {
     props;
   const householdId = household.id;
   const queries = useQueryClient();
+  const leave = useLeave();
   const { linked } = useLinked();
   // These pages are also here for when the household's computer can't be reached.
   const [page, setPage] = useState<"household" | "devices" | null>(null);
