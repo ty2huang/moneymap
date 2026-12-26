@@ -1,4 +1,5 @@
 import type { GetMeResponse } from "@moneymap/contract/cloud";
+import { forUpTo } from "../lib/sleep";
 import type { Linked, Unlinked } from "./devices";
 
 // After a look at the person's devices. GetMe can have answered before this device was linked, and then says that it isn't let
@@ -10,9 +11,11 @@ export async function updateMe(
 ): Promise<void> {
   if (now.is !== "linked") return;
   if (now.isNew || before?.is === "unlinked") await lookAtMe();
-  // Another tab may have linked it, or a look that didn't end. Not awaited, because it's more likely that the person really
-  // has to get back in, and that page can't wait for as long as GetMe can't be reached.
-  else if (!before && me?.households.some(({ needsInvite }) => needsInvite)) void lookAtMe();
+  // Another tab may have linked it, or a look that didn't end. But it's more likely that the person really has to get back in,
+  // and that page can't wait for as long as GetMe can't be reached.
+  else if (!before && me?.households.some(({ needsInvite }) => needsInvite)) {
+    await forUpTo(3000, lookAtMe());
+  }
 }
 
 export interface News {

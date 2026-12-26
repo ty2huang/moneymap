@@ -13,3 +13,7 @@ export function sleep(ms: number, signal?: AbortSignal): Promise<void> {
     else signal?.addEventListener("abort", stop, { once: true });
   });
 }
+
+// For work that's better done before going on, but can take for ever, such as while the cloud can't be reached.
+export const forUpTo = (ms: number, work: Promise<unknown>): Promise<unknown> =>
+  Promise.race([work, sleep(ms)]);

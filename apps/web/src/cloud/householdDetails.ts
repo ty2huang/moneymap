@@ -2,6 +2,7 @@ import { Code } from "@connectrpc/connect";
 import { codeOf, kept } from "@moneymap/client/cloud/calls";
 import { type HouseholdDetails, roleOf, withPeople } from "@moneymap/client/cloud/members";
 import { needsUpdate } from "@moneymap/client/cloud/serverStates";
+import { forUpTo } from "@moneymap/client/lib/sleep";
 import { type GetHouseholdResponse, ServerState } from "@moneymap/contract/cloud";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
@@ -105,7 +106,8 @@ export function useHouseholdChange(householdId: string) {
     mutationFn: ({ save }: Change) => save(),
     onSuccess(_, { done }) {
       if (done) toast(done);
-      return lookAgain();
+      // Until then, what it changed would look as before. But the next change waits for this one to end.
+      return forUpTo(5000, lookAgain());
     },
     onError(error, { problems }) {
       const said = error instanceof SaidError ? error.message : undefined;

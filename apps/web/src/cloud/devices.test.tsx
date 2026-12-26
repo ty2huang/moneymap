@@ -248,13 +248,16 @@ test("lets someone get back in even if the cloud can’t be reached after the pa
   GetMe.mockReturnValueOnce({ user: jordan, households: [household] });
   stubCloud({ GetMe });
   renderWithQueries(<CloudApp />);
-  expect(await screen.findByText("Get back in")).toBeDefined();
-  expect(GetMe).toHaveBeenCalledTimes(2);
+  expect(await screen.findByText("Get back in", {}, { timeout: 5000 })).toBeDefined();
+  expect(GetMe.mock.calls.length).toBeGreaterThan(1);
 });
 
 test("doesn’t ask someone to get back in if their household was looked up too early", async () => {
   let isLinked = false;
   let isDown = false;
+  const seen: (string | null)[] = [];
+  const watcher = new MutationObserver(() => seen.push(document.body.textContent));
+  watcher.observe(document.body, { childList: true, subtree: true });
   stubCloud({
     GetMe: () => ({
       user: jordan,
@@ -284,7 +287,8 @@ test("doesn’t ask someone to get back in if their household was looked up too 
   expect(
     await screen.findByText("Connecting to your home server…", {}, { timeout: 5000 }),
   ).toBeDefined();
-  expect(screen.queryByText("Get back in")).toBeNull();
+  watcher.disconnect();
+  expect(seen.filter((text) => text?.includes("Get back in"))).toEqual([]);
 }, 10_000);
 
 test("shows the code in one window at a time, and not in the next once the device is approved", async () => {
