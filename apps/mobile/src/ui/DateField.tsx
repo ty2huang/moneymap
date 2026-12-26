@@ -1,4 +1,4 @@
-import { fmtDate, isoDate, toLocalDate } from "@moneymap/client/lib/dates";
+import { fmtDate, isoDate, todayISO, toLocalDate } from "@moneymap/client/lib/dates";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
@@ -25,7 +25,7 @@ export function DateField({ value, max, canClear = false, onChange, ...field }: 
   const [isOpen, setIsOpen] = useState(false);
   const picker = {
     mode: "date" as const,
-    value: value ? toLocalDate(value) : new Date(),
+    value: toLocalDate(value || todayISO()),
     ...(max && { maximumDate: toLocalDate(max) }),
     onValueChange: (_: unknown, date: Date) => onChange(isoDate(date)),
   };

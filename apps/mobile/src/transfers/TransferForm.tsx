@@ -41,6 +41,7 @@ import { FormPage } from "../ui/FormPage";
 import type { Option } from "../ui/Sheet";
 import { toast } from "../ui/toast";
 import type { TransferData } from "./book";
+import { withOwed } from "./owed";
 
 type Params = {
   id: string;
@@ -68,7 +69,14 @@ export function TransferForm() {
     return { ...blank, [isExchange(blank) ? "received" : "sent"]: Number(owed) };
   });
   if (canEdit && row) {
-    return <Form row={row} data={data} isToChosen={!row.isNew || row.toId !== null} />;
+    return (
+      <Form
+        row={row}
+        data={data}
+        isToChosen={!row.isNew || row.toId !== null}
+        owed={params.owed ? centsText(Number(params.owed)) : ""}
+      />
+    );
   }
   return <CantEdit what="transfer" id={params.id} needs="Add an account first." />;
 }
@@ -92,9 +100,11 @@ interface FormProps {
   row: TransferRow;
   data: TransferData;
   isToChosen: boolean;
+  // As it would be typed, or empty.
+  owed: string;
 }
 
-function Form({ row, data: { accounts, home }, ...given }: FormProps) {
+function Form({ row, data: { accounts, home }, owed, ...given }: FormProps) {
   const router = useRouter();
   const { client } = useHousehold();
   const isNew = Boolean(row.isNew);
@@ -110,6 +120,12 @@ function Form({ row, data: { accounts, home }, ...given }: FormProps) {
   const { sides, label, hint } = receivingOf(fields, row, accounts, home);
   const errorOf = (field: TransferProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
+
+  function chooseFrom(fromId: string | null) {
+    const next = { ...fields, fromId };
+    const isOther = isExchange(receivingOf(next, row, accounts, home).sides);
+    change({ fromId, ...(owed && withOwed(next, owed, isOther)) });
+  }
 
   function submit(): boolean {
     const read = readTransfer(fields);
@@ -154,7 +170,7 @@ function Form({ row, data: { accounts, home }, ...given }: FormProps) {
           options={sideOptions(accounts, [row.fromId, fields.fromId])}
           text={sides.from?.name ?? ELSEWHERE}
           value={fields.fromId}
-          onChange={(fromId) => change({ fromId })}
+          onChange={chooseFrom}
         />
         <SelectField<string | null>
           label="To"

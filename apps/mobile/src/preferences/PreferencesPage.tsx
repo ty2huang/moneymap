@@ -74,6 +74,7 @@ function StartDate({ settings, canEdit, onSave }: PartProps) {
     if (await onSave(patch)) toast("Start date saved");
   }
   function chooseKind(next: StartKind) {
+    if (next === kind) return;
     const patch = { startFrom: startOf(next, startFrom, months) };
     // With these there's still the year or month to choose, so it's too soon to say that it's saved.
     if (next === "year" || next === "month") void onSave(patch);
