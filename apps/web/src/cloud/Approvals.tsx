@@ -52,7 +52,8 @@ export function Approvals({ children }: { children: ReactNode }) {
 
   function close(approval: DeviceApproval) {
     setDismissed((before) => [...before, approval.deviceKey]);
-    setAsking(null);
+    // It can be about another device by now.
+    setAsking((now) => (now && isSameKey(now.approval.deviceKey, approval.deviceKey) ? null : now));
   }
 
   const declining = useMutation({
@@ -62,8 +63,7 @@ export function Approvals({ children }: { children: ReactNode }) {
       if (outcome === "out") setIsSomeoneElse(true);
       else toast(approvedElsewhereText(approval.name), "error");
     },
-    onError: () =>
-      toast("That device is still waiting. Check your connection and try again.", "error"),
+    onError: () => toast("That may not have worked. Check your connection and try again.", "error"),
     onSettled() {
       // Not returned, because it would stay busy for as long as the cloud can't be reached.
       void lookAgain();
@@ -88,7 +88,9 @@ export function Approvals({ children }: { children: ReactNode }) {
   if (next && !asking && !isDeclining && !isSomeoneElse && !isPageInUse) ask(next);
 
   return (
-    <ApprovalsContext value={{ isAsking: !!asking || !!next, ask, decline, isDeclining }}>
+    <ApprovalsContext
+      value={{ isAsking: !!asking || !!next || isDeclining, ask, decline, isDeclining }}
+    >
       {children}
       {asking && (
         <ApproveDialog

@@ -427,11 +427,12 @@ export class PersonsDevices {
     return identity;
   }
 
-  // Has this device join the person's newest identity, once one of its devices approves it.
+  // Has this device join the person's newest identity, once one of its devices approves it. Does nothing if this one is the
+  // newest by now.
   async leaveIdentity({ key }: Pick<Linked, "key">): Promise<void> {
     const { store, userId } = this.#options;
-    // It can't go on without the cloud.
-    await this.#lookLinked();
+    // Also so that nothing changes while the cloud can't be reached.
+    if (!(await this.#lookLinked()).newerIdentityAt) return;
     await store.make(userId, key);
   }
 

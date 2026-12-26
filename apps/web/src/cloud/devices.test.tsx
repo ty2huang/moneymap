@@ -145,7 +145,7 @@ test("declines a device that isn’t theirs, and says what to do about it", asyn
   });
   openDevices({ approvals: [newPhone] });
   await press("It’s not me");
-  expect(await screen.findByText(/^That device is still waiting/)).toBeDefined();
+  expect(await screen.findByText(/^That may not have worked/)).toBeDefined();
   expect(screen.getByRole("dialog", { name: "Is this your new device?" })).toBeDefined();
 
   isDown = false;
@@ -281,9 +281,11 @@ test("says which households someone else got into", async () => {
   expect(await screen.findByText(/^They can see the records of Cottage until/)).toBeDefined();
 });
 
+const hasNewer = { ...linkedAnswer, newerIdentityAt: "2026-01-02T03:04:05Z" };
+
 test("offers a device that was replaced to use it too, once the cloud can be reached", async () => {
   let isDown = true;
-  stubCloud({ GetDevices: () => (isDown ? refusal(503, "unavailable") : linkedAnswer) });
+  stubCloud({ GetDevices: () => (isDown ? refusal(503, "unavailable") : hasNewer) });
   openDevices({ newerIdentityAt: timestampNow(), isReplaced: true });
   expect(await screen.findByRole("dialog", { name: "Use this device too?" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "It was me" })).toBeNull();
@@ -302,7 +304,7 @@ const bothIn = {
 };
 
 test("has this device join the other one if each is in other households", async () => {
-  stubCloud({});
+  stubCloud({ GetDevices: () => hasNewer });
   openDevices(bothIn);
   await press("It was me");
   expect(await screen.findByText(/You’d then have to get back in to Cottage\.$/)).toBeDefined();
