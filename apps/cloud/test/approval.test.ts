@@ -148,6 +148,38 @@ test("a right code isn't called wrong when the new device's page was left", asyn
   expect(await type(first, codes[0] ?? "")).toBe("over");
 });
 
+test("a code isn't tried on the next request of a device that left its page and came back", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const second = await deviceOf(first.account);
+  const left = await showCodes(second);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const { answerApproval, getApproval, getDevices } = first.api.devices;
+  const answers = vi.spyOn(first.api.devices, "answerApproval");
+  answers.mockImplementationOnce(async (request) => {
+    const answered = await answerApproval(request);
+    left.stop();
+    await left.approved;
+    return answered;
+  });
+  let back: ReturnType<typeof showCodes> | undefined;
+  vi.spyOn(first.api.devices, "getApproval").mockImplementation(async (request) => {
+    // Once it's gone, the device comes back right after the next look.
+    vi.spyOn(first.api.devices, "getDevices").mockImplementationOnce(async (asked) => {
+      const found = await getDevices(asked);
+      back ??= showCodes(second);
+      await back;
+      await expect.poll(async () => (await getDevices(asked)).approvals.length).toBe(1);
+      return found;
+    });
+    return getApproval(request);
+  });
+  expect(await type(first, left.codes[0] ?? "")).toBe("over");
+  expect(back).toBeDefined();
+  expect(answers).toHaveBeenCalledTimes(1);
+  (await back)?.stop();
+});
+
 test("a device that asks again just after it was approved finds that out", async () => {
   const first = await deviceOf();
   await linked(first);

@@ -306,7 +306,7 @@ export class PersonsDevices {
     approval: DeviceApproval,
     code: string,
     signal: AbortSignal,
-  ): Promise<Approved> {
+  ): Promise<Approved | "too-late"> {
     const { api } = this.#options;
     const identityId = linked.identity.id;
     const { id: approvalId, deviceKey } = approval;
@@ -314,7 +314,7 @@ export class PersonsDevices {
     const confirmation = confirmationOf(key, "linked", identityId);
     const answered = { approvalId, cpace: message, identityId, confirmation };
     const sent = api.answerApproval(answered, { signal });
-    if (!(await unlessGone(sent))) return "over";
+    if (!(await unlessGone(sent))) return "too-late";
 
     const endsAt = Date.now() + OTHER_DEVICE_MS;
     while (Date.now() < endsAt) {
@@ -334,16 +334,17 @@ export class PersonsDevices {
   }
 
   // On a linked device, with the code that the person read from the new one. That one replaces its request now and then, so
-  // this waits for the next if one is over.
+  // this waits for the next if one is over before it's answered. After that, the next one can have another code.
   async approve(deviceKey: Uint8Array, code: string, signal: AbortSignal): Promise<Approved> {
     const endsAt = Date.now() + NEXT_REQUEST_MS;
-    let outcome: Approved = "over";
+    let outcome: Approved | "too-late" = "too-late";
     // The cloud could use each try to guess a code.
     let triesLeft = 2;
     for (;;) {
       const now = await this.#lookLinked(signal);
       if (now.identity.has(deviceKey)) return "approved";
-      if (outcome !== "over" || !triesLeft || Date.now() > endsAt) return outcome;
+      if (outcome !== "too-late") return outcome;
+      if (!triesLeft || Date.now() > endsAt) return "over";
       const approval = now.approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
       if (approval) {
         triesLeft--;

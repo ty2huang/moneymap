@@ -297,6 +297,22 @@ test("offers a device that was replaced to use it too, once the cloud can be rea
   await waitFor(() => expect(kept.device?.trusted).toBeNull());
 });
 
+test("a device that joins the other one shows its code even if its households can’t be looked up", async () => {
+  let isDown = false;
+  stubCloud({
+    GetMe: () => (isDown ? refusal(503, "unavailable") : { user: jordan }),
+    GetDevices: () =>
+      kept.device?.trusted ? { ...hasNewer, isReplaced: true } : { identity: inJson(identity) },
+    AskForApproval: () => ({ approvalId: "a_1" }),
+    GetApproval: () => ({}),
+  });
+  renderWithQueries(<CloudApp />);
+  const approve = await screen.findByRole("button", { name: "Approve this device" });
+  isDown = true;
+  fireEvent.click(approve);
+  expect(await screen.findByText(/^\d{3} \d{3}$/)).toBeDefined();
+});
+
 const bothIn = {
   newerIdentityAt: timestampNow(),
   newerIdentityHouseholds: ["Office"],

@@ -34,8 +34,9 @@ export function useDevices(userId: string) {
       const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
-        // What the cloud says about the person's households depends on this.
-        if (now.is !== (before?.is ?? now.is) || (now.is === "linked" && now.isNew)) {
+        // What the cloud says about the person's households depends on this. A device that isn't linked any more doesn't wait
+        // for that, because its page still shows them.
+        if (now.is === "linked" && (now.isNew || before?.is === "unlinked")) {
           await queries.invalidateQueries({ queryKey: ["me"] });
         }
         return now;
