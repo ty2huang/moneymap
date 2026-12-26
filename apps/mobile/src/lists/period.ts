@@ -1,12 +1,13 @@
 import { dateOn, dateParts, todayISO } from "@moneymap/client/lib/dates";
 import { monthYearText, startMonthOf } from "@moneymap/client/lib/months";
 
-// Which dates a list shows: "all", a year or month such as "2026" or "2026-05", or "start", which is from the household's
-// start date on. Null until someone chooses, which is the start date if there is one.
+// Which dates a page shows: "all", a year or month such as "2026" or "2026-05", "from-2026-05", or "start", which is from
+// the household's start date on. Null until someone chooses, which is the start date if there is one.
 export type Period = string | null;
 
 export const START = "start";
 export const ALL = "all";
+const FROM = "from-";
 
 export const periodOf = (period: Period, startFrom: string | null) =>
   period ?? (startFrom ? START : ALL);
@@ -18,8 +19,20 @@ export const periodStill = (period: Period, startFrom: string | null): Period =>
 export function isIn(date: string, period: string, startFrom: string | null, today = todayISO()) {
   if (period === ALL) return true;
   if (period === START) return !startFrom || date.slice(0, 7) >= startMonthOf(startFrom, today);
+  if (period.startsWith(FROM)) return date.slice(0, 7) >= period.slice(FROM.length);
   return date.startsWith(period);
 }
+
+// One page's dates for another, which can leave the household's start date out.
+export const periodFor = (
+  period: string,
+  startFrom: string | null,
+  otherStartFrom: string | null,
+  today = todayISO(),
+): string =>
+  period === START && startFrom && !otherStartFrom
+    ? `${FROM}${startMonthOf(startFrom, today)}`
+    : period;
 
 const MONTHS_BACK = 12;
 
@@ -65,5 +78,6 @@ export const quickPeriods = (startFrom: string | null, today = todayISO()) => [
 
 export function periodText(period: string, startFrom: string | null, today = todayISO()): string {
   const quick = quickPeriods(startFrom, today).find(({ key }) => key === period);
+  if (period.startsWith(FROM)) return `Since ${monthYearText(period.slice(FROM.length))}`;
   return quick?.label ?? (period.length > 4 ? monthYearText(period) : period);
 }

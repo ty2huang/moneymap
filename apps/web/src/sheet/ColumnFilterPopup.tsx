@@ -1,3 +1,4 @@
+import type { ColumnFilter, FilterItem } from "@moneymap/client/lib/filters";
 import { parseMoney } from "@moneymap/client/lib/money";
 import type { Months } from "@moneymap/client/lib/months";
 import { containsAll, words } from "@moneymap/client/lib/words";
@@ -7,7 +8,7 @@ import { Icon } from "../ui/Icon";
 import { hasMouse } from "../ui/media";
 import { groupsOf, itemsOf } from "./filters";
 import { Timeline, type TimeUnit } from "./Timeline";
-import type { ColumnFilter, FilterItem, FilterSpec } from "./types";
+import type { FilterSpec } from "./types";
 
 // Redrawing hundreds of rows takes a moment, so fast typing waits for a pause.
 const SEND_MS = 60;

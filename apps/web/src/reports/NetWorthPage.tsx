@@ -1,5 +1,6 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
+import { FIGURES, type Point, pointsIn } from "@moneymap/client/reports/netWorth";
 import type { ReactNode } from "react";
 import { useHomeCurrency } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
@@ -8,7 +9,6 @@ import { Timeline } from "../sheet/Timeline";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Stat } from "../ui/Stat";
-import { FIGURES, type Point, pointsIn } from "./netWorth";
 import { TrendChart } from "./TrendChart";
 import { useTimeline } from "./useTimeline";
 import { inSentence, Waterfall } from "./Waterfall";

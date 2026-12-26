@@ -1,9 +1,8 @@
+import { BLANK, type ColumnFilter, type FilterItem } from "@moneymap/client/lib/filters";
 import { parseMoney } from "@moneymap/client/lib/money";
 import { describeMonths, includesMonth } from "@moneymap/client/lib/months";
 import { containsAll } from "@moneymap/client/lib/words";
-import type { ColumnFilter, FilterItem, FilterSpec, NamedFilter, SheetData } from "./types";
-
-export const BLANK = "";
+import type { FilterSpec, NamedFilter, SheetData } from "./types";
 
 function isInRange(cents: number | null, min = "", max = ""): boolean {
   if (cents === null) return false;

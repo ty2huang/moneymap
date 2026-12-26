@@ -1,7 +1,7 @@
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { shareText } from "@moneymap/client/overview/summary";
-import type { Segment } from "./breakdown";
-import { amountIn, type Period, type PivotRow } from "./pivot";
+import type { Segment } from "@moneymap/client/reports/breakdown";
+import { amountIn, type Period, type PivotRow } from "@moneymap/client/reports/pivot";
 
 interface Props {
   segments: readonly Segment[];

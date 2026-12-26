@@ -1,5 +1,5 @@
-import type { Category } from "@moneymap/client/data/model";
-import type { FilterItem } from "../sheet/types";
+import type { Category } from "../data/model";
+import type { FilterItem } from "../lib/filters";
 import type { PivotRow } from "./pivot";
 
 type Categories = ReadonlyMap<string, Category>;

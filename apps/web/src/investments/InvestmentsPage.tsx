@@ -1,5 +1,6 @@
 import { cashChange, isSameStock, isSplit, type TradeRow } from "@moneymap/client/investments/rows";
 import { stockLabel, titleOf } from "@moneymap/client/investments/stocks";
+import type { Filters } from "@moneymap/client/lib/filters";
 import { sumText } from "@moneymap/client/lib/money";
 import { E8, priceText, sharesText } from "@moneymap/client/lib/shares";
 import { useState, useSyncExternalStore } from "react";
@@ -7,7 +8,6 @@ import { useHousehold } from "../app/household";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import type { Filters } from "../sheet/types";
 import { Amount } from "./columns";
 import { tradeSource } from "./source";
 import { TradeForm } from "./TradeForm";

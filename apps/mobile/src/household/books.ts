@@ -3,6 +3,12 @@ import { type HoldingView, wholeHoldingView } from "../holdings/view";
 import { type TradeBook, tradeBook } from "../investments/book";
 import { type TradeView, wholeTradeView } from "../investments/view";
 import { type ListView, wholeListView } from "../lists/view";
+import {
+  type IncomeExpensesView,
+  type NetWorthView,
+  startIncomeExpenses,
+  startNetWorth,
+} from "../reports/view";
 import { type TransactionBook, transactionBook } from "../transactions/book";
 import { type TransactionView, wholeView } from "../transactions/view";
 import { type TransferBook, transferBook } from "../transfers/book";
@@ -19,12 +25,14 @@ export const newBooks = (userId: string): Books => ({
   trades: tradeBook(),
 });
 
-// How each list is searched and filtered.
+// How each page is searched and filtered.
 export interface Views {
   transactions: StoreApi<TransactionView>;
   transfers: StoreApi<ListView>;
   trades: StoreApi<TradeView>;
   holdings: StoreApi<HoldingView>;
+  incomeExpenses: StoreApi<IncomeExpensesView>;
+  netWorth: StoreApi<NetWorthView>;
 }
 
 export const newViews = (): Views => ({
@@ -32,4 +40,6 @@ export const newViews = (): Views => ({
   transfers: createStore(() => wholeListView),
   trades: createStore(() => wholeTradeView),
   holdings: createStore(() => wholeHoldingView),
+  incomeExpenses: createStore(() => startIncomeExpenses),
+  netWorth: createStore(() => startNetWorth),
 });

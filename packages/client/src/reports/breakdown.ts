@@ -1,6 +1,6 @@
-import type { Flow } from "@moneymap/client/data/model";
-import { groupBy } from "@moneymap/client/lib/groupBy";
-import { type Months, monthYearText } from "@moneymap/client/lib/months";
+import type { Flow } from "../data/model";
+import { groupBy } from "../lib/groupBy";
+import { type Months, monthYearText } from "../lib/months";
 import { mergeRows, type Period, type PivotRow } from "./pivot";
 
 // In the order that keeps the ones beside each other apart for people with colour blindness.

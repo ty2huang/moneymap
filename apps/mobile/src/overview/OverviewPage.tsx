@@ -69,6 +69,7 @@ export function OverviewPage() {
 }
 
 function ThisMonth() {
+  const router = useRouter();
   const today = useToday();
   const home = useHomeCurrency();
   const report = useReport(["incomeExpenses", "net"], (client) =>
@@ -84,7 +85,10 @@ function ThisMonth() {
     { label: "Net", text: money(net, home, { whole: true, signed: true }) },
   ];
   return (
-    <Part title={`${fmtDate(today, { month: "long" })} so far`}>
+    <Part
+      title={`${fmtDate(today, { month: "long" })} so far`}
+      aside={<TextLink label="Reports" onPress={() => router.navigate("/reports")} />}
+    >
       <Card style={styles.month}>
         <View style={styles.stats}>
           {stats.map(({ label, text, color }) => (

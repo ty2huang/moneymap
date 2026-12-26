@@ -1,5 +1,6 @@
 import { type CategoryBook, listedCategories, listedSubs } from "@moneymap/client/categories/book";
 import type { Account, Flow } from "@moneymap/client/data/model";
+import type { FilterItem } from "@moneymap/client/lib/filters";
 import { centsText, money, parseMoney } from "@moneymap/client/lib/money";
 import { same } from "@moneymap/client/lib/words";
 import { iconNamed } from "@moneymap/client/look/icons";
@@ -17,7 +18,7 @@ import {
   toReimburse,
 } from "@moneymap/client/transactions/rows";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, FilterItem } from "../sheet/types";
+import type { Column } from "../sheet/types";
 import { Icon } from "../ui/Icon";
 import { LinkPill } from "./LinkPill";
 

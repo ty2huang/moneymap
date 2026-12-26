@@ -1,5 +1,6 @@
 import { groupOf } from "@moneymap/client/data/accounts";
 import { fmtDate } from "@moneymap/client/lib/dates";
+import type { Filters } from "@moneymap/client/lib/filters";
 import { money, sumText } from "@moneymap/client/lib/money";
 import { titleOf } from "@moneymap/client/transfers/form";
 import {
@@ -16,7 +17,6 @@ import { useHousehold } from "../app/household";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import type { Filters } from "../sheet/types";
 import { transferSource } from "./source";
 import { TransferForm } from "./TransferForm";
 

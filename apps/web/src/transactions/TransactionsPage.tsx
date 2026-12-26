@@ -1,3 +1,4 @@
+import type { Filters } from "@moneymap/client/lib/filters";
 import { money, sumText } from "@moneymap/client/lib/money";
 import { iconNamed } from "@moneymap/client/look/icons";
 import { type LinkChange, linkOptions, planLinks } from "@moneymap/client/transactions/links";
@@ -7,7 +8,6 @@ import { saveEdits, useHousehold } from "../app/household";
 import { Need } from "../sheet/cells";
 import { SheetModel } from "../sheet/SheetModel";
 import { SheetPage } from "../sheet/SheetPage";
-import type { Filters } from "../sheet/types";
 import { toast } from "../ui/toast";
 import { Amount } from "./columns";
 import { LinkPill } from "./LinkPill";

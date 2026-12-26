@@ -1,10 +1,9 @@
-import type { CategoryBook } from "@moneymap/client/categories/book";
-import type { Account, Category, Flow } from "@moneymap/client/data/model";
-import type { ReportCell, ReportMode, Section } from "@moneymap/client/data/reports";
-import { groupBy } from "@moneymap/client/lib/groupBy";
-import { chooseMonths, type Months, monthText, monthYearText } from "@moneymap/client/lib/months";
-import { BLANK } from "../sheet/filters";
-import type { Filters } from "../sheet/types";
+import type { CategoryBook } from "../categories/book";
+import type { Account, Category, Flow } from "../data/model";
+import type { ReportCell, ReportMode, Section } from "../data/reports";
+import { BLANK, type Filters } from "../lib/filters";
+import { groupBy } from "../lib/groupBy";
+import { chooseMonths, type Months, monthText, monthYearText } from "../lib/months";
 
 // The page with the rows behind an amount, and the filters that leave only those.
 export interface Drill {

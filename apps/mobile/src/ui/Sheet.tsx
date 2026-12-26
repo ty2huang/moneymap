@@ -12,7 +12,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { IconButton } from "./Button";
+import { IconButton, TextLink } from "./Button";
 import { Icon } from "./Icon";
 import { sheetIsOpen } from "./inUse";
 import { Txt } from "./Txt";
@@ -153,6 +153,58 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
   );
 }
 
+interface MultiProps {
+  title: string;
+  options: readonly Option[];
+  chosen: readonly string[];
+  onChange: (chosen: string[]) => void;
+  onClose: () => void;
+}
+
+// What's behind it changes along with each option.
+export function MultiChooser({ title, options, chosen, onChange, onClose }: MultiProps) {
+  const isAll = chosen.length === options.length;
+  return (
+    <Sheet
+      title={title}
+      onClose={onClose}
+      action={
+        <TextLink
+          label={isAll ? "Select none" : "Select all"}
+          onPress={() => onChange(isAll ? [] : options.map(({ key }) => key))}
+        />
+      }
+    >
+      <ScrollView contentContainerStyle={styles.options}>
+        {options.map(({ key, label, group, image }, i) => {
+          const isOn = chosen.includes(key);
+          return (
+            <Fragment key={key}>
+              {group && group !== options[i - 1]?.group && (
+                <Txt look="small" style={styles.group}>
+                  {group}
+                </Txt>
+              )}
+              <Pressable
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isOn }}
+                style={({ pressed }) => [styles.option, pressed && styles.pressed]}
+                onPress={() => onChange(isOn ? chosen.filter((x) => x !== key) : [...chosen, key])}
+              >
+                {image}
+                <Txt style={[styles.optionText, styles.optionLabel]}>{label}</Txt>
+                <View style={[styles.box, isOn && styles.boxOn]}>
+                  {isOn && <Icon name="check" size={16} color="#ffffff" />}
+                </View>
+              </Pressable>
+            </Fragment>
+          );
+        })}
+      </ScrollView>
+    </Sheet>
+  );
+}
+
 export interface Action {
   label: string;
   icon: IconName;
@@ -270,6 +322,16 @@ const styles = StyleSheet.create({
   sub: { paddingLeft: 66 },
   optionText: { flex: 1 },
   optionLabel: { fontSize: 16, lineHeight: 22, fontWeight: "500" },
+  box: {
+    width: 24,
+    height: 24,
+    alignItems: "center",
+    justifyContent: "center",
+    borderWidth: 2,
+    borderColor: "#8b9a95",
+    borderRadius: 7,
+  },
+  boxOn: { borderColor: colors.accent, backgroundColor: colors.accent },
   pressed: { backgroundColor: colors.surface3 },
   none: { padding: 20, textAlign: "center", color: colors.text3 },
   searchBox: {

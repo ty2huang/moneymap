@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { periodOptions, periodText } from "./period";
+import { isIn, periodFor, periodOptions, periodText, START } from "./period";
 
 const rows = [{ date: "2026-06-10" }, { date: "2025-12-31" }];
 
@@ -24,4 +24,14 @@ test("says which dates it is", () => {
     "Since May 2026",
     "All dates",
   ]);
+});
+
+test("another page without the household's start date can still start there", () => {
+  const today = "2026-02-10";
+  expect(periodFor(START, "2025-09", "2025-09", today)).toBe(START);
+  const from = periodFor(START, "2025-09", null, today);
+  expect(isIn("2025-09-01", from, null, today)).toBe(true);
+  expect(isIn("2025-08-31", from, null, today)).toBe(false);
+  expect(periodText(from, null, today)).toBe("Since Sep 2025");
+  expect(periodFor("2025", "2025-09", null, today)).toBe("2025");
 });

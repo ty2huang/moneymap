@@ -1,7 +1,8 @@
-import type { NetWorth, Totals } from "@moneymap/client/data/reports";
-import { assetsOf, OWED, OWNED, owedOf, type Part } from "@moneymap/client/data/totals";
-import { dayNumber, fmtDate, todayISO } from "@moneymap/client/lib/dates";
-import { includesMonth, type Months } from "@moneymap/client/lib/months";
+import type { NetWorth, Totals } from "../data/reports";
+import { assetsOf, OWED, OWNED, owedOf, type Part } from "../data/totals";
+import { dayNumber, fmtDate, todayISO } from "../lib/dates";
+import { type Currency, compactMoney, money, wholeChange } from "../lib/money";
+import { includesMonth, type Months } from "../lib/months";
 
 export type Point = NetWorth["points"][number];
 
@@ -45,3 +46,12 @@ export const stepsBetween = (a: Totals, b: Totals): Step[] =>
       return { part, isOwed, from, to, change: isOwed ? from - to : to - from };
     })
     .filter(({ change }) => Math.abs(change) >= LEAST_CHANGE);
+
+// For phones, such as "$520K" and "+$25.4K".
+export function brief(cents: number, home: Currency, isChange: boolean): string {
+  const size = Math.abs(cents);
+  if (size < 1000_00) {
+    return isChange ? wholeChange(cents, home) : money(cents, home, { whole: true });
+  }
+  return `${isChange && cents > 0 ? "+" : ""}${compactMoney(cents, home, size < 100_000_00 ? 1 : 0)}`;
+}

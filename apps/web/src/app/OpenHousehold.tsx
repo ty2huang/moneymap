@@ -1,6 +1,7 @@
 import { type GetAccess, HouseholdClient, type Refusal } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
 import { ago } from "@moneymap/client/lib/dates";
+import type { Filters } from "@moneymap/client/lib/filters";
 import {
   createRootRoute,
   createRoute,
@@ -23,7 +24,6 @@ import { OverviewPage } from "../overview/OverviewPage";
 import { PreferencesPage } from "../preferences/PreferencesPage";
 import { IncomeExpensesPage } from "../reports/IncomeExpensesPage";
 import { NetWorthPage } from "../reports/NetWorthPage";
-import type { Filters } from "../sheet/types";
 import { TransactionsPage } from "../transactions/TransactionsPage";
 import { TransfersPage } from "../transfers/TransfersPage";
 import { Icon } from "../ui/Icon";
