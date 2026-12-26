@@ -55,6 +55,7 @@ const FrameContext = createContext<{
   userMenu: UserMenu;
   switcher?: Switcher | undefined;
   householdPage?: HouseholdPage | undefined;
+  devicesPage?: ReactNode;
   serverUpdate?: ReactNode;
 }>({ userMenu: { detail: "", label: "", header: "", entries: [] } });
 
@@ -145,6 +146,13 @@ const household = createRoute({
     return use(FrameContext).householdPage?.content ?? <Navigate to="/" />;
   },
 });
+const devices = createRoute({
+  getParentRoute: () => root,
+  path: "/devices",
+  component: function Devices() {
+    return use(FrameContext).devicesPage ?? <Navigate to="/" />;
+  },
+});
 const homeServer = createRoute({
   getParentRoute: () => root,
   path: "/home-server",
@@ -173,6 +181,7 @@ const router = createRouter({
     categories,
     household,
     preferences,
+    devices,
     homeServer,
   ]),
 });
@@ -195,15 +204,18 @@ interface Props {
   people: Member[];
   // Missing in local mode, along with the switcher and the server.
   name?: string;
-  switcher?: (client: HouseholdClient) => Switcher;
+  switcher?: Switcher;
   server?: ServerPlace | undefined;
   getAccess: GetAccess;
+  onRefusal?: (refusal: Refusal) => void;
   renewEveryMs?: number;
   // Shown while the household can't be, because the user menu isn't there either.
   footer?: ReactNode;
   // The page for when the records are on another computer than this browser knows. Not needed in local mode.
   onServerChanged?: (retry: () => void) => ReactNode;
   householdPage?: HouseholdPage;
+  // About the person's own devices, which also only exist with a cloud.
+  devicesPage?: ReactNode;
   // What to show in place of the records if they can't be opened, if the cloud says that it's for an update.
   serverUpdate?: ReactNode;
   userMenu: (client: HouseholdClient) => UserMenu;
@@ -211,8 +223,9 @@ interface Props {
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
 export function OpenHousehold(props: Props) {
-  const { me, people, name, getAccess, renewEveryMs, footer, onServerChanged } = props;
-  const { switcher, server, householdPage, serverUpdate, userMenu } = props;
+  const { me, people, name, getAccess, onRefusal, renewEveryMs } = props;
+  const { footer, onServerChanged } = props;
+  const { switcher, server, householdPage, devicesPage, serverUpdate, userMenu } = props;
   const connect = () =>
     new HouseholdClient({
       device: browser,
@@ -222,6 +235,7 @@ export function OpenHousehold(props: Props) {
         read: () => pageAt(router.history.location.pathname),
         subscribe: (onChange) => router.history.subscribe(onChange),
       },
+      ...(onRefusal && { onRefusal }),
       ...(renewEveryMs && { renewEveryMs }),
     });
   const [client, setClient] = useState(connect);
@@ -252,8 +266,9 @@ export function OpenHousehold(props: Props) {
         <FrameContext
           value={{
             userMenu: userMenu(client),
-            switcher: switcher?.(client),
+            switcher,
             householdPage,
+            devicesPage,
             serverUpdate: update,
           }}
         >
@@ -384,6 +399,10 @@ const REFUSALS: Record<Refusal, [title: string, text: string]> = {
   "signed-out": ["You’re signed out", "Reload the page to sign in again."],
   "server-too-old": ["Your home server needs an update", "Update MoneyMap Server, then try again."],
   "server-changed": ["Your records are on another computer", "Reload the page to connect to it."],
+  "unknown-device": [
+    "The household doesn’t know this device",
+    "Ask one of its owners for a new invite link.",
+  ],
   "app-too-old": ["There’s a newer MoneyMap", "Reload the page to get it."],
 };
 

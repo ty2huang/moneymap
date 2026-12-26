@@ -32,5 +32,3 @@ export function peopleIn(others: readonly Other[]): Member[] {
   const people = new Map(others.map(({ person }) => [person.userId, person]));
   return [...people.values()];
 }
-
-export const firstName = ({ name }: Member) => name.trim().split(/\s+/)[0] ?? name;

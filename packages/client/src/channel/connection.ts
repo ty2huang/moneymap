@@ -8,7 +8,8 @@ export interface Connection {
 }
 
 interface Handlers {
-  onOpen(): void;
+  // With Channel.binding. Null without encryption.
+  onOpen(binding: Uint8Array | null): void;
   onMessage(message: Uint8Array): void;
   // Not called after close().
   onClose(): void;
@@ -43,7 +44,7 @@ export function connect({ url, serverKey, openSocket, ...handlers }: Options): C
   socket.onopen = () => {
     if (isClosed) return;
     if (!handshake) {
-      handlers.onOpen();
+      handlers.onOpen(null);
       return;
     }
     socket.send(new Uint8Array(handshake.first));
@@ -58,7 +59,7 @@ export function connect({ url, serverKey, openSocket, ...handlers }: Options): C
         if (!channel) {
           channel = handshake.finish(received);
           clearTimeout(timeout);
-          handlers.onOpen();
+          handlers.onOpen(channel.binding);
           return;
         }
         message = new Uint8Array(channel.open(received));

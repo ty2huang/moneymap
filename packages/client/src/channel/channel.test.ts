@@ -12,6 +12,7 @@ const open = () => begin().finish(hexToBytes(example.serverHandshake));
 test("encrypts the way the home server does", () => {
   expect(bytesToHex(begin().first)).toBe(example.appHandshake);
   const channel = open();
+  expect(bytesToHex(channel.binding)).toBe(example.binding);
   expect(bytesToHex(channel.seal(utf8ToBytes(example.sent)))).toBe(example.sentSealed);
   expect(channel.open(hexToBytes(example.answerSealed))).toEqual(utf8ToBytes(example.answer));
 });
@@ -23,7 +24,7 @@ test("sends and receives messages that are longer than one frame", () => {
   expect(bytesToHex(sha256(sealed))).toBe(example.bigSentSealedSha256);
 
   const key = new Uint8Array(32);
-  const inOneDirection = () => new Channel(new CipherState(key), new CipherState(key));
+  const inOneDirection = () => new Channel(new CipherState(key), new CipherState(key), key);
   const piece = 65_535 - 17;
   for (const length of [0, 1, piece - 1, piece, piece + 1, 2 * piece, 3 * piece + 7]) {
     const [from, to] = [inOneDirection(), inOneDirection()];

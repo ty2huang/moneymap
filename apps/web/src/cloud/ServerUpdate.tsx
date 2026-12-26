@@ -81,7 +81,7 @@ export function ServerUpdate({ householdId, name, server, move, owners }: Props)
         </p>
       )}
       <p className="unreach-foot">
-        Members and invites are still on the <Link to="/household">Household</Link> page.
+        Members are still on the <Link to="/household">Household</Link> page.
       </p>
     </Notice>
   );

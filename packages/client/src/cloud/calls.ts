@@ -1,6 +1,7 @@
 import { type Client, Code, ConnectError, createClient, type Transport } from "@connectrpc/connect";
 import {
   AccessTokenService,
+  DeviceService,
   type GetMeResponse,
   HouseholdService,
   UserService,
@@ -8,10 +9,13 @@ import {
 
 export const connectCloud = (transport: Transport) => ({
   accessTokens: createClient(AccessTokenService, transport),
+  devices: createClient(DeviceService, transport),
   households: createClient(HouseholdService, transport),
   users: createClient(UserService, transport),
 });
 
+// Browsers and phones wait for minutes or forever by themselves, such as on a Wi-Fi that lets nothing through.
+export const ANSWERS_WITHIN_MS = 20_000;
 export const PATIENT_RETRIES = 3;
 // For what a page can't do without. Someone else may change it, so it's asked for again when the person comes back to the
 // page.

@@ -1,6 +1,24 @@
-import { inviteCodeAt } from "@moneymap/client/cloud/inviteCode";
+import { inviteLink, inviteSecretIn } from "@moneymap/client/identity/invite";
 
-export const inviteLink = (code: string) => `${window.location.origin}/join/${code}`;
+const KEPT = "moneymap.invite";
 
-// Set when someone opened an invite link, even one that got cut off.
-export const openedInvite = () => inviteCodeAt(window.location.pathname);
+export const linkWith = (secret: string) => inviteLink(window.location.origin, secret);
+
+// The secret from the invite link that someone opened. Empty if the link got cut off or is from before invites had one,
+// and null if this isn't an invite link.
+export function openedInvite(): string | null {
+  const { pathname, hash } = window.location;
+  if (!/^\/join(\/|$)/.test(pathname)) return null;
+  const secret = inviteSecretIn(hash.slice(1));
+  // Google sends the person back to the address without the part after "#", because that isn't for the cloud.
+  if (secret) sessionStorage.setItem(KEPT, secret);
+  return secret ?? (hash ? "" : (sessionStorage.getItem(KEPT) ?? ""));
+}
+
+// Someone can open another link in this tab, which changes nothing but the part after "#", so the page stays as it is.
+export const watchForInvites = () =>
+  window.addEventListener("hashchange", () => {
+    if (openedInvite()) window.location.reload();
+  });
+
+export const forgetInvite = () => sessionStorage.removeItem(KEPT);

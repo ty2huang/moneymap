@@ -1,9 +1,10 @@
-import { inviteCodeIn } from "@moneymap/client/cloud/inviteCode";
+import { inviteSecretIn } from "@moneymap/client/identity/invite";
 import { type Ref, type SubmitEvent, useState } from "react";
 import { Dialog, Field } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
+import { linkWith } from "./invite";
 
-type OnInvite = (code: string) => void;
+type OnInvite = (secret: string) => void;
 
 function useTypedInvite(onInvite: OnInvite, before = "") {
   const [typed, setTyped] = useState(before);
@@ -16,9 +17,9 @@ function useTypedInvite(onInvite: OnInvite, before = "") {
       setError(undefined);
     },
     submit() {
-      const code = inviteCodeIn(typed);
-      if (code) onInvite(code);
-      else setError("Enter the 8-character code, or paste the whole link.");
+      const secret = inviteSecretIn(typed);
+      if (secret) onInvite(secret);
+      else setError("That’s not a whole invite link. Copy all of it, and paste it here.");
     },
   };
 }
@@ -29,7 +30,7 @@ interface FieldProps {
 }
 
 const InviteField = ({ invite, inputRef }: FieldProps) => (
-  <Field label="Invite code or link" error={invite.error}>
+  <Field label="Invite link" error={invite.error}>
     {(field) => (
       <input
         {...field}
@@ -37,7 +38,7 @@ const InviteField = ({ invite, inputRef }: FieldProps) => (
         className="input"
         autoComplete="off"
         spellCheck={false}
-        placeholder="ABCD-1234"
+        placeholder={linkWith("…")}
         value={invite.typed}
         onChange={(e) => invite.type(e.target.value)}
       />
@@ -46,12 +47,13 @@ const InviteField = ({ invite, inputRef }: FieldProps) => (
 );
 
 interface JoinProps {
+  // The secret of one that didn't work, to correct.
   typedInvite: string | undefined;
   onInvite: OnInvite;
 }
 
 export function JoinHousehold({ typedInvite, onInvite }: JoinProps) {
-  const invite = useTypedInvite(onInvite, typedInvite);
+  const invite = useTypedInvite(onInvite, typedInvite && linkWith(typedInvite));
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     invite.submit();
@@ -77,7 +79,7 @@ export function JoinHouseholdDialog({ onInvite, onClose, returnFocus }: DialogPr
   return (
     <Dialog
       title="Join a household"
-      description="Enter the invite code a household owner shared with you. One of its owners then lets you in."
+      description="Paste the invite link that one of its owners sent you. An owner then lets you in."
       size="sm"
       submitLabel="Continue"
       onSubmit={invite.submit}
