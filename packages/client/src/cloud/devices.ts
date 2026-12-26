@@ -89,6 +89,8 @@ export const OTHER_DEVICE_MS = 20_000;
 // A new device asks again about a second after its last request is over.
 const NEXT_REQUEST_MS = 5000;
 const MAX_TRIES = 4;
+// How long to look for whether a change worked after all.
+const CHECK_WITHIN_MS = 10_000;
 // How long approving a device can take: until its next request, and then for its answer.
 export const APPROVES_WITHIN_MS = 60_000;
 
@@ -444,8 +446,8 @@ export class PersonsDevices {
         return changed;
       } catch (error) {
         // Another device can have changed the list first, or it worked without the answer getting here. That's also worth
-        // knowing if the signal ended it.
-        const now = await this.#lookLinked().catch((reason) => {
+        // knowing if the signal ended it, but the person has waited long enough by then.
+        const now = await this.#lookLinked(AbortSignal.timeout(CHECK_WITHIN_MS)).catch((reason) => {
           const isOut = codeOf(reason) === Code.Unauthenticated;
           const wasOut = codeOf(error) === Code.Unauthenticated;
           if (isOut && !wasOut && isSameKey(deviceKey, key.publicKey)) return null;

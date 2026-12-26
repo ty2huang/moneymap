@@ -218,26 +218,19 @@ test("keeps edits that aren’t saved yet when this device would be removed", as
   leave();
 });
 
-test("keeps the page closed until this device is signed out after it was removed", async () => {
+test("signs out once this device was removed, even if the cloud can’t be reached after that", async () => {
   const both = identity.with(await addDevice(key, identity, testKey(2).publicKey));
-  let isRemoved = false;
-  let answer: ((response: Response) => void) | undefined;
-  const signedOut = () => refusal(401, "unauthenticated");
+  let isDown = false;
+  const unlessDown = (answer: object) => () => (isDown ? refusal(503, "unavailable") : answer);
+  const devices = [
+    ...linkedAnswer.devices,
+    { publicKey: base64(testKey(2).publicKey), name: "Work laptop" },
+  ];
   stubCloud({
-    GetMe: () => (isRemoved ? new Promise((resolve) => (answer = resolve)) : { user: jordan }),
-    GetDevices: () =>
-      isRemoved
-        ? signedOut()
-        : {
-            ...linkedAnswer,
-            identity: inJson(both),
-            devices: [
-              ...linkedAnswer.devices,
-              { publicKey: base64(testKey(2).publicKey), name: "Work laptop" },
-            ],
-          },
+    GetMe: unlessDown({ user: jordan }),
+    GetDevices: unlessDown({ ...linkedAnswer, identity: inJson(both), devices }),
     ChangeDevices() {
-      isRemoved = true;
+      isDown = true;
       return {};
     },
   });
@@ -245,17 +238,26 @@ test("keeps the page closed until this device is signed out after it was removed
   await press("Your devices");
   await press("Remove Chrome on Linux");
   await press("Remove device");
-  await waitFor(() => expect(answer).toBeDefined());
-  expect(screen.getByRole("dialog", { name: "Remove Chrome on Linux?" })).toBeDefined();
-  expect(screen.getByRole("button", { name: "Remove device" })).toHaveProperty("disabled", true);
-  answer?.(signedOut());
   expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
   expect(await screen.findByText(/^Removed/)).toBeDefined();
+});
+
+test("lets someone get back in even if the cloud can’t be reached after the page opened", async () => {
+  const GetMe = vi.fn(() => refusal(503, "unavailable") as object);
+  const household = { id: "h_1", name: "Maple Street", myRole: "ROLE_OWNER", needsInvite: true };
+  GetMe.mockReturnValueOnce({ user: jordan, households: [household] });
+  stubCloud({ GetMe });
+  renderWithQueries(<CloudApp />);
+  expect(await screen.findByText("Get back in", {}, { timeout: 5000 })).toBeDefined();
+  expect(GetMe.mock.calls.length).toBeGreaterThan(1);
 });
 
 test("doesn’t ask someone to get back in if their household was looked up too early", async () => {
   let isLinked = false;
   let isDown = false;
+  const seen: (string | null)[] = [];
+  const watcher = new MutationObserver(() => seen.push(document.body.textContent));
+  watcher.observe(document.body, { childList: true, subtree: true });
   stubCloud({
     GetMe: () => ({
       user: jordan,
@@ -285,7 +287,8 @@ test("doesn’t ask someone to get back in if their household was looked up too 
   expect(
     await screen.findByText("Connecting to your home server…", {}, { timeout: 5000 }),
   ).toBeDefined();
-  expect(screen.queryByText("Get back in")).toBeNull();
+  watcher.disconnect();
+  expect(seen.filter((text) => text?.includes("Get back in"))).toEqual([]);
 }, 10_000);
 
 test("shows the code in one window at a time, and not in the next once the device is approved", async () => {

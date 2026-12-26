@@ -7,7 +7,7 @@ import {
   StorageFailed,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
-import { isMeOutdated } from "@moneymap/client/cloud/me";
+import { updateMe } from "@moneymap/client/cloud/me";
 import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
 import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -37,9 +37,7 @@ export function useDevices(userId: string) {
       try {
         const now = await devicesOf(userId).look();
         const me = queries.getQueryData<GetMeResponse | null>(["me"]);
-        if (isMeOutdated(me, before, now)) {
-          await queries.invalidateQueries({ queryKey: ["me"] });
-        }
+        await updateMe(me, { before, now }, () => queries.invalidateQueries({ queryKey: ["me"] }));
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) {
@@ -115,6 +113,12 @@ export function useRemoveDevice() {
     change({
       async save(own) {
         const device = await own.remove(linked, deviceKey);
+        if (isSameKey(deviceKey, linked.key.publicKey)) {
+          // That ended the session. Asking GetMe could leave the household open for as long as it can't be reached.
+          await queries.cancelQueries({ queryKey: ["me"] });
+          queries.setQueryData<GetMeResponse | null>(["me"], null);
+          return;
+        }
         const appVersion = version.trim();
         void tellHomeComputers(households, {
           device,
@@ -122,10 +126,6 @@ export function useRemoveDevice() {
           servers: knownServers,
           appVersion,
         });
-        // If it's this one, the page goes on with the records until then, and anything typed there would be lost.
-        if (isSameKey(deviceKey, linked.key.publicKey)) {
-          await queries.invalidateQueries({ queryKey: ["me"] });
-        }
       },
       done,
       onSaved,
