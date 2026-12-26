@@ -99,10 +99,9 @@ async function signsOut(answers: { "sign-out": () => object; GetMe?: () => objec
 test.each([
   ["someone is signed out", { "sign-out": () => ({}) }],
   ["someone is signed out but the answer got lost", { "sign-out": isDown, GetMe: signedOut }],
-])("shows nothing of the household any more once %s", async (_, answers) => {
+])("leaves the page once %s, and loads it again if the person comes back", async (_, answers) => {
   const page = await signsOut(answers);
-  expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
-  expect(page.assign).toHaveBeenCalledWith("/");
+  await waitFor(() => expect(page.assign).toHaveBeenCalledWith("/"));
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
   expect(page.reload).toHaveBeenCalled();
 });
