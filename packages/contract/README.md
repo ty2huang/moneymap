@@ -2,19 +2,19 @@
 
 The API that the apps, MoneyMap Server and the cloud share. Change it here first; the code follows.
 
-| Path                                        | What it is                                                                                 |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `proto/moneymap/home/v1/records.proto`      | The records apps edit                                                                      |
-| `proto/moneymap/home/v1/session.proto`      | Connecting, loading, saving and live updates                                               |
-| `proto/moneymap/home/v1/reports.proto`      | Figures the server works out                                                               |
-| `proto/moneymap/cloud/v1/cloud.proto`       | Households, invitations, device approvals and access tokens                                |
-| `proto/moneymap/cloud/v1/home_server.proto` | What MoneyMap Server and the cloud tell each other                                         |
-| `proto/moneymap/control/v1/control.proto`   | How the command line and the desktop app control the server on the same computer           |
-| `proto/moneymap/identity/v1/identity.proto` | Signed lists of devices                                                                    |
-| `testdata/channel.json`                     | An encrypted conversation with known keys, for testing each app and the server             |
-| `testdata/identity.json`                    | Shared examples for device proofs and invitations                                          |
-| `testdata/recovery.json`                    | Shared examples for owner recovery                                                         |
-| `gen/`                                      | Generated Go and TypeScript. Committed, never edited by hand                               |
+| Path                                        | What it is                                                                       |
+| ------------------------------------------- | -------------------------------------------------------------------------------- |
+| `proto/moneymap/home/v1/records.proto`      | The records apps edit                                                            |
+| `proto/moneymap/home/v1/session.proto`      | Connecting, loading, saving and live updates                                     |
+| `proto/moneymap/home/v1/reports.proto`      | Figures the server works out                                                     |
+| `proto/moneymap/cloud/v1/cloud.proto`       | Households, invitations, device approvals and access tokens                      |
+| `proto/moneymap/cloud/v1/home_server.proto` | What MoneyMap Server and the cloud tell each other                               |
+| `proto/moneymap/control/v1/control.proto`   | How the command line and the desktop app control the server on the same computer |
+| `proto/moneymap/identity/v1/identity.proto` | Signed lists of devices                                                          |
+| `testdata/channel.json`                     | An encrypted conversation with known keys, for testing each app and the server   |
+| `testdata/identity.json`                    | Shared examples for device proofs and invitations                                |
+| `testdata/recovery.json`                    | Shared examples for owner recovery                                               |
+| `gen/`                                      | Generated Go and TypeScript. Committed, never edited by hand                     |
 
 After changing a `.proto` file, run `pnpm generate` and commit `gen/` with it. The checks on GitHub fail if they don't match.
 

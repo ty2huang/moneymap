@@ -59,13 +59,13 @@ Restoring a backup keeps newer identity and invitation information already on th
 
 ## The keys
 
-| Key                                         | Where it is                                                                                      | What it's for                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `channel-key.pem`                           | The home computer's data folder. Its public part goes to the cloud                               | What apps encrypt to                              |
-| `server-key.pem`                            | The home computer's data folder. Its public part is the server's id                              | Proving to the cloud that it's the same computer  |
-| `ACCESS_TOKEN_KEYS`                         | The cloud. The home computer gets the public parts                                               | Signing the tokens that let people in             |
-| A device's key                              | Each browser's IndexedDB, where it can be used but not read, or the phone's keychain             | Proving that it's one of the person's devices     |
-| The server's public channel key             | Web: `moneymap.server.<household>` in local storage. Phone: `server.<household>` in the keychain | Noticing when a household's home computer changes |
+| Key                             | Where it is                                                                                      | What it's for                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `channel-key.pem`               | The home computer's data folder. Its public part goes to the cloud                               | What apps encrypt to                              |
+| `server-key.pem`                | The home computer's data folder. Its public part is the server's id                              | Proving to the cloud that it's the same computer  |
+| `ACCESS_TOKEN_KEYS`             | The cloud. The home computer gets the public parts                                               | Signing the tokens that let people in             |
+| A device's key                  | Each browser's IndexedDB, where it can be used but not read, or the phone's keychain             | Proving that it's one of the person's devices     |
+| The server's public channel key | Web: `moneymap.server.<household>` in local storage. Phone: `server.<household>` in the keychain | Noticing when a household's home computer changes |
 
 Security codes are 100 bits of the SHA-256 hash of the public key in `channel-key.pem`, so two computers never have the same one in practice.
 
