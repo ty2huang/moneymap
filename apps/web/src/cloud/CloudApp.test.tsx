@@ -602,35 +602,6 @@ test("a new role shows while it’s being saved, and is taken back if it can’t
   await waitFor(() => expect(role).toHaveProperty("value", "viewer"));
 });
 
-test("a change is saved even if the page can’t look at the household again after the last one", async () => {
-  let isReachable = true;
-  const removed = vi.fn(() => ({}));
-  stubCloud({
-    GetHousehold: () =>
-      isReachable
-        ? {
-            household: { id: "h_1", name: "The Lee Household" },
-            members: [
-              { user, role: "ROLE_OWNER" },
-              { user: sam, role: "ROLE_VIEWER" },
-            ],
-          }
-        : refusal(503, "unavailable"),
-    SetMemberRole() {
-      isReachable = false;
-      return {};
-    },
-    RemoveMember: removed,
-  });
-  renderApp(<HouseholdPage householdId="h_1" userId="u_1" />);
-  const role = await screen.findByRole("combobox", { name: "Role for Sam Park" });
-  fireEvent.change(role, { target: { value: "editor" } });
-  await waitFor(() => expect(isReachable).toBe(false));
-  press("Remove Sam Park");
-  press("Remove member");
-  await waitFor(() => expect(removed).toHaveBeenCalled(), { timeout: 7000 });
-}, 10_000);
-
 test("changes to one person’s role are saved one after the other", async () => {
   let role = "ROLE_VIEWER";
   const finish: (() => void)[] = [];

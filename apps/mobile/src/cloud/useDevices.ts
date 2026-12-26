@@ -7,7 +7,7 @@ import {
   StorageFailed,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
-import { updateMe } from "@moneymap/client/cloud/me";
+import { isMeOutdated } from "@moneymap/client/cloud/me";
 import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
 import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -38,11 +38,11 @@ export function useDevices(userId: string) {
   return useQuery({
     queryKey,
     async queryFn(): Promise<Linked | Unlinked> {
-      const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
         const me = queries.getQueryData<GetMeResponse>(["me"]);
-        await updateMe(me, { before, now }, lookAtMe);
+        // Until then, someone could be told to get back in to a household that they're in.
+        if (me && isMeOutdated(me, now)) await lookAtMe();
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) void lookAtMe();
@@ -115,7 +115,10 @@ export function useRemoveDevice() {
         const isSignedIn = untilSignedOut();
         const device = await own.remove(linked, deviceKey);
         if (isSameKey(deviceKey, linked.key.publicKey)) {
-          if (isSignedIn()) sessionEnded();
+          if (isSignedIn()) {
+            sessionEnded();
+            toast(done);
+          }
           return;
         }
         void tellHomeComputers(households, {

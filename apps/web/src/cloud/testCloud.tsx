@@ -54,6 +54,7 @@ const usual: Record<string, Answer> = { GetDevices: () => linkedAnswer };
 const added: Record<string, object> = {
   CreateAccessToken: { identity: inJson(identity) },
   GetDevices: { userId: "u_1" },
+  GetMe: { sessionId: "session", identityId: base64(identity.id) },
 };
 
 // Answers the calls to the cloud's API, by the name of the method.
@@ -89,7 +90,7 @@ export const OnLinkedDevice = (props: {
       households: (props.households ?? []) as Household[],
       linked: {
         is: "linked",
-        isNew: false,
+        sessionId: "session",
         key,
         identity,
         devices: [],
