@@ -79,14 +79,12 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
   const admit = async () => {
     if (!client) throw new Error("The household's computer can't be reached");
     // The computer would let in whoever sent it, also after the person said on another device that it wasn't them.
-    const { joinRequests, members } = await households.getHousehold({ householdId });
+    const { joinRequests } = await households.getHousehold({ householdId });
     const latest = joinRequests.find((one) => one.user?.id === userId);
-    const member = members.find((one) => one.user?.id === userId);
-    const isBackIn = currentRole && member && !member.leftAt && !member.needsInvite;
-    if (!latest && isBackIn) return;
-    if (!latest) throw new ConnectError("the request was withdrawn", Code.NotFound);
-    await letIn(client, latest);
-    const { signature } = latest;
+    if (latest) await letIn(client, latest);
+    // Of someone whom the computer let back in already, it isn't listed. If it's gone instead, the cloud says so.
+    else if (!currentRole) throw new ConnectError("the request was withdrawn", Code.NotFound);
+    const { signature } = latest ?? request;
     await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role], signature });
   };
   return (
@@ -115,7 +113,11 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
           onClick={() =>
             change({
               save: admit,
-              problems: { [Code.NotFound]: `${name} isn’t asking to join any more.` },
+              problems: {
+                [Code.NotFound]: currentRole
+                  ? `${name}’s request was answered or taken back already.`
+                  : `${name} isn’t asking to join any more.`,
+              },
               done: currentRole ? (
                 <>
                   <strong>{name}</strong> is back in
