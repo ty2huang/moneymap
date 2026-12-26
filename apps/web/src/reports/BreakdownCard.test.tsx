@@ -126,19 +126,27 @@ test("draws no bar higher than one with a larger amount", () => {
   expect(heightIn("Dec 2025")).toBeLessThanOrEqual(heightIn("Jan 2026"));
 });
 
-test("opens the largest where it’s drawn, also with thin ones below it", () => {
+test("has a place to click for each, apart from what’s drawn of the others", () => {
   const thin = ["Rent", "Food", "Trips", "Pets"].map((name) =>
     row(name, { "2025-11": 10_000_00, "2025-12": 10_00 }),
   );
-  renderCard(
-    ["2025-11", "2025-12"],
-    row("expense", {}, [...thin, row("Car", { "2025-12": 5000_00 })]),
-  );
-  const { style } = screen.getByRole("button", { name: "Car, Dec 2025, $5,000" });
-  expect(Number.parseFloat(style.getPropertyValue("--top"))).toBeCloseTo(0);
-  const drawn = Number.parseFloat(style.getPropertyValue("--height"));
-  expect(Number.parseFloat(style.height)).toBeCloseTo(drawn);
-  expect(drawn).toBeGreaterThan(4);
+  const months = ["2025-11", "2025-12"];
+  renderCard(months, row("expense", {}, [...thin, row("Car", { "2025-12": 5000_00 })]));
+  const boxes = screen.getAllByRole("button", { name: /Dec 2025/ }).map(({ style }) => {
+    const px = (name: string) => Number.parseFloat(style.getPropertyValue(name));
+    const [top, bottom] = [px("top"), px("top") + px("height")];
+    const drawn = { top: top + px("--top"), bottom: top + px("--top") + px("--height") };
+    return { target: { top, bottom }, drawn };
+  });
+  expect(boxes).toHaveLength(5);
+  const rounding = 0.01;
+  for (const { target } of boxes) {
+    expect(target.bottom - target.top).toBeGreaterThanOrEqual(4 - rounding);
+    const others = boxes.filter((box) => box.target !== target);
+    for (const { top, bottom } of others.flatMap((box) => [box.target, box.drawn])) {
+      expect(top >= target.bottom - rounding || bottom <= target.top + rounding).toBe(true);
+    }
+  }
 });
 
 test("shows a refund in a single month as less than nothing", () => {

@@ -98,6 +98,7 @@
   cursor: pointer;
   transition: opacity 0.12s;
 }
+/* What's drawn is part of the button, also where the rest of the button is somewhere else. */
 .breakdown-piece::before {
   content: "";
   position: absolute;
@@ -106,8 +107,6 @@
   border-top: var(--gap) solid transparent;
   background: var(--color);
   background-clip: padding-box;
-  /* A thin one is drawn over the button of another. */
-  pointer-events: none;
 }
 .breakdown-piece.is-down::before {
   border-top: 0;
@@ -125,6 +124,11 @@
 }
 .breakdown-piece:focus-visible {
   z-index: 1;
+  outline: none;
+}
+.breakdown-piece:focus-visible::before {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 .tip-line.is-part {
   padding-left: 16px;
@@ -193,6 +197,9 @@
   .breakdown-legend .swatch,
   .ranked-track span {
     forced-color-adjust: none;
+  }
+  .breakdown-piece:focus-visible::before {
+    outline-color: Highlight;
   }
 }
 
