@@ -135,6 +135,25 @@ test("a pairing code works once, and only while its computer is online", async (
   expect((await jordan.users.getMe({})).households).toHaveLength(1);
 });
 
+test("a pairing code still works after someone who used it was signed out meanwhile", async () => {
+  const removed = apiFor((await signIn("Jordan Lee")).cookie);
+  const { user } = await removed.users.getMe({});
+  const computer = await connectedComputer();
+  const household = newHousehold(await computer.pairingCode());
+  const { serverId } = PairingCode.prototype;
+  const slow: { serverId: () => Promise<string | null> | string | null } = PairingCode.prototype;
+  const looks = vi.spyOn(slow, "serverId").mockImplementationOnce(async function (
+    this: PairingCode,
+  ) {
+    await query("DELETE FROM sessions WHERE user_id = $1", [user?.id ?? ""]);
+    return serverId.call(this);
+  });
+  expect(await codeOf(removed.households.createHousehold(household))).toBe("Unauthenticated");
+  looks.mockRestore();
+  const back = apiFor((await signIn("Jordan Lee")).cookie);
+  expect(await codeOf(back.households.createHousehold(household))).toBe("worked");
+});
+
 test("a computer gets a new code after its last one was used in vain", async () => {
   const computer = await connectedComputer();
   const code = await computer.pairingCode();

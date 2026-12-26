@@ -63,6 +63,7 @@ export async function listMembers(
 export async function listJoinRequests(
   db: Queries,
   householdId: string,
+  { people }: Pick<ServerInfo, "people">,
 ): Promise<MessageInitShape<typeof JoinRequestSchema>[]> {
   const rows = await db
     .select({ user: users, request: joinRequests, role: members.role })
@@ -82,6 +83,8 @@ export async function listJoinRequests(
   for (const { user, request, role } of rows) {
     const { askedAt, inviteKey, signature, identityId } = request;
     if (!inviteKey || !signature || !identityId) continue;
+    // The home computer let them back in, and the cloud may never hear that from the owner's app.
+    if (role && !needsInvite(people, user.id, identityId)) continue;
     listed.push({
       user: { id: user.id, name: user.name, email: user.email },
       askedAt: timestampFromDate(askedAt),
@@ -137,6 +140,7 @@ async function changeMember(
     const before = await ownersIn(tx, caller, householdId, server);
     const changed = await tx.update(members).set(change).where(person).returning();
     if (!changed.length) throw new ConnectError("no such person", Code.NotFound);
+    if (change.leftAt) await endJoinRequest(tx, householdId, userId);
     // Without one, nobody could let anyone else back in.
     if (before.has(userId) && !(await ownersIn(tx, caller, householdId, server)).size) {
       throw new ConnectError("the household needs an owner", Code.FailedPrecondition);

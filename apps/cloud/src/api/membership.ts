@@ -48,7 +48,7 @@ type Check = (tx: Transaction, caller: Caller, household: Household, server: Ser
 export const needsInvite = (
   known: KnownPeople | undefined,
   userId: string,
-  identityId: Uint8Array | undefined,
+  identityId: Uint8Array | null | undefined,
 ) => known !== undefined && (!identityId || known.get(userId) !== identityId.toHex());
 
 // Of someone who needs an invite, whether they have access with another identity.

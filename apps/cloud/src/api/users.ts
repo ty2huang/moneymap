@@ -4,7 +4,7 @@ import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
 import { households, joinRequests, members } from "../db/schema";
 import { callerKey, databaseKey } from "./context";
 import { householdMessage } from "./households";
-import { atOneMoment, serverOf } from "./membership";
+import { atOneMoment, needsInvite, serverOf } from "./membership";
 
 export const userService: Partial<ServiceImpl<typeof UserService>> = {
   async getMe(_, { values }) {
@@ -20,20 +20,30 @@ export const userService: Partial<ServiceImpl<typeof UserService>> = {
         .where(and(eq(members.userId, id), isNull(members.leftAt)))
         .orderBy(asc(members.joinedAt)),
       waitingFor: await tx
-        .select({ id: households.id, name: households.name })
+        .select({ id: households.id, name: households.name, identityId: joinRequests.identityId })
         .from(joinRequests)
         .innerJoin(households, eq(households.id, joinRequests.householdId))
         .where(and(eq(joinRequests.userId, id), isNotNull(joinRequests.inviteKey)))
         .orderBy(asc(joinRequests.askedAt)),
     }));
+    const joined = await Promise.all(
+      rows.map(async (row) => ({ ...row, server: await serverOf(row.household) })),
+    );
+    const isLetIn = (asked: (typeof waitingFor)[number]) =>
+      joined.some(
+        ({ household, server }) =>
+          household.id === asked.id && !needsInvite(server.people, id, asked.identityId),
+      );
     return {
       user: { id, name, email },
       households: await Promise.all(
-        rows.map(async ({ household, role }) =>
-          householdMessage(db, caller, household, role, await serverOf(household)),
+        joined.map(({ household, role, server }) =>
+          householdMessage(db, caller, household, role, server),
         ),
       ),
-      waitingFor,
+      waitingFor: waitingFor
+        .filter((asked) => !isLetIn(asked))
+        .map(({ id, name }) => ({ id, name })),
       ...(caller.device && { identityId: caller.device.identityId }),
     };
   },

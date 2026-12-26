@@ -19,10 +19,11 @@ export function newsIn(before: GetMeResponse, now: GetMeResponse): News[] {
   // Otherwise another identity can have been let in all along.
   const isSameIdentity = isSameKey(before.identityId, now.identityId);
   const isWaiting = new Set(now.waitingFor.map(({ id }) => id));
-  const lost = before.households
-    .filter(({ id }) => !isIn.has(id))
-    .map(({ name }) => ({ text: `You’re no longer in ${name}.`, isGood: false }));
+  const left = before.households.filter(({ id }) => !isIn.has(id));
+  const lost = left.map(({ name }) => ({ text: `You’re no longer in ${name}.`, isGood: false }));
+  const hasLeft = new Set(left.map(({ id }) => id));
   const answered = before.waitingFor.flatMap(({ id, name }): News[] => {
+    if (hasLeft.has(id)) return [];
     // They asked on another device, which started another identity.
     if (wasLetIn.has(id)) return [];
     if (isLetIn.has(id)) {

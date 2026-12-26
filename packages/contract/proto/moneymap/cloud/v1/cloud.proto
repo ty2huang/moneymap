@@ -142,7 +142,8 @@ message GetMeRequest {}
 message GetMeResponse {
   User user = 1;
   repeated Household households = 2;
-  // Asked to join, and waiting for an owner. Only the id and name are filled in.
+  // Asked to join, and waiting for an owner. Only the id and name are filled in. Without those whose computer let the person
+  // back in already.
   repeated Household waiting_for = 3;
   // The id of the identity whose device the session was linked to. Empty if it wasn't linked, and then every household whose
   // computer knows an identity of this person has needs_invite.
@@ -159,7 +160,7 @@ service HouseholdService {
   // Says which computer showed a code, so its name can be filled in. NOT_FOUND if the code is wrong or has expired, or if
   // its computer is offline. RESOURCE_EXHAUSTED after a few tries in a minute.
   rpc CheckPairingCode(CheckPairingCodeRequest) returns (CheckPairingCodeResponse);
-  // Uses up the pairing code, even if it fails after that. Fails like CheckPairingCode does.
+  // Can use up the pairing code even if it fails. Fails like CheckPairingCode does.
   rpc CreateHousehold(CreateHouseholdRequest) returns (CreateHouseholdResponse);
   rpc GetHousehold(GetHouseholdRequest) returns (GetHouseholdResponse);
   rpc UpdateHousehold(UpdateHouseholdRequest) returns (UpdateHouseholdResponse);
@@ -182,8 +183,9 @@ service HouseholdService {
   // Has an invite let one person ask to join within a few days. Send CreateInviteRequest to the household's computer first.
   rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
 
-  // These three fail with FAILED_PRECONDITION if the household would be left without an owner that its computer lets in. The person's apps are
-  // disconnected right away, and get their new role when they connect again.
+  // These three fail with FAILED_PRECONDITION if the household would be left without an owner that its computer lets in.
+  // The person's apps are disconnected right away, and get their new role when they connect again. The last two also end
+  // a request of theirs to be let back in, and use up its invite.
   rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
   rpc LeaveHousehold(LeaveHouseholdRequest) returns (LeaveHouseholdResponse);
@@ -225,6 +227,7 @@ message GetHouseholdResponse {
   Household household = 1;
   repeated Member members = 2;
   // The rest are for owners only.
+  // Without members whom the household's computer let back in already. AdmitMember still works for them.
   repeated JoinRequest join_requests = 3;
   reserved 4;
   // Filled in when admitting someone. Never owner.

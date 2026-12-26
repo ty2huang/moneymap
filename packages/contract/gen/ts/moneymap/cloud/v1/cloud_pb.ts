@@ -384,7 +384,8 @@ export type GetMeResponse = Message<"moneymap.cloud.v1.GetMeResponse"> & {
   households: Household[];
 
   /**
-   * Asked to join, and waiting for an owner. Only the id and name are filled in.
+   * Asked to join, and waiting for an owner. Only the id and name are filled in. Without those whose computer let the person
+   * back in already.
    *
    * @generated from field: repeated moneymap.cloud.v1.Household waiting_for = 3;
    */
@@ -563,6 +564,7 @@ export type GetHouseholdResponse = Message<"moneymap.cloud.v1.GetHouseholdRespon
 
   /**
    * The rest are for owners only.
+   * Without members whom the household's computer let back in already. AdmitMember still works for them.
    *
    * @generated from field: repeated moneymap.cloud.v1.JoinRequest join_requests = 3;
    */
@@ -2267,7 +2269,7 @@ export const HouseholdService: GenService<{
     output: typeof CheckPairingCodeResponseSchema;
   },
   /**
-   * Uses up the pairing code, even if it fails after that. Fails like CheckPairingCode does.
+   * Can use up the pairing code even if it fails. Fails like CheckPairingCode does.
    *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.CreateHousehold
    */
@@ -2372,8 +2374,9 @@ export const HouseholdService: GenService<{
     output: typeof CreateInviteResponseSchema;
   },
   /**
-   * These three fail with FAILED_PRECONDITION if the household would be left without an owner that its computer lets in. The person's apps are
-   * disconnected right away, and get their new role when they connect again.
+   * These three fail with FAILED_PRECONDITION if the household would be left without an owner that its computer lets in.
+   * The person's apps are disconnected right away, and get their new role when they connect again. The last two also end
+   * a request of theirs to be let back in, and use up its invite.
    *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.SetMemberRole
    */
