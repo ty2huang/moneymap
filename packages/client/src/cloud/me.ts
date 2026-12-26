@@ -1,22 +1,10 @@
 import type { GetMeResponse } from "@moneymap/contract/cloud";
-import { forUpTo } from "../lib/sleep";
-import type { Linked, Unlinked } from "./devices";
+import { isSameKey, type Linked, type Unlinked } from "./devices";
 
-// After a look at the person's devices. GetMe can have answered before this device was linked, and then says that it isn't let
-// in to households. If it isn't linked any more, nothing is waited for, because its page shows the records until then.
-export async function updateMe(
-  me: GetMeResponse | null | undefined,
-  { before, now }: { before: Linked | Unlinked | undefined; now: Linked | Unlinked },
-  lookAtMe: () => Promise<void>,
-): Promise<void> {
-  if (now.is !== "linked") return;
-  if (now.isNew || before?.is === "unlinked") await lookAtMe();
-  // Another tab may have linked it, or a look that didn't end. But it's more likely that the person really has to get back in,
-  // and that page can't wait for as long as GetMe can't be reached.
-  else if (!before && me?.households.some(({ needsInvite }) => needsInvite)) {
-    await forUpTo(3000, lookAtMe());
-  }
-}
+// Whether GetMe answered before this device was linked, or for an earlier identity. Then what it says about being let in to
+// households is wrong.
+export const isMeOutdated = (me: GetMeResponse, now: Linked | Unlinked) =>
+  now.is === "linked" && !isSameKey(me.identityId, now.identity.id);
 
 export interface News {
   text: string;

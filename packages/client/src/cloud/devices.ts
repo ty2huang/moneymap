@@ -57,6 +57,7 @@ export interface Linked
   extends LinkedDevice,
     Pick<
       GetDevicesResponse,
+      | "sessionId"
       | "devices"
       | "approvals"
       | "newerIdentityAt"
@@ -65,8 +66,6 @@ export interface Linked
       | "isReplaced"
     > {
   is: "linked";
-  // Whether it wasn't until now, so that the cloud's earlier answers are out of date.
-  isNew: boolean;
 }
 
 export interface Unlinked {
@@ -149,7 +148,6 @@ export class PersonsDevices {
   async look(signal?: AbortSignal): Promise<Linked | Unlinked> {
     const { api, store, userId } = this.#options;
     const options = signal ? { signal } : {};
-    let isNew = false;
     for (let i = 0; i < MAX_TRIES; i++) {
       const kept = (await store.get(userId)) ?? (await store.make(userId, null));
       const { key, trusted } = kept;
@@ -157,7 +155,6 @@ export class PersonsDevices {
       const { sessionId, isLinked } = found;
       if (!found.identity) {
         await this.#start(key, new Uint8Array());
-        isNew = true;
         continue;
       }
       const identity = new CheckedIdentity(found.identity);
@@ -177,10 +174,9 @@ export class PersonsDevices {
       if (!isLinked) {
         const signature = await signSession(key, sessionId);
         await api.linkSession({ deviceKey: key.publicKey, signature }, options);
-        isNew = true;
         continue;
       }
-      return { ...found, is: "linked", isNew, key, identity };
+      return { ...found, is: "linked", key, identity };
     }
     throw new Error("The list of devices keeps changing, or isn't the one this device knows");
   }

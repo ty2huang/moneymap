@@ -8,10 +8,12 @@ import { inviteKeyOf, inviteSecretIn, signJoining } from "@moneymap/client/ident
 import { testKey } from "@moneymap/client/identity/testKeys";
 import { DeviceApprovalSchema, DeviceKind, DeviceSchema } from "@moneymap/contract/cloud";
 import * as pb from "@moneymap/contract/home";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { QueryClientProvider } from "@tanstack/react-query";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { browser } from "../app/browser";
 import { HouseholdContext } from "../app/household";
+import { newQueryClient } from "../app/queries";
 import { Toasts } from "../ui/toast";
 import { kept } from "./__mocks__/deviceStore";
 import { Approvals } from "./Approvals";
@@ -38,12 +40,24 @@ vi.mock("./deviceStore");
 
 const jordan = { id: "u_1", name: "Jordan Lee", email: "jordan@example.com" };
 const sam = { id: "u_2", name: "Sam Park", email: "sam@example.com" };
+const household = { id: "h_1", name: "Maple Street", myRole: "ROLE_OWNER" };
+
+const watchers: MutationObserver[] = [];
+// Everything the page showed from here on, however shortly.
+function textsSeen() {
+  const texts: string[] = [];
+  const watcher = new MutationObserver(() => texts.push(document.body.textContent ?? ""));
+  watcher.observe(document.body, { childList: true, subtree: true });
+  watchers.push(watcher);
+  return () => texts;
+}
 
 beforeEach(() => {
   kept.device = thisDevice;
 });
 
 afterEach(() => {
+  for (const watcher of watchers.splice(0)) watcher.disconnect();
   cleanup();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -218,58 +232,100 @@ test("keeps edits that aren’t saved yet when this device would be removed", as
   leave();
 });
 
-test("signs out once this device was removed, even if the cloud can’t be reached after that", async () => {
-  const both = identity.with(await addDevice(key, identity, testKey(2).publicKey));
-  let isDown = false;
-  const unlessDown = (answer: object) => () => (isDown ? refusal(503, "unavailable") : answer);
-  const devices = [
-    ...linkedAnswer.devices,
-    { publicKey: base64(testKey(2).publicKey), name: "Work laptop" },
-  ];
-  stubCloud({
-    GetMe: unlessDown({ user: jordan }),
-    GetDevices: unlessDown({ ...linkedAnswer, identity: inJson(both), devices }),
-    ChangeDevices() {
-      isDown = true;
-      return {};
-    },
+describe("removing this device", () => {
+  const work = { publicKey: base64(testKey(2).publicKey), name: "Work laptop" };
+  const devices = [...linkedAnswer.devices, work];
+  let both = identity;
+  beforeEach(async () => {
+    both = identity.with(await addDevice(key, identity, testKey(2).publicKey));
   });
-  renderWithQueries(<CloudApp />);
-  await press("Your devices");
-  await press("Remove Chrome on Linux");
-  await press("Remove device");
-  expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
-  expect(await screen.findByText(/^Removed/)).toBeDefined();
+
+  const removeThis = async () => {
+    await press("Your devices");
+    await press("Remove Chrome on Linux");
+    await press("Remove device");
+  };
+
+  test("signs out, even if the cloud can’t be reached after that", async () => {
+    let isDown = false;
+    const unlessDown = (answer: object) => () => (isDown ? refusal(503, "unavailable") : answer);
+    stubCloud({
+      GetMe: unlessDown({ user: jordan }),
+      GetDevices: unlessDown({ ...linkedAnswer, identity: inJson(both), devices }),
+      ChangeDevices() {
+        isDown = true;
+        return {};
+      },
+    });
+    renderWithQueries(<CloudApp />);
+    await removeThis();
+    expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
+    expect(await screen.findByText(/^Removed/)).toBeDefined();
+  });
+
+  test("leaves a session alone that another page started in the meantime", async () => {
+    let sessionId = "session";
+    let isSlow = false;
+    let finish: (() => void) | undefined;
+    stubCloud({
+      GetMe: () => (isSlow ? new Promise(() => {}) : { user: jordan, sessionId }),
+      GetDevices: () => ({ ...linkedAnswer, sessionId, identity: inJson(both), devices }),
+      ChangeDevices: () => new Promise((resolve) => (finish = () => resolve({}))),
+    });
+    const queries = newQueryClient();
+    render(
+      <QueryClientProvider client={queries}>
+        <CloudApp />
+      </QueryClientProvider>,
+    );
+    await removeThis();
+    await waitFor(() => expect(finish).toBeDefined());
+    sessionId = "newer";
+    await act(() => queries.invalidateQueries({ queryKey: ["me"] }));
+    isSlow = true;
+    const seen = textsSeen();
+    finish?.();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(seen().filter((text) => text.includes("Continue with Google"))).toEqual([]);
+  });
+
+  test("finds a session that another page started and this one didn’t know", async () => {
+    let sessionId = "session";
+    stubCloud({
+      GetMe: () => ({ user: jordan, sessionId }),
+      GetDevices: () => ({ ...linkedAnswer, sessionId, identity: inJson(both), devices }),
+      ChangeDevices() {
+        sessionId = "newer";
+        return {};
+      },
+    });
+    renderWithQueries(<CloudApp />);
+    await removeThis();
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(await screen.findByRole("button", { name: "Sign out" })).toBeDefined();
+  });
 });
 
-test("lets someone get back in even if the cloud can’t be reached after the page opened", async () => {
+test("asks someone to get back in at once, even if the cloud can’t be reached any more", async () => {
   const GetMe = vi.fn(() => refusal(503, "unavailable") as object);
-  const household = { id: "h_1", name: "Maple Street", myRole: "ROLE_OWNER", needsInvite: true };
-  GetMe.mockReturnValueOnce({ user: jordan, households: [household] });
+  GetMe.mockReturnValueOnce({ user: jordan, households: [{ ...household, needsInvite: true }] });
   stubCloud({ GetMe });
   renderWithQueries(<CloudApp />);
-  expect(await screen.findByText("Get back in", {}, { timeout: 5000 })).toBeDefined();
-  expect(GetMe.mock.calls.length).toBeGreaterThan(1);
+  expect(await screen.findByText("Get back in")).toBeDefined();
 });
 
-test("doesn’t ask someone to get back in if their household was looked up too early", async () => {
+test("doesn’t ask someone to get back in while their household was only looked up too early", async () => {
   let isLinked = false;
   let isDown = false;
-  const seen: (string | null)[] = [];
-  const watcher = new MutationObserver(() => seen.push(document.body.textContent));
-  watcher.observe(document.body, { childList: true, subtree: true });
+  let tries = 0;
+  const seen = textsSeen();
+  const me = () => ({
+    user: jordan,
+    households: [{ ...household, needsInvite: !isLinked }],
+    identityId: isLinked ? base64(identity.id) : "",
+  });
   stubCloud({
-    GetMe: () => ({
-      user: jordan,
-      households: [
-        {
-          id: "h_1",
-          name: "Maple Street",
-          myRole: "ROLE_OWNER",
-          ...(!isLinked && { needsInvite: true }),
-        },
-      ],
-    }),
+    GetMe: () => (isLinked && ++tries < 3 ? refusal(503, "unavailable") : me()),
     GetDevices() {
       if (!isDown) return { ...linkedAnswer, isLinked };
       isDown = false;
@@ -285,11 +341,11 @@ test("doesn’t ask someone to get back in if their household was looked up too 
   });
   renderWithQueries(<CloudApp />);
   expect(
-    await screen.findByText("Connecting to your home server…", {}, { timeout: 5000 }),
+    await screen.findByText("Connecting to your home server…", {}, { timeout: 15_000 }),
   ).toBeDefined();
-  watcher.disconnect();
-  expect(seen.filter((text) => text?.includes("Get back in"))).toEqual([]);
-}, 10_000);
+  expect(tries).toBeGreaterThan(2);
+  expect(seen().filter((text) => text.includes("Get back in"))).toEqual([]);
+}, 20_000);
 
 test("shows the code in one window at a time, and not in the next once the device is approved", async () => {
   kept.device = { key: testKey(7), trusted: null };

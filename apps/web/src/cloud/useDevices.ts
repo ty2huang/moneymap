@@ -7,7 +7,7 @@ import {
   StorageFailed,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
-import { updateMe } from "@moneymap/client/cloud/me";
+import { isMeOutdated } from "@moneymap/client/cloud/me";
 import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
 import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -33,11 +33,11 @@ export function useDevices(userId: string) {
   return useQuery({
     queryKey,
     async queryFn(): Promise<Linked | Unlinked> {
-      const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
         const me = queries.getQueryData<GetMeResponse | null>(["me"]);
-        await updateMe(me, { before, now }, () => queries.invalidateQueries({ queryKey: ["me"] }));
+        // Until then, someone could be told to get back in to a household that they're in.
+        if (me && isMeOutdated(me, now)) await queries.invalidateQueries({ queryKey: ["me"] });
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) {
@@ -114,9 +114,13 @@ export function useRemoveDevice() {
       async save(own) {
         const device = await own.remove(linked, deviceKey);
         if (isSameKey(deviceKey, linked.key.publicKey)) {
-          // That ended the session. Asking GetMe could leave the household open for as long as it can't be reached.
+          // That ended the session. Only asking GetMe could leave the household open for as long as it can't be reached.
           await queries.cancelQueries({ queryKey: ["me"] });
-          queries.setQueryData<GetMeResponse | null>(["me"], null);
+          queries.setQueryData<GetMeResponse | null>(["me"], (me) =>
+            me?.sessionId === linked.sessionId ? null : me,
+          );
+          // Someone can have signed in again on another page.
+          void queries.invalidateQueries({ queryKey: ["me"] });
           return;
         }
         const appVersion = version.trim();

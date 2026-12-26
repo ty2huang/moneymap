@@ -34,6 +34,8 @@ export const userService: Partial<ServiceImpl<typeof UserService>> = {
         ),
       ),
       waitingFor,
+      sessionId: caller.sessionId,
+      ...(caller.device && { identityId: caller.device.identityId }),
     };
   },
 };
