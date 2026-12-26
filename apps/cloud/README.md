@@ -86,4 +86,4 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 | `src/tunnels.ts`     | Creating Cloudflare Tunnels                                                  |
 | `src/db`             | The tables. After changing them, run `pnpm generate` and commit `migrations` |
 
-Not built yet: a list of what happened in a household.
+The [home server](../server/README.md#whats-here) supplies the activity feed for a household.

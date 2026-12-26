@@ -36,7 +36,7 @@ Each browser profile or phone app creates a private key that stays on that devic
 
 Your list applies across households. Owners approve people. You manage your own devices.
 
-Once device checks begin, the server checks each connection against the identity it remembers for you, the signed list and proof that the connecting device holds its key. The access token also identifies the device and identity. The server remembers the newest list it has seen and won't restore a removed device from an older list. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity.
+Once device checks begin, the server verifies your identity, the signed list and proof that the connecting device holds its key. For a linked session, the cloud also names the device and identity in the token. The server checks those fields when present. Older tokens can omit them, but the proof is still required. The server remembers the newest list it has seen and won't restore a removed device from an older list. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity.
 
 Removing a device signs it out of the cloud. The app tries to notify online home servers right away. Each server disconnects the removed device when it learns of the change. If a server was offline or you removed the device you were using, another device on your list passes the change along when it connects.
 
@@ -59,13 +59,13 @@ Restoring a backup keeps newer identity and invitation information already on th
 
 ## The keys
 
-| Key                                         | Where it is                                                                          | What it's for                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `channel-key.pem`                           | The home computer's data folder. Its public part goes to the cloud                   | What apps encrypt to                              |
-| `server-key.pem`                            | The home computer's data folder. Its public part is the server's id                  | Proving to the cloud that it's the same computer  |
-| `ACCESS_TOKEN_KEYS`                         | The cloud. The home computer gets the public parts                                   | Signing the tokens that let people in             |
-| A device's key                              | Each browser's IndexedDB, where it can be used but not read, or the phone's keychain | Proving that it's one of the person's devices     |
-| `moneymap.server.<household>`, a public key | Each browser's local storage, or the phone's keychain                                | Noticing when a household's home computer changes |
+| Key                                         | Where it is                                                                                      | What it's for                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `channel-key.pem`                           | The home computer's data folder. Its public part goes to the cloud                               | What apps encrypt to                              |
+| `server-key.pem`                            | The home computer's data folder. Its public part is the server's id                              | Proving to the cloud that it's the same computer  |
+| `ACCESS_TOKEN_KEYS`                         | The cloud. The home computer gets the public parts                                               | Signing the tokens that let people in             |
+| A device's key                              | Each browser's IndexedDB, where it can be used but not read, or the phone's keychain             | Proving that it's one of the person's devices     |
+| The server's public channel key             | Web: `moneymap.server.<household>` in local storage. Phone: `server.<household>` in the keychain | Noticing when a household's home computer changes |
 
 Security codes are 100 bits of the SHA-256 hash of the public key in `channel-key.pem`, so two computers never have the same one in practice.
 
