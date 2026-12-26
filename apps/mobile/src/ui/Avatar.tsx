@@ -9,20 +9,21 @@ interface Props {
   // Left out for something that isn't anyone's own.
   person?: Member | undefined;
   size?: number;
+  // Where a see-through color would be too dark.
+  isOnDeep?: boolean;
 }
 
-export function Avatar({ person, size = 32 }: Props) {
+export function Avatar({ person, size = 32, isOnDeep = false }: Props) {
   const color = (person && colorOf(person)) ?? colors.text3;
+  const shape = { width: size, height: size, borderRadius: size / 2 };
   return (
     <View
-      style={[
-        styles.avatar,
-        // The last two digits are 15% opacity.
-        { width: size, height: size, borderRadius: size / 2, backgroundColor: `${color}26` },
-      ]}
+      style={[styles.avatar, shape, isOnDeep && styles.onDeep]}
       importantForAccessibility="no-hide-descendants"
       accessibilityElementsHidden
     >
+      {/* The last two digits are 15% opacity. */}
+      <View style={[StyleSheet.absoluteFill, shape, { backgroundColor: `${color}26` }]} />
       {person ? (
         <Txt
           color={color}
@@ -38,4 +39,7 @@ export function Avatar({ person, size = 32 }: Props) {
   );
 }
 
-const styles = StyleSheet.create({ avatar: { alignItems: "center", justifyContent: "center" } });
+const styles = StyleSheet.create({
+  avatar: { alignItems: "center", justifyContent: "center" },
+  onDeep: { backgroundColor: "#ffffff" },
+});

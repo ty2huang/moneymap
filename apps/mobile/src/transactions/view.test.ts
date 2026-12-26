@@ -5,17 +5,9 @@ import {
   type Transaction,
 } from "@moneymap/client/data/model";
 import { expect, test } from "vitest";
+import { START } from "../lists/period";
 import { transactionBook } from "./book";
-import {
-  itemsOf,
-  NO_CATEGORY,
-  periodOptions,
-  START,
-  shownIn,
-  stillThere,
-  type View,
-  wholeView,
-} from "./view";
+import { NO_CATEGORY, shownIn, stillThere, type TransactionView, wholeView } from "./view";
 
 const account = { id: "chequing", name: "Everyday Chequing", currency: "CAD" } as Account;
 const category = (id: string, name: string, parentId: string | null = null) => ({
@@ -54,10 +46,10 @@ const records: Records = {
     transaction("4", "2026-06-10", { payee: "Diner" }),
   ]),
 };
-const data = transactionBook("me")({ records } as Parameters<
-  ReturnType<typeof transactionBook>
->[0]);
-const shown = (view: Partial<View>, startFrom: string | null = null) =>
+const dataIn = (now: Records) =>
+  transactionBook("me")({ records: now } as Parameters<ReturnType<typeof transactionBook>>[0]);
+const data = dataIn(records);
+const shown = (view: Partial<TransactionView>, startFrom: string | null = null) =>
   shownIn(data, { ...wholeView, ...view }, startFrom).map(({ id }) => id);
 
 test("the latest come first, and of a day the one that was added last", () => {
@@ -95,30 +87,27 @@ test("lets go of filters by something that was deleted", () => {
   expect(stillThere(gone, data, null)).toEqual({ ...wholeView, q: "bus" });
 });
 
-test("offers the last 12 months and every year with transactions", () => {
-  const keys = periodOptions(data.rows, null, "2026-02-14").map(({ key }) => key);
-  expect(keys.slice(0, 4)).toEqual(["all", "2026-02", "2026-01", "2025-12"]);
-  expect(keys.slice(12)).toEqual(["2025-03", "2026", "2025"]);
-});
-
-test("offers years ahead that have transactions", () => {
-  const keys = periodOptions(data.rows, null, "2025-02-14").map(({ key }) => key);
-  expect(keys.slice(13)).toEqual(["2026", "2025"]);
-});
-
 test("a rolling start date moves with today", () => {
   const ids = (today: string) => shownIn(data, wholeView, "this-year", today).map(({ id }) => id);
   expect(ids("2025-12-31")).toEqual(["4", "3", "2", "1"]);
   expect(ids("2026-01-01")).toEqual(["4", "3", "2"]);
 });
 
-test("a day's transactions share a card", () => {
-  const rows = shownIn(data, { ...wholeView, period: "2026" }, null);
-  expect(itemsOf(rows)).toMatchObject([
-    { is: "day", date: "2026-06-10" },
-    { row: { id: "4" }, isFirst: true, isLast: false },
-    { row: { id: "3" }, isFirst: false, isLast: true },
-    { is: "day", date: "2026-05-02" },
-    { row: { id: "2" }, isFirst: true, isLast: true },
-  ]);
+test("what's owed or paid back", () => {
+  const owed = dataIn({
+    ...records,
+    transaction: byId([
+      transaction("1", "2026-06-01", { reimbursable: 500 }),
+      transaction("2", "2026-06-02", { reimbursable: 300 }),
+      transaction("3", "2026-06-03", { type: "income", amount: 300 }),
+    ]),
+    reimbursement: byId([{ id: "a", expenseId: "2", depositId: "3", amount: 300 }]),
+  });
+  const ids = (view: Partial<TransactionView>) =>
+    shownIn(owed, { ...wholeView, ...view }, null).map(({ id }) => id);
+  expect(ids({ reimbursed: "owed" })).toEqual(["1"]);
+  expect(ids({ reimbursed: "paidBack" })).toEqual(["2"]);
+  expect(ids({ type: "income" })).toEqual(["3"]);
+  expect(ids({ least: 500 })).toEqual(["2", "1"]);
+  expect(ids({ most: 300 })).toEqual(["3"]);
 });

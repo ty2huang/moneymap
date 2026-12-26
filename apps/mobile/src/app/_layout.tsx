@@ -14,12 +14,22 @@ import { Toasts } from "../ui/toast";
 void SplashScreen.preventAutoHideAsync();
 resumeSignIn();
 
+// Pages that aren't here open beside the one before them.
+const FORMS = [
+  "transaction-form/[id]",
+  "transfer-form/[id]",
+  "trade-form/[id]",
+  "account-form/[id]",
+  "links/[id]",
+];
 const form = { presentation: "fullScreenModal", gestureEnabled: false } as const;
 
 export default function Root() {
   return (
     <SafeAreaProvider>
       <QueryClientProvider client={queries}>
+        {/* Pages with a dark top have one of their own, and the last one counts. */}
+        <StatusBar style="dark" />
         <View style={styles.app} onLayout={() => SplashScreen.hide()}>
           <Gate>
             <Stack
@@ -28,15 +38,13 @@ export default function Root() {
                 contentStyle: { backgroundColor: colors.background },
               }}
             >
-              <Stack.Screen name="(tabs)" />
-              <Stack.Screen name="devices" />
-              <Stack.Screen name="transaction/[id]" options={form} />
-              <Stack.Screen name="account/[id]" options={form} />
+              {FORMS.map((name) => (
+                <Stack.Screen key={name} name={name} options={form} />
+              ))}
             </Stack>
           </Gate>
           <Toasts />
         </View>
-        <StatusBar style="dark" />
       </QueryClientProvider>
     </SafeAreaProvider>
   );

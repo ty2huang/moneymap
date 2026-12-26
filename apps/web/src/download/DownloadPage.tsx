@@ -1,7 +1,8 @@
+import type { Hill } from "@moneymap/client/look/contours";
 import type { ReactNode } from "react";
 import { Brand } from "../app/Brand";
 import { ComputerRules } from "../ui/ComputerRules";
-import { Contours, type Hill } from "../ui/Contours";
+import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
 import { Command } from "./Command";
 import { type System, SystemLogo } from "./SystemLogo";

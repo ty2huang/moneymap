@@ -2,13 +2,15 @@ import { fmtDate, isoDate, toLocalDate } from "@moneymap/client/lib/dates";
 import DateTimePicker, { DateTimePickerAndroid } from "@react-native-community/datetimepicker";
 import { useState } from "react";
 import { Platform, StyleSheet, View } from "react-native";
-import { BoxButton, Field } from "./Field";
-import { card, colors } from "./theme";
+import { BoxButton } from "./Field";
+import { colors } from "./theme";
 
 interface Props {
   label: string;
+  isOptional?: boolean;
   hint?: string;
   error?: string | undefined;
+  // Empty until one is chosen.
   value: string;
   // The last day that can be chosen.
   max?: string;
@@ -16,11 +18,11 @@ interface Props {
 }
 
 // Android's calendar is a dialog of its own, and iOS's is a view that goes in the form.
-export function DateField({ label, hint, error, value, max, onChange }: Props) {
+export function DateField({ value, max, onChange, ...field }: Props) {
   const [isOpen, setIsOpen] = useState(false);
   const picker = {
     mode: "date" as const,
-    value: toLocalDate(value),
+    value: value ? toLocalDate(value) : new Date(),
     ...(max && { maximumDate: toLocalDate(max) }),
     onValueChange: (_: unknown, date: Date) => onChange(isoDate(date)),
   };
@@ -29,16 +31,20 @@ export function DateField({ label, hint, error, value, max, onChange }: Props) {
     else setIsOpen((now) => !now);
   };
   return (
-    <Field label={label} hint={hint} error={error}>
+    <View>
       <BoxButton
-        label={label}
-        text={fmtDate(value, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+        {...field}
+        text={
+          value
+            ? fmtDate(value, { weekday: "short", month: "short", day: "numeric", year: "numeric" })
+            : "Choose a date"
+        }
+        isEmpty={!value}
         icon="calendar"
-        hasError={Boolean(error)}
         onPress={open}
       />
       {isOpen && (
-        <View style={[card, styles.calendar]}>
+        <View style={styles.calendar}>
           <DateTimePicker
             {...picker}
             display="inline"
@@ -47,7 +53,7 @@ export function DateField({ label, hint, error, value, max, onChange }: Props) {
           />
         </View>
       )}
-    </Field>
+    </View>
   );
 }
 

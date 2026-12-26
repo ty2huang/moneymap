@@ -16,7 +16,7 @@ import { IconButton } from "./Button";
 import { Icon } from "./Icon";
 import { sheetIsOpen } from "./inUse";
 import { Txt } from "./Txt";
-import { colors } from "./theme";
+import { colors, FONT, GAP } from "./theme";
 import { Toasts } from "./toast";
 
 // Without it, an input with autoFocus has the focus on Android, but the keyboard stays closed.
@@ -24,6 +24,8 @@ const SheetKeyboard = Platform.OS === "android" ? requireNativeView("SheetKeyboa
 
 interface SheetProps {
   title: string;
+  // Beside the title.
+  action?: ReactNode;
   // Keeps it open.
   isBusy?: boolean;
   // For the phone's own back button, which otherwise closes it.
@@ -33,7 +35,8 @@ interface SheetProps {
 }
 
 // Comes up from the bottom, over what's on screen.
-export function Sheet({ title, isBusy = false, onBack, onClose, children }: SheetProps) {
+export function Sheet(props: SheetProps) {
+  const { title, action, isBusy = false, onBack, onClose, children } = props;
   const { bottom, top } = useSafeAreaInsets();
   const unlessBusy = (go: () => void) => () => {
     if (!isBusy) go();
@@ -56,10 +59,12 @@ export function Sheet({ title, isBusy = false, onBack, onClose, children }: Shee
       >
         <Pressable style={StyleSheet.absoluteFill} accessible={false} onPress={close} />
         <View style={[styles.sheet, { paddingBottom: bottom }]}>
+          <View style={styles.handle} />
           <View style={styles.header}>
-            <Txt look="heading" style={styles.title} numberOfLines={2} accessibilityRole="header">
+            <Txt look="subtitle" style={styles.title} numberOfLines={2} accessibilityRole="header">
               {title}
             </Txt>
+            {action}
             <IconButton icon="x" label="Close" isDisabled={isBusy} onPress={close} />
           </View>
           {children}
@@ -82,7 +87,7 @@ export const SheetBody = ({ children }: { children: ReactNode }) => (
 export interface Option<K extends string | null = string> {
   key: K;
   label: string;
-  icon?: IconName;
+  image?: ReactNode;
   // Options after each other with the same one are under its name.
   group?: string;
   // The option above that it's a part of.
@@ -133,9 +138,9 @@ export function Chooser<K extends string | null>(props: ChooserProps<K>) {
                 onChoose(option.key);
               }}
             >
-              {option.icon && <Icon name={option.icon} />}
+              {option.image}
               <View style={styles.optionText}>
-                <Txt>{option.label}</Txt>
+                <Txt style={styles.optionLabel}>{option.label}</Txt>
                 {option.under && text && <Txt look="small">{option.under}</Txt>}
               </View>
               {option.key === chosen && <Icon name="check" color={colors.accent} />}
@@ -157,13 +162,19 @@ export interface Action {
 
 interface ActionsProps {
   title: string;
+  text?: string;
   actions: readonly Action[];
   onClose: () => void;
 }
 
-export const Actions = ({ title, actions, onClose }: ActionsProps) => (
+export const Actions = ({ title, text, actions, onClose }: ActionsProps) => (
   <Sheet title={title} onClose={onClose}>
     <ScrollView contentContainerStyle={styles.options}>
+      {text && (
+        <Txt look="label" style={styles.about}>
+          {text}
+        </Txt>
+      )}
       {actions.map(({ label, icon, isDanger, onPress }) => (
         <Pressable
           key={label}
@@ -175,7 +186,9 @@ export const Actions = ({ title, actions, onClose }: ActionsProps) => (
           }}
         >
           <Icon name={icon} color={isDanger ? colors.danger : colors.text2} />
-          <Txt color={isDanger ? colors.danger : colors.text}>{label}</Txt>
+          <Txt color={isDanger ? colors.danger : colors.text} style={styles.optionLabel}>
+            {label}
+          </Txt>
         </Pressable>
       ))}
     </ScrollView>
@@ -191,7 +204,7 @@ interface SearchProps {
 
 export const SearchBox = ({ label, value, onChange, style }: SearchProps) => (
   <View style={[styles.searchBox, style]}>
-    <Icon name="search" size={18} color={colors.text3} />
+    <Icon name="search" size={20} color={colors.text3} />
     <TextInput
       style={styles.searchInput}
       accessibilityLabel={label}
@@ -215,51 +228,67 @@ export const SearchBox = ({ label, value, onChange, style }: SearchProps) => (
 );
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, justifyContent: "flex-end", backgroundColor: "rgba(16, 24, 40, 0.45)" },
+  screen: { flex: 1, justifyContent: "flex-end", backgroundColor: colors.backdrop },
   sheet: {
     flexShrink: 1,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
+    backgroundColor: colors.background,
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
     borderCurve: "continuous",
+  },
+  handle: {
+    alignSelf: "center",
+    width: 36,
+    height: 4,
+    marginTop: 10,
+    borderRadius: 2,
+    backgroundColor: "#b9c5c1",
   },
   header: {
     flexDirection: "row",
     alignItems: "center",
+    gap: 8,
     paddingLeft: 20,
-    paddingRight: 10,
-    paddingTop: 12,
+    paddingRight: 8,
+    paddingTop: 6,
     paddingBottom: 6,
   },
   title: { flex: 1 },
-  body: { paddingHorizontal: 20, paddingTop: 4, paddingBottom: 20, gap: 14 },
-  search: { marginHorizontal: 16, marginBottom: 6 },
+  body: { paddingHorizontal: GAP, paddingTop: 2, paddingBottom: 20, gap: 14 },
+  search: { marginHorizontal: GAP, marginBottom: 6 },
   options: { paddingBottom: 16 },
+  about: { paddingHorizontal: 20, paddingBottom: 8 },
   group: { paddingHorizontal: 20, paddingTop: 14, paddingBottom: 4, fontWeight: "600" },
   option: {
-    minHeight: 50,
+    minHeight: 52,
     flexDirection: "row",
     alignItems: "center",
     gap: 14,
     paddingHorizontal: 20,
-    paddingVertical: 8,
+    paddingVertical: 7,
   },
-  sub: { paddingLeft: 54 },
+  sub: { paddingLeft: 66 },
   optionText: { flex: 1 },
+  optionLabel: { fontSize: 16, lineHeight: 22, fontWeight: "500" },
   pressed: { backgroundColor: colors.surface3 },
   none: { padding: 20, textAlign: "center", color: colors.text3 },
   searchBox: {
-    minHeight: 44,
+    minHeight: 48,
     flexDirection: "row",
     alignItems: "center",
-    gap: 8,
-    paddingLeft: 12,
+    gap: 10,
+    paddingLeft: 14,
     paddingRight: 2,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 10,
+    borderRadius: 16,
     borderCurve: "continuous",
     backgroundColor: colors.surface,
   },
-  searchInput: { flex: 1, minHeight: 42, padding: 0, fontSize: 15, color: colors.text },
+  searchInput: {
+    flex: 1,
+    minHeight: 44,
+    padding: 0,
+    fontFamily: FONT,
+    fontSize: 16,
+    color: colors.text,
+  },
 });

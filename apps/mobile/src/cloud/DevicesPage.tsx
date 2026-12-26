@@ -7,7 +7,7 @@ import { StyleSheet, View } from "react-native";
 import { LONGEST_NAME } from "../device/thisDevice";
 import { losingText } from "../household/leave";
 import { Button, ButtonRow, IconButton } from "../ui/Button";
-import { Card, CardHeader, Divider, Tile } from "../ui/Card";
+import { Card, Divider, Part, Tile } from "../ui/Card";
 import { confirm } from "../ui/confirm";
 import { InputField } from "../ui/Field";
 import { Icon } from "../ui/Icon";
@@ -43,8 +43,11 @@ export function DevicesPage({ onBack }: { onBack: () => void }) {
     });
 
   return (
-    <Page title="Your devices" text="They open every household you’re in." onBack={onBack}>
+    <Page title="Your devices" onBack={onBack}>
       <Waiting />
+      <Txt look="label" style={styles.intro}>
+        They open every household you’re in.
+      </Txt>
       <Card>
         {devices.map((device, i) => (
           <Fragment key={keyId(device.publicKey)}>
@@ -147,10 +150,9 @@ function Waiting() {
   const { ask, decline, isDeclining } = useApprovals();
   if (!approvals.length) return null;
   return (
-    <Card>
-      <CardHeader title="Waiting for approval" />
+    <Part title="Waiting for approval">
       {approvals.map((approval) => (
-        <View key={approval.id} style={styles.waiting}>
+        <Card key={approval.id} style={styles.waiting}>
           <View style={styles.asking}>
             <Tile icon={KIND_ICONS[approval.kind]} />
             <View style={styles.about}>
@@ -167,9 +169,9 @@ function Waiting() {
             />
             <Button label="Approve…" isDisabled={isDeclining} onPress={() => ask(approval)} />
           </ButtonRow>
-        </View>
+        </Card>
       ))}
-    </Card>
+    </Part>
   );
 }
 
@@ -179,12 +181,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
-    paddingLeft: 14,
+    paddingLeft: 16,
     paddingRight: 8,
     paddingVertical: 10,
   },
   about: { flex: 1 },
-  note: { flexDirection: "row", alignItems: "center", gap: 10, padding: 14 },
-  waiting: { paddingHorizontal: 18, paddingTop: 8, paddingBottom: 16, gap: 14 },
+  note: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16 },
+  intro: { paddingHorizontal: 4 },
+  waiting: { padding: 16, gap: 14 },
   asking: { flexDirection: "row", alignItems: "center", gap: 12 },
 });

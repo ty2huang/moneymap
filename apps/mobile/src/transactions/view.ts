@@ -1,65 +1,69 @@
-import { dateOn, dateParts, todayISO } from "@moneymap/client/lib/dates";
-import { monthYearText, startMonthOf } from "@moneymap/client/lib/months";
+import type { Flow } from "@moneymap/client/data/model";
+import { todayISO } from "@moneymap/client/lib/dates";
 import { containsAll } from "@moneymap/client/lib/words";
 import type { TransactionRow } from "@moneymap/client/transactions/rows";
-import type { StoreApi } from "zustand/vanilla";
+import { isIn, type Period, periodOf, periodStill } from "../lists/period";
 import type { TransactionData } from "./book";
 
-// Which transactions the list shows.
-export interface View {
+// Which transactions the list shows. Null is any of them.
+export interface TransactionView {
   q: string;
-  // "all", a year or month such as "2026" or "2026-05", or "start", which is from the household's start date on. Null
-  // until someone chooses, which is the start date if there is one.
-  period: string | null;
+  period: Period;
   accountId: string | null;
   // A category includes its subcategories. NO_CATEGORY is transactions without one.
   categoryId: string | null;
+  type: Flow | null;
+  reimbursed: "owed" | "paidBack" | null;
+  // Cents, whatever the currency.
+  least: number | null;
+  most: number | null;
 }
-export type ListView = StoreApi<View>;
 
 export const NO_CATEGORY = "none";
-export const START = "start";
-export const ALL = "all";
-export const wholeView: View = { q: "", period: null, accountId: null, categoryId: null };
+export const wholeView: TransactionView = {
+  q: "",
+  period: null,
+  accountId: null,
+  categoryId: null,
+  type: null,
+  reimbursed: null,
+  least: null,
+  most: null,
+};
 
-export const periodOf = ({ period }: View, startFrom: string | null) =>
-  period ?? (startFrom ? START : ALL);
+export const isWhole = (view: TransactionView) =>
+  Object.entries(wholeView).every(([key, value]) => view[key as keyof TransactionView] === value);
 
 // Without filters by something that was deleted since, which would only hide everything.
 export function stillThere(
-  view: View,
+  view: TransactionView,
   { categories, accounts }: TransactionData,
   startFrom: string | null,
-): View {
-  const { period, accountId, categoryId } = view;
-  const isGone = {
-    period: period === START && !startFrom,
-    accountId: accountId !== null && !accounts.some(({ id }) => id === accountId),
-    categoryId: categoryId !== null && categoryId !== NO_CATEGORY && !categories.get(categoryId),
-  };
-  if (!Object.values(isGone).includes(true)) return view;
-  return {
+): TransactionView {
+  const { accountId, categoryId } = view;
+  const isCategory = categoryId === NO_CATEGORY || categories.get(categoryId);
+  const now = {
     ...view,
-    ...(isGone.period && { period: null }),
-    ...(isGone.accountId && { accountId: null }),
-    ...(isGone.categoryId && { categoryId: null }),
+    period: periodStill(view.period, startFrom),
+    accountId: accounts.some(({ id }) => id === accountId) ? accountId : null,
+    categoryId: isCategory ? categoryId : null,
   };
+  const isSame =
+    now.period === view.period && now.accountId === accountId && now.categoryId === categoryId;
+  return isSame ? view : now;
 }
 
-const isIn = (date: string, period: string, startFrom: string | null, today: string) => {
-  if (period === ALL) return true;
-  if (period === START) return !startFrom || date.slice(0, 7) >= startMonthOf(startFrom, today);
-  return date.startsWith(period);
-};
+const isReimbursed = (row: TransactionRow, how: TransactionView["reimbursed"]) =>
+  how === null || (row.reimbursable > 0 && (how === "owed" ? row.owed > 0 : !row.owed));
 
 export function shownIn(
   { rows, categories, searchText }: TransactionData,
-  view: View,
+  view: TransactionView,
   startFrom: string | null,
   today = todayISO(),
 ): TransactionRow[] {
-  const { q, accountId, categoryId } = view;
-  const period = periodOf(view, startFrom);
+  const { q, accountId, categoryId, type, reimbursed, least, most } = view;
+  const period = periodOf(view.period, startFrom);
   const isInCategory = (row: TransactionRow) => {
     if (!categoryId) return true;
     if (categoryId === NO_CATEGORY) return !row.categoryId;
@@ -72,47 +76,10 @@ export function shownIn(
       isIn(row.date, period, startFrom, today) &&
       (!accountId || row.accountId === accountId) &&
       isInCategory(row) &&
+      (!type || row.type === type) &&
+      isReimbursed(row, reimbursed) &&
+      (least === null || (row.amount ?? 0) >= least) &&
+      (most === null || (row.amount ?? 0) <= most) &&
       (!q.trim() || containsAll(searchText(row), q)),
   );
 }
-
-const MONTHS_BACK = 12;
-
-export function periodOptions(
-  rows: readonly TransactionRow[],
-  startFrom: string | null,
-  today = todayISO(),
-): { key: string; label: string; group?: string }[] {
-  const [year, month] = dateParts(today);
-  let [first, last] = [year, year];
-  for (const { date } of rows) {
-    const [inYear] = dateParts(date);
-    first = Math.min(first, inYear);
-    last = Math.max(last, inYear);
-  }
-  const years = Array.from({ length: last - first + 1 }, (_, i) => String(last - i));
-  const months = Array.from({ length: MONTHS_BACK }, (_, i) =>
-    dateOn(year, month - i, 1).slice(0, 7),
-  );
-  return [
-    ...(startFrom
-      ? [{ key: START, label: `Since ${monthYearText(startMonthOf(startFrom, today))}` }]
-      : []),
-    { key: ALL, label: "All dates" },
-    ...months.map((key) => ({ key, label: monthYearText(key, "long"), group: "Months" })),
-    ...years.map((key) => ({ key, label: key, group: "Years" })),
-  ];
-}
-
-export type ListItem =
-  | { is: "day"; key: string; date: string }
-  | { is: "row"; key: string; row: TransactionRow; isFirst: boolean; isLast: boolean };
-
-// A day's transactions share a card, so each one knows if it's at an end of it.
-export const itemsOf = (rows: readonly TransactionRow[]): ListItem[] =>
-  rows.flatMap((row, i): ListItem[] => {
-    const isFirst = rows[i - 1]?.date !== row.date;
-    const isLast = rows[i + 1]?.date !== row.date;
-    const item: ListItem = { is: "row", key: row.id, row, isFirst, isLast };
-    return isFirst ? [{ is: "day", key: row.date, date: row.date }, item] : [item];
-  });

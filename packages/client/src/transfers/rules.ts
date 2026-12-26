@@ -1,9 +1,10 @@
 import { type Plan, planOf } from "../data/edits";
+import { planForm } from "../data/formEdit";
 import type { Records, Transfer } from "../data/model";
 import { dateOn, dateParts, daysSince } from "../lib/dates";
 import { money } from "../lib/money";
 import { uuidv7 } from "../lib/uuid";
-import { accountOf, isExchange, sentIn, type TransferPatch } from "./rows";
+import { accountOf, isExchange, sentIn, type TransferPatch, type TransferRow } from "./rows";
 
 // The same rules as the server's, which has the last word, except that it also takes a transfer
 // without accounts. Checking here gives a reason right away, so change both together.
@@ -66,3 +67,21 @@ export function planEdit(
   const error = transferError(next, records);
   return error ? { error } : planOf("transfer", id === null, before, next);
 }
+
+export const planFormEdit = (opened: TransferRow, values: TransferPatch, records: Records): Plan =>
+  opened.isNew
+    ? planEdit(null, opened, values, records)
+    : planForm(
+        {
+          kind: "transfer",
+          noun: "transfer",
+          opened,
+          values,
+          alongWith: (changed) => [
+            ...("date" in changed ? (["receivedOn"] as const) : []),
+            ...("fromId" in changed || "toId" in changed ? (["received"] as const) : []),
+          ],
+          planEdit: (from, patch) => planEdit(opened.id, from, patch, records),
+        },
+        records,
+      );

@@ -1,10 +1,29 @@
-import { type ReactNode, use, useState } from "react";
+import type { IconName } from "@moneymap/client/look/icons";
+import { Children, createContext, Fragment, type ReactNode, use, useState } from "react";
 import { Pressable, StyleSheet, TextInput, type TextInputProps, View } from "react-native";
+import { Divider } from "./Card";
 import { FormContext } from "./form";
 import { Icon } from "./Icon";
 import { Chooser, type Option } from "./Sheet";
 import { Txt } from "./Txt";
-import { colors } from "./theme";
+import { card, colors, FONT } from "./theme";
+
+const InGroupContext = createContext(false);
+
+// Fields that belong together, on one card.
+export const Fields = ({ children }: { children: ReactNode }) => (
+  <InGroupContext value={true}>
+    <View style={[card, styles.group]}>
+      {Children.toArray(children).map((field, i) => (
+        // Fields keep their own state by the keys that Children.toArray gives them.
+        <Fragment key={(field as { key?: string }).key ?? i}>
+          {i > 0 && <Divider inset={16} />}
+          {field}
+        </Fragment>
+      ))}
+    </View>
+  </InGroupContext>
+);
 
 interface FieldProps {
   label: string;
@@ -14,21 +33,30 @@ interface FieldProps {
   children: ReactNode;
 }
 
-export const Field = ({ label, isOptional, hint, error, children }: FieldProps) => (
-  <View style={styles.field}>
-    <View style={styles.labels}>
-      <Txt look="label" style={styles.label}>
-        {label}
-      </Txt>
-      {isOptional && <Txt look="small">Optional</Txt>}
-    </View>
-    {children}
+const FieldLabel = ({ label, isOptional, error }: Omit<FieldProps, "children" | "hint">) => (
+  <Txt look="small" color={error ? colors.danger : colors.text3}>
+    {label}
+    {isOptional ? " (optional)" : ""}
+  </Txt>
+);
+
+const Notes = ({ hint, error }: Pick<FieldProps, "hint" | "error">) => (
+  <>
     {hint && !error && <Txt look="small">{hint}</Txt>}
     {error && <Problem text={error} />}
+  </>
+);
+
+// The label above something that isn't a box to type in or choose from.
+export const Field = ({ label, isOptional = false, hint, error, children }: FieldProps) => (
+  <View style={styles.field}>
+    <FieldLabel label={label} isOptional={isOptional} error={error} />
+    {children}
+    <Notes hint={hint} error={error} />
   </View>
 );
 
-function Problem({ text }: { text: string }) {
+export function Problem({ text }: { text: string }) {
   const { attempt, reveal } = use(FormContext);
   return (
     <Txt key={attempt} ref={reveal} look="small" color={colors.danger}>
@@ -45,23 +73,35 @@ interface InputProps
   // Such as "$" or "%".
   prefix?: string;
   suffix?: string;
-  // Under the box, such as suggestions.
+  // For on a card, where a white box wouldn't show.
+  isTinted?: boolean;
+  // Under it, such as suggestions.
   children?: ReactNode;
 }
 
 export function InputField(props: InputProps) {
-  const { label, isOptional, hint, error, value, onChange, prefix, suffix, children, ...input } =
-    props;
+  const { label, isOptional = false, hint, error, value, onChange, ...rest } = props;
+  const { prefix, suffix, isTinted = false, children, ...input } = rest;
   const [isFocused, setIsFocused] = useState(false);
+  const isInGroup = use(InGroupContext);
   return (
-    <Field label={label} isOptional={isOptional ?? false} hint={hint} error={error}>
-      <View style={[styles.box, isFocused && styles.focused, error && styles.wrong]}>
-        {prefix && <Txt color={colors.text3}>{prefix}</Txt>}
+    <View
+      style={[
+        styles.box,
+        !isInGroup && styles.alone,
+        isTinted && styles.tinted,
+        !isInGroup && isFocused && styles.focused,
+        !isInGroup && error !== undefined && styles.wrong,
+      ]}
+    >
+      <FieldLabel label={label} isOptional={isOptional} error={error} />
+      <View style={styles.line}>
+        {prefix && value !== "" && <Txt look="strong">{prefix}</Txt>}
         <TextInput
           testID={label}
+          accessibilityLabel={label}
           {...input}
           style={styles.input}
-          accessibilityLabel={label}
           placeholderTextColor={colors.text3}
           value={value}
           onChangeText={onChange}
@@ -74,35 +114,46 @@ export function InputField(props: InputProps) {
             input.onBlur?.(e);
           }}
         />
-        {suffix && <Txt color={colors.text3}>{suffix}</Txt>}
+        {suffix && <Txt look="strong">{suffix}</Txt>}
       </View>
       {children}
-    </Field>
+      <Notes hint={hint} error={error} />
+    </View>
   );
 }
 
-interface BoxButtonProps {
-  label: string;
+interface BoxButtonProps extends Omit<FieldProps, "children"> {
   text: string;
   isEmpty?: boolean;
-  icon?: "chevronDown" | "calendar";
-  hasError?: boolean;
+  icon?: IconName;
   onPress: () => void;
 }
 
 export const BoxButton = (props: BoxButtonProps) => {
-  const { label, text, isEmpty, icon = "chevronDown", hasError, onPress } = props;
+  const { label, isOptional = false, hint, error, text, isEmpty, icon, onPress } = props;
+  const isInGroup = use(InGroupContext);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${text}`}
-      style={({ pressed }) => [styles.box, hasError && styles.wrong, pressed && styles.pressed]}
+      {...((error ?? hint) && { accessibilityHint: error ?? hint })}
+      style={({ pressed }) => [
+        styles.box,
+        styles.button,
+        !isInGroup && styles.alone,
+        !isInGroup && error !== undefined && styles.wrong,
+        pressed && styles.pressed,
+      ]}
       onPress={onPress}
     >
-      <Txt style={styles.boxText} numberOfLines={1} color={isEmpty ? colors.text3 : colors.text}>
-        {text}
-      </Txt>
-      <Icon name={icon} size={18} color={colors.text3} />
+      <View style={styles.buttonTexts}>
+        <FieldLabel label={label} isOptional={isOptional} error={error} />
+        <Txt look="strong" numberOfLines={1} color={isEmpty ? colors.text3 : colors.text}>
+          {text}
+        </Txt>
+        <Notes hint={hint} error={error} />
+      </View>
+      <Icon name={icon ?? "chevronDown"} size={18} color={colors.text3} />
     </Pressable>
   );
 };
@@ -111,23 +162,19 @@ interface SelectProps<K extends string | null> extends Omit<FieldProps, "childre
   options: readonly Option<K>[];
   value: K;
   onChange: (key: K) => void;
-  // What the box says, if that's not the chosen option's name.
+  // What it says, if that's not the chosen option's name.
   text?: string;
+  // Whether the value is something that the person chose.
+  isChosen?: boolean;
 }
 
 export function SelectField<K extends string | null>(props: SelectProps<K>) {
-  const { options, value, onChange, text, ...field } = props;
+  const { options, value, onChange, text, isChosen = true, ...field } = props;
   const [isOpen, setIsOpen] = useState(false);
   const chosen = text ?? options.find(({ key }) => key === value)?.label ?? "";
   return (
-    <Field {...field}>
-      <BoxButton
-        label={field.label}
-        text={chosen}
-        isEmpty={value === null}
-        hasError={Boolean(field.error)}
-        onPress={() => setIsOpen(true)}
-      />
+    <>
+      <BoxButton {...field} text={chosen} isEmpty={!isChosen} onPress={() => setIsOpen(true)} />
       {isOpen && (
         <Chooser
           title={field.label}
@@ -137,73 +184,38 @@ export function SelectField<K extends string | null>(props: SelectProps<K>) {
           onClose={() => setIsOpen(false)}
         />
       )}
-    </Field>
+    </>
   );
 }
 
-interface SegmentsProps<K extends string> {
-  options: readonly { key: K; label: string }[];
-  value: K;
-  onChange: (key: K) => void;
-}
-
-export const Segments = <K extends string>({ options, value, onChange }: SegmentsProps<K>) => (
-  <View style={styles.segments} accessibilityRole="radiogroup">
-    {options.map(({ key, label }) => (
-      <Pressable
-        key={key}
-        accessibilityRole="radio"
-        accessibilityState={{ checked: key === value }}
-        style={[styles.segment, key === value && styles.segmentOn]}
-        onPress={() => onChange(key)}
-      >
-        <Txt
-          look="label"
-          color={key === value ? colors.text : colors.text2}
-          style={styles.segmentText}
-        >
-          {label}
-        </Txt>
-      </Pressable>
-    ))}
-  </View>
-);
-
 const styles = StyleSheet.create({
-  field: { gap: 6 },
-  labels: { flexDirection: "row", justifyContent: "space-between", alignItems: "baseline" },
-  label: { fontWeight: "600", color: colors.text },
-  box: {
-    minHeight: 46,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-    paddingHorizontal: 12,
-    borderWidth: 1,
-    borderColor: colors.borderStrong,
-    borderRadius: 10,
+  group: { overflow: "hidden" },
+  field: { gap: 6, paddingHorizontal: 4 },
+  box: { minHeight: 64, justifyContent: "center", paddingHorizontal: 16, paddingVertical: 10 },
+  // Its border takes up some of the padding.
+  alone: {
+    paddingHorizontal: 14,
+    paddingVertical: 8,
+    borderWidth: 2,
+    borderColor: "transparent",
+    borderRadius: 16,
     borderCurve: "continuous",
     backgroundColor: colors.surface,
   },
-  boxText: { flex: 1 },
+  tinted: { borderRadius: 14, borderCurve: "continuous", backgroundColor: colors.surface2 },
   focused: { borderColor: colors.accent },
   wrong: { borderColor: colors.danger },
+  button: { flexDirection: "row", alignItems: "center", gap: 12 },
+  buttonTexts: { flex: 1 },
   pressed: { backgroundColor: colors.surface2 },
-  input: { flex: 1, minHeight: 44, padding: 0, fontSize: 16, color: colors.text },
-  segments: {
-    flexDirection: "row",
-    padding: 3,
-    borderRadius: 11,
-    borderCurve: "continuous",
-    backgroundColor: colors.surface3,
-  },
-  segment: {
+  line: { flexDirection: "row", alignItems: "center", gap: 3 },
+  input: {
     flex: 1,
-    minHeight: 38,
-    alignItems: "center",
-    justifyContent: "center",
-    borderRadius: 8,
+    minHeight: 28,
+    padding: 0,
+    fontFamily: FONT,
+    fontSize: 16,
+    fontWeight: "600",
+    color: colors.text,
   },
-  segmentText: { fontWeight: "600" },
-  segmentOn: { backgroundColor: colors.surface, boxShadow: "0 1px 3px rgba(16, 24, 40, 0.12)" },
 });

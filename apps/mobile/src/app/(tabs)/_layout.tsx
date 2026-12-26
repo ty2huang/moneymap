@@ -1,33 +1,34 @@
-import type { Page } from "@moneymap/client/data/model";
 import type { IconName } from "@moneymap/client/look/icons";
 import { Tabs } from "expo-router";
-import { Platform, StyleSheet } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { showPage } from "../../household/page";
+import { useLinked } from "../../cloud/useDevices";
 import { Icon } from "../../ui/Icon";
 import { Txt } from "../../ui/Txt";
 import { colors } from "../../ui/theme";
 
-const BAR_HEIGHT = 56;
-// With the phone's largest text, four labels don't fit beside each other. Their icons stay as they are too.
-const LARGEST_LABEL = 1.2;
+const BAR_HEIGHT = 66;
+// With the phone's largest text, the labels don't fit beside each other. Their icons stay as they are too.
+const LARGEST_LABEL = 1.15;
 
-const TABS: { name: string; title: string; icon: IconName; page: Page | null }[] = [
-  { name: "index", title: "Overview", icon: "grid", page: "overview" },
-  { name: "transactions", title: "Transactions", icon: "list", page: "transactions" },
-  { name: "accounts", title: "Accounts", icon: "wallet", page: "accounts" },
-  { name: "more", title: "More", icon: "menu", page: null },
+const TABS: { name: string; title: string; icon: IconName }[] = [
+  { name: "index", title: "Overview", icon: "grid" },
+  { name: "activity", title: "Activity", icon: "list" },
+  { name: "balances", title: "Balances", icon: "wallet" },
+  { name: "setup", title: "Setup", icon: "sliders" },
 ];
 
 export default function TabsLayout() {
   const { bottom } = useSafeAreaInsets();
+  const waiting = useLinked().linked.approvals.length;
   return (
     <Tabs
       screenOptions={{
         headerShown: false,
-        tabBarActiveTintColor: colors.accent,
+        tabBarActiveTintColor: colors.deep,
         tabBarInactiveTintColor: colors.text3,
-        tabBarItemStyle: { paddingHorizontal: 0 },
+        tabBarItemStyle: { paddingHorizontal: 0, paddingTop: 2 },
+        tabBarIconStyle: styles.icon,
         tabBarStyle: {
           height: BAR_HEIGHT + bottom,
           backgroundColor: colors.surface,
@@ -35,34 +36,66 @@ export default function TabsLayout() {
         },
       }}
     >
-      {TABS.map(({ name, title, icon, page }, i) => (
-        <Tabs.Screen
-          key={name}
-          name={name}
-          listeners={{ focus: () => showPage(page) }}
-          options={{
-            title,
-            // Expo only has VoiceOver say this for labels that are plain text.
-            ...(Platform.OS === "ios" && {
-              tabBarAccessibilityLabel: `${title}, tab, ${i + 1} of ${TABS.length}`,
-            }),
-            tabBarButtonTestID: `${title} tab`,
-            tabBarLabel: ({ color }) => (
-              <Txt
-                color={color as string}
-                style={styles.label}
-                numberOfLines={1}
-                maxFontSizeMultiplier={LARGEST_LABEL}
-              >
-                {title}
-              </Txt>
-            ),
-            tabBarIcon: ({ color }) => <Icon name={icon} size={23} color={color as string} />,
-          }}
-        />
-      ))}
+      {TABS.map(({ name, title, icon }, i) => {
+        const hasNews = name === "setup" && waiting > 0;
+        const label = hasNews ? `${title}, ${waiting} waiting` : title;
+        return (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              ...(hasNews && { tabBarAccessibilityLabel: label }),
+              // Expo only has VoiceOver say this for labels that are plain text.
+              ...(Platform.OS === "ios" && {
+                tabBarAccessibilityLabel: `${label}, tab, ${i + 1} of ${TABS.length}`,
+              }),
+              tabBarButtonTestID: `${title} tab`,
+              tabBarLabel: ({ focused, color }) => (
+                <Txt
+                  color={color as string}
+                  style={[styles.label, focused && styles.labelOn]}
+                  numberOfLines={1}
+                  maxFontSizeMultiplier={LARGEST_LABEL}
+                >
+                  {title}
+                </Txt>
+              ),
+              tabBarIcon: ({ focused, color }) => (
+                <View style={[styles.pill, focused && styles.pillOn]}>
+                  <Icon name={icon} size={22} color={color as string} />
+                  {hasNews && <View style={styles.dot} />}
+                </View>
+              ),
+            }}
+          />
+        );
+      })}
     </Tabs>
   );
 }
 
-const styles = StyleSheet.create({ label: { fontSize: 11, lineHeight: 15, fontWeight: "600" } });
+const styles = StyleSheet.create({
+  icon: { width: 58, height: 31 },
+  pill: {
+    width: 58,
+    height: 31,
+    alignItems: "center",
+    justifyContent: "center",
+    borderRadius: 16,
+  },
+  pillOn: { backgroundColor: colors.accentSoft },
+  dot: {
+    position: "absolute",
+    top: 1,
+    right: 12,
+    width: 10,
+    height: 10,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    borderRadius: 5,
+    backgroundColor: "#d9480f",
+  },
+  label: { marginTop: 3, fontSize: 12, lineHeight: 16, fontWeight: "500" },
+  labelOn: { fontWeight: "700" },
+});

@@ -58,24 +58,24 @@ export const creditUsed = (a: Account, { amount }: Balance) =>
       }
     : null;
 
-// A line for under its balance. Null if there's nothing to say.
-export function balanceNote(a: Account, { amount, growth }: Balance): string | null {
+export const rateText = ({ interestRate }: Account): string =>
+  interestRate === null ? "" : `${percentText(interestRate)}%`;
+
+// What an investment has gained, or what's paid off a loan. Empty if that's nothing.
+export function changeText(a: Account, { amount, growth }: Balance): string {
   const whole = (cents: number) => money(cents, a.currency, { whole: true });
   if (!isOwed(groupOf(a))) {
     // Less than half a dollar would show as $0.
-    if (Math.abs(growth) < 50) return null;
+    if (Math.abs(growth) < 50) return "";
     return `${whole(Math.abs(growth))} ${growth > 0 ? "gain" : "loss"}`;
   }
   const repaid = a.startBalance - amount;
-  return (
-    [
-      a.interestRate !== null ? `${percentText(a.interestRate)}%` : "",
-      repaid > 0 ? `${whole(repaid)} paid down` : "",
-    ]
-      .filter(Boolean)
-      .join(" · ") || null
-  );
+  return repaid > 0 ? `${whole(repaid)} paid down` : "";
 }
+
+// A line for under its balance. Null if there's nothing to say.
+export const balanceNote = (a: Account, balance: Balance): string | null =>
+  [isOwed(groupOf(a)) && rateText(a), changeText(a, balance)].filter(Boolean).join(" · ") || null;
 
 // Up to four letters.
 export function institutionInitials(name: string): string {

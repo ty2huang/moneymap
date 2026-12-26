@@ -1,18 +1,14 @@
-import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
 import { codeOf, kept } from "@moneymap/client/cloud/calls";
 import type { LinkedDevice } from "@moneymap/client/cloud/devices";
 import { withPeople } from "@moneymap/client/cloud/members";
-import { isServerOnline } from "@moneymap/client/cloud/serverStates";
 import { HouseholdClient, type Refusal } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
-import { ago } from "@moneymap/client/lib/dates";
 import type { HomeServer, Household as HouseholdMessage, User } from "@moneymap/contract/cloud";
 import { useQuery } from "@tanstack/react-query";
 import { type ReactNode, useState } from "react";
 import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import { accessTokens, households, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
 import { DevicesButton } from "../cloud/DevicesButton";
@@ -22,14 +18,14 @@ import { lookAtDevices, lookAtMe, useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
 import { unsavedFile } from "../device/unsaved";
-import { transactionBook } from "../transactions/book";
-import { type View, wholeView } from "../transactions/view";
 import { Button, ButtonRow } from "../ui/Button";
 import { Outside } from "../ui/Outside";
+import { newBooks, newViews } from "./books";
 import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
 import { leave } from "./leave";
 import { pageOnScreen } from "./page";
 import { SecurityCode } from "./SecurityCode";
+import { Unreachable } from "./Unreachable";
 
 interface Props {
   household: HouseholdMessage;
@@ -124,8 +120,8 @@ interface ConnectedProps extends Props {
 function Connected({ household, others, user, children, connected }: ConnectedProps) {
   const { id, name } = household;
   const { access, client, leaving } = connected;
-  const [book] = useState(() => transactionBook(user.id));
-  const [view] = useState(() => createStore<View>(() => wholeView));
+  const [books] = useState(() => newBooks(user.id));
+  const [views] = useState(newViews);
   const query = useDetails(id);
   const details = query.data;
   const isLoaded = useStore(client.store, (s) => s.loaded);
@@ -165,6 +161,7 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
         owners={me.role === "owner" ? null : ownersIn(details.people)}
         unsaved={unsaved}
         isLate={isOutageLong}
+        onRetry={retry}
         footer={footer}
       />
     );
@@ -177,9 +174,10 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
     user,
     me,
     people: details.people,
+    computer: server?.label || "your home computer",
     others,
-    book,
-    view,
+    books,
+    views,
   };
   return <HouseholdContext value={opened}>{children}</HouseholdContext>;
 }
@@ -219,36 +217,24 @@ interface FindingProps {
   // How many of this person's edits it doesn't have yet.
   unsaved: number;
   isLate: boolean;
+  onRetry: () => void;
   footer: ReactNode;
 }
 
-function Finding({ name, server, owners, unsaved, isLate, footer }: FindingProps) {
+function Finding(props: FindingProps) {
+  const { name, server, owners, unsaved, isLate, onRetry, footer } = props;
   const changes = unsaved === 1 ? "change is" : `${unsaved} changes are`;
   const kept = unsaved ? ` Your last ${changes} safe on this phone.` : "";
   if (!isLate) {
     return <Outside icon="server" title={`Opening ${name}…`} text={kept.trim()} footer={footer} />;
   }
-  const computer = server?.label || "its computer";
-  if (server && isServerOnline(server)) {
-    return (
-      <Outside
-        icon="server"
-        isOff
-        title={`Can’t reach ${name}’s server`}
-        text={`${computer} is online, but this phone can’t connect to it. Try another network, or give it a few minutes if it was just turned on.${kept}`}
-        footer={footer}
-      />
-    );
-  }
-  const lastSeen =
-    server?.lastSeenAt && `, last heard from ${ago(timestampDate(server.lastSeenAt))}`;
-  const askFor = owners ? `Ask ${owners} to check` : "Check";
   return (
-    <Outside
-      icon="server"
-      isOff
-      title={`${name}’s server is offline`}
-      text={`Its records are kept on ${computer}${lastSeen ?? ""}. ${askFor} that it’s on and connected to the internet. This page opens as soon as it’s back.${kept}`}
+    <Unreachable
+      name={name}
+      server={server}
+      owners={owners}
+      kept={kept}
+      onRetry={onRetry}
       footer={footer}
     />
   );

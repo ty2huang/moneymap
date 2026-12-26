@@ -1,8 +1,9 @@
 import { groupOf } from "../data/accounts";
 import { type Plan, planOf } from "../data/edits";
+import { planForm } from "../data/formEdit";
 import type { Records, Trade } from "../data/model";
 import { uuidv7 } from "../lib/uuid";
-import type { TradePatch } from "./rows";
+import type { TradePatch, TradeRow } from "./rows";
 
 export const MOST_SYMBOL = 20;
 
@@ -44,3 +45,18 @@ export function planEdit(
   const error = tradeError(next, records);
   return error ? { error } : planOf("trade", id === null, before, next);
 }
+
+export const planFormEdit = (opened: TradeRow, values: TradePatch, records: Records): Plan =>
+  opened.isNew
+    ? planEdit(null, opened, values, records)
+    : planForm(
+        {
+          kind: "trade",
+          noun: "trade",
+          opened,
+          values,
+          alongWith: (changed) => ("symbol" in changed ? ["exchange"] : []),
+          planEdit: (from, patch) => planEdit(opened.id, from, patch, records),
+        },
+        records,
+      );

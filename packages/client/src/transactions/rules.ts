@@ -1,5 +1,5 @@
-import { changesTo } from "../data/changes";
 import { type Plan, planOf } from "../data/edits";
+import { planForm } from "../data/formEdit";
 import type { Records, Transaction } from "../data/model";
 import { money } from "../lib/money";
 import { uuidv7 } from "../lib/uuid";
@@ -80,30 +80,20 @@ export function planEdit(
   return planOf("transaction", id === null, before, next);
 }
 
-// For a form that was open for a while. Someone else can have changed the transaction since, or the server, which raises
-// what's reimbursable when a reimbursement is linked. Their changes stay, and the server refuses this one if it's to a
-// field that they changed to something else.
-export function planFormEdit(
+export const planFormEdit = (
   opened: TransactionRow,
   values: TransactionPatch,
   records: Records,
-): Plan {
-  if (opened.isNew) return planEdit(null, opened, values, records);
-  const now = records.transaction.get(opened.id);
-  if (!now) return { error: "Someone has deleted this transaction." };
-  const { patch = {}, expected: before } = changesTo<Transaction>(opened, values) ?? {};
-  const planned = planEdit(opened.id, now, patch, records);
-  if ("error" in planned) {
-    const byItself = planEdit(opened.id, opened, patch, records);
-    if ("error" in byItself) return byItself;
-    // The problem is with what someone else changed, which the form doesn't show.
-    return { error: "Someone else has changed this transaction. Close it and open it again." };
-  }
-  if (planned.edit?.op !== "update" || planned.edit.kind !== "transaction") {
-    return planned;
-  }
-  const seen = { ...now, ...before };
-  const fields = Object.keys(planned.edit.patch) as (keyof Transaction)[];
-  const expected = Object.fromEntries(fields.map((field) => [field, seen[field]]));
-  return { ...planned, edit: { ...planned.edit, expected } };
-}
+): Plan =>
+  opened.isNew
+    ? planEdit(null, opened, values, records)
+    : planForm(
+        {
+          kind: "transaction",
+          noun: "transaction",
+          opened,
+          values,
+          planEdit: (from, patch) => planEdit(opened.id, from, patch, records),
+        },
+        records,
+      );

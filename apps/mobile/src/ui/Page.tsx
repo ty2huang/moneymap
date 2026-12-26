@@ -1,52 +1,109 @@
 import type { ReactNode } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Connection } from "../household/Connection";
 import { IconButton } from "./Button";
+import { FAB_ROOM } from "./Fab";
 import { Txt } from "./Txt";
-import { colors, GAP } from "./theme";
+import { colors, GAP, PART_GAP } from "./theme";
 
 interface HeaderProps {
   title: string;
-  text?: string;
-  // On the right, such as a button to add something.
+  // On the right, such as a button to edit it.
   action?: ReactNode;
   // For a page that was opened from another one.
   onBack?: () => void;
 }
 
-export function PageHeader({ title, text, action, onBack }: HeaderProps) {
+export function PageHeader({ title, action, onBack }: HeaderProps) {
   const { top } = useSafeAreaInsets();
   return (
     <View style={{ paddingTop: top }}>
       <Connection />
-      <View style={styles.header}>
+      <View style={[styles.header, onBack && styles.opened]}>
         {onBack && <IconButton icon="arrowLeft" label="Back" onPress={onBack} />}
-        <View style={styles.titles}>
-          <Txt look="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit>
-            {title}
-          </Txt>
-          {text && <Txt look="label">{text}</Txt>}
-        </View>
+        <Txt
+          look={onBack ? "subtitle" : "title"}
+          accessibilityRole="header"
+          numberOfLines={1}
+          style={styles.title}
+        >
+          {title}
+        </Txt>
         {action}
       </View>
     </View>
   );
 }
 
-export function Page({ children, ...header }: HeaderProps & { children: ReactNode }) {
+interface TabsProps<K extends string> {
+  tabs: readonly { key: K; label: string }[];
+  open: K;
+  onOpen: (key: K) => void;
+}
+
+// The pages that share a header.
+export const PageTabs = <K extends string>({ tabs, open, onOpen }: TabsProps<K>) => (
+  <View style={styles.tabBar} accessibilityRole="tablist">
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      contentContainerStyle={styles.tabs}
+    >
+      {tabs.map(({ key, label }) => (
+        <Pressable
+          key={key}
+          testID={`${label} page`}
+          accessibilityRole="tab"
+          accessibilityState={{ selected: key === open }}
+          style={[styles.tab, key === open && styles.tabOn]}
+          onPress={() => onOpen(key)}
+        >
+          <Txt color={key === open ? colors.accent : colors.text3} style={styles.tabText}>
+            {label}
+          </Txt>
+        </Pressable>
+      ))}
+    </ScrollView>
+  </View>
+);
+
+interface BodyProps {
+  children: ReactNode;
+  // Has a Fab over it.
+  hasFab?: boolean;
+  // Room for the phone's own bar, which the tabs otherwise leave.
+  bottom?: number;
+}
+
+export const PageBody = ({ children, hasFab = false, bottom = 0 }: BodyProps) => (
+  <ScrollView
+    keyboardShouldPersistTaps="handled"
+    contentContainerStyle={[
+      styles.content,
+      { paddingBottom: (hasFab ? FAB_ROOM : PAGE_END) + bottom },
+    ]}
+  >
+    {children}
+  </ScrollView>
+);
+
+export const PAGE_END = 28;
+
+interface PageProps extends HeaderProps {
+  children: ReactNode;
+  fab?: ReactNode;
+}
+
+export function Page({ children, fab, ...header }: PageProps) {
   const { bottom } = useSafeAreaInsets();
-  // The tabs, which the other pages have under them, leave room for the phone's own bar.
-  const paddingBottom = 28 + (header.onBack ? bottom : 0);
   return (
     <View style={styles.page}>
       <PageHeader {...header} />
-      <ScrollView
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[styles.content, { paddingBottom }]}
-      >
+      <PageBody hasFab={Boolean(fab)} bottom={header.onBack ? bottom : 0}>
         {children}
-      </ScrollView>
+      </PageBody>
+      {fab}
     </View>
   );
 }
@@ -54,14 +111,24 @@ export function Page({ children, ...header }: HeaderProps & { children: ReactNod
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   header: {
-    minHeight: 60,
+    minHeight: 56,
     flexDirection: "row",
     alignItems: "center",
-    gap: 12,
-    paddingHorizontal: GAP,
-    paddingTop: 10,
-    paddingBottom: 12,
+    paddingLeft: 20,
+    paddingRight: 8,
   },
-  titles: { flex: 1 },
-  content: { paddingHorizontal: GAP, gap: GAP },
+  opened: { gap: 4, paddingLeft: 8 },
+  title: { flex: 1 },
+  tabBar: { borderBottomWidth: 1, borderBottomColor: colors.borderStrong },
+  tabs: { gap: 24, paddingHorizontal: 20 },
+  tab: {
+    minHeight: 46,
+    justifyContent: "center",
+    paddingTop: 3,
+    borderBottomWidth: 3,
+    borderBottomColor: "transparent",
+  },
+  tabOn: { borderBottomColor: colors.accent },
+  tabText: { fontWeight: "600" },
+  content: { paddingHorizontal: GAP, paddingTop: GAP, gap: PART_GAP },
 });

@@ -1,0 +1,32 @@
+import { createStore, type StoreApi } from "zustand/vanilla";
+import { type TradeBook, tradeBook } from "../investments/book";
+import { type TradeView, wholeTradeView } from "../investments/view";
+import { type ListView, wholeListView } from "../lists/view";
+import { type TransactionBook, transactionBook } from "../transactions/book";
+import { type TransactionView, wholeView } from "../transactions/view";
+import { type TransferBook, transferBook } from "../transfers/book";
+
+export interface Books {
+  transactions: TransactionBook;
+  transfers: TransferBook;
+  trades: TradeBook;
+}
+
+export const newBooks = (userId: string): Books => ({
+  transactions: transactionBook(userId),
+  transfers: transferBook(),
+  trades: tradeBook(),
+});
+
+// How each list is searched and filtered.
+export interface Views {
+  transactions: StoreApi<TransactionView>;
+  transfers: StoreApi<ListView>;
+  trades: StoreApi<TradeView>;
+}
+
+export const newViews = (): Views => ({
+  transactions: createStore(() => wholeView),
+  transfers: createStore(() => wholeListView),
+  trades: createStore(() => wholeTradeView),
+});

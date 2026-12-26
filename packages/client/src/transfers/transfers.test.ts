@@ -3,7 +3,7 @@ import { noRecords, type Records, type Transfer } from "../data/model";
 import { account, byId } from "../data/testRecords";
 import { blankTransfer, fieldsOf, readTransfer, receivingOf, withDate } from "./form";
 import { costOf, makeRowBuilder, receivedOf, type TransferPatch } from "./rows";
-import { planEdit } from "./rules";
+import { planEdit, planFormEdit } from "./rules";
 
 const transfer = (patch: TransferPatch = {}): Transfer => ({
   id: "t",
@@ -118,5 +118,41 @@ test("reads what’s typed in the form", () => {
   expect(withDate({ ...typed, receivedOn: typed.date }, "2026-12-02")).toEqual({
     date: "2026-12-02",
     receivedOn: "2026-12-02",
+  });
+});
+
+describe("saving a form that was open for a while", () => {
+  const opened = makeRowBuilder()(
+    recordsWith(transfer()).transfer,
+    recordsWith(transfer()).account,
+  )[0];
+  function save(values: TransferPatch, now = transfer()) {
+    if (!opened) throw new Error("There's no transfer");
+    const { id: _, ...before } = transfer();
+    const plan = planFormEdit(opened, { ...before, ...values }, recordsWith(now));
+    return "error" in plan ? plan.error : plan.edit;
+  }
+
+  test("keeps what someone else changed meanwhile", () => {
+    expect(save({ sent: 5000 }, transfer({ description: "Theirs" }))).toMatchObject({
+      patch: { sent: 5000 },
+      expected: { sent: 10000 },
+    });
+    expect(save({}, transfer({ description: "Theirs" }))).toBeNull();
+  });
+
+  test("saves the day it arrived as the form shows it", () => {
+    expect(save({ date: "2026-12-02" })).toMatchObject({ patch: { date: "2026-12-02" } });
+    // The server refuses this one, because someone else has moved it.
+    expect(save({ date: "2026-12-02" }, transfer({ receivedOn: "2026-12-05" }))).toMatchObject({
+      patch: { receivedOn: "2026-12-03" },
+      expected: { receivedOn: "2026-12-03" },
+    });
+  });
+
+  test("saves what arrived in another currency", () => {
+    expect(save({ toId: "dollars", received: 7300 })).toMatchObject({
+      patch: { toId: "dollars", received: 7300 },
+    });
   });
 });
