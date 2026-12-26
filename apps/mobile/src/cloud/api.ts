@@ -68,3 +68,11 @@ export function forgetPerson(): Forgotten {
   clearToasts();
   return { isForgotten, lostEdits };
 }
+
+// For when the cloud ended the session, not the person.
+export function sessionEnded() {
+  const { lostEdits } = forgetPerson();
+  if (!lostEdits) return;
+  const changes = lostEdits === 1 ? "change" : `${lostEdits} changes`;
+  toast(`You’re signed out, and your last ${changes} couldn’t be saved.`, "bad");
+}

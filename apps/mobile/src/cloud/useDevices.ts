@@ -1,12 +1,13 @@
 import { Code } from "@connectrpc/connect";
 import { codeOf } from "@moneymap/client/cloud/calls";
 import {
+  isSameKey,
   type Linked,
   PersonsDevices,
   StorageFailed,
   type Unlinked,
 } from "@moneymap/client/cloud/devices";
-import { isMeOutdated } from "@moneymap/client/cloud/me";
+import { updateMe } from "@moneymap/client/cloud/me";
 import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
 import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery } from "@tanstack/react-query";
@@ -15,7 +16,7 @@ import { APP_VERSION } from "../device/build";
 import { queries } from "../device/queries";
 import { thisDevice } from "../device/thisDevice";
 import { toast } from "../ui/toast";
-import { accessTokens, devices } from "./api";
+import { accessTokens, devices, sessionEnded } from "./api";
 import { deviceStore } from "./deviceStore";
 import { knownServers } from "./knownServers";
 import { untilSignedOut } from "./session";
@@ -40,8 +41,8 @@ export function useDevices(userId: string) {
       const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
-        const me = queries.getQueryData<GetMeResponse | null>(["me"]);
-        if (isMeOutdated(me, before, now)) await lookAtMe();
+        const me = queries.getQueryData<GetMeResponse>(["me"]);
+        await updateMe(me, { before, now }, lookAtMe);
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) void lookAtMe();
@@ -111,7 +112,12 @@ export function useRemoveDevice() {
   return (deviceKey: Uint8Array, done: string) =>
     change({
       async save(own) {
+        const isSignedIn = untilSignedOut();
         const device = await own.remove(linked, deviceKey);
+        if (isSameKey(deviceKey, linked.key.publicKey)) {
+          if (isSignedIn()) sessionEnded();
+          return;
+        }
         void tellHomeComputers(households, {
           device,
           accessTokens,

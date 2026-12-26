@@ -231,6 +231,30 @@ test("a device that waits for an approval that broke off can be approved again",
   expect(await approved).toBe("approved");
 }, 40_000);
 
+test("approving doesn't go on for long after it was ended", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const { codes, stop } = await showCodes(await deviceOf(first.account));
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const [approval] = (await linked(first)).approvals;
+  const breakOff = new AbortController();
+  vi.spyOn(first.api.devices, "changeDevices").mockImplementationOnce(async () => {
+    vi.spyOn(first.api.devices, "getDevices").mockImplementation(
+      (_, options) =>
+        new Promise((_, reject) => {
+          options?.signal?.addEventListener("abort", () => reject(options.signal?.reason));
+        }),
+    );
+    breakOff.abort(offline());
+    throw breakOff.signal.reason;
+  });
+  const { deviceKey = new Uint8Array() } = approval ?? {};
+  await expect(first.own.approve(deviceKey, codes[0] ?? "", breakOff.signal)).rejects.toThrow(
+    "offline",
+  );
+  stop();
+}, 20_000);
+
 test("a right code isn't called wrong when the new device sent its request twice", async () => {
   const first = await deviceOf();
   await linked(first);
