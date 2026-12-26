@@ -1796,9 +1796,9 @@ func (*GetOwnerRecoveryRequest) Descriptor() ([]byte, []int) {
 
 type GetOwnerRecoveryResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Empty once it was used, was typed wrong too often, or ran out.
+	// The last one, as in StartOwnerRecoveryResponse. Empty once it was typed wrong too often or ran out.
 	Code string `protobuf:"bytes,1,opt,name=code,proto3" json:"code,omitempty"`
-	// The person that the last code let in. Empty until then.
+	// The person that code let in. Empty until then.
 	Recovered     string `protobuf:"bytes,2,opt,name=recovered,proto3" json:"recovered,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

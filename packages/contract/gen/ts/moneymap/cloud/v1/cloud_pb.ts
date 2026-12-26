@@ -161,6 +161,8 @@ export type JoinRequest = Message<"moneymap.cloud.v1.JoinRequest"> & {
   user?: User | undefined;
 
   /**
+   * The last time. Their identity can be another one than when they asked before.
+   *
    * @generated from field: google.protobuf.Timestamp asked_at = 2;
    */
   askedAt?: Timestamp | undefined;

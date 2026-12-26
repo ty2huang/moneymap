@@ -25,6 +25,8 @@ type Access struct {
 	Identity []byte
 }
 
+func (a Access) hasEnded(at time.Time) bool { return !a.Ends.IsZero() && at.After(a.Ends) }
+
 type SignIn interface {
 	Check(token string) (Access, error)
 	// StillAllows is false once an access that Check gave no longer counts, although it hasn't ended yet.

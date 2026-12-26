@@ -370,7 +370,7 @@ INSERT INTO invites (key, made_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING;
 SELECT * FROM invites WHERE key = ?;
 
 -- name: SetInviteUsed :exec
-UPDATE invites SET used_by = ?, used_identity = ? WHERE key = ?;
+UPDATE invites SET used_by = ? WHERE key = ?;
 
 -- name: DeleteOldInvites :exec
 DELETE FROM invites WHERE made_at < ?;
@@ -379,11 +379,8 @@ DELETE FROM invites WHERE made_at < ?;
 SELECT * FROM invites;
 
 -- name: MergeInvite :exec
-INSERT INTO invites (key, made_at, used_by, used_identity) VALUES (?, ?, ?, ?)
-ON CONFLICT (key) DO UPDATE SET
-  used_by = excluded.used_by,
-  used_identity = excluded.used_identity
-WHERE used_by IS NULL;
+INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
+ON CONFLICT (key) DO UPDATE SET used_by = excluded.used_by WHERE used_by IS NULL;
 
 -- name: DeleteInvites :exec
 DELETE FROM invites;

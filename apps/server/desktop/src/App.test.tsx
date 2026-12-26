@@ -158,7 +158,7 @@ test("lets an owner back in, with a new code if the first one ran out", async ()
   expect((await screen.findByLabelText("Code")).textContent).toBe("ABC234");
   expect(screen.getByText(/works for 10 minutes/)).toBeDefined();
   // With another window or the command line.
-  stub.getOwnerRecovery?.mockResolvedValue({ code: "XYZ789", recovered: "" });
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "XYZ789", recovered: "Someone else" });
   const again = await screen.findByRole("button", { name: "Show a new code" }, { timeout: 5000 });
   expect(document.activeElement?.textContent).toBe("The code no longer works.");
   fireEvent.click(again);
@@ -168,9 +168,12 @@ test("lets an owner back in, with a new code if the first one ran out", async ()
   const code = await screen.findByLabelText("Code");
   expect(code.textContent).toBe("DEF567");
   expect(document.activeElement).toBe(code);
-  stub.getOwnerRecovery?.mockResolvedValue({ code: "", recovered: "Sam Lee" });
+  stub.getOwnerRecovery?.mockResolvedValue({ code: "DEF567", recovered: "Sam Lee" });
   const done = await screen.findByText("Sam Lee is back in", undefined, { timeout: 5000 });
   expect(document.activeElement).toBe(done);
+  const polls = stub.getOwnerRecovery?.mock.calls.length;
+  await new Promise((resolve) => setTimeout(resolve, 2000));
+  expect(stub.getOwnerRecovery?.mock.calls.length).toBe(polls);
   await click("Done");
   expect(document.activeElement?.textContent).toBe("Let an owner back in");
 }, 15_000);
@@ -189,6 +192,14 @@ test("keeps showing the code when the server doesn’t answer for a moment", asy
     "ABC234",
   );
 }, 15_000);
+
+test("doesn’t keep showing a code that ran out when the server can’t tell", async () => {
+  stub.getStatus?.mockImplementation(async () => checking());
+  stub.startOwnerRecovery?.mockResolvedValueOnce({ code: "ABC234", lasts: { seconds: 0n } });
+  stub.getOwnerRecovery?.mockRejectedValue(new Error("no answer"));
+  await open("Let an owner back in");
+  expect(await screen.findByText("The code no longer works.")).toBeDefined();
+});
 
 test("says when the cloud can’t be reached", async () => {
   stub.getStatus?.mockResolvedValue({ ...paired(), connected: false });

@@ -392,18 +392,13 @@ func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 }
 
 const getInvite = `-- name: GetInvite :one
-SELECT "key", made_at, used_by, used_identity FROM invites WHERE key = ?
+SELECT "key", made_at, used_by FROM invites WHERE key = ?
 `
 
 func (q *Queries) GetInvite(ctx context.Context, key []byte) (Invite, error) {
 	row := q.db.QueryRowContext(ctx, getInvite, key)
 	var i Invite
-	err := row.Scan(
-		&i.Key,
-		&i.MadeAt,
-		&i.UsedBy,
-		&i.UsedIdentity,
-	)
+	err := row.Scan(&i.Key, &i.MadeAt, &i.UsedBy)
 	return i, err
 }
 
@@ -1453,7 +1448,7 @@ func (q *Queries) ListChangesSinceNewestFirst(ctx context.Context, seq int64) ([
 }
 
 const listInvites = `-- name: ListInvites :many
-SELECT "key", made_at, used_by, used_identity FROM invites
+SELECT "key", made_at, used_by FROM invites
 `
 
 func (q *Queries) ListInvites(ctx context.Context) ([]Invite, error) {
@@ -1465,12 +1460,7 @@ func (q *Queries) ListInvites(ctx context.Context) ([]Invite, error) {
 	items := []Invite{}
 	for rows.Next() {
 		var i Invite
-		if err := rows.Scan(
-			&i.Key,
-			&i.MadeAt,
-			&i.UsedBy,
-			&i.UsedIdentity,
-		); err != nil {
+		if err := rows.Scan(&i.Key, &i.MadeAt, &i.UsedBy); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
@@ -2228,27 +2218,18 @@ func (q *Queries) ListValuesOfAsset(ctx context.Context, assetID string) ([]Asse
 }
 
 const mergeInvite = `-- name: MergeInvite :exec
-INSERT INTO invites (key, made_at, used_by, used_identity) VALUES (?, ?, ?, ?)
-ON CONFLICT (key) DO UPDATE SET
-  used_by = excluded.used_by,
-  used_identity = excluded.used_identity
-WHERE used_by IS NULL
+INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
+ON CONFLICT (key) DO UPDATE SET used_by = excluded.used_by WHERE used_by IS NULL
 `
 
 type MergeInviteParams struct {
-	Key          []byte  `json:"key"`
-	MadeAt       int64   `json:"made_at"`
-	UsedBy       *string `json:"used_by"`
-	UsedIdentity []byte  `json:"used_identity"`
+	Key    []byte  `json:"key"`
+	MadeAt int64   `json:"made_at"`
+	UsedBy *string `json:"used_by"`
 }
 
 func (q *Queries) MergeInvite(ctx context.Context, arg MergeInviteParams) error {
-	_, err := q.db.ExecContext(ctx, mergeInvite,
-		arg.Key,
-		arg.MadeAt,
-		arg.UsedBy,
-		arg.UsedIdentity,
-	)
+	_, err := q.db.ExecContext(ctx, mergeInvite, arg.Key, arg.MadeAt, arg.UsedBy)
 	return err
 }
 
@@ -2390,17 +2371,16 @@ func (q *Queries) SetEpoch(ctx context.Context, epoch string) error {
 }
 
 const setInviteUsed = `-- name: SetInviteUsed :exec
-UPDATE invites SET used_by = ?, used_identity = ? WHERE key = ?
+UPDATE invites SET used_by = ? WHERE key = ?
 `
 
 type SetInviteUsedParams struct {
-	UsedBy       *string `json:"used_by"`
-	UsedIdentity []byte  `json:"used_identity"`
-	Key          []byte  `json:"key"`
+	UsedBy *string `json:"used_by"`
+	Key    []byte  `json:"key"`
 }
 
 func (q *Queries) SetInviteUsed(ctx context.Context, arg SetInviteUsedParams) error {
-	_, err := q.db.ExecContext(ctx, setInviteUsed, arg.UsedBy, arg.UsedIdentity, arg.Key)
+	_, err := q.db.ExecContext(ctx, setInviteUsed, arg.UsedBy, arg.Key)
 	return err
 }
 

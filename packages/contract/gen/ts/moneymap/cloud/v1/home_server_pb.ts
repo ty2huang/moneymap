@@ -601,9 +601,10 @@ export type KnownPerson = Message<"moneymap.cloud.v1.KnownPerson"> & {
   identityId: Uint8Array;
 
   /**
-   * When an owner, or the server's own screen, let them in with this identity, by the server's clock. If the cloud has
-   * heard of another identity with a later one, the server's records are from an older backup and the person has replaced
-   * this identity since. The cloud then gives it no access.
+   * By the cloud's clock: JoinRequest.asked_at if an owner let them in with this identity, which can be days before that,
+   * and otherwise the role_at of the token that they got in with. If the cloud has heard of another identity with a later
+   * one, the server's records are from an older backup and the person has replaced this identity since. The cloud then
+   * gives it no access.
    *
    * @generated from field: google.protobuf.Timestamp known_since = 3;
    */

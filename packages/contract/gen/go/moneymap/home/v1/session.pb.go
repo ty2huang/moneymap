@@ -3159,7 +3159,10 @@ type AdmitPersonRequest struct {
 	InviteKey []byte                 `protobuf:"bytes,3,opt,name=invite_key,json=inviteKey,proto3" json:"invite_key,omitempty"`
 	// By invite_key's private key, of "moneymap-join\n" followed by the SHA-256 of one of the identity's statements, which
 	// was the newest when they asked to join.
-	Signature     []byte `protobuf:"bytes,4,opt,name=signature,proto3" json:"signature,omitempty"`
+	Signature []byte `protobuf:"bytes,4,opt,name=signature,proto3" json:"signature,omitempty"`
+	// As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or later than when this app's access token ends,
+	// and CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
+	AskedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=asked_at,json=askedAt,proto3" json:"asked_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -3218,6 +3221,13 @@ func (x *AdmitPersonRequest) GetInviteKey() []byte {
 func (x *AdmitPersonRequest) GetSignature() []byte {
 	if x != nil {
 		return x.Signature
+	}
+	return nil
+}
+
+func (x *AdmitPersonRequest) GetAskedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AskedAt
 	}
 	return nil
 }
@@ -3358,7 +3368,7 @@ func (x *RecoverResponse) GetConfirmation() []byte {
 }
 
 // Answered with Done once the server knows the new identity instead of the old one. Then connect again with Hello.
-// CODE_NOT_FOUND if the confirmation is wrong, or the code stopped working in the meantime.
+// CODE_NOT_FOUND if the confirmation is wrong, or the code or the access token stopped working in the meantime.
 type FinishRecoveryRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// HMAC-SHA256 of "app" with the key from CPace.
@@ -3642,13 +3652,14 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x06sha256\x18\x03 \x01(\fR\x06sha256\"\x06\n" +
 	"\x04Done\"'\n" +
 	"\x13CreateInviteRequest\x12\x10\n" +
-	"\x03key\x18\x01 \x01(\fR\x03key\"\xa6\x01\n" +
+	"\x03key\x18\x01 \x01(\fR\x03key\"\xdd\x01\n" +
 	"\x12AdmitPersonRequest\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12:\n" +
 	"\bidentity\x18\x02 \x01(\v2\x1e.moneymap.identity.v1.IdentityR\bidentity\x12\x1d\n" +
 	"\n" +
 	"invite_key\x18\x03 \x01(\fR\tinviteKey\x12\x1c\n" +
-	"\tsignature\x18\x04 \x01(\fR\tsignature\"\xa1\x01\n" +
+	"\tsignature\x18\x04 \x01(\fR\tsignature\x125\n" +
+	"\basked_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\"\xa1\x01\n" +
 	"\x0eRecoverRequest\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x125\n" +
 	"\x06device\x18\x02 \x01(\v2\x1d.moneymap.home.v1.DeviceProofR\x06device\x12\x14\n" +
@@ -3827,12 +3838,13 @@ var file_moneymap_home_v1_session_proto_depIdxs = []int32{
 	60, // 71: moneymap.home.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
 	32, // 72: moneymap.home.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.home.v1.BackupSchedule
 	63, // 73: moneymap.home.v1.AdmitPersonRequest.identity:type_name -> moneymap.identity.v1.Identity
-	9,  // 74: moneymap.home.v1.RecoverRequest.device:type_name -> moneymap.home.v1.DeviceProof
-	75, // [75:75] is the sub-list for method output_type
-	75, // [75:75] is the sub-list for method input_type
-	75, // [75:75] is the sub-list for extension type_name
-	75, // [75:75] is the sub-list for extension extendee
-	0,  // [0:75] is the sub-list for field type_name
+	60, // 74: moneymap.home.v1.AdmitPersonRequest.asked_at:type_name -> google.protobuf.Timestamp
+	9,  // 75: moneymap.home.v1.RecoverRequest.device:type_name -> moneymap.home.v1.DeviceProof
+	76, // [76:76] is the sub-list for method output_type
+	76, // [76:76] is the sub-list for method input_type
+	76, // [76:76] is the sub-list for extension type_name
+	76, // [76:76] is the sub-list for extension extendee
+	0,  // [0:76] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_session_proto_init() }

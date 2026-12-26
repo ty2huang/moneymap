@@ -21,7 +21,9 @@ import (
 const MaxDatabaseChunk = 256 << 10
 
 // The new computer takes over within seconds of getting a copy that it can use. One that can't use it asks for others for
-// as long as the move is on, which mustn't keep an owner from getting back in to cancel it.
+// as long as the move is on, which mustn't keep an owner from getting back in to cancel it. If it takes over later than
+// this after all, its copy still has the owner's earlier identity. The cloud gives that one no tokens any more, and the
+// owner gets back in at the new computer.
 const takesOverWithin = 10 * time.Minute
 
 type moveOut struct {
@@ -75,7 +77,6 @@ func (s *session) download(ctx context.Context, requestID uint32, request *homev
 		_ = s.socket.Close(websocket.StatusInternalError, "couldn't send the records")
 		return
 	}
-	move.setSent()
 	slog.Info("sent the records to the new computer")
 	_ = s.socket.Close(websocket.StatusNormalClosure, "")
 }
@@ -112,8 +113,13 @@ func (s *session) sendDatabase(ctx context.Context, requestID uint32, path strin
 		if err != nil {
 			return err
 		}
-		if err := s.writeSoon(ctx, data); err != nil || done {
+		if err := s.writeSoon(ctx, data); err != nil {
 			return err
+		}
+		if done {
+			// The new computer has it all now, even if removing the file fails.
+			s.hub.move.setSent()
+			return nil
 		}
 	}
 }

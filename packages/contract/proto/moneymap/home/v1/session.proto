@@ -484,6 +484,9 @@ message AdmitPersonRequest {
   // By invite_key's private key, of "moneymap-join\n" followed by the SHA-256 of one of the identity's statements, which
   // was the newest when they asked to join.
   bytes signature = 4;
+  // As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or later than when this app's access token ends,
+  // and CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
+  google.protobuf.Timestamp asked_at = 5;
 }
 
 // Lets an owner back in who lost all their devices. It takes the place of Hello, and shows both sides that the other knows
@@ -512,7 +515,7 @@ message RecoverResponse {
   bytes confirmation = 2;
 }
 // Answered with Done once the server knows the new identity instead of the old one. Then connect again with Hello.
-// CODE_NOT_FOUND if the confirmation is wrong, or the code stopped working in the meantime.
+// CODE_NOT_FOUND if the confirmation is wrong, or the code or the access token stopped working in the meantime.
 message FinishRecoveryRequest {
   // HMAC-SHA256 of "app" with the key from CPace.
   bytes confirmation = 1;

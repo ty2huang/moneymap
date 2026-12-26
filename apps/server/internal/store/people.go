@@ -31,11 +31,18 @@ var (
 	ErrNotInvited    = errors.New("they didn't have the invite's link")
 )
 
-// person is a row of the table people.
+// person is a row of the table people. Both times are by the cloud's clock, so that they compare with each other, and with
+// what another computer that had the household knows.
 type person struct {
 	identity   *identity.Identity
 	knownSince int64
 	removedAt  int64
+}
+
+// letIn needs an identity that isn't from before the one they have. at is by the cloud's clock.
+func (p *person) letIn(shown *identity.Identity, at time.Time) {
+	// The cloud goes by the later one of two.
+	p.identity, p.knownSince = shown, max(at.UnixMilli(), p.knownSince+1)
 }
 
 type people struct {
@@ -115,7 +122,7 @@ func (s *Store) ChecksDevices() bool {
 
 type KnownPerson struct {
 	IdentityID []byte
-	// Since is when an owner, or the home computer, let them in with this identity.
+	// Since is what KnownPerson.known_since is.
 	Since time.Time
 }
 
@@ -171,7 +178,8 @@ func (s *Store) Meet(ctx context.Context, arrival Arrival) (hasChanged bool, err
 		if shown == nil || m.Role != homev1.Role_ROLE_OWNER {
 			return false, nil
 		}
-		one.knownSince = s.now().UnixMilli()
+		one.letIn(shown, arrival.RoleAt)
+		return true, s.save(ctx, m.UserID, one)
 	case shown == nil || one.identity == nil:
 		return false, ErrUnknownDevice
 	case one.identity.Includes(shown.Newest()):
@@ -209,9 +217,17 @@ func (s *Store) CreateInvite(ctx context.Context, by Owner, key []byte) error {
 	})
 }
 
-// Admit is what AdmitPersonRequest asks for.
-func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *identity.Identity, invite, signature []byte) error {
-	if err := joining.IsInvited(invite, signature); err != nil {
+// Joining is what AdmitPersonRequest says about someone.
+type Joining struct {
+	UserID            string
+	Identity          *identity.Identity
+	AskedAt           time.Time
+	Invite, Signature []byte
+}
+
+func (s *Store) Admit(ctx context.Context, by Owner, joining Joining) error {
+	userID, shown := joining.UserID, joining.Identity
+	if err := shown.IsInvited(joining.Invite, joining.Signature); err != nil {
 		return errors.Join(ErrNotInvited, err)
 	}
 	s.people.mu.Lock()
@@ -220,36 +236,35 @@ func (s *Store) Admit(ctx context.Context, by Owner, userID string, joining *ide
 		return ErrUnknownDevice
 	}
 	one := s.people.byID[userID]
+	// Their devices may have changed since the owner's app looked.
+	isUpToDate := one.identity != nil && one.identity.Includes(shown.Newest())
+	isSame := isUpToDate || one.identity != nil && shown.Includes(one.identity.Newest())
+	askedAt := joining.AskedAt.UnixMilli()
+	// A request can arrive again after they were removed, or let in with another identity.
+	if askedAt <= one.removedAt || !isSame && askedAt <= one.knownSince {
+		return ErrNoInvite
+	}
 	err := s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)
-		row, err := q.GetInvite(ctx, invite)
+		row, err := q.GetInvite(ctx, joining.Invite)
 		if errors.Is(err, sql.ErrNoRows) || err == nil && row.MadeAt < s.now().Add(-invitesLast).Unix() {
 			return ErrNoInvite
 		}
 		if err != nil {
 			return err
 		}
-		// Their devices may have changed since the owner's app looked.
-		isUpToDate := one.identity != nil && one.identity.Includes(joining.Newest())
-		isSame := isUpToDate || one.identity != nil && joining.Includes(one.identity.Newest())
-		if one.identity == nil {
-			// The cloud was late to say that they were removed before this invite.
-			isSame = bytes.Equal(joining.ID(), row.UsedIdentity)
-		}
 		if row.UsedBy != nil && (*row.UsedBy != userID || !isSame) {
 			return ErrNoInvite
 		}
-		if err := q.SetInviteUsed(ctx, db.SetInviteUsedParams{UsedBy: &userID, UsedIdentity: joining.ID(), Key: invite}); err != nil {
+		if err := q.SetInviteUsed(ctx, db.SetInviteUsedParams{UsedBy: &userID, Key: joining.Invite}); err != nil {
 			return err
 		}
 		if !isUpToDate {
-			one.identity = joining
+			one.identity = shown
 		}
 		// Also for an identity that's known already: the cloud may have heard of one that replaced it since, such as before
 		// an older backup was restored.
-		if !isUpToDate || row.UsedBy == nil {
-			one.knownSince = s.now().UnixMilli()
-		}
+		one.knownSince = max(one.knownSince, askedAt)
 		return s.put(ctx, q, userID, one)
 	})
 	if err != nil {
@@ -276,12 +291,12 @@ func (s *Store) Recover(ctx context.Context, arrival Arrival) error {
 		}
 		shown = one.identity
 	}
-	one.identity, one.knownSince = shown, s.now().UnixMilli()
+	one.letIn(shown, arrival.RoleAt)
 	return s.save(ctx, userID, one)
 }
 
-// Forget is for someone who was removed from the household at that time, by the cloud's clock. Telling it again does
-// nothing, even if they were let back in since.
+// Forget is for someone who was removed from the household at that time, by the cloud's clock. It can hear of that late, so
+// it leaves whoever was let in since.
 func (s *Store) Forget(ctx context.Context, userID string, at time.Time) error {
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()
@@ -289,56 +304,63 @@ func (s *Store) Forget(ctx context.Context, userID string, at time.Time) error {
 	if at.UnixMilli() <= one.removedAt {
 		return nil
 	}
-	one.identity, one.removedAt = nil, at.UnixMilli()
+	one.removedAt = at.UnixMilli()
+	one.dropIfRemoved()
 	return s.save(ctx, userID, one)
 }
 
+func (p *person) dropIfRemoved() {
+	if p.knownSince <= p.removedAt {
+		p.identity = nil
+	}
+}
+
 // peopleVersion is "" while ChecksDevices is false.
-func (s *Store) peopleVersion() string {
+func (s *Store) peopleVersion(ctx context.Context) (string, error) {
+	invites, err := db.New(s.sql).ListInvites(ctx)
+	if err != nil {
+		return "", err
+	}
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
 	if !s.people.areChecked() {
-		return ""
+		return "", nil
 	}
 	sum := sha256.New()
 	for _, userID := range slices.Sorted(maps.Keys(s.people.byID)) {
 		one := s.people.byID[userID]
-		_, _ = fmt.Fprintf(sum, "%s %d ", userID, one.removedAt)
+		_, _ = fmt.Fprintf(sum, "%s %d %d ", userID, one.knownSince, one.removedAt)
 		if one.identity != nil {
 			sum.Write(one.identity.Newest())
 		}
 	}
-	return hex.EncodeToString(sum.Sum(nil)[:8])
+	for _, invite := range invites {
+		_, _ = fmt.Fprintf(sum, "%x %t ", invite.Key, invite.UsedBy != nil)
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:8]), nil
 }
 
 // mergePerson is what holds for a person that two copies of the records have, either of which can be the older one.
 func mergePerson(a, b person) person {
-	newer := a
-	switch {
-	case a.removedAt != b.removedAt:
-		if b.removedAt > a.removedAt {
-			a, b = b, a
-		}
-		newer = a
-		// Let back in after a removal that this copy never heard of, such as on a new computer.
-		if b.identity != nil && b.knownSince > max(a.knownSince, a.removedAt) {
-			newer = b
-		}
-	case a.identity == nil:
-		newer = b
-	case b.identity == nil:
-	case b.identity.Includes(a.identity.Newest()):
-		newer = b
-	case !a.identity.Includes(b.identity.Newest()) && b.knownSince > a.knownSince:
-		newer = b
+	later := a
+	if b.knownSince > a.knownSince {
+		later = b
 	}
-	newer.knownSince = max(a.knownSince, b.knownSince)
-	newer.removedAt = max(a.removedAt, b.removedAt)
-	return newer
+	for _, one := range []person{a, b} {
+		// The same identity with a later list of devices.
+		if one.identity != nil && later.identity != nil && one.identity.Includes(later.identity.Newest()) {
+			later.identity = one.identity
+		}
+	}
+	later.removedAt = max(a.removedAt, b.removedAt)
+	later.dropIfRemoved()
+	return later
 }
 
 // KeepPeople is for records that are about to replace these, such as a backup's. They get what these know about people and
 // invites, except where they know something newer, such as when the backup is from a computer that had the household since.
+// On a computer that didn't have the household, a backup can still list a device that was removed since. The cloud gives that
+// one no tokens, and Meet hears of the removal from the person's other devices.
 func (s *Store) KeepPeople(ctx context.Context, path string) (err error) {
 	invites, err := db.New(s.sql).ListInvites(ctx)
 	if err != nil {

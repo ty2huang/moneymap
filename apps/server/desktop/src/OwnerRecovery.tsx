@@ -11,15 +11,25 @@ export const useOwnerRecovery = () =>
 
 export function OwnerRecovery({ recovery, onBack }: { recovery: Recovery; onBack: () => void }) {
   const code = recovery.data?.code;
+  const lastsMs = Number(recovery.data?.lasts?.seconds ?? 0) * 1000;
   const { data: now } = useQuery({
     queryKey: ["owner-recovery", code],
-    queryFn: ({ signal }) => server.getOwnerRecovery({}, { signal }),
-    enabled: code !== undefined,
+    queryFn: async ({ signal }) => {
+      try {
+        return await server.getOwnerRecovery({}, { signal });
+      } catch (error) {
+        if (Date.now() < recovery.submittedAt + lastsMs) throw error;
+        return { code: "", recovered: "" };
+      }
+    },
+    // Once it let someone in, that stays true, even after the server forgets.
+    enabled: ({ state }) => code !== undefined && !state.data?.recovered,
     refetchInterval: POLL_MS,
   });
-  const minutes = Number(recovery.data?.lasts?.seconds ?? 0) / 60;
 
-  if (now?.recovered) {
+  // Someone can also make another one with the command line.
+  const isOver = now !== undefined && now.code !== code;
+  if (now?.recovered && !isOver) {
     return (
       <>
         <Hero mood="good" title={`${now.recovered} is back in`} isFocused>
@@ -31,8 +41,6 @@ export function OwnerRecovery({ recovery, onBack }: { recovery: Recovery; onBack
       </>
     );
   }
-  // Someone can also make another one with the command line.
-  const isOver = now !== undefined && now.code !== code;
   return (
     <Screen title="Let an owner back in" onBack={onBack}>
       <p>
@@ -46,8 +54,8 @@ export function OwnerRecovery({ recovery, onBack }: { recovery: Recovery; onBack
           </output>
           <div className="notes">
             <p>
-              Whoever types it gets in as that owner, so keep it to yourself. It works for {minutes}{" "}
-              minutes.
+              Whoever types it gets in as that owner, so keep it to yourself. It works for{" "}
+              {lastsMs / 60_000} minutes.
             </p>
           </div>
         </>

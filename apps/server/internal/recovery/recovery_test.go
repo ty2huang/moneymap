@@ -59,7 +59,7 @@ func TestTheCodeLetsOnePersonIn(t *testing.T) {
 	for range 2 {
 		_ = attempt.Finish(confirmation(key, "app"), "Sam", func() error { letIn++; return nil })
 	}
-	if now, person := r.Status(); letIn != 1 || now != "" || person != "Sam" {
+	if now, person := r.Status(); letIn != 1 || now != code || person != "Sam" {
 		t.Errorf("let in %d times, code %q, person %q", letIn, now, person)
 	}
 	if r.Start() == "" {

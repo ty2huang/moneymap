@@ -31,11 +31,11 @@ var (
 // Recovery has the last code that was made. The zero value has none.
 type Recovery struct {
 	mu        sync.Mutex
-	code      string // empty once it no longer works
+	code      string
 	triesLeft int
 	attempts  map[*Attempt]struct{} // with this code, and not closed yet
 	ends      time.Time
-	recovered string
+	recovered string // whoever the code let in, after which it no longer works
 }
 
 // Start makes a new code, in place of the last one.
@@ -52,20 +52,23 @@ func (r *Recovery) Start() (code string) {
 	return code
 }
 
-// Status is the code while it works or an attempt with it is open, and the name of the person it let in.
+// Status is the last code while it works or an attempt with it is open, or if it let someone in, with their name.
 func (r *Recovery) Status() (code, recovered string) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	if r.triesLeft == 0 && len(r.attempts) == 0 {
-		return "", r.recovered
+	if r.recovered != "" {
+		return r.code, r.recovered
 	}
-	return r.current(), r.recovered
+	if r.triesLeft == 0 && len(r.attempts) == 0 {
+		return "", ""
+	}
+	return r.current(), ""
 }
 
-// current needs mu.
+// current is the code while it works. It needs mu.
 func (r *Recovery) current() string {
-	if !time.Now().Before(r.ends) {
-		r.code = ""
+	if r.recovered != "" || !time.Now().Before(r.ends) {
+		return ""
 	}
 	return r.code
 }
@@ -128,6 +131,6 @@ func (a *Attempt) Finish(confirmation []byte, person string, letIn func() error)
 	if err := letIn(); err != nil {
 		return err
 	}
-	r.code, r.recovered = "", person
+	r.recovered = person
 	return nil
 }

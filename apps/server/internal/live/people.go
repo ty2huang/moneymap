@@ -6,6 +6,7 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/coder/websocket"
@@ -114,7 +115,16 @@ func (s *session) admitPerson(ctx context.Context, access Access, requestID uint
 		s.sendError(requestID, homev1.Error_CODE_INVALID, "identity")
 		return nil
 	}
-	if err := s.hub.store.Admit(ctx, owner, request.GetUserId(), joining, request.GetInviteKey(), request.GetSignature()); err != nil {
+	askedAt := request.GetAskedAt()
+	// One from the future would outlast a later removal.
+	if !askedAt.IsValid() || access.hasEnded(askedAt.AsTime()) {
+		s.sendError(requestID, homev1.Error_CODE_INVALID, "asked_at")
+		return nil
+	}
+	if err := s.hub.store.Admit(ctx, owner, store.Joining{
+		UserID: request.GetUserId(), Identity: joining, AskedAt: askedAt.AsTime(),
+		Invite: request.GetInviteKey(), Signature: request.GetSignature(),
+	}); err != nil {
 		return err
 	}
 	s.hub.DropOutdated()
@@ -183,7 +193,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 	}
 	requestID = msg.GetRequestId()
 	err = attempt.Finish(msg.GetFinishRecovery().GetConfirmation(), request.GetPersonName(), func() error {
-		if !s.hub.signIn.StillAllows(access) {
+		if !s.hub.signIn.StillAllows(access) || access.hasEnded(time.Now()) {
 			return recovery.ErrNoCode
 		}
 		return s.hub.move.beforeSending(func() error {

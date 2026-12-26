@@ -217,11 +217,11 @@ func (t terminal) letOwnerIn(ctx context.Context) error {
 		switch {
 		case err != nil:
 			return err
+		case now.GetCode() != started.GetCode():
+			return errors.New("the code no longer works; run this again for a new one")
 		case now.GetRecovered() != "":
 			fmt.Printf("%s is back in. Their old devices can't open the records any more.\n", now.GetRecovered())
 			return nil
-		case now.GetCode() != started.GetCode():
-			return errors.New("the code no longer works; run this again for a new one")
 		}
 	}
 }

@@ -1336,9 +1336,10 @@ type KnownPerson struct {
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// As in Identity.
 	IdentityId []byte `protobuf:"bytes,2,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
-	// When an owner, or the server's own screen, let them in with this identity, by the server's clock. If the cloud has
-	// heard of another identity with a later one, the server's records are from an older backup and the person has replaced
-	// this identity since. The cloud then gives it no access.
+	// By the cloud's clock: JoinRequest.asked_at if an owner let them in with this identity, which can be days before that,
+	// and otherwise the role_at of the token that they got in with. If the cloud has heard of another identity with a later
+	// one, the server's records are from an older backup and the person has replaced this identity since. The cloud then
+	// gives it no access.
 	KnownSince    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=known_since,json=knownSince,proto3" json:"known_since,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

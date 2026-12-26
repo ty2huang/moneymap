@@ -40,10 +40,11 @@ func (s *Store) finishFile(ctx context.Context) error {
 
 type Description struct {
 	TimeZone *time.Location
-	// IsUntouched is whether nobody has ever saved anything.
+	// IsUntouched is whether nobody has ever saved any records. People and devices don't count, because a new computer has
+	// those as soon as an owner opens it, and an empty backup would be newer than the one that they came to restore.
 	IsUntouched bool
 	// Version is different after every change that someone saves, and after a restore. Prices and exchange rates that the
-	// server downloads don't change it. It's also different once the server knows other people or devices.
+	// server downloads don't change it. It's also different after a change to people, devices or invites.
 	Version string
 }
 
@@ -60,10 +61,11 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 	}
 	zone, err := time.LoadLocation(row.TimeZone)
 	version := row.Epoch + "/" + last
-	if people := s.peopleVersion(); people != "" {
+	people, peopleErr := s.peopleVersion(ctx)
+	if people != "" {
 		version += "/" + people
 	}
-	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: version}, err
+	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: version}, errors.Join(err, peopleErr)
 }
 
 type Contents struct {

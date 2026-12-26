@@ -894,14 +894,14 @@ export const GetOwnerRecoveryRequestSchema: GenMessage<GetOwnerRecoveryRequest> 
  */
 export type GetOwnerRecoveryResponse = Message<"moneymap.control.v1.GetOwnerRecoveryResponse"> & {
   /**
-   * Empty once it was used, was typed wrong too often, or ran out.
+   * The last one, as in StartOwnerRecoveryResponse. Empty once it was typed wrong too often or ran out.
    *
    * @generated from field: string code = 1;
    */
   code: string;
 
   /**
-   * The person that the last code let in. Empty until then.
+   * The person that code let in. Empty until then.
    *
    * @generated from field: string recovered = 2;
    */

@@ -271,8 +271,8 @@ message StartOwnerRecoveryResponse {
 }
 message GetOwnerRecoveryRequest {}
 message GetOwnerRecoveryResponse {
-  // Empty once it was used, was typed wrong too often, or ran out.
+  // The last one, as in StartOwnerRecoveryResponse. Empty once it was typed wrong too often or ran out.
   string code = 1;
-  // The person that the last code let in. Empty until then.
+  // The person that code let in. Empty until then.
   string recovered = 2;
 }

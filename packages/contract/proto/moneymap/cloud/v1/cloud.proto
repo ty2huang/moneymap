@@ -65,6 +65,7 @@ message Member {
 
 message JoinRequest {
   User user = 1;
+  // The last time. Their identity can be another one than when they asked before.
   google.protobuf.Timestamp asked_at = 2;
 }
 
