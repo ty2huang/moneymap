@@ -1,5 +1,5 @@
 import { startFor } from "@moneymap/client/data/startDate";
-import { totalsOf } from "@moneymap/client/transfers/rows";
+import { REPORT_FILTERS, totalsOf } from "@moneymap/client/transfers/rows";
 import { useDeferredValue, useMemo } from "react";
 import { useStore } from "zustand";
 import { accountOptions } from "../accounts/options";
@@ -56,6 +56,7 @@ export function TransferList() {
           <Chips>
             <ReportPartChip
               part={view.part}
+              filters={REPORT_FILTERS}
               accounts={accounts}
               onRemove={() => store.setState({ part: null })}
             />

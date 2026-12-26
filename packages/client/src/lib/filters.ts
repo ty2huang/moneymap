@@ -19,3 +19,16 @@ export interface FilterItem {
 
 // The key of the item for rows that have nothing there.
 export const BLANK = "";
+
+// For opening a list from an amount in a report, with only the rows that count in it.
+export type ReportFilters<R> = Readonly<
+  Record<
+    string,
+    {
+      // What comes before an account's name, such as "Fee paid from".
+      label: string;
+      // Whose amounts the row counts in.
+      accountsOf: (row: R) => string[];
+    }
+  >
+>;

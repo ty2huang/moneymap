@@ -4,6 +4,7 @@ import { blankTrade } from "@moneymap/client/investments/form";
 import { lookupsOf, withExchange } from "@moneymap/client/investments/lookups";
 import {
   makeRowBuilder,
+  REPORT_FILTERS,
   searchTexts,
   type TradePatch,
   type TradeRow,
@@ -13,9 +14,10 @@ import { isInvesting } from "@moneymap/client/investments/stocks";
 import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import type { Household } from "../app/household";
+import { namedFilters } from "../sheet/filters";
 import { recordSheet, sheetSettings } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
-import { reportFilters, type SheetContext, tradeColumns } from "./columns";
+import { type SheetContext, tradeColumns } from "./columns";
 
 export interface TradeData extends SheetData<TradeRow, TradePatch> {
   rows: TradeRow[];
@@ -44,7 +46,7 @@ export function tradeSource(household: Household): TradeSource {
       canEdit,
       context,
       columns: tradeColumns(context),
-      hiddenFilters: reportFilters(context.accountName),
+      hiddenFilters: namedFilters(REPORT_FILTERS, context.accountName),
       accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
       makeBlank: (date: string, accountId: string) => blankTrade(account, date, accountId),
     };

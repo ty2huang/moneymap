@@ -11,7 +11,14 @@ import {
   withStock,
   withSymbol,
 } from "./form";
-import { cashChange, makeRowBuilder, readStock, type TradePatch, unclearSymbols } from "./rows";
+import {
+  cashChange,
+  makeRowBuilder,
+  REPORT_FILTERS,
+  readStock,
+  type TradePatch,
+  unclearSymbols,
+} from "./rows";
 import { planEdit } from "./rules";
 import { SecurityList } from "./SecurityList";
 import { clientThatFinds, LISTINGS, records, trade } from "./testClient";
@@ -174,4 +181,18 @@ test("the form reads a stock with its exchange in either field", async () => {
   expect(guessStock(chosen, context)).toMatchObject({ name: "TELUS Corporation", exchanges: [] });
   // Its exchange goes with it.
   expect(withSymbol(chosen, "TD")).toEqual({ symbol: "TD", exchange: "" });
+});
+
+test("a report’s amounts open only the trades that count in them", () => {
+  const { feePayer, tradedIn } = REPORT_FILTERS;
+  const [row] = makeRowBuilder()(records.trade, records.account, new Map());
+  if (!row) throw new Error("There's no row");
+  const foundBy = (patch: TradePatch) =>
+    [feePayer, tradedIn].map(({ accountsOf }) => accountsOf({ ...row, ...patch }));
+  expect(foundBy({})).toEqual([["tfsa"], ["tfsa"]]);
+  expect(foundBy({ fee: 0 })).toEqual([[], ["tfsa"]]);
+  for (const patch of [{ symbol: "" }, { shares: null }, { price: null }]) {
+    expect(foundBy(patch)).toEqual([[], []]);
+  }
+  expect(foundBy({ price: 0, fee: 0 })).toEqual([[], []]);
 });

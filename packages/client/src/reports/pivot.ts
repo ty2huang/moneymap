@@ -90,14 +90,14 @@ interface AccountGroup {
   section: Section;
   label: string;
   page: Drill["page"];
-  // The filter there that finds the account.
+  // Of its REPORT_FILTERS.
   filter: string;
 }
 const INTEREST: AccountGroup = {
   section: "loanInterest",
   label: "Loan interest",
   page: "/transfers",
-  filter: "to",
+  filter: "interest",
 };
 const TRANSFER_FEES: AccountGroup = {
   section: "transferFees",
@@ -115,7 +115,7 @@ const LOAN_PAYMENTS: AccountGroup = {
   section: "loanPayments",
   label: "Loan payments",
   page: "/transfers",
-  filter: "account",
+  filter: "loan",
 };
 const STOCK_TRADES: AccountGroup = {
   section: "stockTrades",
@@ -323,9 +323,5 @@ export const hasAmounts = (row: PivotRow, period: Period): boolean =>
   period.months.some((month) => row.cells.get(month)) ||
   row.rows.some((part) => hasAmounts(part, period));
 
-export function filtersBehind({ drill, cells }: PivotRow, { months }: Period): Filters {
-  if (!drill) return {};
-  // Loan interest opens all payments to the loan, so there it's only the months with interest.
-  const own = drill.page === "/transactions" ? months : months.filter((month) => cells.has(month));
-  return { date: { months: chooseMonths(own) }, ...drill.filters };
-}
+export const filtersBehind = ({ drill }: PivotRow, { months }: Period): Filters =>
+  drill ? { date: { months: chooseMonths(months) }, ...drill.filters } : {};

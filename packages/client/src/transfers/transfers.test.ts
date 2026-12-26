@@ -2,7 +2,7 @@ import { describe, expect, test } from "vitest";
 import { noRecords, type Records, type Transfer } from "../data/model";
 import { account, byId } from "../data/testRecords";
 import { blankTransfer, fieldsOf, readTransfer, receivingOf, withDate } from "./form";
-import { costOf, makeRowBuilder, receivedOf, type TransferPatch } from "./rows";
+import { costOf, makeRowBuilder, REPORT_FILTERS, receivedOf, type TransferPatch } from "./rows";
 import { planEdit, planFormEdit } from "./rules";
 
 const transfer = (patch: TransferPatch = {}): Transfer => ({
@@ -155,4 +155,23 @@ describe("saving a form that was open for a while", () => {
       patch: { toId: "dollars", received: 7300 },
     });
   });
+});
+
+test("counts for the same accounts as in the reports", () => {
+  const { interest, feePayer, loan } = REPORT_FILTERS;
+  const foundBy = (patch: TransferPatch) => {
+    const saved = transfer(patch);
+    const [row] = makeRowBuilder()(byId([saved]), recordsWith(saved).account);
+    if (!row) throw new Error("There's no row");
+    return [interest, feePayer, loan].map(({ accountsOf }) => accountsOf(row));
+  };
+  const both = ["chequing", "savings"];
+  expect(foundBy({ received: 9800 })).toEqual([[], ["chequing"], both]);
+  expect(foundBy({ fromId: null, received: 9800 })).toEqual([[], ["savings"], ["savings"]]);
+  expect(foundBy({ received: null })).toEqual([[], [], both]);
+  expect(foundBy({ received: 10000 })).toEqual([[], [], both]);
+  const payment = ["chequing", "mortgage"];
+  expect(foundBy({ toId: "mortgage", received: 4000 })).toEqual([["mortgage"], [], payment]);
+  expect(foundBy({ toId: "mortgage", received: 10000 })).toEqual([[], [], payment]);
+  expect(foundBy({ toId: "mortgage", sent: null })).toEqual([[], [], []]);
 });

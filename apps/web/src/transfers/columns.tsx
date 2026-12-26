@@ -6,7 +6,6 @@ import {
   costOf,
   ELSEWHERE,
   isExchange,
-  REPORT_FILTERS,
   receivedIn,
   receivedOf,
   sentIn,
@@ -14,7 +13,7 @@ import {
   type TransferRow,
 } from "@moneymap/client/transfers/rows";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, NamedFilter, Parsed } from "../sheet/types";
+import type { Column, Parsed } from "../sheet/types";
 
 const COSTS = { fee: "Fee", interest: "Interest" };
 
@@ -31,7 +30,7 @@ function parseAmount(text: string): { cents: number } | { error: string } {
   return cents === undefined ? { error: `“${text}” isn’t an amount.` } : { cents: Math.abs(cents) };
 }
 
-const nameIn = (accounts: Account[]) => (id: string) =>
+export const nameIn = (accounts: Account[]) => (id: string) =>
   accounts.find((a) => a.id === id)?.name ?? "";
 
 function sideColumn(
@@ -193,23 +192,3 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
     },
   ];
 }
-
-// Either end, for opening this page from somewhere that's about one account.
-export const ownAccountFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
-  key: "account",
-  label: "Account",
-  filter: {
-    keysOf: REPORT_FILTERS.account,
-    nameOf: nameIn(accounts),
-  },
-});
-
-// Only the transfers with a fee, for opening this page from an account's fees.
-export const feePayerFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
-  key: "feePayer",
-  label: "Fee paid from",
-  filter: {
-    keysOf: REPORT_FILTERS.feePayer,
-    nameOf: nameIn(accounts),
-  },
-});

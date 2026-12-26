@@ -3,7 +3,6 @@ import type { Security } from "@moneymap/client/data/securities";
 import {
   cashChange,
   isSplit,
-  REPORT_FILTERS,
   stockKey,
   type TradePatch,
   type TradeRow,
@@ -21,7 +20,7 @@ import { remember } from "@moneymap/client/lib/remember";
 import { E8, e8Text, parseE8, priceFor, priceText, sharesText } from "@moneymap/client/lib/shares";
 import { same } from "@moneymap/client/lib/words";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, NamedFilter } from "../sheet/types";
+import type { Column } from "../sheet/types";
 
 const SIDE_LIST: Side[] = ["buy", "sell"];
 export interface SheetContext {
@@ -273,19 +272,6 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
       clear: () => ({ description: "" }),
       filter: { text: (row) => row.description },
       sortBy: (row) => row.description,
-    },
-  ];
-}
-
-// For opening this page from an account's amounts in a report, with only the trades in them.
-export function reportFilters(accountName: SheetContext["accountName"]): NamedFilter<TradeRow>[] {
-  const { feePayer, tradedIn } = REPORT_FILTERS;
-  return [
-    { key: "feePayer", label: "Fee paid from", filter: { keysOf: feePayer, nameOf: accountName } },
-    {
-      key: "tradedIn",
-      label: "Bought or sold in",
-      filter: { keysOf: tradedIn, nameOf: accountName },
     },
   ];
 }

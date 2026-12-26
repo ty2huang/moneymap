@@ -5,15 +5,17 @@ import { remember } from "@moneymap/client/lib/remember";
 import { blankTransfer } from "@moneymap/client/transfers/form";
 import {
   makeRowBuilder,
+  REPORT_FILTERS,
   searchTexts,
   type TransferPatch,
   type TransferRow,
 } from "@moneymap/client/transfers/rows";
 import { planEdit } from "@moneymap/client/transfers/rules";
 import type { Household } from "../app/household";
+import { namedFilters } from "../sheet/filters";
 import { recordSheet, sheetSettings } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
-import { feePayerFilter, ownAccountFilter, type SheetContext, transferColumns } from "./columns";
+import { nameIn, type SheetContext, transferColumns } from "./columns";
 
 export interface TransferData extends SheetData<TransferRow, TransferPatch> {
   rows: TransferRow[];
@@ -42,7 +44,7 @@ export function transferSource(household: Household): TransferSource {
         startFrom,
         context,
         columns: transferColumns(context),
-        hiddenFilters: [ownAccountFilter(accounts), feePayerFilter(accounts)],
+        hiddenFilters: namedFilters(REPORT_FILTERS, nameIn(accounts)),
         accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
         makeBlank: (date: string, accountId: string) => blankTransfer(account, date, accountId),
       };

@@ -1,28 +1,14 @@
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Edit } from "@moneymap/client/data/model";
 import { account, byId } from "@moneymap/client/data/testRecords";
-import { makeRowBuilder, type TradePatch } from "@moneymap/client/investments/rows";
+import { makeRowBuilder } from "@moneymap/client/investments/rows";
 import { SecurityList } from "@moneymap/client/investments/SecurityList";
 import { clientThatFinds, LISTINGS, records, trade } from "@moneymap/client/investments/testClient";
 import { E8 } from "@moneymap/client/lib/shares";
 import { expect, test } from "vitest";
 import { blockText, pastedBlock, readBlock } from "../sheet/blocks";
-import { reportFilters, tradeColumns } from "./columns";
+import { tradeColumns } from "./columns";
 import { tradeSource } from "./source";
-
-test("a report’s amounts open only the trades that count in them", () => {
-  const [feePayer, tradedIn] = reportFilters((id) => id);
-  const [row] = makeRowBuilder()(records.trade, records.account, new Map());
-  if (!row) throw new Error("There's no row");
-  const foundBy = (patch: TradePatch) =>
-    [feePayer, tradedIn].map((x) => x?.filter?.keysOf?.({ ...row, ...patch }));
-  expect(foundBy({})).toEqual([["tfsa"], ["tfsa"]]);
-  expect(foundBy({ fee: 0 })).toEqual([[], ["tfsa"]]);
-  for (const patch of [{ symbol: "" }, { shares: null }, { price: null }]) {
-    expect(foundBy(patch)).toEqual([[], []]);
-  }
-  expect(foundBy({ price: 0, fee: 0 })).toEqual([[], []]);
-});
 
 test("pasting an empty amount keeps the price that came with it", () => {
   const rows = makeRowBuilder()(records.trade, records.account, new Map());

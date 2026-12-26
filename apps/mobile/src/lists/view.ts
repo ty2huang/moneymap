@@ -1,4 +1,5 @@
 import type { Account } from "@moneymap/client/data/model";
+import type { ReportFilters } from "@moneymap/client/lib/filters";
 import type { Period } from "./period";
 
 // Only what an amount in a report is made of.
@@ -30,22 +31,16 @@ export function accountsStillThere(
   };
 }
 
-export const isInPart = <R>(
-  row: R,
-  part: ReportPart | null,
-  filters: Readonly<Record<string, (row: R) => string[]>>,
-): boolean => !part || !!filters[part.filter]?.(row).some((id) => part.accountIds.includes(id));
-
-const PART_TEXTS: Record<string, string> = {
-  to: "Paid to",
-  feePayer: "Fee paid from",
-  account: "To or from",
-  tradedIn: "Bought or sold in",
-};
+export const isInPart = <R>(row: R, part: ReportPart | null, filters: ReportFilters<R>): boolean =>
+  !part || !!filters[part.filter]?.accountsOf(row).some((id) => part.accountIds.includes(id));
 
 // Such as "Fee paid from Everyday Chequing".
-export function partText({ filter, accountIds }: ReportPart, accounts: readonly Account[]): string {
+export function partText<R>(
+  { filter, accountIds }: ReportPart,
+  filters: ReportFilters<R>,
+  accounts: readonly Account[],
+): string {
   const [only, ...others] = accounts.filter(({ id }) => accountIds.includes(id));
   const what = others.length ? `${others.length + 1} accounts` : only?.name;
-  return `${PART_TEXTS[filter]} ${what}`;
+  return `${filters[filter]?.label} ${what}`;
 }

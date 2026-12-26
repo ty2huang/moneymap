@@ -1,6 +1,7 @@
 import type { HouseholdState } from "@moneymap/client/data/client";
 import { noRecords, type Records, type Trade, type Transfer } from "@moneymap/client/data/model";
 import { account, byId } from "@moneymap/client/data/testRecords";
+import { REPORT_FILTERS } from "@moneymap/client/transfers/rows";
 import { expect, test } from "vitest";
 import { tradeBook } from "../investments/book";
 import { tradesShown, tradesStillThere, wholeTradeView } from "../investments/view";
@@ -48,7 +49,9 @@ const records: Records = {
     transfer("with-fee", { received: 9800 }),
     transfer("with-their-fee", { fromId: "savings", toId: "chequing", received: 9800 }),
     transfer("payment", { toId: "loan", received: 4000 }),
+    transfer("payment-without-interest", { toId: "loan", received: 10000 }),
     transfer("borrowed", { fromId: "loan", toId: "chequing" }),
+    transfer("unfinished", { toId: "loan", sent: null }),
   ]),
   trade: byId([
     trade("free", {}),
@@ -70,8 +73,8 @@ test("an amount in a report opens only the transfers that count in it", () => {
       .sort();
   expect(shown("feePayer", ["chequing"])).toEqual(["with-fee"]);
   expect(shown("feePayer", ["chequing", "savings"])).toEqual(["with-fee", "with-their-fee"]);
-  expect(shown("to", ["loan"])).toEqual(["payment"]);
-  expect(shown("account", ["loan"])).toEqual(["borrowed", "payment"]);
+  expect(shown("interest", ["loan"])).toEqual(["payment"]);
+  expect(shown("loan", ["loan"])).toEqual(["borrowed", "payment", "payment-without-interest"]);
 });
 
 test("an amount in a report opens only the trades that count in it", () => {
@@ -90,10 +93,10 @@ test("an amount in a report opens only the trades that count in it", () => {
 
 test("says what it shows, until its accounts are gone", () => {
   const part = { filter: "feePayer", accountIds: ["chequing", "savings"] };
-  expect(partText(part, accounts)).toBe("Fee paid from 2 accounts");
+  expect(partText(part, REPORT_FILTERS, accounts)).toBe("Fee paid from 2 accounts");
   const [chequing] = accounts;
   if (!chequing) throw new Error("There should be an account");
-  expect(partText(part, [chequing])).toBe(`Fee paid from ${chequing.name}`);
+  expect(partText(part, REPORT_FILTERS, [chequing])).toBe(`Fee paid from ${chequing.name}`);
   const gone = { ...part, accountIds: ["gone"] };
   expect(
     transfersStillThere({ ...wholeListView, part: gone }, transferBook()(state), null).part,

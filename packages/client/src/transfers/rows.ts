@@ -1,5 +1,6 @@
 import { groupOf } from "../data/accounts";
 import type { Account, Records, Transfer } from "../data/model";
+import type { ReportFilters } from "../lib/filters";
 import { type Currency, centsText, money, type Total } from "../lib/money";
 
 export interface TransferRow extends Transfer {
@@ -50,28 +51,33 @@ export interface Cost {
   cents: number;
 }
 
-// Whose fee the server counts it as. Null without a fee.
-const feePayerOf = (row: TransferRow): Account | null => {
-  const cost = costOf(row);
-  return cost?.what === "fee" && cost.cents ? (row.from ?? row.to) : null;
-};
-
-const idsOf = (accounts: readonly (Account | null)[]) =>
-  accounts.flatMap((account) => account?.id ?? []);
-
-// The accounts that a transfer counts for in a report's amounts, by the filter that those open the transfers with.
-export const REPORT_FILTERS = {
-  to: ({ to }) => idsOf([to]),
-  feePayer: (row) => idsOf([feePayerOf(row)]),
-  account: ({ from, to }) => idsOf([from, to]),
-} satisfies Record<string, (row: TransferRow) => string[]>;
-
 // What didn't arrive.
 export function costOf(row: TransferRow): Cost | null {
   if (row.sent === null || row.received === null || isExchange(row)) return null;
   const isLoan = row.to !== null && groupOf(row.to) === "loan";
   return { what: isLoan ? "interest" : "fee", cents: row.sent - row.received };
 }
+
+const idsOf = (accounts: readonly (Account | null)[]) =>
+  accounts.flatMap((account) => account?.id ?? []);
+
+const costFrom = (row: TransferRow, what: Cost["what"], payer: Account | null) => {
+  const cost = costOf(row);
+  return cost?.what === what && cost.cents ? idsOf([payer]) : [];
+};
+
+// They count a transfer for the same accounts as the server's reports do.
+export const REPORT_FILTERS = {
+  interest: { label: "Interest on", accountsOf: (row) => costFrom(row, "interest", row.to) },
+  feePayer: {
+    label: "Fee paid from",
+    accountsOf: (row) => costFrom(row, "fee", row.from ?? row.to),
+  },
+  loan: {
+    label: "Paid to or from",
+    accountsOf: ({ sent, received, from, to }) => (sent || received ? idsOf([from, to]) : []),
+  },
+} satisfies ReportFilters<TransferRow>;
 
 // What a search looks through.
 export function searchTexts(row: TransferRow, home: Currency): string[] {

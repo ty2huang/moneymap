@@ -1,5 +1,11 @@
 import { startFor } from "@moneymap/client/data/startDate";
-import { type Stock, stockKey, type TradeRow, totalsOf } from "@moneymap/client/investments/rows";
+import {
+  REPORT_FILTERS,
+  type Stock,
+  stockKey,
+  type TradeRow,
+  totalsOf,
+} from "@moneymap/client/investments/rows";
 import { stocksIn } from "@moneymap/client/investments/stocks";
 import { useDeferredValue, useMemo } from "react";
 import { useStore } from "zustand";
@@ -69,6 +75,7 @@ export function TradeList() {
           <Chips>
             <ReportPartChip
               part={view.part}
+              filters={REPORT_FILTERS}
               accounts={accounts}
               onRemove={() => store.setState({ part: null })}
             />
