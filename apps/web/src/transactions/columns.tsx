@@ -17,7 +17,7 @@ import {
   toReimburse,
 } from "@moneymap/client/transactions/rows";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, FilterItem } from "../sheet/types";
+import type { Column, FilterItem, NamedFilter } from "../sheet/types";
 import { Icon } from "../ui/Icon";
 import { LinkPill } from "./LinkPill";
 
@@ -312,4 +312,22 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
       sortBy: toReimburse,
     },
   ];
+}
+
+// Exactly these categories and subcategories, for opening this page from an amount in a report. A
+// category is only what's in none of its subcategories.
+export function categoryIdFilter(book: CategoryBook): NamedFilter<TransactionRow> {
+  const nameOf = (id: string) => {
+    const category = book.get(id);
+    const hasSubs = category && book.subsOf(category).length > 0;
+    return hasSubs ? `${category.name} (no subcategory)` : book.pathOf(id);
+  };
+  return {
+    key: "categoryId",
+    label: "Categories",
+    filter: {
+      item: ({ categoryId: id }) => (id && book.get(id) ? { key: id, label: nameOf(id) } : null),
+      nameOf,
+    },
+  };
 }
