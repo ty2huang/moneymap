@@ -57,6 +57,9 @@ importers:
       '@electric-sql/pglite':
         specifier: ^0.6.3
         version: 0.6.3
+      '@moneymap/client':
+        specifier: workspace:*
+        version: link:../../packages/client
       '@moneymap/web':
         specifier: workspace:*
         version: link:../web
@@ -132,6 +135,9 @@ importers:
       expo-file-system:
         specifier: ~58.0.18
         version: 58.0.18(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))
+      expo-keep-awake:
+        specifier: ~58.0.4
+        version: 58.0.4(expo@58.1.5)(react@19.3.0)
       expo-linking:
         specifier: ~58.0.18
         version: 58.0.18(expo@58.1.5)(react-native@0.88.2(@babel/core@7.29.21(supports-color@10.2.2))(@react-native/metro-config@0.88.2(@babel/core@7.29.21(supports-color@10.2.2))(supports-color@10.2.2))(@types/react@19.3.4)(react@19.3.0)(supports-color@10.2.2))(react@19.3.0)(supports-color@10.2.2)(typescript@7.1.2)

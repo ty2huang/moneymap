@@ -4,9 +4,14 @@ syntax = "proto3";
 // Nothing financial passes through here. Served over HTTPS with Connect, under /api.
 // The web app is signed in by the session cookie that /api/auth sets, and the phone app by "Authorization: Bearer <token>",
 // with the token it got from /api/auth/phone/session.
+//
+// Being signed in isn't enough. A person's devices vouch for each other, as identity.proto says, and each sign-in has to
+// show with LinkSession that it's on one of them. Until then, everything but UserService and DeviceService answers
+// PERMISSION_DENIED.
 package moneymap.cloud.v1;
 
 import "google/protobuf/timestamp.proto";
+import "moneymap/identity/v1/identity.proto";
 
 option go_package = "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1;cloudv1";
 
@@ -33,6 +38,18 @@ message Household {
   // Set while the household moves to another computer. Until that's done, server is the old one, which answers apps with
   // Refused.REASON_BUSY.
   ServerMove move = 6;
+  // The household's computer knows this person by another identity than this device's, or not at all, so it won't let this
+  // device in. An owner has to let them back in with a new invite. If there's no other owner, they use RecoverRequest of
+  // the home contract. Until then, the cloud only answers AskToJoin and CreateAccessToken about the household.
+  bool needs_invite = 7;
+  // The names of its other owners. Only filled in with needs_invite.
+  repeated string other_owners = 8;
+  // As in Member.
+  bool lost_devices = 9;
+  // Set with needs_invite if DeleteHousehold works anyway, because nobody else could: the computer let in no owner's
+  // newest identity, and hasn't been online for days, so it may be gone too. This person's identity also has to be the
+  // newest for a few days, and no owner's device that the computer let in can have been used in that time.
+  bool can_delete = 10;
 }
 
 message ServerMove {
@@ -61,12 +78,23 @@ message Member {
   google.protobuf.Timestamp joined_at = 3;
   // Set for people who left. Only used to name them in old records.
   google.protobuf.Timestamp left_at = 4;
+  // As in Household, for the newest identity they have.
+  bool needs_invite = 5;
+  // Set with needs_invite if the household's computer knows them by another identity. Someone who signed in as them said
+  // that they lost their devices, or that they kept them.
+  bool lost_devices = 6;
 }
 
 message JoinRequest {
   User user = 1;
   // The last time. Their identity can be another one than when they asked before.
   google.protobuf.Timestamp asked_at = 2;
+  // For AdmitPersonRequest of the home contract, which checks them. The cloud's word isn't enough.
+  bytes invite_key = 3;
+  bytes signature = 4;
+  moneymap.identity.v1.Identity identity = 5;
+  // Their role if they're in the household already, and need to be let back in.
+  Role current_role = 6;
 }
 
 message HomeServer {
@@ -135,19 +163,22 @@ service HouseholdService {
   rpc DeleteHousehold(DeleteHouseholdRequest) returns (DeleteHouseholdResponse);
   rpc ListActivity(ListActivityRequest) returns (ListActivityResponse);
 
-  // Says whose invite a code is, before asking to join. NOT_FOUND if the code is wrong or was replaced.
-  // RESOURCE_EXHAUSTED after a few tries in a minute.
-  rpc CheckInviteCode(CheckInviteCodeRequest) returns (CheckInviteCodeResponse);
-  // Fails like CheckInviteCode does. ALREADY_EXISTS if the person is in the household. An owner has to admit them.
+  // Says which household an invite is to, before asking to join. NOT_FOUND if it's wrong or too old, or if someone
+  // used it. Whoever did can still check it until an owner answers them. RESOURCE_EXHAUSTED after a few tries in a minute.
+  rpc CheckInvite(CheckInviteRequest) returns (CheckInviteResponse);
+  // Fails like CheckInvite does. ALREADY_EXISTS if the person is in the household and doesn't need an invite. An owner has
+  // to admit them.
   rpc AskToJoin(AskToJoinRequest) returns (AskToJoinResponse);
   rpc CancelJoinRequest(CancelJoinRequestRequest) returns (CancelJoinRequestResponse);
   // The rest are for owners only, except LeaveHousehold. PERMISSION_DENIED for others.
+  // Lets the person get access tokens. Send AdmitPersonRequest to the household's computer first, or it won't let them in.
   rpc AdmitMember(AdmitMemberRequest) returns (AdmitMemberResponse);
+  // Also uses up the invite.
   rpc DeclineJoinRequest(DeclineJoinRequestRequest) returns (DeclineJoinRequestResponse);
-  // Makes the first invite code, or replaces the last one, which then stops working.
-  rpc RegenerateInviteCode(RegenerateInviteCodeRequest) returns (RegenerateInviteCodeResponse);
+  // Has an invite let one person ask to join within a few days. Send CreateInviteRequest to the household's computer first.
+  rpc CreateInvite(CreateInviteRequest) returns (CreateInviteResponse);
 
-  // These three fail with FAILED_PRECONDITION if the household would be left without an owner. The person's apps are
+  // These three fail with FAILED_PRECONDITION if the household would be left without an owner that its computer lets in. The person's apps are
   // disconnected right away, and get their new role when they connect again.
   rpc SetMemberRole(SetMemberRoleRequest) returns (SetMemberRoleResponse);
   rpc RemoveMember(RemoveMemberRequest) returns (RemoveMemberResponse);
@@ -191,8 +222,7 @@ message GetHouseholdResponse {
   repeated Member members = 2;
   // The rest are for owners only.
   repeated JoinRequest join_requests = 3;
-  // Eight letters and numbers, or empty if none was made yet. The link to share is <the cloud's origin>/join/<code>.
-  string invite_code = 4;
+  reserved 4;
   // Filled in when admitting someone. Never owner.
   Role suggested_role = 5;
 }
@@ -227,14 +257,22 @@ message ActivityItem {
   string other_user_id = 4;
   string detail = 5;
 }
-message CheckInviteCodeRequest {
-  string invite_code = 1;
+// The link to share is <the cloud's origin>/join#<the secret>, which is 16 random bytes in base64url without padding. It
+// comes after "#" because browsers don't send that part. An invite's key is the Ed25519 public key that comes from the
+// secret, as CreateInviteRequest of the home contract says. Never send the secret to the cloud: whoever has it can join
+// once an owner lets them.
+message CheckInviteRequest {
+  bytes invite_key = 1;
 }
-message CheckInviteCodeResponse {
+message CheckInviteResponse {
   string household_name = 1;
+  string household_id = 2;
 }
 message AskToJoinRequest {
-  string invite_code = 1;
+  reserved 1;
+  bytes invite_key = 2;
+  // As in AdmitPersonRequest of the home contract.
+  bytes signature = 3;
 }
 message AskToJoinResponse {
   string household_id = 1;
@@ -247,6 +285,7 @@ message CancelJoinRequestResponse {}
 message AdmitMemberRequest {
   string household_id = 1;
   string user_id = 2;
+  // Ignored for someone who's being let back in, who keeps theirs.
   Role role = 3;
 }
 message AdmitMemberResponse {
@@ -257,11 +296,12 @@ message DeclineJoinRequestRequest {
   string user_id = 2;
 }
 message DeclineJoinRequestResponse {}
-message RegenerateInviteCodeRequest {
+message CreateInviteRequest {
   string household_id = 1;
+  bytes key = 2;
 }
-message RegenerateInviteCodeResponse {
-  string invite_code = 1;
+message CreateInviteResponse {
+  google.protobuf.Timestamp expires_at = 1;
 }
 message SetMemberRoleRequest {
   string household_id = 1;
@@ -300,8 +340,204 @@ message UpdateServerRequest {
 }
 message UpdateServerResponse {}
 
+// A device makes a key pair that never leaves it, one for each person who signs in on it, and calls GetDevices with it:
+//
+//   - The person has no identity yet: StartIdentity makes one with this device.
+//   - Their identity has this device: LinkSession.
+//   - It doesn't: the device shows a code and calls AskForApproval. The person types the code on a device that they already
+//     use, and that adds this one. If they have none left, StartIdentity makes a new identity.
+//
+// The two devices use the code to check each other, so that the cloud in between can't pass on another device's key. That's
+// CPace, the way filippo.io/cpace does it. The new device starts. The password is the code, the context is "new", "linked",
+// and "moneymap-approve\n" followed by the new device's public key.
+service DeviceService {
+  rpc GetDevices(GetDevicesRequest) returns (GetDevicesResponse);
+  // Shows that this sign-in is on a device that's on its person's list. NOT_FOUND if it isn't.
+  rpc LinkSession(LinkSessionRequest) returns (LinkSessionResponse);
+  // Makes an identity with this device, and links the session. The person's devices with an earlier identity still work in
+  // households that don't know the new one. ABORTED if the person's identity isn't the one in replaces.
+  // FAILED_PRECONDITION if the device's key is or was on another one. Make a new key then.
+  rpc StartIdentity(StartIdentityRequest) returns (StartIdentityResponse);
+
+  // From the new device. It replaces its last request, and stops working after 10 minutes. RESOURCE_EXHAUSTED after a few
+  // in a minute.
+  rpc AskForApproval(AskForApprovalRequest) returns (AskForApprovalResponse);
+  // For both devices, to call about every second until there's an answer. NOT_FOUND once it's over: it was approved,
+  // declined, replaced, withdrawn or ran out.
+  rpc GetApproval(GetApprovalRequest) returns (GetApprovalResponse);
+  // From the new device, once the answer showed that the other one has the code. NOT_FOUND like GetApproval, or if there was
+  // another answer since.
+  rpc ConfirmApproval(ConfirmApprovalRequest) returns (ConfirmApprovalResponse);
+  // From the new device, when it stops asking.
+  rpc WithdrawApproval(WithdrawApprovalRequest) returns (WithdrawApprovalResponse);
+
+  // The rest are only for linked sessions. PERMISSION_DENIED for others.
+
+  // From the device where the person typed the code, in place of an earlier answer. NOT_FOUND like GetApproval.
+  rpc AnswerApproval(AnswerApprovalRequest) returns (AnswerApprovalResponse);
+  // Signs the new device out.
+  rpc DeclineApproval(DeclineApprovalRequest) returns (DeclineApprovalResponse);
+  // Adds a device whose confirmation was right, or removes one, which signs it out. ABORTED if the list changed since this
+  // device got it. Get it again then.
+  rpc ChangeDevices(ChangeDevicesRequest) returns (ChangeDevicesResponse);
+  rpc RenameDevice(RenameDeviceRequest) returns (RenameDeviceResponse);
+  // Makes this device's identity the person's newest again, for when they still have its devices or someone else started the
+  // other one. Signs out the person's devices that aren't on it. They can sign in again, but only devices on this identity
+  // approve new ones for it. RESOURCE_EXHAUSTED like StartIdentity.
+  rpc KeepIdentity(KeepIdentityRequest) returns (KeepIdentityResponse);
+}
+
+enum DeviceKind {
+  DEVICE_KIND_UNSPECIFIED = 0;
+  DEVICE_KIND_COMPUTER = 1;
+  DEVICE_KIND_PHONE = 2;
+}
+
+message Device {
+  bytes public_key = 1;
+  string name = 2;
+  DeviceKind kind = 3;
+  google.protobuf.Timestamp added_at = 4;
+  // To within an hour.
+  google.protobuf.Timestamp last_used_at = 5;
+  // From before anyone renamed it.
+  string original_name = 6;
+}
+
+message GetDevicesRequest {
+  bytes device_key = 1;
+}
+message GetDevicesResponse {
+  // The one with this device on its list, or else the person's newest. Missing if they have none. The cloud could make one
+  // up that has this device on it. So only believe it if this device started it, or it's the one in the answer that
+  // approved this device.
+  moneymap.identity.v1.Identity identity = 1;
+  // The devices on its list, in the order they were added.
+  repeated Device devices = 2;
+  bool is_linked = 3;
+  // For LinkSession.
+  string session_id = 4;
+  // Who is signed in, which another page can have changed since the app last looked.
+  string user_id = 8;
+  // The rest is only for linked sessions.
+  repeated DeviceApproval approvals = 5;
+  // Set if the person has a newer identity: they or someone else started one, or called KeepIdentity on it.
+  google.protobuf.Timestamp newer_identity_at = 6;
+  // The names of the households whose computers let in a newer identity.
+  repeated string newer_identity_households = 7;
+  // The names of those whose computers let in this device's.
+  repeated string own_identity_households = 10;
+  // Some household lets in a newer one, or a device called KeepIdentity on the newest one, and no household lets in this
+  // device's. So this device had better join the newest one.
+  bool is_replaced = 9;
+}
+message DeviceApproval {
+  string id = 1;
+  bytes device_key = 2;
+  string name = 3;
+  DeviceKind kind = 4;
+  google.protobuf.Timestamp asked_at = 5;
+  // The new device's CPace message.
+  bytes cpace = 6;
+}
+
+message LinkSessionRequest {
+  bytes device_key = 1;
+  // By the device, of "moneymap-session\n" followed by GetDevicesResponse.session_id.
+  bytes signature = 2;
+}
+message LinkSessionResponse {}
+
+message StartIdentityRequest {
+  moneymap.identity.v1.SignedStatement statement = 1;
+  // As in LinkSessionRequest.
+  bytes signature = 2;
+  // Up to 80 characters, such as "Chrome on Windows".
+  string name = 3;
+  DeviceKind kind = 4;
+  // The id of the identity that GetDevices gave. Empty if it gave none.
+  bytes replaces = 5;
+}
+message StartIdentityResponse {}
+
+message AskForApprovalRequest {
+  bytes device_key = 1;
+  string name = 2;
+  DeviceKind kind = 3;
+  bytes cpace = 4;
+  // As in LinkSessionRequest.
+  bytes signature = 5;
+}
+message AskForApprovalResponse {
+  string approval_id = 1;
+}
+
+message GetApprovalRequest {
+  string approval_id = 1;
+}
+message GetApprovalResponse {
+  // From AnswerApproval. Empty until then.
+  bytes answer = 1;
+  bytes identity_id = 2;
+  bytes answer_confirmation = 3;
+  // From ConfirmApproval. Empty until then.
+  bytes confirmation = 4;
+}
+
+message AnswerApprovalRequest {
+  string approval_id = 1;
+  // This device's CPace message.
+  bytes cpace = 2;
+  // Of the identity that the new device is going to be added to. The new device remembers it.
+  bytes identity_id = 3;
+  // HMAC-SHA256 of "linked" followed by identity_id, with the key from CPace. If it's wrong, so was the code: the new device
+  // then asks again with a new CPace message. After 5 wrong ones, it withdraws its request instead, until the person asks for
+  // a new code.
+  bytes confirmation = 4;
+}
+message AnswerApprovalResponse {}
+
+message ConfirmApprovalRequest {
+  string approval_id = 1;
+  // HMAC-SHA256 of "new", with the key from CPace. The other device only adds this one if it's right.
+  bytes confirmation = 2;
+  // Those of the answer that it's for.
+  bytes identity_id = 3;
+  bytes answer = 4;
+}
+message ConfirmApprovalResponse {}
+
+message WithdrawApprovalRequest {
+  string approval_id = 1;
+}
+message WithdrawApprovalResponse {}
+
+message DeclineApprovalRequest {
+  string approval_id = 1;
+}
+message DeclineApprovalResponse {}
+
+message ChangeDevicesRequest {
+  moneymap.identity.v1.SignedStatement statement = 1;
+  // For add_device.
+  string approval_id = 2;
+}
+message ChangeDevicesResponse {}
+
+message RenameDeviceRequest {
+  bytes device_key = 1;
+  // Up to 80 characters.
+  string name = 2;
+}
+message RenameDeviceResponse {}
+
+message KeepIdentityRequest {}
+message KeepIdentityResponse {}
+
 service AccessTokenService {
   // What an app shows the household's server. Lasts 10 minutes. NOT_FOUND if the person isn't in the household.
+  // PERMISSION_DENIED if its last computer didn't know this device's identity, and the one it moved to hasn't said yet whom
+  // it knows.
   rpc CreateAccessToken(CreateAccessTokenRequest) returns (CreateAccessTokenResponse);
 }
 
@@ -320,6 +556,9 @@ message CreateAccessTokenResponse {
   // What to encrypt the WebSocket to, as session.proto says. Always the household's current one, in case the server has
   // moved. Empty if the server is too old to have one: ask for an update, and never connect without encryption.
   bytes channel_key = 4;
+  // The newest list of the identity that this session's device is on, for DeviceProof of the home contract. Believe it as
+  // GetDevicesResponse.identity says.
+  moneymap.identity.v1.Identity identity = 5;
 }
 
 service ReferenceDataService {

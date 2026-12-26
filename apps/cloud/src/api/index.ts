@@ -3,11 +3,17 @@ import {
   universalServerRequestFromFetch,
   universalServerResponseToFetch,
 } from "@connectrpc/connect/protocol";
-import { AccessTokenService, HouseholdService, UserService } from "@moneymap/contract/cloud";
+import {
+  AccessTokenService,
+  DeviceService,
+  HouseholdService,
+  UserService,
+} from "@moneymap/contract/cloud";
 import type { Auth } from "../auth";
 import type { Database } from "../db";
 import { accessTokenService } from "./access";
 import { authKey, databaseKey, envKey, logFailures, signedInOnly } from "./context";
+import { deviceService } from "./devices";
 import { householdService } from "./households";
 import { userService } from "./users";
 
@@ -20,6 +26,7 @@ const router = createConnectRouter({
   readMaxBytes: 64 * 1024,
 })
   .service(UserService, userService)
+  .service(DeviceService, deviceService)
   .service(HouseholdService, householdService)
   .service(AccessTokenService, accessTokenService);
 const handlers = new Map(router.handlers.map((h) => [`${PREFIX}${h.requestPath}`, h]));

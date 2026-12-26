@@ -14,18 +14,34 @@ import type { Database } from "../db";
 import { households, members } from "../db/schema";
 import { isUpdating, type ServerInfo } from "../homeServer";
 import { readPairingCode } from "../pairingCode";
-import { callerKey, databaseKey, envKey } from "./context";
+import { type Caller, callerKey, databaseKey, envKey } from "./context";
 import { listJoinRequests, listMembers, memberService } from "./members";
-import { atOneMoment, changeAsOwner, membership } from "./membership";
+import {
+  atOneMoment,
+  changeAsOwner,
+  deleteAsOwner,
+  isStranded,
+  letInOnly,
+  lostDevices,
+  membership,
+  needsInvite,
+  otherOwners,
+  type Queries,
+  serverOf,
+} from "./membership";
 import { type MemberRole, ROLES, readRole } from "./roles";
-
-const MAX_NAME = 80;
+import { readText } from "./text";
 
 type HouseholdRow = typeof households.$inferSelect;
 
-export async function householdMessage(household: HouseholdRow, role: MemberRole) {
+export async function householdMessage(
+  db: Queries,
+  caller: Caller,
+  household: HouseholdRow,
+  role: MemberRole,
+  server: ServerInfo,
+) {
   const { id, name, currency, serverId, serverLabel } = household;
-  const server = await exports.HomeServer.getByName(serverId).info();
   const { lastSeenAt, version, latestVersion, protocol, canUpdate, channelKey } = server;
   const { movingOut, movingIn } = server;
   return {
@@ -53,6 +69,12 @@ export async function householdMessage(household: HouseholdRow, role: MemberRole
     }),
     // The database names the new server just before it takes over.
     ...(movingIn && { move: { serverLabel: movingIn.label, state: MoveState.FINISHING } }),
+    ...(needsInvite(server.people, caller.id, caller.device?.identityId) && {
+      needsInvite: true,
+      lostDevices: lostDevices(server, caller.id),
+      otherOwners: await otherOwners(db, id, caller.id),
+      canDelete: role === "owner" && (await isStranded(db, caller, id, server)),
+    }),
   };
 }
 
@@ -109,14 +131,6 @@ async function pairingCode({ values }: HandlerContext, typed: string) {
   return exports.PairingCode.getByName(code);
 }
 
-function readText(text: string, what: string): string {
-  const trimmed = text.trim();
-  if (!trimmed || trimmed.length > MAX_NAME) {
-    throw new ConnectError(`${what} has to be 1 to ${MAX_NAME} characters`, Code.InvalidArgument);
-  }
-  return trimmed;
-}
-
 function readCurrency(currency: string) {
   if (currency === "CAD" || currency === "USD") return currency;
   throw new ConnectError("the currency has to be CAD or USD", Code.InvalidArgument);
@@ -155,40 +169,44 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const server = exports.HomeServer.getByName(serverId);
     const id = crypto.randomUUID();
     const { values } = context;
-    const household = await values
-      .get(databaseKey)()
-      .transaction(async (tx) => {
-        await claimServer(tx, serverId);
-        if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
-        const [row] = await tx
-          .insert(households)
-          .values({ id, name, currency, serverId, serverLabel })
-          .returning();
-        if (!row) throw new Error("the new household wasn't returned");
-        await tx
-          .insert(members)
-          .values({ householdId: id, userId: values.get(callerKey)().id, role: "owner" });
-        return row;
+    const db = values.get(databaseKey)();
+    const caller = values.get(callerKey)();
+    const household = await db.transaction(async (tx) => {
+      await claimServer(tx, serverId);
+      if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
+      const [row] = await tx
+        .insert(households)
+        .values({ id, name, currency, serverId, serverLabel })
+        .returning();
+      if (!row) throw new Error("the new household wasn't returned");
+      await tx.insert(members).values({
+        householdId: id,
+        userId: caller.id,
+        role: "owner",
       });
+      return row;
+    });
     await server.confirm(id);
-    return { household: await householdMessage(household, "owner") };
+    const now = await serverOf(household);
+    return { household: await householdMessage(db, caller, household, "owner", now) };
   },
 
   async getHousehold({ householdId }, { values }) {
     const db = values.get(databaseKey)();
-    const callerId = values.get(callerKey)().id;
-    const { household, role, people, requests } = await atOneMoment(db, async (tx) => {
-      const { household, role } = await membership(tx, callerId, householdId);
-      const people = await listMembers(tx, householdId);
+    const caller = values.get(callerKey)();
+    const { household, role, server, people, requests } = await atOneMoment(db, async (tx) => {
+      const { household, role } = await membership(tx, caller.id, householdId);
+      const server = await serverOf(household);
+      letInOnly(caller, server);
+      const people = await listMembers(tx, caller, household.id, server);
       const requests = role === "owner" ? await listJoinRequests(tx, householdId) : [];
-      return { household, role, people, requests };
+      return { household, role, server, people, requests };
     });
     return {
-      household: await householdMessage(household, role),
+      household: await householdMessage(db, caller, household, role, server),
       members: people,
       ...(role === "owner" && {
         joinRequests: requests,
-        inviteCode: household.inviteCode ?? "",
         suggestedRole: ROLES[household.suggestedRole],
       }),
     };
@@ -209,26 +227,23 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       throw new ConnectError("nothing to change", Code.InvalidArgument);
     }
     const db = values.get(databaseKey)();
-    const household = await changeAsOwner(
-      db,
-      values.get(callerKey)().id,
-      householdId,
-      async (tx) => {
-        const [changed] = await tx
-          .update(households)
-          .set(changes)
-          .where(eq(households.id, householdId))
-          .returning();
-        if (!changed) throw new Error("the changed household wasn't returned");
-        return changed;
-      },
-    );
-    return { household: await householdMessage(household, "owner") };
+    const caller = values.get(callerKey)();
+    const household = await changeAsOwner(db, caller, householdId, async (tx) => {
+      const [changed] = await tx
+        .update(households)
+        .set(changes)
+        .where(eq(households.id, householdId))
+        .returning();
+      if (!changed) throw new Error("the changed household wasn't returned");
+      return changed;
+    });
+    const server = await serverOf(household);
+    return { household: await householdMessage(db, caller, household, "owner", server) };
   },
 
   async deleteHousehold({ householdId, confirmName }, { values }) {
     const db = values.get(databaseKey)();
-    await changeAsOwner(db, values.get(callerKey)().id, householdId, async (tx, household) => {
+    await deleteAsOwner(db, values.get(callerKey)(), householdId, async (tx, household) => {
       if (confirmName.trim() !== household.name) {
         throw new ConnectError("that isn't the household's name", Code.InvalidArgument);
       }
@@ -244,10 +259,9 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const label = readText(serverLabel, "the computer's name");
     const { values } = context;
     const db = values.get(databaseKey)();
-    const callerId = values.get(callerKey)().id;
-    const moved = await changeAsOwner(db, callerId, householdId, async (tx, household) => {
+    const caller = values.get(callerKey)();
+    const moved = await changeAsOwner(db, caller, householdId, async (tx, household, old) => {
       const oldServer = exports.HomeServer.getByName(household.serverId);
-      const old = await oldServer.info();
       if (!withoutRecords && !(old.isOnline && old.canMove)) {
         throw new ConnectError("the old server can't be copied from", Code.FailedPrecondition);
       }
@@ -285,22 +299,26 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       if (!hasStarted) throw wrongCode();
       return household;
     });
-    return { household: await householdMessage(moved, "owner") };
+    const server = await serverOf(moved);
+    return { household: await householdMessage(db, caller, moved, "owner", server) };
   },
 
   async cancelServerMove({ householdId }, { values }) {
     const db = values.get(databaseKey)();
-    await changeAsOwner(db, values.get(callerKey)().id, householdId, async (_, { serverId }) => {
-      const { movingIn } = await exports.HomeServer.getByName(serverId).info();
-      if (movingIn || !(await stopMove(serverId))) throw tooLate();
-    });
+    await changeAsOwner(
+      db,
+      values.get(callerKey)(),
+      householdId,
+      async (_, { serverId }, { movingIn }) => {
+        if (movingIn || !(await stopMove(serverId))) throw tooLate();
+      },
+    );
     return {};
   },
 
   async updateServer({ householdId }, { values }) {
     const db = values.get(databaseKey)();
-    const callerId = values.get(callerKey)().id;
-    await changeAsOwner(db, callerId, householdId, async (_, { serverId }) => {
+    await changeAsOwner(db, values.get(callerKey)(), householdId, async (_, { serverId }) => {
       if (await exports.HomeServer.getByName(serverId).requestUpdate()) return;
       throw new ConnectError("the server can't update now", Code.FailedPrecondition);
     });

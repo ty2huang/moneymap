@@ -1,4 +1,5 @@
 import { exports } from "cloudflare:workers";
+import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { MoveProgress, MoveState, ServerState } from "@moneymap/contract/cloud";
 import { importJWK, jwtVerify } from "jose";
@@ -6,14 +7,18 @@ import { expect, test, vi } from "vitest";
 import { HomeServer } from "../src/homeServer";
 import {
   admitted,
+  anotherDevice,
   codeOf,
   connectedComputer,
   type HomeComputer,
+  identityOf,
   NOTHING,
   newHousehold,
+  type Person,
   pairedHousehold,
   person,
   savedAbout,
+  startOn,
 } from "./helpers";
 
 async function moving() {
@@ -115,6 +120,60 @@ test("a lost computer can be replaced without its records", async () => {
   expect(await savedAbout(oldPc)).toEqual(NOTHING);
   await oldPc.connect();
   expect((await oldPc.next("assignment")).household).toBeUndefined();
+});
+
+test("a new computer doesn't take someone else for the owner", async () => {
+  const { jordan, householdId, oldPc, newPc, move } = await moving();
+  const identityId = (await identityOf(jordan)).id;
+  const people = [{ userId: jordan.id, identityId }];
+  oldPc.send({ case: "peopleReport", value: { householdId, people } });
+  const stranger = await anotherDevice(jordan);
+  await startOn(stranger, stranger.key, identityId);
+  const access = (who: Person) => codeOf(who.accessTokens.createAccessToken({ householdId }));
+  const isKnown = async () => (await stranger.users.getMe({})).households[0]?.needsInvite;
+  await expect.poll(isKnown).toBe(true);
+  // To get back in, which the computer itself decides.
+  expect(await access(stranger)).toBe("worked");
+
+  oldPc.disconnect();
+  await move({ withoutRecords: true });
+  await newPc.next("assignment");
+  await newPc.next("assignment");
+  expect(await access(stranger)).toBe("PermissionDenied");
+  expect(await isKnown()).toBe(true);
+  expect(await access(jordan)).toBe("worked");
+  newPc.send({ case: "peopleReport", value: { householdId, people } });
+  await expect.poll(() => access(stranger)).toBe("worked");
+});
+
+test("an older backup on a new computer doesn't bring a replaced identity back", async () => {
+  const { jordan: lost, householdId, oldPc, newPc } = await moving();
+  const jordan = await anotherDevice(lost);
+  await startOn(jordan, jordan.key, (await identityOf(lost)).id);
+  const known = async (who: Person, minute: number) => {
+    const knownSince = timestampFromMs(Date.UTC(2026, 0, 1, 0, minute));
+    const people = [{ userId: who.id, identityId: (await identityOf(who)).id, knownSince }];
+    return { case: "peopleReport" as const, value: { householdId, people } };
+  };
+  const access = (who: Person) => codeOf(who.accessTokens.createAccessToken({ householdId }));
+  const seenBy = async (who: Person) => (await who.users.getMe({})).households;
+  oldPc.send(await known(lost, 1));
+  await expect.poll(() => seenBy(jordan)).toMatchObject([{ needsInvite: true }]);
+  oldPc.send(await known(jordan, 2));
+  await expect.poll(() => seenBy(jordan)).toMatchObject([{ needsInvite: false }]);
+
+  const pairingCode = await newPc.pairingCode();
+  const replacement = { householdId, pairingCode, serverLabel: "Attic PC", withoutRecords: true };
+  await jordan.households.moveServer(replacement);
+  await newPc.next("assignment");
+  await newPc.next("assignment");
+  newPc.send(await known(lost, 1));
+  await expect.poll(() => seenBy(jordan)).toMatchObject([{ needsInvite: true, lostDevices: true }]);
+  expect(await seenBy(lost)).toMatchObject([{ needsInvite: true }]);
+  expect(await access(lost)).toBe("PermissionDenied");
+  expect(await access(jordan)).toBe("worked");
+  newPc.send(await known(jordan, 3));
+  await expect.poll(() => seenBy(jordan)).toMatchObject([{ needsInvite: false }]);
 });
 
 test("a move that's cancelled after the new computer was lost erases that computer", async () => {
@@ -268,7 +327,7 @@ test("a replacement isn't undone by the new computer still asking for the record
 
 test("moving back doesn't let in people who were removed meanwhile", async () => {
   const { jordan, householdId, oldPc, newPc, move } = await moving();
-  const { member: sam } = await admitted(jordan, householdId, "Sam Lee");
+  const sam = await admitted(jordan, { householdId, computer: oldPc }, "Sam Lee");
   const served = async (computer: HomeComputer, isServed = true) => {
     let assignment = await computer.next("assignment");
     while (!!assignment.household !== isServed) assignment = await computer.next("assignment");
@@ -284,4 +343,27 @@ test("moving back doesn't let in people who were removed meanwhile", async () =>
   await jordan.households.moveServer(back);
   const { memberChanges } = await served(oldPc);
   expect(memberChanges.map(({ userId }) => userId)).toContain(sam.id);
+});
+
+test("someone who's removed just as a move finishes stays removed", async () => {
+  const { jordan, householdId, oldPc, newPc, move } = await moving();
+  const sam = await admitted(jordan, { householdId, computer: oldPc }, "Sam Lee");
+  const { leftFor } = HomeServer.prototype;
+  const removing = async (left: ReturnType<typeof leftFor>) => {
+    await jordan.households.removeMember({ householdId, userId: sam.id });
+    return left;
+  };
+  const leaving = vi
+    .spyOn(HomeServer.prototype, "leftFor")
+    // Calls of a Durable Object's functions can also give a promise.
+    .mockImplementationOnce(function (this: HomeServer, id: string) {
+      return removing(leftFor.call(this, id)) as unknown as ReturnType<typeof leftFor>;
+    });
+  await move({ withoutRecords: true });
+  let assignment = await newPc.next("assignment");
+  while (!assignment.household) assignment = await newPc.next("assignment");
+  expect(assignment.memberChanges.filter(({ userId }) => userId === sam.id)).toMatchObject([
+    { removed: true },
+  ]);
+  leaving.mockRestore();
 });

@@ -4,7 +4,16 @@ import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/p
 import { type Client, Code, ConnectError, createClient } from "@connectrpc/connect";
 import { createConnectTransport } from "@connectrpc/connect-web";
 import {
+  CheckedIdentity,
+  type DeviceKey,
+  signSession,
+  startIdentity,
+} from "@moneymap/client/identity/identity";
+import { inviteKeyOf, newInviteSecret, signJoining } from "@moneymap/client/identity/invite";
+import {
   AccessTokenService,
+  DeviceKind,
+  DeviceService,
   FromServerSchema,
   HouseholdService,
   Role,
@@ -26,8 +35,19 @@ export async function query(text: string, values: string[]) {
 export const callWorker = (path: string, init?: RequestInit) =>
   exports.default.fetch(new Request(`${ORIGIN}${path}`, { redirect: "manual", ...init }));
 
+export interface GoogleAccount {
+  id: string;
+  name: string;
+  email: string;
+}
+
+function newGoogleAccount(name: string): GoogleAccount {
+  const id = crypto.randomUUID();
+  return { id, name, email: `${name.toLowerCase().replace(" ", ".")}.${id}@example.com` };
+}
+
 // Goes through the real sign-in, except that Google's answer is made up.
-export async function signIn(name: string) {
+export async function signIn(name: string, account = newGoogleAccount(name)) {
   const start = await callWorker("/api/auth/sign-in/social", {
     method: "POST",
     headers: { "Content-Type": "application/json", Origin: ORIGIN },
@@ -35,15 +55,17 @@ export async function signIn(name: string) {
   });
   const { url } = (await start.json()) as { url: string };
   const google = new URL(url);
-  const { email, back } = await comeBackFromGoogle(name, google, cookiesOf(start));
-  return { email, cookie: cookiesOf(back), google, landedOn: back };
+  const { email, back } = await comeBackFromGoogle(name, google, cookiesOf(start), account);
+  return { account, email, cookie: cookiesOf(back), google, landedOn: back };
 }
 
-export async function comeBackFromGoogle(name: string, google: URL, cookie: string) {
-  const email = `${name.toLowerCase().replace(" ", ".")}.${crypto.randomUUID()}@example.com`;
-  const idToken = new UnsecuredJWT({ name, email, email_verified: true })
-    .setSubject(crypto.randomUUID())
-    .encode();
+export async function comeBackFromGoogle(
+  name: string,
+  google: URL,
+  cookie: string,
+  { id, email } = newGoogleAccount(name),
+) {
+  const idToken = new UnsecuredJWT({ name, email, email_verified: true }).setSubject(id).encode();
   const token = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const { url } = new Request(input);
     if (url !== "https://oauth2.googleapis.com/token") throw new Error(`unexpected call: ${url}`);
@@ -67,6 +89,7 @@ export const cookiesOf = (response: Response) =>
     .join("; ");
 
 export interface Api {
+  devices: Client<typeof DeviceService>;
   users: Client<typeof UserService>;
   households: Client<typeof HouseholdService>;
   accessTokens: Client<typeof AccessTokenService>;
@@ -85,6 +108,7 @@ export function apiWith(headers: Record<string, string>): Api {
     },
   });
   return {
+    devices: createClient(DeviceService, transport),
     users: createClient(UserService, transport),
     households: createClient(HouseholdService, transport),
     accessTokens: createClient(AccessTokenService, transport),
@@ -220,11 +244,63 @@ export const codeOf = async (call: Promise<unknown>) => {
   return "worked";
 };
 
-export const person = async (name: string) => {
-  const api = apiFor((await signIn(name)).cookie);
+export async function newDeviceKey(): Promise<DeviceKey> {
+  const algorithm = { name: "ECDSA", namedCurve: "P-256" };
+  const keys = (await crypto.subtle.generateKey(algorithm, false, [
+    "sign",
+    "verify",
+  ])) as CryptoKeyPair;
+  const raw = (await crypto.subtle.exportKey("raw", keys.publicKey)) as ArrayBuffer;
+  const how = { name: "ECDSA", hash: "SHA-256" };
+  return {
+    publicKey: new Uint8Array(raw),
+    sign: async (data) =>
+      new Uint8Array(await crypto.subtle.sign(how, keys.privateKey, new Uint8Array(data))),
+  };
+}
+
+export async function startOn(
+  { devices }: Api,
+  key: DeviceKey,
+  replaces: Uint8Array = new Uint8Array(),
+) {
+  const { sessionId } = await devices.getDevices({ deviceKey: key.publicKey });
+  await devices.startIdentity({
+    statement: await startIdentity(key),
+    signature: await signSession(key, sessionId),
+    name: "Chrome on Windows",
+    kind: DeviceKind.COMPUTER,
+    replaces,
+  });
+}
+
+export async function identityOf({ devices, key }: Person) {
+  const { identity } = await devices.getDevices({ deviceKey: key.publicKey });
+  if (!identity) throw new Error("no identity");
+  return new CheckedIdentity(identity);
+}
+
+export interface Person extends Api {
+  id: string;
+  account: GoogleAccount;
+  key: DeviceKey;
+}
+
+// With their first device linked.
+export const person = async (name: string): Promise<Person> => {
+  const { account, cookie } = await signIn(name);
+  const api = apiFor(cookie);
   const id = (await api.users.getMe({})).user?.id ?? "";
-  return { ...api, id };
+  const key = await newDeviceKey();
+  await startOn(api, key);
+  return { ...api, id, account, key };
 };
+
+// The same person, on a device that isn't linked yet.
+export async function anotherDevice({ id, account }: Person): Promise<Person> {
+  const { cookie } = await signIn(account.name, account);
+  return { ...apiFor(cookie), id, account, key: await newDeviceKey() };
+}
 
 export async function pairedHousehold(owner: Api) {
   const computer = await connectedComputer();
@@ -234,13 +310,35 @@ export async function pairedHousehold(owner: Api) {
   return { householdId: household?.id ?? "", computer };
 }
 
-export async function admitted(owner: Api, householdId: string, name: string, role = Role.EDITOR) {
-  const member = await person(name);
-  const { inviteCode } = await owner.households.regenerateInviteCode({ householdId });
-  await member.households.askToJoin({ inviteCode });
-  await owner.households.admitMember({ householdId, userId: member.id, role });
-  return { member, inviteCode };
+export async function invite(owner: Api, householdId: string) {
+  const secret = newInviteSecret();
+  await owner.households.createInvite({ householdId, key: inviteKeyOf(secret) });
+  return secret;
 }
+
+export async function askToJoin(who: Person, secret: string) {
+  const signature = signJoining(secret, await identityOf(who));
+  return who.households.askToJoin({ inviteKey: inviteKeyOf(secret), signature });
+}
+
+export async function admitted(
+  owner: Api,
+  { householdId, computer }: { householdId: string; computer: HomeComputer },
+  name: string,
+  role = Role.EDITOR,
+) {
+  const member = await person(name);
+  await askToJoin(member, await invite(owner, householdId));
+  await owner.households.admitMember({ householdId, userId: member.id, role });
+  await computer.next("assignment");
+  return member;
+}
+
+// What its object last kept about it. It has to be disconnected first, or that would change again.
+export const hasBeenOffline = ({ id }: HomeComputer, days: number) =>
+  runInDurableObject(exports.HomeServer.getByName(id), (_, { storage }) =>
+    storage.kv.put("lastSeenAt", Date.now() - days * 24 * 60 * 60_000),
+  );
 
 export const savedAbout = ({ id }: HomeComputer) =>
   runInDurableObject(exports.HomeServer.getByName(id), async (_, { storage }) => ({

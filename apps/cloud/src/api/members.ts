@@ -2,74 +2,110 @@ import { exports } from "cloudflare:workers";
 import type { MessageInitShape } from "@bufbuild/protobuf";
 import { timestampFromDate } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError, type HandlerContext, type ServiceImpl } from "@connectrpc/connect";
-import type { HouseholdService, MemberSchema } from "@moneymap/contract/cloud";
-import { and, asc, eq, isNotNull, isNull } from "drizzle-orm";
-import { newCode, readCode } from "../codes";
-import type { Database } from "../db";
-import { households, joinRequests, members, users } from "../db/schema";
-import { callerKey, databaseKey, envKey } from "./context";
-import { changeAsMember, changeAsOwner, isUuid, type Queries, takeTurn } from "./membership";
+import type { HouseholdService, JoinRequestSchema, MemberSchema } from "@moneymap/contract/cloud";
+import { and, asc, eq, gt, isNotNull, isNull, lte, notExists } from "drizzle-orm";
+import { households, invites, joinRequests, members, users } from "../db/schema";
+import type { ServerInfo } from "../homeServer";
+import { type Caller, callerKey, databaseKey } from "./context";
+import { statementsOf } from "./linkedDevice";
+import {
+  changeAsMember,
+  changeAsOwner,
+  identitiesOf,
+  isUuid,
+  lostDevices,
+  needsInvite,
+  ownersIn,
+  type Queries,
+  serverOf,
+  type Transaction,
+  takePersonsTurn,
+  takeTurn,
+} from "./membership";
 import { ROLES, readRole } from "./roles";
+import { checkJoining } from "./signatures";
 
-const INVITE_CODE_LENGTH = 8;
+const INVITE_LASTS_MS = 3 * 24 * 60 * 60_000;
+const INVITE_KEY_LENGTH = 32;
 
 type MemberRow = typeof members.$inferSelect;
-type UserRow = typeof users.$inferSelect;
 
-export function memberMessage(
-  { id, name, email }: UserRow,
-  { role, joinedAt, leftAt }: MemberRow,
-): MessageInitShape<typeof MemberSchema> {
-  return {
+// The people in a household, and those who left.
+export async function listMembers(
+  db: Queries,
+  caller: Caller,
+  householdId: string,
+  server: ServerInfo,
+  only?: { userId: string },
+): Promise<MessageInitShape<typeof MemberSchema>[]> {
+  const rows = await db
+    .select({ user: users, member: members })
+    .from(members)
+    .innerJoin(users, eq(users.id, members.userId))
+    .where(and(eq(members.householdId, householdId), only && eq(members.userId, only.userId)))
+    .orderBy(asc(members.joinedAt));
+  const ids = rows.map(({ user }) => user.id);
+  const identities = await identitiesOf(db, caller, ids);
+  return rows.map(({ user: { id, name, email }, member: { role, joinedAt, leftAt } }) => ({
     user: { id, name, email },
     role: ROLES[role],
     joinedAt: timestampFromDate(joinedAt),
     ...(leftAt && { leftAt: timestampFromDate(leftAt) }),
-  };
-}
-
-// The people in a household, and those who left.
-export async function listMembers(db: Queries, householdId: string) {
-  const everyone = await db
-    .select({ user: users, member: members })
-    .from(members)
-    .innerJoin(users, eq(users.id, members.userId))
-    .where(eq(members.householdId, householdId))
-    .orderBy(asc(members.joinedAt));
-  return everyone.map(({ user, member }) => memberMessage(user, member));
-}
-
-export async function listJoinRequests(db: Queries, householdId: string) {
-  const everyone = await db
-    .select({ user: users, askedAt: joinRequests.askedAt })
-    .from(joinRequests)
-    .innerJoin(users, eq(users.id, joinRequests.userId))
-    .where(eq(joinRequests.householdId, householdId))
-    .orderBy(asc(joinRequests.askedAt));
-  return everyone.map(({ user: { id, name, email }, askedAt }) => ({
-    user: { id, name, email },
-    askedAt: timestampFromDate(askedAt),
+    ...(!leftAt &&
+      needsInvite(server.people, id, identities.get(id)) && {
+        needsInvite: true,
+        lostDevices: lostDevices(server, id),
+      }),
   }));
 }
 
-async function invitedTo({ values }: HandlerContext, typed: string) {
-  const { success } = await values
-    .get(envKey)()
-    .INVITE_TRIES.limit({ key: values.get(callerKey)().id });
-  if (!success) throw new ConnectError("too many tries", Code.ResourceExhausted);
-  const code = readCode(typed, INVITE_CODE_LENGTH);
-  const [household] = code
-    ? await values
-        .get(databaseKey)()
-        .select()
-        .from(households)
-        .where(eq(households.inviteCode, code))
-    : [];
-  if (!household) throw wrongInvite();
-  return household;
+export async function listJoinRequests(
+  db: Queries,
+  householdId: string,
+): Promise<MessageInitShape<typeof JoinRequestSchema>[]> {
+  const rows = await db
+    .select({ user: users, request: joinRequests, role: members.role })
+    .from(joinRequests)
+    .innerJoin(users, eq(users.id, joinRequests.userId))
+    .leftJoin(
+      members,
+      and(
+        eq(members.householdId, joinRequests.householdId),
+        eq(members.userId, joinRequests.userId),
+        isNull(members.leftAt),
+      ),
+    )
+    .where(eq(joinRequests.householdId, householdId))
+    .orderBy(asc(joinRequests.askedAt));
+  const listed = [];
+  for (const { user, request, role } of rows) {
+    const { askedAt, inviteKey, signature, identityId } = request;
+    if (!inviteKey || !signature || !identityId) continue;
+    listed.push({
+      user: { id: user.id, name: user.name, email: user.email },
+      askedAt: timestampFromDate(askedAt),
+      inviteKey,
+      signature,
+      identity: { statements: await statementsOf(db, identityId) },
+      ...(role && { currentRole: ROLES[role] }),
+    });
+  }
+  return listed;
 }
 
-const wrongInvite = () => new ConnectError("no household has this invite code", Code.NotFound);
+const wrongInvite = () => new ConnectError("the invite doesn't work", Code.NotFound);
+
+// Someone else's request uses it up, even while an owner hasn't answered.
+async function invitedTo(db: Queries, inviteKey: Uint8Array, userId: string) {
+  const [found] = await db
+    .select({ household: households, askedBy: joinRequests.userId })
+    .from(invites)
+    .innerJoin(households, eq(households.id, invites.householdId))
+    .leftJoin(joinRequests, eq(joinRequests.inviteKey, invites.key))
+    .where(and(eq(invites.key, inviteKey), gt(invites.expiresAt, new Date())));
+  if (!found || (found.askedBy && found.askedBy !== userId)) throw wrongInvite();
+  return found.household;
+}
 
 function readUserId(userId: string): string {
   // Anything else would make the database fail instead of finding nothing.
@@ -85,114 +121,173 @@ async function changeMember(
   { changeAs, change }: { changeAs: typeof changeAsOwner; change: Partial<MemberRow> },
 ) {
   const db = values.get(databaseKey)();
-  const callerId = values.get(callerKey)().id;
   const person = and(
     eq(members.householdId, householdId),
     eq(members.userId, readUserId(userId)),
     isNull(members.leftAt),
   );
-  return changeAs(db, callerId, householdId, async (tx, household) => {
-    const [changed] = await tx.update(members).set(change).where(person).returning();
-    if (!changed) throw new ConnectError("no such person", Code.NotFound);
-    const [owner] = await tx
-      .select({ userId: members.userId })
-      .from(members)
-      .where(
-        and(
-          eq(members.householdId, householdId),
-          eq(members.role, "owner"),
-          isNull(members.leftAt),
-        ),
-      )
-      .limit(1);
-    if (!owner) throw new ConnectError("the household needs an owner", Code.FailedPrecondition);
+  const caller = values.get(callerKey)();
+  return changeAs(db, caller, householdId, async (tx, household, server) => {
+    const before = await ownersIn(tx, caller, householdId, server);
+    const changed = await tx.update(members).set(change).where(person).returning();
+    if (!changed.length) throw new ConnectError("no such person", Code.NotFound);
+    // Without one, nobody could let anyone else back in.
+    if (before.has(userId) && !(await ownersIn(tx, caller, householdId, server)).size) {
+      throw new ConnectError("the household needs an owner", Code.FailedPrecondition);
+    }
     // Before the transaction ends, so that nobody loses access here while the home server goes on letting them in.
-    await exports.HomeServer.getByName(household.serverId).memberChanged(householdId, userId);
-    return changed;
+    await exports.HomeServer.getByName(household.serverId).memberChanged(householdId, userId, {
+      removed: !!change.leftAt,
+    });
+    return memberIn(tx, caller, householdId, server, userId);
   });
 }
 
-async function removeJoinRequest(
-  db: Pick<Database, "delete">,
+async function memberIn(
+  tx: Transaction,
+  caller: Caller,
   householdId: string,
+  server: ServerInfo,
   userId: string,
 ) {
-  const [removed] = await db
+  const [member] = await listMembers(tx, caller, householdId, server, { userId });
+  if (!member) throw new Error("a member isn't a user");
+  return member;
+}
+
+const isRequestOf = (householdId: string, userId: string) =>
+  and(eq(joinRequests.householdId, householdId), eq(joinRequests.userId, userId));
+
+// Together with the invite that it used. Undefined if there was none.
+async function endJoinRequest(tx: Transaction, householdId: string, userId: string) {
+  const [removed] = await tx
     .delete(joinRequests)
-    .where(and(eq(joinRequests.householdId, householdId), eq(joinRequests.userId, userId)))
+    .where(isRequestOf(householdId, readUserId(userId)))
     .returning();
+  if (removed?.inviteKey) await tx.delete(invites).where(eq(invites.key, removed.inviteKey));
   return removed;
 }
 
 export const memberService = {
-  async checkInviteCode({ inviteCode }, context) {
-    return { householdName: (await invitedTo(context, inviteCode)).name };
+  async checkInvite({ inviteKey }, { values }) {
+    const userId = values.get(callerKey)().id;
+    const household = await invitedTo(values.get(databaseKey)(), inviteKey, userId);
+    return { householdId: household.id, householdName: household.name };
   },
 
-  async askToJoin({ inviteCode }, context) {
-    const { id, name, inviteCode: usedCode } = await invitedTo(context, inviteCode);
-    const db = context.values.get(databaseKey)();
-    const userId = context.values.get(callerKey)().id;
-    await db.transaction(async (tx) => {
-      if ((await takeTurn(tx, id)).inviteCode !== usedCode) throw wrongInvite();
-      const [member] = await tx
-        .select({ userId: members.userId })
-        .from(members)
-        .where(
-          and(eq(members.householdId, id), eq(members.userId, userId), isNull(members.leftAt)),
-        );
-      if (member) throw new ConnectError("already in this household", Code.AlreadyExists);
-      await tx.insert(joinRequests).values({ householdId: id, userId }).onConflictDoNothing();
-    });
-    return { householdId: id, householdName: name };
+  async askToJoin({ inviteKey, signature }, { values }) {
+    const { id: userId, device } = values.get(callerKey)();
+    if (!device) throw new ConnectError("start an identity first", Code.FailedPrecondition);
+    const { identityId } = device;
+    return values
+      .get(databaseKey)()
+      .transaction(async (tx) => {
+        const { id: householdId } = await invitedTo(tx, inviteKey, userId);
+        const household = await takeTurn(tx, householdId);
+        await takePersonsTurn(tx, userId);
+        // Someone else may have used it, or an owner may have answered this person, during the wait.
+        await invitedTo(tx, inviteKey, userId);
+        const newest = (await statementsOf(tx, identityId)).at(-1);
+        if (!newest) throw new Error("an identity without statements");
+        await checkJoining(inviteKey, newest.statement, signature);
+        const [member] = await tx
+          .select({ userId: members.userId })
+          .from(members)
+          .where(
+            and(
+              eq(members.householdId, householdId),
+              eq(members.userId, userId),
+              isNull(members.leftAt),
+            ),
+          );
+        const { people } = await serverOf(household);
+        if (member && !needsInvite(people, userId, identityId)) {
+          throw new ConnectError("already in this household", Code.AlreadyExists);
+        }
+        const request = { inviteKey, signature, identityId, askedAt: new Date() };
+        await tx
+          .insert(joinRequests)
+          .values({ householdId, userId, ...request })
+          .onConflictDoUpdate({
+            target: [joinRequests.householdId, joinRequests.userId],
+            set: request,
+          });
+        return { householdId, householdName: household.name };
+      });
   },
 
   async cancelJoinRequest({ householdId }, { values }) {
     if (isUuid(householdId)) {
-      await removeJoinRequest(values.get(databaseKey)(), householdId, values.get(callerKey)().id);
+      const isOwn = isRequestOf(householdId, values.get(callerKey)().id);
+      await values.get(databaseKey)().delete(joinRequests).where(isOwn);
     }
     return {};
   },
 
   async admitMember({ householdId, userId, role }, { values }) {
-    const newRole = readRole(role);
     const db = values.get(databaseKey)();
-    const callerId = values.get(callerKey)().id;
-    const member = await changeAsOwner(db, callerId, householdId, async (tx) => {
-      if (!(await removeJoinRequest(tx, householdId, readUserId(userId)))) {
+    const caller = values.get(callerKey)();
+    const newRole = readRole(role);
+    const member = await changeAsOwner(db, caller, householdId, async (tx, household, server) => {
+      await takePersonsTurn(tx, readUserId(userId));
+      const request = await endJoinRequest(tx, householdId, userId);
+      if (!request) {
         throw new ConnectError("they aren't asking to join any more", Code.NotFound);
       }
       const joined = { role: newRole, joinedAt: new Date(), leftAt: null };
-      const [row] = await tx
+      // Changes nothing for someone who's being let back in.
+      await tx
         .insert(members)
         .values({ householdId, userId, ...joined })
         .onConflictDoUpdate({
           target: [members.householdId, members.userId],
           set: joined,
           setWhere: isNotNull(members.leftAt),
-        })
-        .returning();
-      if (!row) throw new ConnectError("already in this household", Code.AlreadyExists);
-      return row;
+        });
+      // Otherwise the home server would go on hearing that they were removed, if they were.
+      await exports.HomeServer.getByName(household.serverId).memberChanged(householdId, userId);
+      return memberIn(tx, caller, householdId, server, userId);
     });
-    return { member: await withUser(db, member) };
+    return { member };
   },
 
   async declineJoinRequest({ householdId, userId }, { values }) {
     const db = values.get(databaseKey)();
-    await changeAsOwner(db, values.get(callerKey)().id, householdId, (tx) =>
-      removeJoinRequest(tx, householdId, readUserId(userId)),
+    await changeAsOwner(db, values.get(callerKey)(), householdId, (tx) =>
+      endJoinRequest(tx, householdId, userId),
     );
     return {};
   },
 
-  async regenerateInviteCode({ householdId }, { values }) {
+  async createInvite({ householdId, key }, { values }) {
+    if (key.length !== INVITE_KEY_LENGTH) {
+      throw new ConnectError("not an invite's key", Code.InvalidArgument);
+    }
     const db = values.get(databaseKey)();
-    const inviteCode = newCode(INVITE_CODE_LENGTH);
-    await changeAsOwner(db, values.get(callerKey)().id, householdId, (tx) =>
-      tx.update(households).set({ inviteCode }).where(eq(households.id, householdId)),
-    );
-    return { inviteCode };
+    const now = Date.now();
+    const expiresAt = new Date(now + INVITE_LASTS_MS);
+    await changeAsOwner(db, values.get(callerKey)(), householdId, async (tx) => {
+      const itsRequest = tx
+        .select()
+        .from(joinRequests)
+        .where(eq(joinRequests.inviteKey, invites.key));
+      await tx
+        .delete(invites)
+        .where(
+          and(
+            eq(invites.householdId, householdId),
+            lte(invites.expiresAt, new Date(now)),
+            notExists(itsRequest),
+          ),
+        );
+      const added = await tx
+        .insert(invites)
+        .values({ key, householdId, expiresAt })
+        .onConflictDoNothing()
+        .returning({ key: invites.key });
+      if (!added.length) throw new ConnectError("the key was used before", Code.AlreadyExists);
+    });
+    return { expiresAt: timestampFromDate(expiresAt) };
   },
 
   async setMemberRole({ householdId, userId, role }, context) {
@@ -201,7 +296,7 @@ export const memberService = {
       changeAs: changeAsOwner,
       change,
     });
-    return { member: await withUser(context.values.get(databaseKey)(), member) };
+    return { member };
   },
 
   async removeMember({ householdId, userId }, context) {
@@ -217,9 +312,3 @@ export const memberService = {
     return {};
   },
 } satisfies Partial<ServiceImpl<typeof HouseholdService>>;
-
-async function withUser(db: Database, member: MemberRow) {
-  const [user] = await db.select().from(users).where(eq(users.id, member.userId));
-  if (!user) throw new Error("a member isn't a user");
-  return memberMessage(user, member);
-}

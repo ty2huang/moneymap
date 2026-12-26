@@ -6,18 +6,24 @@
 // Nothing financial passes through here. Served over HTTPS with Connect, under /api.
 // The web app is signed in by the session cookie that /api/auth sets, and the phone app by "Authorization: Bearer <token>",
 // with the token it got from /api/auth/phone/session.
+//
+// Being signed in isn't enough. A person's devices vouch for each other, as identity.proto says, and each sign-in has to
+// show with LinkSession that it's on one of them. Until then, everything but UserService and DeviceService answers
+// PERMISSION_DENIED.
 
 import type { GenEnum, GenFile, GenMessage, GenService } from "@bufbuild/protobuf/codegenv2";
 import { enumDesc, fileDesc, messageDesc, serviceDesc } from "@bufbuild/protobuf/codegenv2";
 import type { Timestamp } from "@bufbuild/protobuf/wkt";
 import { file_google_protobuf_timestamp } from "@bufbuild/protobuf/wkt";
+import type { Identity, SignedStatement } from "../../identity/v1/identity_pb";
+import { file_moneymap_identity_v1_identity } from "../../identity/v1/identity_pb";
 import type { Message } from "@bufbuild/protobuf";
 
 /**
  * Describes the file moneymap/cloud/v1/cloud.proto.
  */
 export const file_moneymap_cloud_v1_cloud: GenFile = /*@__PURE__*/
-  fileDesc("Ch1tb25leW1hcC9jbG91ZC92MS9jbG91ZC5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiLwoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIr0BCglIb3VzZWhvbGQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghjdXJyZW5jeRgDIAEoCRIoCgdteV9yb2xlGAQgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZRItCgZzZXJ2ZXIYBSABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Ib21lU2VydmVyEisKBG1vdmUYBiABKAsyHS5tb25leW1hcC5jbG91ZC52MS5TZXJ2ZXJNb3ZlIk8KClNlcnZlck1vdmUSFAoMc2VydmVyX2xhYmVsGAEgASgJEisKBXN0YXRlGAIgASgOMhwubW9uZXltYXAuY2xvdWQudjEuTW92ZVN0YXRlIrIBCgZNZW1iZXISJQoEdXNlchgBIAEoCzIXLm1vbmV5bWFwLmNsb3VkLnYxLlVzZXISJQoEcm9sZRgCIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUSLQoJam9pbmVkX2F0GAMgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIrCgdsZWZ0X2F0GAQgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJiCgtKb2luUmVxdWVzdBIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlchIsCghhc2tlZF9hdBgCIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXAipAMKCkhvbWVTZXJ2ZXISCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSLQoFc3RhdGUYAyABKA4yHi5tb25leW1hcC5jbG91ZC52MS5TZXJ2ZXJTdGF0ZRIwCgxsYXN0X3NlZW5fYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3ZlcnNpb24YBSABKAkSFgoObGF0ZXN0X3ZlcnNpb24YBiABKAkSEwoLdXBkYXRlX3N0ZXAYByABKA0SFQoNYmFja3VwX3dlZWtseRgIIAEoCBIWCg5iYWNrdXBfd2Vla2RheRgJIAEoDRITCgtiYWNrdXBfaG91chgKIAEoDRIyCg5sYXN0X2JhY2t1cF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAwgASgJEhMKC2NoYW5uZWxfa2V5GA0gASgMEhYKDmJhY2t1cF9mYWlsaW5nGA4gASgIEhIKCmNhbl91cGRhdGUYDyABKAgSEAoIcHJvdG9jb2wYECABKA0iDgoMR2V0TWVSZXF1ZXN0IpsBCg1HZXRNZVJlc3BvbnNlEiUKBHVzZXIYASABKAsyFy5tb25leW1hcC5jbG91ZC52MS5Vc2VyEjAKCmhvdXNlaG9sZHMYAiADKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQSMQoLd2FpdGluZ19mb3IYAyADKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiHwoPVXBkYXRlTWVSZXF1ZXN0EgwKBG5hbWUYASABKAkiOQoQVXBkYXRlTWVSZXNwb25zZRIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlciInChdDaGVja1BhaXJpbmdDb2RlUmVxdWVzdBIMCgRjb2RlGAEgASgJIjEKGENoZWNrUGFpcmluZ0NvZGVSZXNwb25zZRIVCg1jb21wdXRlcl9uYW1lGAEgASgJIncKFkNyZWF0ZUhvdXNlaG9sZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSFAoMcGFpcmluZ19jb2RlGAQgASgJEhQKDHNlcnZlcl9sYWJlbBgFIAEoCSJKChdDcmVhdGVIb3VzZWhvbGRSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiKwoTR2V0SG91c2Vob2xkUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAki8AEKFEdldEhvdXNlaG9sZFJlc3BvbnNlEi8KCWhvdXNlaG9sZBgBIAEoCzIcLm1vbmV5bWFwLmNsb3VkLnYxLkhvdXNlaG9sZBIqCgdtZW1iZXJzGAIgAygLMhkubW9uZXltYXAuY2xvdWQudjEuTWVtYmVyEjUKDWpvaW5fcmVxdWVzdHMYAyADKAsyHi5tb25leW1hcC5jbG91ZC52MS5Kb2luUmVxdWVzdBITCgtpbnZpdGVfY29kZRgEIAEoCRIvCg5zdWdnZXN0ZWRfcm9sZRgFIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUivwEKFlVwZGF0ZUhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARI0Cg5zdWdnZXN0ZWRfcm9sZRgDIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGVIAYgBARIZCgxzZXJ2ZXJfbGFiZWwYBCABKAlIAogBAUIHCgVfbmFtZUIRCg9fc3VnZ2VzdGVkX3JvbGVCDwoNX3NlcnZlcl9sYWJlbCJKChdVcGRhdGVIb3VzZWhvbGRSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiRAoWRGVsZXRlSG91c2Vob2xkUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSFAoMY29uZmlybV9uYW1lGAIgASgJIhkKF0RlbGV0ZUhvdXNlaG9sZFJlc3BvbnNlIjoKE0xpc3RBY3Rpdml0eVJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg0KBWxpbWl0GAIgASgNIkYKFExpc3RBY3Rpdml0eVJlc3BvbnNlEi4KBWl0ZW1zGAEgAygLMh8ubW9uZXltYXAuY2xvdWQudjEuQWN0aXZpdHlJdGVtIn4KDEFjdGl2aXR5SXRlbRIPCgd1c2VyX2lkGAEgASgJEiYKAmF0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YAyABKAkSFQoNb3RoZXJfdXNlcl9pZBgEIAEoCRIOCgZkZXRhaWwYBSABKAkiLQoWQ2hlY2tJbnZpdGVDb2RlUmVxdWVzdBITCgtpbnZpdGVfY29kZRgBIAEoCSIxChdDaGVja0ludml0ZUNvZGVSZXNwb25zZRIWCg5ob3VzZWhvbGRfbmFtZRgBIAEoCSInChBBc2tUb0pvaW5SZXF1ZXN0EhMKC2ludml0ZV9jb2RlGAEgASgJIkEKEUFza1RvSm9pblJlc3BvbnNlEhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIWCg5ob3VzZWhvbGRfbmFtZRgCIAEoCSIwChhDYW5jZWxKb2luUmVxdWVzdFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIhsKGUNhbmNlbEpvaW5SZXF1ZXN0UmVzcG9uc2UiYgoSQWRtaXRNZW1iZXJSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEiUKBHJvbGUYAyABKA4yFy5tb25leW1hcC5jbG91ZC52MS5Sb2xlIkAKE0FkbWl0TWVtYmVyUmVzcG9uc2USKQoGbWVtYmVyGAEgASgLMhkubW9uZXltYXAuY2xvdWQudjEuTWVtYmVyIkIKGURlY2xpbmVKb2luUmVxdWVzdFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkiHAoaRGVjbGluZUpvaW5SZXF1ZXN0UmVzcG9uc2UiMwobUmVnZW5lcmF0ZUludml0ZUNvZGVSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIzChxSZWdlbmVyYXRlSW52aXRlQ29kZVJlc3BvbnNlEhMKC2ludml0ZV9jb2RlGAEgASgJImQKFFNldE1lbWJlclJvbGVSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJEiUKBHJvbGUYAyABKA4yFy5tb25leW1hcC5jbG91ZC52MS5Sb2xlIkIKFVNldE1lbWJlclJvbGVSZXNwb25zZRIpCgZtZW1iZXIYASABKAsyGS5tb25leW1hcC5jbG91ZC52MS5NZW1iZXIiPAoTUmVtb3ZlTWVtYmVyUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCSIWChRSZW1vdmVNZW1iZXJSZXNwb25zZSItChVMZWF2ZUhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIhgKFkxlYXZlSG91c2Vob2xkUmVzcG9uc2UibgoRTW92ZVNlcnZlclJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEhQKDHBhaXJpbmdfY29kZRgCIAEoCRIUCgxzZXJ2ZXJfbGFiZWwYAyABKAkSFwoPd2l0aG91dF9yZWNvcmRzGAQgASgIIkUKEk1vdmVTZXJ2ZXJSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiLwoXQ2FuY2VsU2VydmVyTW92ZVJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIhoKGENhbmNlbFNlcnZlck1vdmVSZXNwb25zZSIrChNVcGRhdGVTZXJ2ZXJSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIWChRVcGRhdGVTZXJ2ZXJSZXNwb25zZSIwChhDcmVhdGVBY2Nlc3NUb2tlblJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJIoMBChlDcmVhdGVBY2Nlc3NUb2tlblJlc3BvbnNlEhQKDGFjY2Vzc190b2tlbhgBIAEoCRIuCgpleHBpcmVzX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBILCgN1cmwYAyABKAkSEwoLY2hhbm5lbF9rZXkYBCABKAwiMQoXR2V0UmVmZXJlbmNlRGF0YVJlcXVlc3QSDwoCb24YASABKAlIAIgBAUIFCgNfb24iuwEKGEdldFJlZmVyZW5jZURhdGFSZXNwb25zZRIKCgJvbhgBIAEoCRIwCgZwcmljZXMYAiADKAsyIC5tb25leW1hcC5jbG91ZC52MS5TZWN1cml0eVByaWNlEi4KBXJhdGVzGAMgAygLMh8ubW9uZXltYXAuY2xvdWQudjEuRXhjaGFuZ2VSYXRlEjEKC3Rmc2FfbGltaXRzGAQgAygLMhwubW9uZXltYXAuY2xvdWQudjEuVGZzYUxpbWl0ImMKDVNlY3VyaXR5UHJpY2USDgoGc3ltYm9sGAEgASgJEhAKCGV4Y2hhbmdlGAIgASgJEgwKBG5hbWUYAyABKAkSEAoIY3VycmVuY3kYBCABKAkSEAoIY2xvc2VfZTgYBSABKAMiMAoMRXhjaGFuZ2VSYXRlEhAKCGN1cnJlbmN5GAEgASgJEg4KBmNhZF9lOBgCIAEoAyIvCglUZnNhTGltaXQSDAoEeWVhchgBIAEoBRIUCgxhbW91bnRfY2VudHMYAiABKAMqTgoEUm9sZRIUChBST0xFX1VOU1BFQ0lGSUVEEAASDwoLUk9MRV9WSUVXRVIQARIPCgtST0xFX0VESVRPUhACEg4KClJPTEVfT1dORVIQAyrdAQoJTW92ZVN0YXRlEhoKFk1PVkVfU1RBVEVfVU5TUEVDSUZJRUQQABIWChJNT1ZFX1NUQVRFX0NPUFlJTkcQARIYChRNT1ZFX1NUQVRFX0ZJTklTSElORxACEiEKHU1PVkVfU1RBVEVfTkVXX1NFUlZFUl9PRkZMSU5FEAMSJQohTU9WRV9TVEFURV9PTERfU0VSVkVSX1VOUkVBQ0hBQkxFEAQSIQodTU9WRV9TVEFURV9ORVdfU0VSVkVSX1RPT19PTEQQBRIVChFNT1ZFX1NUQVRFX0ZBSUxFRBAGKrMBCgtTZXJ2ZXJTdGF0ZRIcChhTRVJWRVJfU1RBVEVfVU5TUEVDSUZJRUQQABIXChNTRVJWRVJfU1RBVEVfT05MSU5FEAESGAoUU0VSVkVSX1NUQVRFX09GRkxJTkUQAhIZChVTRVJWRVJfU1RBVEVfVVBEQVRJTkcQAxIYChRTRVJWRVJfU1RBVEVfVE9PX09MRBAEEh4KGlNFUlZFUl9TVEFURV9VUERBVEVfRkFJTEVEEAUyrgEKC1VzZXJTZXJ2aWNlEkoKBUdldE1lEh8ubW9uZXltYXAuY2xvdWQudjEuR2V0TWVSZXF1ZXN0GiAubW9uZXltYXAuY2xvdWQudjEuR2V0TWVSZXNwb25zZRJTCghVcGRhdGVNZRIiLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZU1lUmVxdWVzdBojLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZU1lUmVzcG9uc2Uy0A4KEEhvdXNlaG9sZFNlcnZpY2USawoQQ2hlY2tQYWlyaW5nQ29kZRIqLm1vbmV5bWFwLmNsb3VkLnYxLkNoZWNrUGFpcmluZ0NvZGVSZXF1ZXN0GisubW9uZXltYXAuY2xvdWQudjEuQ2hlY2tQYWlyaW5nQ29kZVJlc3BvbnNlEmgKD0NyZWF0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5DcmVhdGVIb3VzZWhvbGRSZXNwb25zZRJfCgxHZXRIb3VzZWhvbGQSJi5tb25leW1hcC5jbG91ZC52MS5HZXRIb3VzZWhvbGRSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuR2V0SG91c2Vob2xkUmVzcG9uc2USaAoPVXBkYXRlSG91c2Vob2xkEikubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlSG91c2Vob2xkUmVxdWVzdBoqLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZUhvdXNlaG9sZFJlc3BvbnNlEmgKD0RlbGV0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLkRlbGV0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5EZWxldGVIb3VzZWhvbGRSZXNwb25zZRJfCgxMaXN0QWN0aXZpdHkSJi5tb25leW1hcC5jbG91ZC52MS5MaXN0QWN0aXZpdHlSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuTGlzdEFjdGl2aXR5UmVzcG9uc2USaAoPQ2hlY2tJbnZpdGVDb2RlEikubW9uZXltYXAuY2xvdWQudjEuQ2hlY2tJbnZpdGVDb2RlUmVxdWVzdBoqLm1vbmV5bWFwLmNsb3VkLnYxLkNoZWNrSW52aXRlQ29kZVJlc3BvbnNlElYKCUFza1RvSm9pbhIjLm1vbmV5bWFwLmNsb3VkLnYxLkFza1RvSm9pblJlcXVlc3QaJC5tb25leW1hcC5jbG91ZC52MS5Bc2tUb0pvaW5SZXNwb25zZRJuChFDYW5jZWxKb2luUmVxdWVzdBIrLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVxdWVzdBosLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVzcG9uc2USXAoLQWRtaXRNZW1iZXISJS5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlcXVlc3QaJi5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlc3BvbnNlEnEKEkRlY2xpbmVKb2luUmVxdWVzdBIsLm1vbmV5bWFwLmNsb3VkLnYxLkRlY2xpbmVKb2luUmVxdWVzdFJlcXVlc3QaLS5tb25leW1hcC5jbG91ZC52MS5EZWNsaW5lSm9pblJlcXVlc3RSZXNwb25zZRJ3ChRSZWdlbmVyYXRlSW52aXRlQ29kZRIuLm1vbmV5bWFwLmNsb3VkLnYxLlJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVxdWVzdBovLm1vbmV5bWFwLmNsb3VkLnYxLlJlZ2VuZXJhdGVJbnZpdGVDb2RlUmVzcG9uc2USYgoNU2V0TWVtYmVyUm9sZRInLm1vbmV5bWFwLmNsb3VkLnYxLlNldE1lbWJlclJvbGVSZXF1ZXN0GigubW9uZXltYXAuY2xvdWQudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlEl8KDFJlbW92ZU1lbWJlchImLm1vbmV5bWFwLmNsb3VkLnYxLlJlbW92ZU1lbWJlclJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5SZW1vdmVNZW1iZXJSZXNwb25zZRJlCg5MZWF2ZUhvdXNlaG9sZBIoLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVxdWVzdBopLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVzcG9uc2USWQoKTW92ZVNlcnZlchIkLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVTZXJ2ZXJSZXF1ZXN0GiUubW9uZXltYXAuY2xvdWQudjEuTW92ZVNlcnZlclJlc3BvbnNlEmsKEENhbmNlbFNlcnZlck1vdmUSKi5tb25leW1hcC5jbG91ZC52MS5DYW5jZWxTZXJ2ZXJNb3ZlUmVxdWVzdBorLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbFNlcnZlck1vdmVSZXNwb25zZRJfCgxVcGRhdGVTZXJ2ZXISJi5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVTZXJ2ZXJSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlU2VydmVyUmVzcG9uc2UyhAEKEkFjY2Vzc1Rva2VuU2VydmljZRJuChFDcmVhdGVBY2Nlc3NUb2tlbhIrLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBosLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2UygwEKFFJlZmVyZW5jZURhdGFTZXJ2aWNlEmsKEEdldFJlZmVyZW5jZURhdGESKi5tb25leW1hcC5jbG91ZC52MS5HZXRSZWZlcmVuY2VEYXRhUmVxdWVzdBorLm1vbmV5bWFwLmNsb3VkLnYxLkdldFJlZmVyZW5jZURhdGFSZXNwb25zZUJRWk9naXRodWIuY29tL3R5Mmh1YW5nL21vbmV5bWFwL3BhY2thZ2VzL2NvbnRyYWN0L2dlbi9nby9tb25leW1hcC9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_google_protobuf_timestamp]);
+  fileDesc("Ch1tb25leW1hcC9jbG91ZC92MS9jbG91ZC5wcm90bxIRbW9uZXltYXAuY2xvdWQudjEiLwoEVXNlchIKCgJpZBgBIAEoCRIMCgRuYW1lGAIgASgJEg0KBWVtYWlsGAMgASgJIpMCCglIb3VzZWhvbGQSCgoCaWQYASABKAkSDAoEbmFtZRgCIAEoCRIQCghjdXJyZW5jeRgDIAEoCRIoCgdteV9yb2xlGAQgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZRItCgZzZXJ2ZXIYBSABKAsyHS5tb25leW1hcC5jbG91ZC52MS5Ib21lU2VydmVyEisKBG1vdmUYBiABKAsyHS5tb25leW1hcC5jbG91ZC52MS5TZXJ2ZXJNb3ZlEhQKDG5lZWRzX2ludml0ZRgHIAEoCBIUCgxvdGhlcl9vd25lcnMYCCADKAkSFAoMbG9zdF9kZXZpY2VzGAkgASgIEhIKCmNhbl9kZWxldGUYCiABKAgiTwoKU2VydmVyTW92ZRIUCgxzZXJ2ZXJfbGFiZWwYASABKAkSKwoFc3RhdGUYAiABKA4yHC5tb25leW1hcC5jbG91ZC52MS5Nb3ZlU3RhdGUi3gEKBk1lbWJlchIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlchIlCgRyb2xlGAIgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZRItCglqb2luZWRfYXQYAyABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEisKB2xlZnRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEhQKDG5lZWRzX2ludml0ZRgFIAEoCBIUCgxsb3N0X2RldmljZXMYBiABKAgi6gEKC0pvaW5SZXF1ZXN0EiUKBHVzZXIYASABKAsyFy5tb25leW1hcC5jbG91ZC52MS5Vc2VyEiwKCGFza2VkX2F0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBISCgppbnZpdGVfa2V5GAMgASgMEhEKCXNpZ25hdHVyZRgEIAEoDBIwCghpZGVudGl0eRgFIAEoCzIeLm1vbmV5bWFwLmlkZW50aXR5LnYxLklkZW50aXR5Ei0KDGN1cnJlbnRfcm9sZRgGIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGUipAMKCkhvbWVTZXJ2ZXISCgoCaWQYASABKAkSDQoFbGFiZWwYAiABKAkSLQoFc3RhdGUYAyABKA4yHi5tb25leW1hcC5jbG91ZC52MS5TZXJ2ZXJTdGF0ZRIwCgxsYXN0X3NlZW5fYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEg8KB3ZlcnNpb24YBSABKAkSFgoObGF0ZXN0X3ZlcnNpb24YBiABKAkSEwoLdXBkYXRlX3N0ZXAYByABKA0SFQoNYmFja3VwX3dlZWtseRgIIAEoCBIWCg5iYWNrdXBfd2Vla2RheRgJIAEoDRITCgtiYWNrdXBfaG91chgKIAEoDRIyCg5sYXN0X2JhY2t1cF9hdBgLIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASEQoJdGltZV96b25lGAwgASgJEhMKC2NoYW5uZWxfa2V5GA0gASgMEhYKDmJhY2t1cF9mYWlsaW5nGA4gASgIEhIKCmNhbl91cGRhdGUYDyABKAgSEAoIcHJvdG9jb2wYECABKA0iDgoMR2V0TWVSZXF1ZXN0IpsBCg1HZXRNZVJlc3BvbnNlEiUKBHVzZXIYASABKAsyFy5tb25leW1hcC5jbG91ZC52MS5Vc2VyEjAKCmhvdXNlaG9sZHMYAiADKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQSMQoLd2FpdGluZ19mb3IYAyADKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiHwoPVXBkYXRlTWVSZXF1ZXN0EgwKBG5hbWUYASABKAkiOQoQVXBkYXRlTWVSZXNwb25zZRIlCgR1c2VyGAEgASgLMhcubW9uZXltYXAuY2xvdWQudjEuVXNlciInChdDaGVja1BhaXJpbmdDb2RlUmVxdWVzdBIMCgRjb2RlGAEgASgJIjEKGENoZWNrUGFpcmluZ0NvZGVSZXNwb25zZRIVCg1jb21wdXRlcl9uYW1lGAEgASgJIncKFkNyZWF0ZUhvdXNlaG9sZFJlcXVlc3QSDAoEbmFtZRgBIAEoCRIQCghjdXJyZW5jeRgCIAEoCRIRCgl0aW1lX3pvbmUYAyABKAkSFAoMcGFpcmluZ19jb2RlGAQgASgJEhQKDHNlcnZlcl9sYWJlbBgFIAEoCSJKChdDcmVhdGVIb3VzZWhvbGRSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiKwoTR2V0SG91c2Vob2xkUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAki4QEKFEdldEhvdXNlaG9sZFJlc3BvbnNlEi8KCWhvdXNlaG9sZBgBIAEoCzIcLm1vbmV5bWFwLmNsb3VkLnYxLkhvdXNlaG9sZBIqCgdtZW1iZXJzGAIgAygLMhkubW9uZXltYXAuY2xvdWQudjEuTWVtYmVyEjUKDWpvaW5fcmVxdWVzdHMYAyADKAsyHi5tb25leW1hcC5jbG91ZC52MS5Kb2luUmVxdWVzdBIvCg5zdWdnZXN0ZWRfcm9sZRgFIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGVKBAgEEAUivwEKFlVwZGF0ZUhvdXNlaG9sZFJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEhEKBG5hbWUYAiABKAlIAIgBARI0Cg5zdWdnZXN0ZWRfcm9sZRgDIAEoDjIXLm1vbmV5bWFwLmNsb3VkLnYxLlJvbGVIAYgBARIZCgxzZXJ2ZXJfbGFiZWwYBCABKAlIAogBAUIHCgVfbmFtZUIRCg9fc3VnZ2VzdGVkX3JvbGVCDwoNX3NlcnZlcl9sYWJlbCJKChdVcGRhdGVIb3VzZWhvbGRSZXNwb25zZRIvCglob3VzZWhvbGQYASABKAsyHC5tb25leW1hcC5jbG91ZC52MS5Ib3VzZWhvbGQiRAoWRGVsZXRlSG91c2Vob2xkUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSFAoMY29uZmlybV9uYW1lGAIgASgJIhkKF0RlbGV0ZUhvdXNlaG9sZFJlc3BvbnNlIjoKE0xpc3RBY3Rpdml0eVJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg0KBWxpbWl0GAIgASgNIkYKFExpc3RBY3Rpdml0eVJlc3BvbnNlEi4KBWl0ZW1zGAEgAygLMh8ubW9uZXltYXAuY2xvdWQudjEuQWN0aXZpdHlJdGVtIn4KDEFjdGl2aXR5SXRlbRIPCgd1c2VyX2lkGAEgASgJEiYKAmF0GAIgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcBIOCgZhY3Rpb24YAyABKAkSFQoNb3RoZXJfdXNlcl9pZBgEIAEoCRIOCgZkZXRhaWwYBSABKAkiKAoSQ2hlY2tJbnZpdGVSZXF1ZXN0EhIKCmludml0ZV9rZXkYASABKAwiQwoTQ2hlY2tJbnZpdGVSZXNwb25zZRIWCg5ob3VzZWhvbGRfbmFtZRgBIAEoCRIUCgxob3VzZWhvbGRfaWQYAiABKAkiPwoQQXNrVG9Kb2luUmVxdWVzdBISCgppbnZpdGVfa2V5GAIgASgMEhEKCXNpZ25hdHVyZRgDIAEoDEoECAEQAiJBChFBc2tUb0pvaW5SZXNwb25zZRIUCgxob3VzZWhvbGRfaWQYASABKAkSFgoOaG91c2Vob2xkX25hbWUYAiABKAkiMAoYQ2FuY2VsSm9pblJlcXVlc3RSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIbChlDYW5jZWxKb2luUmVxdWVzdFJlc3BvbnNlImIKEkFkbWl0TWVtYmVyUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIlCgRyb2xlGAMgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZSJAChNBZG1pdE1lbWJlclJlc3BvbnNlEikKBm1lbWJlchgBIAEoCzIZLm1vbmV5bWFwLmNsb3VkLnYxLk1lbWJlciJCChlEZWNsaW5lSm9pblJlcXVlc3RSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIPCgd1c2VyX2lkGAIgASgJIhwKGkRlY2xpbmVKb2luUmVxdWVzdFJlc3BvbnNlIjgKE0NyZWF0ZUludml0ZVJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEgsKA2tleRgCIAEoDCJGChRDcmVhdGVJbnZpdGVSZXNwb25zZRIuCgpleHBpcmVzX2F0GAEgASgLMhouZ29vZ2xlLnByb3RvYnVmLlRpbWVzdGFtcCJkChRTZXRNZW1iZXJSb2xlUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkSDwoHdXNlcl9pZBgCIAEoCRIlCgRyb2xlGAMgASgOMhcubW9uZXltYXAuY2xvdWQudjEuUm9sZSJCChVTZXRNZW1iZXJSb2xlUmVzcG9uc2USKQoGbWVtYmVyGAEgASgLMhkubW9uZXltYXAuY2xvdWQudjEuTWVtYmVyIjwKE1JlbW92ZU1lbWJlclJlcXVlc3QSFAoMaG91c2Vob2xkX2lkGAEgASgJEg8KB3VzZXJfaWQYAiABKAkiFgoUUmVtb3ZlTWVtYmVyUmVzcG9uc2UiLQoVTGVhdmVIb3VzZWhvbGRSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIYChZMZWF2ZUhvdXNlaG9sZFJlc3BvbnNlIm4KEU1vdmVTZXJ2ZXJSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCRIUCgxwYWlyaW5nX2NvZGUYAiABKAkSFAoMc2VydmVyX2xhYmVsGAMgASgJEhcKD3dpdGhvdXRfcmVjb3JkcxgEIAEoCCJFChJNb3ZlU2VydmVyUmVzcG9uc2USLwoJaG91c2Vob2xkGAEgASgLMhwubW9uZXltYXAuY2xvdWQudjEuSG91c2Vob2xkIi8KF0NhbmNlbFNlcnZlck1vdmVSZXF1ZXN0EhQKDGhvdXNlaG9sZF9pZBgBIAEoCSIaChhDYW5jZWxTZXJ2ZXJNb3ZlUmVzcG9uc2UiKwoTVXBkYXRlU2VydmVyUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkiFgoUVXBkYXRlU2VydmVyUmVzcG9uc2UizgEKBkRldmljZRISCgpwdWJsaWNfa2V5GAEgASgMEgwKBG5hbWUYAiABKAkSKwoEa2luZBgDIAEoDjIdLm1vbmV5bWFwLmNsb3VkLnYxLkRldmljZUtpbmQSLAoIYWRkZWRfYXQYBCABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEjAKDGxhc3RfdXNlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASFQoNb3JpZ2luYWxfbmFtZRgGIAEoCSInChFHZXREZXZpY2VzUmVxdWVzdBISCgpkZXZpY2Vfa2V5GAEgASgMIvACChJHZXREZXZpY2VzUmVzcG9uc2USMAoIaWRlbnRpdHkYASABKAsyHi5tb25leW1hcC5pZGVudGl0eS52MS5JZGVudGl0eRIqCgdkZXZpY2VzGAIgAygLMhkubW9uZXltYXAuY2xvdWQudjEuRGV2aWNlEhEKCWlzX2xpbmtlZBgDIAEoCBISCgpzZXNzaW9uX2lkGAQgASgJEg8KB3VzZXJfaWQYCCABKAkSNAoJYXBwcm92YWxzGAUgAygLMiEubW9uZXltYXAuY2xvdWQudjEuRGV2aWNlQXBwcm92YWwSNQoRbmV3ZXJfaWRlbnRpdHlfYXQYBiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEiEKGW5ld2VyX2lkZW50aXR5X2hvdXNlaG9sZHMYByADKAkSHwoXb3duX2lkZW50aXR5X2hvdXNlaG9sZHMYCiADKAkSEwoLaXNfcmVwbGFjZWQYCSABKAgiqAEKDkRldmljZUFwcHJvdmFsEgoKAmlkGAEgASgJEhIKCmRldmljZV9rZXkYAiABKAwSDAoEbmFtZRgDIAEoCRIrCgRraW5kGAQgASgOMh0ubW9uZXltYXAuY2xvdWQudjEuRGV2aWNlS2luZBIsCghhc2tlZF9hdBgFIAEoCzIaLmdvb2dsZS5wcm90b2J1Zi5UaW1lc3RhbXASDQoFY3BhY2UYBiABKAwiOwoSTGlua1Nlc3Npb25SZXF1ZXN0EhIKCmRldmljZV9rZXkYASABKAwSEQoJc2lnbmF0dXJlGAIgASgMIhUKE0xpbmtTZXNzaW9uUmVzcG9uc2UisAEKFFN0YXJ0SWRlbnRpdHlSZXF1ZXN0EjgKCXN0YXRlbWVudBgBIAEoCzIlLm1vbmV5bWFwLmlkZW50aXR5LnYxLlNpZ25lZFN0YXRlbWVudBIRCglzaWduYXR1cmUYAiABKAwSDAoEbmFtZRgDIAEoCRIrCgRraW5kGAQgASgOMh0ubW9uZXltYXAuY2xvdWQudjEuRGV2aWNlS2luZBIQCghyZXBsYWNlcxgFIAEoDCIXChVTdGFydElkZW50aXR5UmVzcG9uc2UiiAEKFUFza0ZvckFwcHJvdmFsUmVxdWVzdBISCgpkZXZpY2Vfa2V5GAEgASgMEgwKBG5hbWUYAiABKAkSKwoEa2luZBgDIAEoDjIdLm1vbmV5bWFwLmNsb3VkLnYxLkRldmljZUtpbmQSDQoFY3BhY2UYBCABKAwSEQoJc2lnbmF0dXJlGAUgASgMIi0KFkFza0ZvckFwcHJvdmFsUmVzcG9uc2USEwoLYXBwcm92YWxfaWQYASABKAkiKQoSR2V0QXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJIm0KE0dldEFwcHJvdmFsUmVzcG9uc2USDgoGYW5zd2VyGAEgASgMEhMKC2lkZW50aXR5X2lkGAIgASgMEhsKE2Fuc3dlcl9jb25maXJtYXRpb24YAyABKAwSFAoMY29uZmlybWF0aW9uGAQgASgMImYKFUFuc3dlckFwcHJvdmFsUmVxdWVzdBITCgthcHByb3ZhbF9pZBgBIAEoCRINCgVjcGFjZRgCIAEoDBITCgtpZGVudGl0eV9pZBgDIAEoDBIUCgxjb25maXJtYXRpb24YBCABKAwiGAoWQW5zd2VyQXBwcm92YWxSZXNwb25zZSJoChZDb25maXJtQXBwcm92YWxSZXF1ZXN0EhMKC2FwcHJvdmFsX2lkGAEgASgJEhQKDGNvbmZpcm1hdGlvbhgCIAEoDBITCgtpZGVudGl0eV9pZBgDIAEoDBIOCgZhbnN3ZXIYBCABKAwiGQoXQ29uZmlybUFwcHJvdmFsUmVzcG9uc2UiLgoXV2l0aGRyYXdBcHByb3ZhbFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkiGgoYV2l0aGRyYXdBcHByb3ZhbFJlc3BvbnNlIi0KFkRlY2xpbmVBcHByb3ZhbFJlcXVlc3QSEwoLYXBwcm92YWxfaWQYASABKAkiGQoXRGVjbGluZUFwcHJvdmFsUmVzcG9uc2UiZQoUQ2hhbmdlRGV2aWNlc1JlcXVlc3QSOAoJc3RhdGVtZW50GAEgASgLMiUubW9uZXltYXAuaWRlbnRpdHkudjEuU2lnbmVkU3RhdGVtZW50EhMKC2FwcHJvdmFsX2lkGAIgASgJIhcKFUNoYW5nZURldmljZXNSZXNwb25zZSI3ChNSZW5hbWVEZXZpY2VSZXF1ZXN0EhIKCmRldmljZV9rZXkYASABKAwSDAoEbmFtZRgCIAEoCSIWChRSZW5hbWVEZXZpY2VSZXNwb25zZSIVChNLZWVwSWRlbnRpdHlSZXF1ZXN0IhYKFEtlZXBJZGVudGl0eVJlc3BvbnNlIjAKGENyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBIUCgxob3VzZWhvbGRfaWQYASABKAkitQEKGUNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2USFAoMYWNjZXNzX3Rva2VuGAEgASgJEi4KCmV4cGlyZXNfYXQYAiABKAsyGi5nb29nbGUucHJvdG9idWYuVGltZXN0YW1wEgsKA3VybBgDIAEoCRITCgtjaGFubmVsX2tleRgEIAEoDBIwCghpZGVudGl0eRgFIAEoCzIeLm1vbmV5bWFwLmlkZW50aXR5LnYxLklkZW50aXR5IjEKF0dldFJlZmVyZW5jZURhdGFSZXF1ZXN0Eg8KAm9uGAEgASgJSACIAQFCBQoDX29uIrsBChhHZXRSZWZlcmVuY2VEYXRhUmVzcG9uc2USCgoCb24YASABKAkSMAoGcHJpY2VzGAIgAygLMiAubW9uZXltYXAuY2xvdWQudjEuU2VjdXJpdHlQcmljZRIuCgVyYXRlcxgDIAMoCzIfLm1vbmV5bWFwLmNsb3VkLnYxLkV4Y2hhbmdlUmF0ZRIxCgt0ZnNhX2xpbWl0cxgEIAMoCzIcLm1vbmV5bWFwLmNsb3VkLnYxLlRmc2FMaW1pdCJjCg1TZWN1cml0eVByaWNlEg4KBnN5bWJvbBgBIAEoCRIQCghleGNoYW5nZRgCIAEoCRIMCgRuYW1lGAMgASgJEhAKCGN1cnJlbmN5GAQgASgJEhAKCGNsb3NlX2U4GAUgASgDIjAKDEV4Y2hhbmdlUmF0ZRIQCghjdXJyZW5jeRgBIAEoCRIOCgZjYWRfZTgYAiABKAMiLwoJVGZzYUxpbWl0EgwKBHllYXIYASABKAUSFAoMYW1vdW50X2NlbnRzGAIgASgDKk4KBFJvbGUSFAoQUk9MRV9VTlNQRUNJRklFRBAAEg8KC1JPTEVfVklFV0VSEAESDwoLUk9MRV9FRElUT1IQAhIOCgpST0xFX09XTkVSEAMq3QEKCU1vdmVTdGF0ZRIaChZNT1ZFX1NUQVRFX1VOU1BFQ0lGSUVEEAASFgoSTU9WRV9TVEFURV9DT1BZSU5HEAESGAoUTU9WRV9TVEFURV9GSU5JU0hJTkcQAhIhCh1NT1ZFX1NUQVRFX05FV19TRVJWRVJfT0ZGTElORRADEiUKIU1PVkVfU1RBVEVfT0xEX1NFUlZFUl9VTlJFQUNIQUJMRRAEEiEKHU1PVkVfU1RBVEVfTkVXX1NFUlZFUl9UT09fT0xEEAUSFQoRTU9WRV9TVEFURV9GQUlMRUQQBiqzAQoLU2VydmVyU3RhdGUSHAoYU0VSVkVSX1NUQVRFX1VOU1BFQ0lGSUVEEAASFwoTU0VSVkVSX1NUQVRFX09OTElORRABEhgKFFNFUlZFUl9TVEFURV9PRkZMSU5FEAISGQoVU0VSVkVSX1NUQVRFX1VQREFUSU5HEAMSGAoUU0VSVkVSX1NUQVRFX1RPT19PTEQQBBIeChpTRVJWRVJfU1RBVEVfVVBEQVRFX0ZBSUxFRBAFKloKCkRldmljZUtpbmQSGwoXREVWSUNFX0tJTkRfVU5TUEVDSUZJRUQQABIYChRERVZJQ0VfS0lORF9DT01QVVRFUhABEhUKEURFVklDRV9LSU5EX1BIT05FEAIyrgEKC1VzZXJTZXJ2aWNlEkoKBUdldE1lEh8ubW9uZXltYXAuY2xvdWQudjEuR2V0TWVSZXF1ZXN0GiAubW9uZXltYXAuY2xvdWQudjEuR2V0TWVSZXNwb25zZRJTCghVcGRhdGVNZRIiLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZU1lUmVxdWVzdBojLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZU1lUmVzcG9uc2UyrA4KEEhvdXNlaG9sZFNlcnZpY2USawoQQ2hlY2tQYWlyaW5nQ29kZRIqLm1vbmV5bWFwLmNsb3VkLnYxLkNoZWNrUGFpcmluZ0NvZGVSZXF1ZXN0GisubW9uZXltYXAuY2xvdWQudjEuQ2hlY2tQYWlyaW5nQ29kZVJlc3BvbnNlEmgKD0NyZWF0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5DcmVhdGVIb3VzZWhvbGRSZXNwb25zZRJfCgxHZXRIb3VzZWhvbGQSJi5tb25leW1hcC5jbG91ZC52MS5HZXRIb3VzZWhvbGRSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuR2V0SG91c2Vob2xkUmVzcG9uc2USaAoPVXBkYXRlSG91c2Vob2xkEikubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlSG91c2Vob2xkUmVxdWVzdBoqLm1vbmV5bWFwLmNsb3VkLnYxLlVwZGF0ZUhvdXNlaG9sZFJlc3BvbnNlEmgKD0RlbGV0ZUhvdXNlaG9sZBIpLm1vbmV5bWFwLmNsb3VkLnYxLkRlbGV0ZUhvdXNlaG9sZFJlcXVlc3QaKi5tb25leW1hcC5jbG91ZC52MS5EZWxldGVIb3VzZWhvbGRSZXNwb25zZRJfCgxMaXN0QWN0aXZpdHkSJi5tb25leW1hcC5jbG91ZC52MS5MaXN0QWN0aXZpdHlSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuTGlzdEFjdGl2aXR5UmVzcG9uc2USXAoLQ2hlY2tJbnZpdGUSJS5tb25leW1hcC5jbG91ZC52MS5DaGVja0ludml0ZVJlcXVlc3QaJi5tb25leW1hcC5jbG91ZC52MS5DaGVja0ludml0ZVJlc3BvbnNlElYKCUFza1RvSm9pbhIjLm1vbmV5bWFwLmNsb3VkLnYxLkFza1RvSm9pblJlcXVlc3QaJC5tb25leW1hcC5jbG91ZC52MS5Bc2tUb0pvaW5SZXNwb25zZRJuChFDYW5jZWxKb2luUmVxdWVzdBIrLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVxdWVzdBosLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbEpvaW5SZXF1ZXN0UmVzcG9uc2USXAoLQWRtaXRNZW1iZXISJS5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlcXVlc3QaJi5tb25leW1hcC5jbG91ZC52MS5BZG1pdE1lbWJlclJlc3BvbnNlEnEKEkRlY2xpbmVKb2luUmVxdWVzdBIsLm1vbmV5bWFwLmNsb3VkLnYxLkRlY2xpbmVKb2luUmVxdWVzdFJlcXVlc3QaLS5tb25leW1hcC5jbG91ZC52MS5EZWNsaW5lSm9pblJlcXVlc3RSZXNwb25zZRJfCgxDcmVhdGVJbnZpdGUSJi5tb25leW1hcC5jbG91ZC52MS5DcmVhdGVJbnZpdGVSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuQ3JlYXRlSW52aXRlUmVzcG9uc2USYgoNU2V0TWVtYmVyUm9sZRInLm1vbmV5bWFwLmNsb3VkLnYxLlNldE1lbWJlclJvbGVSZXF1ZXN0GigubW9uZXltYXAuY2xvdWQudjEuU2V0TWVtYmVyUm9sZVJlc3BvbnNlEl8KDFJlbW92ZU1lbWJlchImLm1vbmV5bWFwLmNsb3VkLnYxLlJlbW92ZU1lbWJlclJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5SZW1vdmVNZW1iZXJSZXNwb25zZRJlCg5MZWF2ZUhvdXNlaG9sZBIoLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVxdWVzdBopLm1vbmV5bWFwLmNsb3VkLnYxLkxlYXZlSG91c2Vob2xkUmVzcG9uc2USWQoKTW92ZVNlcnZlchIkLm1vbmV5bWFwLmNsb3VkLnYxLk1vdmVTZXJ2ZXJSZXF1ZXN0GiUubW9uZXltYXAuY2xvdWQudjEuTW92ZVNlcnZlclJlc3BvbnNlEmsKEENhbmNlbFNlcnZlck1vdmUSKi5tb25leW1hcC5jbG91ZC52MS5DYW5jZWxTZXJ2ZXJNb3ZlUmVxdWVzdBorLm1vbmV5bWFwLmNsb3VkLnYxLkNhbmNlbFNlcnZlck1vdmVSZXNwb25zZRJfCgxVcGRhdGVTZXJ2ZXISJi5tb25leW1hcC5jbG91ZC52MS5VcGRhdGVTZXJ2ZXJSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuVXBkYXRlU2VydmVyUmVzcG9uc2UyvwkKDURldmljZVNlcnZpY2USWQoKR2V0RGV2aWNlcxIkLm1vbmV5bWFwLmNsb3VkLnYxLkdldERldmljZXNSZXF1ZXN0GiUubW9uZXltYXAuY2xvdWQudjEuR2V0RGV2aWNlc1Jlc3BvbnNlElwKC0xpbmtTZXNzaW9uEiUubW9uZXltYXAuY2xvdWQudjEuTGlua1Nlc3Npb25SZXF1ZXN0GiYubW9uZXltYXAuY2xvdWQudjEuTGlua1Nlc3Npb25SZXNwb25zZRJiCg1TdGFydElkZW50aXR5EicubW9uZXltYXAuY2xvdWQudjEuU3RhcnRJZGVudGl0eVJlcXVlc3QaKC5tb25leW1hcC5jbG91ZC52MS5TdGFydElkZW50aXR5UmVzcG9uc2USZQoOQXNrRm9yQXBwcm92YWwSKC5tb25leW1hcC5jbG91ZC52MS5Bc2tGb3JBcHByb3ZhbFJlcXVlc3QaKS5tb25leW1hcC5jbG91ZC52MS5Bc2tGb3JBcHByb3ZhbFJlc3BvbnNlElwKC0dldEFwcHJvdmFsEiUubW9uZXltYXAuY2xvdWQudjEuR2V0QXBwcm92YWxSZXF1ZXN0GiYubW9uZXltYXAuY2xvdWQudjEuR2V0QXBwcm92YWxSZXNwb25zZRJoCg9Db25maXJtQXBwcm92YWwSKS5tb25leW1hcC5jbG91ZC52MS5Db25maXJtQXBwcm92YWxSZXF1ZXN0GioubW9uZXltYXAuY2xvdWQudjEuQ29uZmlybUFwcHJvdmFsUmVzcG9uc2USawoQV2l0aGRyYXdBcHByb3ZhbBIqLm1vbmV5bWFwLmNsb3VkLnYxLldpdGhkcmF3QXBwcm92YWxSZXF1ZXN0GisubW9uZXltYXAuY2xvdWQudjEuV2l0aGRyYXdBcHByb3ZhbFJlc3BvbnNlEmUKDkFuc3dlckFwcHJvdmFsEigubW9uZXltYXAuY2xvdWQudjEuQW5zd2VyQXBwcm92YWxSZXF1ZXN0GikubW9uZXltYXAuY2xvdWQudjEuQW5zd2VyQXBwcm92YWxSZXNwb25zZRJoCg9EZWNsaW5lQXBwcm92YWwSKS5tb25leW1hcC5jbG91ZC52MS5EZWNsaW5lQXBwcm92YWxSZXF1ZXN0GioubW9uZXltYXAuY2xvdWQudjEuRGVjbGluZUFwcHJvdmFsUmVzcG9uc2USYgoNQ2hhbmdlRGV2aWNlcxInLm1vbmV5bWFwLmNsb3VkLnYxLkNoYW5nZURldmljZXNSZXF1ZXN0GigubW9uZXltYXAuY2xvdWQudjEuQ2hhbmdlRGV2aWNlc1Jlc3BvbnNlEl8KDFJlbmFtZURldmljZRImLm1vbmV5bWFwLmNsb3VkLnYxLlJlbmFtZURldmljZVJlcXVlc3QaJy5tb25leW1hcC5jbG91ZC52MS5SZW5hbWVEZXZpY2VSZXNwb25zZRJfCgxLZWVwSWRlbnRpdHkSJi5tb25leW1hcC5jbG91ZC52MS5LZWVwSWRlbnRpdHlSZXF1ZXN0GicubW9uZXltYXAuY2xvdWQudjEuS2VlcElkZW50aXR5UmVzcG9uc2UyhAEKEkFjY2Vzc1Rva2VuU2VydmljZRJuChFDcmVhdGVBY2Nlc3NUb2tlbhIrLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVxdWVzdBosLm1vbmV5bWFwLmNsb3VkLnYxLkNyZWF0ZUFjY2Vzc1Rva2VuUmVzcG9uc2UygwEKFFJlZmVyZW5jZURhdGFTZXJ2aWNlEmsKEEdldFJlZmVyZW5jZURhdGESKi5tb25leW1hcC5jbG91ZC52MS5HZXRSZWZlcmVuY2VEYXRhUmVxdWVzdBorLm1vbmV5bWFwLmNsb3VkLnYxLkdldFJlZmVyZW5jZURhdGFSZXNwb25zZUJRWk9naXRodWIuY29tL3R5Mmh1YW5nL21vbmV5bWFwL3BhY2thZ2VzL2NvbnRyYWN0L2dlbi9nby9tb25leW1hcC9jbG91ZC92MTtjbG91ZHYxYgZwcm90bzM", [file_google_protobuf_timestamp, file_moneymap_identity_v1_identity]);
 
 /**
  * @generated from message moneymap.cloud.v1.User
@@ -84,6 +90,38 @@ export type Household = Message<"moneymap.cloud.v1.Household"> & {
    * @generated from field: moneymap.cloud.v1.ServerMove move = 6;
    */
   move?: ServerMove | undefined;
+
+  /**
+   * The household's computer knows this person by another identity than this device's, or not at all, so it won't let this
+   * device in. An owner has to let them back in with a new invite. If there's no other owner, they use RecoverRequest of
+   * the home contract. Until then, the cloud only answers AskToJoin and CreateAccessToken about the household.
+   *
+   * @generated from field: bool needs_invite = 7;
+   */
+  needsInvite: boolean;
+
+  /**
+   * The names of its other owners. Only filled in with needs_invite.
+   *
+   * @generated from field: repeated string other_owners = 8;
+   */
+  otherOwners: string[];
+
+  /**
+   * As in Member.
+   *
+   * @generated from field: bool lost_devices = 9;
+   */
+  lostDevices: boolean;
+
+  /**
+   * Set with needs_invite if DeleteHousehold works anyway, because nobody else could: the computer let in no owner's
+   * newest identity, and hasn't been online for days, so it may be gone too. This person's identity also has to be the
+   * newest for a few days, and no owner's device that the computer let in can have been used in that time.
+   *
+   * @generated from field: bool can_delete = 10;
+   */
+  canDelete: boolean;
 };
 
 /**
@@ -142,6 +180,21 @@ export type Member = Message<"moneymap.cloud.v1.Member"> & {
    * @generated from field: google.protobuf.Timestamp left_at = 4;
    */
   leftAt?: Timestamp | undefined;
+
+  /**
+   * As in Household, for the newest identity they have.
+   *
+   * @generated from field: bool needs_invite = 5;
+   */
+  needsInvite: boolean;
+
+  /**
+   * Set with needs_invite if the household's computer knows them by another identity. Someone who signed in as them said
+   * that they lost their devices, or that they kept them.
+   *
+   * @generated from field: bool lost_devices = 6;
+   */
+  lostDevices: boolean;
 };
 
 /**
@@ -166,6 +219,30 @@ export type JoinRequest = Message<"moneymap.cloud.v1.JoinRequest"> & {
    * @generated from field: google.protobuf.Timestamp asked_at = 2;
    */
   askedAt?: Timestamp | undefined;
+
+  /**
+   * For AdmitPersonRequest of the home contract, which checks them. The cloud's word isn't enough.
+   *
+   * @generated from field: bytes invite_key = 3;
+   */
+  inviteKey: Uint8Array;
+
+  /**
+   * @generated from field: bytes signature = 4;
+   */
+  signature: Uint8Array;
+
+  /**
+   * @generated from field: moneymap.identity.v1.Identity identity = 5;
+   */
+  identity?: Identity | undefined;
+
+  /**
+   * Their role if they're in the household already, and need to be let back in.
+   *
+   * @generated from field: moneymap.cloud.v1.Role current_role = 6;
+   */
+  currentRole: Role;
 };
 
 /**
@@ -484,13 +561,6 @@ export type GetHouseholdResponse = Message<"moneymap.cloud.v1.GetHouseholdRespon
   joinRequests: JoinRequest[];
 
   /**
-   * Eight letters and numbers, or empty if none was made yet. The link to share is <the cloud's origin>/join/<code>.
-   *
-   * @generated from field: string invite_code = 4;
-   */
-  inviteCode: string;
-
-  /**
    * Filled in when admitting someone. Never owner.
    *
    * @generated from field: moneymap.cloud.v1.Role suggested_role = 5;
@@ -672,37 +742,47 @@ export const ActivityItemSchema: GenMessage<ActivityItem> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_cloud, 22);
 
 /**
- * @generated from message moneymap.cloud.v1.CheckInviteCodeRequest
+ * The link to share is <the cloud's origin>/join#<the secret>, which is 16 random bytes in base64url without padding. It
+ * comes after "#" because browsers don't send that part. An invite's key is the Ed25519 public key that comes from the
+ * secret, as CreateInviteRequest of the home contract says. Never send the secret to the cloud: whoever has it can join
+ * once an owner lets them.
+ *
+ * @generated from message moneymap.cloud.v1.CheckInviteRequest
  */
-export type CheckInviteCodeRequest = Message<"moneymap.cloud.v1.CheckInviteCodeRequest"> & {
+export type CheckInviteRequest = Message<"moneymap.cloud.v1.CheckInviteRequest"> & {
   /**
-   * @generated from field: string invite_code = 1;
+   * @generated from field: bytes invite_key = 1;
    */
-  inviteCode: string;
+  inviteKey: Uint8Array;
 };
 
 /**
- * Describes the message moneymap.cloud.v1.CheckInviteCodeRequest.
- * Use `create(CheckInviteCodeRequestSchema)` to create a new message.
+ * Describes the message moneymap.cloud.v1.CheckInviteRequest.
+ * Use `create(CheckInviteRequestSchema)` to create a new message.
  */
-export const CheckInviteCodeRequestSchema: GenMessage<CheckInviteCodeRequest> = /*@__PURE__*/
+export const CheckInviteRequestSchema: GenMessage<CheckInviteRequest> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_cloud, 23);
 
 /**
- * @generated from message moneymap.cloud.v1.CheckInviteCodeResponse
+ * @generated from message moneymap.cloud.v1.CheckInviteResponse
  */
-export type CheckInviteCodeResponse = Message<"moneymap.cloud.v1.CheckInviteCodeResponse"> & {
+export type CheckInviteResponse = Message<"moneymap.cloud.v1.CheckInviteResponse"> & {
   /**
    * @generated from field: string household_name = 1;
    */
   householdName: string;
+
+  /**
+   * @generated from field: string household_id = 2;
+   */
+  householdId: string;
 };
 
 /**
- * Describes the message moneymap.cloud.v1.CheckInviteCodeResponse.
- * Use `create(CheckInviteCodeResponseSchema)` to create a new message.
+ * Describes the message moneymap.cloud.v1.CheckInviteResponse.
+ * Use `create(CheckInviteResponseSchema)` to create a new message.
  */
-export const CheckInviteCodeResponseSchema: GenMessage<CheckInviteCodeResponse> = /*@__PURE__*/
+export const CheckInviteResponseSchema: GenMessage<CheckInviteResponse> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_cloud, 24);
 
 /**
@@ -710,9 +790,16 @@ export const CheckInviteCodeResponseSchema: GenMessage<CheckInviteCodeResponse> 
  */
 export type AskToJoinRequest = Message<"moneymap.cloud.v1.AskToJoinRequest"> & {
   /**
-   * @generated from field: string invite_code = 1;
+   * @generated from field: bytes invite_key = 2;
    */
-  inviteCode: string;
+  inviteKey: Uint8Array;
+
+  /**
+   * As in AdmitPersonRequest of the home contract.
+   *
+   * @generated from field: bytes signature = 3;
+   */
+  signature: Uint8Array;
 };
 
 /**
@@ -789,6 +876,8 @@ export type AdmitMemberRequest = Message<"moneymap.cloud.v1.AdmitMemberRequest">
   userId: string;
 
   /**
+   * Ignored for someone who's being let back in, who keeps theirs.
+   *
    * @generated from field: moneymap.cloud.v1.Role role = 3;
    */
   role: Role;
@@ -854,37 +943,42 @@ export const DeclineJoinRequestResponseSchema: GenMessage<DeclineJoinRequestResp
   messageDesc(file_moneymap_cloud_v1_cloud, 32);
 
 /**
- * @generated from message moneymap.cloud.v1.RegenerateInviteCodeRequest
+ * @generated from message moneymap.cloud.v1.CreateInviteRequest
  */
-export type RegenerateInviteCodeRequest = Message<"moneymap.cloud.v1.RegenerateInviteCodeRequest"> & {
+export type CreateInviteRequest = Message<"moneymap.cloud.v1.CreateInviteRequest"> & {
   /**
    * @generated from field: string household_id = 1;
    */
   householdId: string;
+
+  /**
+   * @generated from field: bytes key = 2;
+   */
+  key: Uint8Array;
 };
 
 /**
- * Describes the message moneymap.cloud.v1.RegenerateInviteCodeRequest.
- * Use `create(RegenerateInviteCodeRequestSchema)` to create a new message.
+ * Describes the message moneymap.cloud.v1.CreateInviteRequest.
+ * Use `create(CreateInviteRequestSchema)` to create a new message.
  */
-export const RegenerateInviteCodeRequestSchema: GenMessage<RegenerateInviteCodeRequest> = /*@__PURE__*/
+export const CreateInviteRequestSchema: GenMessage<CreateInviteRequest> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_cloud, 33);
 
 /**
- * @generated from message moneymap.cloud.v1.RegenerateInviteCodeResponse
+ * @generated from message moneymap.cloud.v1.CreateInviteResponse
  */
-export type RegenerateInviteCodeResponse = Message<"moneymap.cloud.v1.RegenerateInviteCodeResponse"> & {
+export type CreateInviteResponse = Message<"moneymap.cloud.v1.CreateInviteResponse"> & {
   /**
-   * @generated from field: string invite_code = 1;
+   * @generated from field: google.protobuf.Timestamp expires_at = 1;
    */
-  inviteCode: string;
+  expiresAt?: Timestamp | undefined;
 };
 
 /**
- * Describes the message moneymap.cloud.v1.RegenerateInviteCodeResponse.
- * Use `create(RegenerateInviteCodeResponseSchema)` to create a new message.
+ * Describes the message moneymap.cloud.v1.CreateInviteResponse.
+ * Use `create(CreateInviteResponseSchema)` to create a new message.
  */
-export const RegenerateInviteCodeResponseSchema: GenMessage<RegenerateInviteCodeResponse> = /*@__PURE__*/
+export const CreateInviteResponseSchema: GenMessage<CreateInviteResponse> = /*@__PURE__*/
   messageDesc(file_moneymap_cloud_v1_cloud, 34);
 
 /**
@@ -1109,6 +1203,660 @@ export const UpdateServerResponseSchema: GenMessage<UpdateServerResponse> = /*@_
   messageDesc(file_moneymap_cloud_v1_cloud, 46);
 
 /**
+ * @generated from message moneymap.cloud.v1.Device
+ */
+export type Device = Message<"moneymap.cloud.v1.Device"> & {
+  /**
+   * @generated from field: bytes public_key = 1;
+   */
+  publicKey: Uint8Array;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: moneymap.cloud.v1.DeviceKind kind = 3;
+   */
+  kind: DeviceKind;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp added_at = 4;
+   */
+  addedAt?: Timestamp | undefined;
+
+  /**
+   * To within an hour.
+   *
+   * @generated from field: google.protobuf.Timestamp last_used_at = 5;
+   */
+  lastUsedAt?: Timestamp | undefined;
+
+  /**
+   * From before anyone renamed it.
+   *
+   * @generated from field: string original_name = 6;
+   */
+  originalName: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.Device.
+ * Use `create(DeviceSchema)` to create a new message.
+ */
+export const DeviceSchema: GenMessage<Device> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 47);
+
+/**
+ * @generated from message moneymap.cloud.v1.GetDevicesRequest
+ */
+export type GetDevicesRequest = Message<"moneymap.cloud.v1.GetDevicesRequest"> & {
+  /**
+   * @generated from field: bytes device_key = 1;
+   */
+  deviceKey: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.GetDevicesRequest.
+ * Use `create(GetDevicesRequestSchema)` to create a new message.
+ */
+export const GetDevicesRequestSchema: GenMessage<GetDevicesRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 48);
+
+/**
+ * @generated from message moneymap.cloud.v1.GetDevicesResponse
+ */
+export type GetDevicesResponse = Message<"moneymap.cloud.v1.GetDevicesResponse"> & {
+  /**
+   * The one with this device on its list, or else the person's newest. Missing if they have none. The cloud could make one
+   * up that has this device on it. So only believe it if this device started it, or it's the one in the answer that
+   * approved this device.
+   *
+   * @generated from field: moneymap.identity.v1.Identity identity = 1;
+   */
+  identity?: Identity | undefined;
+
+  /**
+   * The devices on its list, in the order they were added.
+   *
+   * @generated from field: repeated moneymap.cloud.v1.Device devices = 2;
+   */
+  devices: Device[];
+
+  /**
+   * @generated from field: bool is_linked = 3;
+   */
+  isLinked: boolean;
+
+  /**
+   * For LinkSession.
+   *
+   * @generated from field: string session_id = 4;
+   */
+  sessionId: string;
+
+  /**
+   * Who is signed in, which another page can have changed since the app last looked.
+   *
+   * @generated from field: string user_id = 8;
+   */
+  userId: string;
+
+  /**
+   * The rest is only for linked sessions.
+   *
+   * @generated from field: repeated moneymap.cloud.v1.DeviceApproval approvals = 5;
+   */
+  approvals: DeviceApproval[];
+
+  /**
+   * Set if the person has a newer identity: they or someone else started one, or called KeepIdentity on it.
+   *
+   * @generated from field: google.protobuf.Timestamp newer_identity_at = 6;
+   */
+  newerIdentityAt?: Timestamp | undefined;
+
+  /**
+   * The names of the households whose computers let in a newer identity.
+   *
+   * @generated from field: repeated string newer_identity_households = 7;
+   */
+  newerIdentityHouseholds: string[];
+
+  /**
+   * The names of those whose computers let in this device's.
+   *
+   * @generated from field: repeated string own_identity_households = 10;
+   */
+  ownIdentityHouseholds: string[];
+
+  /**
+   * Some household lets in a newer one, or a device called KeepIdentity on the newest one, and no household lets in this
+   * device's. So this device had better join the newest one.
+   *
+   * @generated from field: bool is_replaced = 9;
+   */
+  isReplaced: boolean;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.GetDevicesResponse.
+ * Use `create(GetDevicesResponseSchema)` to create a new message.
+ */
+export const GetDevicesResponseSchema: GenMessage<GetDevicesResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 49);
+
+/**
+ * @generated from message moneymap.cloud.v1.DeviceApproval
+ */
+export type DeviceApproval = Message<"moneymap.cloud.v1.DeviceApproval"> & {
+  /**
+   * @generated from field: string id = 1;
+   */
+  id: string;
+
+  /**
+   * @generated from field: bytes device_key = 2;
+   */
+  deviceKey: Uint8Array;
+
+  /**
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: moneymap.cloud.v1.DeviceKind kind = 4;
+   */
+  kind: DeviceKind;
+
+  /**
+   * @generated from field: google.protobuf.Timestamp asked_at = 5;
+   */
+  askedAt?: Timestamp | undefined;
+
+  /**
+   * The new device's CPace message.
+   *
+   * @generated from field: bytes cpace = 6;
+   */
+  cpace: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.DeviceApproval.
+ * Use `create(DeviceApprovalSchema)` to create a new message.
+ */
+export const DeviceApprovalSchema: GenMessage<DeviceApproval> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 50);
+
+/**
+ * @generated from message moneymap.cloud.v1.LinkSessionRequest
+ */
+export type LinkSessionRequest = Message<"moneymap.cloud.v1.LinkSessionRequest"> & {
+  /**
+   * @generated from field: bytes device_key = 1;
+   */
+  deviceKey: Uint8Array;
+
+  /**
+   * By the device, of "moneymap-session\n" followed by GetDevicesResponse.session_id.
+   *
+   * @generated from field: bytes signature = 2;
+   */
+  signature: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.LinkSessionRequest.
+ * Use `create(LinkSessionRequestSchema)` to create a new message.
+ */
+export const LinkSessionRequestSchema: GenMessage<LinkSessionRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 51);
+
+/**
+ * @generated from message moneymap.cloud.v1.LinkSessionResponse
+ */
+export type LinkSessionResponse = Message<"moneymap.cloud.v1.LinkSessionResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.LinkSessionResponse.
+ * Use `create(LinkSessionResponseSchema)` to create a new message.
+ */
+export const LinkSessionResponseSchema: GenMessage<LinkSessionResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 52);
+
+/**
+ * @generated from message moneymap.cloud.v1.StartIdentityRequest
+ */
+export type StartIdentityRequest = Message<"moneymap.cloud.v1.StartIdentityRequest"> & {
+  /**
+   * @generated from field: moneymap.identity.v1.SignedStatement statement = 1;
+   */
+  statement?: SignedStatement | undefined;
+
+  /**
+   * As in LinkSessionRequest.
+   *
+   * @generated from field: bytes signature = 2;
+   */
+  signature: Uint8Array;
+
+  /**
+   * Up to 80 characters, such as "Chrome on Windows".
+   *
+   * @generated from field: string name = 3;
+   */
+  name: string;
+
+  /**
+   * @generated from field: moneymap.cloud.v1.DeviceKind kind = 4;
+   */
+  kind: DeviceKind;
+
+  /**
+   * The id of the identity that GetDevices gave. Empty if it gave none.
+   *
+   * @generated from field: bytes replaces = 5;
+   */
+  replaces: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.StartIdentityRequest.
+ * Use `create(StartIdentityRequestSchema)` to create a new message.
+ */
+export const StartIdentityRequestSchema: GenMessage<StartIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 53);
+
+/**
+ * @generated from message moneymap.cloud.v1.StartIdentityResponse
+ */
+export type StartIdentityResponse = Message<"moneymap.cloud.v1.StartIdentityResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.StartIdentityResponse.
+ * Use `create(StartIdentityResponseSchema)` to create a new message.
+ */
+export const StartIdentityResponseSchema: GenMessage<StartIdentityResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 54);
+
+/**
+ * @generated from message moneymap.cloud.v1.AskForApprovalRequest
+ */
+export type AskForApprovalRequest = Message<"moneymap.cloud.v1.AskForApprovalRequest"> & {
+  /**
+   * @generated from field: bytes device_key = 1;
+   */
+  deviceKey: Uint8Array;
+
+  /**
+   * @generated from field: string name = 2;
+   */
+  name: string;
+
+  /**
+   * @generated from field: moneymap.cloud.v1.DeviceKind kind = 3;
+   */
+  kind: DeviceKind;
+
+  /**
+   * @generated from field: bytes cpace = 4;
+   */
+  cpace: Uint8Array;
+
+  /**
+   * As in LinkSessionRequest.
+   *
+   * @generated from field: bytes signature = 5;
+   */
+  signature: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.AskForApprovalRequest.
+ * Use `create(AskForApprovalRequestSchema)` to create a new message.
+ */
+export const AskForApprovalRequestSchema: GenMessage<AskForApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 55);
+
+/**
+ * @generated from message moneymap.cloud.v1.AskForApprovalResponse
+ */
+export type AskForApprovalResponse = Message<"moneymap.cloud.v1.AskForApprovalResponse"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.AskForApprovalResponse.
+ * Use `create(AskForApprovalResponseSchema)` to create a new message.
+ */
+export const AskForApprovalResponseSchema: GenMessage<AskForApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 56);
+
+/**
+ * @generated from message moneymap.cloud.v1.GetApprovalRequest
+ */
+export type GetApprovalRequest = Message<"moneymap.cloud.v1.GetApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.GetApprovalRequest.
+ * Use `create(GetApprovalRequestSchema)` to create a new message.
+ */
+export const GetApprovalRequestSchema: GenMessage<GetApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 57);
+
+/**
+ * @generated from message moneymap.cloud.v1.GetApprovalResponse
+ */
+export type GetApprovalResponse = Message<"moneymap.cloud.v1.GetApprovalResponse"> & {
+  /**
+   * From AnswerApproval. Empty until then.
+   *
+   * @generated from field: bytes answer = 1;
+   */
+  answer: Uint8Array;
+
+  /**
+   * @generated from field: bytes identity_id = 2;
+   */
+  identityId: Uint8Array;
+
+  /**
+   * @generated from field: bytes answer_confirmation = 3;
+   */
+  answerConfirmation: Uint8Array;
+
+  /**
+   * From ConfirmApproval. Empty until then.
+   *
+   * @generated from field: bytes confirmation = 4;
+   */
+  confirmation: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.GetApprovalResponse.
+ * Use `create(GetApprovalResponseSchema)` to create a new message.
+ */
+export const GetApprovalResponseSchema: GenMessage<GetApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 58);
+
+/**
+ * @generated from message moneymap.cloud.v1.AnswerApprovalRequest
+ */
+export type AnswerApprovalRequest = Message<"moneymap.cloud.v1.AnswerApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+
+  /**
+   * This device's CPace message.
+   *
+   * @generated from field: bytes cpace = 2;
+   */
+  cpace: Uint8Array;
+
+  /**
+   * Of the identity that the new device is going to be added to. The new device remembers it.
+   *
+   * @generated from field: bytes identity_id = 3;
+   */
+  identityId: Uint8Array;
+
+  /**
+   * HMAC-SHA256 of "linked" followed by identity_id, with the key from CPace. If it's wrong, so was the code: the new device
+   * then asks again with a new CPace message. After 5 wrong ones, it withdraws its request instead, until the person asks for
+   * a new code.
+   *
+   * @generated from field: bytes confirmation = 4;
+   */
+  confirmation: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.AnswerApprovalRequest.
+ * Use `create(AnswerApprovalRequestSchema)` to create a new message.
+ */
+export const AnswerApprovalRequestSchema: GenMessage<AnswerApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 59);
+
+/**
+ * @generated from message moneymap.cloud.v1.AnswerApprovalResponse
+ */
+export type AnswerApprovalResponse = Message<"moneymap.cloud.v1.AnswerApprovalResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.AnswerApprovalResponse.
+ * Use `create(AnswerApprovalResponseSchema)` to create a new message.
+ */
+export const AnswerApprovalResponseSchema: GenMessage<AnswerApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 60);
+
+/**
+ * @generated from message moneymap.cloud.v1.ConfirmApprovalRequest
+ */
+export type ConfirmApprovalRequest = Message<"moneymap.cloud.v1.ConfirmApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+
+  /**
+   * HMAC-SHA256 of "new", with the key from CPace. The other device only adds this one if it's right.
+   *
+   * @generated from field: bytes confirmation = 2;
+   */
+  confirmation: Uint8Array;
+
+  /**
+   * Those of the answer that it's for.
+   *
+   * @generated from field: bytes identity_id = 3;
+   */
+  identityId: Uint8Array;
+
+  /**
+   * @generated from field: bytes answer = 4;
+   */
+  answer: Uint8Array;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.ConfirmApprovalRequest.
+ * Use `create(ConfirmApprovalRequestSchema)` to create a new message.
+ */
+export const ConfirmApprovalRequestSchema: GenMessage<ConfirmApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 61);
+
+/**
+ * @generated from message moneymap.cloud.v1.ConfirmApprovalResponse
+ */
+export type ConfirmApprovalResponse = Message<"moneymap.cloud.v1.ConfirmApprovalResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.ConfirmApprovalResponse.
+ * Use `create(ConfirmApprovalResponseSchema)` to create a new message.
+ */
+export const ConfirmApprovalResponseSchema: GenMessage<ConfirmApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 62);
+
+/**
+ * @generated from message moneymap.cloud.v1.WithdrawApprovalRequest
+ */
+export type WithdrawApprovalRequest = Message<"moneymap.cloud.v1.WithdrawApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.WithdrawApprovalRequest.
+ * Use `create(WithdrawApprovalRequestSchema)` to create a new message.
+ */
+export const WithdrawApprovalRequestSchema: GenMessage<WithdrawApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 63);
+
+/**
+ * @generated from message moneymap.cloud.v1.WithdrawApprovalResponse
+ */
+export type WithdrawApprovalResponse = Message<"moneymap.cloud.v1.WithdrawApprovalResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.WithdrawApprovalResponse.
+ * Use `create(WithdrawApprovalResponseSchema)` to create a new message.
+ */
+export const WithdrawApprovalResponseSchema: GenMessage<WithdrawApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 64);
+
+/**
+ * @generated from message moneymap.cloud.v1.DeclineApprovalRequest
+ */
+export type DeclineApprovalRequest = Message<"moneymap.cloud.v1.DeclineApprovalRequest"> & {
+  /**
+   * @generated from field: string approval_id = 1;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.DeclineApprovalRequest.
+ * Use `create(DeclineApprovalRequestSchema)` to create a new message.
+ */
+export const DeclineApprovalRequestSchema: GenMessage<DeclineApprovalRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 65);
+
+/**
+ * @generated from message moneymap.cloud.v1.DeclineApprovalResponse
+ */
+export type DeclineApprovalResponse = Message<"moneymap.cloud.v1.DeclineApprovalResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.DeclineApprovalResponse.
+ * Use `create(DeclineApprovalResponseSchema)` to create a new message.
+ */
+export const DeclineApprovalResponseSchema: GenMessage<DeclineApprovalResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 66);
+
+/**
+ * @generated from message moneymap.cloud.v1.ChangeDevicesRequest
+ */
+export type ChangeDevicesRequest = Message<"moneymap.cloud.v1.ChangeDevicesRequest"> & {
+  /**
+   * @generated from field: moneymap.identity.v1.SignedStatement statement = 1;
+   */
+  statement?: SignedStatement | undefined;
+
+  /**
+   * For add_device.
+   *
+   * @generated from field: string approval_id = 2;
+   */
+  approvalId: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.ChangeDevicesRequest.
+ * Use `create(ChangeDevicesRequestSchema)` to create a new message.
+ */
+export const ChangeDevicesRequestSchema: GenMessage<ChangeDevicesRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 67);
+
+/**
+ * @generated from message moneymap.cloud.v1.ChangeDevicesResponse
+ */
+export type ChangeDevicesResponse = Message<"moneymap.cloud.v1.ChangeDevicesResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.ChangeDevicesResponse.
+ * Use `create(ChangeDevicesResponseSchema)` to create a new message.
+ */
+export const ChangeDevicesResponseSchema: GenMessage<ChangeDevicesResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 68);
+
+/**
+ * @generated from message moneymap.cloud.v1.RenameDeviceRequest
+ */
+export type RenameDeviceRequest = Message<"moneymap.cloud.v1.RenameDeviceRequest"> & {
+  /**
+   * @generated from field: bytes device_key = 1;
+   */
+  deviceKey: Uint8Array;
+
+  /**
+   * Up to 80 characters.
+   *
+   * @generated from field: string name = 2;
+   */
+  name: string;
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.RenameDeviceRequest.
+ * Use `create(RenameDeviceRequestSchema)` to create a new message.
+ */
+export const RenameDeviceRequestSchema: GenMessage<RenameDeviceRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 69);
+
+/**
+ * @generated from message moneymap.cloud.v1.RenameDeviceResponse
+ */
+export type RenameDeviceResponse = Message<"moneymap.cloud.v1.RenameDeviceResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.RenameDeviceResponse.
+ * Use `create(RenameDeviceResponseSchema)` to create a new message.
+ */
+export const RenameDeviceResponseSchema: GenMessage<RenameDeviceResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 70);
+
+/**
+ * @generated from message moneymap.cloud.v1.KeepIdentityRequest
+ */
+export type KeepIdentityRequest = Message<"moneymap.cloud.v1.KeepIdentityRequest"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.KeepIdentityRequest.
+ * Use `create(KeepIdentityRequestSchema)` to create a new message.
+ */
+export const KeepIdentityRequestSchema: GenMessage<KeepIdentityRequest> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 71);
+
+/**
+ * @generated from message moneymap.cloud.v1.KeepIdentityResponse
+ */
+export type KeepIdentityResponse = Message<"moneymap.cloud.v1.KeepIdentityResponse"> & {
+};
+
+/**
+ * Describes the message moneymap.cloud.v1.KeepIdentityResponse.
+ * Use `create(KeepIdentityResponseSchema)` to create a new message.
+ */
+export const KeepIdentityResponseSchema: GenMessage<KeepIdentityResponse> = /*@__PURE__*/
+  messageDesc(file_moneymap_cloud_v1_cloud, 72);
+
+/**
  * @generated from message moneymap.cloud.v1.CreateAccessTokenRequest
  */
 export type CreateAccessTokenRequest = Message<"moneymap.cloud.v1.CreateAccessTokenRequest"> & {
@@ -1123,7 +1871,7 @@ export type CreateAccessTokenRequest = Message<"moneymap.cloud.v1.CreateAccessTo
  * Use `create(CreateAccessTokenRequestSchema)` to create a new message.
  */
 export const CreateAccessTokenRequestSchema: GenMessage<CreateAccessTokenRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 47);
+  messageDesc(file_moneymap_cloud_v1_cloud, 73);
 
 /**
  * The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role ("viewer", "editor" or
@@ -1158,6 +1906,14 @@ export type CreateAccessTokenResponse = Message<"moneymap.cloud.v1.CreateAccessT
    * @generated from field: bytes channel_key = 4;
    */
   channelKey: Uint8Array;
+
+  /**
+   * The newest list of the identity that this session's device is on, for DeviceProof of the home contract. Believe it as
+   * GetDevicesResponse.identity says.
+   *
+   * @generated from field: moneymap.identity.v1.Identity identity = 5;
+   */
+  identity?: Identity | undefined;
 };
 
 /**
@@ -1165,7 +1921,7 @@ export type CreateAccessTokenResponse = Message<"moneymap.cloud.v1.CreateAccessT
  * Use `create(CreateAccessTokenResponseSchema)` to create a new message.
  */
 export const CreateAccessTokenResponseSchema: GenMessage<CreateAccessTokenResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 48);
+  messageDesc(file_moneymap_cloud_v1_cloud, 74);
 
 /**
  * @generated from message moneymap.cloud.v1.GetReferenceDataRequest
@@ -1184,7 +1940,7 @@ export type GetReferenceDataRequest = Message<"moneymap.cloud.v1.GetReferenceDat
  * Use `create(GetReferenceDataRequestSchema)` to create a new message.
  */
 export const GetReferenceDataRequestSchema: GenMessage<GetReferenceDataRequest> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 49);
+  messageDesc(file_moneymap_cloud_v1_cloud, 75);
 
 /**
  * @generated from message moneymap.cloud.v1.GetReferenceDataResponse
@@ -1216,7 +1972,7 @@ export type GetReferenceDataResponse = Message<"moneymap.cloud.v1.GetReferenceDa
  * Use `create(GetReferenceDataResponseSchema)` to create a new message.
  */
 export const GetReferenceDataResponseSchema: GenMessage<GetReferenceDataResponse> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 50);
+  messageDesc(file_moneymap_cloud_v1_cloud, 76);
 
 /**
  * @generated from message moneymap.cloud.v1.SecurityPrice
@@ -1253,7 +2009,7 @@ export type SecurityPrice = Message<"moneymap.cloud.v1.SecurityPrice"> & {
  * Use `create(SecurityPriceSchema)` to create a new message.
  */
 export const SecurityPriceSchema: GenMessage<SecurityPrice> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 51);
+  messageDesc(file_moneymap_cloud_v1_cloud, 77);
 
 /**
  * @generated from message moneymap.cloud.v1.ExchangeRate
@@ -1277,7 +2033,7 @@ export type ExchangeRate = Message<"moneymap.cloud.v1.ExchangeRate"> & {
  * Use `create(ExchangeRateSchema)` to create a new message.
  */
 export const ExchangeRateSchema: GenMessage<ExchangeRate> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 52);
+  messageDesc(file_moneymap_cloud_v1_cloud, 78);
 
 /**
  * @generated from message moneymap.cloud.v1.TfsaLimit
@@ -1299,7 +2055,7 @@ export type TfsaLimit = Message<"moneymap.cloud.v1.TfsaLimit"> & {
  * Use `create(TfsaLimitSchema)` to create a new message.
  */
 export const TfsaLimitSchema: GenMessage<TfsaLimit> = /*@__PURE__*/
-  messageDesc(file_moneymap_cloud_v1_cloud, 53);
+  messageDesc(file_moneymap_cloud_v1_cloud, 79);
 
 /**
  * @generated from enum moneymap.cloud.v1.Role
@@ -1432,6 +2188,32 @@ export const ServerStateSchema: GenEnum<ServerState> = /*@__PURE__*/
   enumDesc(file_moneymap_cloud_v1_cloud, 2);
 
 /**
+ * @generated from enum moneymap.cloud.v1.DeviceKind
+ */
+export enum DeviceKind {
+  /**
+   * @generated from enum value: DEVICE_KIND_UNSPECIFIED = 0;
+   */
+  UNSPECIFIED = 0,
+
+  /**
+   * @generated from enum value: DEVICE_KIND_COMPUTER = 1;
+   */
+  COMPUTER = 1,
+
+  /**
+   * @generated from enum value: DEVICE_KIND_PHONE = 2;
+   */
+  PHONE = 2,
+}
+
+/**
+ * Describes the enum moneymap.cloud.v1.DeviceKind.
+ */
+export const DeviceKindSchema: GenEnum<DeviceKind> = /*@__PURE__*/
+  enumDesc(file_moneymap_cloud_v1_cloud, 3);
+
+/**
  * @generated from service moneymap.cloud.v1.UserService
  */
 export const UserService: GenService<{
@@ -1512,18 +2294,19 @@ export const HouseholdService: GenService<{
     output: typeof ListActivityResponseSchema;
   },
   /**
-   * Says whose invite a code is, before asking to join. NOT_FOUND if the code is wrong or was replaced.
-   * RESOURCE_EXHAUSTED after a few tries in a minute.
+   * Says which household an invite is to, before asking to join. NOT_FOUND if it's wrong or too old, or if someone
+   * used it. Whoever did can still check it until an owner answers them. RESOURCE_EXHAUSTED after a few tries in a minute.
    *
-   * @generated from rpc moneymap.cloud.v1.HouseholdService.CheckInviteCode
+   * @generated from rpc moneymap.cloud.v1.HouseholdService.CheckInvite
    */
-  checkInviteCode: {
+  checkInvite: {
     methodKind: "unary";
-    input: typeof CheckInviteCodeRequestSchema;
-    output: typeof CheckInviteCodeResponseSchema;
+    input: typeof CheckInviteRequestSchema;
+    output: typeof CheckInviteResponseSchema;
   },
   /**
-   * Fails like CheckInviteCode does. ALREADY_EXISTS if the person is in the household. An owner has to admit them.
+   * Fails like CheckInvite does. ALREADY_EXISTS if the person is in the household and doesn't need an invite. An owner has
+   * to admit them.
    *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.AskToJoin
    */
@@ -1542,6 +2325,7 @@ export const HouseholdService: GenService<{
   },
   /**
    * The rest are for owners only, except LeaveHousehold. PERMISSION_DENIED for others.
+   * Lets the person get access tokens. Send AdmitPersonRequest to the household's computer first, or it won't let them in.
    *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.AdmitMember
    */
@@ -1551,6 +2335,8 @@ export const HouseholdService: GenService<{
     output: typeof AdmitMemberResponseSchema;
   },
   /**
+   * Also uses up the invite.
+   *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.DeclineJoinRequest
    */
   declineJoinRequest: {
@@ -1559,17 +2345,17 @@ export const HouseholdService: GenService<{
     output: typeof DeclineJoinRequestResponseSchema;
   },
   /**
-   * Makes the first invite code, or replaces the last one, which then stops working.
+   * Has an invite let one person ask to join within a few days. Send CreateInviteRequest to the household's computer first.
    *
-   * @generated from rpc moneymap.cloud.v1.HouseholdService.RegenerateInviteCode
+   * @generated from rpc moneymap.cloud.v1.HouseholdService.CreateInvite
    */
-  regenerateInviteCode: {
+  createInvite: {
     methodKind: "unary";
-    input: typeof RegenerateInviteCodeRequestSchema;
-    output: typeof RegenerateInviteCodeResponseSchema;
+    input: typeof CreateInviteRequestSchema;
+    output: typeof CreateInviteResponseSchema;
   },
   /**
-   * These three fail with FAILED_PRECONDITION if the household would be left without an owner. The person's apps are
+   * These three fail with FAILED_PRECONDITION if the household would be left without an owner that its computer lets in. The person's apps are
    * disconnected right away, and get their new role when they connect again.
    *
    * @generated from rpc moneymap.cloud.v1.HouseholdService.SetMemberRole
@@ -1634,11 +2420,155 @@ export const HouseholdService: GenService<{
   serviceDesc(file_moneymap_cloud_v1_cloud, 1);
 
 /**
+ * A device makes a key pair that never leaves it, one for each person who signs in on it, and calls GetDevices with it:
+ *
+ *   - The person has no identity yet: StartIdentity makes one with this device.
+ *   - Their identity has this device: LinkSession.
+ *   - It doesn't: the device shows a code and calls AskForApproval. The person types the code on a device that they already
+ *     use, and that adds this one. If they have none left, StartIdentity makes a new identity.
+ *
+ * The two devices use the code to check each other, so that the cloud in between can't pass on another device's key. That's
+ * CPace, the way filippo.io/cpace does it. The new device starts. The password is the code, the context is "new", "linked",
+ * and "moneymap-approve\n" followed by the new device's public key.
+ *
+ * @generated from service moneymap.cloud.v1.DeviceService
+ */
+export const DeviceService: GenService<{
+  /**
+   * @generated from rpc moneymap.cloud.v1.DeviceService.GetDevices
+   */
+  getDevices: {
+    methodKind: "unary";
+    input: typeof GetDevicesRequestSchema;
+    output: typeof GetDevicesResponseSchema;
+  },
+  /**
+   * Shows that this sign-in is on a device that's on its person's list. NOT_FOUND if it isn't.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.LinkSession
+   */
+  linkSession: {
+    methodKind: "unary";
+    input: typeof LinkSessionRequestSchema;
+    output: typeof LinkSessionResponseSchema;
+  },
+  /**
+   * Makes an identity with this device, and links the session. The person's devices with an earlier identity still work in
+   * households that don't know the new one. ABORTED if the person's identity isn't the one in replaces.
+   * FAILED_PRECONDITION if the device's key is or was on another one. Make a new key then.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.StartIdentity
+   */
+  startIdentity: {
+    methodKind: "unary";
+    input: typeof StartIdentityRequestSchema;
+    output: typeof StartIdentityResponseSchema;
+  },
+  /**
+   * From the new device. It replaces its last request, and stops working after 10 minutes. RESOURCE_EXHAUSTED after a few
+   * in a minute.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.AskForApproval
+   */
+  askForApproval: {
+    methodKind: "unary";
+    input: typeof AskForApprovalRequestSchema;
+    output: typeof AskForApprovalResponseSchema;
+  },
+  /**
+   * For both devices, to call about every second until there's an answer. NOT_FOUND once it's over: it was approved,
+   * declined, replaced, withdrawn or ran out.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.GetApproval
+   */
+  getApproval: {
+    methodKind: "unary";
+    input: typeof GetApprovalRequestSchema;
+    output: typeof GetApprovalResponseSchema;
+  },
+  /**
+   * From the new device, once the answer showed that the other one has the code. NOT_FOUND like GetApproval, or if there was
+   * another answer since.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.ConfirmApproval
+   */
+  confirmApproval: {
+    methodKind: "unary";
+    input: typeof ConfirmApprovalRequestSchema;
+    output: typeof ConfirmApprovalResponseSchema;
+  },
+  /**
+   * From the new device, when it stops asking.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.WithdrawApproval
+   */
+  withdrawApproval: {
+    methodKind: "unary";
+    input: typeof WithdrawApprovalRequestSchema;
+    output: typeof WithdrawApprovalResponseSchema;
+  },
+  /**
+   * From the device where the person typed the code, in place of an earlier answer. NOT_FOUND like GetApproval.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.AnswerApproval
+   */
+  answerApproval: {
+    methodKind: "unary";
+    input: typeof AnswerApprovalRequestSchema;
+    output: typeof AnswerApprovalResponseSchema;
+  },
+  /**
+   * Signs the new device out.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.DeclineApproval
+   */
+  declineApproval: {
+    methodKind: "unary";
+    input: typeof DeclineApprovalRequestSchema;
+    output: typeof DeclineApprovalResponseSchema;
+  },
+  /**
+   * Adds a device whose confirmation was right, or removes one, which signs it out. ABORTED if the list changed since this
+   * device got it. Get it again then.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.ChangeDevices
+   */
+  changeDevices: {
+    methodKind: "unary";
+    input: typeof ChangeDevicesRequestSchema;
+    output: typeof ChangeDevicesResponseSchema;
+  },
+  /**
+   * @generated from rpc moneymap.cloud.v1.DeviceService.RenameDevice
+   */
+  renameDevice: {
+    methodKind: "unary";
+    input: typeof RenameDeviceRequestSchema;
+    output: typeof RenameDeviceResponseSchema;
+  },
+  /**
+   * Makes this device's identity the person's newest again, for when they still have its devices or someone else started the
+   * other one. Signs out the person's devices that aren't on it. They can sign in again, but only devices on this identity
+   * approve new ones for it. RESOURCE_EXHAUSTED like StartIdentity.
+   *
+   * @generated from rpc moneymap.cloud.v1.DeviceService.KeepIdentity
+   */
+  keepIdentity: {
+    methodKind: "unary";
+    input: typeof KeepIdentityRequestSchema;
+    output: typeof KeepIdentityResponseSchema;
+  },
+}> = /*@__PURE__*/
+  serviceDesc(file_moneymap_cloud_v1_cloud, 2);
+
+/**
  * @generated from service moneymap.cloud.v1.AccessTokenService
  */
 export const AccessTokenService: GenService<{
   /**
    * What an app shows the household's server. Lasts 10 minutes. NOT_FOUND if the person isn't in the household.
+   * PERMISSION_DENIED if its last computer didn't know this device's identity, and the one it moved to hasn't said yet whom
+   * it knows.
    *
    * @generated from rpc moneymap.cloud.v1.AccessTokenService.CreateAccessToken
    */
@@ -1648,7 +2578,7 @@ export const AccessTokenService: GenService<{
     output: typeof CreateAccessTokenResponseSchema;
   },
 }> = /*@__PURE__*/
-  serviceDesc(file_moneymap_cloud_v1_cloud, 2);
+  serviceDesc(file_moneymap_cloud_v1_cloud, 3);
 
 /**
  * @generated from service moneymap.cloud.v1.ReferenceDataService
@@ -1665,5 +2595,5 @@ export const ReferenceDataService: GenService<{
     output: typeof GetReferenceDataResponseSchema;
   },
 }> = /*@__PURE__*/
-  serviceDesc(file_moneymap_cloud_v1_cloud, 3);
+  serviceDesc(file_moneymap_cloud_v1_cloud, 4);
 

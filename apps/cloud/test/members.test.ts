@@ -1,42 +1,45 @@
 import { env, exports } from "cloudflare:workers";
+import { inviteKeyOf, signJoining } from "@moneymap/client/identity/invite";
 import { Role } from "@moneymap/contract/cloud";
 import { sql } from "drizzle-orm";
 import { expect, test, vi } from "vitest";
 import { openDatabase } from "../src/db";
-import { joinRequests } from "../src/db/schema";
 import { HomeServer } from "../src/homeServer";
 import {
   type Api,
   admitted,
+  askToJoin,
   codeOf,
+  identityOf,
+  invite,
   NOTHING,
   newHousehold,
   pairedHousehold,
   person,
+  query,
   savedAbout,
 } from "./helpers";
 
 async function householdOfTwo(role = Role.EDITOR) {
   const jordan = await person("Jordan Lee");
   const { householdId, computer } = await pairedHousehold(jordan);
-  const { member: sam, inviteCode } = await admitted(jordan, householdId, "Sam Lee", role);
-  return { jordan, sam, householdId, computer, inviteCode };
+  const sam = await admitted(jordan, { householdId, computer }, "Sam Lee", role);
+  return { jordan, sam, householdId, computer };
 }
 
-test("someone with the invite code joins once an owner admits them", async () => {
+test("someone with an invite joins once an owner admits them", async () => {
   const jordan = await person("Jordan Lee");
   const sam = await person("Sam Lee");
   const { householdId } = await pairedHousehold(jordan);
-  expect((await jordan.households.getHousehold({ householdId })).inviteCode).toBe("");
-  const { inviteCode } = await jordan.households.regenerateInviteCode({ householdId });
-  expect(inviteCode).toMatch(/^[A-Z2-9]{8}$/);
+  const secret = await invite(jordan, householdId);
+  const inviteKey = inviteKeyOf(secret);
 
-  const typed = `${inviteCode.slice(0, 4).toLowerCase()} ${inviteCode.slice(4)}`;
-  expect(await sam.households.checkInviteCode({ inviteCode: typed })).toMatchObject({
+  expect(await sam.households.checkInvite({ inviteKey })).toMatchObject({
+    householdId,
     householdName: "The Lee Household",
   });
-  expect(await sam.households.askToJoin({ inviteCode })).toMatchObject({ householdId });
-  await sam.households.askToJoin({ inviteCode });
+  expect(await askToJoin(sam, secret)).toMatchObject({ householdId });
+  await askToJoin(sam, secret);
   expect(await sam.users.getMe({})).toMatchObject({
     households: [],
     waitingFor: [{ id: householdId, name: "The Lee Household" }],
@@ -44,8 +47,15 @@ test("someone with the invite code joins once an owner admits them", async () =>
   expect(await codeOf(sam.accessTokens.createAccessToken({ householdId }))).toBe("NotFound");
 
   expect(await jordan.households.getHousehold({ householdId })).toMatchObject({
-    joinRequests: [{ user: { id: sam.id, name: "Sam Lee" } }],
-    inviteCode,
+    joinRequests: [
+      {
+        user: { id: sam.id, name: "Sam Lee" },
+        inviteKey,
+        signature: signJoining(secret, await identityOf(sam)),
+        identity: (await identityOf(sam)).message,
+        currentRole: Role.UNSPECIFIED,
+      },
+    ],
     suggestedRole: Role.VIEWER,
   });
   const admit = { householdId, userId: sam.id, role: Role.EDITOR };
@@ -58,50 +68,66 @@ test("someone with the invite code joins once an owner admits them", async () =>
     households: [{ id: householdId, myRole: Role.EDITOR }],
     waitingFor: [],
   });
-  await sam.accessTokens.createAccessToken({ householdId });
-  expect(await codeOf(sam.households.askToJoin({ inviteCode }))).toBe("AlreadyExists");
+  const { identity } = await sam.accessTokens.createAccessToken({ householdId });
+  expect(identity).toEqual((await identityOf(sam)).message);
+  expect(await codeOf(askToJoin(sam, await invite(jordan, householdId)))).toBe("AlreadyExists");
 
   const seenBySam = await sam.households.getHousehold({ householdId });
   expect(seenBySam.members).toHaveLength(2);
-  expect(seenBySam.inviteCode).toBe("");
+  expect(seenBySam.joinRequests).toEqual([]);
 });
 
-test("a request to join can be taken back or declined", async () => {
+test("an invite is for one person, until they take their request back", async () => {
   const jordan = await person("Jordan Lee");
   const sam = await person("Sam Lee");
+  const alex = await person("Alex Lee");
   const { householdId } = await pairedHousehold(jordan);
-  const { inviteCode } = await jordan.households.regenerateInviteCode({ householdId });
-  const requests = async () =>
-    (await jordan.households.getHousehold({ householdId })).joinRequests.length;
+  const secret = await invite(jordan, householdId);
+  const inviteKey = inviteKeyOf(secret);
 
-  await sam.households.askToJoin({ inviteCode });
-  expect(await requests()).toBe(1);
+  await askToJoin(sam, secret);
+  expect(await codeOf(alex.households.checkInvite({ inviteKey }))).toBe("NotFound");
+  expect(await codeOf(askToJoin(alex, secret))).toBe("NotFound");
   await sam.households.cancelJoinRequest({ householdId });
-  expect(await requests()).toBe(0);
-  await sam.households.askToJoin({ inviteCode });
-  await jordan.households.declineJoinRequest({ householdId, userId: sam.id });
-  expect((await sam.users.getMe({})).waitingFor).toEqual([]);
+  await askToJoin(alex, secret);
+  await jordan.households.declineJoinRequest({ householdId, userId: alex.id });
+  expect((await alex.users.getMe({})).waitingFor).toEqual([]);
+  expect(await codeOf(askToJoin(alex, secret))).toBe("NotFound");
+  expect((await jordan.households.getHousehold({ householdId })).joinRequests).toEqual([]);
 });
 
-test("a new invite code replaces the old one, and guesses are limited", async () => {
+test("an invite stops working after three days, but not for someone who asked before", async () => {
+  const jordan = await person("Jordan Lee");
+  const [sam, alex] = [await person("Sam Lee"), await person("Alex Lee")];
+  const { householdId } = await pairedHousehold(jordan);
+  const [used, unused] = [await invite(jordan, householdId), await invite(jordan, householdId)];
+  await askToJoin(sam, used);
+  await query("UPDATE invites SET expires_at = now() WHERE household_id = $1", [householdId]);
+  expect(await codeOf(askToJoin(alex, unused))).toBe("NotFound");
+  // Which also deletes old ones.
+  await invite(jordan, householdId);
+  await jordan.households.admitMember({ householdId, userId: sam.id, role: Role.VIEWER });
+  expect((await sam.users.getMe({})).households).toHaveLength(1);
+});
+
+test("an invite has to be used with the person's own identity", async () => {
   const jordan = await person("Jordan Lee");
   const sam = await person("Sam Lee");
   const { householdId } = await pairedHousehold(jordan);
-  const { inviteCode } = await jordan.households.regenerateInviteCode({ householdId });
-  await jordan.households.regenerateInviteCode({ householdId });
-  const answers = [];
-  // Counting starts again at each full minute, so the tries can be split over two of them. This is one more than both allow.
-  for (let i = 0; i < 2 * 10 + 1; i++)
-    answers.push(await codeOf(sam.households.checkInviteCode({ inviteCode })));
-  expect(answers.at(0)).toBe("NotFound");
-  expect(answers).toContain("ResourceExhausted");
+  const secret = await invite(jordan, householdId);
+  const signature = signJoining(secret, await identityOf(jordan));
+  const ask = sam.households.askToJoin({ inviteKey: inviteKeyOf(secret), signature });
+  expect(await codeOf(ask)).toBe("InvalidArgument");
+  expect(
+    await codeOf(jordan.households.createInvite({ householdId, key: new Uint8Array(5) })),
+  ).toBe("InvalidArgument");
 });
 
 test("only owners can manage a household", async () => {
   const { jordan, sam, householdId } = await householdOfTwo();
   const stranger = await person("Alex Stranger");
   const attempts = ({ households }: Api) => [
-    households.regenerateInviteCode({ householdId }),
+    households.createInvite({ householdId, key: new Uint8Array(32) }),
     households.updateHousehold({ householdId, name: "Mine" }),
     households.deleteHousehold({ householdId, confirmName: "The Lee Household" }),
     households.admitMember({ householdId, userId: stranger.id, role: Role.OWNER }),
@@ -120,12 +146,14 @@ test("the home server hears at once when someone's role changes or they're remov
   const before = Date.now();
   await jordan.households.setMemberRole({ householdId, userId: sam.id, role: Role.VIEWER });
   const [change] = (await computer.next("assignment")).memberChanges;
-  expect(change?.userId).toBe(sam.id);
+  expect(change).toMatchObject({ userId: sam.id, removed: false });
   expect(Number(change?.changedAt?.seconds) * 1000).toBeGreaterThan(before - 2000);
   expect((await sam.users.getMe({})).households).toMatchObject([{ myRole: Role.VIEWER }]);
 
   await jordan.households.removeMember({ householdId, userId: sam.id });
-  expect((await computer.next("assignment")).memberChanges).toHaveLength(1);
+  expect((await computer.next("assignment")).memberChanges).toMatchObject([
+    { userId: sam.id, removed: true },
+  ]);
   expect(await codeOf(sam.accessTokens.createAccessToken({ householdId }))).toBe("NotFound");
   const { members } = await jordan.households.getHousehold({ householdId });
   expect(members.find(({ user }) => user?.id === sam.id)?.leftAt).toBeDefined();
@@ -149,23 +177,18 @@ test("someone isn’t removed until the home server knows", async () => {
   expect((await sam.users.getMe({})).households).toEqual([]);
 });
 
-test("a leftover request can’t change the role of someone who’s in", async () => {
-  const { jordan, sam, householdId } = await householdOfTwo(Role.OWNER);
-  await jordan.households.leaveHousehold({ householdId });
-  await openDatabase(env).insert(joinRequests).values({ householdId, userId: sam.id });
-  const admit = { householdId, userId: sam.id, role: Role.VIEWER };
-  expect(await codeOf(sam.households.admitMember(admit))).toBe("AlreadyExists");
-  expect((await sam.users.getMe({})).households).toMatchObject([{ myRole: Role.OWNER }]);
-});
-
 test("someone who left can come back", async () => {
-  const { jordan, sam, householdId, inviteCode } = await householdOfTwo();
+  const { jordan, sam, householdId, computer } = await householdOfTwo();
   await sam.households.leaveHousehold({ householdId });
-  await sam.households.askToJoin({ inviteCode });
+  await computer.next("assignment");
+  await askToJoin(sam, await invite(jordan, householdId));
   await jordan.households.admitMember({ householdId, userId: sam.id, role: Role.VIEWER });
   const { members } = await jordan.households.getHousehold({ householdId });
   expect(members).toHaveLength(2);
   expect(members.every(({ leftAt }) => !leftAt)).toBe(true);
+  expect((await computer.next("assignment")).memberChanges).toMatchObject([
+    { userId: sam.id, removed: false },
+  ]);
 });
 
 test("a household always keeps an owner, even if two leave at once", async () => {
@@ -222,9 +245,9 @@ test("a deleted household's computer can be paired again", async () => {
 });
 
 test("an owner who was just removed can’t let anyone in", async () => {
-  const { jordan, sam, householdId, inviteCode } = await householdOfTwo(Role.OWNER);
+  const { jordan, sam, householdId } = await householdOfTwo(Role.OWNER);
   const alex = await person("Alex Lee");
-  await alex.households.askToJoin({ inviteCode });
+  await askToJoin(alex, await invite(jordan, householdId));
   const [admitted] = await Promise.all([
     codeOf(jordan.households.admitMember({ householdId, userId: alex.id, role: Role.OWNER })),
     sam.households.removeMember({ householdId, userId: jordan.id }),

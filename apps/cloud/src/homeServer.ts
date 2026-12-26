@@ -1,10 +1,11 @@
 import { DurableObject, exports } from "cloudflare:workers";
 import { create, fromBinary, type MessageInitShape, toBinary } from "@bufbuild/protobuf";
-import { timestampFromMs } from "@bufbuild/protobuf/wkt";
+import { timestampFromMs, timestampMs } from "@bufbuild/protobuf/wkt";
 import {
   FromServerSchema,
   MoveProgress,
   type MoveReport,
+  type PeopleReport,
   type Proof,
   ToServerSchema,
   UpdateState,
@@ -48,7 +49,24 @@ export interface PairedHousehold {
 interface MemberChange {
   userId: string;
   changedAt: number;
+  // Missing from records that are older than it.
+  removed?: boolean;
 }
+
+// The id of each person's identity, by the person's id. In hexadecimal, to compare them.
+export type KnownPeople = ReadonlyMap<string, string>;
+type KnownSince = ReadonlyMap<string, { identityId: string; since: number }>;
+
+const laterOf = (...known: (KnownSince | undefined)[]): KnownSince => {
+  const latest = new Map<string, { identityId: string; since: number }>();
+  for (const [userId, one] of known.flatMap((people) => [...(people ?? [])])) {
+    if (one.since >= (latest.get(userId)?.since ?? 0)) latest.set(userId, one);
+  }
+  return latest;
+};
+
+const idsOf = (known: KnownSince): KnownPeople =>
+  new Map([...known].map(([userId, { identityId }]) => [userId, identityId]));
 
 // Once it's handed over, the move can't be cancelled any more.
 interface MoveOut {
@@ -95,6 +113,10 @@ interface Saved {
   mayHaveTunnel: boolean;
   code: { code: string; expiresAt: number };
   memberChanges: MemberChange[];
+  // Whom it lets in, once it says.
+  people: KnownSince;
+  // With the newest identity that any of the household's servers knew of each person.
+  latestPeople: KnownSince;
   movingOut: MoveOut;
   movingIn: MoveIn;
   // Of the move that brought household here.
@@ -125,6 +147,13 @@ export interface ServerInfo {
   lastSeenAt: number;
   // An https or loopback http URL, or "" if the server has none.
   address: string;
+  // Whom it lets in, or if it hasn't said, whom the household's last server did. Without replacedPeople. Undefined if
+  // neither checks people's devices.
+  people: KnownPeople | undefined;
+  // Those whose identity it only still knows because its records are from an older backup. They've replaced it since.
+  replacedPeople: KnownPeople;
+  // False if it lets in anyone with an access token, as far as it said.
+  checksPeople: boolean;
   movingOut: MoveOut | undefined;
   movingIn: MoveIn | undefined;
 }
@@ -206,6 +235,9 @@ export class HomeServer extends DurableObject<Env> {
         });
         this.#forget("updateRequestedAt");
         break;
+      case "peopleReport":
+        this.#peopleReported(message.value);
+        break;
     }
   }
 
@@ -269,9 +301,10 @@ export class HomeServer extends DurableObject<Env> {
       value: {
         tokenKeys: publicKeys(this.env),
         ...(household && { household }),
-        memberChanges: this.#memberChanges().map(({ userId, changedAt }) => ({
+        memberChanges: this.#memberChanges().map(({ userId, changedAt, removed = false }) => ({
           userId,
           changedAt: timestampFromMs(changedAt),
+          removed,
         })),
         ...(movingOut && { movingOut: { moveId: movingOut.id } }),
         ...(movingIn && { movingIn: movingIn.household }),
@@ -398,17 +431,42 @@ export class HomeServer extends DurableObject<Env> {
   }
 
   // Call it before the database transaction with the change ends, and after its update.
-  memberChanged(householdId: string, userId: string) {
+  memberChanged(householdId: string, userId: string, { removed } = { removed: false }) {
     if (!this.#isFor(householdId)) return;
     const others = this.#memberChanges().filter((change) => change.userId !== userId);
-    this.#put("memberChanges", [...others, { userId, changedAt: Date.now() }]);
+    this.#put("memberChanges", [...others, { userId, changedAt: Date.now(), removed }]);
     this.#sendAssignment();
   }
 
+  // A server that's offline for long still has to forget people who were removed meanwhile.
   #memberChanges = () =>
     (this.#get("memberChanges") ?? []).filter(
-      ({ changedAt }) => Date.now() - changedAt < MEMBER_CHANGE_LASTS_MS,
+      ({ changedAt, removed }) => removed || Date.now() - changedAt < MEMBER_CHANGE_LASTS_MS,
     );
+
+  #peopleReported({ householdId, people }: PeopleReport) {
+    if (this.#get("household")?.id !== householdId) return;
+    const reported = new Map(
+      people.map(({ userId, identityId, knownSince }) => {
+        const since = knownSince ? timestampMs(knownSince) : 0;
+        return [userId, { identityId: identityId.toHex(), since }];
+      }),
+    );
+    this.#put("people", reported);
+    this.#put("latestPeople", laterOf(this.#get("latestPeople"), reported));
+  }
+
+  #people(): Pick<ServerInfo, "people" | "replacedPeople"> {
+    const saved = this.#get("latestPeople");
+    const latestPeople = saved && idsOf(saved);
+    const known = [...idsOf(this.#get("people") ?? saved ?? new Map())];
+    const isLatest = ([userId, identityId]: (typeof known)[number]) =>
+      latestPeople?.get(userId) === identityId;
+    return {
+      people: latestPeople && new Map(known.filter(isLatest)),
+      replacedPeople: new Map(known.filter((one) => !isLatest(one))),
+    };
+  }
 
   // The household was deleted, or moved to another server, which then replaces its tunnel. This server keeps its records,
   // and can be paired again.
@@ -428,7 +486,7 @@ export class HomeServer extends DurableObject<Env> {
         await this.ctx.storage.setAlarm(Date.now());
       }
       this.#forget("household", "tunnel", "mayHaveTunnel", "memberChanges");
-      this.#forget("movingOut", "movingIn", "moveId");
+      this.#forget("people", "latestPeople", "movingOut", "movingIn", "moveId");
       this.#sendAssignment();
     }
     await this.#eraseIfUnused();
@@ -487,11 +545,16 @@ export class HomeServer extends DurableObject<Env> {
 
   // On the old server. What the new one has to take over before it releases this one: it has to refuse older tokens too,
   // in case the household was there before, and to remove the tunnel.
-  leftFor(householdId: string): { memberChanges: MemberChange[]; mayHaveTunnel: boolean } {
+  leftFor(householdId: string): {
+    latestPeople: KnownSince | undefined;
+    memberChanges: MemberChange[];
+    mayHaveTunnel: boolean;
+  } {
     if (this.#get("household")?.id !== householdId) {
-      return { memberChanges: [], mayHaveTunnel: false };
+      return { latestPeople: undefined, memberChanges: [], mayHaveTunnel: false };
     }
     return {
+      latestPeople: this.#get("latestPeople"),
       memberChanges: this.#memberChanges(),
       mayHaveTunnel: this.#mayHaveTunnel(),
     };
@@ -515,6 +578,23 @@ export class HomeServer extends DurableObject<Env> {
     await this.#eraseIfUnused();
   }
 
+  // On the new server. False if the household was deleted meanwhile, which ends the move.
+  async #takeOver({ id, household, from }: MoveIn): Promise<boolean> {
+    const left = await exports.HomeServer.getByName(from).leftFor(household.id);
+    if (this.#get("movingIn")?.id !== id) return false;
+    const { latestPeople, memberChanges: earlier, mayHaveTunnel } = left;
+    if (latestPeople) this.#put("latestPeople", laterOf(latestPeople, this.#get("latestPeople")));
+    if (mayHaveTunnel) this.#put("mayHaveTunnel", true);
+    const latest = new Map<string, MemberChange>();
+    for (const change of [...earlier, ...this.#memberChanges()]) {
+      if (change.changedAt >= (latest.get(change.userId)?.changedAt ?? 0)) {
+        latest.set(change.userId, change);
+      }
+    }
+    this.#put("memberChanges", [...latest.values()]);
+    return true;
+  }
+
   // Each step can be repeated, because an alarm that fails runs again.
   async #finishMove(settings: TunnelSettings | null) {
     const move = this.#get("movingIn");
@@ -529,6 +609,8 @@ export class HomeServer extends DurableObject<Env> {
       }
       this.#put("movingIn", { ...move, isHandedOver: true });
     }
+    // Once the database names this server, it's the one that's asked whom the household knows.
+    if (!(await this.#takeOver(move))) return;
     const db = openDatabase(this.env);
     try {
       await db
@@ -539,18 +621,12 @@ export class HomeServer extends DurableObject<Env> {
       // This object can live on for long after the connection is needed.
       await db.$client.end();
     }
-    // From here on, the household can be deleted, which ends the move.
-    const wasDeleted = () => this.#get("movingIn")?.id !== id;
-    const { memberChanges: earlier, mayHaveTunnel } = await oldServer.leftFor(household.id);
-    if (wasDeleted()) return;
-    if (mayHaveTunnel) this.#put("mayHaveTunnel", true);
-    const changes = this.#memberChanges();
-    const later = new Set(changes.map(({ userId }) => userId));
-    this.#put("memberChanges", [...earlier.filter((c) => !later.has(c.userId)), ...changes]);
+    // Again, for what changed until then.
+    if (!(await this.#takeOver(move))) return;
     await oldServer.release(household.id, { hasMoved: true });
     // The old computer may not hear of this for a while, and would keep getting some of the tunnel's connections.
     if (settings) await removeTunnel(settings, household.id);
-    if (wasDeleted()) return;
+    if (this.#get("movingIn")?.id !== id) return;
     this.#put("household", household);
     this.#put("moveId", id);
     this.#forget("movingIn", "reservations", "code");
@@ -635,6 +711,8 @@ export class HomeServer extends DurableObject<Env> {
       updateState: this.#updateState(),
       lastSeenAt: this.#lastSeenAt(),
       address: this.#get("address") ?? "",
+      ...this.#people(),
+      checksPeople: !!this.#get("people"),
       movingOut: this.#get("movingOut"),
       movingIn: this.#get("movingIn"),
     };
