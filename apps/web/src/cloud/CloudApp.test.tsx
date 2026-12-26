@@ -69,6 +69,53 @@ test("says so when Google sends someone back without signing them in", async () 
   expect((await screen.findByRole("alert")).textContent).toContain("You weren’t signed in");
 });
 
+// jsdom can't go to another page, but it goes to another part of this one.
+test("can open Google again if the page is still there after a while", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  stubCloud({ GetMe: signedOut, social: () => ({ url: "#google" }) });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+  await waitFor(() => expect(window.location.hash).toBe("#google"));
+  expect(screen.getByRole("button", { name: "Opening Google…" })).toHaveProperty("disabled", true);
+  await act(() => vi.advanceTimersByTimeAsync(5000));
+  expect(screen.getByRole("button", { name: "Continue with Google" })).toBeDefined();
+});
+
+const isDown = () => refusal(503, "unavailable");
+
+async function signsOut(answers: { "sign-out": () => object; GetMe?: () => object }) {
+  const { pathname, search, hash } = window.location;
+  const page = { pathname, search, hash, assign: vi.fn(), reload: vi.fn() };
+  vi.stubGlobal("location", page);
+  const GetMe = vi.fn<() => object>(() => ({ user }));
+  stubCloud({ ...answers, GetMe });
+  renderApp();
+  const button = await screen.findByRole("button", { name: "Sign out" });
+  if (answers.GetMe) GetMe.mockImplementation(answers.GetMe);
+  fireEvent.click(button);
+  return page;
+}
+
+test.each([
+  ["someone is signed out", { "sign-out": () => ({}) }],
+  ["someone is signed out but the answer got lost", { "sign-out": isDown, GetMe: signedOut }],
+])("leaves the page once %s, and loads it again if the person comes back", async (_, answers) => {
+  const page = await signsOut(answers);
+  await waitFor(() => expect(page.assign).toHaveBeenCalledWith("/"));
+  fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+  expect(page.reload).toHaveBeenCalled();
+});
+
+test.each([
+  ["they’re still signed in", { "sign-out": isDown }],
+  ["the cloud can’t be reached", { "sign-out": isDown, GetMe: isDown }],
+])("says that someone couldn’t be signed out if %s", async (_, answers) => {
+  const page = await signsOut(answers);
+  expect(await screen.findByText(/^Couldn’t sign you out/)).toBeDefined();
+  expect(page.assign).not.toHaveBeenCalled();
+  expect(screen.getByRole("button", { name: "Sign out" })).toBeDefined();
+});
+
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });

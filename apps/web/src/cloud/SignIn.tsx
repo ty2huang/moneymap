@@ -15,7 +15,6 @@ export function SignIn({ isInvited }: { isInvited: boolean }) {
   const signIn = useMutation({ mutationFn: signInWithGoogle });
   // Google's side adds it when it sends someone back without signing them in.
   const wasRefused = new URLSearchParams(window.location.search).has("error");
-  const isLeaving = signIn.isPending || signIn.isSuccess;
   return (
     <div className="auth">
       <aside className="auth-brand brand-panel">
@@ -38,10 +37,10 @@ export function SignIn({ isInvited }: { isInvited: boolean }) {
           <button
             type="button"
             className="btn btn-secondary btn-lg btn-block"
-            disabled={isLeaving}
+            disabled={signIn.isPending}
             onClick={() => signIn.mutate()}
           >
-            <GoogleLogo /> {isLeaving ? "Opening Google…" : "Continue with Google"}
+            <GoogleLogo /> {signIn.isPending ? "Opening Google…" : "Continue with Google"}
           </button>
           {(signIn.isError || (wasRefused && signIn.isIdle)) && (
             <p className="auth-error" role="alert">

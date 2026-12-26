@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
-import { admit } from "@moneymap/client/cloud/invites";
+import { admit, goneText } from "@moneymap/client/cloud/invites";
 import { roleOf } from "@moneymap/client/cloud/members";
 import { aRole, ROLES } from "@moneymap/client/cloud/roles";
 import { ago } from "@moneymap/client/lib/dates";
@@ -103,7 +103,7 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
           onClick={() =>
             change({
               save: () => admit({ households, householdId, client }, request, role),
-              problems: { [Code.NotFound]: `${name} isn’t asking to join any more.` },
+              problems: { [Code.NotFound]: goneText(request) },
               done: currentRole ? (
                 <>
                   <strong>{name}</strong> is back in

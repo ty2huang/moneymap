@@ -82,22 +82,26 @@ async function letIn(
   if (answer.case !== "done") throw new Error(`The server answered with ${answer.case}`);
 }
 
+// When admit fails with Code.NotFound.
+export const goneText = ({ user, currentRole }: JoinRequest): string =>
+  currentRole
+    ? `${user?.name}’s request was answered or taken back already.`
+    : `${user?.name} isn’t asking to join any more.`;
+
 export async function admit(
   { households, householdId, client }: Where,
-  { user, currentRole }: JoinRequest,
+  request: JoinRequest,
   role: Role,
 ): Promise<void> {
   const computer = reached(client);
-  if (!user) throw new Error("The request isn't complete");
-  const userId = user.id;
+  const userId = request.user?.id;
+  if (!userId) throw new Error("The request isn't complete");
   // The computer would let in whoever sent it, also after the person said on another device that it wasn't them.
-  const { joinRequests, members } = await households.getHousehold({ householdId });
+  const { joinRequests } = await households.getHousehold({ householdId });
   const latest = joinRequests.find((one) => one.user?.id === userId);
-  const member = members.find((one) => one.user?.id === userId);
-  const isBackIn = currentRole && member && !member.leftAt && !member.needsInvite;
-  if (!latest && isBackIn) return;
-  if (!latest) throw new ConnectError("the request was withdrawn", Code.NotFound);
-  await letIn(computer, latest);
-  const { signature } = latest;
+  if (latest) await letIn(computer, latest);
+  // Of someone whom the computer let back in already, it isn't listed. If it's gone instead, the cloud says so.
+  else if (!request.currentRole) throw new ConnectError("the request was withdrawn", Code.NotFound);
+  const { signature } = latest ?? request;
   await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role], signature });
 }
