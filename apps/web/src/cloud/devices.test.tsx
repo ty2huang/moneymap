@@ -71,6 +71,16 @@ afterEach(() => {
 const press = async (name: string | RegExp) =>
   fireEvent.click(await screen.findByRole("button", { name }));
 
+function renderApp() {
+  const queries = newQueryClient();
+  render(
+    <QueryClientProvider client={queries}>
+      <CloudApp />
+    </QueryClientProvider>,
+  );
+  return queries;
+}
+
 const newPhone = create(DeviceApprovalSchema, {
   id: "a_1",
   deviceKey: testKey(9).publicKey,
@@ -273,12 +283,7 @@ describe("removing this device", () => {
       GetDevices: () => ({ ...linkedAnswer, identity: inJson(both), devices }),
       ChangeDevices: () => new Promise((resolve) => (finish = () => resolve({}))),
     });
-    const queries = newQueryClient();
-    render(
-      <QueryClientProvider client={queries}>
-        <CloudApp />
-      </QueryClientProvider>,
-    );
+    const queries = renderApp();
     await removeThis();
     await waitFor(() => expect(finish).toBeDefined());
     me = { user: jordan, identityId: "" };
@@ -333,12 +338,7 @@ test("closes the household once another page linked this device to another ident
     GetMe: () => (isOther ? refusal(503, "unavailable") : { user: jordan }),
     GetDevices: () => ({ ...linkedAnswer, ...(isOther && { identity: inJson(other) }) }),
   });
-  const queries = newQueryClient();
-  render(
-    <QueryClientProvider client={queries}>
-      <CloudApp />
-    </QueryClientProvider>,
-  );
+  const queries = renderApp();
   expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
   isOther = true;
   kept.device = { key: testKey(7), trusted: other };
@@ -346,6 +346,46 @@ test("closes the household once another page linked this device to another ident
   expect(await screen.findByText("Opening MoneyMap…")).toBeDefined();
   expect(await screen.findByText("Can’t reach MoneyMap", {}, { timeout: 12_000 })).toBeDefined();
 }, 15_000);
+
+test("opens soon if GetMe’s answer from before this device was linked comes after that", async () => {
+  let me = { user: jordan, identityId: base64(identity.id) };
+  stubCloud({ GetMe: () => me });
+  const queries = renderApp();
+  expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
+  me = { user: jordan, identityId: "" };
+  void queries.invalidateQueries({ queryKey: ["me"] });
+  expect(await screen.findByText("Opening MoneyMap…")).toBeDefined();
+  me = { user: jordan, identityId: base64(identity.id) };
+  expect(await screen.findByText("Welcome, Jordan", {}, { timeout: 3000 })).toBeDefined();
+});
+
+test("asks GetMe again after linking this device, but then lets it take its time", async () => {
+  let isLinked = false;
+  let finishLinking: (() => void) | undefined;
+  let answer: ((me: object) => void) | undefined;
+  const GetMe = vi.fn(() => new Promise((resolve) => (answer = resolve)) as object);
+  GetMe.mockReturnValueOnce({ user: jordan, identityId: "" });
+  const GetDevices = vi.fn(() => ({ ...linkedAnswer, isLinked }));
+  stubCloud({
+    GetMe,
+    GetDevices,
+    LinkSession: () => new Promise((resolve) => (finishLinking = () => resolve({}))),
+  });
+  const queries = renderApp();
+  await waitFor(() => expect(finishLinking).toBeDefined());
+  void queries.invalidateQueries({ queryKey: ["me"] });
+  await waitFor(() => expect(GetMe).toHaveBeenCalledTimes(2));
+  isLinked = true;
+  finishLinking?.();
+  await waitFor(() => expect(GetMe).toHaveBeenCalledTimes(3));
+  const looks = GetDevices.mock.calls.length;
+  await waitFor(() => expect(GetDevices.mock.calls.length).toBeGreaterThan(looks + 1), {
+    timeout: 4000,
+  });
+  expect(GetMe).toHaveBeenCalledTimes(3);
+  answer?.({ user: jordan });
+  expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
+}, 10_000);
 
 test("asks someone to get back in at once, even if the cloud can’t be reached any more", async () => {
   const GetMe = vi.fn(() => refusal(503, "unavailable") as object);

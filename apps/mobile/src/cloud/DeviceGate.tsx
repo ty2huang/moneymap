@@ -20,7 +20,7 @@ interface Props {
 
 // Signing in isn't enough to open someone's households. This phone also has to be one of their devices.
 export function DeviceGate({ user, me, isMeLate, children }: Props) {
-  const query = useDevices(user.id);
+  const query = useDevices(user.id, me);
   const { data: device, error, refetch } = query;
   if (!device || isMeOutdated(me, device)) {
     if (error instanceof StorageFailed) return <NoStorage onRetry={() => void refetch()} />;

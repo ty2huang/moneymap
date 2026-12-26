@@ -26,6 +26,15 @@ test("says nothing when a device is linked to an identity that was let in before
   expect(news(unlinked, linked)).toEqual([]);
 });
 
+test("says nothing about a household on a device that isn't linked once its owner answered", () => {
+  const letIn = { households: [{ ...cottage, needsInvite: true }] };
+  expect(news({ waitingFor: [cottage] }, letIn)).toEqual([]);
+  const linked = { identityId: new Uint8Array(32) };
+  expect(news({ waitingFor: [cottage], ...linked }, { ...letIn, ...linked })).toEqual([
+    "You’re no longer asking to join Cottage.",
+  ]);
+});
+
 test("says nothing on a device that works while another one asks to get back in", () => {
   const working = { households: [cottage], waitingFor: [cottage] };
   expect(news(working, working)).toEqual([]);

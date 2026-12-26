@@ -1,4 +1,10 @@
+import { PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
+import type { UseQueryResult } from "@tanstack/react-query";
 import { Outside } from "../app/OpenHousehold";
+
+// A paused one waits for the browser to be online.
+export const isLate = ({ failureCount, fetchStatus }: UseQueryResult) =>
+  failureCount >= PATIENT_RETRIES || fetchStatus === "paused";
 
 export const Opening = ({ isLate }: { isLate: boolean }) => (
   <Outside>
