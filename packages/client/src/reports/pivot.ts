@@ -178,6 +178,23 @@ const keysIn = (rows: readonly PivotRow[], column: string) => ({
   [column]: { keys: [...new Set(rows.flatMap((x) => x.drill?.filters[column]?.keys ?? []))] },
 });
 
+// The categories and subcategories in them, as transactions have them: one id, whichever it is.
+const idsIn = (rows: readonly PivotRow[]): string[] =>
+  rows.flatMap(({ drill, rows }) => {
+    const [category = BLANK] = drill?.filters.category?.keys ?? [];
+    const own = drill?.filters.subcategory?.keys;
+    const subs = own ?? rows.flatMap((sub) => sub.drill?.filters.subcategory?.keys ?? []);
+    return subs.length ? subs.map((id) => id || category) : [category];
+  });
+
+// All the transactions of these categories. If one has a subcategory left out, it takes the ids of
+// each, because the category and the subcategory are filtered separately: no subcategory in one
+// category would be no subcategory in any of them.
+function filtersOf(rows: readonly PivotRow[]): Filters {
+  const isCut = rows.some(({ drill }) => drill?.filters.subcategory);
+  return isCut ? { categoryId: { keys: idsIn(rows) } } : keysIn(rows, "category");
+}
+
 // What its amounts open leaves the hidden rows out too.
 function withoutHidden(row: PivotRow, hiddenIds: ReadonlySet<string>): PivotRow {
   const { id, label, level, drill } = row;
@@ -190,13 +207,7 @@ function withoutHidden(row: PivotRow, hiddenIds: ReadonlySet<string>): PivotRow 
   const filters: Filters = {
     ...drill?.filters,
     ...(level === "category" && keysIn(rows, "subcategory")),
-    ...(level === "section" && rows.length < row.rows.length && keysIn(rows, "category")),
-    ...(level === "section" &&
-      isCut &&
-      keysIn(
-        rows.flatMap((x) => x.rows),
-        "subcategory",
-      )),
+    ...(level === "section" && filtersOf(rows)),
   };
   return makeRow(id, label, level, rows, drill && { ...drill, filters });
 }
@@ -206,20 +217,8 @@ export function mergeRows(id: string, label: string, rows: readonly PivotRow[]):
   const [first] = rows;
   const merged = makeRow(id, label, "category", [...rows], first?.drill);
   if (!first?.drill) return merged;
-  // If a subcategory is left out of one of them, those of the others have to be named too.
-  const isCut = rows.some(({ drill }) => drill?.filters.subcategory);
-  const subs = rows.flatMap(({ drill, rows }) => {
-    if (drill?.filters.subcategory) return drill.filters.subcategory.keys ?? [];
-    return rows.length
-      ? rows.flatMap((sub) => sub.drill?.filters.subcategory?.keys ?? [])
-      : [BLANK];
-  });
-  const filters: Filters = {
-    ...first.drill.filters,
-    ...keysIn(rows, "category"),
-    ...(isCut && { subcategory: { keys: [...new Set(subs)] } }),
-  };
-  return { ...merged, drill: { ...first.drill, filters } };
+  const { category: _, subcategory: __, ...others } = first.drill.filters;
+  return { ...merged, drill: { ...first.drill, filters: { ...others, ...filtersOf(rows) } } };
 }
 
 interface Shown {
@@ -318,6 +317,11 @@ export function amountIn({ cells }: PivotRow, { months }: Period): number | null
   const own = months.flatMap((month) => cells.get(month) ?? []);
   return own.length ? own.reduce((sum, amount) => sum + amount, 0) : null;
 }
+
+// Also when they come to zero together, such as something bought in one month and refunded in another.
+export const hasAmounts = (row: PivotRow, period: Period): boolean =>
+  period.months.some((month) => row.cells.get(month)) ||
+  row.rows.some((part) => hasAmounts(part, period));
 
 export function filtersBehind({ drill, cells }: PivotRow, { months }: Period): Filters {
   if (!drill) return {};

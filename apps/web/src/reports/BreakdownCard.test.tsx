@@ -37,15 +37,15 @@ const expenses = row("expense", {}, [
   row("Trips", { "2026-01": -200_00 }),
 ]);
 
-function renderCard(months: string[]) {
+function renderCard(months: string[], section = expenses) {
   const onOpen = vi.fn();
   const client = {} as HouseholdClient;
   const me = { userId: "u_1", name: "Jordan Lee", role: "owner" as const };
   render(
     <HouseholdContext value={{ client, me, people: [me] }}>
       <BreakdownCard
-        sections={[expenses]}
-        pivot={{ sections: [expenses], net: row("net", {}) }}
+        sections={[section]}
+        pivot={{ sections: [section], net: row("net", {}) }}
         months={months}
         home="CAD"
         onOpen={onOpen}
@@ -81,6 +81,20 @@ test("is one stop for the keyboard, with arrow keys between the segments", () =>
   expect(focused()).toBe("Rent, Dec 2025, $1,000");
   press("ArrowRight");
   expect(focused()).toBe("Rent, Jan 2026, $1,000");
+  // It's below zero, although it's also the smallest.
+  press("ArrowDown");
+  expect(focused()).toBe("Trips, Jan 2026, −$200");
+  press("ArrowUp");
+  press("ArrowUp");
+  expect(focused()).toBe("Food, Jan 2026, $300");
+});
+
+test("still opens what comes to zero", () => {
+  const months = { "2025-11": 100_00, "2025-12": -100_00, "2026-01": 100_00, "2026-02": -100_00 };
+  const onOpen = renderCard(Object.keys(months), row("expense", {}, [row("Trips", months)]));
+  fireEvent.click(screen.getByRole("radio", { name: "Yearly" }));
+  fireEvent.click(screen.getByRole("button", { name: "Trips, 2026, $0" }));
+  expect(opened(onOpen)).toEqual(["Trips", "2026"]);
 });
 
 test("doesn’t keep the tooltip of a segment that’s gone", () => {
@@ -98,6 +112,14 @@ test("ranks the categories of a single month, and can’t be folded away then", 
   expect(rows).toEqual(["Rent$1,00071%", "Food$40029%"]);
   fireEvent.click(screen.getByRole("button", { name: /Rent/ }));
   expect(opened(onOpen)).toEqual(["Rent", "2025-12"]);
+});
+
+test("shows a refund in a single month as less than nothing", () => {
+  renderCard(["2026-01"]);
+  const rows = screen.getAllByRole("listitem").map(({ textContent }) => textContent);
+  expect(rows).toEqual(["Rent$1,00077%", "Food$30023%", "Trips−$200-15%"]);
+  const [rent, , trips] = [...document.querySelectorAll<HTMLElement>(".ranked-track span")];
+  expect(rent?.style.marginLeft).toBe(trips?.style.width);
 });
 
 test("says so when there’s none", () => {

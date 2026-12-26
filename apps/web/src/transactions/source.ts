@@ -15,7 +15,7 @@ import type { Household } from "../app/household";
 import { recordSheet, sheetSettings } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
 import { toast } from "../ui/toast";
-import { type SheetContext, transactionColumns } from "./columns";
+import { categoryIdFilter, type SheetContext, transactionColumns } from "./columns";
 
 export interface TransactionData extends SheetData<TransactionRow, TransactionPatch> {
   rows: TransactionRow[];
@@ -58,7 +58,11 @@ export function transactionSource(
     ) => {
       const getRows = () => read().rows;
       const context: SheetContext = { book, accounts, accountName, getRows, canEdit, openLinks };
-      return { context, columns: transactionColumns(context) };
+      return {
+        context,
+        columns: transactionColumns(context),
+        hiddenFilters: [categoryIdFilter(book)],
+      };
     },
   );
   const dataOf = remember(
@@ -76,6 +80,7 @@ export function transactionSource(
         canEdit,
         reimbursement,
         columns: sheet.columns,
+        hiddenFilters: sheet.hiddenFilters,
         context: sheet.context,
         accountIds: accounts.accountIds,
         makeBlank: accounts.makeBlank,

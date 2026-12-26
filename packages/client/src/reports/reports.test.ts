@@ -6,7 +6,7 @@ import { compactMoney } from "../lib/money";
 import { barsOf, segmentsOf } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Point, pointsIn, stepsBetween } from "./netWorth";
-import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";
+import { amountIn, columnsOf, filtersBehind, hasAmounts, makePivot, sectionsOf } from "./pivot";
 import { scaleOf, ticksFor, withLeast } from "./scale";
 
 describe("scale", () => {
@@ -182,8 +182,11 @@ describe("income and expenses", () => {
       category: { keys: ["food"] },
       subcategory: { keys: ["", "groceries"] },
     });
-    expect(expenses?.drill?.filters.category).toBeUndefined();
-    expect(expenses?.drill?.filters.subcategory).toEqual({ keys: ["", "groceries"] });
+    // "" is what has no category. "food" is only what's in none of its subcategories.
+    expect(expenses?.drill?.filters).toEqual({
+      type: { keys: ["expense"] },
+      categoryId: { keys: ["", "food", "groceries"] },
+    });
 
     const onlyBlanks = expensesIn(make({ hiddenIds: ["dining", "groceries"] }));
     expect(onlyBlanks?.rows.map(({ id, rows }) => [id, rows.length])).toEqual([
@@ -277,7 +280,12 @@ describe("income and expenses", () => {
         type: { keys: ["expense"] },
         category: { keys: ["bank", "books"] },
       });
-      expect(filtersOf(["cafe"]).subcategory).toEqual({ keys: [""] });
+      // With only a part of one of them, not that part of the others.
+      const { date: _, ...cut } = filtersOf(["bank:blank"]);
+      expect(cut).toEqual({
+        type: { keys: ["expense"] },
+        categoryId: { keys: ["books", "cafe"] },
+      });
     });
 
     it("doesn’t call a single small one other", () => {
@@ -300,6 +308,27 @@ describe("income and expenses", () => {
       const both = colorsOf(breakDown(few, [month], largest));
       const one = colorsOf(breakDown(few, [month], [...largest, "bank"]));
       expect(one.get("books")).toBe(both.get("books"));
+      // It gives its colour to a larger one that has the same.
+      const [first = ""] = largest;
+      const others = largest.filter((id) => id !== first && id !== "food");
+      const clash = colorsOf(breakDown(few, [month], [...others, "books"]));
+      expect(clash.get(first)).toBe(before.get(first));
+      expect(clash.get("bank")).not.toBe(clash.get(first));
+    });
+
+    it("counts what comes to zero together", () => {
+      const refunds = [
+        ...spent({ rent: 5000, bank: 20, books: -20 }),
+        ...spent({ cafe: 5 }, later),
+      ];
+      const other = breakDown(refunds).at(-1);
+      const [bar] = barsOf([month], "months");
+      if (!other || !bar) throw new Error("There should be small ones");
+      expect([other.row.label, amountIn(other.row, bar)]).toEqual(["Other", 0]);
+      expect(hasAmounts(other.row, bar)).toBe(true);
+
+      const [only] = breakDown([...spent({ bank: 20, cafe: -20 })]);
+      expect(only?.row.label).toBe("bank");
     });
 
     it("has a bar for each month or year", () => {

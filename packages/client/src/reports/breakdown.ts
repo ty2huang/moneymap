@@ -17,9 +17,11 @@ export interface Segment {
   isOther: boolean;
 }
 
-// Without signs, so that a month of refunds doesn't hide what was spent in the others.
-const sizeOf = ({ cells }: PivotRow) =>
-  [...cells.values()].reduce((sum, amount) => sum + Math.abs(amount), 0);
+// Without signs, so that refunds in one month or subcategory don't hide what was spent in others.
+const sizeOf = ({ cells, rows }: PivotRow): number =>
+  rows.length
+    ? rows.reduce((sum, row) => sum + sizeOf(row), 0)
+    : [...cells.values()].reduce((sum, amount) => sum + Math.abs(amount), 0);
 
 function bySize(rows: readonly PivotRow[]): { row: PivotRow; size: number }[] {
   return rows.map((row) => ({ row, size: sizeOf(row) })).sort((a, b) => b.size - a.size);
