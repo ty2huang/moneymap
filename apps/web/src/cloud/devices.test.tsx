@@ -682,7 +682,7 @@ test("keeps an invite’s secret while Google signs the person in", () => {
   expect(open("/join/ABCD2345")).toBe("");
 });
 
-function openHousehold(details: object, homeServer: () => object) {
+function openHousehold(details: object, homeServer: () => object, AdmitMember = () => ({})) {
   const client = new HouseholdClient({
     device: browser,
     getAccess: () => new Promise(() => {}),
@@ -693,7 +693,7 @@ function openHousehold(details: object, homeServer: () => object) {
   const me = { userId: "u_1", name: jordan.name, role: "owner", hasLeft: false } as const;
   const fetch = stubCloud({
     GetHousehold: () => ({ household: { id: "h_1", name: "Maple Street" }, ...details }),
-    AdmitMember: () => ({}),
+    AdmitMember,
     CreateInvite: () => ({ expiresAt: "2030-01-05T12:00:00Z" }),
   });
   renderWithQueries(
@@ -773,7 +773,7 @@ test("has the household’s computer remember who asked last", async () => {
 
 test("doesn’t let someone in whose request was withdrawn since the page showed it", async () => {
   const details = { members: [{ user: jordan, role: "ROLE_OWNER" }], joinRequests: [samAsks] };
-  const { asked } = openHousehold(details, done);
+  const { asked } = openHousehold(details, done, () => refusal(404, "not_found"));
   await screen.findByRole("button", { name: "Admit Sam Park" });
   details.joinRequests = [];
   await press("Admit Sam Park");
@@ -819,17 +819,19 @@ test("someone who lost their devices rejoins with the role they had", async () =
   expect(await screen.findByText("is back in")).toBeDefined();
 });
 
-test("doesn’t let someone back in again who’s in since the page showed their request", async () => {
-  const owner = { user: jordan, role: "ROLE_OWNER" };
-  const member = { user: sam, role: "ROLE_EDITOR" };
+test("only tells the cloud about someone whom the household’s computer let back in before", async () => {
   const details = {
-    members: [owner, { ...member, needsInvite: true, lostDevices: true }],
+    members: [
+      { user: jordan, role: "ROLE_OWNER" },
+      { user: sam, role: "ROLE_EDITOR", needsInvite: true, lostDevices: true },
+    ],
     joinRequests: [{ ...samAsks, currentRole: "ROLE_EDITOR" }],
   };
-  const { asked } = openHousehold(details, done);
+  const { asked, toCloud } = openHousehold(details, done);
   await screen.findByRole("button", { name: "Let Sam Park back in" });
-  Object.assign(details, { members: [owner, member], joinRequests: [] });
+  details.joinRequests = [];
   await press("Let Sam Park back in");
   expect(await screen.findByText("is back in")).toBeDefined();
   expect(asked).not.toHaveBeenCalled();
+  expect(toCloud("AdmitMember")).toMatchObject([{ signature: base64(signature) }]);
 });

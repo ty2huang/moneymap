@@ -69,6 +69,17 @@ test("says so when Google sends someone back without signing them in", async () 
   expect((await screen.findByRole("alert")).textContent).toContain("You weren’t signed in");
 });
 
+test("can open Google again after coming back with the browser’s Back button", async () => {
+  // jsdom can't go to another page, but it goes to another part of this one.
+  stubCloud({ GetMe: signedOut, social: () => ({ url: "#google" }) });
+  renderApp();
+  fireEvent.click(await screen.findByRole("button", { name: "Continue with Google" }));
+  await waitFor(() => expect(window.location.hash).toBe("#google"));
+  expect(screen.getByRole("button", { name: "Opening Google…" })).toHaveProperty("disabled", true);
+  fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
+  expect(await screen.findByRole("button", { name: "Continue with Google" })).toBeDefined();
+});
+
 const press = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 const type = (label: string, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });

@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Code, ConnectError } from "@connectrpc/connect";
+import { Code } from "@connectrpc/connect";
 import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
 import { ago } from "@moneymap/client/lib/dates";
 import { firstName } from "@moneymap/client/lib/words";
@@ -79,14 +79,11 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
   const admit = async () => {
     if (!client) throw new Error("The household's computer can't be reached");
     // The computer would let in whoever sent it, also after the person said on another device that it wasn't them.
-    const { joinRequests, members } = await households.getHousehold({ householdId });
+    const { joinRequests } = await households.getHousehold({ householdId });
     const latest = joinRequests.find((one) => one.user?.id === userId);
-    const member = members.find((one) => one.user?.id === userId);
-    const isBackIn = currentRole && member && !member.leftAt && !member.needsInvite;
-    if (!latest && isBackIn) return;
-    if (!latest) throw new ConnectError("the request was withdrawn", Code.NotFound);
-    await letIn(client, latest);
-    const { signature } = latest;
+    if (latest) await letIn(client, latest);
+    // One that the computer let in already isn't listed. If it's gone instead, the cloud says so.
+    const { signature } = latest ?? request;
     await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role], signature });
   };
   return (
