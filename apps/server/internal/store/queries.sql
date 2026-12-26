@@ -351,3 +351,36 @@ SELECT CAST(ifnull((SELECT commit_id FROM change_sets ORDER BY seq DESC LIMIT 1)
 -- name: DescribeRecords :one
 SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last_change_at,
   (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions;
+
+-- name: ListPeople :many
+SELECT * FROM people;
+
+-- name: PutPerson :exec
+INSERT INTO people (user_id, identity, known_since_ms, removed_at_ms) VALUES (?, ?, ?, ?)
+ON CONFLICT (user_id) DO UPDATE SET identity = excluded.identity, known_since_ms = excluded.known_since_ms,
+  removed_at_ms = excluded.removed_at_ms;
+
+-- name: DeletePeople :exec
+DELETE FROM people;
+
+-- name: PutInvite :exec
+INSERT INTO invites (key, made_at) VALUES (?, ?) ON CONFLICT (key) DO NOTHING;
+
+-- name: GetInvite :one
+SELECT * FROM invites WHERE key = ?;
+
+-- name: SetInviteUsed :exec
+UPDATE invites SET used_by = ? WHERE key = ?;
+
+-- name: DeleteOldInvites :exec
+DELETE FROM invites WHERE made_at < ?;
+
+-- name: ListInvites :many
+SELECT * FROM invites;
+
+-- name: MergeInvite :exec
+INSERT INTO invites (key, made_at, used_by) VALUES (?, ?, ?)
+ON CONFLICT (key) DO UPDATE SET used_by = excluded.used_by WHERE used_by IS NULL;
+
+-- name: DeleteInvites :exec
+DELETE FROM invites;

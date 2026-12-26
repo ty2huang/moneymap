@@ -107,11 +107,24 @@ type Household struct {
 	Version     int64   `json:"version"`
 }
 
+type Invite struct {
+	Key    []byte  `json:"key"`
+	MadeAt int64   `json:"made_at"`
+	UsedBy *string `json:"used_by"`
+}
+
 type MemberSetting struct {
 	UserID       string  `json:"user_id"`
 	CategorySort *string `json:"category_sort"`
 	ReportHidden string  `json:"report_hidden"`
 	Version      int64   `json:"version"`
+}
+
+type Person struct {
+	UserID       string `json:"user_id"`
+	Identity     []byte `json:"identity"`
+	KnownSinceMs int64  `json:"known_since_ms"`
+	RemovedAtMs  int64  `json:"removed_at_ms"`
 }
 
 type Price struct {

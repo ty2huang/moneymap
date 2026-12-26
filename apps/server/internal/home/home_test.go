@@ -22,6 +22,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -50,6 +51,7 @@ func openWithBackups(t *testing.T, dir string) (*Home, *backup.Backups) {
 	}
 	h, err := Open(t.Context(), Options{
 		Dir: dir, ServerID: "server", ChannelKey: key, Version: "test", WebOrigin: "https://app.example", Backups: backups,
+		Recovery: &recovery.Recovery{},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -80,9 +82,25 @@ func signInTo(t *testing.T, h *Home, url string, key ed25519.PrivateKey, househo
 
 func issue(t *testing.T, key ed25519.PrivateKey, household string, at time.Time) string {
 	t.Helper()
-	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, jwt.MapClaims{
-		"sub": "jordan", "hid": household, "aud": "server", "role": "owner", "role_at": at.UnixMilli(), "iat": at.Unix(), "exp": at.Add(time.Minute).Unix(),
-	}).SignedString(key)
+	return issueTo(t, key, "jordan", "owner", household, at)
+}
+
+func issueFor(t *testing.T, key ed25519.PrivateKey, device, identityID []byte) string {
+	t.Helper()
+	return signClaims(t, key, jwt.MapClaims{
+		"sub": "jordan", "hid": oneHousehold, "role": "owner", "device": device, "identity": identityID,
+	}, time.Now())
+}
+
+func issueTo(t *testing.T, key ed25519.PrivateKey, user, role, household string, at time.Time) string {
+	t.Helper()
+	return signClaims(t, key, jwt.MapClaims{"sub": user, "hid": household, "role": role}, at)
+}
+
+func signClaims(t *testing.T, key ed25519.PrivateKey, claims jwt.MapClaims, at time.Time) string {
+	t.Helper()
+	claims["aud"], claims["role_at"], claims["iat"], claims["exp"] = "server", at.UnixMilli(), at.Unix(), at.Add(time.Minute).Unix()
+	token, err := jwt.NewWithClaims(jwt.SigningMethodEdDSA, claims).SignedString(key)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -90,6 +108,11 @@ func issue(t *testing.T, key ed25519.PrivateKey, household string, at time.Time)
 }
 
 func signInWith(t *testing.T, h *Home, url, token string) (channel.Conn, *homev1.ServerMessage) {
+	t.Helper()
+	return greet(t, h, url, func(channel.Conn) *homev1.Hello { return &homev1.Hello{Protocol: 1, AccessToken: token} })
+}
+
+func dialHome(t *testing.T, h *Home, url string) channel.Conn {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
@@ -102,19 +125,13 @@ func signInWith(t *testing.T, h *Home, url, token string) (channel.Conn, *homev1
 	if err != nil {
 		t.Fatal(err)
 	}
-	hello, _ := proto.Marshal(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{Protocol: 1, AccessToken: token}}})
-	if err := conn.Write(ctx, hello); err != nil {
-		t.Fatal(err)
-	}
-	data, err := conn.Read(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer := &homev1.ServerMessage{}
-	if err := proto.Unmarshal(data, answer); err != nil {
-		t.Fatal(err)
-	}
-	return conn, answer
+	return conn
+}
+
+func greet(t *testing.T, h *Home, url string, hello func(channel.Conn) *homev1.Hello) (channel.Conn, *homev1.ServerMessage) {
+	t.Helper()
+	conn := dialHome(t, h, url)
+	return conn, ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: hello(conn)}})
 }
 
 func TestAHouseholdIsServedOnceItsAssigned(t *testing.T) {

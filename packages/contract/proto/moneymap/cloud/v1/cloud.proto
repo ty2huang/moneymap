@@ -65,6 +65,7 @@ message Member {
 
 message JoinRequest {
   User user = 1;
+  // The last time. Their identity can be another one than when they asked before.
   google.protobuf.Timestamp asked_at = 2;
 }
 
@@ -308,7 +309,8 @@ message CreateAccessTokenRequest {
   string household_id = 1;
 }
 // The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role ("viewer", "editor" or
-// "owner"), role_at (when the role was looked up, in milliseconds since 1970), iat, exp.
+// "owner"), role_at (when the role was looked up, in milliseconds since 1970), iat, exp. For a linked device, also device
+// (its public key) and identity (as in Identity), both in base64, and no other device or identity can use the token.
 message CreateAccessTokenResponse {
   string access_token = 1;
   google.protobuf.Timestamp expires_at = 2;

@@ -1,6 +1,6 @@
 # MoneyMap Server's desktop app
 
-A window onto the [MoneyMap Server](../README.md) that runs in the background on the same computer. It shows the pairing code, sets where and when backups are made, and restores them. If there's no server yet, it installs the `moneymap-server` next to it.
+A window onto the [MoneyMap Server](../README.md) that runs in the background on the same computer. It shows the pairing code, sets where and when backups are made, restores them, and lets an owner who lost their devices back in. If there's no server yet, it installs the `moneymap-server` next to it.
 
 On Windows it also has an icon in the taskbar, from when someone signs in, which shows if the server is running, stopped or needs attention. Its menu stops and starts the server. Closing the window or hiding the icon doesn't stop anything. After an update, the app replaces itself with the new one once its window is closed.
 

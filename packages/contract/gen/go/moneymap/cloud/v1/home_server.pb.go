@@ -20,6 +20,7 @@
 //   server -> MoveReport
 //   server -> UpdateReport
 //   cloud  -> UpdateRequest
+//   server -> PeopleReport
 //
 // The server also sends the text "ping" every 30 seconds, answered with "pong". The cloud calls a server offline after
 // two missed.
@@ -169,6 +170,7 @@ type FromServer struct {
 	//	*FromServer_MoveSourceRequest
 	//	*FromServer_MoveReport
 	//	*FromServer_UpdateReport
+	//	*FromServer_PeopleReport
 	Message       isFromServer_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -265,6 +267,15 @@ func (x *FromServer) GetUpdateReport() *UpdateReport {
 	return nil
 }
 
+func (x *FromServer) GetPeopleReport() *PeopleReport {
+	if x != nil {
+		if x, ok := x.Message.(*FromServer_PeopleReport); ok {
+			return x.PeopleReport
+		}
+	}
+	return nil
+}
+
 type isFromServer_Message interface {
 	isFromServer_Message()
 }
@@ -293,6 +304,10 @@ type FromServer_UpdateReport struct {
 	UpdateReport *UpdateReport `protobuf:"bytes,6,opt,name=update_report,json=updateReport,proto3,oneof"`
 }
 
+type FromServer_PeopleReport struct {
+	PeopleReport *PeopleReport `protobuf:"bytes,7,opt,name=people_report,json=peopleReport,proto3,oneof"`
+}
+
 func (*FromServer_Proof) isFromServer_Message() {}
 
 func (*FromServer_Address) isFromServer_Message() {}
@@ -304,6 +319,8 @@ func (*FromServer_MoveSourceRequest) isFromServer_Message() {}
 func (*FromServer_MoveReport) isFromServer_Message() {}
 
 func (*FromServer_UpdateReport) isFromServer_Message() {}
+
+func (*FromServer_PeopleReport) isFromServer_Message() {}
 
 type ToServer struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -729,7 +746,9 @@ type MemberChange struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// By the cloud's clock, like the times in access tokens. Refuse tokens whose role_at isn't after this.
-	ChangedAt     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	ChangedAt *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=changed_at,json=changedAt,proto3" json:"changed_at,omitempty"`
+	// They're no longer in the household, so forget their identity. Kept until they're back in, unlike other changes.
+	Removed       bool `protobuf:"varint,3,opt,name=removed,proto3" json:"removed,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -776,6 +795,13 @@ func (x *MemberChange) GetChangedAt() *timestamppb.Timestamp {
 		return x.ChangedAt
 	}
 	return nil
+}
+
+func (x *MemberChange) GetRemoved() bool {
+	if x != nil {
+		return x.Removed
+	}
+	return false
 }
 
 type AssignedHousehold struct {
@@ -1249,6 +1275,127 @@ func (x *UpdateReport) GetState() UpdateState {
 	return UpdateState_UPDATE_STATE_UNSPECIFIED
 }
 
+// Whose identity the server knows, so that the cloud can say who lost their devices and needs an owner to let them back in.
+// Sent when the server connects and whenever it changes, once the household checks devices.
+type PeopleReport struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// The cloud ignores reports about a household that isn't the server's.
+	HouseholdId string `protobuf:"bytes,1,opt,name=household_id,json=householdId,proto3" json:"household_id,omitempty"`
+	// Everyone. Whoever isn't here can't connect.
+	People        []*KnownPerson `protobuf:"bytes,2,rep,name=people,proto3" json:"people,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PeopleReport) Reset() {
+	*x = PeopleReport{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[16]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PeopleReport) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PeopleReport) ProtoMessage() {}
+
+func (x *PeopleReport) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[16]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PeopleReport.ProtoReflect.Descriptor instead.
+func (*PeopleReport) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{16}
+}
+
+func (x *PeopleReport) GetHouseholdId() string {
+	if x != nil {
+		return x.HouseholdId
+	}
+	return ""
+}
+
+func (x *PeopleReport) GetPeople() []*KnownPerson {
+	if x != nil {
+		return x.People
+	}
+	return nil
+}
+
+type KnownPerson struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	// As in Identity.
+	IdentityId []byte `protobuf:"bytes,2,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	// By the cloud's clock: JoinRequest.asked_at if an owner let them in with this identity, which can be days before that,
+	// and otherwise the role_at of the token that they got in with. If the cloud has heard of another identity with a later
+	// one, the server's records are from an older backup and the person has replaced this identity since. The cloud then
+	// gives it no access.
+	KnownSince    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=known_since,json=knownSince,proto3" json:"known_since,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *KnownPerson) Reset() {
+	*x = KnownPerson{}
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[17]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *KnownPerson) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*KnownPerson) ProtoMessage() {}
+
+func (x *KnownPerson) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[17]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use KnownPerson.ProtoReflect.Descriptor instead.
+func (*KnownPerson) Descriptor() ([]byte, []int) {
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{17}
+}
+
+func (x *KnownPerson) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *KnownPerson) GetIdentityId() []byte {
+	if x != nil {
+		return x.IdentityId
+	}
+	return nil
+}
+
+func (x *KnownPerson) GetKnownSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.KnownSince
+	}
+	return nil
+}
+
 // Asks the server to look for the newest release and install it now, instead of when nobody is using it. The server
 // decides by itself what to install and whether it's genuine. Ignored while an update is going on.
 type UpdateRequest struct {
@@ -1259,7 +1406,7 @@ type UpdateRequest struct {
 
 func (x *UpdateRequest) Reset() {
 	*x = UpdateRequest{}
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[16]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1271,7 +1418,7 @@ func (x *UpdateRequest) String() string {
 func (*UpdateRequest) ProtoMessage() {}
 
 func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[16]
+	mi := &file_moneymap_cloud_v1_home_server_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1284,14 +1431,14 @@ func (x *UpdateRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateRequest.ProtoReflect.Descriptor instead.
 func (*UpdateRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{16}
+	return file_moneymap_cloud_v1_home_server_proto_rawDescGZIP(), []int{18}
 }
 
 var File_moneymap_cloud_v1_home_server_proto protoreflect.FileDescriptor
 
 const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\n" +
-	"#moneymap/cloud/v1/home_server.proto\x12\x11moneymap.cloud.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\xc4\x03\n" +
+	"#moneymap/cloud/v1/home_server.proto\x12\x11moneymap.cloud.v1\x1a\x1fgoogle/protobuf/timestamp.proto\"\x8c\x04\n" +
 	"\n" +
 	"FromServer\x120\n" +
 	"\x05proof\x18\x01 \x01(\v2\x18.moneymap.cloud.v1.ProofH\x00R\x05proof\x12<\n" +
@@ -1300,7 +1447,8 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\x13move_source_request\x18\x04 \x01(\v2$.moneymap.cloud.v1.MoveSourceRequestH\x00R\x11moveSourceRequest\x12@\n" +
 	"\vmove_report\x18\x05 \x01(\v2\x1d.moneymap.cloud.v1.MoveReportH\x00R\n" +
 	"moveReport\x12F\n" +
-	"\rupdate_report\x18\x06 \x01(\v2\x1f.moneymap.cloud.v1.UpdateReportH\x00R\fupdateReportB\t\n" +
+	"\rupdate_report\x18\x06 \x01(\v2\x1f.moneymap.cloud.v1.UpdateReportH\x00R\fupdateReport\x12F\n" +
+	"\rpeople_report\x18\a \x01(\v2\x1f.moneymap.cloud.v1.PeopleReportH\x00R\fpeopleReportB\t\n" +
 	"\amessage\"\xe6\x02\n" +
 	"\bToServer\x12<\n" +
 	"\tchallenge\x18\x01 \x01(\v2\x1c.moneymap.cloud.v1.ChallengeH\x00R\tchallenge\x12?\n" +
@@ -1336,11 +1484,12 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\tmoving_in\x18\x06 \x01(\v2$.moneymap.cloud.v1.AssignedHouseholdR\bmovingIn\x12\x17\n" +
 	"\amove_id\x18\a \x01(\tR\x06moveId\"$\n" +
 	"\tMovingOut\x12\x17\n" +
-	"\amove_id\x18\x01 \x01(\tR\x06moveId\"b\n" +
+	"\amove_id\x18\x01 \x01(\tR\x06moveId\"|\n" +
 	"\fMemberChange\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x129\n" +
 	"\n" +
-	"changed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\"\\\n" +
+	"changed_at\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampR\tchangedAt\x12\x18\n" +
+	"\aremoved\x18\x03 \x01(\bR\aremoved\"\\\n" +
 	"\x11AssignedHousehold\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x1a\n" +
 	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12\x1b\n" +
@@ -1369,7 +1518,16 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\bprogress\x18\x02 \x01(\x0e2\x1f.moneymap.cloud.v1.MoveProgressR\bprogress\"k\n" +
 	"\fUpdateReport\x12%\n" +
 	"\x0elatest_version\x18\x01 \x01(\tR\rlatestVersion\x124\n" +
-	"\x05state\x18\x02 \x01(\x0e2\x1e.moneymap.cloud.v1.UpdateStateR\x05state\"\x0f\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x1e.moneymap.cloud.v1.UpdateStateR\x05state\"i\n" +
+	"\fPeopleReport\x12!\n" +
+	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\x126\n" +
+	"\x06people\x18\x02 \x03(\v2\x1e.moneymap.cloud.v1.KnownPersonR\x06people\"\x84\x01\n" +
+	"\vKnownPerson\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1f\n" +
+	"\videntity_id\x18\x02 \x01(\fR\n" +
+	"identityId\x12;\n" +
+	"\vknown_since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"knownSince\"\x0f\n" +
 	"\rUpdateRequest*\xc4\x01\n" +
 	"\fMoveProgress\x12\x1d\n" +
 	"\x19MOVE_PROGRESS_UNSPECIFIED\x10\x00\x12\x19\n" +
@@ -1398,7 +1556,7 @@ func file_moneymap_cloud_v1_home_server_proto_rawDescGZIP() []byte {
 }
 
 var file_moneymap_cloud_v1_home_server_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_moneymap_cloud_v1_home_server_proto_msgTypes = make([]protoimpl.MessageInfo, 17)
+var file_moneymap_cloud_v1_home_server_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
 var file_moneymap_cloud_v1_home_server_proto_goTypes = []any{
 	(MoveProgress)(0),             // 0: moneymap.cloud.v1.MoveProgress
 	(UpdateState)(0),              // 1: moneymap.cloud.v1.UpdateState
@@ -1418,8 +1576,10 @@ var file_moneymap_cloud_v1_home_server_proto_goTypes = []any{
 	(*MoveSource)(nil),            // 15: moneymap.cloud.v1.MoveSource
 	(*MoveReport)(nil),            // 16: moneymap.cloud.v1.MoveReport
 	(*UpdateReport)(nil),          // 17: moneymap.cloud.v1.UpdateReport
-	(*UpdateRequest)(nil),         // 18: moneymap.cloud.v1.UpdateRequest
-	(*timestamppb.Timestamp)(nil), // 19: google.protobuf.Timestamp
+	(*PeopleReport)(nil),          // 18: moneymap.cloud.v1.PeopleReport
+	(*KnownPerson)(nil),           // 19: moneymap.cloud.v1.KnownPerson
+	(*UpdateRequest)(nil),         // 20: moneymap.cloud.v1.UpdateRequest
+	(*timestamppb.Timestamp)(nil), // 21: google.protobuf.Timestamp
 }
 var file_moneymap_cloud_v1_home_server_proto_depIdxs = []int32{
 	5,  // 0: moneymap.cloud.v1.FromServer.proof:type_name -> moneymap.cloud.v1.Proof
@@ -1428,25 +1588,28 @@ var file_moneymap_cloud_v1_home_server_proto_depIdxs = []int32{
 	14, // 3: moneymap.cloud.v1.FromServer.move_source_request:type_name -> moneymap.cloud.v1.MoveSourceRequest
 	16, // 4: moneymap.cloud.v1.FromServer.move_report:type_name -> moneymap.cloud.v1.MoveReport
 	17, // 5: moneymap.cloud.v1.FromServer.update_report:type_name -> moneymap.cloud.v1.UpdateReport
-	4,  // 6: moneymap.cloud.v1.ToServer.challenge:type_name -> moneymap.cloud.v1.Challenge
-	6,  // 7: moneymap.cloud.v1.ToServer.assignment:type_name -> moneymap.cloud.v1.Assignment
-	13, // 8: moneymap.cloud.v1.ToServer.pairing_code:type_name -> moneymap.cloud.v1.PairingCode
-	15, // 9: moneymap.cloud.v1.ToServer.move_source:type_name -> moneymap.cloud.v1.MoveSource
-	18, // 10: moneymap.cloud.v1.ToServer.update_request:type_name -> moneymap.cloud.v1.UpdateRequest
-	9,  // 11: moneymap.cloud.v1.Assignment.household:type_name -> moneymap.cloud.v1.AssignedHousehold
-	10, // 12: moneymap.cloud.v1.Assignment.tunnel:type_name -> moneymap.cloud.v1.Tunnel
-	8,  // 13: moneymap.cloud.v1.Assignment.member_changes:type_name -> moneymap.cloud.v1.MemberChange
-	7,  // 14: moneymap.cloud.v1.Assignment.moving_out:type_name -> moneymap.cloud.v1.MovingOut
-	9,  // 15: moneymap.cloud.v1.Assignment.moving_in:type_name -> moneymap.cloud.v1.AssignedHousehold
-	19, // 16: moneymap.cloud.v1.MemberChange.changed_at:type_name -> google.protobuf.Timestamp
-	19, // 17: moneymap.cloud.v1.PairingCode.expires_at:type_name -> google.protobuf.Timestamp
-	0,  // 18: moneymap.cloud.v1.MoveReport.progress:type_name -> moneymap.cloud.v1.MoveProgress
-	1,  // 19: moneymap.cloud.v1.UpdateReport.state:type_name -> moneymap.cloud.v1.UpdateState
-	20, // [20:20] is the sub-list for method output_type
-	20, // [20:20] is the sub-list for method input_type
-	20, // [20:20] is the sub-list for extension type_name
-	20, // [20:20] is the sub-list for extension extendee
-	0,  // [0:20] is the sub-list for field type_name
+	18, // 6: moneymap.cloud.v1.FromServer.people_report:type_name -> moneymap.cloud.v1.PeopleReport
+	4,  // 7: moneymap.cloud.v1.ToServer.challenge:type_name -> moneymap.cloud.v1.Challenge
+	6,  // 8: moneymap.cloud.v1.ToServer.assignment:type_name -> moneymap.cloud.v1.Assignment
+	13, // 9: moneymap.cloud.v1.ToServer.pairing_code:type_name -> moneymap.cloud.v1.PairingCode
+	15, // 10: moneymap.cloud.v1.ToServer.move_source:type_name -> moneymap.cloud.v1.MoveSource
+	20, // 11: moneymap.cloud.v1.ToServer.update_request:type_name -> moneymap.cloud.v1.UpdateRequest
+	9,  // 12: moneymap.cloud.v1.Assignment.household:type_name -> moneymap.cloud.v1.AssignedHousehold
+	10, // 13: moneymap.cloud.v1.Assignment.tunnel:type_name -> moneymap.cloud.v1.Tunnel
+	8,  // 14: moneymap.cloud.v1.Assignment.member_changes:type_name -> moneymap.cloud.v1.MemberChange
+	7,  // 15: moneymap.cloud.v1.Assignment.moving_out:type_name -> moneymap.cloud.v1.MovingOut
+	9,  // 16: moneymap.cloud.v1.Assignment.moving_in:type_name -> moneymap.cloud.v1.AssignedHousehold
+	21, // 17: moneymap.cloud.v1.MemberChange.changed_at:type_name -> google.protobuf.Timestamp
+	21, // 18: moneymap.cloud.v1.PairingCode.expires_at:type_name -> google.protobuf.Timestamp
+	0,  // 19: moneymap.cloud.v1.MoveReport.progress:type_name -> moneymap.cloud.v1.MoveProgress
+	1,  // 20: moneymap.cloud.v1.UpdateReport.state:type_name -> moneymap.cloud.v1.UpdateState
+	19, // 21: moneymap.cloud.v1.PeopleReport.people:type_name -> moneymap.cloud.v1.KnownPerson
+	21, // 22: moneymap.cloud.v1.KnownPerson.known_since:type_name -> google.protobuf.Timestamp
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_cloud_v1_home_server_proto_init() }
@@ -1461,6 +1624,7 @@ func file_moneymap_cloud_v1_home_server_proto_init() {
 		(*FromServer_MoveSourceRequest)(nil),
 		(*FromServer_MoveReport)(nil),
 		(*FromServer_UpdateReport)(nil),
+		(*FromServer_PeopleReport)(nil),
 	}
 	file_moneymap_cloud_v1_home_server_proto_msgTypes[1].OneofWrappers = []any{
 		(*ToServer_Challenge)(nil),
@@ -1475,7 +1639,7 @@ func file_moneymap_cloud_v1_home_server_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_cloud_v1_home_server_proto_rawDesc), len(file_moneymap_cloud_v1_home_server_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   17,
+			NumMessages:   19,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

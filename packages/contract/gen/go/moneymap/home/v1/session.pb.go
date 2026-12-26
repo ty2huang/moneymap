@@ -21,6 +21,15 @@
 // A server in local mode, which only has made-up records, leaves out the encryption. Then each WebSocket message is one
 // ClientMessage or ServerMessage.
 //
+// The access token in Hello is the cloud's word for who is asking. The server also wants proof that it's one of that
+// person's devices, and knows their identity from an owner:
+//
+//   - The first owner's is the one that the server first hears of, right after its household was made. Until then it
+//     takes the cloud's word, also for households and apps from before there were identities.
+//   - Everyone else's comes with AdmitPerson. The person signs their identity with the secret in an invite link, which the
+//     cloud never sees.
+//   - An owner who lost all their devices can use Recover, with a code that is only shown on the home computer.
+//
 //   app    -> Hello
 //   server -> Welcome, or Refused
 //   app    -> LoadRequest          server -> LoadPage, LoadPage, ... (done)
@@ -32,6 +41,7 @@
 package homev1
 
 import (
+	v1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/identity/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	fieldmaskpb "google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -162,8 +172,11 @@ const (
 	Refused_REASON_SERVER_TOO_OLD Refused_Reason = 2
 	Refused_REASON_APP_TOO_OLD    Refused_Reason = 3
 	Refused_REASON_NO_ACCESS      Refused_Reason = 4
-	// Restoring or updating. Try again shortly.
+	// Restoring, updating or moving to another computer. Try again shortly.
 	Refused_REASON_BUSY Refused_Reason = 5
+	// The token is fine, but the server doesn't know the device: the person has a new identity, or removed the device. An
+	// owner can let a new identity in with AdmitPerson, or it can use Recover.
+	Refused_REASON_UNKNOWN_DEVICE Refused_Reason = 6
 )
 
 // Enum value maps for Refused_Reason.
@@ -175,6 +188,7 @@ var (
 		3: "REASON_APP_TOO_OLD",
 		4: "REASON_NO_ACCESS",
 		5: "REASON_BUSY",
+		6: "REASON_UNKNOWN_DEVICE",
 	}
 	Refused_Reason_value = map[string]int32{
 		"REASON_UNSPECIFIED":    0,
@@ -183,6 +197,7 @@ var (
 		"REASON_APP_TOO_OLD":    3,
 		"REASON_NO_ACCESS":      4,
 		"REASON_BUSY":           5,
+		"REASON_UNKNOWN_DEVICE": 6,
 	}
 )
 
@@ -210,7 +225,7 @@ func (x Refused_Reason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Refused_Reason.Descriptor instead.
 func (Refused_Reason) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{5, 0}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{6, 0}
 }
 
 type Error_Code int32
@@ -323,7 +338,7 @@ func (x Error_Code) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Error_Code.Descriptor instead.
 func (Error_Code) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{14, 0}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{15, 0}
 }
 
 type BackupTask_State int32
@@ -376,7 +391,7 @@ func (x BackupTask_State) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BackupTask_State.Descriptor instead.
 func (BackupTask_State) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{19, 0}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{20, 0}
 }
 
 type BackupTask_Problem int32
@@ -461,7 +476,7 @@ func (x BackupTask_Problem) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use BackupTask_Problem.Descriptor instead.
 func (BackupTask_Problem) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{19, 1}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{20, 1}
 }
 
 type ClientMessage struct {
@@ -489,6 +504,10 @@ type ClientMessage struct {
 	//	*ClientMessage_ListBackups
 	//	*ClientMessage_StartBackup
 	//	*ClientMessage_StartRestore
+	//	*ClientMessage_CreateInvite
+	//	*ClientMessage_AdmitPerson
+	//	*ClientMessage_Recover
+	//	*ClientMessage_FinishRecovery
 	Message       isClientMessage_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -709,6 +728,42 @@ func (x *ClientMessage) GetStartRestore() *StartRestoreRequest {
 	return nil
 }
 
+func (x *ClientMessage) GetCreateInvite() *CreateInviteRequest {
+	if x != nil {
+		if x, ok := x.Message.(*ClientMessage_CreateInvite); ok {
+			return x.CreateInvite
+		}
+	}
+	return nil
+}
+
+func (x *ClientMessage) GetAdmitPerson() *AdmitPersonRequest {
+	if x != nil {
+		if x, ok := x.Message.(*ClientMessage_AdmitPerson); ok {
+			return x.AdmitPerson
+		}
+	}
+	return nil
+}
+
+func (x *ClientMessage) GetRecover() *RecoverRequest {
+	if x != nil {
+		if x, ok := x.Message.(*ClientMessage_Recover); ok {
+			return x.Recover
+		}
+	}
+	return nil
+}
+
+func (x *ClientMessage) GetFinishRecovery() *FinishRecoveryRequest {
+	if x != nil {
+		if x, ok := x.Message.(*ClientMessage_FinishRecovery); ok {
+			return x.FinishRecovery
+		}
+	}
+	return nil
+}
+
 type isClientMessage_Message interface {
 	isClientMessage_Message()
 }
@@ -792,6 +847,22 @@ type ClientMessage_StartRestore struct {
 	StartRestore *StartRestoreRequest `protobuf:"bytes,45,opt,name=start_restore,json=startRestore,proto3,oneof"`
 }
 
+type ClientMessage_CreateInvite struct {
+	CreateInvite *CreateInviteRequest `protobuf:"bytes,50,opt,name=create_invite,json=createInvite,proto3,oneof"`
+}
+
+type ClientMessage_AdmitPerson struct {
+	AdmitPerson *AdmitPersonRequest `protobuf:"bytes,51,opt,name=admit_person,json=admitPerson,proto3,oneof"`
+}
+
+type ClientMessage_Recover struct {
+	Recover *RecoverRequest `protobuf:"bytes,52,opt,name=recover,proto3,oneof"`
+}
+
+type ClientMessage_FinishRecovery struct {
+	FinishRecovery *FinishRecoveryRequest `protobuf:"bytes,53,opt,name=finish_recovery,json=finishRecovery,proto3,oneof"`
+}
+
 func (*ClientMessage_Hello) isClientMessage_Message() {}
 
 func (*ClientMessage_RenewToken) isClientMessage_Message() {}
@@ -830,6 +901,14 @@ func (*ClientMessage_StartBackup) isClientMessage_Message() {}
 
 func (*ClientMessage_StartRestore) isClientMessage_Message() {}
 
+func (*ClientMessage_CreateInvite) isClientMessage_Message() {}
+
+func (*ClientMessage_AdmitPerson) isClientMessage_Message() {}
+
+func (*ClientMessage_Recover) isClientMessage_Message() {}
+
+func (*ClientMessage_FinishRecovery) isClientMessage_Message() {}
+
 type ServerMessage struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// 0 on messages nobody asked for: ChangeSet, PresenceUpdate and ReportsChanged.
@@ -855,6 +934,8 @@ type ServerMessage struct {
 	//	*ServerMessage_ServerStatus
 	//	*ServerMessage_DatabaseChunk
 	//	*ServerMessage_Backups
+	//	*ServerMessage_Done
+	//	*ServerMessage_Recover
 	Message       isServerMessage_Message `protobuf_oneof:"message"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1075,6 +1156,24 @@ func (x *ServerMessage) GetBackups() *ListBackupsResponse {
 	return nil
 }
 
+func (x *ServerMessage) GetDone() *Done {
+	if x != nil {
+		if x, ok := x.Message.(*ServerMessage_Done); ok {
+			return x.Done
+		}
+	}
+	return nil
+}
+
+func (x *ServerMessage) GetRecover() *RecoverResponse {
+	if x != nil {
+		if x, ok := x.Message.(*ServerMessage_Recover); ok {
+			return x.Recover
+		}
+	}
+	return nil
+}
+
 type isServerMessage_Message interface {
 	isServerMessage_Message()
 }
@@ -1156,6 +1255,15 @@ type ServerMessage_Backups struct {
 	Backups *ListBackupsResponse `protobuf:"bytes,43,opt,name=backups,proto3,oneof"`
 }
 
+type ServerMessage_Done struct {
+	// The answer to requests that have nothing else to say.
+	Done *Done `protobuf:"bytes,50,opt,name=done,proto3,oneof"`
+}
+
+type ServerMessage_Recover struct {
+	Recover *RecoverResponse `protobuf:"bytes,52,opt,name=recover,proto3,oneof"`
+}
+
 func (*ServerMessage_Welcome) isServerMessage_Message() {}
 
 func (*ServerMessage_Refused) isServerMessage_Message() {}
@@ -1194,17 +1302,24 @@ func (*ServerMessage_DatabaseChunk) isServerMessage_Message() {}
 
 func (*ServerMessage_Backups) isServerMessage_Message() {}
 
+func (*ServerMessage_Done) isServerMessage_Message() {}
+
+func (*ServerMessage_Recover) isServerMessage_Message() {}
+
 // Hello, Welcome and Refused never change in a way older versions can't read, so a server and an app that are too far
 // apart can still say so.
 type Hello struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// From AccessTokenService. Says who this is, their role, and which server it's for.
+	// From AccessTokenService. Says who this is, their role, and which server and device it's for.
 	AccessToken string `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
 	AppVersion  string `protobuf:"bytes,2,opt,name=app_version,json=appVersion,proto3" json:"app_version,omitempty"`
 	// The newest version of this contract the app knows. A new one only adds to the earlier ones:
 	//   1  Up to MoneyMap Server 0.2.0
 	//   2  Saves every kind of record, and answers every report
-	Protocol      uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	//   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
+	Protocol uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
+	// Without it, the server only lets apps in while it doesn't know anyone's identity yet.
+	Device        *DeviceProof `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1260,6 +1375,79 @@ func (x *Hello) GetProtocol() uint32 {
 	return 0
 }
 
+func (x *Hello) GetDevice() *DeviceProof {
+	if x != nil {
+		return x.Device
+	}
+	return nil
+}
+
+// Shows that this connection is from one of a person's devices.
+type DeviceProof struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An encoded moneymap.identity.v1.Identity: the newest that the app has. The server remembers it if it's newer than the
+	// one it knows, and then disconnects devices that are no longer on it. It's bytes so that the server can check the access
+	// token before it reads something this large.
+	Identity []byte `protobuf:"bytes,1,opt,name=identity,proto3" json:"identity,omitempty"`
+	// This device's public key.
+	DeviceKey []byte `protobuf:"bytes,2,opt,name=device_key,json=deviceKey,proto3" json:"device_key,omitempty"`
+	// By this device, of "moneymap-connect\n" followed by this connection's Noise handshake hash.
+	Signature     []byte `protobuf:"bytes,3,opt,name=signature,proto3" json:"signature,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeviceProof) Reset() {
+	*x = DeviceProof{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[3]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeviceProof) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeviceProof) ProtoMessage() {}
+
+func (x *DeviceProof) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[3]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeviceProof.ProtoReflect.Descriptor instead.
+func (*DeviceProof) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{3}
+}
+
+func (x *DeviceProof) GetIdentity() []byte {
+	if x != nil {
+		return x.Identity
+	}
+	return nil
+}
+
+func (x *DeviceProof) GetDeviceKey() []byte {
+	if x != nil {
+		return x.DeviceKey
+	}
+	return nil
+}
+
+func (x *DeviceProof) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
 type RenewToken struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	AccessToken   string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
@@ -1269,7 +1457,7 @@ type RenewToken struct {
 
 func (x *RenewToken) Reset() {
 	*x = RenewToken{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[3]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1281,7 +1469,7 @@ func (x *RenewToken) String() string {
 func (*RenewToken) ProtoMessage() {}
 
 func (x *RenewToken) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[3]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1294,7 +1482,7 @@ func (x *RenewToken) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RenewToken.ProtoReflect.Descriptor instead.
 func (*RenewToken) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{3}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RenewToken) GetAccessToken() string {
@@ -1321,7 +1509,7 @@ type Welcome struct {
 
 func (x *Welcome) Reset() {
 	*x = Welcome{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[4]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1333,7 +1521,7 @@ func (x *Welcome) String() string {
 func (*Welcome) ProtoMessage() {}
 
 func (x *Welcome) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[4]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1346,7 +1534,7 @@ func (x *Welcome) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Welcome.ProtoReflect.Descriptor instead.
 func (*Welcome) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{4}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Welcome) GetServerVersion() string {
@@ -1401,7 +1589,7 @@ type Refused struct {
 
 func (x *Refused) Reset() {
 	*x = Refused{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[5]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1413,7 +1601,7 @@ func (x *Refused) String() string {
 func (*Refused) ProtoMessage() {}
 
 func (x *Refused) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[5]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1426,7 +1614,7 @@ func (x *Refused) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Refused.ProtoReflect.Descriptor instead.
 func (*Refused) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{5}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *Refused) GetReason() Refused_Reason {
@@ -1454,7 +1642,7 @@ type LoadRequest struct {
 
 func (x *LoadRequest) Reset() {
 	*x = LoadRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[6]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1466,7 +1654,7 @@ func (x *LoadRequest) String() string {
 func (*LoadRequest) ProtoMessage() {}
 
 func (x *LoadRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[6]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1479,7 +1667,7 @@ func (x *LoadRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadRequest.ProtoReflect.Descriptor instead.
 func (*LoadRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{6}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *LoadRequest) GetSinceSeq() uint64 {
@@ -1512,7 +1700,7 @@ type LoadPage struct {
 
 func (x *LoadPage) Reset() {
 	*x = LoadPage{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[7]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1524,7 +1712,7 @@ func (x *LoadPage) String() string {
 func (*LoadPage) ProtoMessage() {}
 
 func (x *LoadPage) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[7]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1537,7 +1725,7 @@ func (x *LoadPage) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LoadPage.ProtoReflect.Descriptor instead.
 func (*LoadPage) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{7}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *LoadPage) GetReplacesAll() bool {
@@ -1591,7 +1779,7 @@ type ChangeSet struct {
 
 func (x *ChangeSet) Reset() {
 	*x = ChangeSet{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[8]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1603,7 +1791,7 @@ func (x *ChangeSet) String() string {
 func (*ChangeSet) ProtoMessage() {}
 
 func (x *ChangeSet) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[8]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1616,7 +1804,7 @@ func (x *ChangeSet) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeSet.ProtoReflect.Descriptor instead.
 func (*ChangeSet) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{8}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *ChangeSet) GetSeq() uint64 {
@@ -1665,7 +1853,7 @@ type RecordChange struct {
 
 func (x *RecordChange) Reset() {
 	*x = RecordChange{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[9]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1677,7 +1865,7 @@ func (x *RecordChange) String() string {
 func (*RecordChange) ProtoMessage() {}
 
 func (x *RecordChange) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[9]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1690,7 +1878,7 @@ func (x *RecordChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RecordChange.ProtoReflect.Descriptor instead.
 func (*RecordChange) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{9}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *RecordChange) GetOperation() Operation {
@@ -1724,7 +1912,7 @@ type CommitRequest struct {
 
 func (x *CommitRequest) Reset() {
 	*x = CommitRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[10]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1736,7 +1924,7 @@ func (x *CommitRequest) String() string {
 func (*CommitRequest) ProtoMessage() {}
 
 func (x *CommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[10]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1749,7 +1937,7 @@ func (x *CommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitRequest.ProtoReflect.Descriptor instead.
 func (*CommitRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{10}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CommitRequest) GetCommitId() string {
@@ -1790,7 +1978,7 @@ type Change struct {
 
 func (x *Change) Reset() {
 	*x = Change{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[11]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1802,7 +1990,7 @@ func (x *Change) String() string {
 func (*Change) ProtoMessage() {}
 
 func (x *Change) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[11]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1815,7 +2003,7 @@ func (x *Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Change.ProtoReflect.Descriptor instead.
 func (*Change) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{11}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Change) GetOperation() Operation {
@@ -1858,7 +2046,7 @@ type CommitResponse struct {
 
 func (x *CommitResponse) Reset() {
 	*x = CommitResponse{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[12]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1870,7 +2058,7 @@ func (x *CommitResponse) String() string {
 func (*CommitResponse) ProtoMessage() {}
 
 func (x *CommitResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[12]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1883,7 +2071,7 @@ func (x *CommitResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitResponse.ProtoReflect.Descriptor instead.
 func (*CommitResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{12}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *CommitResponse) GetResults() []*ChangeResult {
@@ -1911,7 +2099,7 @@ type ChangeResult struct {
 
 func (x *ChangeResult) Reset() {
 	*x = ChangeResult{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[13]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1923,7 +2111,7 @@ func (x *ChangeResult) String() string {
 func (*ChangeResult) ProtoMessage() {}
 
 func (x *ChangeResult) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[13]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1936,7 +2124,7 @@ func (x *ChangeResult) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ChangeResult.ProtoReflect.Descriptor instead.
 func (*ChangeResult) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{13}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *ChangeResult) GetSaved() bool {
@@ -1967,7 +2155,7 @@ type Error struct {
 
 func (x *Error) Reset() {
 	*x = Error{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[14]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1979,7 +2167,7 @@ func (x *Error) String() string {
 func (*Error) ProtoMessage() {}
 
 func (x *Error) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[14]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1992,7 +2180,7 @@ func (x *Error) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Error.ProtoReflect.Descriptor instead.
 func (*Error) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{14}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Error) GetCode() Error_Code {
@@ -2039,7 +2227,7 @@ type Presence struct {
 
 func (x *Presence) Reset() {
 	*x = Presence{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[15]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2051,7 +2239,7 @@ func (x *Presence) String() string {
 func (*Presence) ProtoMessage() {}
 
 func (x *Presence) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[15]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2064,7 +2252,7 @@ func (x *Presence) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Presence.ProtoReflect.Descriptor instead.
 func (*Presence) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{15}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Presence) GetPage() Page {
@@ -2102,7 +2290,7 @@ type PresenceUpdate struct {
 
 func (x *PresenceUpdate) Reset() {
 	*x = PresenceUpdate{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[16]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2114,7 +2302,7 @@ func (x *PresenceUpdate) String() string {
 func (*PresenceUpdate) ProtoMessage() {}
 
 func (x *PresenceUpdate) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[16]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2127,7 +2315,7 @@ func (x *PresenceUpdate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use PresenceUpdate.ProtoReflect.Descriptor instead.
 func (*PresenceUpdate) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{16}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *PresenceUpdate) GetSessionId() string {
@@ -2159,7 +2347,7 @@ type GetServerStatusRequest struct {
 
 func (x *GetServerStatusRequest) Reset() {
 	*x = GetServerStatusRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[17]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2171,7 +2359,7 @@ func (x *GetServerStatusRequest) String() string {
 func (*GetServerStatusRequest) ProtoMessage() {}
 
 func (x *GetServerStatusRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[17]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2184,7 +2372,7 @@ func (x *GetServerStatusRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServerStatusRequest.ProtoReflect.Descriptor instead.
 func (*GetServerStatusRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{17}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{18}
 }
 
 type ServerStatus struct {
@@ -2214,7 +2402,7 @@ type ServerStatus struct {
 
 func (x *ServerStatus) Reset() {
 	*x = ServerStatus{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[18]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2226,7 +2414,7 @@ func (x *ServerStatus) String() string {
 func (*ServerStatus) ProtoMessage() {}
 
 func (x *ServerStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[18]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2239,7 +2427,7 @@ func (x *ServerStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServerStatus.ProtoReflect.Descriptor instead.
 func (*ServerStatus) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{18}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *ServerStatus) GetVersion() string {
@@ -2323,7 +2511,7 @@ type BackupTask struct {
 
 func (x *BackupTask) Reset() {
 	*x = BackupTask{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[19]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2335,7 +2523,7 @@ func (x *BackupTask) String() string {
 func (*BackupTask) ProtoMessage() {}
 
 func (x *BackupTask) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[19]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2348,7 +2536,7 @@ func (x *BackupTask) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupTask.ProtoReflect.Descriptor instead.
 func (*BackupTask) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{19}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *BackupTask) GetId() string {
@@ -2395,7 +2583,7 @@ type ListBackupsRequest struct {
 
 func (x *ListBackupsRequest) Reset() {
 	*x = ListBackupsRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[20]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2407,7 +2595,7 @@ func (x *ListBackupsRequest) String() string {
 func (*ListBackupsRequest) ProtoMessage() {}
 
 func (x *ListBackupsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[20]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2420,7 +2608,7 @@ func (x *ListBackupsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupsRequest.ProtoReflect.Descriptor instead.
 func (*ListBackupsRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{20}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{21}
 }
 
 type ListBackupsResponse struct {
@@ -2435,7 +2623,7 @@ type ListBackupsResponse struct {
 
 func (x *ListBackupsResponse) Reset() {
 	*x = ListBackupsResponse{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[21]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2447,7 +2635,7 @@ func (x *ListBackupsResponse) String() string {
 func (*ListBackupsResponse) ProtoMessage() {}
 
 func (x *ListBackupsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[21]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2460,7 +2648,7 @@ func (x *ListBackupsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBackupsResponse.ProtoReflect.Descriptor instead.
 func (*ListBackupsResponse) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{21}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *ListBackupsResponse) GetBackups() []*Backup {
@@ -2491,7 +2679,7 @@ type Backup struct {
 
 func (x *Backup) Reset() {
 	*x = Backup{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[22]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2503,7 +2691,7 @@ func (x *Backup) String() string {
 func (*Backup) ProtoMessage() {}
 
 func (x *Backup) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[22]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2516,7 +2704,7 @@ func (x *Backup) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Backup.ProtoReflect.Descriptor instead.
 func (*Backup) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{22}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Backup) GetId() string {
@@ -2559,7 +2747,7 @@ type StartBackupRequest struct {
 
 func (x *StartBackupRequest) Reset() {
 	*x = StartBackupRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[23]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2571,7 +2759,7 @@ func (x *StartBackupRequest) String() string {
 func (*StartBackupRequest) ProtoMessage() {}
 
 func (x *StartBackupRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[23]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2584,7 +2772,7 @@ func (x *StartBackupRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartBackupRequest.ProtoReflect.Descriptor instead.
 func (*StartBackupRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{23}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *StartBackupRequest) GetTaskId() string {
@@ -2608,7 +2796,7 @@ type StartRestoreRequest struct {
 
 func (x *StartRestoreRequest) Reset() {
 	*x = StartRestoreRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[24]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2620,7 +2808,7 @@ func (x *StartRestoreRequest) String() string {
 func (*StartRestoreRequest) ProtoMessage() {}
 
 func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[24]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2633,7 +2821,7 @@ func (x *StartRestoreRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use StartRestoreRequest.ProtoReflect.Descriptor instead.
 func (*StartRestoreRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{24}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *StartRestoreRequest) GetTaskId() string {
@@ -2664,7 +2852,7 @@ type BackupSchedule struct {
 
 func (x *BackupSchedule) Reset() {
 	*x = BackupSchedule{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[25]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2676,7 +2864,7 @@ func (x *BackupSchedule) String() string {
 func (*BackupSchedule) ProtoMessage() {}
 
 func (x *BackupSchedule) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[25]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2689,7 +2877,7 @@ func (x *BackupSchedule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BackupSchedule.ProtoReflect.Descriptor instead.
 func (*BackupSchedule) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{25}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *BackupSchedule) GetWeekly() bool {
@@ -2723,7 +2911,7 @@ type SetBackupScheduleRequest struct {
 
 func (x *SetBackupScheduleRequest) Reset() {
 	*x = SetBackupScheduleRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[26]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2735,7 +2923,7 @@ func (x *SetBackupScheduleRequest) String() string {
 func (*SetBackupScheduleRequest) ProtoMessage() {}
 
 func (x *SetBackupScheduleRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[26]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2748,7 +2936,7 @@ func (x *SetBackupScheduleRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SetBackupScheduleRequest.ProtoReflect.Descriptor instead.
 func (*SetBackupScheduleRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{26}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *SetBackupScheduleRequest) GetSchedule() *BackupSchedule {
@@ -2773,7 +2961,7 @@ type DownloadDatabaseRequest struct {
 
 func (x *DownloadDatabaseRequest) Reset() {
 	*x = DownloadDatabaseRequest{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[27]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2785,7 +2973,7 @@ func (x *DownloadDatabaseRequest) String() string {
 func (*DownloadDatabaseRequest) ProtoMessage() {}
 
 func (x *DownloadDatabaseRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[27]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2798,7 +2986,7 @@ func (x *DownloadDatabaseRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DownloadDatabaseRequest.ProtoReflect.Descriptor instead.
 func (*DownloadDatabaseRequest) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{27}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *DownloadDatabaseRequest) GetToken() string {
@@ -2827,7 +3015,7 @@ type DatabaseChunk struct {
 
 func (x *DatabaseChunk) Reset() {
 	*x = DatabaseChunk{}
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[28]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2839,7 +3027,7 @@ func (x *DatabaseChunk) String() string {
 func (*DatabaseChunk) ProtoMessage() {}
 
 func (x *DatabaseChunk) ProtoReflect() protoreflect.Message {
-	mi := &file_moneymap_home_v1_session_proto_msgTypes[28]
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2852,7 +3040,7 @@ func (x *DatabaseChunk) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DatabaseChunk.ProtoReflect.Descriptor instead.
 func (*DatabaseChunk) Descriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{28}
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *DatabaseChunk) GetData() []byte {
@@ -2876,11 +3064,361 @@ func (x *DatabaseChunk) GetSha256() []byte {
 	return nil
 }
 
+type Done struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Done) Reset() {
+	*x = Done{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[30]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Done) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Done) ProtoMessage() {}
+
+func (x *Done) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[30]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Done.ProtoReflect.Descriptor instead.
+func (*Done) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{30}
+}
+
+// Owners only. Has the server accept one person who shows that they have the invite link. CODE_NOT_ALLOWED if this app
+// didn't show a DeviceProof.
+type CreateInviteRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// An Ed25519 public key. The link has the 16 random bytes that its private key comes from: their SHA-256 after
+	// "moneymap-invite\n". Neither may be sent to the cloud.
+	Key           []byte `protobuf:"bytes,1,opt,name=key,proto3" json:"key,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *CreateInviteRequest) Reset() {
+	*x = CreateInviteRequest{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[31]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *CreateInviteRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*CreateInviteRequest) ProtoMessage() {}
+
+func (x *CreateInviteRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[31]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use CreateInviteRequest.ProtoReflect.Descriptor instead.
+func (*CreateInviteRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{31}
+}
+
+func (x *CreateInviteRequest) GetKey() []byte {
+	if x != nil {
+		return x.Key
+	}
+	return nil
+}
+
+// Owners only. Has the server remember a person's identity, in place of any it knew for them, whose devices are then
+// disconnected. Do this before AdmitMember in the cloud, which lets the person get access tokens. Sending it again does
+// nothing. CODE_NOT_FOUND if the invite was used by someone else, is more than 30 days old, or isn't from this server,
+// CODE_INVALID if the person didn't have its link, and CODE_NOT_ALLOWED if this app didn't show a DeviceProof.
+type AdmitPersonRequest struct {
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	UserId    string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
+	Identity  *v1.Identity           `protobuf:"bytes,2,opt,name=identity,proto3" json:"identity,omitempty"`
+	InviteKey []byte                 `protobuf:"bytes,3,opt,name=invite_key,json=inviteKey,proto3" json:"invite_key,omitempty"`
+	// By invite_key's private key, of "moneymap-join\n" followed by the SHA-256 of one of the identity's statements, which
+	// was the newest when they asked to join.
+	Signature []byte `protobuf:"bytes,4,opt,name=signature,proto3" json:"signature,omitempty"`
+	// As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or more than a minute from now, and
+	// CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
+	AskedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=asked_at,json=askedAt,proto3" json:"asked_at,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *AdmitPersonRequest) Reset() {
+	*x = AdmitPersonRequest{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[32]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *AdmitPersonRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*AdmitPersonRequest) ProtoMessage() {}
+
+func (x *AdmitPersonRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[32]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use AdmitPersonRequest.ProtoReflect.Descriptor instead.
+func (*AdmitPersonRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{32}
+}
+
+func (x *AdmitPersonRequest) GetUserId() string {
+	if x != nil {
+		return x.UserId
+	}
+	return ""
+}
+
+func (x *AdmitPersonRequest) GetIdentity() *v1.Identity {
+	if x != nil {
+		return x.Identity
+	}
+	return nil
+}
+
+func (x *AdmitPersonRequest) GetInviteKey() []byte {
+	if x != nil {
+		return x.InviteKey
+	}
+	return nil
+}
+
+func (x *AdmitPersonRequest) GetSignature() []byte {
+	if x != nil {
+		return x.Signature
+	}
+	return nil
+}
+
+func (x *AdmitPersonRequest) GetAskedAt() *timestamppb.Timestamp {
+	if x != nil {
+		return x.AskedAt
+	}
+	return nil
+}
+
+// Lets an owner back in who lost all their devices. It takes the place of Hello, and shows both sides that the other knows
+// the code on the home computer's screen, without giving a server in between more than one guess. That's CPace, the way
+// filippo.io/cpace does it. The app starts. The context is "app", "server", and "moneymap-recover\n" followed by this
+// connection's Noise handshake hash, and the password is the code as the computer shows it: 6 characters from
+// "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".
+//
+// Answered with RecoverResponse, or with Refused like Hello. REASON_NO_ACCESS means that they aren't an owner,
+// REASON_UNKNOWN_DEVICE that the proof is wrong or shows an older list of devices, and REASON_BUSY that the household is
+// moving and the new computer is about to take over. Unless it does, trying again helps after 10 minutes. The last two can
+// also be the answer to FinishRecoveryRequest. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it after
+// 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
+type RecoverRequest struct {
+	state       protoimpl.MessageState `protogen:"open.v1"`
+	AccessToken string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
+	// With the new identity.
+	Device *DeviceProof `protobuf:"bytes,2,opt,name=device,proto3" json:"device,omitempty"`
+	Cpace  []byte       `protobuf:"bytes,3,opt,name=cpace,proto3" json:"cpace,omitempty"`
+	// To show on the home computer. CODE_INVALID if it's empty, longer than 200 bytes or has control
+	// characters.
+	PersonName    string `protobuf:"bytes,4,opt,name=person_name,json=personName,proto3" json:"person_name,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoverRequest) Reset() {
+	*x = RecoverRequest{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverRequest) ProtoMessage() {}
+
+func (x *RecoverRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverRequest.ProtoReflect.Descriptor instead.
+func (*RecoverRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *RecoverRequest) GetAccessToken() string {
+	if x != nil {
+		return x.AccessToken
+	}
+	return ""
+}
+
+func (x *RecoverRequest) GetDevice() *DeviceProof {
+	if x != nil {
+		return x.Device
+	}
+	return nil
+}
+
+func (x *RecoverRequest) GetCpace() []byte {
+	if x != nil {
+		return x.Cpace
+	}
+	return nil
+}
+
+func (x *RecoverRequest) GetPersonName() string {
+	if x != nil {
+		return x.PersonName
+	}
+	return ""
+}
+
+type RecoverResponse struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	Cpace []byte                 `protobuf:"bytes,1,opt,name=cpace,proto3" json:"cpace,omitempty"`
+	// HMAC-SHA256 of "server" with the key from CPace. If it's wrong, so was the code.
+	Confirmation  []byte `protobuf:"bytes,2,opt,name=confirmation,proto3" json:"confirmation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *RecoverResponse) Reset() {
+	*x = RecoverResponse{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[34]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *RecoverResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*RecoverResponse) ProtoMessage() {}
+
+func (x *RecoverResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[34]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use RecoverResponse.ProtoReflect.Descriptor instead.
+func (*RecoverResponse) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{34}
+}
+
+func (x *RecoverResponse) GetCpace() []byte {
+	if x != nil {
+		return x.Cpace
+	}
+	return nil
+}
+
+func (x *RecoverResponse) GetConfirmation() []byte {
+	if x != nil {
+		return x.Confirmation
+	}
+	return nil
+}
+
+// Answered with Done once the server knows the new identity instead of the old one. Then connect again with Hello.
+// CODE_NOT_FOUND if the confirmation is wrong, or the code or the access token stopped working in the meantime.
+type FinishRecoveryRequest struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// HMAC-SHA256 of "app" with the key from CPace.
+	Confirmation  []byte `protobuf:"bytes,1,opt,name=confirmation,proto3" json:"confirmation,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *FinishRecoveryRequest) Reset() {
+	*x = FinishRecoveryRequest{}
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[35]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *FinishRecoveryRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*FinishRecoveryRequest) ProtoMessage() {}
+
+func (x *FinishRecoveryRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_moneymap_home_v1_session_proto_msgTypes[35]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use FinishRecoveryRequest.ProtoReflect.Descriptor instead.
+func (*FinishRecoveryRequest) Descriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_session_proto_rawDescGZIP(), []int{35}
+}
+
+func (x *FinishRecoveryRequest) GetConfirmation() []byte {
+	if x != nil {
+		return x.Confirmation
+	}
+	return nil
+}
+
 var File_moneymap_home_v1_session_proto protoreflect.FileDescriptor
 
 const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\n" +
-	"\x1emoneymap/home/v1/session.proto\x12\x10moneymap.home.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emoneymap/home/v1/records.proto\x1a\x1emoneymap/home/v1/reports.proto\"\xf0\v\n" +
+	"\x1emoneymap/home/v1/session.proto\x12\x10moneymap.home.v1\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1emoneymap/home/v1/records.proto\x1a\x1emoneymap/home/v1/reports.proto\x1a#moneymap/identity/v1/identity.proto\"\x9b\x0e\n" +
 	"\rClientMessage\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\rR\trequestId\x12/\n" +
@@ -2904,9 +3442,12 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x11download_database\x18* \x01(\v2).moneymap.home.v1.DownloadDatabaseRequestH\x00R\x10downloadDatabase\x12I\n" +
 	"\flist_backups\x18+ \x01(\v2$.moneymap.home.v1.ListBackupsRequestH\x00R\vlistBackups\x12I\n" +
 	"\fstart_backup\x18, \x01(\v2$.moneymap.home.v1.StartBackupRequestH\x00R\vstartBackup\x12L\n" +
-	"\rstart_restore\x18- \x01(\v2%.moneymap.home.v1.StartRestoreRequestH\x00R\fstartRestoreB\t\n" +
-	"\amessage\"\xdd\n" +
-	"\n" +
+	"\rstart_restore\x18- \x01(\v2%.moneymap.home.v1.StartRestoreRequestH\x00R\fstartRestore\x12L\n" +
+	"\rcreate_invite\x182 \x01(\v2%.moneymap.home.v1.CreateInviteRequestH\x00R\fcreateInvite\x12I\n" +
+	"\fadmit_person\x183 \x01(\v2$.moneymap.home.v1.AdmitPersonRequestH\x00R\vadmitPerson\x12<\n" +
+	"\arecover\x184 \x01(\v2 .moneymap.home.v1.RecoverRequestH\x00R\arecover\x12R\n" +
+	"\x0ffinish_recovery\x185 \x01(\v2'.moneymap.home.v1.FinishRecoveryRequestH\x00R\x0efinishRecoveryB\t\n" +
+	"\amessage\"\xca\v\n" +
 	"\rServerMessage\x12\x1d\n" +
 	"\n" +
 	"request_id\x18\x01 \x01(\rR\trequestId\x125\n" +
@@ -2932,13 +3473,21 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"securities\x12E\n" +
 	"\rserver_status\x18( \x01(\v2\x1e.moneymap.home.v1.ServerStatusH\x00R\fserverStatus\x12H\n" +
 	"\x0edatabase_chunk\x18* \x01(\v2\x1f.moneymap.home.v1.DatabaseChunkH\x00R\rdatabaseChunk\x12A\n" +
-	"\abackups\x18+ \x01(\v2%.moneymap.home.v1.ListBackupsResponseH\x00R\abackupsB\t\n" +
-	"\amessage\"g\n" +
+	"\abackups\x18+ \x01(\v2%.moneymap.home.v1.ListBackupsResponseH\x00R\abackups\x12,\n" +
+	"\x04done\x182 \x01(\v2\x16.moneymap.home.v1.DoneH\x00R\x04done\x12=\n" +
+	"\arecover\x184 \x01(\v2!.moneymap.home.v1.RecoverResponseH\x00R\arecoverB\t\n" +
+	"\amessage\"\x9e\x01\n" +
 	"\x05Hello\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x12\x1f\n" +
 	"\vapp_version\x18\x02 \x01(\tR\n" +
 	"appVersion\x12\x1a\n" +
-	"\bprotocol\x18\x03 \x01(\rR\bprotocol\"/\n" +
+	"\bprotocol\x18\x03 \x01(\rR\bprotocol\x125\n" +
+	"\x06device\x18\x04 \x01(\v2\x1d.moneymap.home.v1.DeviceProofR\x06device\"f\n" +
+	"\vDeviceProof\x12\x1a\n" +
+	"\bidentity\x18\x01 \x01(\fR\bidentity\x12\x1d\n" +
+	"\n" +
+	"device_key\x18\x02 \x01(\fR\tdeviceKey\x12\x1c\n" +
+	"\tsignature\x18\x03 \x01(\fR\tsignature\"/\n" +
 	"\n" +
 	"RenewToken\x12!\n" +
 	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\"\xb6\x01\n" +
@@ -2948,17 +3497,18 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x04role\x18\x03 \x01(\x0e2\x16.moneymap.home.v1.RoleR\x04role\x12\x14\n" +
 	"\x05epoch\x18\x04 \x01(\tR\x05epoch\x12\x10\n" +
 	"\x03seq\x18\x05 \x01(\x04R\x03seq\x12\x14\n" +
-	"\x05today\x18\x06 \x01(\tR\x05today\"\xfd\x01\n" +
+	"\x05today\x18\x06 \x01(\tR\x05today\"\x98\x02\n" +
 	"\aRefused\x128\n" +
 	"\x06reason\x18\x01 \x01(\x0e2 .moneymap.home.v1.Refused.ReasonR\x06reason\x12%\n" +
-	"\x0eserver_version\x18\x02 \x01(\tR\rserverVersion\"\x90\x01\n" +
+	"\x0eserver_version\x18\x02 \x01(\tR\rserverVersion\"\xab\x01\n" +
 	"\x06Reason\x12\x16\n" +
 	"\x12REASON_UNSPECIFIED\x10\x00\x12\x14\n" +
 	"\x10REASON_BAD_TOKEN\x10\x01\x12\x19\n" +
 	"\x15REASON_SERVER_TOO_OLD\x10\x02\x12\x16\n" +
 	"\x12REASON_APP_TOO_OLD\x10\x03\x12\x14\n" +
 	"\x10REASON_NO_ACCESS\x10\x04\x12\x0f\n" +
-	"\vREASON_BUSY\x10\x05\"@\n" +
+	"\vREASON_BUSY\x10\x05\x12\x19\n" +
+	"\x15REASON_UNKNOWN_DEVICE\x10\x06\"@\n" +
 	"\vLoadRequest\x12\x1b\n" +
 	"\tsince_seq\x18\x01 \x01(\x04R\bsinceSeq\x12\x14\n" +
 	"\x05epoch\x18\x02 \x01(\tR\x05epoch\"\xc5\x01\n" +
@@ -3099,7 +3649,28 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\rDatabaseChunk\x12\x12\n" +
 	"\x04data\x18\x01 \x01(\fR\x04data\x12\x12\n" +
 	"\x04done\x18\x02 \x01(\bR\x04done\x12\x16\n" +
-	"\x06sha256\x18\x03 \x01(\fR\x06sha256*N\n" +
+	"\x06sha256\x18\x03 \x01(\fR\x06sha256\"\x06\n" +
+	"\x04Done\"'\n" +
+	"\x13CreateInviteRequest\x12\x10\n" +
+	"\x03key\x18\x01 \x01(\fR\x03key\"\xdd\x01\n" +
+	"\x12AdmitPersonRequest\x12\x17\n" +
+	"\auser_id\x18\x01 \x01(\tR\x06userId\x12:\n" +
+	"\bidentity\x18\x02 \x01(\v2\x1e.moneymap.identity.v1.IdentityR\bidentity\x12\x1d\n" +
+	"\n" +
+	"invite_key\x18\x03 \x01(\fR\tinviteKey\x12\x1c\n" +
+	"\tsignature\x18\x04 \x01(\fR\tsignature\x125\n" +
+	"\basked_at\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampR\aaskedAt\"\xa1\x01\n" +
+	"\x0eRecoverRequest\x12!\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\x125\n" +
+	"\x06device\x18\x02 \x01(\v2\x1d.moneymap.home.v1.DeviceProofR\x06device\x12\x14\n" +
+	"\x05cpace\x18\x03 \x01(\fR\x05cpace\x12\x1f\n" +
+	"\vperson_name\x18\x04 \x01(\tR\n" +
+	"personName\"K\n" +
+	"\x0fRecoverResponse\x12\x14\n" +
+	"\x05cpace\x18\x01 \x01(\fR\x05cpace\x12\"\n" +
+	"\fconfirmation\x18\x02 \x01(\fR\fconfirmation\";\n" +
+	"\x15FinishRecoveryRequest\x12\"\n" +
+	"\fconfirmation\x18\x01 \x01(\fR\fconfirmation*N\n" +
 	"\x04Role\x12\x14\n" +
 	"\x10ROLE_UNSPECIFIED\x10\x00\x12\x0f\n" +
 	"\vROLE_VIEWER\x10\x01\x12\x0f\n" +
@@ -3125,7 +3696,7 @@ func file_moneymap_home_v1_session_proto_rawDescGZIP() []byte {
 }
 
 var file_moneymap_home_v1_session_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
-var file_moneymap_home_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 29)
+var file_moneymap_home_v1_session_proto_msgTypes = make([]protoimpl.MessageInfo, 36)
 var file_moneymap_home_v1_session_proto_goTypes = []any{
 	(Role)(0),                           // 0: moneymap.home.v1.Role
 	(Operation)(0),                      // 1: moneymap.home.v1.Operation
@@ -3136,126 +3707,144 @@ var file_moneymap_home_v1_session_proto_goTypes = []any{
 	(*ClientMessage)(nil),               // 6: moneymap.home.v1.ClientMessage
 	(*ServerMessage)(nil),               // 7: moneymap.home.v1.ServerMessage
 	(*Hello)(nil),                       // 8: moneymap.home.v1.Hello
-	(*RenewToken)(nil),                  // 9: moneymap.home.v1.RenewToken
-	(*Welcome)(nil),                     // 10: moneymap.home.v1.Welcome
-	(*Refused)(nil),                     // 11: moneymap.home.v1.Refused
-	(*LoadRequest)(nil),                 // 12: moneymap.home.v1.LoadRequest
-	(*LoadPage)(nil),                    // 13: moneymap.home.v1.LoadPage
-	(*ChangeSet)(nil),                   // 14: moneymap.home.v1.ChangeSet
-	(*RecordChange)(nil),                // 15: moneymap.home.v1.RecordChange
-	(*CommitRequest)(nil),               // 16: moneymap.home.v1.CommitRequest
-	(*Change)(nil),                      // 17: moneymap.home.v1.Change
-	(*CommitResponse)(nil),              // 18: moneymap.home.v1.CommitResponse
-	(*ChangeResult)(nil),                // 19: moneymap.home.v1.ChangeResult
-	(*Error)(nil),                       // 20: moneymap.home.v1.Error
-	(*Presence)(nil),                    // 21: moneymap.home.v1.Presence
-	(*PresenceUpdate)(nil),              // 22: moneymap.home.v1.PresenceUpdate
-	(*GetServerStatusRequest)(nil),      // 23: moneymap.home.v1.GetServerStatusRequest
-	(*ServerStatus)(nil),                // 24: moneymap.home.v1.ServerStatus
-	(*BackupTask)(nil),                  // 25: moneymap.home.v1.BackupTask
-	(*ListBackupsRequest)(nil),          // 26: moneymap.home.v1.ListBackupsRequest
-	(*ListBackupsResponse)(nil),         // 27: moneymap.home.v1.ListBackupsResponse
-	(*Backup)(nil),                      // 28: moneymap.home.v1.Backup
-	(*StartBackupRequest)(nil),          // 29: moneymap.home.v1.StartBackupRequest
-	(*StartRestoreRequest)(nil),         // 30: moneymap.home.v1.StartRestoreRequest
-	(*BackupSchedule)(nil),              // 31: moneymap.home.v1.BackupSchedule
-	(*SetBackupScheduleRequest)(nil),    // 32: moneymap.home.v1.SetBackupScheduleRequest
-	(*DownloadDatabaseRequest)(nil),     // 33: moneymap.home.v1.DownloadDatabaseRequest
-	(*DatabaseChunk)(nil),               // 34: moneymap.home.v1.DatabaseChunk
-	(*GetBalancesRequest)(nil),          // 35: moneymap.home.v1.GetBalancesRequest
-	(*GetIncomeExpensesRequest)(nil),    // 36: moneymap.home.v1.GetIncomeExpensesRequest
-	(*GetNetWorthRequest)(nil),          // 37: moneymap.home.v1.GetNetWorthRequest
-	(*GetHoldingsRequest)(nil),          // 38: moneymap.home.v1.GetHoldingsRequest
-	(*GetContributionRoomRequest)(nil),  // 39: moneymap.home.v1.GetContributionRoomRequest
-	(*ListActivityRequest)(nil),         // 40: moneymap.home.v1.ListActivityRequest
-	(*GetRecordHistoryRequest)(nil),     // 41: moneymap.home.v1.GetRecordHistoryRequest
-	(*SearchSecuritiesRequest)(nil),     // 42: moneymap.home.v1.SearchSecuritiesRequest
-	(*ReportsChanged)(nil),              // 43: moneymap.home.v1.ReportsChanged
-	(*GetBalancesResponse)(nil),         // 44: moneymap.home.v1.GetBalancesResponse
-	(*GetIncomeExpensesResponse)(nil),   // 45: moneymap.home.v1.GetIncomeExpensesResponse
-	(*GetNetWorthResponse)(nil),         // 46: moneymap.home.v1.GetNetWorthResponse
-	(*GetHoldingsResponse)(nil),         // 47: moneymap.home.v1.GetHoldingsResponse
-	(*GetContributionRoomResponse)(nil), // 48: moneymap.home.v1.GetContributionRoomResponse
-	(*ListActivityResponse)(nil),        // 49: moneymap.home.v1.ListActivityResponse
-	(*GetRecordHistoryResponse)(nil),    // 50: moneymap.home.v1.GetRecordHistoryResponse
-	(*SearchSecuritiesResponse)(nil),    // 51: moneymap.home.v1.SearchSecuritiesResponse
-	(*Record)(nil),                      // 52: moneymap.home.v1.Record
-	(*timestamppb.Timestamp)(nil),       // 53: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),       // 54: google.protobuf.FieldMask
-	(Page)(0),                           // 55: moneymap.home.v1.Page
+	(*DeviceProof)(nil),                 // 9: moneymap.home.v1.DeviceProof
+	(*RenewToken)(nil),                  // 10: moneymap.home.v1.RenewToken
+	(*Welcome)(nil),                     // 11: moneymap.home.v1.Welcome
+	(*Refused)(nil),                     // 12: moneymap.home.v1.Refused
+	(*LoadRequest)(nil),                 // 13: moneymap.home.v1.LoadRequest
+	(*LoadPage)(nil),                    // 14: moneymap.home.v1.LoadPage
+	(*ChangeSet)(nil),                   // 15: moneymap.home.v1.ChangeSet
+	(*RecordChange)(nil),                // 16: moneymap.home.v1.RecordChange
+	(*CommitRequest)(nil),               // 17: moneymap.home.v1.CommitRequest
+	(*Change)(nil),                      // 18: moneymap.home.v1.Change
+	(*CommitResponse)(nil),              // 19: moneymap.home.v1.CommitResponse
+	(*ChangeResult)(nil),                // 20: moneymap.home.v1.ChangeResult
+	(*Error)(nil),                       // 21: moneymap.home.v1.Error
+	(*Presence)(nil),                    // 22: moneymap.home.v1.Presence
+	(*PresenceUpdate)(nil),              // 23: moneymap.home.v1.PresenceUpdate
+	(*GetServerStatusRequest)(nil),      // 24: moneymap.home.v1.GetServerStatusRequest
+	(*ServerStatus)(nil),                // 25: moneymap.home.v1.ServerStatus
+	(*BackupTask)(nil),                  // 26: moneymap.home.v1.BackupTask
+	(*ListBackupsRequest)(nil),          // 27: moneymap.home.v1.ListBackupsRequest
+	(*ListBackupsResponse)(nil),         // 28: moneymap.home.v1.ListBackupsResponse
+	(*Backup)(nil),                      // 29: moneymap.home.v1.Backup
+	(*StartBackupRequest)(nil),          // 30: moneymap.home.v1.StartBackupRequest
+	(*StartRestoreRequest)(nil),         // 31: moneymap.home.v1.StartRestoreRequest
+	(*BackupSchedule)(nil),              // 32: moneymap.home.v1.BackupSchedule
+	(*SetBackupScheduleRequest)(nil),    // 33: moneymap.home.v1.SetBackupScheduleRequest
+	(*DownloadDatabaseRequest)(nil),     // 34: moneymap.home.v1.DownloadDatabaseRequest
+	(*DatabaseChunk)(nil),               // 35: moneymap.home.v1.DatabaseChunk
+	(*Done)(nil),                        // 36: moneymap.home.v1.Done
+	(*CreateInviteRequest)(nil),         // 37: moneymap.home.v1.CreateInviteRequest
+	(*AdmitPersonRequest)(nil),          // 38: moneymap.home.v1.AdmitPersonRequest
+	(*RecoverRequest)(nil),              // 39: moneymap.home.v1.RecoverRequest
+	(*RecoverResponse)(nil),             // 40: moneymap.home.v1.RecoverResponse
+	(*FinishRecoveryRequest)(nil),       // 41: moneymap.home.v1.FinishRecoveryRequest
+	(*GetBalancesRequest)(nil),          // 42: moneymap.home.v1.GetBalancesRequest
+	(*GetIncomeExpensesRequest)(nil),    // 43: moneymap.home.v1.GetIncomeExpensesRequest
+	(*GetNetWorthRequest)(nil),          // 44: moneymap.home.v1.GetNetWorthRequest
+	(*GetHoldingsRequest)(nil),          // 45: moneymap.home.v1.GetHoldingsRequest
+	(*GetContributionRoomRequest)(nil),  // 46: moneymap.home.v1.GetContributionRoomRequest
+	(*ListActivityRequest)(nil),         // 47: moneymap.home.v1.ListActivityRequest
+	(*GetRecordHistoryRequest)(nil),     // 48: moneymap.home.v1.GetRecordHistoryRequest
+	(*SearchSecuritiesRequest)(nil),     // 49: moneymap.home.v1.SearchSecuritiesRequest
+	(*ReportsChanged)(nil),              // 50: moneymap.home.v1.ReportsChanged
+	(*GetBalancesResponse)(nil),         // 51: moneymap.home.v1.GetBalancesResponse
+	(*GetIncomeExpensesResponse)(nil),   // 52: moneymap.home.v1.GetIncomeExpensesResponse
+	(*GetNetWorthResponse)(nil),         // 53: moneymap.home.v1.GetNetWorthResponse
+	(*GetHoldingsResponse)(nil),         // 54: moneymap.home.v1.GetHoldingsResponse
+	(*GetContributionRoomResponse)(nil), // 55: moneymap.home.v1.GetContributionRoomResponse
+	(*ListActivityResponse)(nil),        // 56: moneymap.home.v1.ListActivityResponse
+	(*GetRecordHistoryResponse)(nil),    // 57: moneymap.home.v1.GetRecordHistoryResponse
+	(*SearchSecuritiesResponse)(nil),    // 58: moneymap.home.v1.SearchSecuritiesResponse
+	(*Record)(nil),                      // 59: moneymap.home.v1.Record
+	(*timestamppb.Timestamp)(nil),       // 60: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),       // 61: google.protobuf.FieldMask
+	(Page)(0),                           // 62: moneymap.home.v1.Page
+	(*v1.Identity)(nil),                 // 63: moneymap.identity.v1.Identity
 }
 var file_moneymap_home_v1_session_proto_depIdxs = []int32{
 	8,  // 0: moneymap.home.v1.ClientMessage.hello:type_name -> moneymap.home.v1.Hello
-	9,  // 1: moneymap.home.v1.ClientMessage.renew_token:type_name -> moneymap.home.v1.RenewToken
-	12, // 2: moneymap.home.v1.ClientMessage.load:type_name -> moneymap.home.v1.LoadRequest
-	16, // 3: moneymap.home.v1.ClientMessage.commit:type_name -> moneymap.home.v1.CommitRequest
-	21, // 4: moneymap.home.v1.ClientMessage.presence:type_name -> moneymap.home.v1.Presence
-	35, // 5: moneymap.home.v1.ClientMessage.get_balances:type_name -> moneymap.home.v1.GetBalancesRequest
-	36, // 6: moneymap.home.v1.ClientMessage.get_income_expenses:type_name -> moneymap.home.v1.GetIncomeExpensesRequest
-	37, // 7: moneymap.home.v1.ClientMessage.get_net_worth:type_name -> moneymap.home.v1.GetNetWorthRequest
-	38, // 8: moneymap.home.v1.ClientMessage.get_holdings:type_name -> moneymap.home.v1.GetHoldingsRequest
-	39, // 9: moneymap.home.v1.ClientMessage.get_contribution_room:type_name -> moneymap.home.v1.GetContributionRoomRequest
-	40, // 10: moneymap.home.v1.ClientMessage.list_activity:type_name -> moneymap.home.v1.ListActivityRequest
-	41, // 11: moneymap.home.v1.ClientMessage.get_record_history:type_name -> moneymap.home.v1.GetRecordHistoryRequest
-	42, // 12: moneymap.home.v1.ClientMessage.search_securities:type_name -> moneymap.home.v1.SearchSecuritiesRequest
-	23, // 13: moneymap.home.v1.ClientMessage.get_server_status:type_name -> moneymap.home.v1.GetServerStatusRequest
-	32, // 14: moneymap.home.v1.ClientMessage.set_backup_schedule:type_name -> moneymap.home.v1.SetBackupScheduleRequest
-	33, // 15: moneymap.home.v1.ClientMessage.download_database:type_name -> moneymap.home.v1.DownloadDatabaseRequest
-	26, // 16: moneymap.home.v1.ClientMessage.list_backups:type_name -> moneymap.home.v1.ListBackupsRequest
-	29, // 17: moneymap.home.v1.ClientMessage.start_backup:type_name -> moneymap.home.v1.StartBackupRequest
-	30, // 18: moneymap.home.v1.ClientMessage.start_restore:type_name -> moneymap.home.v1.StartRestoreRequest
-	10, // 19: moneymap.home.v1.ServerMessage.welcome:type_name -> moneymap.home.v1.Welcome
-	11, // 20: moneymap.home.v1.ServerMessage.refused:type_name -> moneymap.home.v1.Refused
-	13, // 21: moneymap.home.v1.ServerMessage.load_page:type_name -> moneymap.home.v1.LoadPage
-	18, // 22: moneymap.home.v1.ServerMessage.commit:type_name -> moneymap.home.v1.CommitResponse
-	14, // 23: moneymap.home.v1.ServerMessage.change_set:type_name -> moneymap.home.v1.ChangeSet
-	22, // 24: moneymap.home.v1.ServerMessage.presence:type_name -> moneymap.home.v1.PresenceUpdate
-	43, // 25: moneymap.home.v1.ServerMessage.reports_changed:type_name -> moneymap.home.v1.ReportsChanged
-	20, // 26: moneymap.home.v1.ServerMessage.error:type_name -> moneymap.home.v1.Error
-	44, // 27: moneymap.home.v1.ServerMessage.balances:type_name -> moneymap.home.v1.GetBalancesResponse
-	45, // 28: moneymap.home.v1.ServerMessage.income_expenses:type_name -> moneymap.home.v1.GetIncomeExpensesResponse
-	46, // 29: moneymap.home.v1.ServerMessage.net_worth:type_name -> moneymap.home.v1.GetNetWorthResponse
-	47, // 30: moneymap.home.v1.ServerMessage.holdings:type_name -> moneymap.home.v1.GetHoldingsResponse
-	48, // 31: moneymap.home.v1.ServerMessage.contribution_room:type_name -> moneymap.home.v1.GetContributionRoomResponse
-	49, // 32: moneymap.home.v1.ServerMessage.activity:type_name -> moneymap.home.v1.ListActivityResponse
-	50, // 33: moneymap.home.v1.ServerMessage.record_history:type_name -> moneymap.home.v1.GetRecordHistoryResponse
-	51, // 34: moneymap.home.v1.ServerMessage.securities:type_name -> moneymap.home.v1.SearchSecuritiesResponse
-	24, // 35: moneymap.home.v1.ServerMessage.server_status:type_name -> moneymap.home.v1.ServerStatus
-	34, // 36: moneymap.home.v1.ServerMessage.database_chunk:type_name -> moneymap.home.v1.DatabaseChunk
-	27, // 37: moneymap.home.v1.ServerMessage.backups:type_name -> moneymap.home.v1.ListBackupsResponse
-	0,  // 38: moneymap.home.v1.Welcome.role:type_name -> moneymap.home.v1.Role
-	2,  // 39: moneymap.home.v1.Refused.reason:type_name -> moneymap.home.v1.Refused.Reason
-	52, // 40: moneymap.home.v1.LoadPage.records:type_name -> moneymap.home.v1.Record
-	14, // 41: moneymap.home.v1.LoadPage.change_sets:type_name -> moneymap.home.v1.ChangeSet
-	53, // 42: moneymap.home.v1.ChangeSet.saved_at:type_name -> google.protobuf.Timestamp
-	15, // 43: moneymap.home.v1.ChangeSet.changes:type_name -> moneymap.home.v1.RecordChange
-	1,  // 44: moneymap.home.v1.RecordChange.operation:type_name -> moneymap.home.v1.Operation
-	52, // 45: moneymap.home.v1.RecordChange.record:type_name -> moneymap.home.v1.Record
-	17, // 46: moneymap.home.v1.CommitRequest.changes:type_name -> moneymap.home.v1.Change
-	1,  // 47: moneymap.home.v1.Change.operation:type_name -> moneymap.home.v1.Operation
-	52, // 48: moneymap.home.v1.Change.record:type_name -> moneymap.home.v1.Record
-	54, // 49: moneymap.home.v1.Change.fields:type_name -> google.protobuf.FieldMask
-	52, // 50: moneymap.home.v1.Change.expected:type_name -> moneymap.home.v1.Record
-	19, // 51: moneymap.home.v1.CommitResponse.results:type_name -> moneymap.home.v1.ChangeResult
-	14, // 52: moneymap.home.v1.CommitResponse.change_set:type_name -> moneymap.home.v1.ChangeSet
-	20, // 53: moneymap.home.v1.ChangeResult.errors:type_name -> moneymap.home.v1.Error
-	3,  // 54: moneymap.home.v1.Error.code:type_name -> moneymap.home.v1.Error.Code
-	55, // 55: moneymap.home.v1.Presence.page:type_name -> moneymap.home.v1.Page
-	21, // 56: moneymap.home.v1.PresenceUpdate.presence:type_name -> moneymap.home.v1.Presence
-	31, // 57: moneymap.home.v1.ServerStatus.backup_schedule:type_name -> moneymap.home.v1.BackupSchedule
-	53, // 58: moneymap.home.v1.ServerStatus.last_backup_at:type_name -> google.protobuf.Timestamp
-	25, // 59: moneymap.home.v1.ServerStatus.backup_task:type_name -> moneymap.home.v1.BackupTask
-	4,  // 60: moneymap.home.v1.BackupTask.state:type_name -> moneymap.home.v1.BackupTask.State
-	5,  // 61: moneymap.home.v1.BackupTask.problem:type_name -> moneymap.home.v1.BackupTask.Problem
-	28, // 62: moneymap.home.v1.BackupTask.replaced:type_name -> moneymap.home.v1.Backup
-	28, // 63: moneymap.home.v1.ListBackupsResponse.backups:type_name -> moneymap.home.v1.Backup
-	53, // 64: moneymap.home.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
-	31, // 65: moneymap.home.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.home.v1.BackupSchedule
-	66, // [66:66] is the sub-list for method output_type
-	66, // [66:66] is the sub-list for method input_type
-	66, // [66:66] is the sub-list for extension type_name
-	66, // [66:66] is the sub-list for extension extendee
-	0,  // [0:66] is the sub-list for field type_name
+	10, // 1: moneymap.home.v1.ClientMessage.renew_token:type_name -> moneymap.home.v1.RenewToken
+	13, // 2: moneymap.home.v1.ClientMessage.load:type_name -> moneymap.home.v1.LoadRequest
+	17, // 3: moneymap.home.v1.ClientMessage.commit:type_name -> moneymap.home.v1.CommitRequest
+	22, // 4: moneymap.home.v1.ClientMessage.presence:type_name -> moneymap.home.v1.Presence
+	42, // 5: moneymap.home.v1.ClientMessage.get_balances:type_name -> moneymap.home.v1.GetBalancesRequest
+	43, // 6: moneymap.home.v1.ClientMessage.get_income_expenses:type_name -> moneymap.home.v1.GetIncomeExpensesRequest
+	44, // 7: moneymap.home.v1.ClientMessage.get_net_worth:type_name -> moneymap.home.v1.GetNetWorthRequest
+	45, // 8: moneymap.home.v1.ClientMessage.get_holdings:type_name -> moneymap.home.v1.GetHoldingsRequest
+	46, // 9: moneymap.home.v1.ClientMessage.get_contribution_room:type_name -> moneymap.home.v1.GetContributionRoomRequest
+	47, // 10: moneymap.home.v1.ClientMessage.list_activity:type_name -> moneymap.home.v1.ListActivityRequest
+	48, // 11: moneymap.home.v1.ClientMessage.get_record_history:type_name -> moneymap.home.v1.GetRecordHistoryRequest
+	49, // 12: moneymap.home.v1.ClientMessage.search_securities:type_name -> moneymap.home.v1.SearchSecuritiesRequest
+	24, // 13: moneymap.home.v1.ClientMessage.get_server_status:type_name -> moneymap.home.v1.GetServerStatusRequest
+	33, // 14: moneymap.home.v1.ClientMessage.set_backup_schedule:type_name -> moneymap.home.v1.SetBackupScheduleRequest
+	34, // 15: moneymap.home.v1.ClientMessage.download_database:type_name -> moneymap.home.v1.DownloadDatabaseRequest
+	27, // 16: moneymap.home.v1.ClientMessage.list_backups:type_name -> moneymap.home.v1.ListBackupsRequest
+	30, // 17: moneymap.home.v1.ClientMessage.start_backup:type_name -> moneymap.home.v1.StartBackupRequest
+	31, // 18: moneymap.home.v1.ClientMessage.start_restore:type_name -> moneymap.home.v1.StartRestoreRequest
+	37, // 19: moneymap.home.v1.ClientMessage.create_invite:type_name -> moneymap.home.v1.CreateInviteRequest
+	38, // 20: moneymap.home.v1.ClientMessage.admit_person:type_name -> moneymap.home.v1.AdmitPersonRequest
+	39, // 21: moneymap.home.v1.ClientMessage.recover:type_name -> moneymap.home.v1.RecoverRequest
+	41, // 22: moneymap.home.v1.ClientMessage.finish_recovery:type_name -> moneymap.home.v1.FinishRecoveryRequest
+	11, // 23: moneymap.home.v1.ServerMessage.welcome:type_name -> moneymap.home.v1.Welcome
+	12, // 24: moneymap.home.v1.ServerMessage.refused:type_name -> moneymap.home.v1.Refused
+	14, // 25: moneymap.home.v1.ServerMessage.load_page:type_name -> moneymap.home.v1.LoadPage
+	19, // 26: moneymap.home.v1.ServerMessage.commit:type_name -> moneymap.home.v1.CommitResponse
+	15, // 27: moneymap.home.v1.ServerMessage.change_set:type_name -> moneymap.home.v1.ChangeSet
+	23, // 28: moneymap.home.v1.ServerMessage.presence:type_name -> moneymap.home.v1.PresenceUpdate
+	50, // 29: moneymap.home.v1.ServerMessage.reports_changed:type_name -> moneymap.home.v1.ReportsChanged
+	21, // 30: moneymap.home.v1.ServerMessage.error:type_name -> moneymap.home.v1.Error
+	51, // 31: moneymap.home.v1.ServerMessage.balances:type_name -> moneymap.home.v1.GetBalancesResponse
+	52, // 32: moneymap.home.v1.ServerMessage.income_expenses:type_name -> moneymap.home.v1.GetIncomeExpensesResponse
+	53, // 33: moneymap.home.v1.ServerMessage.net_worth:type_name -> moneymap.home.v1.GetNetWorthResponse
+	54, // 34: moneymap.home.v1.ServerMessage.holdings:type_name -> moneymap.home.v1.GetHoldingsResponse
+	55, // 35: moneymap.home.v1.ServerMessage.contribution_room:type_name -> moneymap.home.v1.GetContributionRoomResponse
+	56, // 36: moneymap.home.v1.ServerMessage.activity:type_name -> moneymap.home.v1.ListActivityResponse
+	57, // 37: moneymap.home.v1.ServerMessage.record_history:type_name -> moneymap.home.v1.GetRecordHistoryResponse
+	58, // 38: moneymap.home.v1.ServerMessage.securities:type_name -> moneymap.home.v1.SearchSecuritiesResponse
+	25, // 39: moneymap.home.v1.ServerMessage.server_status:type_name -> moneymap.home.v1.ServerStatus
+	35, // 40: moneymap.home.v1.ServerMessage.database_chunk:type_name -> moneymap.home.v1.DatabaseChunk
+	28, // 41: moneymap.home.v1.ServerMessage.backups:type_name -> moneymap.home.v1.ListBackupsResponse
+	36, // 42: moneymap.home.v1.ServerMessage.done:type_name -> moneymap.home.v1.Done
+	40, // 43: moneymap.home.v1.ServerMessage.recover:type_name -> moneymap.home.v1.RecoverResponse
+	9,  // 44: moneymap.home.v1.Hello.device:type_name -> moneymap.home.v1.DeviceProof
+	0,  // 45: moneymap.home.v1.Welcome.role:type_name -> moneymap.home.v1.Role
+	2,  // 46: moneymap.home.v1.Refused.reason:type_name -> moneymap.home.v1.Refused.Reason
+	59, // 47: moneymap.home.v1.LoadPage.records:type_name -> moneymap.home.v1.Record
+	15, // 48: moneymap.home.v1.LoadPage.change_sets:type_name -> moneymap.home.v1.ChangeSet
+	60, // 49: moneymap.home.v1.ChangeSet.saved_at:type_name -> google.protobuf.Timestamp
+	16, // 50: moneymap.home.v1.ChangeSet.changes:type_name -> moneymap.home.v1.RecordChange
+	1,  // 51: moneymap.home.v1.RecordChange.operation:type_name -> moneymap.home.v1.Operation
+	59, // 52: moneymap.home.v1.RecordChange.record:type_name -> moneymap.home.v1.Record
+	18, // 53: moneymap.home.v1.CommitRequest.changes:type_name -> moneymap.home.v1.Change
+	1,  // 54: moneymap.home.v1.Change.operation:type_name -> moneymap.home.v1.Operation
+	59, // 55: moneymap.home.v1.Change.record:type_name -> moneymap.home.v1.Record
+	61, // 56: moneymap.home.v1.Change.fields:type_name -> google.protobuf.FieldMask
+	59, // 57: moneymap.home.v1.Change.expected:type_name -> moneymap.home.v1.Record
+	20, // 58: moneymap.home.v1.CommitResponse.results:type_name -> moneymap.home.v1.ChangeResult
+	15, // 59: moneymap.home.v1.CommitResponse.change_set:type_name -> moneymap.home.v1.ChangeSet
+	21, // 60: moneymap.home.v1.ChangeResult.errors:type_name -> moneymap.home.v1.Error
+	3,  // 61: moneymap.home.v1.Error.code:type_name -> moneymap.home.v1.Error.Code
+	62, // 62: moneymap.home.v1.Presence.page:type_name -> moneymap.home.v1.Page
+	22, // 63: moneymap.home.v1.PresenceUpdate.presence:type_name -> moneymap.home.v1.Presence
+	32, // 64: moneymap.home.v1.ServerStatus.backup_schedule:type_name -> moneymap.home.v1.BackupSchedule
+	60, // 65: moneymap.home.v1.ServerStatus.last_backup_at:type_name -> google.protobuf.Timestamp
+	26, // 66: moneymap.home.v1.ServerStatus.backup_task:type_name -> moneymap.home.v1.BackupTask
+	4,  // 67: moneymap.home.v1.BackupTask.state:type_name -> moneymap.home.v1.BackupTask.State
+	5,  // 68: moneymap.home.v1.BackupTask.problem:type_name -> moneymap.home.v1.BackupTask.Problem
+	29, // 69: moneymap.home.v1.BackupTask.replaced:type_name -> moneymap.home.v1.Backup
+	29, // 70: moneymap.home.v1.ListBackupsResponse.backups:type_name -> moneymap.home.v1.Backup
+	60, // 71: moneymap.home.v1.Backup.made_at:type_name -> google.protobuf.Timestamp
+	32, // 72: moneymap.home.v1.SetBackupScheduleRequest.schedule:type_name -> moneymap.home.v1.BackupSchedule
+	63, // 73: moneymap.home.v1.AdmitPersonRequest.identity:type_name -> moneymap.identity.v1.Identity
+	60, // 74: moneymap.home.v1.AdmitPersonRequest.asked_at:type_name -> google.protobuf.Timestamp
+	9,  // 75: moneymap.home.v1.RecoverRequest.device:type_name -> moneymap.home.v1.DeviceProof
+	76, // [76:76] is the sub-list for method output_type
+	76, // [76:76] is the sub-list for method input_type
+	76, // [76:76] is the sub-list for extension type_name
+	76, // [76:76] is the sub-list for extension extendee
+	0,  // [0:76] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_session_proto_init() }
@@ -3285,6 +3874,10 @@ func file_moneymap_home_v1_session_proto_init() {
 		(*ClientMessage_ListBackups)(nil),
 		(*ClientMessage_StartBackup)(nil),
 		(*ClientMessage_StartRestore)(nil),
+		(*ClientMessage_CreateInvite)(nil),
+		(*ClientMessage_AdmitPerson)(nil),
+		(*ClientMessage_Recover)(nil),
+		(*ClientMessage_FinishRecovery)(nil),
 	}
 	file_moneymap_home_v1_session_proto_msgTypes[1].OneofWrappers = []any{
 		(*ServerMessage_Welcome)(nil),
@@ -3306,15 +3899,17 @@ func file_moneymap_home_v1_session_proto_init() {
 		(*ServerMessage_ServerStatus)(nil),
 		(*ServerMessage_DatabaseChunk)(nil),
 		(*ServerMessage_Backups)(nil),
+		(*ServerMessage_Done)(nil),
+		(*ServerMessage_Recover)(nil),
 	}
-	file_moneymap_home_v1_session_proto_msgTypes[14].OneofWrappers = []any{}
+	file_moneymap_home_v1_session_proto_msgTypes[15].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_home_v1_session_proto_rawDesc), len(file_moneymap_home_v1_session_proto_rawDesc)),
 			NumEnums:      6,
-			NumMessages:   29,
+			NumMessages:   36,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

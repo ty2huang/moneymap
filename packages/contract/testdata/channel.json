@@ -6,6 +6,7 @@
   "serverEphemeralKey": "bbdb4cdbd309f1a1f2e1456967fe288cadd6f712d65dc7b7793d5e63da6b375b",
   "appHandshake": "ca35def5ae56cec33dc2036731ab14896bc4c75dbb07a61f879f8e3afa4c79446997158d09eefe720c96d74d84ad82cd",
   "serverHandshake": "95ebc60d2b1fa672c1f46a8aa265ef51bfe38e7ccb39ec5be34069f144808843bf23c6b97b669eb7cd513e471a58be1f",
+  "binding": "fc4be6b8d98da3c69a55713873276393c69e1205dff665f16887ec2d3a197639",
   "sent": "a message from the app",
   "sentSealed": "8123afb8bf2f910459914ded472afecd8bb1b002f002eb5e101568cdffaa10a5e7b74032a5c670",
   "answer": "an answer from the server",

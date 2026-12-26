@@ -14,14 +14,13 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-// For clocks that are a little off.
-const leeway = time.Minute
-
 type accessClaims struct {
 	jwt.RegisteredClaims
 	HouseholdID string `json:"hid"`
 	Role        string `json:"role"`
 	RoleAt      int64  `json:"role_at"`
+	Device      []byte `json:"device"`
+	Identity    []byte `json:"identity"`
 }
 
 func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) error {
@@ -36,7 +35,7 @@ func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) erro
 		jwt.WithAudience(serverID),
 		jwt.WithExpirationRequired(),
 		jwt.WithIssuedAt(),
-		jwt.WithLeeway(leeway),
+		jwt.WithLeeway(live.ClockLeeway),
 	)
 	return err
 }
@@ -83,9 +82,11 @@ func CheckAccess(token string, keys [][]byte, serverID, householdID string) (liv
 		return live.Access{}, fmt.Errorf("access token with role %q for user %q", claims.Role, claims.Subject)
 	}
 	return live.Access{
-		Member: member.Member{UserID: claims.Subject, HouseholdID: householdID, Role: role},
-		Ends:   claims.ExpiresAt.Add(leeway),
-		RoleAt: time.UnixMilli(claims.RoleAt),
+		Member:   member.Member{UserID: claims.Subject, HouseholdID: householdID, Role: role},
+		Ends:     claims.ExpiresAt.Add(live.ClockLeeway),
+		RoleAt:   time.UnixMilli(claims.RoleAt),
+		Device:   claims.Device,
+		Identity: claims.Identity,
 	}, nil
 }
 

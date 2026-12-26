@@ -7,6 +7,7 @@ replace github.com/ty2huang/moneymap/packages/contract => ../../packages/contrac
 require (
 	connectrpc.com/connect v1.21.1
 	filippo.io/age v1.4.0
+	filippo.io/cpace v0.0.0-20210101143347-24d601e2e469
 	github.com/Microsoft/go-winio v0.6.4
 	github.com/coder/websocket v1.8.17
 	github.com/flynn/noise v1.1.0
@@ -27,6 +28,7 @@ require (
 require (
 	filippo.io/hpke v0.4.0 // indirect
 	github.com/dustin/go-humanize v1.1.0 // indirect
+	github.com/gtank/ristretto255 v0.1.2 // indirect
 	github.com/mattn/go-isatty v0.0.24 // indirect
 	github.com/mfridman/interpolate v0.2.0 // indirect
 	github.com/ncruces/go-strftime v1.1.0 // indirect

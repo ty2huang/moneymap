@@ -25,12 +25,26 @@ func (s *Store) Snapshot(ctx context.Context, path string) error {
 	return err
 }
 
+// finishFile has everything in the database's own file, so that the file can be moved. Closing does that too, but doesn't
+// say if it fails, such as when the drive is full.
+func (s *Store) finishFile(ctx context.Context) error {
+	var isBusy, inLog, copied int
+	if err := s.sql.QueryRowContext(ctx, "PRAGMA wal_checkpoint(TRUNCATE)").Scan(&isBusy, &inLog, &copied); err != nil {
+		return err
+	}
+	if isBusy != 0 || inLog != copied {
+		return errors.New("the database is still in use")
+	}
+	return nil
+}
+
 type Description struct {
 	TimeZone *time.Location
-	// IsUntouched is whether nobody has ever saved anything.
+	// IsUntouched is whether nobody has ever saved any records. People and devices don't count, because a new computer has
+	// those as soon as an owner opens it, and an empty backup would be newer than the one that they came to restore.
 	IsUntouched bool
 	// Version is different after every change that someone saves, and after a restore. Prices and exchange rates that the
-	// server downloads don't change it.
+	// server downloads don't change it. It's also different after a change to people, devices or invites.
 	Version string
 }
 
@@ -46,7 +60,12 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 		return Description{}, err
 	}
 	zone, err := time.LoadLocation(row.TimeZone)
-	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: row.Epoch + "/" + last}, err
+	version := row.Epoch + "/" + last
+	people, peopleErr := s.peopleVersion(ctx)
+	if people != "" {
+		version += "/" + people
+	}
+	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: version}, errors.Join(err, peopleErr)
 }
 
 type Contents struct {
@@ -57,7 +76,8 @@ type Contents struct {
 }
 
 // PrepareRestored checks a snapshot, updates it to this version, and makes apps load everything again once it's used.
-// Records of another household become this one's if mayAdopt is true, and are refused with ErrOtherHousehold if not.
+// Records of another household become this one's if mayAdopt is true, without its people, and are refused with
+// ErrOtherHousehold if not.
 func PrepareRestored(ctx context.Context, path string, household Household, mayAdopt bool) (contents Contents, err error) {
 	err = checkSnapshot(ctx, path, household.ID)
 	isOther := errors.Is(err, ErrOtherHousehold)
@@ -76,6 +96,11 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 	if err := q.SetEpoch(ctx, newID()); err != nil {
 		return Contents{}, err
 	}
+	if isOther {
+		if err := errors.Join(q.DeletePeople(ctx), q.DeleteInvites(ctx)); err != nil {
+			return Contents{}, err
+		}
+	}
 	settings, err := q.GetHousehold(ctx)
 	if err != nil {
 		return Contents{}, err
@@ -88,9 +113,11 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 		Accounts: row.Accounts, Transactions: row.Transactions, WasOtherHousehold: isOther, Currency: settings.Currency,
 	}
 	if row.LastChangeAt != "" {
-		contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt)
+		if contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt); err != nil {
+			return contents, err
+		}
 	}
-	return contents, err
+	return contents, s.finishFile(ctx)
 }
 
 // adopt keeps the currency and time zone that the records were made with, because amounts and dates depend on them.

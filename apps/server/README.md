@@ -58,6 +58,19 @@ The data folder then has `server-key.pem`, which is how the cloud recognises thi
 
 To move a household to another computer, an owner chooses "Move to another computer" on the web app's Household page and types the new computer's pairing code. The new computer copies the records straight from the old one, encrypted like everything else, and the old one keeps its copy. If the new computer already had records of that household, they stay beside the copied ones, in a file whose name ends in `.before-move`. If the old computer is lost, the owner can move without its records, and restore a backup on the new computer afterwards.
 
+## Who can connect
+
+The cloud says who is in the household, and signs a token for each of them. Once the server knows a person's identity, that's no longer enough: they also need one of the devices on its list, which the devices sign themselves. [`identity.proto`](../../packages/contract/proto/moneymap/identity/v1/identity.proto) says how, and `internal/store/people.go` has the rules.
+
+- The first owner whose app shows an identity is remembered. Until then, a token is enough for everyone. From then on, everyone needs an identity that the server knows.
+- Everyone else gets in with an invite that an owner's app made, which works once. The owner's app then passes on the identity of whoever used it. Someone who lost all their devices gets a new identity known the same way.
+- When someone adds or removes a device, the server learns it from the next of their devices that connects. A removed one is disconnected. The token also names the device that's signed in to the cloud and its identity, so a removed one that signs in again, even with an identity of its own, can't use an older list to get in before the server learns of its removal.
+- An owner who has nobody to invite them back uses this computer: "Let an owner back in" in the desktop app, or `moneymap-server recover`, shows a code to type on the new device.
+
+One thing still only takes the cloud's word: moving the household to another computer. A changed cloud could have the records copied to a computer of its own.
+
+People's identities are in the household's database, so they come along when it moves or is restored on another computer.
+
 ## Run it in the background
 
 People get it from [installers](../../installers/README.md). To install a build of your own, set the cloud's address when building it, because the background service takes no options. In `apps/server`:
@@ -87,6 +100,7 @@ The server has no window of its own. [Its desktop app](desktop/README.md) and it
 | `moneymap-server update`                                       | Installs the newest release now                           |
 | `moneymap-server stop`                                         | Stops it until you start it or the computer restarts      |
 | `moneymap-server start`                                        | Starts it again                                           |
+| `moneymap-server recover`                                      | Shows a code that lets an owner back in on a new device   |
 | `moneymap-server backup`                                       | Lists the commands for backups                            |
 | `moneymap-server backup folder "E:\MoneyMap backups"`          | Chooses the folder, such as one on a USB drive            |
 | `moneymap-server backup schedule daily 3`                      | Backs up every day at 3 AM. `friday 22` does so weekly    |
@@ -162,6 +176,8 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/setup`      | The page that shows the pairing code                                            |
 | `internal/rates`      | Downloading exchange rates                                                      |
 | `internal/market`     | Share prices and searching for shares                                           |
+| `internal/identity`   | Checking the lists of devices that people's own devices sign                    |
+| `internal/recovery`   | The code that lets an owner back in                                             |
 | `internal/member`     | Who a request comes from. Everything that touches records needs one             |
 | `internal/backup`     | Making, keeping and restoring backups                                           |
 | `internal/control`    | The channel to the desktop app and the command line                             |

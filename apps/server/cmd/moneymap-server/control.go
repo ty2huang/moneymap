@@ -28,6 +28,8 @@ var controlUsage = inEdition(`moneymap-server status                          sh
 
 moneymap-server update                          installs the newest version now
 
+moneymap-server recover                         lets an owner back in who lost all their devices
+
 moneymap-server stop                            stops the server until you start it or the computer restarts
 moneymap-server start                           starts the installed server again
 
@@ -136,6 +138,9 @@ func (t terminal) run(ctx context.Context, args []string) error {
 	if len(args) == 1 && args[0] == "stop" {
 		return t.stop(ctx)
 	}
+	if len(args) == 1 && args[0] == "recover" {
+		return t.letOwnerIn(ctx)
+	}
 	if args[0] != "backup" {
 		return errUsage
 	}
@@ -192,6 +197,33 @@ func (t terminal) status(ctx context.Context) error {
 	printBackupStatus(status.GetBackup())
 	printVersion(status)
 	return nil
+}
+
+func (t terminal) letOwnerIn(ctx context.Context) error {
+	started, err := t.StartOwnerRecovery(ctx, &controlv1.StartOwnerRecoveryRequest{})
+	if err != nil {
+		return err
+	}
+	fmt.Printf("Code: %s\n\nFor an owner who lost all their devices. Sign in to MoneyMap on a new one, choose \"I've lost all my other devices\" and\n"+
+		"type this code there. Whoever types it gets in as that owner, so keep it to yourself. It works for %d minutes.\n\nWaiting…\n",
+		started.GetCode(), int(started.GetLasts().AsDuration().Minutes()))
+	for {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(time.Second):
+		}
+		now, err := t.GetOwnerRecovery(ctx, &controlv1.GetOwnerRecoveryRequest{})
+		switch {
+		case err != nil:
+			return err
+		case now.GetCode() != started.GetCode():
+			return errors.New("the code no longer works; run this again for a new one")
+		case now.GetRecovered() != "":
+			fmt.Printf("%s is back in. Their old devices can't open the records any more.\n", now.GetRecovered())
+			return nil
+		}
+	}
 }
 
 func (t terminal) stop(ctx context.Context) error {

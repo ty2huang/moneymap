@@ -15,6 +15,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
+	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
@@ -26,11 +27,16 @@ func (noRecords) Household() (store.Household, bool) { return store.Household{},
 
 func startUnpaired(t *testing.T) (dataDir string, c control.Client) {
 	t.Helper()
-	dataDir, _, c = startStoppable(t, func() error { return errors.New("this test's server can't stop") })
+	dataDir, _, c = start(t, false, false, func() error { return errors.New("this test's server can't stop") })
 	return dataDir, c
 }
 
 func startStoppable(t *testing.T, stop func() error) (dataDir string, backups *backup.Backups, c control.Client) {
+	t.Helper()
+	return start(t, false, false, stop)
+}
+
+func start(t *testing.T, isPaired, checksDevices bool, stop func() error) (dataDir string, backups *backup.Backups, c control.Client) {
 	t.Helper()
 	dataDir = t.TempDir()
 	backups, err := backup.New(t.Context(), dataDir)
@@ -43,8 +49,8 @@ func startStoppable(t *testing.T, stop func() error) (dataDir string, backups *b
 		t.Fatal(err)
 	}
 	server := &http.Server{ConnContext: control.ConnContext, Handler: control.CheckCallers(NewHandler(Options{
-		Backups: backups, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
-		IsPaired:     func() bool { return false },
+		Backups: backups, Recovery: &recovery.Recovery{}, ChecksDevices: func() bool { return checksDevices }, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
+		IsPaired:     func() bool { return isPaired },
 		IsMovingIn:   func() bool { return false },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
 		IsConnected:  func() bool { return true },
@@ -83,6 +89,33 @@ func TestNoPairingCodeForProgramsThatShowNone(t *testing.T) {
 	}
 	if status.GetPairingCode() != "" || !status.GetConnected() {
 		t.Errorf("got %v", status)
+	}
+}
+
+func TestTheCodeThatLetsAnOwnerBackInIsShown(t *testing.T) {
+	_, unpaired := startUnpaired(t)
+	if _, err := unpaired.StartOwnerRecovery(t.Context(), &controlv1.StartOwnerRecoveryRequest{}); control.ProblemOf(err) != controlv1.Problem_KIND_NOT_PAIRED {
+		t.Errorf("got %v without a household", err)
+	}
+	stop := func() error { return nil }
+	_, _, unchecked := start(t, true, false, stop)
+	if _, err := unchecked.StartOwnerRecovery(t.Context(), &controlv1.StartOwnerRecoveryRequest{}); connect.CodeOf(err) != connect.CodeFailedPrecondition {
+		t.Errorf("got %v although any device can connect", err)
+	}
+	_, _, c := start(t, true, true, stop)
+	if status, err := c.GetStatus(t.Context(), &controlv1.GetStatusRequest{}); err != nil || !status.GetChecksDevices() {
+		t.Errorf("got %v, %v", status, err)
+	}
+	started, err := c.StartOwnerRecovery(t.Context(), &controlv1.StartOwnerRecoveryRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	now, err := c.GetOwnerRecovery(t.Context(), &controlv1.GetOwnerRecoveryRequest{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(started.GetCode()) != 6 || now.GetCode() != started.GetCode() || now.GetRecovered() != "" {
+		t.Errorf("got %v, then %v", started, now)
 	}
 }
 

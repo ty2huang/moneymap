@@ -18,7 +18,7 @@ interface Props {
 }
 
 export function Home({ status, backUp, folder, lastOpen, onOpen }: Props) {
-  const { backup, webOrigin, securityCode } = status;
+  const { backup, webOrigin, securityCode, checksDevices } = status;
   return (
     <>
       <Summary status={status} backUp={backUp} folder={folder} />
@@ -45,20 +45,38 @@ export function Home({ status, backUp, folder, lastOpen, onOpen }: Props) {
           <UpdateRow status={status} isFocused={lastOpen === "update"} onOpen={onOpen} />
         </div>
         {webOrigin && securityCode && (
-          <button
-            type="button"
-            className="link-subtle"
-            ref={lastOpen === "security-code" ? takeFocus : undefined}
-            onClick={() => onOpen("security-code")}
-          >
-            Show security code
-          </button>
+          <div className="links">
+            {checksDevices && (
+              <HomeLink name="owner-recovery" lastOpen={lastOpen} onOpen={onOpen}>
+                Let an owner back in
+              </HomeLink>
+            )}
+            <HomeLink name="security-code" lastOpen={lastOpen} onOpen={onOpen}>
+              Show security code
+            </HomeLink>
+          </div>
         )}
         <ShowTray />
       </div>
     </>
   );
 }
+
+interface HomeLinkProps extends Pick<Props, "lastOpen" | "onOpen"> {
+  name: ScreenName;
+  children: string;
+}
+
+const HomeLink = ({ name, lastOpen, onOpen, children }: HomeLinkProps) => (
+  <button
+    type="button"
+    className="link-subtle"
+    ref={lastOpen === name ? takeFocus : undefined}
+    onClick={() => onOpen(name)}
+  >
+    {children}
+  </button>
+);
 
 function Summary({ status, backUp, folder }: Pick<Props, "status" | "backUp" | "folder">) {
   const { backup, computerName, connected, update, webOrigin } = status;

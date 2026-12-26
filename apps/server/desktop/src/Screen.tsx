@@ -2,7 +2,7 @@ import type { IconName } from "@moneymap/client/look/icons";
 import { Icon } from "@moneymap/web/ui/Icon";
 import type { ReactNode } from "react";
 
-export type ScreenName = "backups" | "recovery-key" | "security-code" | "update";
+export type ScreenName = "backups" | "owner-recovery" | "recovery-key" | "security-code" | "update";
 
 // As a ref, it moves the focus once when the element appears. The element that had it is gone by then.
 export const takeFocus = (element: HTMLElement | null) => element?.focus();
