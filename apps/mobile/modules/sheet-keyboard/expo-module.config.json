@@ -1,0 +1,6 @@
+{
+  "platforms": ["android"],
+  "android": {
+    "modules": ["io.github.ty2huang.moneymap.sheetkeyboard.SheetKeyboardModule"]
+  }
+}

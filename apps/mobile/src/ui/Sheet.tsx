@@ -1,4 +1,5 @@
 import type { IconName } from "@moneymap/client/look/icons";
+import { requireNativeView } from "expo";
 import { Fragment, type ReactNode, useState } from "react";
 import {
   KeyboardAvoidingView,
@@ -17,6 +18,9 @@ import { sheetIsOpen } from "./inUse";
 import { Txt } from "./Txt";
 import { colors } from "./theme";
 import { Toasts } from "./toast";
+
+// Without it, an input with autoFocus has the focus on Android, but the keyboard stays closed.
+const SheetKeyboard = Platform.OS === "android" ? requireNativeView("SheetKeyboard") : null;
 
 interface SheetProps {
   title: string;
@@ -61,6 +65,7 @@ export function Sheet({ title, isBusy = false, onBack, onClose, children }: Shee
           {children}
         </View>
       </KeyboardAvoidingView>
+      {SheetKeyboard && <SheetKeyboard />}
       {/* Android puts this over the app's other windows, so the toasts in those are hidden. */}
       {Platform.OS === "android" && <Toasts />}
     </Modal>
