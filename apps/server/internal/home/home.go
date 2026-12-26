@@ -16,6 +16,7 @@ import (
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
@@ -300,8 +301,10 @@ func (h *Home) WatchPeople(ctx context.Context, report func(*cloudv1.PeopleRepor
 			continue
 		}
 		people := &cloudv1.PeopleReport{HouseholdId: household.options.Household.ID}
-		for userID, identityID := range known {
-			people.People = append(people.People, &cloudv1.KnownPerson{UserId: userID, IdentityId: identityID})
+		for userID, person := range known {
+			people.People = append(people.People, &cloudv1.KnownPerson{
+				UserId: userID, IdentityId: person.IdentityID, KnownSince: timestamppb.New(person.Since),
+			})
 		}
 		report(people)
 	}

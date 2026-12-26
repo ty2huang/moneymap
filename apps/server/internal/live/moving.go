@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 
 	"github.com/coder/websocket"
 
@@ -21,9 +22,25 @@ const MaxDatabaseChunk = 256 << 10
 type moveOut struct {
 	path    string
 	sending sync.Mutex
+	// The new computer has all of the last copy, and will use it unless it asks for another.
+	wasSent atomic.Bool
 }
 
 func (m *moveOut) isOn() bool { return m.path != "" }
+
+func (m *moveOut) isSent() bool { return m.wasSent.Load() }
+
+// beforeSending runs a change that the new computer has to get too. It fails with errBusy if it's too late for that.
+func (m *moveOut) beforeSending(change func() error) error {
+	if !m.sending.TryLock() {
+		return errBusy
+	}
+	defer m.sending.Unlock()
+	if m.isSent() {
+		return errBusy
+	}
+	return change()
+}
 
 // MoveOut makes the hub refuse members, and lets another server copy the records instead. It has to be called before the
 // hub is used. path is for the copy while it's being sent.
@@ -40,11 +57,13 @@ func (s *session) download(ctx context.Context, requestID uint32, request *homev
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BAD_TOKEN)
 		return
 	}
+	move.wasSent.Store(false)
 	if err := s.sendDatabase(ctx, requestID, move.path); err != nil {
 		slog.Error("sending the records to the new computer", "error", err)
 		_ = s.socket.Close(websocket.StatusInternalError, "couldn't send the records")
 		return
 	}
+	move.wasSent.Store(true)
 	slog.Info("sent the records to the new computer")
 	_ = s.socket.Close(websocket.StatusNormalClosure, "")
 }

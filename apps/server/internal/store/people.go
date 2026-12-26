@@ -113,17 +113,23 @@ func (s *Store) ChecksDevices() bool {
 	return s.people.areChecked()
 }
 
-// KnownPeople has the id of each person's identity by their user id. It's nil while ChecksDevices is false.
-func (s *Store) KnownPeople() map[string][]byte {
+type KnownPerson struct {
+	IdentityID []byte
+	// Since is when an owner, or the home computer, let them in with this identity.
+	Since time.Time
+}
+
+// KnownPeople has everyone's identity by their user id. It's nil while ChecksDevices is false.
+func (s *Store) KnownPeople() map[string]KnownPerson {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
 	if !s.people.areChecked() {
 		return nil
 	}
-	known := map[string][]byte{}
+	known := map[string]KnownPerson{}
 	for userID, one := range s.people.byID {
 		if one.identity != nil {
-			known[userID] = one.identity.ID()
+			known[userID] = KnownPerson{IdentityID: one.identity.ID(), Since: time.UnixMilli(one.knownSince)}
 		}
 	}
 	return known

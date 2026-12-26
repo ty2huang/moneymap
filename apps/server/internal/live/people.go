@@ -44,25 +44,33 @@ func (s *session) readProof(proof *homev1.DeviceProof) (*identity.Identity, erro
 	return shown, nil
 }
 
-// isFor is whether a device may use the access. Otherwise one that was removed could sign in as another one, and get in
-// before the household hears of its removal.
-func (a Access) isFor(device []byte) bool { return a.Device == nil || bytes.Equal(a.Device, device) }
+// isFor is whether a device may use the access with the identity that it shows. Otherwise one that was removed could sign
+// in as another device or start another identity, and still show the list that it was on to a household that hasn't heard
+// of its removal.
+func (a Access) isFor(device, identityID []byte) bool {
+	return (a.Device == nil || bytes.Equal(a.Device, device)) && (a.Identity == nil || bytes.Equal(a.Identity, identityID))
+}
 
-func (s *session) meet(ctx context.Context, access Access, proof *homev1.DeviceProof) (device []byte, err error) {
-	arrival := store.Arrival{Member: access.Member, RoleAt: access.RoleAt, Device: proof.GetDeviceKey()}
+func (s *session) meet(ctx context.Context, access Access, proof *homev1.DeviceProof) (Access, error) {
+	arrival := store.Arrival{Member: access.Member, RoleAt: access.RoleAt}
+	var identityID []byte
 	if proof != nil {
-		if arrival.Identity, err = s.readProof(proof); err != nil {
-			return nil, errors.Join(store.ErrUnknownDevice, err)
+		shown, err := s.readProof(proof)
+		if err != nil {
+			return Access{}, errors.Join(store.ErrUnknownDevice, err)
 		}
-		if !access.isFor(arrival.Device) {
-			return nil, store.ErrUnknownDevice
+		if !access.isFor(proof.GetDeviceKey(), shown.ID()) {
+			return Access{}, store.ErrUnknownDevice
 		}
+		arrival.Device, arrival.Identity = proof.GetDeviceKey(), shown
+		identityID = shown.ID()
 	}
+	access.Device, access.Identity = arrival.Device, identityID
 	hasChanged, err := s.hub.store.Meet(ctx, arrival)
 	if hasChanged {
 		s.hub.DropOutdated()
 	}
-	return arrival.Device, err
+	return access, err
 }
 
 func (s *session) sendDone(requestID uint32) {
@@ -114,6 +122,9 @@ func (s *session) admitPerson(ctx context.Context, access Access, requestID uint
 	return nil
 }
 
+// errBusy also means that another computer has a copy of the records, which wouldn't hear of a change to these.
+var errBusy = errors.New("the records can't change right now")
+
 // recover takes the place of hello for an owner who lost all their devices.
 func (s *session) recover(ctx context.Context, requestID uint32, request *homev1.RecoverRequest) {
 	access, err := s.hub.signIn.Check(request.GetAccessToken())
@@ -127,7 +138,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 	}
 	device := request.GetDevice().GetDeviceKey()
 	shown, err := s.readProof(request.GetDevice())
-	if err != nil || !access.isFor(device) {
+	if err != nil || !access.isFor(device, shown.ID()) {
 		s.refuse(ctx, requestID, homev1.Refused_REASON_UNKNOWN_DEVICE)
 		return
 	}
@@ -145,6 +156,10 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 	noCode := func() { fail(&homev1.Error{Code: homev1.Error_CODE_NOT_FOUND}) }
 	if name := request.GetPersonName(); name == "" || len(name) > maxPersonName || strings.ContainsFunc(name, unicode.IsControl) {
 		fail(&homev1.Error{Code: homev1.Error_CODE_INVALID, Field: "person_name"})
+		return
+	}
+	if s.hub.move.isSent() {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
 		return
 	}
 	if s.hub.recovery == nil {
@@ -171,8 +186,14 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		if !s.hub.signIn.StillAllows(access) {
 			return recovery.ErrNoCode
 		}
-		return s.hub.store.Recover(ctx, store.Arrival{Member: access.Member, RoleAt: access.RoleAt, Device: device, Identity: shown})
+		return s.hub.move.beforeSending(func() error {
+			return s.hub.store.Recover(ctx, store.Arrival{Member: access.Member, RoleAt: access.RoleAt, Device: device, Identity: shown})
+		})
 	})
+	if errors.Is(err, errBusy) {
+		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
+		return
+	}
 	if errors.Is(err, recovery.ErrNoCode) || errors.Is(err, recovery.ErrWrongCode) {
 		noCode()
 		return

@@ -1335,7 +1335,11 @@ type KnownPerson struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	// As in Identity.
-	IdentityId    []byte `protobuf:"bytes,2,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	IdentityId []byte `protobuf:"bytes,2,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	// When an owner, or the server's own screen, let them in with this identity, by the server's clock. If the cloud has
+	// heard of another identity with a later one, the server's records are from an older backup and the person has replaced
+	// this identity since. The cloud then gives it no access.
+	KnownSince    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=known_since,json=knownSince,proto3" json:"known_since,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1380,6 +1384,13 @@ func (x *KnownPerson) GetUserId() string {
 func (x *KnownPerson) GetIdentityId() []byte {
 	if x != nil {
 		return x.IdentityId
+	}
+	return nil
+}
+
+func (x *KnownPerson) GetKnownSince() *timestamppb.Timestamp {
+	if x != nil {
+		return x.KnownSince
 	}
 	return nil
 }
@@ -1509,11 +1520,13 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"\x05state\x18\x02 \x01(\x0e2\x1e.moneymap.cloud.v1.UpdateStateR\x05state\"i\n" +
 	"\fPeopleReport\x12!\n" +
 	"\fhousehold_id\x18\x01 \x01(\tR\vhouseholdId\x126\n" +
-	"\x06people\x18\x02 \x03(\v2\x1e.moneymap.cloud.v1.KnownPersonR\x06people\"G\n" +
+	"\x06people\x18\x02 \x03(\v2\x1e.moneymap.cloud.v1.KnownPersonR\x06people\"\x84\x01\n" +
 	"\vKnownPerson\x12\x17\n" +
 	"\auser_id\x18\x01 \x01(\tR\x06userId\x12\x1f\n" +
 	"\videntity_id\x18\x02 \x01(\fR\n" +
-	"identityId\"\x0f\n" +
+	"identityId\x12;\n" +
+	"\vknown_since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
+	"knownSince\"\x0f\n" +
 	"\rUpdateRequest*\xc4\x01\n" +
 	"\fMoveProgress\x12\x1d\n" +
 	"\x19MOVE_PROGRESS_UNSPECIFIED\x10\x00\x12\x19\n" +
@@ -1590,11 +1603,12 @@ var file_moneymap_cloud_v1_home_server_proto_depIdxs = []int32{
 	0,  // 19: moneymap.cloud.v1.MoveReport.progress:type_name -> moneymap.cloud.v1.MoveProgress
 	1,  // 20: moneymap.cloud.v1.UpdateReport.state:type_name -> moneymap.cloud.v1.UpdateState
 	19, // 21: moneymap.cloud.v1.PeopleReport.people:type_name -> moneymap.cloud.v1.KnownPerson
-	22, // [22:22] is the sub-list for method output_type
-	22, // [22:22] is the sub-list for method input_type
-	22, // [22:22] is the sub-list for extension type_name
-	22, // [22:22] is the sub-list for extension extendee
-	0,  // [0:22] is the sub-list for field type_name
+	21, // 22: moneymap.cloud.v1.KnownPerson.known_since:type_name -> google.protobuf.Timestamp
+	23, // [23:23] is the sub-list for method output_type
+	23, // [23:23] is the sub-list for method input_type
+	23, // [23:23] is the sub-list for extension type_name
+	23, // [23:23] is the sub-list for extension extendee
+	0,  // [0:23] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_cloud_v1_home_server_proto_init() }

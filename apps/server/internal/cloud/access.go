@@ -23,6 +23,7 @@ type accessClaims struct {
 	Role        string `json:"role"`
 	RoleAt      int64  `json:"role_at"`
 	Device      []byte `json:"device"`
+	Identity    []byte `json:"identity"`
 }
 
 func parse(token string, claims jwt.Claims, keys [][]byte, serverID string) error {
@@ -84,10 +85,11 @@ func CheckAccess(token string, keys [][]byte, serverID, householdID string) (liv
 		return live.Access{}, fmt.Errorf("access token with role %q for user %q", claims.Role, claims.Subject)
 	}
 	return live.Access{
-		Member: member.Member{UserID: claims.Subject, HouseholdID: householdID, Role: role},
-		Ends:   claims.ExpiresAt.Add(leeway),
-		RoleAt: time.UnixMilli(claims.RoleAt),
-		Device: claims.Device,
+		Member:   member.Member{UserID: claims.Subject, HouseholdID: householdID, Role: role},
+		Ends:     claims.ExpiresAt.Add(leeway),
+		RoleAt:   time.UnixMilli(claims.RoleAt),
+		Device:   claims.Device,
+		Identity: claims.Identity,
 	}, nil
 }
 

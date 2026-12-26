@@ -85,9 +85,11 @@ func issue(t *testing.T, key ed25519.PrivateKey, household string, at time.Time)
 	return issueTo(t, key, "jordan", "owner", household, at)
 }
 
-func issueFor(t *testing.T, key ed25519.PrivateKey, device []byte) string {
+func issueFor(t *testing.T, key ed25519.PrivateKey, device, identityID []byte) string {
 	t.Helper()
-	return signClaims(t, key, jwt.MapClaims{"sub": "jordan", "hid": oneHousehold, "role": "owner", "device": device}, time.Now())
+	return signClaims(t, key, jwt.MapClaims{
+		"sub": "jordan", "hid": oneHousehold, "role": "owner", "device": device, "identity": identityID,
+	}, time.Now())
 }
 
 func issueTo(t *testing.T, key ed25519.PrivateKey, user, role, household string, at time.Time) string {

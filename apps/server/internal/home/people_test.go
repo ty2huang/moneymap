@@ -126,17 +126,42 @@ func TestAProofFromAnotherConnectionIsRefused(t *testing.T) {
 	}
 }
 
-func TestATokenIsOnlyForItsDevice(t *testing.T) {
+func idOf(shown *identityv1.Identity) []byte {
+	sum := sha256.Sum256(shown.GetStatements()[0].GetStatement())
+	return sum[:]
+}
+
+func TestATokenIsOnlyForItsDeviceAndIdentity(t *testing.T) {
 	p := withPeople(t)
 	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)
 	both := phone.Add(phone.Start(), laptop)
 	p.wantIn("jordan", "owner", laptop, both)
-	for device, want := range map[*identitytest.Device]bool{&laptop: true, &phone: false} {
-		_, answer := greet(t, p.home, p.url, func(conn channel.Conn) *homev1.Hello {
-			return &homev1.Hello{Protocol: 3, AccessToken: issueFor(t, p.key, laptop.Public()), Device: device.Prove(both, conn.Binding())}
+	for name, token := range map[string]struct {
+		device     identitytest.Device
+		identityID []byte
+		want       homev1.Refused_Reason
+	}{
+		"the device's own":    {phone, idOf(both), 0},
+		"another device's":    {laptop, idOf(both), homev1.Refused_REASON_UNKNOWN_DEVICE},
+		"for a different one": {phone, idOf(laptop.Start()), homev1.Refused_REASON_UNKNOWN_DEVICE},
+		"from an older cloud": {phone, nil, 0},
+	} {
+		conn, answer := greet(t, p.home, p.url, func(conn channel.Conn) *homev1.Hello {
+			return &homev1.Hello{
+				Protocol: 3, AccessToken: issueFor(t, p.key, token.device.Public(), token.identityID), Device: phone.Prove(both, conn.Binding()),
+			}
 		})
-		if isIn := answer.GetWelcome() != nil; isIn != want {
-			t.Errorf("got %v, want in %t", answer, want)
+		if got := answer.GetRefused().GetReason(); got != token.want {
+			t.Errorf("%s: got %v", name, answer)
+		}
+		if token.want != 0 {
+			continue
+		}
+		renew := &homev1.ClientMessage{Message: &homev1.ClientMessage_RenewToken{RenewToken: &homev1.RenewToken{
+			AccessToken: issueFor(t, p.key, phone.Public(), idOf(laptop.Start())),
+		}}}
+		if answer := ask(t, conn, renew); answer.GetError().GetCode() != homev1.Error_CODE_NOT_ALLOWED {
+			t.Errorf("%s, then a new token for another identity: got %v", name, answer)
 		}
 	}
 }
@@ -292,6 +317,9 @@ func TestPeopleMoveAlongWithTheHousehold(t *testing.T) {
 	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
 		t.Fatalf("got %v", progress)
 	}
+	if answer := from.recover("owner", m.from.options.Recovery.Start(), laptop); answer.GetRefused().GetReason() != homev1.Refused_REASON_BUSY {
+		t.Errorf("got %v for a change that the new computer wouldn't hear of", answer)
+	}
 	assign(t, m.to, m.movedIn(oneMove))
 	to := &people{t, m.to, m.toURL, m.public, m.key}
 	to.wantRefused("jordan", "owner", laptop, laptop.Start())
@@ -308,6 +336,13 @@ func TestALockedOutOwnerCanGetBackInToCancelAMove(t *testing.T) {
 	if answer := from.recover("owner", m.from.options.Recovery.Start(), found); answer.GetDone() == nil {
 		t.Fatalf("got %v", answer)
 	}
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	to := &people{t, m.to, m.toURL, m.public, m.key}
+	to.wantRefused("jordan", "owner", phone, phone.Start())
+	to.wantIn("jordan", "owner", found, found.Start())
 }
 
 func TestAnOwnerWithoutADeviceCantLetPeopleIn(t *testing.T) {
@@ -363,9 +398,9 @@ func TestTheCloudHearsWhoIsKnown(t *testing.T) {
 	p.wantIn("jordan", "owner", phone, phone.Start())
 	select {
 	case report := <-reports:
-		statement := sha256.Sum256(phone.Start().GetStatements()[0].GetStatement())
 		if known := report.GetPeople(); report.GetHouseholdId() != oneHousehold || len(known) != 1 ||
-			known[0].GetUserId() != "jordan" || !bytes.Equal(known[0].GetIdentityId(), statement[:]) {
+			known[0].GetUserId() != "jordan" || !bytes.Equal(known[0].GetIdentityId(), idOf(phone.Start())) ||
+			time.Since(known[0].GetKnownSince().AsTime()) > time.Minute {
 			t.Errorf("got %v", report)
 		}
 	case <-ctx.Done():

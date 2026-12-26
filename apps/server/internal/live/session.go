@@ -172,7 +172,7 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	if err != nil {
 		return refuse(homev1.Refused_REASON_BAD_TOKEN)
 	}
-	access.Device, err = s.meet(ctx, access, hello.GetDevice())
+	access, err = s.meet(ctx, access, hello.GetDevice())
 	if errors.Is(err, store.ErrUnknownDevice) {
 		if hello.GetProtocol() < deviceProtocol {
 			return refuse(homev1.Refused_REASON_APP_TOO_OLD)
@@ -269,11 +269,11 @@ func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientM
 	case *homev1.ClientMessage_RenewToken:
 		renewed, signInErr := s.hub.signIn.Check(request.RenewToken.GetAccessToken())
 		if signInErr != nil || renewed.Member.UserID != m.UserID || renewed.Member.HouseholdID != m.HouseholdID ||
-			access.Device != nil && !renewed.isFor(access.Device) {
+			access.Device != nil && !renewed.isFor(access.Device, access.Identity) {
 			s.sendError(id, homev1.Error_CODE_NOT_ALLOWED, "access_token")
 			return access
 		}
-		renewed.Device = access.Device
+		renewed.Device, renewed.Identity = access.Device, access.Identity
 		access = renewed
 		s.hub.renewed(s, access)
 		s.endAt(access.Ends)

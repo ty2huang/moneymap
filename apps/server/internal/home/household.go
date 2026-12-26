@@ -183,7 +183,7 @@ func (h *Household) Forget(ctx context.Context, changes []*cloudv1.MemberChange)
 }
 
 // KnownPeople is store.Store.KnownPeople. It's also nil if the records aren't open.
-func (h *Household) KnownPeople() map[string][]byte {
+func (h *Household) KnownPeople() map[string]store.KnownPerson {
 	h.mu.RLock()
 	defer h.mu.RUnlock()
 	if h.records == nil {

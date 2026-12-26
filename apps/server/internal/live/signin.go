@@ -20,6 +20,9 @@ type Access struct {
 	// Device is the public key of the one that showed whose it is. It's nil if it didn't, which is only allowed while the
 	// household has nobody's identity. From Check, it's the only one that the token is for, or nil for any.
 	Device []byte
+	// Identity is the id of the identity that Device showed. It's nil whenever Device is, and also from Check if the cloud
+	// is from before tokens said it.
+	Identity []byte
 }
 
 type SignIn interface {

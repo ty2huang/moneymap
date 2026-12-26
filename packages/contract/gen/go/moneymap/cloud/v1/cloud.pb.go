@@ -2722,7 +2722,8 @@ func (x *CreateAccessTokenRequest) GetHouseholdId() string {
 }
 
 // The token is a JWT signed with Ed25519: sub (user), hid (household), aud (server id), role ("viewer", "editor" or
-// "owner"), role_at (when the role was looked up, in milliseconds since 1970), iat, exp.
+// "owner"), role_at (when the role was looked up, in milliseconds since 1970), iat, exp. For a linked device, also device
+// (its public key) and identity (as in Identity), both in base64, and no other device or identity can use the token.
 type CreateAccessTokenResponse struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	AccessToken string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`

@@ -172,7 +172,7 @@ const (
 	Refused_REASON_SERVER_TOO_OLD Refused_Reason = 2
 	Refused_REASON_APP_TOO_OLD    Refused_Reason = 3
 	Refused_REASON_NO_ACCESS      Refused_Reason = 4
-	// Restoring or updating. Try again shortly.
+	// Restoring, updating or moving to another computer. Try again shortly.
 	Refused_REASON_BUSY Refused_Reason = 5
 	// The token is fine, but the server doesn't know the device: the person has a new identity, or removed the device. An
 	// owner can let a new identity in with AdmitPerson, or it can use Recover.
@@ -3228,10 +3228,10 @@ func (x *AdmitPersonRequest) GetSignature() []byte {
 // connection's Noise handshake hash, and the password is the code as the computer shows it: 6 characters from
 // "23456789ABCDEFGHJKLMNPQRSTUVWXYZ".
 //
-// Answered with RecoverResponse, or with Refused like Hello, where REASON_NO_ACCESS means that they aren't an owner and
-// REASON_UNKNOWN_DEVICE that the
-// proof is wrong or shows an older list of devices, which can also be the answer to FinishRecoveryRequest. CODE_NOT_FOUND if the computer shows no code, or no longer accepts it
-// after 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
+// Answered with RecoverResponse, or with Refused like Hello. REASON_NO_ACCESS means that they aren't an owner,
+// REASON_UNKNOWN_DEVICE that the proof is wrong or shows an older list of devices, and REASON_BUSY that the household is
+// moving and the new computer has the records already. The last two can also be the answer to FinishRecoveryRequest.
+// CODE_NOT_FOUND if the computer shows no code, or no longer accepts it after 5 tries. Each connection has one try. It ends after anything but RecoverResponse, and 10 seconds after it opened.
 type RecoverRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	AccessToken string                 `protobuf:"bytes,1,opt,name=access_token,json=accessToken,proto3" json:"access_token,omitempty"`
