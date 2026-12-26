@@ -23,7 +23,6 @@ export function useBackupTask() {
     },
     // A backup that failed shows in the status too.
     onError: () => queries.invalidateQueries({ queryKey }),
-    networkMode: "always",
   });
 }
 

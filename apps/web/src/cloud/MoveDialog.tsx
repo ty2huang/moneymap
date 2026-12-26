@@ -32,8 +32,6 @@ export function MoveDialog(props: Props) {
   const [isOldLost, setIsOldLost] = useState(false);
   const withoutRecords = !isOldOnline && isOldLost;
   const move = useMutation({
-    // Without this, it would wait for the connection to come back.
-    networkMode: "always",
     mutationFn: () => households.moveServer({ householdId, ...pairing.request, withoutRecords }),
     onSuccess: onClose,
     onError(error) {

@@ -1,5 +1,5 @@
 import type { IconName } from "@moneymap/client/look/icons";
-import { Link, type LinkProps, Outlet, useLocation } from "@tanstack/react-router";
+import { Link, type LinkProps, Outlet, useLocation, useNavigate } from "@tanstack/react-router";
 import { type ComponentType, type KeyboardEvent, type ReactNode, useState } from "react";
 import { BackupAlert } from "../backups/BackupAlert";
 import { BackupResult } from "../backups/BackupResult";
@@ -64,6 +64,8 @@ export interface UserMenu {
   detail: string;
   label: string;
   header: ReactNode;
+  // How many of the person's devices ask to be approved. Missing in local mode, which has no page about devices.
+  waitingDevices?: number;
   entries: MenuEntry[];
 }
 
@@ -92,6 +94,8 @@ const titleOf = (path: string) =>
 export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords }: Props) {
   const path = useLocation({ select: ({ pathname }) => pathname });
   const title = titleOf(path);
+  const navigate = useNavigate();
+  const { waitingDevices } = userMenu;
   const { me } = useHousehold();
   const isOffline = useHouseholdState((s) => s.outage === "long");
   const issue = switcher?.issue ?? (isOffline ? "its server is offline" : null);
@@ -105,6 +109,23 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
   const closeOnEscape = (e: KeyboardEvent) => {
     if (e.key === "Escape") closeNav();
   };
+
+  const devicesEntry: MenuEntry[] =
+    waitingDevices === undefined
+      ? []
+      : [
+          {
+            label: "Your devices",
+            icon: "laptop",
+            meta: waitingDevices > 0 && (
+              <span className="count-pill nav-count">{waitingDevices}</span>
+            ),
+            onAction() {
+              closeNav();
+              void navigate({ to: "/devices" });
+            },
+          },
+        ];
 
   const itemOf = ({ label, icon, to, Alert }: NavItem) => (
     <li key={label}>
@@ -187,6 +208,12 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
               <span className="user-name">{me.name}</span>
               <span className="user-email">{userMenu.detail}</span>
             </span>
+            {!!waitingDevices && (
+              <span className="count-pill nav-count">
+                {waitingDevices}
+                <span className="sr-only"> waiting for approval</span>
+              </span>
+            )}
             <Icon name="selector" size={16} />
           </button>
         </div>
@@ -203,13 +230,17 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
           <button
             type="button"
             className="icon-btn nav-toggle"
-            aria-label={`Open navigation${waitingInHousehold ? `, ${waitingInHousehold} waiting to join` : ""}`}
+            aria-label={[
+              "Open navigation",
+              ...(waitingInHousehold ? [`${waitingInHousehold} waiting to join`] : []),
+              ...(waitingDevices ? [`${waitingDevices} waiting for approval`] : []),
+            ].join(", ")}
             aria-expanded={isNavOpen}
             onClick={() => setIsNavOpen(true)}
             onKeyDown={closeOnEscape}
           >
             <Icon name="menu" />
-            {!!waitingInHousehold && <span className="nav-dot" />}
+            {(!!waitingInHousehold || !!waitingDevices) && <span className="nav-dot" />}
           </button>
           <Brand />
         </header>
@@ -228,7 +259,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
         <Menu
           label={userMenu.label}
           header={userMenu.header}
-          entries={userMenu.entries}
+          entries={[...devicesEntry, ...userMenu.entries]}
           anchor={menu.anchor}
           placement="top start"
           onClose={() => setMenu(null)}

@@ -6,7 +6,7 @@ import { Icon } from "../ui/Icon";
 import { households, MAX_NAME } from "./api";
 import { Card } from "./Card";
 import { HomeComputer } from "./HomeComputer";
-import { ownersIn, useHouseholdChange, useHouseholdDetails } from "./householdDetails";
+import { otherOwners, useHouseholdChange, useHouseholdDetails } from "./householdDetails";
 import { InviteCard } from "./InviteCard";
 import { JoinRequests } from "./JoinRequests";
 import { Members } from "./Members";
@@ -32,7 +32,8 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
   const members = details.people.filter(({ hasLeft }) => !hasLeft);
   const isOwner = members.some((p) => p.userId === userId && p.role === "owner");
   const isOnly = members.length === 1;
-  const isLastOwner = isOwner && ownersIn(details) === 1;
+  const others = otherOwners(details, userId);
+  const isLastOwner = isOwner && !others.letIn;
   const card = { householdId, details, isOwner };
   return (
     <div className="hh-page">
@@ -65,8 +66,10 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
                 {isOnly
                   ? "You’re the only member. Delete the household instead."
                   : isLastOwner
-                    ? "You’re the only owner. Make someone else an owner first."
-                    : "You’ll lose access until you ask to join again and an owner lets you in."}
+                    ? !others.all
+                      ? "You’re the only owner. Make someone else an owner first."
+                      : "The other owners can’t get in now. Let one of them back in first."
+                    : "To come back, you’d need a new invite link."}
               </p>
             </div>
             <button
@@ -74,7 +77,7 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
               className="btn btn-danger-outline btn-sm"
               aria-label="Leave household"
               disabled={isOnly || isLastOwner}
-              onClick={() => onceSaved(client, "leave", () => setOpen("leave"))}
+              onClick={() => onceSaved("leave", () => setOpen("leave"))}
             >
               Leave
             </button>
@@ -92,7 +95,7 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
                 type="button"
                 className="btn btn-danger-outline btn-sm"
                 aria-label="Delete household"
-                onClick={() => onceSaved(client, "delete it", () => setOpen("delete"))}
+                onClick={() => onceSaved("delete it", () => setOpen("delete"))}
               >
                 Delete
               </button>
@@ -127,8 +130,8 @@ export function HouseholdPage({ householdId, userId }: { householdId: string; us
           onClose={close}
         >
           <p className="confirm-text">
-            You’ll lose access to its accounts and assets. To come back, you’ll need to ask to join
-            again, and an owner will need to let you in.
+            You’ll lose access to its accounts and assets. To come back, you’d need a new invite
+            link from an owner.
           </p>
         </Dialog>
       )}
@@ -151,7 +154,7 @@ interface DeleteDialogProps {
   onClose: () => void;
 }
 
-function DeleteDialog({ name, onDelete, onClose }: DeleteDialogProps) {
+export function DeleteDialog({ name, onDelete, onClose }: DeleteDialogProps) {
   const [typed, setTyped] = useState("");
   const [error, setError] = useState<string>();
   return (

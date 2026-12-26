@@ -1,9 +1,18 @@
+import { unsavedAtRisk } from "../device/unsaved";
 import { confirm } from "../ui/confirm";
 
 interface Unsaved {
   count: number;
   // How many of them this phone can't keep until the household is open again.
   atRisk: number;
+}
+
+// For before something that takes this phone out of the household that's open. Undefined if no edits are lost with it.
+export function losingText(): string | undefined {
+  const count = unsavedAtRisk();
+  if (!count) return;
+  const changes = count === 1 ? "change isn’t" : `${count} changes aren’t`;
+  return `Your last ${changes} saved yet, and will be lost.`;
 }
 
 // Asks before someone closes a household whose computer doesn't have their latest edits yet.

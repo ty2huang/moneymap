@@ -30,6 +30,12 @@ function kept(): string | null {
 // What the cloud gave this app when the person signed in, to say who they are. Null when nobody is signed in.
 export const session = createStore<{ token: string | null }>(() => ({ token: kept() }));
 
+// For work that takes a while: call it at the start, and what it returns at the end, to see if the person is still signed in.
+export function untilSignedOut(): () => boolean {
+  const { token } = session.getState();
+  return () => session.getState().token === token;
+}
+
 // Throws if the phone can't keep it.
 export function beginSession(token: string) {
   try {

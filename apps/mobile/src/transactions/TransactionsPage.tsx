@@ -381,9 +381,15 @@ const Nothing = ({ hasAny, canAdd, onAdd }: NothingProps) =>
       No transactions match your filters.
     </Txt>
   ) : (
-    <Empty icon="list" title="No transactions yet" text="Add what your household spends and earns.">
-      {canAdd && <Button label="Add a transaction" icon="plus" onPress={onAdd} />}
-    </Empty>
+    <View style={styles.none}>
+      <Empty
+        icon="list"
+        title="No transactions yet"
+        text="Add what your household spends and earns."
+      >
+        {canAdd && <Button label="Add a transaction" icon="plus" onPress={onAdd} />}
+      </Empty>
+    </View>
   );
 
 const styles = StyleSheet.create({
@@ -441,5 +447,6 @@ const styles = StyleSheet.create({
   },
   pillText: { flexShrink: 1, fontWeight: "600", fontSize: 12 },
   nothing: { paddingVertical: 32, textAlign: "center" },
+  none: { paddingTop: GAP },
   empty: { paddingHorizontal: GAP },
 });

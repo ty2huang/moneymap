@@ -1,7 +1,7 @@
-import { inWords } from "@moneymap/client/lib/words";
+import { firstName, inWords } from "@moneymap/client/lib/words";
 import { WithTip } from "../ui/Tip";
 import { Avatar } from "./Avatar";
-import { firstName, peopleIn, useOthers } from "./useOthers";
+import { peopleIn, useOthers } from "./useOthers";
 
 const MOST_SHOWN = 4;
 

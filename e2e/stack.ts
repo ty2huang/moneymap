@@ -8,11 +8,18 @@ export async function signIn(stack: Stack, context: BrowserContext, name: string
   ]);
 }
 
-export const test = base.extend<object, { stack: Stack }>({
+interface Shared {
+  // Tests with another name for it get a stack of their own, because a home server only has one household.
+  stackName: string;
+  stack: Stack;
+}
+
+export const test = base.extend<object, Shared>({
   baseURL: ORIGIN,
+  stackName: ["", { option: true, scope: "worker" }],
   stack: [
-    // biome-ignore lint/correctness/noEmptyPattern: Playwright wants a pattern here.
-    async ({}, provide) => {
+    // Named here so that another name starts another stack.
+    async ({ stackName: _ }, provide) => {
       const stack = await startStack();
       try {
         await provide(stack);

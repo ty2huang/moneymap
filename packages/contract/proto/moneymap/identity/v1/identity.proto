@@ -19,7 +19,7 @@ message Identity {
 }
 
 message SignedStatement {
-  // A Statement. Keep these bytes, because encoding it again can give others.
+  // A Statement, of up to 256 bytes. Keep them, because encoding it again can give others.
   bytes statement = 1;
   // Of "moneymap-identity\n" followed by the statement, by the device in Statement.signed_by.
   bytes signature = 2;

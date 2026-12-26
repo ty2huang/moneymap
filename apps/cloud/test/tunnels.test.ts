@@ -301,9 +301,11 @@ test("a household that moves gets a new tunnel, which the old computer can’t u
 
 test("a server hears of a new key before another one copies its records", async () => {
   const { computer, server, id } = await pairedWithTunnels();
+  await computer.next("assignment");
+  await runDurableObjectAlarm(server);
+  expect((await computer.next("assignment")).tunnel).toBeDefined();
   const moveId = crypto.randomUUID();
   await server.startMovingOut(id, { id: moveId, to: "another", label: "Attic PC" });
-  await computer.next("assignment");
   await computer.next("assignment");
   const newKey = await replaceKey(server);
   expect(await server.sourceFor(moveId)).not.toBeNull();

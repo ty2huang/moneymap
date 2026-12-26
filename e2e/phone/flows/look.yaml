@@ -8,17 +8,17 @@ appId: io.github.ty2huang.moneymap.staging
 - tapOn:
     id: Transactions tab
 - assertVisible: ".*Maple Grocer.*"
-- takeScreenshot: 7-from-the-computer
+- takeScreenshot: 10-from-the-computer
 - tapOn: "Category: Category"
 - assertVisible: ".*No category.*"
-- takeScreenshot: 8-categories
+- takeScreenshot: 11-categories
 - tapOn: ".*No category.*"
 - assertVisible: ".*Corner Coffee.*"
 - tapOn: ".*Corner Coffee.*"
 - assertVisible: Edit transaction
 - tapOn: "Date: .*"
 - waitForAnimationToEnd
-- takeScreenshot: 9-date
+- takeScreenshot: 12-date
 - runFlow:
     when:
       platform: Android
@@ -27,7 +27,7 @@ appId: io.github.ty2huang.moneymap.staging
 - scrollUntilVisible:
     element: Delete
 - tapOn: Delete
-- takeScreenshot: 10-delete
+- takeScreenshot: 13-delete
 # Not the form's own button, which is behind the question.
 - tapOn:
     text: Delete
@@ -35,16 +35,16 @@ appId: io.github.ty2huang.moneymap.staging
 - assertNotVisible: ".*Corner Coffee.*"
 - tapOn:
     id: More tab
-- takeScreenshot: 11-more
+- takeScreenshot: 14-more
 - tapOn: ".*Check your connection.*"
-- takeScreenshot: 12-security-code
+- takeScreenshot: 15-security-code
 - tapOn: Close
 - tapOn: ".*Join a household.*"
 - tapOn:
-    id: Invite code or link
+    id: Invite link
 - inputText: "123"
 - waitForAnimationToEnd
-- takeScreenshot: 13-join
+- takeScreenshot: 16-join
 - assertVisible: Continue
 - tapOn: Close
 - tapOn: ".*Sign out.*"

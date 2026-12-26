@@ -1,13 +1,16 @@
 import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
 import type { Role } from "@moneymap/client/data/model";
-import { useState } from "react";
+import { firstName } from "@moneymap/client/lib/words";
+import { type ReactNode, useState } from "react";
 import { Avatar } from "../app/Avatar";
 import { ROLES } from "../app/Shell";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { households } from "./api";
 import { Card, type CardProps } from "./Card";
-import { ownersIn, useHouseholdChange } from "./householdDetails";
+import { otherOwners, useHouseholdChange } from "./householdDetails";
+import { InviteField } from "./InviteField";
+import { type Invite, useNewInvite, useWhenInvitesWork } from "./invites";
 import { aRole, RoleSelect, RolesHelp } from "./RoleSelect";
 
 interface Person {
@@ -15,20 +18,32 @@ interface Person {
   name: string;
   email: string;
   role: Role;
+  // The household's computer won't let their devices in until an owner has sent them a new link.
+  needsInvite: boolean;
+  lostDevices: boolean;
 }
 
-type Open = { what: "remove"; person: Person } | { what: "stepDown"; person: Person; role: Role };
+type Open =
+  | { what: "invite"; person: Person; invite: Invite }
+  | { what: "remove"; person: Person }
+  | { what: "stepDown"; person: Person; role: Role };
 
 export function Members({ householdId, details, isOwner, userId }: CardProps & { userId: string }) {
   const { change } = useHouseholdChange(householdId);
+  const when = useWhenInvitesWork(details);
   const [open, setOpen] = useState<Open | null>(null);
   const close = () => setOpen(null);
 
-  const people = details.members.flatMap(({ user, role, leftAt }): Person[] =>
-    user && !leftAt ? [{ ...user, userId: user.id, role: roleOf(role) }] : [],
+  const people = details.members.flatMap(
+    ({ user, role, leftAt, needsInvite, lostDevices }): Person[] =>
+      user && !leftAt
+        ? [{ ...user, userId: user.id, role: roleOf(role), needsInvite, lostDevices }]
+        : [],
   );
+  const isAsking = ({ userId }: Person) =>
+    details.joinRequests.some(({ user }) => user?.id === userId);
   const myRole = people.find((person) => person.userId === userId)?.role ?? "viewer";
-  const canChangeMine = isOwner && ownersIn(details) > 1;
+  const canChangeMine = isOwner && otherOwners(details, userId).letIn > 0;
 
   const setRole = (person: Person, role: Role) =>
     change({
@@ -66,6 +81,30 @@ export function Members({ householdId, details, isOwner, userId }: CardProps & {
       <ul className="member-list">
         {people.map((person) => {
           const isMe = person.userId === userId;
+          const isLockedOut = isOwner && !isMe && person.needsInvite;
+          let role: ReactNode;
+          if (isLockedOut) {
+            role = isAsking(person) ? null : (
+              <NewLink
+                householdId={householdId}
+                when={when}
+                person={person}
+                onMade={(invite) => setOpen({ what: "invite", person, invite })}
+              />
+            );
+          } else if (isMe ? canChangeMine : isOwner) {
+            role = (
+              <RoleSelect
+                label={`Role for ${person.name}`}
+                value={person.role}
+                onChange={(role) =>
+                  isMe ? setOpen({ what: "stepDown", person, role }) : setRole(person, role)
+                }
+              />
+            );
+          } else {
+            role = <span className={`badge badge-role-${person.role}`}>{ROLES[person.role]}</span>;
+          }
           return (
             <li key={person.userId} className="member-row">
               <Avatar person={person} size={36} />
@@ -74,21 +113,15 @@ export function Members({ householdId, details, isOwner, userId }: CardProps & {
                   <span className="name-text">{person.name}</span>
                   {isMe && <span className="badge">You</span>}
                 </div>
-                <div className="member-email">{person.email}</div>
+                <div className={`member-email ${isLockedOut ? "late" : ""}`}>
+                  {!isLockedOut
+                    ? person.email
+                    : person.lostDevices
+                      ? "Needs to be let back in"
+                      : "Needs an invite link"}
+                </div>
               </div>
-              <div className="member-role">
-                {(isMe ? canChangeMine : isOwner) ? (
-                  <RoleSelect
-                    label={`Role for ${person.name}`}
-                    value={person.role}
-                    onChange={(role) =>
-                      isMe ? setOpen({ what: "stepDown", person, role }) : setRole(person, role)
-                    }
-                  />
-                ) : (
-                  <span className={`badge badge-role-${person.role}`}>{ROLES[person.role]}</span>
-                )}
-              </div>
+              <div className="member-role">{role}</div>
               {isOwner &&
                 (isMe ? (
                   <span className="icon-btn-spacer" />
@@ -115,6 +148,15 @@ export function Members({ householdId, details, isOwner, userId }: CardProps & {
           </span>
           <RolesHelp />
         </div>
+      )}
+      {open?.what === "invite" && (
+        <Dialog title={`Let ${firstName(open.person)} back in`} size="sm" onClose={close}>
+          <InviteField label={`Invite link for ${firstName(open.person)}`} invite={open.invite} />
+          <p className="confirm-text">
+            Send it to {firstName(open.person)} yourself. If {firstName(open.person)} didn’t ask for
+            it, don’t.
+          </p>
+        </Dialog>
       )}
       {open?.what === "remove" && (
         <Dialog
@@ -157,5 +199,29 @@ export function Members({ householdId, details, isOwner, userId }: CardProps & {
         </Dialog>
       )}
     </Card>
+  );
+}
+
+interface NewLinkProps {
+  householdId: string;
+  // As useWhenInvitesWork says.
+  when: string | null;
+  person: Person;
+  onMade: (invite: Invite) => void;
+}
+
+function NewLink({ householdId, when, person, onMade }: NewLinkProps) {
+  const { create, isCreating } = useNewInvite(householdId, onMade);
+  return (
+    <button
+      type="button"
+      className="btn btn-secondary btn-sm"
+      aria-label={`Send ${person.name} a new link`}
+      title={when ? `You can ${when}` : undefined}
+      disabled={isCreating || !!when}
+      onClick={create}
+    >
+      Send a new link
+    </button>
   );
 }

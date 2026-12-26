@@ -29,6 +29,7 @@ export default function Root() {
               }}
             >
               <Stack.Screen name="(tabs)" />
+              <Stack.Screen name="devices" />
               <Stack.Screen name="transaction/[id]" options={form} />
               <Stack.Screen name="account/[id]" options={form} />
             </Stack>

@@ -28,8 +28,8 @@ export default defineConfig(({ mode }) => {
           namespace: rateLimits.pairing,
           simple: { limit: 6, period: 60 },
         }),
-        INVITE_TRIES: bindings.rateLimit({
-          namespace: rateLimits.invites,
+        DEVICE_TRIES: bindings.rateLimit({
+          namespace: rateLimits.devices,
           simple: { limit: 10, period: 60 },
         }),
         SERVER_CONNECTIONS: bindings.rateLimit({

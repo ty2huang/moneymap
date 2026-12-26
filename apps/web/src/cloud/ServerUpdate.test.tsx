@@ -1,9 +1,12 @@
 import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { showFirstPage } from "../app/OpenHousehold";
+import { kept } from "./__mocks__/deviceStore";
 import { CloudApp } from "./CloudApp";
 import { HouseholdPage } from "./HouseholdPage";
-import { refusal, renderWithQueries, stubCloud } from "./testCloud";
+import { linkedAnswer, refusal, renderWithQueries, stubCloud, thisDevice } from "./testCloud";
+
+vi.mock("./deviceStore");
 
 const jordan = { id: "u_1", name: "Jordan Lee", email: "jordan@example.com" };
 const sam = { id: "u_2", name: "Sam Park", email: "sam@example.com" };
@@ -48,6 +51,7 @@ function open(server: object, { user = jordan, isRefused = false, move = {} } = 
   });
   stubCloud({
     GetMe: () => ({ user, households: [household()] }),
+    GetDevices: () => ({ ...linkedAnswer, userId: user.id }),
     GetHousehold: () => ({
       household: household(),
       members: [
@@ -72,6 +76,7 @@ function open(server: object, { user = jordan, isRefused = false, move = {} } = 
 }
 
 beforeEach(() => {
+  kept.device = thisDevice;
   vi.useFakeTimers({ shouldAdvanceTime: true });
   vi.stubGlobal("scrollTo", () => {});
   Element.prototype.scrollTo = () => {};

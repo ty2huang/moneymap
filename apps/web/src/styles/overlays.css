@@ -33,6 +33,10 @@
     transform: translateY(8px) scale(0.985);
   }
 }
+/* It only has focus so that its title is read out. */
+.modal > [role="dialog"] {
+  outline: none;
+}
 .modal-sm {
   max-width: 440px;
 }
@@ -71,11 +75,18 @@
   background: var(--surface-2);
   border-radius: 0 0 16px 16px;
 }
+.modal-footer .is-apart {
+  margin-right: auto;
+}
 .confirm-text {
   margin: 0;
   color: var(--text-2);
 }
-.modal-body > .confirm-text + .field {
+.modal-body > .confirm-text + .link {
+  margin-top: 12px;
+}
+.modal-body > .confirm-text + .field,
+.modal-body > .field + .confirm-text {
   margin-top: 16px;
 }
 

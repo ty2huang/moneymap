@@ -1,21 +1,23 @@
+import { firstName } from "@moneymap/client/lib/words";
 import type { IconName } from "@moneymap/client/look/icons";
 import type { Household, User } from "@moneymap/contract/cloud";
-import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { type ReactNode, type SubmitEvent, useState } from "react";
+import { Activity, type ReactNode, type SubmitEvent, useState } from "react";
 import { Avatar } from "../app/Avatar";
 import { Brand } from "../app/Brand";
-import { focusOnMount } from "../ui/focus";
+import { focusIfLost, focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
+import { NARROW, useMedia } from "../ui/media";
 import { PlainList } from "../ui/PlainList";
-import { toast } from "../ui/toast";
-import { households } from "./api";
+import { BackIn } from "./BackIn";
+import { CancelRequest } from "./CancelRequest";
 import { NameFields, useNewHousehold } from "./CreateHousehold";
+import { DevicesPage } from "./DevicesPage";
 import { JoinHousehold } from "./JoinHousehold";
 import { PairingFields } from "./pairing";
 import { SignOut } from "./SignOut";
 import { Step } from "./Step";
-
-const firstWordOf = (name: string) => name.trim().split(/\s+/)[0] ?? "";
+import { UseComputer } from "./UseComputer";
+import { useLinked } from "./useDevices";
 
 const submitting = (submit: () => void) => (e: SubmitEvent) => {
   e.preventDefault();
@@ -24,25 +26,39 @@ const submitting = (submit: () => void) => (e: SubmitEvent) => {
 
 interface Props {
   user: User;
+  // The ones whose computers don't know this device.
+  lockedOut: Household[];
   waitingFor: Household[];
-  // An invite code that didn't work, to correct.
+  // The secret of an invite link that didn't work, to correct.
   typedInvite?: string | undefined;
-  onInvite: (code: string) => void;
-  onCreated: (householdId: string) => void;
+  onInvite: (secret: string) => void;
+  onOpen: (householdId: string) => void;
+  // For someone who has another household open.
+  onClose?: (() => void) | undefined;
 }
 
-// On "start", people who asked to join a household see that they're waiting, and others choose what to do.
-type StepName = "start" | "choose" | "name" | "computer" | "join";
+// On "start", people see the households that they're waiting for or have to get back in to, and others choose what to do.
+type StepName = "start" | "choose" | "name" | "computer" | "join" | { recovering: Household };
 
-export function Onboarding({ user, waitingFor, typedInvite, onInvite, onCreated }: Props) {
+export function Onboarding(props: Props) {
+  const { user, lockedOut, waitingFor, typedInvite, onInvite, onOpen, onClose } = props;
   const [step, setStep] = useState<StepName>(typedInvite === undefined ? "start" : "join");
   // Here, so that it's kept when someone goes back a step.
-  const made = useNewHousehold(onCreated);
+  const made = useNewHousehold(onOpen);
   const go = (to: StepName) => () => setStep(to);
-  const isWaiting = !!waitingFor.length;
+  const isWaiting = !!waitingFor.length || !!lockedOut.length;
 
   let content: ReactNode;
-  if (step === "name") {
+  if (typeof step === "object") {
+    content = (
+      <UseComputer
+        key="recovering"
+        household={step.recovering}
+        onBack={go("start")}
+        onOpen={onOpen}
+      />
+    );
+  } else if (step === "name") {
     content = (
       <Step
         key="name"
@@ -90,11 +106,23 @@ export function Onboarding({ user, waitingFor, typedInvite, onInvite, onCreated 
       <Step
         key="join"
         title="Join a household"
-        text="Ask one of its owners for the code or link."
-        onBack={go("choose")}
+        text="Ask one of its owners for an invite link."
+        onBack={go(lockedOut.length ? "start" : "choose")}
       >
         <JoinHousehold typedInvite={typedInvite} onInvite={onInvite} />
       </Step>
+    );
+  } else if (step === "start" && lockedOut.length) {
+    content = (
+      <BackIn
+        key="back in"
+        lockedOut={lockedOut}
+        waitingFor={waitingFor}
+        onBack={onClose}
+        onUseComputer={(household) => setStep({ recovering: household })}
+        onLink={go("join")}
+        onOther={go("choose")}
+      />
     );
   } else if (step === "start" && isWaiting) {
     content = <Waiting key={waitingFor.length} waitingFor={waitingFor} onOther={go("choose")} />;
@@ -102,7 +130,7 @@ export function Onboarding({ user, waitingFor, typedInvite, onInvite, onCreated 
     content = (
       <Step
         key="choose"
-        title={`Welcome, ${firstWordOf(user.name)}`}
+        title={`Welcome, ${firstName(user)}`}
         text="Create a household, or join one."
         onBack={isWaiting ? go("start") : undefined}
       >
@@ -116,14 +144,18 @@ export function Onboarding({ user, waitingFor, typedInvite, onInvite, onCreated 
           <Choice
             icon="key"
             title="Join a household"
-            text="With an invite code or link"
+            text="With an invite link"
             onClick={go("join")}
           />
         </div>
       </Step>
     );
   }
-  return <OnboardLayout user={user}>{content}</OnboardLayout>;
+  return (
+    <OnboardLayout user={user} hasDevices>
+      {content}
+    </OnboardLayout>
+  );
 }
 
 interface ChoiceProps {
@@ -147,7 +179,12 @@ const Choice = ({ icon, title, text, onClick }: ChoiceProps) => (
 );
 
 export const BackButton = ({ onClick }: { onClick: () => void }) => (
-  <button type="button" className="btn btn-ghost btn-sm onboard-back" onClick={onClick}>
+  <button
+    type="button"
+    className="btn btn-ghost btn-sm onboard-back"
+    ref={focusIfLost}
+    onClick={onClick}
+  >
     <Icon name="arrowLeft" size={16} /> Back
   </button>
 );
@@ -156,33 +193,53 @@ interface LayoutProps {
   user: User;
   // For a page of the app, instead of a step.
   isPage?: boolean;
+  // Offers the page about the person's devices, which has to be one that's linked.
+  hasDevices?: boolean;
   children: ReactNode;
 }
 
-export const OnboardLayout = ({ user, isPage = false, children }: LayoutProps) => (
-  <div className={`onboard ${isPage ? "is-page" : ""}`}>
-    <header className="onboard-top">
-      <Brand />
-      <div className="onboard-user">
-        <Avatar person={{ userId: user.id, name: user.name, role: "viewer" }} size={28} />
-        <span className="onboard-email">{user.email}</span>
-        <SignOut />
-      </div>
-    </header>
-    <main className="onboard-main">{children}</main>
-  </div>
-);
+export function OnboardLayout({ user, isPage, hasDevices, children }: LayoutProps) {
+  const [showsDevices, setShowsDevices] = useState(false);
+  return (
+    <div className={`onboard ${isPage || showsDevices ? "is-page" : ""}`}>
+      <header className="onboard-top">
+        <Brand />
+        <div className="onboard-user">
+          <Avatar person={{ userId: user.id, name: user.name, role: "viewer" }} size={28} />
+          <span className="onboard-email">{user.email}</span>
+          {hasDevices && !showsDevices && <DevicesButton onClick={() => setShowsDevices(true)} />}
+          <SignOut />
+        </div>
+      </header>
+      <main className="onboard-main">
+        {showsDevices && (
+          <>
+            <BackButton onClick={() => setShowsDevices(false)} />
+            <DevicesPage />
+          </>
+        )}
+        {/* Keeps what was typed. */}
+        <Activity mode={showsDevices ? "hidden" : "visible"}>{children}</Activity>
+      </main>
+    </div>
+  );
+}
 
-export function useCancelRequest(householdId: string) {
-  const queries = useQueryClient();
-  return useMutation({
-    mutationFn: () => households.cancelJoinRequest({ householdId }),
-    onError: () => toast("That couldn’t be cancelled. Try again.", "error"),
-    onSettled() {
-      // Not returned, because it would stay busy for as long as the cloud can't be reached.
-      void queries.invalidateQueries({ queryKey: ["me"] });
-    },
-  });
+function DevicesButton({ onClick }: { onClick: () => void }) {
+  const waiting = useLinked().linked.approvals.length;
+  const isNarrow = useMedia(NARROW);
+  return (
+    <button type="button" className="btn btn-ghost btn-sm" onClick={onClick}>
+      <Icon name="laptop" size={16} />
+      <span className={isNarrow ? "sr-only" : ""}>Your devices</span>
+      {waiting > 0 && (
+        <span className="count-pill nav-count">
+          {waiting}
+          <span className="sr-only"> waiting for approval</span>
+        </span>
+      )}
+    </button>
+  );
 }
 
 interface WaitingProps {
@@ -214,20 +271,5 @@ function Waiting({ waitingFor, onOther }: WaitingProps) {
         Create or join another household
       </button>
     </Step>
-  );
-}
-
-function CancelRequest({ household: { id, name } }: { household: Household }) {
-  const cancel = useCancelRequest(id);
-  return (
-    <button
-      type="button"
-      className="btn btn-secondary"
-      aria-label={`Cancel your request to join ${name}`}
-      disabled={cancel.isPending || cancel.isSuccess}
-      onClick={() => cancel.mutate()}
-    >
-      Cancel request
-    </button>
   );
 }

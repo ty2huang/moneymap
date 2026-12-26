@@ -1,52 +1,73 @@
 import { Code } from "@connectrpc/connect";
 import { codeOf, kept, PATIENT_RETRIES } from "@moneymap/client/cloud/calls";
-import type { User } from "@moneymap/contract/cloud";
+import { inviteKeyOf, inviteSecretIn, signJoining } from "@moneymap/client/identity/invite";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { ReactNode } from "react";
 import { toast } from "../ui/toast";
 import { households } from "./api";
 import { OnboardLayout } from "./Onboarding";
 import { Step } from "./Step";
+import { devicesOf, useLinked } from "./useDevices";
 
 const FINAL = [Code.NotFound, Code.ResourceExhausted];
 
 interface Props {
-  user: User;
-  code: string;
-  // For a code that was typed here.
+  // Empty if the link got cut off.
+  secret: string;
+  // For a link that was typed here.
   onCorrect?: (() => void) | undefined;
   onClose: () => void;
 }
 
-export function Invitation({ user, code, onCorrect, onClose }: Props) {
+export function Invitation({ secret, onCorrect, onClose }: Props) {
+  const { user, households: own } = useLinked();
+  const isWhole = inviteSecretIn(secret) !== null;
   const queries = useQueryClient();
   const invite = useQuery({
-    queryKey: ["invite", code],
-    queryFn: ({ signal }) => households.checkInviteCode({ inviteCode: code }, { signal }),
+    queryKey: ["invite", secret],
+    queryFn: ({ signal }) => households.checkInvite({ inviteKey: inviteKeyOf(secret) }, { signal }),
     ...kept,
+    enabled: isWhole,
     retry: (_, error) => !FINAL.includes(codeOf(error)),
   });
   const name = invite.data?.householdName;
-  const closeUpdated = async () => {
-    await queries.invalidateQueries({ queryKey: ["me"] });
-    onClose();
-  };
+  // The household they're in already, but that their devices aren't let in to.
+  const lockedOut = own.find(
+    ({ id, needsInvite }) => needsInvite && id === invite.data?.householdId,
+  );
+  const verb = lockedOut ? "rejoin" : "join";
+  const lookAtMe = () => queries.invalidateQueries({ queryKey: ["me"] });
   const ask = useMutation({
-    mutationFn: () => households.askToJoin({ inviteCode: code }),
+    async mutationFn() {
+      const device = await devicesOf(user.id).look();
+      if (device.is !== "linked") throw new Error("This device was removed");
+      const signature = signJoining(secret, device.identity);
+      return households.askToJoin({ inviteKey: inviteKeyOf(secret), signature });
+    },
     async onError(error) {
       const problem = codeOf(error);
       if (problem === Code.AlreadyExists) {
         toast(`You’re already in ${name}.`, "info");
-        await closeUpdated();
-      } else if (FINAL.includes(problem)) void invite.refetch();
+        await lookAtMe();
+        return;
+      }
+      // It can have worked without the answer getting here.
+      void lookAtMe();
+      if (FINAL.includes(problem)) void invite.refetch();
       else toast("That couldn’t be sent. Check your connection and try again.", "error");
     },
     async onSuccess() {
-      toast(`You’ve asked to join ${name}. An owner has to let you in.`);
-      await closeUpdated();
+      toast(`You’ve asked to ${verb} ${name}. An owner has to let you in.`);
+      await lookAtMe();
     },
   });
-  const problem = invite.error && codeOf(invite.error);
+  // Not called anymore once this page is closed.
+  const submit = () =>
+    ask.mutate(undefined, {
+      onSuccess: onClose,
+      onError: (error) => codeOf(error) === Code.AlreadyExists && onClose(),
+    });
+  const problem = isWhole ? invite.error && codeOf(invite.error) : Code.NotFound;
 
   const later = (
     <button type="button" className="btn btn-ghost btn-lg btn-block" onClick={onClose}>
@@ -80,12 +101,12 @@ export function Invitation({ user, code, onCorrect, onClose }: Props) {
         key="wrong"
         icon="users"
         title="This invite doesn’t work"
-        text="It may have been replaced by a new one. Ask an owner of the household for its link."
+        text="Each link works once, for a few days. If you haven’t used it yet, ask an owner of the household for a new one."
       >
         <div className="step-actions">
           {onCorrect && (
             <button type="button" className="btn btn-primary btn-lg btn-block" onClick={onCorrect}>
-              Check the code
+              Check the link
             </button>
           )}
           {later}
@@ -109,17 +130,21 @@ export function Invitation({ user, code, onCorrect, onClose }: Props) {
       <Step
         key="join"
         icon="users"
-        title={`Join ${name}?`}
-        text={`Its owners see your name and ${user.email}, and one of them has to let you in.`}
+        title={lockedOut ? `Rejoin ${name}?` : `Join ${name}?`}
+        text={
+          lockedOut?.lostDevices
+            ? "The devices you used there before stop working once an owner lets you in."
+            : `Its owners see your name and ${user.email}, and one of them has to let you in.`
+        }
       >
         <div className="step-actions">
           <button
             type="button"
             className="btn btn-primary btn-lg btn-block"
             disabled={ask.isPending || ask.isSuccess}
-            onClick={() => ask.mutate()}
+            onClick={submit}
           >
-            Ask to join
+            Ask to {verb}
           </button>
           {later}
         </div>

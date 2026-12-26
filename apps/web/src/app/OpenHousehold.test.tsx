@@ -1,10 +1,11 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import released from "../../VERSION?raw";
 import { OpenHousehold } from "./OpenHousehold";
+import { newQueryClient } from "./queries";
 
 // A home server without records, which doesn't answer anything else.
 class EmptyServer {
@@ -58,7 +59,7 @@ afterEach(() => {
 const jordan = { userId: "u_1", name: "Jordan Lee", role: "owner" as const, hasLeft: false };
 
 function open() {
-  const queries = new QueryClient();
+  const queries = newQueryClient();
   const show = (isTooOld: boolean, serverUpdate?: string) => (
     <QueryClientProvider client={queries}>
       <OpenHousehold

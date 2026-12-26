@@ -1,5 +1,7 @@
 # Made by Expo from app.config.ts
-android/
-ios/
+/android/
+/ios/
 .expo/
 expo-env.d.ts
+# Made by Gradle
+/modules/*/android/build/

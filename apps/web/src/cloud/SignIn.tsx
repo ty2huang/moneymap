@@ -11,7 +11,7 @@ const HILLS: Hill[] = [
 ];
 
 export function SignIn({ isInvited }: { isInvited: boolean }) {
-  const signIn = useMutation({ mutationFn: signInWithGoogle, networkMode: "always" });
+  const signIn = useMutation({ mutationFn: signInWithGoogle });
   // Google's side adds it when it sends someone back without signing them in.
   const wasRefused = new URLSearchParams(window.location.search).has("error");
   const isLeaving = signIn.isPending || signIn.isSuccess;

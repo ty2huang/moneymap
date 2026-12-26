@@ -1,0 +1,23 @@
+# Approves another device, which shows CODE.
+appId: io.github.ty2huang.moneymap.staging
+---
+- extendedWaitUntil:
+    visible: Is this your new device?
+    timeout: 60000
+- tapOn:
+    id: Type the code it shows
+- inputText: ${CODE}
+- waitForAnimationToEnd
+- takeScreenshot: 7-approve
+- tapOn: Approve
+- extendedWaitUntil:
+    notVisible: Is this your new device?
+    timeout: 60000
+- tapOn:
+    id: More tab
+- tapOn: ".*Your devices.*"
+- assertVisible: This device
+- takeScreenshot: 8-devices
+- tapOn: Back
+- tapOn:
+    id: Transactions tab

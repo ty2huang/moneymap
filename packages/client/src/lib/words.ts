@@ -1,5 +1,7 @@
-export const inWords = (list: readonly string[]) =>
-  list.length > 1 ? `${list.slice(0, -1).join(", ")} and ${list.at(-1)}` : (list[0] ?? "");
+export const inWords = (list: readonly string[], last: "and" | "or" = "and") =>
+  list.length > 1 ? `${list.slice(0, -1).join(", ")} ${last} ${list.at(-1)}` : (list[0] ?? "");
+
+export const firstName = ({ name }: { name: string }) => name.trim().split(/\s+/)[0] ?? name;
 
 export const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 

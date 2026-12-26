@@ -2,14 +2,10 @@ import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { Code } from "@connectrpc/connect";
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
 import { codeOf, kept } from "@moneymap/client/cloud/calls";
+import type { LinkedDevice } from "@moneymap/client/cloud/devices";
 import { withPeople } from "@moneymap/client/cloud/members";
 import { isServerOnline } from "@moneymap/client/cloud/serverStates";
-import {
-  AccessRefused,
-  type GetAccess,
-  HouseholdClient,
-  type Refusal,
-} from "@moneymap/client/data/client";
+import { HouseholdClient, type Refusal } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
 import { ago } from "@moneymap/client/lib/dates";
 import type { HomeServer, Household as HouseholdMessage, User } from "@moneymap/contract/cloud";
@@ -19,11 +15,12 @@ import { useStore } from "zustand";
 import { createStore } from "zustand/vanilla";
 import { accessTokens, households, signOut } from "../cloud/api";
 import { openHousehold } from "../cloud/chosenHousehold";
+import { DevicesButton } from "../cloud/DevicesButton";
 import { knownServers, tellNoKeychain } from "../cloud/knownServers";
 import { isLate, Opening } from "../cloud/Opening";
+import { lookAtDevices, lookAtMe, useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
 import { phone } from "../device/phone";
-import { queries } from "../device/queries";
 import { unsavedFile } from "../device/unsaved";
 import { transactionBook } from "../transactions/book";
 import { type View, wholeView } from "../transactions/view";
@@ -48,8 +45,10 @@ function useDetails(householdId: string) {
       try {
         return withPeople(await households.getHousehold({ householdId }, { signal }));
       } catch (error) {
-        // Signed out or removed since the app opened, so it has to look again at who's here.
-        if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) lookAgain();
+        // Signed out, removed or replaced by another identity since the app opened, so it has to look again at who's here.
+        if ([Code.Unauthenticated, Code.NotFound, Code.PermissionDenied].includes(codeOf(error))) {
+          void lookAtMe();
+        }
         throw error;
       }
     },
@@ -57,24 +56,20 @@ function useDetails(householdId: string) {
   });
 }
 
-const lookAgain = () => void queries.invalidateQueries({ queryKey: ["me"] });
-
-function connect(userId: string, { id: householdId, name }: HouseholdMessage) {
-  const access = new HouseholdAccess({ householdId, accessTokens, servers: knownServers });
-  const getAccess: GetAccess = async (options) => {
-    try {
-      return await access.get(options);
-    } catch (error) {
-      if (error instanceof AccessRefused && ["no-access", "signed-out"].includes(error.refusal)) {
-        lookAgain();
-      }
-      throw error;
-    }
-  };
+function connect(
+  userId: string,
+  device: LinkedDevice,
+  { id: householdId, name }: HouseholdMessage,
+) {
+  const access = new HouseholdAccess({ householdId, device, accessTokens, servers: knownServers });
   const file = unsavedFile(userId, householdId, tellUnsaved);
   const client = new HouseholdClient({
     device: phone,
-    getAccess,
+    getAccess: access.get,
+    onRefusal(refusal) {
+      if (refusal === "unknown-device") void lookAtDevices(userId);
+      if (["no-access", "unknown-device", "signed-out"].includes(refusal)) void lookAtMe();
+    },
     renewEveryMs: RENEW_EVERY_MS,
     appVersion: APP_VERSION,
     page: pageOnScreen,
@@ -89,9 +84,9 @@ function connect(userId: string, { id: householdId, name }: HouseholdMessage) {
 }
 
 // Null if this phone can't read the person's unsaved edits for now.
-function tryConnect(userId: string, household: HouseholdMessage) {
+function tryConnect(userId: string, device: LinkedDevice, household: HouseholdMessage) {
   try {
-    return connect(userId, household);
+    return connect(userId, device, household);
   } catch (error) {
     console.error("Couldn't read unsaved edits", error);
     return null;
@@ -101,7 +96,8 @@ function tryConnect(userId: string, household: HouseholdMessage) {
 // Give it a key that changes with the household, because it keeps the first one's connection.
 export function OpenHousehold(props: Props) {
   const { household, others, user } = props;
-  const [connected, setConnected] = useState(() => tryConnect(user.id, household));
+  const { linked } = useLinked();
+  const [connected, setConnected] = useState(() => tryConnect(user.id, linked, household));
   if (connected) return <Connected {...props} connected={connected} />;
   return (
     <Outside
@@ -112,7 +108,10 @@ export function OpenHousehold(props: Props) {
       footer={<Elsewhere others={others} signOut={signOut} switchTo={openHousehold} />}
     >
       <ButtonRow>
-        <Button label="Try again" onPress={() => setConnected(tryConnect(user.id, household))} />
+        <Button
+          label="Try again"
+          onPress={() => setConnected(tryConnect(user.id, linked, household))}
+        />
       </ButtonRow>
     </Outside>
   );
@@ -205,6 +204,7 @@ const Elsewhere = ({ others, signOut, switchTo }: ElsewhereProps) => (
         <Button label={`Open ${name}`} look="secondary" onPress={() => switchTo(id)} />
       </ButtonRow>
     ))}
+    <DevicesButton />
     <ButtonRow>
       <Button label="Sign out" look="ghost" onPress={signOut} />
     </ButtonRow>
@@ -260,6 +260,10 @@ const REFUSALS: Record<Refusal, [title: string, text: string]> = {
   "signed-out": ["You’re signed out", "Sign out, then sign in again."],
   "server-too-old": ["Your home server needs an update", "Update MoneyMap Server, then try again."],
   "server-changed": ["Your records are on another computer", "Try again to connect to it."],
+  "unknown-device": [
+    "The household doesn’t know this phone",
+    "Ask one of its owners for a new invite link.",
+  ],
   "app-too-old": ["There’s a newer MoneyMap", "Update this app, then try again."],
 };
 

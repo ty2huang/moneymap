@@ -55,3 +55,22 @@ export async function addTransaction(page: Page, amount: string, payee: string) 
   await transaction.getByRole("button", { name: "Add transaction" }).click();
   await expect(transaction).toBeHidden();
 }
+
+/** On a device that shows a code. */
+export async function codeOn(page: Page): Promise<string> {
+  const code = page.getByText(/^Code \d/);
+  return (await code.innerText()).replace(/\D/g, "");
+}
+
+/** On a device that's linked, which asks by itself. */
+export async function approve(page: Page, code: string) {
+  const question = page.getByRole("dialog", { name: "Is this your new device?" });
+  await question.getByLabel("Type the code it shows").pressSequentially(code);
+  await question.getByRole("button", { name: "Approve" }).click();
+}
+
+export async function startAgain(page: Page) {
+  await page.getByRole("button", { name: "I’ve lost all my other devices" }).click();
+  await page.getByRole("button", { name: "Start again" }).click();
+  await expect(page.getByRole("heading", { name: "Get back in" })).toBeVisible();
+}

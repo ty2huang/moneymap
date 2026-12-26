@@ -1,0 +1,20 @@
+# Chooses who signs in. The phone then shows a code to approve it with.
+appId: io.github.ty2huang.moneymap.staging
+---
+- tapOn: Continue as Jordan Lee
+# Chrome asks before it opens the app if it doesn't count that as a person's tap, for 10 seconds.
+- runFlow:
+    when:
+      platform: Android
+      visible: Continue
+    commands:
+      - tapOn: Continue
+- extendedWaitUntil:
+    visible: Approve this phone
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: code
+      text: "Code \\d.*"
+    timeout: 20000
+- takeScreenshot: 2-code

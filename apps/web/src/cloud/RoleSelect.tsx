@@ -31,7 +31,7 @@ export const RoleSelect = ({ id, label, value, withoutOwner, onChange }: Props) 
 
 const ABILITIES: Record<Role, string> = {
   owner:
-    "Everything an editor can do, plus manage members, roles, the invite code and household settings.",
+    "Everything an editor can do, plus manage members, roles, invite links and household settings.",
   editor: "Add and edit accounts, assets, categories, transactions, transfers and investments.",
   viewer: "Sees everything, changes nothing. Good for an accountant or advisor.",
 };

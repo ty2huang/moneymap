@@ -78,7 +78,7 @@ func (x *Identity) GetStatements() []*SignedStatement {
 
 type SignedStatement struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// A Statement. Keep these bytes, because encoding it again can give others.
+	// A Statement, of up to 256 bytes. Keep them, because encoding it again can give others.
 	Statement []byte `protobuf:"bytes,1,opt,name=statement,proto3" json:"statement,omitempty"`
 	// Of "moneymap-identity\n" followed by the statement, by the device in Statement.signed_by.
 	Signature     []byte `protobuf:"bytes,2,opt,name=signature,proto3" json:"signature,omitempty"`

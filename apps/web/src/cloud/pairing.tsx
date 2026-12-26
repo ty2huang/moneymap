@@ -38,8 +38,6 @@ export function usePairing() {
   const check = useMutation({
     mutationFn: (typed: string) =>
       households.checkPairingCode({ code: typed }, { timeoutMs: LOOKUP_TIMEOUT }),
-    // Without this, it would wait for the connection to come back.
-    networkMode: "always",
   });
   // These callbacks aren't called for a code that has been replaced since, unlike the ones in useMutation.
   const look = (typed: string) =>
@@ -137,7 +135,7 @@ export function PairingFields({ pairing, isBusy }: FieldsProps) {
   );
 }
 
-const Part = ({ icon, children }: { icon: IconName; children: ReactNode }) => (
+export const Part = ({ icon, children }: { icon: IconName; children: ReactNode }) => (
   <div className="pairing-part">
     <span className="pairing-icon">
       <Icon name={icon} size={20} />

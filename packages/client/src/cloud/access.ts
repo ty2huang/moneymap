@@ -1,9 +1,13 @@
 import { type Client, Code } from "@connectrpc/connect";
 import type { AccessTokenService } from "@moneymap/contract/cloud";
+import type { Identity } from "@moneymap/contract/identity";
 import { bytesToHex } from "@noble/hashes/utils.js";
 import { KEY_LENGTH } from "../channel/channel";
 import { type Access, AccessRefused, type GetAccess } from "../data/client";
+import { CheckedIdentity } from "../identity/identity";
+import { proveDevice } from "../identity/proof";
 import { codeOf } from "./calls";
+import { isSameKey, type LinkedDevice } from "./devices";
 
 // Tokens last 10 minutes.
 export const RENEW_EVERY_MS = 8 * 60_000;
@@ -18,18 +22,19 @@ export interface KnownServers {
   set: (householdId: string, server: string) => void;
 }
 
-interface Options {
+export interface AccessOptions {
   householdId: string;
+  device: LinkedDevice;
   accessTokens: Client<typeof AccessTokenService>;
   servers: KnownServers;
 }
 
 export class HouseholdAccess {
-  readonly #options: Options;
+  readonly #options: AccessOptions;
   #last: { access: Access & { serverKey: Uint8Array }; at: number } | undefined;
   #lookingSince = 0;
 
-  constructor(options: Options) {
+  constructor(options: AccessOptions) {
     this.#options = options;
   }
 
@@ -63,16 +68,27 @@ export class HouseholdAccess {
   async #ask() {
     const { householdId, accessTokens } = this.#options;
     try {
-      const { url, accessToken, channelKey } = await accessTokens.createAccessToken({
-        householdId,
-      });
-      return { url, token: accessToken, serverKey: channelKey };
+      const answer = await accessTokens.createAccessToken({ householdId });
+      const { url, accessToken, channelKey, identity } = answer;
+      return { url, token: accessToken, serverKey: channelKey, prove: this.#proveWith(identity) };
     } catch (error) {
+      if (error instanceof AccessRefused) throw error;
       const code = codeOf(error);
+      if (code === Code.PermissionDenied) throw new AccessRefused("unknown-device");
       if (code === Code.Unauthenticated) throw new AccessRefused("signed-out");
       if (code === Code.NotFound) throw new AccessRefused("no-access");
       throw error;
     }
+  }
+
+  #proveWith(message: Identity | undefined) {
+    const { key, identity } = this.#options.device;
+    const now = message && new CheckedIdentity(message);
+    // Another one could have devices on it that aren't this person's.
+    if (!now || !isSameKey(now.id, identity.id)) throw new AccessRefused("unknown-device");
+    // The cloud could leave out that a device was removed.
+    const newest = now.follows(identity.newest) ? now : identity;
+    return (binding: Uint8Array) => proveDevice(key, newest, binding);
   }
 
   #checkServer(serverKey: Uint8Array) {

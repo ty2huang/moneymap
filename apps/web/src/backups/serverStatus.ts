@@ -44,6 +44,5 @@ export function useScheduleChange() {
       }),
     onMutate: () => queries.cancelQueries({ queryKey }),
     onSuccess: (status) => queries.setQueryData<pb.ServerStatus>(queryKey, status),
-    networkMode: "always",
   });
 }

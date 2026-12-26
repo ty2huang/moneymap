@@ -1,6 +1,6 @@
 import { Code } from "@connectrpc/connect";
 import { codeOf, kept } from "@moneymap/client/cloud/calls";
-import { type HouseholdDetails, withPeople } from "@moneymap/client/cloud/members";
+import { type HouseholdDetails, roleOf, withPeople } from "@moneymap/client/cloud/members";
 import { needsUpdate } from "@moneymap/client/cloud/serverStates";
 import { type GetHouseholdResponse, ServerState } from "@moneymap/contract/cloud";
 import { useMutation, useMutationState, useQuery, useQueryClient } from "@tanstack/react-query";
@@ -12,8 +12,14 @@ const LOOK_EVERY_MS = 15_000;
 const LOOK_EVERY_MS_IN_A_MOVE = 5000;
 const LOOK_EVERY_MS_IN_AN_UPDATE = 3000;
 
-export const ownersIn = ({ people }: HouseholdDetails) =>
-  people.filter(({ role, hasLeft }) => role === "owner" && !hasLeft).length;
+// How many there are besides this person, and how many of them the household's computer lets in. An owner has to stay if
+// that's none, because nobody could let the others back in.
+export function otherOwners({ members }: HouseholdDetails, userId: string) {
+  const others = members.filter(
+    ({ user, role, leftAt }) => user?.id !== userId && roleOf(role) === "owner" && !leftAt,
+  );
+  return { all: others.length, letIn: others.filter(({ needsInvite }) => !needsInvite).length };
+}
 
 export const householdKey = (householdId: string) => ["household", householdId];
 
@@ -32,8 +38,8 @@ export function useHouseholdDetails(householdId: string, { isWatched = false } =
         if (before) sayIfUpdated(before, now);
         return now;
       } catch (error) {
-        // Signed out or removed since the app opened, so it has to look again at who's here.
-        if ([Code.Unauthenticated, Code.NotFound].includes(codeOf(error))) {
+        // Signed out, removed or replaced by another identity since the app opened, so it has to look again at who's here.
+        if ([Code.Unauthenticated, Code.NotFound, Code.PermissionDenied].includes(codeOf(error))) {
           void queries.invalidateQueries({ queryKey: ["me"] });
         }
         throw error;
@@ -72,6 +78,9 @@ const PROBLEMS: Partial<Record<Code, string>> = {
   [Code.NotFound]: "That person isn’t there any more.",
 };
 
+// Its message is shown to the person.
+export class SaidError extends Error {}
+
 interface Change {
   save: () => Promise<unknown>;
   // What it changes, to show that while it's being saved.
@@ -99,10 +108,10 @@ export function useHouseholdChange(householdId: string) {
       return lookAgain();
     },
     onError(error, { problems }) {
+      const said = error instanceof SaidError ? error.message : undefined;
+      const known = problems?.[codeOf(error)] ?? PROBLEMS[codeOf(error)];
       toast(
-        problems?.[codeOf(error)] ??
-          PROBLEMS[codeOf(error)] ??
-          "That couldn’t be saved. Check your connection and try again.",
+        said ?? known ?? "That couldn’t be saved. Check your connection and try again.",
         "error",
       );
       // Not returned, because it would stay busy for as long as the cloud can't be reached.

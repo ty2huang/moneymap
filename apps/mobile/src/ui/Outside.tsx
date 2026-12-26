@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, ScrollView, StyleSheet, View } from "react-native
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Brand } from "./Brand";
 import { Icon } from "./Icon";
+import { onPhoneBack } from "./phoneBack";
 import { Txt } from "./Txt";
 import { card, colors } from "./theme";
 
@@ -16,13 +17,20 @@ interface Props {
   children?: ReactNode;
   // Under the card.
   footer?: ReactNode;
+  // For the phone's own back button, which otherwise closes the app.
+  onBack?: (() => void) | undefined;
 }
 
 // A page for when no household is open.
-export function Outside({ icon, isOff = false, title, text, children, footer }: Props) {
+export function Outside(props: Props) {
+  const { icon, isOff = false, title, text, children, footer, onBack } = props;
   const { top, bottom } = useSafeAreaInsets();
   return (
-    <KeyboardAvoidingView behavior="padding" style={styles.screen}>
+    <KeyboardAvoidingView
+      ref={onBack && onPhoneBack(onBack)}
+      behavior="padding"
+      style={styles.screen}
+    >
       <ScrollView
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[

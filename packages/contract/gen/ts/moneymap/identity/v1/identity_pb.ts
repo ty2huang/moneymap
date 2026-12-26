@@ -46,7 +46,7 @@ export const IdentitySchema: GenMessage<Identity> = /*@__PURE__*/
  */
 export type SignedStatement = Message<"moneymap.identity.v1.SignedStatement"> & {
   /**
-   * A Statement. Keep these bytes, because encoding it again can give others.
+   * A Statement, of up to 256 bytes. Keep them, because encoding it again can give others.
    *
    * @generated from field: bytes statement = 1;
    */
