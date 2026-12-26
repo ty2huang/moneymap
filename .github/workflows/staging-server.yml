@@ -16,8 +16,9 @@ on:
       - apps/server/internal/update/**
       - apps/server/internal/updater/**
       - installers/build-server.sh
+      - installers/linux/**
       - installers/test/publish.sh
-      - installers/test/staging.ps1
+      - installers/test/staging.*
       - installers/windows/**
 
 permissions:
@@ -29,8 +30,14 @@ concurrency:
 
 jobs:
   test:
-    name: Install and update it beside the real one
-    runs-on: windows-latest
+    name: Install and update it beside the real one on ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, folder: windows }
+          - { os: ubuntu-24.04, folder: linux }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 40
     defaults:
       run:
@@ -54,6 +61,8 @@ jobs:
         with:
           go-version-file: apps/server/go.mod
           cache-dependency-path: "**/go.sum"
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install --yes libgtk-4-dev libwebkitgtk-6.0-dev
       - run: pnpm install --frozen-lockfile
       # All look for updates on this computer and trust the same key, so that only their editions keep them apart.
       - name: Build a real server and two staging builds
@@ -62,10 +71,14 @@ jobs:
           openssl genpkey -algorithm ed25519 -out key/key.pem
           UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
           export UPDATE_KEYS
-          installers/windows/build.sh "$REAL" https://moneymap.example real
-          installers/windows/build.sh "$OLD" https://moneymap.example old
-          installers/windows/build.sh "$NEW" https://moneymap.example new
+          "installers/$FOLDER/build.sh" "$REAL" https://moneymap.example real
+          "installers/$FOLDER/build.sh" "$OLD" https://moneymap.example old
+          "installers/$FOLDER/build.sh" "$NEW" https://moneymap.example new
         env:
+          FOLDER: ${{ matrix.folder }}
           UPDATE_ADDRESS: http://127.0.0.1:47950
-      - run: installers/test/staging.ps1 -Real real -Old old -OldVersion $env:OLD -New new -NewVersion $env:NEW
+      - if: runner.os == 'Linux'
+        run: installers/test/staging.sh real old "$OLD" new "$NEW"
+      - if: runner.os == 'Windows'
+        run: installers/test/staging.ps1 -Real real -Old old -OldVersion $env:OLD -New new -NewVersion $env:NEW
         shell: pwsh

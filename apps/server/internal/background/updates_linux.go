@@ -22,18 +22,19 @@ import (
 	"text/template"
 	"time"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/updater"
 )
 
-const (
-	updaterUnit = "moneymap-server-updater.service"
+var (
+	updaterUnit = edition.Current.Command + "-updater.service"
 	// The package's updater runs as root, so the server reaches it through this socket. Its units are in
 	// installers/linux, which have these paths too.
-	updaterSocket = "/run/moneymap-server-updater.sock"
-	updaterState  = "/var/lib/moneymap-server-updater"
-
-	receiveLimit = 10 * time.Minute
+	updaterSocket = "/run/" + edition.Current.Command + "-updater.sock"
+	updaterState  = "/var/lib/" + edition.Current.Command + "-updater"
 )
+
+const receiveLimit = 10 * time.Minute
 
 //go:embed moneymap-server-updater.service
 var updaterUnitText string
@@ -50,14 +51,14 @@ func UpdatePackage() (name string, ok bool) {
 		return "", false
 	}
 	if isPackaged(self) {
-		return "moneymap-server-linux-" + runtime.GOARCH + ".deb", true
+		return edition.Current.Command + "-linux-" + runtime.GOARCH + ".deb", true
 	}
 	f, err := findFiles()
 	if err != nil {
 		return "", false
 	}
 	installed, err := isThisProgram(f.program)
-	return "moneymap-server-linux-" + runtime.GOARCH + ".tar.gz", installed && err == nil
+	return edition.Current.Command + "-linux-" + runtime.GOARCH + ".tar.gz", installed && err == nil
 }
 
 func installedProgram() (string, error) {

@@ -5,6 +5,8 @@ export const REPOSITORY = "https://github.com/ty2huang/moneymap";
 export const INSTALL_GUIDE = `${REPOSITORY}/blob/main/docs/install.md`;
 // The names have no version in them, so these links always lead to the newest release.
 const fileUrl = (name: string) => `${REPOSITORY}/releases/latest/download/${name}`;
+// Always has a copy of the newest staging build.
+const stagingUrl = (name: string) => `${REPOSITORY}/releases/download/staging/${name}`;
 
 interface Server {
   name: string;
@@ -12,17 +14,21 @@ interface Server {
   setupPage: string;
   guide: string;
   windowsApp: string;
-  linuxApps?: { x64: string; arm64: string };
+  linuxApps: { x64: string; arm64: string };
   commands?: { windows: string; linux: string };
 }
 
-// The server that connects to this web app. Staging's is only built as an app for Windows.
+// The server that connects to this web app. Staging's is only built as a desktop app.
 export const SERVER: Server = isStaging
   ? {
       name: "MoneyMap Server (Staging)",
       setupPage: "localhost:47824",
       guide: `${REPOSITORY}/blob/main/installers/README.md#the-staging-server`,
-      windowsApp: `${REPOSITORY}/releases/download/staging/MoneyMap-Server-Staging-Setup.exe`,
+      windowsApp: stagingUrl("MoneyMap-Server-Staging-Setup.exe"),
+      linuxApps: {
+        x64: stagingUrl("moneymap-server-staging-linux-amd64.deb"),
+        arm64: stagingUrl("moneymap-server-staging-linux-arm64.deb"),
+      },
     }
   : {
       name: "MoneyMap Server",

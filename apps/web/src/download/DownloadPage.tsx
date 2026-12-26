@@ -40,16 +40,14 @@ export const DownloadPage = () => (
               Download
             </FileLink>
           </SystemRow>
-          {linuxApps && (
-            <SystemRow system="linux" name="Linux" versions="Ubuntu 24.04+, Debian 13+">
-              <FileLink href={linuxApps.x64} label="Download for Linux on x64">
-                x64
-              </FileLink>
-              <FileLink href={linuxApps.arm64} label="Download for Linux on ARM64">
-                ARM64
-              </FileLink>
-            </SystemRow>
-          )}
+          <SystemRow system="linux" name="Linux" versions="Ubuntu 24.04+, Debian 13+">
+            <FileLink href={linuxApps.x64} label="Download for Linux on x64">
+              x64
+            </FileLink>
+            <FileLink href={linuxApps.arm64} label="Download for Linux on ARM64">
+              ARM64
+            </FileLink>
+          </SystemRow>
         </div>
       </section>
       {commands && (
@@ -82,7 +80,7 @@ function MainDownload({ system }: { system: System | undefined }) {
         </p>
       </>
     );
-  if (system === "linux" && linuxApps)
+  if (system === "linux")
     return (
       <>
         <a className="btn btn-light btn-lg" href={linuxApps.x64}>
@@ -93,9 +91,7 @@ function MainDownload({ system }: { system: System | undefined }) {
         </p>
       </>
     );
-  return (
-    <p className="download-note">Open this page on a Windows {linuxApps && "or Linux "}computer.</p>
-  );
+  return <p className="download-note">Open this page on a Windows or Linux computer.</p>;
 }
 
 interface SystemRowProps {

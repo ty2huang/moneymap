@@ -17,10 +17,10 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-const (
-	unit = "moneymap-server.service"
+var (
+	unit = edition.Current.Command + ".service"
 	// %h is the home folder in unit files. Written out, it could have characters that mean something else there.
-	copyInUnit = "%h/.local/bin/moneymap-server"
+	copyInUnit = "%h/.local/bin/" + edition.Current.Command
 )
 
 //go:embed moneymap-server.service
@@ -34,18 +34,15 @@ type files struct {
 }
 
 func findFiles() (files, error) {
-	if edition.Current.IsStaging {
-		return files{}, errors.New("on Linux, " + edition.Current.Title + " can't be installed, and only runs in a terminal")
-	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return files{}, err
 	}
 	// Not the XDG variables: systemd doesn't see the ones a terminal sets, and the unit file has the data folder too.
 	return files{
-		program: filepath.Join(home, ".local", "bin", "moneymap-server"),
+		program: filepath.Join(home, ".local", "bin", edition.Current.Command),
 		unit:    filepath.Join(home, ".config", "systemd", "user", unit),
-		data:    filepath.Join(home, ".local", "share", "moneymap"),
+		data:    filepath.Join(home, ".local", "share", edition.Current.LinuxFolder),
 	}, nil
 }
 
@@ -182,7 +179,11 @@ func startService(f files, programInUnit string) error {
 
 func writeUnit(unit *template.Template, path, programInUnit string) error {
 	var text bytes.Buffer
-	if err := unit.Execute(&text, programInUnit); err != nil {
+	values := struct {
+		edition.Edition
+		Program string
+	}{edition.Current, programInUnit}
+	if err := unit.Execute(&text, values); err != nil {
 		return err
 	}
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

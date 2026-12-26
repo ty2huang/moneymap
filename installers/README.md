@@ -40,14 +40,19 @@ On pull requests that change this folder or the workflow, it only builds and tes
 
 ## The staging server
 
-MoneyMap Server (Staging) gets every merge into `main`, like the staging web app, and only connects to that. It's for Windows, and can be installed beside the real server: it has its own service, port (47824), folders, desktop app and updater, all listed in `apps/server/internal/edition`. Its command is `moneymap-server-staging`.
+MoneyMap Server (Staging) gets every merge into `main`, like the staging web app, and only connects to that. It can be installed beside the real server: it has its own service, port (47824), folders, desktop app and updater, all listed in `apps/server/internal/edition`. Its command is `moneymap-server-staging`. It's only built with the desktop app, so there's no `install.sh` or `install.ps1` for it.
 
-To install it, open the newest [`MoneyMap-Server-Staging-Setup.exe`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe). From then on it looks for a new build every few minutes, and installs it within 10 minutes, even if someone is using it. The app shows the pairing code to type on the staging web app, and so does http://localhost:47824 on the same computer.
+To install the newest build:
+
+- **Windows:** open [`MoneyMap-Server-Staging-Setup.exe`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Server-Staging-Setup.exe).
+- **Ubuntu 24.04, Debian 13, or newer:** install the package for [x64](https://github.com/ty2huang/moneymap/releases/download/staging/moneymap-server-staging-linux-amd64.deb) or [ARM64](https://github.com/ty2huang/moneymap/releases/download/staging/moneymap-server-staging-linux-arm64.deb). Then open MoneyMap Server (Staging) from your apps and choose **Set up MoneyMap Server (Staging)**, or run `moneymap-server-staging install`.
+
+From then on it looks for a new build every few minutes, and installs it within 10 minutes, even if someone is using it. The app shows the pairing code to type on the staging web app, and so does http://localhost:47824 on the same computer.
 
 - **When there's a build:** the workflow [Staging](../.github/workflows/staging.yml) publishes one once the checks pass, if anything that goes into the server changed since the last. `staging/next-version.sh` has the list. The staging web app doesn't wait for it, so for some minutes that can need a newer server than there is.
 - **Its version** is the one after the newest release, and a number that goes up with every build: `0.3.1-staging.4`, and after 0.4.0 is released, `0.4.1-staging.5`.
 - **Apart from releases:** the builds are pre-releases on GitHub, which production's download page and real servers never look at. They're signed with a key of their own, the secret `UPDATE_SIGNING_KEY` of the environment `server-staging`, and neither server takes a version that the other's key signed. If it's lost, make a new one, put its public half in `internal/edition`, and install the next build by hand.
-- **The pre-release `staging`** has a copy of the newest build. The servers look for its manifest there, and the staging web app links to its setup program. Each run of the workflow puts it right if it isn't.
+- **The pre-release `staging`** has a copy of the newest build. The servers look for its manifest there, and the staging web app links to its setup program and packages. Each run of the workflow puts it right if it isn't.
 - **Old builds** are deleted after 30 days, except the newest 20. A server that was off for so long that its own build is gone has to be installed again. That keeps its records.
 
 To try it, move a household to it from another server on staging, or create a new one.
@@ -63,6 +68,6 @@ MONEYMAP_DOWNLOADS=file:///tmp/release sh installers/install.sh
 
 The tests in `test` install MoneyMap Server for real, so don't run them on a computer that already has it.
 
-`staging.ps1` installs the staging server beside the real one, and checks that neither changes the other. The workflow `staging-server.yml` runs it on pull requests that change what could mix them up.
+`staging.sh` and `staging.ps1` install the staging server beside the real one, and check that neither changes the other. The workflow `staging-server.yml` runs them on pull requests that change what could mix them up.
 
 The update tests, `updates.sh` and `updates.ps1`, start from an old version that was built to look for releases on the computer itself and to trust a key made for the test. It updates itself, goes back from a version that doesn't start, and recovers when the updater is killed halfway.

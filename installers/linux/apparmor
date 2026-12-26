@@ -1,0 +1,8 @@
+# Ubuntu 24.04 and newer only let programs with a profile make user namespaces. The app's web view needs them for its own
+# sandbox, and ends the app without them. This allows everything else too, like a program without a profile.
+abi <abi/4.0>,
+include <tunables/global>
+
+profile @COMMAND@-desktop /usr/lib/@FOLDER@/@COMMAND@-desktop flags=(unconfined) {
+  userns,
+}
