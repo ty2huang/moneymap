@@ -19,16 +19,9 @@ async function postAuth(path: string, body: object): Promise<unknown> {
   return response.json();
 }
 
-// Leaves the page. Google sends the person back to it. Ends once the person is back on this page without a reload, which
-// the browser's Back button can do.
-export async function signInWithGoogle() {
-  const here = window.location.pathname;
-  const { url } = (await postAuth("sign-in/social", {
-    provider: "google",
-    callbackURL: here,
-    errorCallbackURL: here,
-  })) as { url: string };
-  const isBack = new Promise<void>((resolve) => {
+// The browser's Back button can bring a page back without loading it again.
+const untilBack = () =>
+  new Promise<void>((resolve) => {
     const onShow = ({ persisted }: PageTransitionEvent) => {
       if (!persisted) return;
       window.removeEventListener("pageshow", onShow);
@@ -36,12 +29,23 @@ export async function signInWithGoogle() {
     };
     window.addEventListener("pageshow", onShow);
   });
+
+// Leaves the page. Google sends the person back to it.
+export async function signInWithGoogle() {
+  const here = window.location.pathname;
+  const { url } = (await postAuth("sign-in/social", {
+    provider: "google",
+    callbackURL: here,
+    errorCallbackURL: here,
+  })) as { url: string };
   window.location.assign(url);
-  await isBack;
+  await untilBack();
 }
 
 export async function signOut() {
   await postAuth("sign-out", {});
   // Nothing of the household may stay in memory for the next person.
   window.location.assign("/");
+  await untilBack();
+  window.location.reload();
 }

@@ -1,5 +1,5 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
-import { Code } from "@connectrpc/connect";
+import { Code, ConnectError } from "@connectrpc/connect";
 import { ROLE_MESSAGES, roleOf } from "@moneymap/client/cloud/members";
 import { ago } from "@moneymap/client/lib/dates";
 import { firstName } from "@moneymap/client/lib/words";
@@ -82,7 +82,8 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
     const { joinRequests } = await households.getHousehold({ householdId });
     const latest = joinRequests.find((one) => one.user?.id === userId);
     if (latest) await letIn(client, latest);
-    // One that the computer let in already isn't listed. If it's gone instead, the cloud says so.
+    // Of someone whom the computer let back in already, it isn't listed. If it's gone instead, the cloud says so.
+    else if (!currentRole) throw new ConnectError("the request was withdrawn", Code.NotFound);
     const { signature } = latest ?? request;
     await households.admitMember({ householdId, userId, role: ROLE_MESSAGES[role], signature });
   };
@@ -112,7 +113,11 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
           onClick={() =>
             change({
               save: admit,
-              problems: { [Code.NotFound]: `${name} isn’t asking to join any more.` },
+              problems: {
+                [Code.NotFound]: currentRole
+                  ? `${name}’s request was answered or taken back already.`
+                  : `${name} isn’t asking to join any more.`,
+              },
               done: currentRole ? (
                 <>
                   <strong>{name}</strong> is back in
