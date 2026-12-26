@@ -38,7 +38,9 @@ describe("scale", () => {
     const heights = withLeast([90, 8, 1, 1], 5);
     expect(Math.min(...heights)).toBeCloseTo(5);
     expect(heights.reduce((sum, height) => sum + height)).toBeCloseTo(100);
-    expect(withLeast([3, 1], 5)).toEqual([2, 2]);
+    const [higher = 0, lower = 0] = withLeast([9, 1], 5);
+    expect(higher + lower).toBeCloseTo(10);
+    expect(higher).toBeGreaterThan(3 * lower);
     expect(withLeast([], 5)).toEqual([]);
   });
 

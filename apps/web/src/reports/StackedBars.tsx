@@ -15,6 +15,7 @@ const HEIGHT = BOTTOM + 36;
 const LEAST_SLOT = 26;
 const MOST_BAR = 56;
 const LEAST_PIECE = 5;
+const GAP = 1.5;
 // At most, in the labels.
 const LETTER = 7.6;
 const LISTED = 5;
@@ -73,9 +74,26 @@ function stack(
 const widestOf = (texts: readonly string[]) =>
   Math.max(0, ...texts.map((text) => text.length)) * LETTER;
 
-const showLatest = (box: HTMLElement | null) => {
-  if (box) box.scrollLeft = box.scrollWidth;
-};
+// Starts at the latest, and stays there when the window changes unless it's been scrolled.
+function followLatest(box: HTMLElement | null) {
+  if (!box) return;
+  let isAtLatest = true;
+  const follow = () => {
+    if (isAtLatest) box.scrollLeft = box.scrollWidth;
+  };
+  const scrolled = () => {
+    isAtLatest = box.scrollLeft + box.clientWidth >= box.scrollWidth - 1;
+  };
+  follow();
+  const resized = new ResizeObserver(follow);
+  resized.observe(box);
+  if (box.firstElementChild) resized.observe(box.firstElementChild);
+  box.addEventListener("scroll", scrolled, { passive: true });
+  return () => {
+    resized.disconnect();
+    box.removeEventListener("scroll", scrolled);
+  };
+}
 
 export function StackedBars(props: Props) {
   const [ref, width] = useWidth();
@@ -183,7 +201,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
           </text>
         ))}
       </svg>
-      <div className="breakdown-scroll" ref={showLatest}>
+      <div className="breakdown-scroll" ref={followLatest}>
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the segments in it are the buttons */}
         <div style={{ width: full, height: HEIGHT }} onKeyDown={move}>
           <svg className="nw-svg" width={full} height={HEIGHT} aria-hidden="true">
@@ -246,7 +264,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                       width: barWidth,
                       height,
                       "--color": color,
-                      "--gap": `${Math.min(1.5, height / 3)}px`,
+                      "--gap": `${height < LEAST_PIECE - 1 ? 0 : GAP}px`,
                     } as CSSProperties
                   }
                   aria-label={`${row.label}, ${bar.label}, ${whole(amount)}`}
@@ -254,9 +272,13 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                   onClick={() => onOpen(row, bar)}
                   onFocus={(e) => {
                     place.onFocus();
-                    if (!e.currentTarget.matches(":focus-visible")) return;
-                    const box = e.currentTarget.getBoundingClientRect();
-                    show({ x: box.right, y: box.top, content });
+                    const button = e.currentTarget;
+                    // Once it's scrolled into view, because scrolling hides the tooltip.
+                    requestAnimationFrame(() => {
+                      if (!button.matches(":focus-visible")) return;
+                      const box = button.getBoundingClientRect();
+                      show({ x: box.right, y: box.top, content });
+                    });
                   }}
                   onBlur={hide}
                   onMouseMove={(e) => show({ x: e.clientX, y: e.clientY, content })}
