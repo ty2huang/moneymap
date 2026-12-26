@@ -1,3 +1,4 @@
+import { exports } from "cloudflare:workers";
 import {
   addDevice,
   type DeviceKey,
@@ -26,6 +27,7 @@ import {
   query,
   signIn,
   startOn,
+  whileSigningOut,
 } from "./helpers";
 
 const HMAC = new Uint8Array(32).fill(7);
@@ -164,6 +166,43 @@ test("GetMe says which identity its answer is about", async () => {
   expect((await first.users.getMe({})).identityId).toEqual(id);
   const second = await anotherDevice(first);
   expect((await second.users.getMe({})).identityId).toHaveLength(0);
+});
+
+test("a device that's removed while its call waits can't change anything any more", async () => {
+  const sam = await person("Sam Lee");
+  const { householdId } = await pairedHousehold(sam);
+  await startsAgain(sam);
+  const { approvalId } = await ask(await anotherDevice(sam));
+  const alex = await person("Alex Kim");
+  await askToJoin(alex, await invite(sam, householdId));
+  const joining = (await sam.households.getHousehold({ householdId })).joinRequests[0];
+  const admitted = { householdId, userId: alex.id, role: Role.OWNER };
+  const seen = async () => {
+    const back = await signsInAgain(sam);
+    const { newerIdentityAt, approvals, devices } = await devicesSeenBy(back);
+    const { household, members } = await back.households.getHousehold({ householdId });
+    const names = [devices[0]?.name, household?.name, ...members.map(({ user }) => user?.name)];
+    return { newerIdentityAt, approvals, names };
+  };
+  const before = await seen();
+  expect(before).toMatchObject({ newerIdentityAt: {}, approvals: [{}] });
+
+  const deviceKey = sam.key.publicKey;
+  const calls = [
+    ({ devices }: Person) => devices.keepIdentity({}),
+    ({ devices }: Person) => devices.declineApproval({ approvalId }),
+    ({ devices }: Person) => devices.renameDevice({ deviceKey, name: "Mine" }),
+    ({ households }: Person) => households.updateHousehold({ householdId, name: "Mine" }),
+  ];
+  for (const call of calls) {
+    const removed = await signsInAgain(sam);
+    expect(await whileSigningOut(removed, () => call(removed))).toBe("Unauthenticated");
+  }
+  const removed = await signsInAgain(sam);
+  const signature = joining?.signature ?? new Uint8Array();
+  const admitting = () => removed.households.admitMember({ ...admitted, signature });
+  expect(await whileSigningOut(removed, admitting, 2)).toBe("Unauthenticated");
+  expect(await seen()).toEqual(before);
 });
 
 test("a request is replaced by the next one, and runs out", async () => {
@@ -317,9 +356,16 @@ test("someone who lost their devices is let back in by an owner", async () => {
   await askToJoin(sam, await invite(jordan, householdId));
   const { joinRequests } = await jordan.households.getHousehold({ householdId });
   expect(joinRequests).toMatchObject([{ user: { id: sam.id }, currentRole: Role.EDITOR }]);
+  const isAsking = async () => (await sam.users.getMe({})).waitingFor.length > 0;
+  expect(await isAsking()).toBe(true);
   await report(computer, householdId, [jordan, sam]);
   await expect.poll(membersSeen).toEqual([isFine, isFine]);
-  const { member } = await admit(jordan, { householdId, userId: sam.id, role: Role.OWNER });
+  // Also if the owner's app doesn't get to tell the cloud.
+  expect(await isAsking()).toBe(false);
+  expect((await jordan.households.getHousehold({ householdId })).joinRequests).toEqual([]);
+  const { signature = new Uint8Array() } = joinRequests[0] ?? {};
+  const samIsBack = { householdId, userId: sam.id, role: Role.OWNER, signature };
+  const { member } = await jordan.households.admitMember(samIsBack);
   expect(member?.role).toBe(Role.EDITOR);
   await sam.households.getHousehold({ householdId });
   expect(await codeOf(lost.households.getHousehold({ householdId }))).toBe("PermissionDenied");
@@ -331,6 +377,34 @@ test("someone who lost their devices is let back in by an owner", async () => {
   const back = await signsInAgain(sam);
   await back.households.getHousehold({ householdId });
   expect(await devicesSeenBy(back)).toMatchObject({ isReplaced: false });
+});
+
+test("someone new keeps asking until an owner's app tells the cloud that they're let in", async () => {
+  const jordan = await person("Jordan Lee");
+  const { householdId, computer } = await pairedHousehold(jordan);
+  const sam = await person("Sam Lee");
+  await askToJoin(sam, await invite(jordan, householdId));
+  await report(computer, householdId, [jordan, sam]);
+  const known = async () => (await exports.HomeServer.getByName(computer.id).info()).people?.size;
+  await expect.poll(known).toBe(2);
+  expect((await sam.users.getMe({})).waitingFor).toHaveLength(1);
+  await admit(jordan, { householdId, userId: sam.id, role: Role.EDITOR });
+  await sam.households.getHousehold({ householdId });
+});
+
+test.each(["is removed", "leaves"])("someone who %s doesn't ask to be let back in", async (how) => {
+  const jordan = await person("Jordan Lee");
+  const { householdId, computer } = await pairedHousehold(jordan);
+  const lost = await admitted(jordan, { householdId, computer }, "Sam Lee");
+  await report(computer, householdId, [jordan, lost]);
+  const sam = await startsAgain(lost);
+  const seen = async () => (await sam.users.getMe({})).households;
+  await expect.poll(seen).toMatchObject([{ needsInvite: true }]);
+  await askToJoin(sam, await invite(jordan, householdId));
+  if (how === "leaves") await lost.households.leaveHousehold({ householdId });
+  else await jordan.households.removeMember({ householdId, userId: sam.id });
+  expect((await jordan.households.getHousehold({ householdId })).joinRequests).toEqual([]);
+  expect((await sam.users.getMe({})).waitingFor).toEqual([]);
 });
 
 test("the last owner who can let others in has to stay", async () => {

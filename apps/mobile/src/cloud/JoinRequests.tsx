@@ -51,7 +51,7 @@ function Request({ householdId, details, request }: Props & { request: JoinReque
   function letIn() {
     setAnswer("in");
     change({
-      save: () => admit({ households, householdId, client }, userId, role),
+      save: () => admit({ households, householdId, client }, request, role),
       after,
       problems: { [Code.NotFound]: `${name} isn’t asking to join any more.` },
       done: currentRole ? `${name} is back in` : `${name} joined as ${aRole(role)}`,

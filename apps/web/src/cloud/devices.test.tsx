@@ -818,3 +818,18 @@ test("someone who lost their devices rejoins with the role they had", async () =
   await press("Let Sam Park back in");
   expect(await screen.findByText("is back in")).toBeDefined();
 });
+
+test("doesn’t let someone back in again who’s in since the page showed their request", async () => {
+  const owner = { user: jordan, role: "ROLE_OWNER" };
+  const member = { user: sam, role: "ROLE_EDITOR" };
+  const details = {
+    members: [owner, { ...member, needsInvite: true, lostDevices: true }],
+    joinRequests: [{ ...samAsks, currentRole: "ROLE_EDITOR" }],
+  };
+  const { asked } = openHousehold(details, done);
+  await screen.findByRole("button", { name: "Let Sam Park back in" });
+  Object.assign(details, { members: [owner, member], joinRequests: [] });
+  await press("Let Sam Park back in");
+  expect(await screen.findByText("is back in")).toBeDefined();
+  expect(asked).not.toHaveBeenCalled();
+});

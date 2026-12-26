@@ -883,7 +883,8 @@ type GetMeResponse struct {
 	state      protoimpl.MessageState `protogen:"open.v1"`
 	User       *User                  `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
 	Households []*Household           `protobuf:"bytes,2,rep,name=households,proto3" json:"households,omitempty"`
-	// Asked to join, and waiting for an owner. Only the id and name are filled in.
+	// Asked to join, and waiting for an owner. Only the id and name are filled in. Without those whose computer let the person
+	// back in already.
 	WaitingFor []*Household `protobuf:"bytes,3,rep,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
 	// The id of the identity whose device the session was linked to. Empty if it wasn't linked, and then every household whose
 	// computer knows an identity of this person has needs_invite.
@@ -1296,6 +1297,7 @@ type GetHouseholdResponse struct {
 	Household *Household             `protobuf:"bytes,1,opt,name=household,proto3" json:"household,omitempty"`
 	Members   []*Member              `protobuf:"bytes,2,rep,name=members,proto3" json:"members,omitempty"`
 	// The rest are for owners only.
+	// Without members whom the household's computer let back in already. AdmitMember still works for them.
 	JoinRequests []*JoinRequest `protobuf:"bytes,3,rep,name=join_requests,json=joinRequests,proto3" json:"join_requests,omitempty"`
 	// Filled in when admitting someone. Never owner.
 	SuggestedRole Role `protobuf:"varint,5,opt,name=suggested_role,json=suggestedRole,proto3,enum=moneymap.cloud.v1.Role" json:"suggested_role,omitempty"`

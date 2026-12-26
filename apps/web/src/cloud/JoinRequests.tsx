@@ -102,7 +102,7 @@ function Waiting({ householdId, when, request, suggested }: WaitingProps) {
           disabled={isSaving || !!when}
           onClick={() =>
             change({
-              save: () => admit({ households, householdId, client }, userId, role),
+              save: () => admit({ households, householdId, client }, request, role),
               problems: { [Code.NotFound]: `${name} isn’t asking to join any more.` },
               done: currentRole ? (
                 <>

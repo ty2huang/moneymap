@@ -21,15 +21,59 @@ import {
   ToServerSchema,
   UserService,
 } from "@moneymap/contract/cloud";
+import { sql } from "drizzle-orm";
+import { PgDatabase, PgSelectBase } from "drizzle-orm/pg-core";
 import { UnsecuredJWT } from "jose";
 import postgres from "postgres";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 
 const ORIGIN = env.APP_ORIGIN;
 
 export async function query(text: string, values: string[]) {
   const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
   return await sql.unsafe(text, values);
+}
+
+// Makes a call to the API, and signs the device out as soon as the call has had to take this many turns. The tests'
+// database can't have transactions wait for each other, so it's done in the call's own.
+export async function whileSigningOut(
+  { key }: Pick<Person, "key">,
+  call: () => Promise<unknown>,
+  turns = 1,
+) {
+  const { transaction } = PgDatabase.prototype;
+  const lock = PgSelectBase.prototype.for;
+  let taken = 0;
+  const begins = vi.spyOn(PgDatabase.prototype, "transaction");
+  const locks = vi.spyOn(PgSelectBase.prototype, "for");
+  begins.mockImplementation(function (this: PgDatabase<never>, work, config) {
+    return transaction.call(
+      this,
+      (tx) => {
+        locks.mockImplementation(function (this: PgSelectBase<never, never, never>, ...args) {
+          const query = lock.apply(this, args);
+          const { execute } = query as unknown as { execute: () => Promise<unknown> };
+          const andSignOut = async () => {
+            const rows = await execute();
+            if (++taken === turns) {
+              const publicKey = key.publicKey.toHex();
+              await tx.execute(sql`delete from sessions using device_sessions
+                where id = session_id and public_key = decode(${publicKey}, 'hex')`);
+            }
+            return rows;
+          };
+          return Object.assign(query, { execute: andSignOut });
+        });
+        return work(tx);
+      },
+      config,
+    );
+  });
+  const code = await codeOf(call());
+  begins.mockRestore();
+  locks.mockRestore();
+  expect(taken).toBeGreaterThanOrEqual(turns);
+  return code;
 }
 
 export const callWorker = (path: string, init?: RequestInit) =>

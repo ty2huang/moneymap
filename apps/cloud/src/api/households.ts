@@ -15,6 +15,7 @@ import { households, members } from "../db/schema";
 import { isUpdating, type ServerInfo } from "../homeServer";
 import { readPairingCode } from "../pairingCode";
 import { type Caller, callerKey, databaseKey, envKey } from "./context";
+import { checkStillSignedIn } from "./linkedDevice";
 import { listJoinRequests, listMembers, memberService } from "./members";
 import {
   atOneMoment,
@@ -164,7 +165,8 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const currency = readCurrency(request.currency);
     const timeZone = readTimeZone(request.timeZone);
 
-    const serverId = await (await pairingCode(context, request.pairingCode)).take();
+    const code = await pairingCode(context, request.pairingCode);
+    const serverId = await code.serverId();
     if (!serverId) throw wrongCode();
     const server = exports.HomeServer.getByName(serverId);
     const id = crypto.randomUUID();
@@ -173,6 +175,8 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const caller = values.get(callerKey)();
     const household = await db.transaction(async (tx) => {
       await claimServer(tx, serverId);
+      await checkStillSignedIn(tx, caller);
+      if ((await code.take()) !== serverId) throw wrongCode();
       if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
       const [row] = await tx
         .insert(households)
@@ -199,7 +203,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       const server = await serverOf(household);
       letInOnly(caller, server);
       const people = await listMembers(tx, caller, household.id, server);
-      const requests = role === "owner" ? await listJoinRequests(tx, householdId) : [];
+      const requests = role === "owner" ? await listJoinRequests(tx, householdId, server) : [];
       return { household, role, server, people, requests };
     });
     return {
@@ -279,6 +283,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
         throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
       }
       await claimServer(tx, newServerId);
+      await checkStillSignedIn(tx, caller);
       if ((await code.take()) !== newServerId) throw wrongCode();
       const id = crypto.randomUUID();
       const moving = await oldServer.startMovingOut(householdId, { id, to: newServerId, label });

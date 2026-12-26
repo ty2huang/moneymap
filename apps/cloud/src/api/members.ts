@@ -7,7 +7,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lte, notExists, or } from "drizzle
 import { households, invites, joinRequests, members, users } from "../db/schema";
 import type { ServerInfo } from "../homeServer";
 import { type Caller, callerKey, databaseKey } from "./context";
-import { statementsOf } from "./linkedDevice";
+import { checkStillSignedIn, statementsOf } from "./linkedDevice";
 import {
   changeAsMember,
   changeAsOwner,
@@ -19,6 +19,7 @@ import {
   type Queries,
   serverOf,
   type Transaction,
+  takeOwnTurn,
   takePersonsTurn,
   takeTurn,
 } from "./membership";
@@ -62,6 +63,7 @@ export async function listMembers(
 export async function listJoinRequests(
   db: Queries,
   householdId: string,
+  { people }: Pick<ServerInfo, "people">,
 ): Promise<MessageInitShape<typeof JoinRequestSchema>[]> {
   const rows = await db
     .select({ user: users, request: joinRequests, role: members.role })
@@ -81,6 +83,8 @@ export async function listJoinRequests(
   for (const { user, request, role } of rows) {
     const { askedAt, inviteKey, signature, identityId } = request;
     if (!inviteKey || !signature || !identityId) continue;
+    // The home computer let them back in, and the cloud may never hear that from the owner's app.
+    if (role && !needsInvite(people, user.id, identityId)) continue;
     listed.push({
       user: { id: user.id, name: user.name, email: user.email },
       askedAt: timestampFromDate(askedAt),
@@ -136,6 +140,7 @@ async function changeMember(
     const before = await ownersIn(tx, caller, householdId, server);
     const changed = await tx.update(members).set(change).where(person).returning();
     if (!changed.length) throw new ConnectError("no such person", Code.NotFound);
+    if (change.leftAt) await endJoinRequest(tx, householdId, userId);
     // Without one, nobody could let anyone else back in.
     if (before.has(userId) && !(await ownersIn(tx, caller, householdId, server)).size) {
       throw new ConnectError("the household needs an owner", Code.FailedPrecondition);
@@ -189,7 +194,8 @@ export const memberService = {
   },
 
   async askToJoin({ inviteKey, signature }, { values }) {
-    const { id: userId, device } = values.get(callerKey)();
+    const caller = values.get(callerKey)();
+    const { id: userId, device } = caller;
     if (!device) throw new ConnectError("start an identity first", Code.FailedPrecondition);
     const { identityId } = device;
     return values
@@ -197,7 +203,7 @@ export const memberService = {
       .transaction(async (tx) => {
         const { id: householdId } = await invitedTo(tx, inviteKey, userId);
         const household = await takeTurn(tx, householdId);
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         // Someone else may have used it, or an owner may have answered this person, during the wait.
         await invitedTo(tx, inviteKey, userId);
         const newest = (await statementsOf(tx, identityId)).at(-1);
@@ -243,6 +249,7 @@ export const memberService = {
     const newRole = readRole(role);
     const member = await changeAsOwner(db, caller, householdId, async (tx, household, server) => {
       await takePersonsTurn(tx, readUserId(userId));
+      await checkStillSignedIn(tx, caller);
       const request = await endJoinRequest(tx, householdId, userId, signature);
       if (!request) {
         throw new ConnectError("they aren't asking to join any more", Code.NotFound);
