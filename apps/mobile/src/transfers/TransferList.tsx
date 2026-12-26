@@ -11,7 +11,7 @@ import {
   useTransfers,
 } from "../household/household";
 import { DatedList } from "../lists/DatedList";
-import { AccountChip, DatesChip } from "../lists/filters";
+import { AccountChip, DatesChip, ReportPartChip } from "../lists/filters";
 import { NothingFound } from "../lists/Nothing";
 import { NothingYet } from "../lists/NothingYet";
 import { ALL } from "../lists/period";
@@ -54,6 +54,11 @@ export function TransferList() {
             onChange={(q) => store.setState({ q })}
           />
           <Chips>
+            <ReportPartChip
+              part={view.part}
+              accounts={accounts}
+              onRemove={() => store.setState({ part: null })}
+            />
             <DatesChip
               rows={rows}
               period={view.period}

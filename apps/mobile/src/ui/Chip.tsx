@@ -10,10 +10,11 @@ interface ChipProps {
   // What it chooses, such as "Account".
   what: string;
   isOn: boolean;
+  icon?: IconName;
   onPress: () => void;
 }
 
-export const Chip = ({ label, what, isOn, onPress }: ChipProps) => (
+export const Chip = ({ label, what, isOn, icon = "chevronDown", onPress }: ChipProps) => (
   <Pressable
     accessibilityRole="button"
     accessibilityLabel={`${what}: ${label}`}
@@ -24,7 +25,7 @@ export const Chip = ({ label, what, isOn, onPress }: ChipProps) => (
     <Txt color={isOn ? colors.deep : colors.text2} numberOfLines={1} style={styles.text}>
       {label}
     </Txt>
-    <Icon name="chevronDown" size={15} color={isOn ? colors.deep : colors.text3} />
+    <Icon name={icon} size={15} color={isOn ? colors.deep : colors.text3} />
   </Pressable>
 );
 

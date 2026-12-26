@@ -53,6 +53,15 @@ export function cashChange({ side, shares, price, fee }: Amounts): number | null
   return side === "buy" ? -(traded + fee) : traded - fee;
 }
 
+const countsIf = (isIn: (row: TradeRow) => boolean) => (row: TradeRow) =>
+  isComplete(row) && isIn(row) ? [row.accountId] : [];
+
+// The accounts that a trade counts for in a report's amounts, by the filter that those open the trades with.
+export const REPORT_FILTERS = {
+  feePayer: countsIf(({ fee }) => fee !== 0),
+  tradedIn: countsIf((row) => Boolean(cashChange(row))),
+} satisfies Record<string, (row: TradeRow) => string[]>;
+
 // Reports leave out a trade until it has all three.
 export const isComplete = ({ symbol, shares, price }: Pick<Trade, "symbol" | "shares" | "price">) =>
   symbol !== "" && shares !== null && price !== null;

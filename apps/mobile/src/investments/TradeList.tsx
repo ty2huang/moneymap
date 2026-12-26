@@ -13,7 +13,7 @@ import {
   useTrades,
 } from "../household/household";
 import { DatedList } from "../lists/DatedList";
-import { AccountChip, ChooserChip, DatesChip } from "../lists/filters";
+import { AccountChip, ChooserChip, DatesChip, ReportPartChip } from "../lists/filters";
 import { NothingFound } from "../lists/Nothing";
 import { NothingYet } from "../lists/NothingYet";
 import { ALL } from "../lists/period";
@@ -67,6 +67,11 @@ export function TradeList() {
         <>
           <SearchBox label="Search trades" value={view.q} onChange={(q) => store.setState({ q })} />
           <Chips>
+            <ReportPartChip
+              part={view.part}
+              accounts={accounts}
+              onRemove={() => store.setState({ part: null })}
+            />
             <DatesChip
               rows={rows}
               period={view.period}

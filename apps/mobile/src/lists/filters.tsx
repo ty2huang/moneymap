@@ -1,7 +1,9 @@
+import type { Account } from "@moneymap/client/data/model";
 import { useState } from "react";
 import { Chip } from "../ui/Chip";
 import { Chooser, type Option } from "../ui/Sheet";
 import { ALL, type Period, periodOf, periodOptions, periodText, START } from "./period";
+import { partText, type ReportPart } from "./view";
 
 interface ChooserChipProps<K extends string | null> {
   // What it chooses, such as "Account".
@@ -72,3 +74,15 @@ export const AccountChip = ({ options, accountId, onChoose }: AccountChipProps) 
     onChoose={onChoose}
   />
 );
+
+interface ReportPartChipProps {
+  part: ReportPart | null;
+  accounts: readonly Account[];
+  onRemove: () => void;
+}
+
+// Shows only while the list is about an amount in a report.
+export const ReportPartChip = ({ part, accounts, onRemove }: ReportPartChipProps) =>
+  part && (
+    <Chip what="Remove filter" label={partText(part, accounts)} icon="x" isOn onPress={onRemove} />
+  );

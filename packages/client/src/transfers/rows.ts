@@ -51,10 +51,20 @@ export interface Cost {
 }
 
 // Whose fee the server counts it as. Null without a fee.
-export const feePayerOf = (row: TransferRow): Account | null => {
+const feePayerOf = (row: TransferRow): Account | null => {
   const cost = costOf(row);
   return cost?.what === "fee" && cost.cents ? (row.from ?? row.to) : null;
 };
+
+const idsOf = (accounts: readonly (Account | null)[]) =>
+  accounts.flatMap((account) => account?.id ?? []);
+
+// The accounts that a transfer counts for in a report's amounts, by the filter that those open the transfers with.
+export const REPORT_FILTERS = {
+  to: ({ to }) => idsOf([to]),
+  feePayer: (row) => idsOf([feePayerOf(row)]),
+  account: ({ from, to }) => idsOf([from, to]),
+} satisfies Record<string, (row: TransferRow) => string[]>;
 
 // What didn't arrive.
 export function costOf(row: TransferRow): Cost | null {

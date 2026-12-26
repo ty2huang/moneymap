@@ -2,8 +2,8 @@ import type { Account, Side } from "@moneymap/client/data/model";
 import type { Security } from "@moneymap/client/data/securities";
 import {
   cashChange,
-  isComplete,
   isSplit,
+  REPORT_FILTERS,
   stockKey,
   type TradePatch,
   type TradeRow,
@@ -279,16 +279,13 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
 
 // For opening this page from an account's amounts in a report, with only the trades in them.
 export function reportFilters(accountName: SheetContext["accountName"]): NamedFilter<TradeRow>[] {
-  const inAccount = (isIn: (row: TradeRow) => boolean) => ({
-    keysOf: (row: TradeRow) => (isComplete(row) && isIn(row) ? [row.accountId] : []),
-    nameOf: accountName,
-  });
+  const { feePayer, tradedIn } = REPORT_FILTERS;
   return [
-    { key: "feePayer", label: "Fee paid from", filter: inAccount(({ fee }) => fee !== 0) },
+    { key: "feePayer", label: "Fee paid from", filter: { keysOf: feePayer, nameOf: accountName } },
     {
       key: "tradedIn",
       label: "Bought or sold in",
-      filter: inAccount((row) => Boolean(cashChange(row))),
+      filter: { keysOf: tradedIn, nameOf: accountName },
     },
   ];
 }

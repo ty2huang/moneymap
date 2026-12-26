@@ -5,8 +5,8 @@ import { same } from "@moneymap/client/lib/words";
 import {
   costOf,
   ELSEWHERE,
-  feePayerOf,
   isExchange,
+  REPORT_FILTERS,
   receivedIn,
   receivedOf,
   sentIn,
@@ -199,7 +199,7 @@ export const ownAccountFilter = (accounts: Account[]): NamedFilter<TransferRow> 
   key: "account",
   label: "Account",
   filter: {
-    keysOf: ({ from, to }) => [from, to].flatMap((account) => account?.id ?? []),
+    keysOf: REPORT_FILTERS.account,
     nameOf: nameIn(accounts),
   },
 });
@@ -209,10 +209,7 @@ export const feePayerFilter = (accounts: Account[]): NamedFilter<TransferRow> =>
   key: "feePayer",
   label: "Fee paid from",
   filter: {
-    keysOf(row) {
-      const payer = feePayerOf(row);
-      return payer ? [payer.id] : [];
-    },
+    keysOf: REPORT_FILTERS.feePayer,
     nameOf: nameIn(accounts),
   },
 });

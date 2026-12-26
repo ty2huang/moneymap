@@ -100,12 +100,15 @@ export function behind({ drill }: PivotRow): Behind | null {
   if (!drill) return null;
   const { page, filters } = drill;
   if (page !== "/transactions") {
-    const accounts = Object.values(filters).flatMap(({ keys = [] }) => keys);
-    const [only] = accounts;
+    const [[filter, { keys: accountIds = [] }] = ["", {}]] = Object.entries(filters);
+    const [only = null, ...others] = accountIds;
+    const isOneAccount = filter === "account" && !others.length;
     return {
       page: page === "/transfers" ? "transfers" : "investments",
-      // Only one account can be chosen there. With more, the dates still help.
-      view: { ...wholeListView, accountId: (accounts.length === 1 && only) || null },
+      view: {
+        ...wholeListView,
+        ...(isOneAccount ? { accountId: only } : { part: { filter, accountIds } }),
+      },
     };
   }
   const { category, subcategory, type } = filters;
