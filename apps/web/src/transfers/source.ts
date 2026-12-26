@@ -15,7 +15,7 @@ import type { Household } from "../app/household";
 import { namedFilters } from "../sheet/filters";
 import { recordSheet, sheetSettings } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
-import { nameIn, type SheetContext, transferColumns } from "./columns";
+import { nameIn, ownAccountFilter, type SheetContext, transferColumns } from "./columns";
 
 export interface TransferData extends SheetData<TransferRow, TransferPatch> {
   rows: TransferRow[];
@@ -44,7 +44,10 @@ export function transferSource(household: Household): TransferSource {
         startFrom,
         context,
         columns: transferColumns(context),
-        hiddenFilters: namedFilters(REPORT_FILTERS, nameIn(accounts)),
+        hiddenFilters: [
+          ownAccountFilter(accounts),
+          ...namedFilters(REPORT_FILTERS, nameIn(accounts)),
+        ],
         accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
         makeBlank: (date: string, accountId: string) => blankTransfer(account, date, accountId),
       };

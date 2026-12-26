@@ -54,9 +54,10 @@ export interface Cost {
 // What didn't arrive.
 export function costOf(row: TransferRow): Cost | null {
   if (row.sent === null || row.received === null || isExchange(row)) return null;
-  const isLoan = row.to !== null && groupOf(row.to) === "loan";
-  return { what: isLoan ? "interest" : "fee", cents: row.sent - row.received };
+  return { what: isLoan(row.to) ? "interest" : "fee", cents: row.sent - row.received };
 }
+
+const isLoan = (account: Account | null) => account !== null && groupOf(account) === "loan";
 
 const idsOf = (accounts: readonly (Account | null)[]) =>
   accounts.flatMap((account) => account?.id ?? []);
@@ -66,6 +67,13 @@ const costFrom = (row: TransferRow, what: Cost["what"], payer: Account | null) =
   return cost?.what === what && cost.cents ? idsOf([payer]) : [];
 };
 
+function loansPaid(row: TransferRow): string[] {
+  const { from, to, sent, received } = row;
+  const paid = isLoan(to) && (sent ?? received);
+  const borrowed = isLoan(from) && ((to && receivedOf(row)) ?? sent);
+  return idsOf([paid ? to : null, borrowed ? from : null]);
+}
+
 // They count a transfer for the same accounts as the server's reports do.
 export const REPORT_FILTERS = {
   interest: { label: "Interest on", accountsOf: (row) => costFrom(row, "interest", row.to) },
@@ -73,7 +81,7 @@ export const REPORT_FILTERS = {
     label: "Fee paid from",
     accountsOf: (row) => costFrom(row, "fee", row.from ?? row.to),
   },
-  account: { label: "To or from", accountsOf: ({ from, to }) => idsOf([from, to]) },
+  loan: { label: "Paid to or from", accountsOf: loansPaid },
 } satisfies ReportFilters<TransferRow>;
 
 // What a search looks through.
@@ -99,7 +107,7 @@ export function totalsOf(
     cents: receivedOf(row) ?? 0,
     currency: receivedIn(row, home),
   });
-  const loans = rows.filter(({ to }) => to && groupOf(to) === "loan");
+  const loans = rows.filter(({ to }) => isLoan(to));
   const costs = rows.flatMap((row) => {
     const { cents = 0 } = costOf(row) ?? {};
     return cents ? [{ cents, currency: sentIn(row, home) }] : [];

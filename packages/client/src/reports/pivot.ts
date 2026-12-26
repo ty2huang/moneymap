@@ -115,7 +115,7 @@ const LOAN_PAYMENTS: AccountGroup = {
   section: "loanPayments",
   label: "Loan payments",
   page: "/transfers",
-  filter: "account",
+  filter: "loan",
 };
 const STOCK_TRADES: AccountGroup = {
   section: "stockTrades",

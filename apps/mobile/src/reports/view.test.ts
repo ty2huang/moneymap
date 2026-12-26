@@ -103,11 +103,8 @@ test("doesn't open a list that would show more than the amount", () => {
 test("finds the transfers and trades behind an amount", () => {
   const drill = (page: "/transfers" | "/investments", filter: string, keys: string[]) =>
     behind(row("x", {}, { drill: { page, filters: { [filter]: { keys } } } }));
-  expect(drill("/transfers", "account", ["loan"])).toMatchObject({
-    page: "transfers",
-    view: { accountId: "loan", part: null },
-  });
   expect(drill("/transfers", "feePayer", ["chequing"])).toMatchObject({
+    page: "transfers",
     view: { accountId: null, part: { filter: "feePayer", accountIds: ["chequing"] } },
   });
   expect(drill("/investments", "tradedIn", ["a", "b"])).toMatchObject({

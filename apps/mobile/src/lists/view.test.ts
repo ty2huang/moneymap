@@ -6,9 +6,9 @@ import { expect, test } from "vitest";
 import { tradeBook } from "../investments/book";
 import { tradesShown, tradesStillThere, wholeTradeView } from "../investments/view";
 import { transferBook } from "../transfers/book";
-import { transfersShown, transfersStillThere } from "../transfers/view";
+import { onlyAccountIn, transfersShown, transfersStillThere } from "../transfers/view";
 import { ALL } from "./period";
-import { partText, wholeListView } from "./view";
+import { partText, type ReportPart, wholeListView } from "./view";
 
 const transfer = (id: string, patch: Partial<Transfer>): Transfer => ({
   id,
@@ -51,6 +51,7 @@ const records: Records = {
     transfer("payment", { toId: "loan", received: 4000 }),
     transfer("payment-without-interest", { toId: "loan", received: 10000 }),
     transfer("borrowed", { fromId: "loan", toId: "chequing" }),
+    transfer("unfinished", { toId: "loan", sent: null }),
   ]),
   trade: byId([
     trade("free", {}),
@@ -73,7 +74,7 @@ test("an amount in a report opens only the transfers that count in it", () => {
   expect(shown("feePayer", ["chequing"])).toEqual(["with-fee"]);
   expect(shown("feePayer", ["chequing", "savings"])).toEqual(["with-fee", "with-their-fee"]);
   expect(shown("interest", ["loan"])).toEqual(["payment"]);
-  expect(shown("account", ["loan"])).toEqual(["borrowed", "payment", "payment-without-interest"]);
+  expect(shown("loan", ["loan"])).toEqual(["borrowed", "payment", "payment-without-interest"]);
 });
 
 test("an amount in a report opens only the trades that count in it", () => {
@@ -88,6 +89,16 @@ test("an amount in a report opens only the trades that count in it", () => {
   expect(shown("feePayer", ["tfsa"])).toEqual(["with-fee"]);
   expect(shown("feePayer", ["tfsa", "rrsp"])).toEqual(["elsewhere", "with-fee"]);
   expect(shown("tradedIn", ["tfsa"])).toEqual(["free", "with-fee"]);
+});
+
+test("knows whose money came in or went out", () => {
+  const only = (part: ReportPart | null, accountId: string | null = null) =>
+    onlyAccountIn({ ...wholeListView, accountId, part });
+  expect(only(null)).toBeNull();
+  expect(only(null, "chequing")).toBe("chequing");
+  expect(only({ filter: "loan", accountIds: ["loan"] })).toBe("loan");
+  expect(only({ filter: "loan", accountIds: ["loan", "other-loan"] })).toBeNull();
+  expect(only({ filter: "feePayer", accountIds: ["chequing"] })).toBeNull();
 });
 
 test("says what it shows, until its accounts are gone", () => {

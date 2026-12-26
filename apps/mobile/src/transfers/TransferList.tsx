@@ -20,7 +20,7 @@ import { Chips } from "../ui/Chip";
 import { SearchBox } from "../ui/Sheet";
 import { Sums, sumsOf } from "../ui/Sums";
 import { BESIDE_BADGES, TransferLine } from "./TransferLine";
-import { transfersShown, transfersStillThere } from "./view";
+import { onlyAccountIn, transfersShown, transfersStillThere } from "./view";
 
 export function TransferList() {
   const { transfers: store } = useHousehold().views;
@@ -73,7 +73,7 @@ export function TransferList() {
               onChoose={(accountId) => store.setState({ accountId })}
             />
           </Chips>
-          <Sums sums={sumsOf(totalsOf(shown, filter.accountId, home), home)} />
+          <Sums sums={sumsOf(totalsOf(shown, onlyAccountIn(filter), home), home)} />
         </>
       }
       empty={

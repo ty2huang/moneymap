@@ -13,7 +13,7 @@ import {
   type TransferRow,
 } from "@moneymap/client/transfers/rows";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
-import type { Column, Parsed } from "../sheet/types";
+import type { Column, NamedFilter, Parsed } from "../sheet/types";
 
 const COSTS = { fee: "Fee", interest: "Interest" };
 
@@ -192,3 +192,13 @@ export function transferColumns(context: SheetContext): TransferColumn[] {
     },
   ];
 }
+
+// Either end, for opening this page from somewhere that's about one account.
+export const ownAccountFilter = (accounts: Account[]): NamedFilter<TransferRow> => ({
+  key: "account",
+  label: "To or from",
+  filter: {
+    keysOf: ({ from, to }) => [from, to].flatMap((account) => account?.id ?? []),
+    nameOf: nameIn(accounts),
+  },
+});

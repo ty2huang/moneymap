@@ -158,15 +158,24 @@ describe("saving a form that was open for a while", () => {
 });
 
 test("counts for the same accounts as in the reports", () => {
-  const { interest, feePayer, account: eitherEnd } = REPORT_FILTERS;
+  const { interest, feePayer, loan } = REPORT_FILTERS;
   const foundBy = (patch: TransferPatch) =>
-    [interest, feePayer, eitherEnd].map(({ accountsOf }) => accountsOf(rowOf(transfer(patch))));
-  const both = ["chequing", "savings"];
-  expect(foundBy({ received: 9800 })).toEqual([[], ["chequing"], both]);
-  expect(foundBy({ fromId: null, received: 9800 })).toEqual([[], ["savings"], ["savings"]]);
-  expect(foundBy({ received: null })).toEqual([[], [], both]);
-  expect(foundBy({ received: 10000 })).toEqual([[], [], both]);
-  const payment = ["chequing", "mortgage"];
-  expect(foundBy({ toId: "mortgage", received: 4000 })).toEqual([["mortgage"], [], payment]);
-  expect(foundBy({ toId: "mortgage", received: 10000 })).toEqual([[], [], payment]);
+    [interest, feePayer, loan].map(({ accountsOf }) => accountsOf(rowOf(transfer(patch))));
+  expect(foundBy({ received: 9800 })).toEqual([[], ["chequing"], []]);
+  expect(foundBy({ fromId: null, received: 9800 })).toEqual([[], ["savings"], []]);
+  expect(foundBy({ received: null })).toEqual([[], [], []]);
+  expect(foundBy({ received: 10000 })).toEqual([[], [], []]);
+
+  const paid = { toId: "mortgage" };
+  expect(foundBy({ ...paid, received: 4000 })).toEqual([["mortgage"], [], ["mortgage"]]);
+  expect(foundBy({ ...paid, received: 10000 })).toEqual([[], [], ["mortgage"]]);
+  expect(foundBy({ ...paid, sent: null, received: 4000 })).toEqual([[], [], ["mortgage"]]);
+  expect(foundBy({ ...paid, sent: null })).toEqual([[], [], []]);
+
+  const borrowed = { fromId: "mortgage", toId: "chequing" };
+  expect(foundBy(borrowed)).toEqual([[], [], ["mortgage"]]);
+  expect(foundBy({ ...borrowed, toId: "dollars" })).toEqual([[], [], ["mortgage"]]);
+  expect(foundBy({ ...borrowed, sent: null })).toEqual([[], [], []]);
+  // Only what was sent counts when it went elsewhere.
+  expect(foundBy({ ...borrowed, toId: null, sent: null, received: 4000 })).toEqual([[], [], []]);
 });

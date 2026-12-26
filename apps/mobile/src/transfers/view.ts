@@ -16,6 +16,12 @@ export const transfersStillThere = (
   ...accountsStillThere(view, accounts),
 });
 
+// Whose money came in or went out, if that's what is shown.
+export function onlyAccountIn({ accountId, part }: ListView): string | null {
+  const [only = null, ...others] = part?.filter === "loan" ? part.accountIds : [];
+  return accountId ?? (others.length ? null : only);
+}
+
 export function transfersShown(
   { rows, searchText }: TransferData,
   view: ListView,

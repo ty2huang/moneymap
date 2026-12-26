@@ -18,7 +18,10 @@ export function TransfersPage({ filters }: { filters: Filters | undefined }) {
   const [model] = useState(() => new SheetModel(source, filters));
   const { context } = useSyncExternalStore(source.subscribe, source.read);
   const { home } = context;
-  const accountIds = useStore(model.store, (s) => s.view.filters.account?.keys);
+  const accountIds = useStore(
+    model.store,
+    (s) => (s.view.filters.account ?? s.view.filters.loan)?.keys,
+  );
   const ownId = accountIds?.length === 1 ? accountIds[0] : undefined;
 
   return (
