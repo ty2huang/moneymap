@@ -358,13 +358,20 @@ export class PersonsDevices {
   // The new device can have replaced its request since, or stopped asking. Another of the person's devices can also have
   // approved it.
   async decline(deviceKey: Uint8Array): Promise<"declined" | "approved"> {
+    let failure: unknown;
     for (let i = 0; i < MAX_TRIES; i++) {
       const { identity, approvals } = await this.#lookLinked();
       if (identity.has(deviceKey)) return "approved";
       const approval = approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
       if (!approval) return "declined";
-      const sent = this.#options.api.declineApproval({ approvalId: approval.id });
-      if (await unlessGone(sent)) return "declined";
+      if (failure) throw failure;
+      try {
+        await this.#options.api.declineApproval({ approvalId: approval.id });
+        return "declined";
+      } catch (error) {
+        // Others can mean that it worked without the answer getting here.
+        if (codeOf(error) !== Code.NotFound) failure = error;
+      }
     }
     throw new Error("The new device keeps replacing its request");
   }
@@ -391,8 +398,8 @@ export class PersonsDevices {
     const { api, store, userId } = this.#options;
     let identity = known;
     for (let i = 1; identity.devices.get(bytesToHex(deviceKey)) !== isAdded; i++) {
+      const statement = await (isAdded ? addDevice : removeDevice)(key, identity, deviceKey);
       try {
-        const statement = await (isAdded ? addDevice : removeDevice)(key, identity, deviceKey);
         const change = { statement, ...(approvalId && { approvalId }) };
         await api.changeDevices(change, signal ? { signal } : {});
         const changed = identity.with(statement);
@@ -400,10 +407,17 @@ export class PersonsDevices {
         return changed;
       } catch (error) {
         // Another device can have changed the list first, or it worked without the answer getting here.
-        const now = await this.#lookLinked(signal).catch(() => null);
-        const isDone = now?.identity.devices.get(bytesToHex(deviceKey)) === isAdded;
+        const now = await this.#lookLinked(signal).catch((reason) => {
+          const isOut = codeOf(reason) === Code.Unauthenticated;
+          const wasOut = codeOf(error) === Code.Unauthenticated;
+          if (isOut && !wasOut && isSameKey(deviceKey, key.publicKey)) return null;
+          throw error;
+        });
+        // This device removed itself, which signed it out.
+        if (!now) return identity.with(statement);
+        const isDone = now.identity.devices.get(bytesToHex(deviceKey)) === isAdded;
         const canGoOn = codeOf(error) === Code.Aborted && i < MAX_TRIES;
-        if (!now || !(isDone || canGoOn)) throw error;
+        if (!isDone && !canGoOn) throw error;
         ({ identity } = now);
       }
     }

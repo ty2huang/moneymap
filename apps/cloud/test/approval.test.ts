@@ -174,24 +174,44 @@ test("declining a device says if another one approved it already", async () => {
   expect(await first.own.decline(approval?.deviceKey ?? new Uint8Array())).toBe("approved");
 });
 
-test("a device can be removed although the answer to that got lost", async () => {
+test("a device is declined although the answer to that got lost", async () => {
   const first = await deviceOf();
   await linked(first);
-  const second = await deviceOf(first.account);
-  const { codes, approved } = await showCodes(second);
+  const { approved } = await showCodes(await deviceOf(first.account));
   await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
-  await type(first, codes[0] ?? "");
-  await approved;
-  const now = await linked(first);
-  const { key } = await linked(second);
-  const { changeDevices } = first.api.devices;
-  vi.spyOn(first.api.devices, "changeDevices").mockImplementationOnce(async (request) => {
-    await changeDevices(request);
+  const [approval] = (await linked(first)).approvals;
+  const { declineApproval } = first.api.devices;
+  vi.spyOn(first.api.devices, "declineApproval").mockImplementationOnce(async (request) => {
+    await declineApproval(request);
     throw new Error("offline");
   });
-  const { identity } = await first.own.remove(now, key.publicKey);
-  expect(identity.has(key.publicKey)).toBe(false);
+  expect(await first.own.decline(approval?.deviceKey ?? new Uint8Array())).toBe("declined");
+  expect(await approved).toBe("Unauthenticated");
 });
+
+test.each(["another", "itself"])(
+  "a device removes %s although the answer got lost",
+  async (which) => {
+    const first = await deviceOf();
+    await linked(first);
+    const second = await deviceOf(first.account);
+    const { codes, approved } = await showCodes(second);
+    await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+    await type(first, codes[0] ?? "");
+    await approved;
+    const { key } = await linked(second);
+    const by = which === "itself" ? second : first;
+    const { changeDevices } = by.api.devices;
+    const now = await linked(by);
+    vi.spyOn(by.api.devices, "changeDevices").mockImplementationOnce(async (request) => {
+      await changeDevices(request);
+      throw new Error("offline");
+    });
+    const { identity } = await by.own.remove(now, key.publicKey);
+    expect(identity.has(key.publicKey)).toBe(false);
+    expect((await linked(first)).devices).toHaveLength(1);
+  },
+);
 
 test("a removed device comes back with another key", async () => {
   const first = await deviceOf();

@@ -5,13 +5,17 @@ const phone = vi.hoisted(() => ({
   keychain: new Map<string, string>(),
   files: new Map<string, number>(),
   isFull: false,
+  fillsUp: false,
 }));
 
 vi.mock("react-native", () => ({ Platform: { OS: "android" } }));
 vi.mock("expo-secure-store", () => ({
   WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
   getItem: (key: string) => phone.keychain.get(key) ?? null,
-  setItem: (key: string, value: string) => void phone.keychain.set(key, value),
+  setItem(key: string, value: string) {
+    phone.keychain.set(key, value);
+    phone.isFull ||= phone.fillsUp;
+  },
 }));
 vi.mock("expo-file-system", () => ({
   File: class {
@@ -34,6 +38,7 @@ vi.mock("expo-file-system", () => ({
 
 beforeEach(() => {
   phone.isFull = false;
+  phone.fillsUp = false;
 });
 
 test("says so when a full phone may not have saved something", () => {
@@ -41,9 +46,15 @@ test("says so when a full phone may not have saved something", () => {
   expect(secrets.get("device")).toBe("key");
   phone.isFull = true;
   expect(() => secrets.keep("device", "another")).toThrow();
+  expect(secrets.get("device")).toBe("key");
+
+  phone.isFull = false;
+  phone.fillsUp = true;
+  expect(() => secrets.keep("device", "another")).toThrow();
   expect(phone.files.size).toBe(0);
   expect(() => secrets.get("device")).toThrow();
   phone.isFull = false;
+  phone.fillsUp = false;
   expect(secrets.get("device")).toBe("another");
   phone.isFull = true;
   expect(secrets.get("device")).toBe("another");

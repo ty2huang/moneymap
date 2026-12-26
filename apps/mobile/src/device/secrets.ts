@@ -35,6 +35,8 @@ export const secrets = {
   // full phone keeps it from saving something, and still returns it until then. A file does say so. After that, get tries
   // to keep it again first.
   keep(key: string, value: string) {
+    // Before it replaces what's there, and after, because saving it can take the last room.
+    prove();
     secrets.set(key, value);
     unproven.set(key, value);
     prove();

@@ -77,7 +77,7 @@ export function Approvals({ children }: { children: ReactNode }) {
     onSuccess(outcome, approval) {
       close(approval);
       if (outcome === "declined") setIsSomeoneElse(true);
-      else toast(approvedElsewhereText(approval.name), "info");
+      else toast(approvedElsewhereText(approval.name), "error");
     },
     onError: () =>
       toast("That device is still waiting. Check your connection and try again.", "error"),

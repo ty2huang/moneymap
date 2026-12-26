@@ -82,7 +82,7 @@ export function Approvals({ children }: { children: ReactNode }) {
       if (!isSignedIn()) return;
       close(approval);
       if (outcome === "declined") setIsSomeoneElse(true);
-      else toast(approvedElsewhereText(approval.name), "info");
+      else toast(approvedElsewhereText(approval.name), "bad");
     },
     onError: (_error, _approval, isSignedIn) =>
       isSignedIn?.() &&
