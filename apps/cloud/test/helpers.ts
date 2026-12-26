@@ -21,7 +21,8 @@ import {
   ToServerSchema,
   UserService,
 } from "@moneymap/contract/cloud";
-import { PgDatabase } from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
+import { PgDatabase, PgSelectBase } from "drizzle-orm/pg-core";
 import { UnsecuredJWT } from "jose";
 import postgres from "postgres";
 import { expect, vi } from "vitest";
@@ -33,22 +34,45 @@ export async function query(text: string, values: string[]) {
   return await sql.unsafe(text, values);
 }
 
-// Makes a call to the API, and signs the device out between the check of its session and the change. The tests' database
-// can't have calls wait for each other's transactions, which is when that would happen.
-export async function whileSigningOut({ key }: Pick<Person, "key">, call: () => Promise<unknown>) {
+// Makes a call to the API, and signs the device out as soon as the call has had to take this many turns. The tests'
+// database can't have transactions wait for each other, so it's done in the call's own.
+export async function whileSigningOut(
+  { key }: Pick<Person, "key">,
+  call: () => Promise<unknown>,
+  turns = 1,
+) {
   const { transaction } = PgDatabase.prototype;
-  const waiting = vi.spyOn(PgDatabase.prototype, "transaction");
-  waiting.mockImplementationOnce(async function (this: PgDatabase<never>, ...args) {
-    await query(
-      `delete from sessions using device_sessions
-       where id = session_id and public_key = decode($1, 'hex')`,
-      [key.publicKey.toHex()],
+  const lock = PgSelectBase.prototype.for;
+  let taken = 0;
+  const begins = vi.spyOn(PgDatabase.prototype, "transaction");
+  const locks = vi.spyOn(PgSelectBase.prototype, "for");
+  begins.mockImplementation(function (this: PgDatabase<never>, work, config) {
+    return transaction.call(
+      this,
+      (tx) => {
+        locks.mockImplementation(function (this: PgSelectBase<never, never, never>, ...args) {
+          const query = lock.apply(this, args);
+          const { execute } = query as unknown as { execute: () => Promise<unknown> };
+          const andSignOut = async () => {
+            const rows = await execute();
+            if (++taken === turns) {
+              const publicKey = key.publicKey.toHex();
+              await tx.execute(sql`delete from sessions using device_sessions
+                where id = session_id and public_key = decode(${publicKey}, 'hex')`);
+            }
+            return rows;
+          };
+          return Object.assign(query, { execute: andSignOut });
+        });
+        return work(tx);
+      },
+      config,
     );
-    return transaction.apply(this, args);
   });
   const code = await codeOf(call());
-  expect(waiting).toHaveBeenCalled();
-  waiting.mockRestore();
+  begins.mockRestore();
+  locks.mockRestore();
+  expect(taken).toBeGreaterThanOrEqual(turns);
   return code;
 }
 

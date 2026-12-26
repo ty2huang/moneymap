@@ -5,7 +5,7 @@ import type { Database } from "../db";
 import { devices, households, members, users } from "../db/schema";
 import type { KnownPeople, ServerInfo } from "../homeServer";
 import type { Caller } from "./context";
-import { checkStillSignedIn, newestIdentities, newestIdentity } from "./linkedDevice";
+import { checkStillSignedIn, newestIdentities, newestIdentity, type Session } from "./linkedDevice";
 import type { MemberRole } from "./roles";
 
 // A database, or a transaction in it.
@@ -171,7 +171,7 @@ export async function takePersonsTurn(tx: Transaction, userId: string) {
     .for("no key update");
 }
 
-export async function takeOwnTurn(tx: Transaction, caller: Caller) {
+export async function takeOwnTurn(tx: Transaction, caller: Session) {
   await takePersonsTurn(tx, caller.id);
   await checkStillSignedIn(tx, caller);
 }

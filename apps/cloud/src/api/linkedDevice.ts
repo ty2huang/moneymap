@@ -40,8 +40,13 @@ export async function deviceOf(db: Database, sessionId: string): Promise<LinkedD
   return linked;
 }
 
+export interface Session extends Pick<Caller, "id" | "sessionId"> {
+  // Only for a change that depends on it.
+  device?: LinkedDevice | undefined;
+}
+
 // For after a wait, in which another device can have removed the caller's or signed it out.
-export async function checkStillSignedIn(tx: Queries, { sessionId, device }: Caller) {
+export async function checkStillSignedIn(tx: Queries, { sessionId, device }: Session) {
   const [now] = await tx
     .select({ identityId: deviceSessions.identityId, publicKey: deviceSessions.publicKey })
     .from(sessions)
@@ -52,7 +57,7 @@ export async function checkStillSignedIn(tx: Queries, { sessionId, device }: Cal
   const isSameDevice =
     now.identityId?.toHex() === device.identityId.toHex() &&
     now.publicKey?.toHex() === device.publicKey.toHex();
-  // By another page of the same browser. The app can try again as that device.
+  // By another page of the same browser.
   if (!isSameDevice) throw new ConnectError("linked to another device", Code.Aborted);
 }
 

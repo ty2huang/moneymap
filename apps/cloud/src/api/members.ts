@@ -7,7 +7,7 @@ import { and, asc, eq, gt, isNotNull, isNull, lte, notExists, or } from "drizzle
 import { households, invites, joinRequests, members, users } from "../db/schema";
 import type { ServerInfo } from "../homeServer";
 import { type Caller, callerKey, databaseKey } from "./context";
-import { statementsOf } from "./linkedDevice";
+import { checkStillSignedIn, statementsOf } from "./linkedDevice";
 import {
   changeAsMember,
   changeAsOwner,
@@ -245,6 +245,7 @@ export const memberService = {
     const newRole = readRole(role);
     const member = await changeAsOwner(db, caller, householdId, async (tx, household, server) => {
       await takePersonsTurn(tx, readUserId(userId));
+      await checkStillSignedIn(tx, caller);
       const request = await endJoinRequest(tx, householdId, userId, signature);
       if (!request) {
         throw new ConnectError("they aren't asking to join any more", Code.NotFound);

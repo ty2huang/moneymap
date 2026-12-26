@@ -172,11 +172,16 @@ test("a device that's removed while its call waits can't change anything any mor
   const { householdId } = await pairedHousehold(sam);
   await startsAgain(sam);
   const { approvalId } = await ask(await anotherDevice(sam));
+  const alex = await person("Alex Kim");
+  await askToJoin(alex, await invite(sam, householdId));
+  const joining = (await sam.households.getHousehold({ householdId })).joinRequests[0];
+  const admitted = { householdId, userId: alex.id, role: Role.OWNER };
   const seen = async () => {
     const back = await signsInAgain(sam);
     const { newerIdentityAt, approvals, devices } = await devicesSeenBy(back);
-    const { household } = await back.households.getHousehold({ householdId });
-    return { newerIdentityAt, approvals, names: [devices[0]?.name, household?.name] };
+    const { household, members } = await back.households.getHousehold({ householdId });
+    const names = [devices[0]?.name, household?.name, ...members.map(({ user }) => user?.name)];
+    return { newerIdentityAt, approvals, names };
   };
   const before = await seen();
   expect(before).toMatchObject({ newerIdentityAt: {}, approvals: [{}] });
@@ -192,6 +197,10 @@ test("a device that's removed while its call waits can't change anything any mor
     const removed = await signsInAgain(sam);
     expect(await whileSigningOut(removed, () => call(removed))).toBe("Unauthenticated");
   }
+  const removed = await signsInAgain(sam);
+  const signature = joining?.signature ?? new Uint8Array();
+  const admitting = () => removed.households.admitMember({ ...admitted, signature });
+  expect(await whileSigningOut(removed, admitting, 2)).toBe("Unauthenticated");
   expect(await seen()).toEqual(before);
 });
 

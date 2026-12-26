@@ -281,6 +281,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
         throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
       }
       await claimServer(tx, newServerId);
+      await checkStillSignedIn(tx, caller);
       if ((await code.take()) !== newServerId) throw wrongCode();
       const id = crypto.randomUUID();
       const moving = await oldServer.startMovingOut(householdId, { id, to: newServerId, label });

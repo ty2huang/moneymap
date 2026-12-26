@@ -311,19 +311,15 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
   },
 
   async linkSession({ deviceKey, signature }, { values }) {
-    const caller = values.get(callerKey)();
-    const { id: userId, sessionId } = caller;
+    const { id: userId, sessionId } = values.get(callerKey)();
     await checkSession(deviceKey, sessionId, signature);
     await values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takeOwnTurn(tx, caller);
+        await takeOwnTurn(tx, { id: userId, sessionId });
         const identity = await identityWith(tx, userId, deviceKey);
         if (!identity) throw notListed();
         const device = { identityId: identity.id, publicKey: deviceKey };
-        // Otherwise this could link the session just after the device was removed and its sessions were ended.
-        const [row] = await tx.select().from(devices).where(isDevice(device)).for("update");
-        if (row?.removedAt !== null) throw notListed();
         await link(tx, sessionId, device);
         await tx.update(devices).set({ lastUsedAt: new Date() }).where(isDevice(device));
       });
@@ -332,8 +328,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
 
   async startIdentity({ statement: signed, signature, name, kind, replaces }, context) {
     await limitTries(context);
-    const caller = context.values.get(callerKey)();
-    const { id: userId, sessionId } = caller;
+    const { id: userId, sessionId } = context.values.get(callerKey)();
     const statement = await readStatement(signed);
     const { signedBy: publicKey, previous } = statement;
     const added = changeIn(statement);
@@ -349,7 +344,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takeOwnTurn(tx, caller);
+        await takeOwnTurn(tx, { id: userId, sessionId });
         const newest = await newestIdentity(tx, userId);
         if (!isSame(newest?.id ?? new Uint8Array(), replaces)) throw hasChanged();
         const [started] = await tx
@@ -375,8 +370,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
 
   async askForApproval({ deviceKey, name, kind, cpace, signature }, context) {
     await limitTries(context);
-    const caller = context.values.get(callerKey)();
-    const { id: userId, sessionId } = caller;
+    const { id: userId, sessionId } = context.values.get(callerKey)();
     await checkSession(deviceKey, sessionId, signature);
     const asked = {
       id: crypto.randomUUID(),
@@ -389,7 +383,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takeOwnTurn(tx, caller);
+        await takeOwnTurn(tx, { id: userId, sessionId });
         if (await identityWith(tx, userId, deviceKey)) {
           throw new ConnectError("on the person's list already", Code.AlreadyExists);
         }
