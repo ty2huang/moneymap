@@ -359,8 +359,8 @@ service DeviceService {
   // FAILED_PRECONDITION if the device's key is or was on another one. Make a new key then.
   rpc StartIdentity(StartIdentityRequest) returns (StartIdentityResponse);
 
-  // From the new device. It replaces its last request, and stops working after 10 minutes. RESOURCE_EXHAUSTED after a few
-  // in a minute.
+  // From the new device. It replaces its last request, and stops working after 10 minutes. ALREADY_EXISTS if it was
+  // approved since, and RESOURCE_EXHAUSTED after a few in a minute.
   rpc AskForApproval(AskForApprovalRequest) returns (AskForApprovalResponse);
   // For both devices, to call about every second until there's an answer. NOT_FOUND once it's over: it was approved,
   // declined, replaced, withdrawn or ran out.

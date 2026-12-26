@@ -106,6 +106,55 @@ test("a wrong code is said to be wrong, and five of them are too many", async ()
   expect((await second.own.look()).is).toBe("unlinked");
 });
 
+test("a device that signed in again is approved with its latest code", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const before = await deviceOf(first.account);
+  const left = await showCodes(before);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  left.stop();
+  await left.approved;
+  const [old] = (await linked(first)).approvals;
+  const { codes, approved } = await showCodes(await deviceOf(first.account, before.store));
+  await expect.poll(async () => (await linked(first)).approvals[0]?.id).not.toBe(old?.id);
+  expect((await linked(first)).approvals).toHaveLength(1);
+  expect(await type(first, codes[0] ?? "")).toBe("approved");
+  expect(await approved).toBe("approved");
+});
+
+test("a device that asks again just after it was approved finds that out", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const second = await deviceOf(first.account);
+  const waiting = await unlinked(second);
+  const { codes, stop } = await showCodes(second);
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  await type(first, codes[0] ?? "");
+  stop();
+  const again = second.own.waitForApproval(waiting, {
+    onChange: () => {},
+    untilInFront: async () => {},
+    signal: new AbortController().signal,
+  });
+  expect(await again).toBe("approved");
+  expect((await linked(first)).approvals).toEqual([]);
+  expect((await linked(second)).devices).toHaveLength(2);
+});
+
+test("a device that's on the list already isn't waiting any more", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const { approved, codes } = await showCodes(await deviceOf(first.account));
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const { approvals } = await linked(first);
+  await type(first, codes[0] ?? "");
+  await approved;
+  const late = answering(first, (answer) => {
+    answer.approvals = approvals;
+  });
+  expect(await late.look()).toMatchObject({ is: "linked", approvals: [], devices: [{}, {}] });
+});
+
 test("a device that's declined is signed out", async () => {
   const first = await deviceOf();
   await linked(first);

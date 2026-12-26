@@ -2465,8 +2465,8 @@ export const DeviceService: GenService<{
     output: typeof StartIdentityResponseSchema;
   },
   /**
-   * From the new device. It replaces its last request, and stops working after 10 minutes. RESOURCE_EXHAUSTED after a few
-   * in a minute.
+   * From the new device. It replaces its last request, and stops working after 10 minutes. ALREADY_EXISTS if it was
+   * approved since, and RESOURCE_EXHAUSTED after a few in a minute.
    *
    * @generated from rpc moneymap.cloud.v1.DeviceService.AskForApproval
    */

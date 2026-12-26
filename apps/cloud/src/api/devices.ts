@@ -15,6 +15,7 @@ import {
   lte,
   ne,
   notInArray,
+  or,
   type SQL,
 } from "drizzle-orm";
 import {
@@ -386,9 +387,17 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
       .get(databaseKey)()
       .transaction(async (tx) => {
         await takePersonsTurn(tx, userId);
+        if (await identityWith(tx, userId, deviceKey)) {
+          throw new ConnectError("on the person's list already", Code.AlreadyExists);
+        }
         const ranOut = lte(deviceApprovals.askedAt, new Date(Date.now() - APPROVAL_LASTS_MS));
-        await tx.delete(deviceApprovals).where(and(eq(deviceApprovals.userId, userId), ranOut));
-        await tx.delete(deviceApprovals).where(eq(deviceApprovals.sessionId, sessionId));
+        // The device can have signed in again since its last request.
+        const isReplaced = or(
+          eq(deviceApprovals.sessionId, sessionId),
+          eq(deviceApprovals.publicKey, deviceKey),
+          ranOut,
+        );
+        await tx.delete(deviceApprovals).where(and(eq(deviceApprovals.userId, userId), isReplaced));
         await tx.insert(deviceApprovals).values({ ...asked, sessionId });
       });
     return { approvalId: asked.id };

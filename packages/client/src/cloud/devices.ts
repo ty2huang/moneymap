@@ -174,7 +174,9 @@ export class PersonsDevices {
         isNew = true;
         continue;
       }
-      return { ...found, is: "linked", isNew, key, identity };
+      // The cloud can have looked for these before one of them was added.
+      const approvals = found.approvals.filter(({ deviceKey }) => !identity.has(deviceKey));
+      return { ...found, approvals, is: "linked", isNew, key, identity };
     }
     throw new Error("The list of devices keeps changing, or isn't the one this device knows");
   }
@@ -229,12 +231,20 @@ export class PersonsDevices {
         onChange({ code, isLate: false });
       }
       const started = start(code, contextFor(deviceKey));
-      const { approvalId } = await patiently(async () => {
+      const approvalId = await patiently(async () => {
         // Another tab may have signed in again since.
         const { sessionId } = await this.#getDevices(key);
         const signature = await signSession(key, sessionId);
-        return api.askForApproval({ deviceKey, signature, name, kind, cpace: started.message });
+        try {
+          const request = { deviceKey, signature, name, kind, cpace: started.message };
+          return (await api.askForApproval(request)).approvalId;
+        } catch (error) {
+          // The other device added this one just after it stopped waiting for that.
+          if (codeOf(error) === Code.AlreadyExists) return null;
+          throw error;
+        }
       });
+      if (!approvalId) return "approved";
       const outcome = await this.#answered(approvalId, started, { patiently, signal });
       if (outcome === "approved") return outcome;
       if (outcome === "wrong" && ++wrong === WRONG_CODES) {
