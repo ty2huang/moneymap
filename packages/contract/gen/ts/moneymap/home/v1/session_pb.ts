@@ -1659,8 +1659,8 @@ export type AdmitPersonRequest = Message<"moneymap.home.v1.AdmitPersonRequest"> 
   signature: Uint8Array;
 
   /**
-   * As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or later than when this app's access token ends,
-   * and CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
+   * As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or more than a minute from now, and
+   * CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
    *
    * @generated from field: google.protobuf.Timestamp asked_at = 5;
    */

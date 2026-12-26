@@ -9,6 +9,9 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
+// ClockLeeway is how far this computer's clock can be behind the cloud's. Beyond that, nobody's token works.
+const ClockLeeway = time.Minute
+
 var ErrBadToken = errors.New("bad access token")
 
 type Access struct {
@@ -25,7 +28,7 @@ type Access struct {
 	Identity []byte
 }
 
-func (a Access) hasEnded(at time.Time) bool { return !a.Ends.IsZero() && at.After(a.Ends) }
+func (a Access) hasEnded() bool { return !a.Ends.IsZero() && time.Now().After(a.Ends) }
 
 type SignIn interface {
 	Check(token string) (Access, error)

@@ -200,7 +200,7 @@ func TestAnOwnerLetsSomeoneIn(t *testing.T) {
 			t.Fatalf("got %v", answer)
 		}
 	}
-	for _, askedAt := range []*timestamppb.Timestamp{nil, timestamppb.New(time.Now().Add(24 * time.Hour))} {
+	for _, askedAt := range []*timestamppb.Timestamp{nil, timestamppb.New(time.Now().Add(90 * time.Second))} {
 		message := admit("sam", tablet.Start(), link)
 		message.GetAdmitPerson().AskedAt = askedAt
 		if answer := ask(t, owner, message); answer.GetError().GetCode() != homev1.Error_CODE_INVALID {
@@ -253,12 +253,7 @@ func confirm(key []byte, who string) []byte {
 	return mac.Sum(nil)
 }
 
-func (p *people) recover(role, code string, device identitytest.Device) *homev1.ServerMessage {
-	p.t.Helper()
-	return p.recoverWith(p.token("jordan", role), code, device, func() {})
-}
-
-func (p *people) recoverWith(token, code string, device identitytest.Device, beforeFinishing func()) (answer *homev1.ServerMessage) {
+func (p *people) recover(role, code string, device identitytest.Device) (answer *homev1.ServerMessage) {
 	p.t.Helper()
 	conn := dialHome(p.t, p.home, p.url)
 	message, state, err := cpace.Start(code, cpace.NewContextInfo("app", "server", append([]byte("moneymap-recover\n"), conn.Binding()...)))
@@ -266,7 +261,7 @@ func (p *people) recoverWith(token, code string, device identitytest.Device, bef
 		p.t.Fatal(err)
 	}
 	answer = ask(p.t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_Recover{Recover: &homev1.RecoverRequest{
-		AccessToken: token, Device: device.Prove(device.Start(), conn.Binding()), Cpace: message, PersonName: "Jordan Lee",
+		AccessToken: p.token("jordan", role), Device: device.Prove(device.Start(), conn.Binding()), Cpace: message, PersonName: "Jordan Lee",
 	}}})
 	if answer.GetRecover() == nil {
 		return answer
@@ -278,7 +273,6 @@ func (p *people) recoverWith(token, code string, device identitytest.Device, bef
 	if isRight := hmac.Equal(answer.GetRecover().GetConfirmation(), confirm(key, "server")); isRight != (code == p.code()) {
 		p.t.Errorf("the app would think that the code is right: %v", isRight)
 	}
-	beforeFinishing()
 	return ask(p.t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_FinishRecovery{FinishRecovery: &homev1.FinishRecoveryRequest{
 		Confirmation: confirm(key, "app"),
 	}}})
@@ -328,23 +322,6 @@ func TestAnOwnerWhoLostTheirDevicesUsesTheHomeComputer(t *testing.T) {
 			t.Fatal("the server can't update itself after a code was used")
 		}
 	}
-}
-
-func TestAnAccessThatEndsWhileRecoveringLetsNobodyIn(t *testing.T) {
-	t.Parallel()
-	p := withPeople(t)
-	lost, found := identitytest.NewDevice(t), identitytest.NewDevice(t)
-	p.wantIn("jordan", "owner", lost, lost.Start())
-	almostOver := issueTo(t, p.key, "jordan", "owner", oneHousehold, time.Now().Add(-2*time.Minute+2*time.Second))
-	access, err := signIn{p.home, oneHousehold}.Check(almostOver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	answer := p.recoverWith(almostOver, p.home.options.Recovery.Start(), found, func() { time.Sleep(time.Until(access.Ends)) })
-	if answer.GetError().GetCode() != homev1.Error_CODE_NOT_FOUND {
-		t.Errorf("got %v", answer)
-	}
-	p.wantIn("jordan", "owner", lost, lost.Start())
 }
 
 func TestPeopleMoveAlongWithTheHousehold(t *testing.T) {

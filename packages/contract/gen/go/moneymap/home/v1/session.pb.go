@@ -3160,8 +3160,8 @@ type AdmitPersonRequest struct {
 	// By invite_key's private key, of "moneymap-join\n" followed by the SHA-256 of one of the identity's statements, which
 	// was the newest when they asked to join.
 	Signature []byte `protobuf:"bytes,4,opt,name=signature,proto3" json:"signature,omitempty"`
-	// As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or later than when this app's access token ends,
-	// and CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
+	// As in JoinRequest of the cloud contract. CODE_INVALID if it's missing or more than a minute from now, and
+	// CODE_NOT_FOUND if they were removed, or let in with another identity, since then.
 	AskedAt       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=asked_at,json=askedAt,proto3" json:"asked_at,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

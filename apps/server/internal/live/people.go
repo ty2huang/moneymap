@@ -116,8 +116,9 @@ func (s *session) admitPerson(ctx context.Context, access Access, requestID uint
 		return nil
 	}
 	askedAt := request.GetAskedAt()
-	// One from the future would outlast a later removal.
-	if !askedAt.IsValid() || access.hasEnded(askedAt.AsTime()) {
+	// One from the future could outlast a later removal. This can't be exact, because this computer's clock can be off, but
+	// whoever an owner's app keeps in that way gets no tokens after the removal.
+	if !askedAt.IsValid() || time.Until(askedAt.AsTime()) > ClockLeeway {
 		s.sendError(requestID, homev1.Error_CODE_INVALID, "asked_at")
 		return nil
 	}
@@ -193,7 +194,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 	}
 	requestID = msg.GetRequestId()
 	err = attempt.Finish(msg.GetFinishRecovery().GetConfirmation(), request.GetPersonName(), func() error {
-		if !s.hub.signIn.StillAllows(access) || access.hasEnded(time.Now()) {
+		if !s.hub.signIn.StillAllows(access) || access.hasEnded() {
 			return recovery.ErrNoCode
 		}
 		return s.hub.move.beforeSending(func() error {
