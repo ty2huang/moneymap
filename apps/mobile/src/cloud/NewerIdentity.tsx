@@ -10,11 +10,11 @@ import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { SomeoneElse, useApprovals } from "./Approvals";
-import { useDevicesChange, useLinked } from "./useDevices";
+import { lookAtDevices, useDevicesChange, useLinked } from "./useDevices";
 
 // Asks whether it was this person who signed in on another device and set up their devices again there.
 export function NewerIdentity() {
-  const { linked } = useLinked();
+  const { user, linked } = useLinked();
   const { change, isSaving } = useDevicesChange();
   const approvals = useApprovals();
   const isAppInUse = useIsAppInUse();
@@ -43,7 +43,14 @@ export function NewerIdentity() {
     setIsAsking(false);
   };
   function joinIt() {
-    const join = () => change({ save: (own) => own.leaveIdentity(linked), onSaved: close });
+    const join = () =>
+      change({
+        async save(own) {
+          await own.leaveIdentity(linked);
+          // The app goes on with the records until then, and anything typed there would be lost.
+          await lookAtDevices(user.id);
+        },
+      });
     const text = losingText();
     if (!text) return join();
     confirm({

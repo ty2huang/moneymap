@@ -320,8 +320,11 @@ export class PersonsDevices {
     while (Date.now() < endsAt) {
       await sleep(POLL_MS, signal);
       const found = await unlessGone(api.getApproval({ approvalId }, { signal }));
-      // The new device asks again if the code was wrong.
-      if (!found) return "wrong-code";
+      if (!found) {
+        // The new device asks again if the code was wrong, but not after too many of them, or if someone left its page.
+        const { approvals } = await this.#lookLinked(signal);
+        return approvals.some((one) => isSameKey(one.deviceKey, deviceKey)) ? "wrong-code" : "over";
+      }
       if (!found.confirmation.length) continue;
       if (!equalBytes(confirmationOf(key, "new"), found.confirmation)) return "wrong-code";
       const added = this.#change(linked, deviceKey, { isAdded: true, approvalId, signal });
@@ -355,19 +358,19 @@ export class PersonsDevices {
     return now;
   }
 
-  // The new device can have replaced its request since, or stopped asking. Another of the person's devices can also have
-  // approved it.
-  async decline(deviceKey: Uint8Array): Promise<"declined" | "approved"> {
+  // Returns where that leaves the new device. It's "in" if another of the person's devices approved it already. It's "out"
+  // if it was signed out, or stopped asking by itself, and then it can ask again.
+  async decline(deviceKey: Uint8Array): Promise<"in" | "out"> {
     let failure: unknown;
     for (let i = 0; i < MAX_TRIES; i++) {
       const { identity, approvals } = await this.#lookLinked();
-      if (identity.has(deviceKey)) return "approved";
+      if (identity.has(deviceKey)) return "in";
       const approval = approvals.find((one) => isSameKey(one.deviceKey, deviceKey));
-      if (!approval) return "declined";
+      if (!approval) return "out";
       if (failure) throw failure;
       try {
         await this.#options.api.declineApproval({ approvalId: approval.id });
-        return "declined";
+        return "out";
       } catch (error) {
         // Others can mean that it worked without the answer getting here.
         if (codeOf(error) !== Code.NotFound) failure = error;
@@ -427,6 +430,8 @@ export class PersonsDevices {
   // Has this device join the person's newest identity, once one of its devices approves it.
   async leaveIdentity({ key }: Pick<Linked, "key">): Promise<void> {
     const { store, userId } = this.#options;
+    // It can't go on without the cloud.
+    await this.#lookLinked();
     await store.make(userId, key);
   }
 

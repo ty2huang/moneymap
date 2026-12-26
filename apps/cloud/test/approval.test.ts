@@ -100,7 +100,7 @@ test("a wrong code is said to be wrong, and five of them are too many", async ()
   for (let i = 0; i < 5; i++) {
     await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
     expect(codes).toHaveLength(1);
-    expect(await type(first, other(codes[0]))).toBe("wrong-code");
+    expect(await type(first, other(codes[0]))).toBe(i < 4 ? "wrong-code" : "over");
   }
   expect(await approved).toBe("too-many-wrong");
   expect((await second.own.look()).is).toBe("unlinked");
@@ -132,6 +132,20 @@ test("a device that stops showing its code isn't asked about any more", async ()
   stop();
   await approved;
   await expect.poll(async () => (await linked(first)).approvals.length).toBe(0);
+});
+
+test("a right code isn't called wrong when the new device's page was left", async () => {
+  const first = await deviceOf();
+  await linked(first);
+  const { codes, stop, approved } = await showCodes(await deviceOf(first.account));
+  await expect.poll(async () => (await linked(first)).approvals.length).toBe(1);
+  const { answerApproval } = first.api.devices;
+  vi.spyOn(first.api.devices, "answerApproval").mockImplementationOnce(async (request) => {
+    stop();
+    await approved;
+    return answerApproval(request);
+  });
+  expect(await type(first, codes[0] ?? "")).toBe("over");
 });
 
 test("a device that asks again just after it was approved finds that out", async () => {
@@ -171,7 +185,7 @@ test("declining a device says if another one approved it already", async () => {
   const [approval] = (await linked(first)).approvals;
   await type(first, codes[0] ?? "");
   await approved;
-  expect(await first.own.decline(approval?.deviceKey ?? new Uint8Array())).toBe("approved");
+  expect(await first.own.decline(approval?.deviceKey ?? new Uint8Array())).toBe("in");
 });
 
 test("a device is declined although the answer to that got lost", async () => {
@@ -185,7 +199,7 @@ test("a device is declined although the answer to that got lost", async () => {
     await declineApproval(request);
     throw new Error("offline");
   });
-  expect(await first.own.decline(approval?.deviceKey ?? new Uint8Array())).toBe("declined");
+  expect(await first.own.decline(approval?.deviceKey ?? new Uint8Array())).toBe("out");
   expect(await approved).toBe("Unauthenticated");
 });
 
@@ -277,7 +291,7 @@ test("someone who doesn't have the code can't get a new device on their own list
     await expect.poll(async () => (await linked(thief)).approvals.length).toBe(1);
     const [approval] = (await linked(thief)).approvals;
     if (!approval) throw new Error("nothing to approve");
-    expect(await type(thief, other(codes[0]))).toBe("wrong-code");
+    expect(await type(thief, other(codes[0]))).toBe(i < 4 ? "wrong-code" : "over");
     const { key, identity } = await linked(thief);
     const statement = await addDevice(key, identity, approval.deviceKey);
     const change = { statement, approvalId: approval.id };

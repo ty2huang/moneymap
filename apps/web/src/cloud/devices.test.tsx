@@ -112,9 +112,9 @@ test("says when the code was wrong, or the device stopped waiting", async () => 
   const fetch = stubCloud({
     GetDevices: () => ({ ...linkedAnswer, approvals: approvals.map(approvalInJson) }),
     AnswerApproval: () => ({}),
-    // Its fifth wrong code. After the others, the new device asks again.
+    // The new device asks again after a wrong code, but not after the fifth.
     GetApproval() {
-      approvals = [];
+      approvals = approvals[0]?.id === "a_2" ? [] : [{ ...newPhone, id: "a_2" }];
       return refusal(404, "not_found");
     },
   });
@@ -127,7 +127,7 @@ test("says when the code was wrong, or the device stopped waiting", async () => 
     await screen.findByText(/^That’s not the code it shows/, {}, { timeout: 3000 }),
   ).toBeDefined();
   const looks = () => fetch.mock.calls.filter(([path]) => String(path).endsWith("/GetDevices"));
-  await waitFor(() => expect(looks()).toHaveLength(2));
+  await waitFor(() => expect(looks()).toHaveLength(3));
   await press("Approve");
   // It could have asked again by then.
   expect(await screen.findByText(/isn’t waiting any more/, {}, { timeout: 7000 })).toBeDefined();
@@ -281,10 +281,16 @@ test("says which households someone else got into", async () => {
   expect(await screen.findByText(/^They can see the records of Cottage until/)).toBeDefined();
 });
 
-test("offers a device that was replaced to use it too", async () => {
+test("offers a device that was replaced to use it too, once the cloud can be reached", async () => {
+  let isDown = true;
+  stubCloud({ GetDevices: () => (isDown ? refusal(503, "unavailable") : linkedAnswer) });
   openDevices({ newerIdentityAt: timestampNow(), isReplaced: true });
   expect(await screen.findByRole("dialog", { name: "Use this device too?" })).toBeDefined();
   expect(screen.queryByRole("button", { name: "It was me" })).toBeNull();
+  await press("Approve this device");
+  expect(await screen.findByText(/^That couldn’t be saved/)).toBeDefined();
+  expect(kept.device?.trusted).not.toBeNull();
+  isDown = false;
   await press("Approve this device");
   await waitFor(() => expect(kept.device?.trusted).toBeNull());
 });
@@ -296,6 +302,7 @@ const bothIn = {
 };
 
 test("has this device join the other one if each is in other households", async () => {
+  stubCloud({});
   openDevices(bothIn);
   await press("It was me");
   expect(await screen.findByText(/You’d then have to get back in to Cottage\.$/)).toBeDefined();

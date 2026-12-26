@@ -53,6 +53,30 @@ export function Approvals({ children }: { children: ReactNode }) {
   const [isSomeoneElse, setIsSomeoneElse] = useState(false);
   const isAppInUse = useIsAppInUse();
 
+  function close(approval: DeviceApproval) {
+    setDismissed((before) => [...before, approval.deviceKey]);
+    setAsking(null);
+  }
+
+  const declining = useMutation({
+    mutationFn: ({ deviceKey }: DeviceApproval) => devicesOf(user.id).decline(deviceKey),
+    onMutate: untilSignedOut,
+    onSuccess(outcome, approval, isSignedIn) {
+      if (!isSignedIn()) return;
+      close(approval);
+      if (outcome === "out") setIsSomeoneElse(true);
+      else toast(approvedElsewhereText(approval.name), "bad");
+    },
+    onError: (_error, _approval, isSignedIn) =>
+      isSignedIn?.() &&
+      toast("That device is still waiting. Check your connection and try again.", "bad"),
+    onSettled() {
+      // Not returned, because it would stay busy for as long as the cloud can't be reached.
+      void lookAtDevices(user.id);
+    },
+  });
+  const { mutate: decline, isPending: isDeclining } = declining;
+
   const isIn = (keys: Uint8Array[], { deviceKey }: DeviceApproval) =>
     keys.some((key) => isSameKey(key, deviceKey));
   const waiting = linked.approvals.map(({ deviceKey }) => deviceKey);
@@ -67,32 +91,7 @@ export function Approvals({ children }: { children: ReactNode }) {
   }
   const ask = (approval: DeviceApproval) => setAsking({ approval, hasTried: false });
   const next = linked.approvals.find((one) => !isIn(dismissed, one));
-  if (next && !asking && !isSomeoneElse && !isAppInUse) ask(next);
-
-  function close(approval: DeviceApproval) {
-    setDismissed((before) => [...before, approval.deviceKey]);
-    // It can be about another device by now.
-    setAsking((now) => (now && isSameKey(now.approval.deviceKey, approval.deviceKey) ? null : now));
-  }
-
-  const declining = useMutation({
-    mutationFn: ({ deviceKey }: DeviceApproval) => devicesOf(user.id).decline(deviceKey),
-    onMutate: untilSignedOut,
-    onSuccess(outcome, approval, isSignedIn) {
-      if (!isSignedIn()) return;
-      close(approval);
-      if (outcome === "declined") setIsSomeoneElse(true);
-      else toast(approvedElsewhereText(approval.name), "bad");
-    },
-    onError: (_error, _approval, isSignedIn) =>
-      isSignedIn?.() &&
-      toast("That device is still waiting. Check your connection and try again.", "bad"),
-    onSettled() {
-      // Not returned, because it would stay busy for as long as the cloud can't be reached.
-      void lookAtDevices(user.id);
-    },
-  });
-  const { mutate: decline, isPending: isDeclining } = declining;
+  if (next && !asking && !isDeclining && !isSomeoneElse && !isAppInUse) ask(next);
 
   return (
     <ApprovalsContext value={{ isAsking: !!asking || !!next, ask, decline, isDeclining }}>

@@ -182,6 +182,7 @@ function Waiting() {
                 type="button"
                 className="btn btn-primary btn-sm"
                 aria-label={`Approve ${approval.name}…`}
+                disabled={isDeclining}
                 onClick={() => ask(approval)}
               >
                 Approve…

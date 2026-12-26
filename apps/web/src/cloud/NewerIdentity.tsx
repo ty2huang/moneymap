@@ -6,11 +6,12 @@ import { Dialog } from "../ui/Dialog";
 import { useIsPageInUse } from "../ui/inUse";
 import { SomeoneElse, useApprovals } from "./Approvals";
 import { onceSaved } from "./onceSaved";
-import { useDevicesChange, useLinked } from "./useDevices";
+import { useDevicesChange, useLinked, useLookAtDevices } from "./useDevices";
 
 // Asks whether it was this person who signed in on another device and set up their devices again there.
 export function NewerIdentity() {
-  const { linked } = useLinked();
+  const { user, linked } = useLinked();
+  const lookAgain = useLookAtDevices(user.id);
   const { change, isSaving } = useDevicesChange();
   const approvals = useApprovals();
   const isPageInUse = useIsPageInUse();
@@ -40,7 +41,13 @@ export function NewerIdentity() {
   };
   const joinIt = () =>
     onceSaved("approve this device", () =>
-      change({ save: (own) => own.leaveIdentity(linked), onSaved: close }),
+      change({
+        async save(own) {
+          await own.leaveIdentity(linked);
+          // This page goes on with the records until then, and anything typed there would be lost.
+          await lookAgain();
+        },
+      }),
     );
   // Also if it was them. The other device then offers to be approved from this one.
   const keepThis = (wasMe: boolean) =>

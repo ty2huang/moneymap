@@ -165,7 +165,7 @@ function Waiting() {
               isDisabled={isDeclining}
               onPress={() => decline(approval)}
             />
-            <Button label="Approve…" onPress={() => ask(approval)} />
+            <Button label="Approve…" isDisabled={isDeclining} onPress={() => ask(approval)} />
           </ButtonRow>
         </View>
       ))}
