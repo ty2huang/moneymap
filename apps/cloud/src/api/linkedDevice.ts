@@ -1,6 +1,8 @@
+import { Code, ConnectError } from "@connectrpc/connect";
 import { and, asc, desc, eq, inArray } from "drizzle-orm";
 import type { Database } from "../db";
-import { deviceSessions, devices, identities, statements } from "../db/schema";
+import { deviceSessions, devices, identities, sessions, statements } from "../db/schema";
+import type { Caller } from "./context";
 import type { Queries } from "./membership";
 
 const HOUR_MS = 60 * 60_000;
@@ -36,6 +38,22 @@ export async function deviceOf(db: Database, sessionId: string): Promise<LinkedD
     await db.update(devices).set({ lastUsedAt: new Date() }).where(isDevice(linked));
   }
   return linked;
+}
+
+// For after a wait, in which another device can have removed the caller's or signed it out.
+export async function checkStillSignedIn(tx: Queries, { sessionId, device }: Caller) {
+  const [now] = await tx
+    .select({ identityId: deviceSessions.identityId, publicKey: deviceSessions.publicKey })
+    .from(sessions)
+    .leftJoin(deviceSessions, eq(deviceSessions.sessionId, sessions.id))
+    .where(eq(sessions.id, sessionId));
+  if (!now) throw new ConnectError("signed out in the meantime", Code.Unauthenticated);
+  if (!device) return;
+  const isSameDevice =
+    now.identityId?.toHex() === device.identityId.toHex() &&
+    now.publicKey?.toHex() === device.publicKey.toHex();
+  // By another page of the same browser. The app can try again as that device.
+  if (!isSameDevice) throw new ConnectError("linked to another device", Code.Aborted);
 }
 
 export async function newestIdentity(db: Queries, userId: string) {

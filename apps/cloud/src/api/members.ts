@@ -19,6 +19,7 @@ import {
   type Queries,
   serverOf,
   type Transaction,
+  takeOwnTurn,
   takePersonsTurn,
   takeTurn,
 } from "./membership";
@@ -189,7 +190,8 @@ export const memberService = {
   },
 
   async askToJoin({ inviteKey, signature }, { values }) {
-    const { id: userId, device } = values.get(callerKey)();
+    const caller = values.get(callerKey)();
+    const { id: userId, device } = caller;
     if (!device) throw new ConnectError("start an identity first", Code.FailedPrecondition);
     const { identityId } = device;
     return values
@@ -197,7 +199,7 @@ export const memberService = {
       .transaction(async (tx) => {
         const { id: householdId } = await invitedTo(tx, inviteKey, userId);
         const household = await takeTurn(tx, householdId);
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         // Someone else may have used it, or an owner may have answered this person, during the wait.
         await invitedTo(tx, inviteKey, userId);
         const newest = (await statementsOf(tx, identityId)).at(-1);

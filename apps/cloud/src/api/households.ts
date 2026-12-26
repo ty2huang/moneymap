@@ -15,6 +15,7 @@ import { households, members } from "../db/schema";
 import { isUpdating, type ServerInfo } from "../homeServer";
 import { readPairingCode } from "../pairingCode";
 import { type Caller, callerKey, databaseKey, envKey } from "./context";
+import { checkStillSignedIn } from "./linkedDevice";
 import { listJoinRequests, listMembers, memberService } from "./members";
 import {
   atOneMoment,
@@ -173,6 +174,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const caller = values.get(callerKey)();
     const household = await db.transaction(async (tx) => {
       await claimServer(tx, serverId);
+      await checkStillSignedIn(tx, caller);
       if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
       const [row] = await tx
         .insert(households)

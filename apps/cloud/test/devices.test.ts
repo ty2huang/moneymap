@@ -26,6 +26,7 @@ import {
   query,
   signIn,
   startOn,
+  whileSigningOut,
 } from "./helpers";
 
 const HMAC = new Uint8Array(32).fill(7);
@@ -164,6 +165,34 @@ test("GetMe says which identity its answer is about", async () => {
   expect((await first.users.getMe({})).identityId).toEqual(id);
   const second = await anotherDevice(first);
   expect((await second.users.getMe({})).identityId).toHaveLength(0);
+});
+
+test("a device that's removed while its call waits can't change anything any more", async () => {
+  const sam = await person("Sam Lee");
+  const { householdId } = await pairedHousehold(sam);
+  await startsAgain(sam);
+  const { approvalId } = await ask(await anotherDevice(sam));
+  const seen = async () => {
+    const back = await signsInAgain(sam);
+    const { newerIdentityAt, approvals, devices } = await devicesSeenBy(back);
+    const { household } = await back.households.getHousehold({ householdId });
+    return { newerIdentityAt, approvals, names: [devices[0]?.name, household?.name] };
+  };
+  const before = await seen();
+  expect(before).toMatchObject({ newerIdentityAt: {}, approvals: [{}] });
+
+  const deviceKey = sam.key.publicKey;
+  const calls = [
+    ({ devices }: Person) => devices.keepIdentity({}),
+    ({ devices }: Person) => devices.declineApproval({ approvalId }),
+    ({ devices }: Person) => devices.renameDevice({ deviceKey, name: "Mine" }),
+    ({ households }: Person) => households.updateHousehold({ householdId, name: "Mine" }),
+  ];
+  for (const call of calls) {
+    const removed = await signsInAgain(sam);
+    expect(await whileSigningOut(removed, () => call(removed))).toBe("Unauthenticated");
+  }
+  expect(await seen()).toEqual(before);
 });
 
 test("a request is replaced by the next one, and runs out", async () => {

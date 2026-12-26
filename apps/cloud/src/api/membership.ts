@@ -5,7 +5,7 @@ import type { Database } from "../db";
 import { devices, households, members, users } from "../db/schema";
 import type { KnownPeople, ServerInfo } from "../homeServer";
 import type { Caller } from "./context";
-import { newestIdentities, newestIdentity } from "./linkedDevice";
+import { checkStillSignedIn, newestIdentities, newestIdentity } from "./linkedDevice";
 import type { MemberRole } from "./roles";
 
 // A database, or a transaction in it.
@@ -171,6 +171,11 @@ export async function takePersonsTurn(tx: Transaction, userId: string) {
     .for("no key update");
 }
 
+export async function takeOwnTurn(tx: Transaction, caller: Caller) {
+  await takePersonsTurn(tx, caller.id);
+  await checkStillSignedIn(tx, caller);
+}
+
 // Everything that read looks up is from the same moment.
 export const atOneMoment = <T>(db: Database, read: (tx: Transaction) => Promise<T>): Promise<T> =>
   db.transaction(read, { isolationLevel: "repeatable read", accessMode: "read only" });
@@ -183,6 +188,7 @@ const changeAs =
   <T>(db: Database, caller: Caller, householdId: string, change: Change<T>): Promise<T> =>
     db.transaction(async (tx) => {
       const household = await takeTurn(tx, householdId);
+      await checkStillSignedIn(tx, caller);
       const { role } = await membership(tx, caller.id, householdId);
       if (!allowed.includes(role)) {
         throw new ConnectError("only for owners", Code.PermissionDenied);

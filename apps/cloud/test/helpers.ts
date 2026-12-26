@@ -21,15 +21,35 @@ import {
   ToServerSchema,
   UserService,
 } from "@moneymap/contract/cloud";
+import { PgDatabase } from "drizzle-orm/pg-core";
 import { UnsecuredJWT } from "jose";
 import postgres from "postgres";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 
 const ORIGIN = env.APP_ORIGIN;
 
 export async function query(text: string, values: string[]) {
   const sql = postgres(env.HYPERDRIVE.connectionString, { max: 1, fetch_types: false });
   return await sql.unsafe(text, values);
+}
+
+// Makes a call to the API, and signs the device out between the check of its session and the change. The tests' database
+// can't have calls wait for each other's transactions, which is when that would happen.
+export async function whileSigningOut({ key }: Pick<Person, "key">, call: () => Promise<unknown>) {
+  const { transaction } = PgDatabase.prototype;
+  const waiting = vi.spyOn(PgDatabase.prototype, "transaction");
+  waiting.mockImplementationOnce(async function (this: PgDatabase<never>, ...args) {
+    await query(
+      `delete from sessions using device_sessions
+       where id = session_id and public_key = decode($1, 'hex')`,
+      [key.publicKey.toHex()],
+    );
+    return transaction.apply(this, args);
+  });
+  const code = await codeOf(call());
+  expect(waiting).toHaveBeenCalled();
+  waiting.mockRestore();
+  return code;
 }
 
 export const callWorker = (path: string, init?: RequestInit) =>

@@ -37,7 +37,7 @@ import {
   type Queries,
   serverOf,
   type Transaction,
-  takePersonsTurn,
+  takeOwnTurn,
 } from "./membership";
 import { checkDeviceKey, checkSession, isSame, readStatement, sha256 } from "./signatures";
 import { readText } from "./text";
@@ -311,12 +311,13 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
   },
 
   async linkSession({ deviceKey, signature }, { values }) {
-    const { id: userId, sessionId } = values.get(callerKey)();
+    const caller = values.get(callerKey)();
+    const { id: userId, sessionId } = caller;
     await checkSession(deviceKey, sessionId, signature);
     await values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         const identity = await identityWith(tx, userId, deviceKey);
         if (!identity) throw notListed();
         const device = { identityId: identity.id, publicKey: deviceKey };
@@ -331,7 +332,8 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
 
   async startIdentity({ statement: signed, signature, name, kind, replaces }, context) {
     await limitTries(context);
-    const { id: userId, sessionId } = context.values.get(callerKey)();
+    const caller = context.values.get(callerKey)();
+    const { id: userId, sessionId } = caller;
     const statement = await readStatement(signed);
     const { signedBy: publicKey, previous } = statement;
     const added = changeIn(statement);
@@ -347,7 +349,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         const newest = await newestIdentity(tx, userId);
         if (!isSame(newest?.id ?? new Uint8Array(), replaces)) throw hasChanged();
         const [started] = await tx
@@ -373,7 +375,8 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
 
   async askForApproval({ deviceKey, name, kind, cpace, signature }, context) {
     await limitTries(context);
-    const { id: userId, sessionId } = context.values.get(callerKey)();
+    const caller = context.values.get(callerKey)();
+    const { id: userId, sessionId } = caller;
     await checkSession(deviceKey, sessionId, signature);
     const asked = {
       id: crypto.randomUUID(),
@@ -386,7 +389,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         if (await identityWith(tx, userId, deviceKey)) {
           throw new ConnectError("on the person's list already", Code.AlreadyExists);
         }
@@ -447,7 +450,8 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
   },
 
   async answerApproval({ approvalId, cpace, identityId, confirmation }, context) {
-    const { id: userId, device } = linked(context);
+    const caller = linked(context);
+    const { id: userId, device } = caller;
     if (!isSame(identityId, device.identityId)) throw invalid("it's for another identity");
     const answer = {
       answer: readBytes(cpace, LENGTHS.answer, "the CPace message"),
@@ -458,22 +462,22 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         await changeApproval(tx, userId, approvalId, answer, isUnconfirmed);
       });
     return {};
   },
 
   async declineApproval({ approvalId }, context) {
-    const { id: userId } = linked(context);
+    const caller = linked(context);
     if (!isUuid(approvalId)) throw isOver();
     const db = context.values.get(databaseKey)();
     await db.transaction(async (tx) => {
-      await takePersonsTurn(tx, userId);
+      await takeOwnTurn(tx, caller);
       const asking = tx
         .select({ id: deviceApprovals.sessionId })
         .from(deviceApprovals)
-        .where(and(eq(deviceApprovals.userId, userId), eq(deviceApprovals.id, approvalId)));
+        .where(and(eq(deviceApprovals.userId, caller.id), eq(deviceApprovals.id, approvalId)));
       const ended = await tx
         .delete(sessions)
         .where(inArray(sessions.id, asking))
@@ -484,7 +488,8 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
   },
 
   async changeDevices({ statement: signed, approvalId }, context) {
-    const { id: userId, device } = linked(context);
+    const caller = linked(context);
+    const { id: userId, device } = caller;
     const { identityId } = device;
     const statement = await readStatement(signed);
     const change = changeIn(statement);
@@ -495,7 +500,7 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         const [last] = await tx
           .select()
           .from(statements)
@@ -507,8 +512,6 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
         if (number >= MAX_STATEMENTS) {
           throw new ConnectError("too many changes", Code.ResourceExhausted);
         }
-        const [signer] = await tx.select().from(devices).where(isDevice(device));
-        if (signer?.removedAt !== null) throw notListed();
         if (change.case === "addDevice") {
           await add(tx, { userId, identityId }, change.value, approvalId);
         } else {
@@ -522,24 +525,31 @@ export const deviceService: Partial<ServiceImpl<typeof DeviceService>> = {
   },
 
   async renameDevice({ deviceKey, name }, context) {
-    const { identityId } = linked(context).device;
-    const renamed = await context.values
+    const caller = linked(context);
+    const { identityId } = caller.device;
+    const change = { name: readName(name) };
+    await context.values
       .get(databaseKey)()
-      .update(devices)
-      .set({ name: readName(name) })
-      .where(and(isDevice({ identityId, publicKey: deviceKey }), isNull(devices.removedAt)))
-      .returning({ name: devices.name });
-    if (!renamed.length) throw notListed();
+      .transaction(async (tx) => {
+        await takeOwnTurn(tx, caller);
+        const renamed = await tx
+          .update(devices)
+          .set(change)
+          .where(and(isDevice({ identityId, publicKey: deviceKey }), isNull(devices.removedAt)))
+          .returning({ name: devices.name });
+        if (!renamed.length) throw notListed();
+      });
     return {};
   },
 
   async keepIdentity(_, context) {
     await limitTries(context);
-    const { id: userId, device } = linked(context);
+    const caller = linked(context);
+    const { id: userId, device } = caller;
     await context.values
       .get(databaseKey)()
       .transaction(async (tx) => {
-        await takePersonsTurn(tx, userId);
+        await takeOwnTurn(tx, caller);
         const newest = await newestIdentity(tx, userId);
         if (!newest || isSame(newest.id, device.identityId)) return;
         await tx
