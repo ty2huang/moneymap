@@ -1,22 +1,23 @@
-import type { DatedPage, HouseholdSettings, Records } from "@moneymap/client/data/model";
+import type { HouseholdSettings } from "@moneymap/client/data/model";
 import { startText } from "@moneymap/client/data/startDate";
 import { COUNTRIES, regionOf, zonesByRegion, zoneText } from "@moneymap/client/data/zones";
 import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
-import { monthsOf, startMonthOf } from "@moneymap/client/lib/months";
-import type { IconName } from "@moneymap/client/look/icons";
+import {
+  DATED_PAGES,
+  kindOf,
+  recordedMonths,
+  START_KINDS,
+  type StartKind,
+  skipsWith,
+  startMonthsIn,
+  startOf,
+  startYears,
+} from "@moneymap/client/preferences/startDate";
 import { useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState, useSettings } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { Icon } from "../ui/Icon";
 import { toast } from "../ui/toast";
-
-const PAGES: { page: DatedPage; label: string; icon: IconName }[] = [
-  { page: "transactions", label: "Transactions", icon: "list" },
-  { page: "transfers", label: "Transfers", icon: "transfer" },
-  { page: "investments", label: "Investments", icon: "trending" },
-  { page: "incomeExpenses", label: "Income & expenses", icon: "bars" },
-  { page: "netWorth", label: "Net worth", icon: "lineChart" },
-];
 
 export function PreferencesPage() {
   const { client } = useHousehold();
@@ -48,22 +49,6 @@ interface CardProps {
   onSave: (patch: Partial<HouseholdSettings>) => Promise<boolean>;
 }
 
-type Kind = "all" | "this-year" | "last-12" | "year" | "month";
-
-function kindOf(from: string | null): Kind {
-  if (!from) return "all";
-  if (from === "this-year" || from === "last-12") return from;
-  return from.length === 4 ? "year" : "month";
-}
-
-function recordedMonths({ transaction, transfer, trade }: Records): string[] {
-  const today = todayISO();
-  const dates = [transaction, transfer, trade].flatMap((records) =>
-    [...records.values()].map(({ date }) => date).filter((date) => date <= today),
-  );
-  return monthsOf(dates.length ? dates : [today]);
-}
-
 function StartDate({ settings, canEdit, onSave }: CardProps) {
   const months = recordedMonths(useHouseholdState((s) => s.records));
   const { startFrom, startSkips } = settings;
@@ -72,19 +57,18 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
   async function save(patch: Partial<HouseholdSettings>) {
     if (await onSave(patch)) toast("Start date saved");
   }
-  function chooseKind(next: Kind) {
-    if (next === "all") return save({ startFrom: null });
-    if (next !== "year" && next !== "month") return save({ startFrom: next });
-    // As near as it can be to where pages start now.
-    const start = startFrom ? startMonthOf(startFrom) : "";
-    const month = months.find((m) => m >= start) ?? todayISO().slice(0, 7);
-    // There's still the year or month to choose, so it's too soon to say that it's saved.
-    return onSave({ startFrom: next === "year" ? month.slice(0, 4) : month });
+  function chooseKind(next: StartKind) {
+    const patch = { startFrom: startOf(next, startFrom, months) };
+    // With these there's still the year or month to choose, so it's too soon to say that it's saved.
+    return next === "year" || next === "month" ? onSave(patch) : save(patch);
   }
 
-  // What's chosen is there even if its records have gone since.
-  const newestFirst = (list: string[]) => [...new Set([...list, startFrom ?? ""])].sort().reverse();
-  const years = [...new Set(months.map((m) => m.slice(0, 4)))];
+  const years = startYears(months, startFrom);
+  const kindOption = (value: StartKind) => (
+    <option key={value} value={value}>
+      {START_KINDS[value]}
+    </option>
+  );
   const option = (value: string) => (
     <option key={value} value={value}>
       {startText(value)}
@@ -104,14 +88,11 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
           aria-labelledby="start-title"
           disabled={!canEdit}
           value={kind}
-          onChange={(e) => void chooseKind(e.target.value as Kind)}
+          onChange={(e) => void chooseKind(e.target.value as StartKind)}
         >
-          <option value="all">All dates</option>
-          <option value="this-year">This year</option>
-          <option value="last-12">Last 12 months</option>
+          {(["all", "this-year", "last-12"] as const).map(kindOption)}
           <hr />
-          <option value="year">A specific year</option>
-          <option value="month">A specific month</option>
+          {(["year", "month"] as const).map(kindOption)}
         </select>
         {startFrom && (kind === "year" || kind === "month") && (
           <select
@@ -122,22 +103,18 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
             onChange={(e) => void save({ startFrom: e.target.value })}
           >
             {kind === "year"
-              ? newestFirst(years).map(option)
-              : newestFirst([...years, startFrom.slice(0, 4)])
-                  .filter((year) => year.length === 4)
-                  .map((year) => (
-                    <optgroup key={year} label={year}>
-                      {newestFirst(months)
-                        .filter((month) => month.startsWith(year))
-                        .map(option)}
-                    </optgroup>
-                  ))}
+              ? years.map(option)
+              : years.map((year) => (
+                  <optgroup key={year} label={year}>
+                    {startMonthsIn(year, months, startFrom).map(option)}
+                  </optgroup>
+                ))}
           </select>
         )}
       </div>
       <fieldset className="pref-pages">
         <legend>Apply to</legend>
-        {PAGES.map(({ page, label, icon }) => (
+        {DATED_PAGES.map(({ page, label, icon }) => (
           <label key={page} className="switch pref-page">
             <span className="group-icon">
               <Icon name={icon} size={16} />
@@ -149,11 +126,7 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
               disabled={!canEdit}
               checked={!startSkips.includes(page)}
               onChange={(e) =>
-                void onSave({
-                  startSkips: e.target.checked
-                    ? startSkips.filter((x) => x !== page)
-                    : [...startSkips, page],
-                })
+                void onSave({ startSkips: skipsWith(settings, page, e.target.checked) })
               }
             />
             <span className="switch-track" aria-hidden="true" />

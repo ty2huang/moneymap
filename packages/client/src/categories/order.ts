@@ -1,10 +1,9 @@
-import { type CategoryBook, makeBook } from "@moneymap/client/categories/book";
-import type { Category, Edit, Records } from "@moneymap/client/data/model";
-import type { Place } from "../ui/useSortable";
+import type { Category, Edit, Records } from "../data/model";
+import { type CategoryBook, makeBook } from "./book";
 
 export interface Move {
   id: string;
-  to: Place;
+  to: { before: string } | { after: string };
 }
 
 export function siblingsOf(

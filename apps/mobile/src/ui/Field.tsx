@@ -126,16 +126,29 @@ interface BoxButtonProps extends Omit<FieldProps, "children"> {
   text: string;
   isEmpty?: boolean;
   icon?: IconName;
+  // For someone who can only look.
+  isDisabled?: boolean;
   onPress: () => void;
 }
 
 export const BoxButton = (props: BoxButtonProps) => {
-  const { label, isOptional = false, hint, error, text, isEmpty, icon, onPress } = props;
+  const {
+    label,
+    isOptional = false,
+    hint,
+    error,
+    text,
+    isEmpty,
+    icon,
+    isDisabled,
+    onPress,
+  } = props;
   const isInGroup = use(InGroupContext);
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`${label}: ${text}`}
+      disabled={isDisabled}
       {...((error ?? hint) && { accessibilityHint: error ?? hint })}
       style={({ pressed }) => [
         styles.box,
@@ -153,7 +166,7 @@ export const BoxButton = (props: BoxButtonProps) => {
         </Txt>
         <Notes hint={hint} error={error} />
       </View>
-      <Icon name={icon ?? "chevronDown"} size={18} color={colors.text3} />
+      {!isDisabled && <Icon name={icon ?? "chevronDown"} size={18} color={colors.text3} />}
     </Pressable>
   );
 };
@@ -166,6 +179,7 @@ interface SelectProps<K extends string | null> extends Omit<FieldProps, "childre
   text?: string;
   // Whether the value is something that the person chose.
   isChosen?: boolean;
+  isDisabled?: boolean;
 }
 
 export function SelectField<K extends string | null>(props: SelectProps<K>) {

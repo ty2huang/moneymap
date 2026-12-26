@@ -1,6 +1,6 @@
-import type { CategoryBook } from "@moneymap/client/categories/book";
-import type { Category } from "@moneymap/client/data/model";
-import { same } from "@moneymap/client/lib/words";
+import type { Category } from "../data/model";
+import { same } from "../lib/words";
+import type { CategoryBook } from "./book";
 import { siblingsOf } from "./order";
 
 export const MAX_NAME = 40;

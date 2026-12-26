@@ -1,7 +1,19 @@
-import { hasCustomOrder, makeBook, sortInUse } from "@moneymap/client/categories/book";
-import { changesTo } from "@moneymap/client/data/changes";
+import {
+  type CategoryBook,
+  hasCustomOrder,
+  makeBook,
+  sortInUse,
+} from "@moneymap/client/categories/book";
+import {
+  type CategoryValues,
+  categoryEdits,
+  countIn,
+  customOrderEdits,
+  newCategory,
+  sortEdit,
+} from "@moneymap/client/categories/edits";
+import { type Move, orderEdits, siblingsOf } from "@moneymap/client/categories/order";
 import type { Category, CategorySort, Edit, Flow } from "@moneymap/client/data/model";
-import { uuidv7 } from "@moneymap/client/lib/uuid";
 import { type ReactNode, useId, useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
@@ -11,10 +23,9 @@ import { mainButton, menuButton, menuButtonOrMain } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
 import { announce, toast } from "../ui/toast";
-import { CategoryForm, type CategoryValues } from "./CategoryForm";
+import { CategoryForm } from "./CategoryForm";
 import { type CategoryActions, CategoryList } from "./CategoryList";
 import { setCollapsed, setView, useLook } from "./look";
-import { type Move, orderEdits, siblingsOf } from "./order";
 
 type Open =
   | { what: "add" }
@@ -63,26 +74,13 @@ export function CategoriesPage() {
   const chosenId = open?.what === "replaceOrder" ? open.move?.id : chosen?.id;
   const fromMenu = { onClose: close, returnFocus: () => menuButtonOrMain(chosenId ?? "") };
 
-  const chooseSort = (categorySort: CategorySort): Edit => ({
-    op: "update",
-    kind: "memberSettings",
-    id: me.userId,
-    patch: { categorySort },
-  });
-
   async function save(edits: Edit[], message?: ReactNode, tone?: "success" | "info") {
     if ((await saveEdits(client, edits, { allOrNothing: true })) && message) toast(message, tone);
   }
 
   function saveOrder(move: Move | null) {
     close();
-    // Everyone sees the custom order, except those who chose another sort.
-    const own = records.memberSettings.get(me.userId)?.categorySort;
-    const isSwitching = own === "default" || own === "name";
-    const edits = [
-      ...orderEdits(book, records.category, move),
-      ...(isSwitching ? [chooseSort("custom")] : []),
-    ];
+    const edits = customOrderEdits(book, records, me.userId, move);
     if (!edits.length) return;
     const item = move && book.get(move.id);
     if (item) announce(`Moved ${item.name}`);
@@ -111,21 +109,9 @@ export function CategoriesPage() {
   }
 
   function create(values: CategoryValues, parent: Category | null, message?: ReactNode): string {
-    const id = uuidv7();
-    const parentId = parent?.id ?? null;
-    const siblings = siblingsOf(book, { type: values.type, parentId });
-    const record: Category = {
-      ...values,
-      id,
-      parentId,
-      builtin: false,
-      // The server puts it last, whatever is sent here.
-      defaultPosition: Math.max(-1, ...siblings.map((x) => x.defaultPosition)) + 1,
-      customPosition: null,
-      hidden: false,
-    };
-    void save([{ op: "create", kind: "category", id, record }], message);
-    return id;
+    const edit = newCategory(book, values, parent?.id ?? null);
+    void save([edit], message);
+    return edit.id;
   }
   function add(values: CategoryValues) {
     close();
@@ -138,16 +124,16 @@ export function CategoriesPage() {
     );
     setAddingTo(id);
   }
-  function change(opened: Category, { name, icon }: CategoryValues) {
+  function change(opened: Category, values: CategoryValues) {
     close();
-    const changes = changesTo(opened, { name, icon });
-    if (!changes) return;
+    const edits = categoryEdits(opened, values);
+    if (!edits.length) return;
     const message = (
       <>
-        Saved <strong>{name}</strong>
+        Saved <strong>{values.name}</strong>
       </>
     );
-    void save([{ op: "update", kind: "category", id: opened.id, ...changes }], message);
+    void save(edits, message);
   }
   function remove(item: Category) {
     close();
@@ -234,7 +220,7 @@ export function CategoriesPage() {
           className="select select-auto"
           aria-label="Sort categories"
           value={sort}
-          onChange={(e) => void save([chooseSort(e.target.value as CategorySort)])}
+          onChange={(e) => void save([sortEdit(me.userId, e.target.value as CategorySort)])}
         >
           {SORTS.map(([value, label]) => (
             <option key={value} value={value} disabled={value === "custom" && !hasCustom}>
@@ -351,13 +337,7 @@ export function CategoriesPage() {
         <ChangeHistory id={chosen.id} name={book.pathOf(chosen.id)} {...fromMenu} />
       )}
       {open?.what === "remove" && chosen && (
-        <RemoveDialog
-          item={chosen}
-          subs={book.subsOf(chosen)}
-          parent={book.get(chosen.parentId)}
-          onRemove={() => remove(chosen)}
-          {...fromMenu}
-        />
+        <RemoveDialog item={chosen} book={book} onRemove={() => remove(chosen)} {...fromMenu} />
       )}
       {open?.what === "replaceOrder" && (
         <Dialog
@@ -411,20 +391,16 @@ function Section({ label, count, action, children }: SectionProps) {
 
 interface RemoveDialogProps {
   item: Category;
-  subs: Category[];
-  parent: Category | undefined;
+  book: CategoryBook;
   onRemove: () => void;
   onClose: () => void;
   returnFocus: () => HTMLElement | null;
 }
 
-function RemoveDialog({ item, subs, parent, onRemove, ...dialog }: RemoveDialogProps) {
-  const ids = new Set([item, ...subs].map((x) => x.id));
-  const count = useHouseholdState(
-    (s) =>
-      [...s.records.transaction.values()].filter((t) => t.categoryId && ids.has(t.categoryId))
-        .length,
-  );
+function RemoveDialog({ item, book, onRemove, ...dialog }: RemoveDialogProps) {
+  const subs = book.subsOf(item);
+  const parent = book.get(item.parentId);
+  const count = useHouseholdState((s) => countIn(item, book, s.records));
   return (
     <Dialog
       title={`Remove “${item.name}”?`}

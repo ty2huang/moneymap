@@ -1,17 +1,12 @@
 import type { CategoryBook } from "@moneymap/client/categories/book";
+import type { CategoryValues } from "@moneymap/client/categories/edits";
 import { CATEGORY_ICONS } from "@moneymap/client/categories/icons";
+import { MAX_NAME, nameProblem } from "@moneymap/client/categories/names";
 import type { Category, Flow } from "@moneymap/client/data/model";
 import { useState } from "react";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
-import { MAX_NAME, nameProblem } from "./names";
-
-export interface CategoryValues {
-  name: string;
-  type: Flow;
-  icon: string;
-}
 
 interface Props {
   // A category or subcategory to edit. Null to add a category.

@@ -1,10 +1,13 @@
+import type { IconName } from "@moneymap/client/look/icons";
 import { Pressable, StyleSheet, View } from "react-native";
+import { Icon } from "./Icon";
 import { Txt } from "./Txt";
 import { colors } from "./theme";
 
 interface Props {
   label: string;
   text?: string;
+  icon?: IconName;
   isOn: boolean;
   isDisabled?: boolean;
   testID?: string;
@@ -12,7 +15,15 @@ interface Props {
 }
 
 // A row to turn something on or off.
-export const Toggle = ({ label, text, isOn, isDisabled = false, testID, onChange }: Props) => (
+export const Toggle = ({
+  label,
+  text,
+  icon,
+  isOn,
+  isDisabled = false,
+  testID,
+  onChange,
+}: Props) => (
   <Pressable
     testID={testID}
     accessibilityRole="switch"
@@ -21,6 +32,7 @@ export const Toggle = ({ label, text, isOn, isDisabled = false, testID, onChange
     style={({ pressed }) => [styles.row, pressed && styles.pressed]}
     onPress={() => onChange(!isOn)}
   >
+    {icon && <Icon name={icon} size={20} color={colors.text2} />}
     <View style={styles.texts}>
       <Txt look="strong">{label}</Txt>
       {text && <Txt look="small">{text}</Txt>}

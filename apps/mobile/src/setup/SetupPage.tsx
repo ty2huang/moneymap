@@ -43,6 +43,21 @@ export function SetupPage() {
       <HouseholdCard />
       <Rows>
         <Row
+          image={<Tile icon="tag" />}
+          title="Categories"
+          after={<Chevron />}
+          onPress={() => router.navigate("/categories")}
+        />
+        <Row
+          image={<Tile icon="calendar" />}
+          title="Preferences"
+          text="Start date, time zone"
+          after={<Chevron />}
+          onPress={() => router.navigate("/preferences")}
+        />
+      </Rows>
+      <Rows>
+        <Row
           image={<Tile icon="phone" />}
           title="Your devices"
           text="Approve or remove a device"

@@ -25,6 +25,7 @@ const FORMS = [
   "asset-value/[id]",
   "asset-sale/[id]",
   "room-form",
+  "category-form/[id]",
   "links/[id]",
 ];
 const form = { presentation: "fullScreenModal", gestureEnabled: false } as const;
