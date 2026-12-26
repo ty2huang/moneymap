@@ -1,0 +1,216 @@
+.breakdown {
+  flex: none;
+  margin-bottom: 16px;
+}
+.breakdown-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  min-height: 48px;
+  padding: 8px 10px;
+}
+.breakdown-head h2 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+}
+.is-month .breakdown-head h2 {
+  padding-left: 10px;
+}
+.breakdown-tools {
+  display: flex;
+  gap: 8px;
+}
+.breakdown-tools .segmented {
+  padding: 2px;
+  border-radius: 7px;
+  font-size: 12px;
+}
+.breakdown-tools .segmented span {
+  padding: 3px 10px;
+  border-radius: 5px;
+  line-height: 18px;
+}
+.breakdown-body {
+  padding: 2px 16px 8px 10px;
+}
+.breakdown-legend {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 0 0 2px 20px;
+  color: var(--text-2);
+  font-size: 12.5px;
+}
+.breakdown-legend li {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.breakdown-plot {
+  display: flex;
+}
+.breakdown-axis {
+  flex: none;
+}
+.breakdown-scroll {
+  flex: 1;
+  min-width: 0;
+  overflow: auto hidden;
+  overscroll-behavior-x: contain;
+}
+.breakdown-scroll > div {
+  position: relative;
+}
+.nw-svg .breakdown-total {
+  fill: var(--text-2);
+  font-weight: 600;
+}
+
+/* The line between two of them is part of the button, so that there's no gap to miss. */
+.breakdown-piece {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-top: 1.5px solid transparent;
+  background: var(--color);
+  background-clip: padding-box;
+  cursor: pointer;
+  transition: opacity 0.12s;
+}
+.breakdown-piece.is-down {
+  border-top: 0;
+  border-bottom: 1.5px solid transparent;
+}
+.breakdown-piece.is-end {
+  border-width: 0;
+  border-radius: 4px 4px 0 0;
+}
+.breakdown-piece.is-down.is-end {
+  border-radius: 0 0 4px 4px;
+}
+.breakdown-scroll:has(.breakdown-piece:hover) .breakdown-piece:not(:hover) {
+  opacity: 0.5;
+}
+.breakdown-piece:focus-visible {
+  z-index: 1;
+}
+.tip-line.is-part {
+  padding-left: 16px;
+}
+.tip-line.is-part b {
+  font-weight: 400;
+}
+.tip-line.is-total {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid rgba(255, 255, 255, 0.18);
+}
+
+.ranked {
+  list-style: none;
+  margin: 0;
+  padding: 0 0 6px;
+}
+.ranked-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto 44px;
+  gap: 5px 8px;
+  width: 100%;
+  padding: 8px 10px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 13px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+.ranked-row:hover {
+  background: var(--surface-2);
+}
+.ranked-label {
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ranked-amount {
+  font-weight: 600;
+}
+.ranked-share {
+  color: var(--text-3);
+}
+.ranked-track {
+  grid-column: 1 / -1;
+  height: 10px;
+  border-radius: 0 4px 4px 0;
+  background: var(--surface-3);
+}
+.ranked-track span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+}
+
+/* High contrast mode would take the colours away. */
+@media (forced-colors: active) {
+  .breakdown-piece,
+  .breakdown-legend .swatch,
+  .ranked-track span {
+    forced-color-adjust: none;
+  }
+}
+
+.report-body {
+  display: contents;
+}
+/* Leaves enough rows of the table in view. The page scrolls if that doesn't fit. */
+.report-body:not(.is-month) .is-open + .pivot-area {
+  height: 360px;
+}
+@media (max-width: 720px) {
+  .report-body .is-open + .pivot-area {
+    height: 440px;
+  }
+  .breakdown-body {
+    padding: 2px 10px 8px 6px;
+  }
+  .breakdown-legend {
+    padding-left: 8px;
+  }
+  .is-month .breakdown-head h2 {
+    padding-left: 6px;
+  }
+}
+/* A single month has a narrow table, so the chart goes beside it. */
+@media (min-width: 1000px), (min-width: 721px) and (max-width: 960px) {
+  .report-body.is-month {
+    flex: 1 0 auto;
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(300px, 2fr);
+    gap: 16px;
+  }
+  .is-month .breakdown {
+    align-self: start;
+    margin-bottom: 24px;
+  }
+  /* As tall as the row, and no taller for having more in it. */
+  .is-month > .pivot-area {
+    position: relative;
+    height: auto;
+    min-height: 264px;
+    padding: 0;
+  }
+  .is-month > .pivot-area .pivot-card {
+    position: absolute;
+    inset: 0 0 auto;
+    max-height: calc(100% - 24px);
+  }
+}

@@ -3,6 +3,7 @@ import type { Category } from "@moneymap/client/data/model";
 import type { ReportCell, ReportMode, Totals } from "@moneymap/client/data/reports";
 import { compactMoney } from "@moneymap/client/lib/money";
 import { describe, expect, it } from "vitest";
+import { barsOf, segmentsOf } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Point, pointsIn, stepsBetween } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";
@@ -224,5 +225,73 @@ describe("income and expenses", () => {
     ]);
     expect(columns.map(({ id }) => id)).toEqual(["2025", "2026-01", "2026-02", "2026", "all"]);
     expect(columnsOf(["2026-01"], () => true).columns.map(({ id }) => id)).toEqual(["2026-01"]);
+  });
+
+  describe("breakdown", () => {
+    const sizes = { rent: 5000, food: 2000, car: 900, fun: 800, pets: 700, gym: 600, gifts: 500 };
+    const small = { bank: 60, books: 50 };
+    const [month, later] = ["2026-01", "2026-02"] as const;
+    const records = Object.keys({ ...sizes, ...small }).map((id) => category(id));
+    const cafe = category("cafe", { parentId: "bank" });
+    const bigBook = makeBook(new Map([...records, cafe].map((x) => [x.id, x])), "name");
+    const spent = (amounts: Record<string, number>, on: string = month) =>
+      Object.entries(amounts).map(([id, x]) => cell(on, "expenses", x, { categoryId: id }));
+    function breakDown(cells: ReportCell[], months = [month, later], hiddenIds: string[] = []) {
+      const all = sectionsOf("net", cells, { book: bigBook, accounts: new Map() });
+      const pivot = makePivot(all, { months, hiddenIds: new Set(hiddenIds) }, "Net");
+      const isExpense = ({ id }: { id: string }) => id === "expense";
+      return segmentsOf("expense", all.find(isExpense), pivot.sections.find(isExpense));
+    }
+    const labels = (segments: ReturnType<typeof breakDown>) => segments.map(({ row }) => row.label);
+
+    it("has the largest first and the small ones together", () => {
+      const segments = breakDown(spent({ ...sizes, ...small }));
+      expect(labels(segments)).toEqual([...Object.keys(sizes), "Other"]);
+      const other = segments.at(-1)?.row;
+      expect(other && totalOf(other)).toBe(110);
+      expect(new Set(segments.map(({ color }) => color)).size).toBe(8);
+    });
+
+    it("opens the transactions of all the small ones", () => {
+      const [bar] = barsOf([month], "months");
+      const all = spent({ ...sizes, ...small, cafe: 10 });
+      const filtersOf = (hiddenIds: string[]) => {
+        const other = breakDown(all, [month], hiddenIds).at(-1)?.row;
+        if (!other || !bar) throw new Error("There should be small ones");
+        return filtersBehind(other, bar);
+      };
+      const { date, ...filters } = filtersOf([]);
+      expect(date?.months?.[0]).toBe(month);
+      expect(filters).toEqual({
+        type: { keys: ["expense"] },
+        category: { keys: ["bank", "books"] },
+      });
+      expect(filtersOf(["cafe"]).subcategory).toEqual({ keys: [""] });
+    });
+
+    it("doesn’t call a single small one other", () => {
+      expect(labels(breakDown(spent({ rent: 5000, bank: 60 })))).toEqual(["rent", "bank"]);
+    });
+
+    it("keeps the colour of a category when others are filtered out", () => {
+      const all = [...spent(sizes), ...spent({ gym: 50, bank: 40 }, later)];
+      const colorsOf = (segments: ReturnType<typeof breakDown>) =>
+        new Map(segments.map(({ row, color }) => [row.id, color]));
+      const before = colorsOf(breakDown(all));
+      const withoutRent = colorsOf(breakDown(all, [month, later], ["rent"]));
+      expect(withoutRent.get("food")).toBe(before.get("food"));
+      const after = colorsOf(breakDown(all, [later]));
+      expect(after.get("gym")).toBe(before.get("gym"));
+      expect(after.get("bank")).not.toBe(after.get("gym"));
+    });
+
+    it("has a bar for each month or year", () => {
+      const months = ["2025-11", "2025-12", "2026-01"];
+      expect(barsOf(months, "months").map(({ id }) => id)).toEqual(months);
+      expect(barsOf(months, "years").map(({ id, months }) => [id, months.length])).toEqual([
+        ["2025", 2],
+        ["2026", 1],
+      ]);
+    });
   });
 });

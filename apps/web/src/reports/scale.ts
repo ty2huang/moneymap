@@ -13,3 +13,18 @@ export const scaleOf =
   (least: number, most: number, start: number, end: number) =>
   (value: number): number =>
     start + ((value - least) / (most - least || 1)) * (end - start);
+
+const LABEL_SPACE = 46;
+
+// The months that have room for their name, counted from the latest, which always has one.
+export function labelledOf(xs: readonly number[]): number[] {
+  const labelled: number[] = [];
+  let last = Number.POSITIVE_INFINITY;
+  for (let i = xs.length - 1; i >= 0; i--) {
+    const x = xs[i] ?? 0;
+    if (last - x < LABEL_SPACE) continue;
+    labelled.unshift(i);
+    last = x;
+  }
+  return labelled;
+}

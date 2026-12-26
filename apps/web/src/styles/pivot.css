@@ -170,20 +170,9 @@
 .pivot tfoot th {
   z-index: 2;
 }
-/* A single month: one heading row, and the one column kept near the categories. */
+/* A single month has one heading row. */
 .pivot-scroll:has(.is-month) {
   scroll-padding-top: var(--head);
-}
-.pivot.is-month {
-  width: auto;
-}
-.pivot.is-month td {
-  min-width: 132px;
-}
-@media (max-width: 560px) {
-  .pivot.is-month {
-    width: 100%;
-  }
 }
 .pivot thead .pivot-year-again {
   text-align: right;
