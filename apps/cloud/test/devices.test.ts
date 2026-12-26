@@ -158,13 +158,10 @@ test("another device needs approval from one that's linked", async () => {
   expect(await identityOf(second)).toEqual(await identityOf(first));
 });
 
-test("GetMe says which session and identity its answer is about", async () => {
+test("GetMe says which identity its answer is about", async () => {
   const first = await person("Jordan Lee");
   const { id } = await identityOf(first);
-  expect(await first.users.getMe({})).toMatchObject({
-    sessionId: (await first.devices.getDevices({ deviceKey: first.key.publicKey })).sessionId,
-    identityId: id,
-  });
+  expect((await first.users.getMe({})).identityId).toEqual(id);
   const second = await anotherDevice(first);
   expect((await second.users.getMe({})).identityId).toHaveLength(0);
 });

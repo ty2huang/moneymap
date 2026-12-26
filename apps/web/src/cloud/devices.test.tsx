@@ -3,7 +3,7 @@ import { timestampFromDate, timestampNow } from "@bufbuild/protobuf/wkt";
 import { PersonsDevices, StorageFailed } from "@moneymap/client/cloud/devices";
 import { HouseholdClient } from "@moneymap/client/data/client";
 import { start } from "@moneymap/client/identity/cpace";
-import { addDevice, CheckedIdentity } from "@moneymap/client/identity/identity";
+import { addDevice, CheckedIdentity, startIdentity } from "@moneymap/client/identity/identity";
 import { inviteKeyOf, inviteSecretIn, signJoining } from "@moneymap/client/identity/invite";
 import { testKey } from "@moneymap/client/identity/testKeys";
 import { sleep } from "@moneymap/client/lib/sleep";
@@ -266,12 +266,11 @@ describe("removing this device", () => {
   });
 
   test("leaves a session alone that another page started in the meantime", async () => {
-    let sessionId = "session";
-    let isSlow = false;
+    let me: object = { user: jordan };
     let finish: (() => void) | undefined;
     stubCloud({
-      GetMe: () => (isSlow ? new Promise(() => {}) : { user: jordan, sessionId }),
-      GetDevices: () => ({ ...linkedAnswer, sessionId, identity: inJson(both), devices }),
+      GetMe: () => me,
+      GetDevices: () => ({ ...linkedAnswer, identity: inJson(both), devices }),
       ChangeDevices: () => new Promise((resolve) => (finish = () => resolve({}))),
     });
     const queries = newQueryClient();
@@ -282,37 +281,36 @@ describe("removing this device", () => {
     );
     await removeThis();
     await waitFor(() => expect(finish).toBeDefined());
-    sessionId = "newer";
+    me = { user: jordan, identityId: "" };
     await act(() => queries.invalidateQueries({ queryKey: ["me"] }));
-    isSlow = true;
+    me = new Promise(() => {});
     const seen = textsSeen();
     finish?.();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(queries.isMutating()).toBe(0));
+    await act(() => sleep(50));
     expect(seen().filter((text) => text.includes("Continue with Google"))).toEqual([]);
+    expect(screen.getByText("Opening MoneyMap…")).toBeDefined();
   });
 
   test("finds a session that another page started and this one didn’t know", async () => {
-    let sessionId = "session";
+    let isNewer = false;
     stubCloud({
       GetMe: () => ({
         user: jordan,
-        households: [{ ...household, needsInvite: sessionId === "newer" }],
-        sessionId,
-        identityId: sessionId === "newer" ? "" : base64(identity.id),
+        households: [{ ...household, needsInvite: isNewer }],
+        identityId: isNewer ? "" : base64(identity.id),
       }),
       async GetDevices() {
-        if (sessionId === "session") {
-          return { ...linkedAnswer, identity: inJson(both), devices };
-        }
+        if (!isNewer) return { ...linkedAnswer, identity: inJson(both), devices };
         await sleep(100);
-        return { ...linkedAnswer, isLinked: false, sessionId };
+        return { ...linkedAnswer, isLinked: false };
       },
       GetHousehold: () => ({ members: [{ user: jordan, role: "ROLE_OWNER" }] }),
       CreateAccessToken: () => new Promise(() => {}),
       AskForApproval: () => ({ approvalId: "a_1" }),
       GetApproval: () => ({}),
       ChangeDevices() {
-        sessionId = "newer";
+        isNewer = true;
         // Its key is off the list now.
         kept.device = { key: testKey(7), trusted: null };
         return {};
@@ -325,6 +323,29 @@ describe("removing this device", () => {
     expect(seen().filter((text) => text.includes("Get back in"))).toEqual([]);
   });
 });
+
+test("closes the household once another page linked this device to another identity, even if the cloud can’t be reached then", async () => {
+  const other = new CheckedIdentity(
+    create(IdentitySchema, { statements: [await startIdentity(testKey(7))] }),
+  );
+  let isOther = false;
+  stubCloud({
+    GetMe: () => (isOther ? refusal(503, "unavailable") : { user: jordan }),
+    GetDevices: () => ({ ...linkedAnswer, ...(isOther && { identity: inJson(other) }) }),
+  });
+  const queries = newQueryClient();
+  render(
+    <QueryClientProvider client={queries}>
+      <CloudApp />
+    </QueryClientProvider>,
+  );
+  expect(await screen.findByText("Welcome, Jordan")).toBeDefined();
+  isOther = true;
+  kept.device = { key: testKey(7), trusted: other };
+  void queries.invalidateQueries({ queryKey: ["devices"] });
+  expect(await screen.findByText("Opening MoneyMap…")).toBeDefined();
+  expect(await screen.findByText("Can’t reach MoneyMap", {}, { timeout: 12_000 })).toBeDefined();
+}, 15_000);
 
 test("asks someone to get back in at once, even if the cloud can’t be reached any more", async () => {
   const GetMe = vi.fn(() => refusal(503, "unavailable") as object);

@@ -57,7 +57,6 @@ export interface Linked
   extends LinkedDevice,
     Pick<
       GetDevicesResponse,
-      | "sessionId"
       | "devices"
       | "approvals"
       | "newerIdentityAt"

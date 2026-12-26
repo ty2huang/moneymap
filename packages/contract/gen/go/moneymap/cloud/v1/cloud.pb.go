@@ -885,11 +885,9 @@ type GetMeResponse struct {
 	Households []*Household           `protobuf:"bytes,2,rep,name=households,proto3" json:"households,omitempty"`
 	// Asked to join, and waiting for an owner. Only the id and name are filled in.
 	WaitingFor []*Household `protobuf:"bytes,3,rep,name=waiting_for,json=waitingFor,proto3" json:"waiting_for,omitempty"`
-	// The session that this is about.
-	SessionId string `protobuf:"bytes,4,opt,name=session_id,json=sessionId,proto3" json:"session_id,omitempty"`
 	// The id of the identity whose device the session was linked to. Empty if it wasn't linked, and then every household whose
 	// computer knows an identity of this person has needs_invite.
-	IdentityId    []byte `protobuf:"bytes,5,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
+	IdentityId    []byte `protobuf:"bytes,4,opt,name=identity_id,json=identityId,proto3" json:"identity_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -943,13 +941,6 @@ func (x *GetMeResponse) GetWaitingFor() []*Household {
 		return x.WaitingFor
 	}
 	return nil
-}
-
-func (x *GetMeResponse) GetSessionId() string {
-	if x != nil {
-		return x.SessionId
-	}
-	return ""
 }
 
 func (x *GetMeResponse) GetIdentityId() []byte {
@@ -4769,17 +4760,15 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\n" +
 	"can_update\x18\x0f \x01(\bR\tcanUpdate\x12\x1a\n" +
 	"\bprotocol\x18\x10 \x01(\rR\bprotocol\"\x0e\n" +
-	"\fGetMeRequest\"\xf9\x01\n" +
+	"\fGetMeRequest\"\xda\x01\n" +
 	"\rGetMeResponse\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.moneymap.cloud.v1.UserR\x04user\x12<\n" +
 	"\n" +
 	"households\x18\x02 \x03(\v2\x1c.moneymap.cloud.v1.HouseholdR\n" +
 	"households\x12=\n" +
 	"\vwaiting_for\x18\x03 \x03(\v2\x1c.moneymap.cloud.v1.HouseholdR\n" +
-	"waitingFor\x12\x1d\n" +
-	"\n" +
-	"session_id\x18\x04 \x01(\tR\tsessionId\x12\x1f\n" +
-	"\videntity_id\x18\x05 \x01(\fR\n" +
+	"waitingFor\x12\x1f\n" +
+	"\videntity_id\x18\x04 \x01(\fR\n" +
 	"identityId\"%\n" +
 	"\x0fUpdateMeRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\"?\n" +

@@ -33,11 +33,16 @@ export function useDevices(userId: string) {
   return useQuery({
     queryKey,
     async queryFn(): Promise<Linked | Unlinked> {
+      const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
         const me = queries.getQueryData<GetMeResponse | null>(["me"]);
-        // Until then, someone could be told to get back in to a household that they're in.
-        if (me && isMeOutdated(me, now)) await queries.invalidateQueries({ queryKey: ["me"] });
+        if (me && isMeOutdated(me, now)) {
+          // What was asked before then can be outdated too. After that, it may need longer than until the next look.
+          const cancelRefetch = !before || !isMeOutdated(me, before);
+          // Not waited for, because until it's answered, the page has to know that it can't go by what it had.
+          void queries.invalidateQueries({ queryKey: ["me"] }, { cancelRefetch });
+        }
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) {
@@ -114,12 +119,12 @@ export function useRemoveDevice() {
       async save(own) {
         const device = await own.remove(linked, deviceKey);
         if (isSameKey(deviceKey, linked.key.publicKey)) {
-          // That ended the session. Only asking GetMe could leave the household open for as long as it can't be reached.
+          // That ended the session. Only asking GetMe could leave the household open for as long as it can't be reached. But
+          // someone can have signed in again on another page since, and that session isn't linked.
           await queries.cancelQueries({ queryKey: ["me"] });
           queries.setQueryData<GetMeResponse | null>(["me"], (me) =>
-            me?.sessionId === linked.sessionId ? null : me,
+            me && isMeOutdated(me, linked) ? me : null,
           );
-          // Someone can have signed in again on another page.
           void queries.invalidateQueries({ queryKey: ["me"] });
           return;
         }

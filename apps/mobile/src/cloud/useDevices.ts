@@ -38,11 +38,16 @@ export function useDevices(userId: string) {
   return useQuery({
     queryKey,
     async queryFn(): Promise<Linked | Unlinked> {
+      const before = queries.getQueryData<Linked | Unlinked>(queryKey);
       try {
         const now = await devicesOf(userId).look();
         const me = queries.getQueryData<GetMeResponse>(["me"]);
-        // Until then, someone could be told to get back in to a household that they're in.
-        if (me && isMeOutdated(me, now)) await lookAtMe();
+        if (me && isMeOutdated(me, now)) {
+          // What was asked before then can be outdated too. After that, it may need longer than until the next look.
+          const cancelRefetch = !before || !isMeOutdated(me, before);
+          // Not waited for, because until it's answered, the app has to know that it can't go by what it had.
+          void queries.invalidateQueries({ queryKey: ["me"] }, { cancelRefetch });
+        }
         return now;
       } catch (error) {
         if (codeOf(error) === Code.Unauthenticated) void lookAtMe();
