@@ -70,7 +70,8 @@ test("opens the transactions of a segment, by month and by year", () => {
 test("is one stop for the keyboard, with arrow keys between the segments", () => {
   renderCard(["2025-12", "2026-01"]);
   const segments = screen.getAllByRole("button", { name: /20\d\d/ });
-  expect(segments.filter((segment) => segment.tabIndex === 0)).toHaveLength(1);
+  const stops = segments.filter((segment) => segment.tabIndex === 0);
+  expect(stops.map((stop) => stop.getAttribute("aria-label"))).toEqual(["Rent, Jan 2026, $1,000"]);
 
   const focused = () => document.activeElement?.getAttribute("aria-label");
   const press = (key: string) =>
@@ -80,6 +81,14 @@ test("is one stop for the keyboard, with arrow keys between the segments", () =>
   expect(focused()).toBe("Rent, Dec 2025, $1,000");
   press("ArrowRight");
   expect(focused()).toBe("Rent, Jan 2026, $1,000");
+});
+
+test("doesn’t keep the tooltip of a segment that’s gone", () => {
+  renderCard(["2025-12", "2026-01"]);
+  fireEvent.mouseMove(screen.getByRole("button", { name: "Rent, Dec 2025, $1,000" }));
+  expect(document.querySelector(".tooltip")?.textContent).toContain("Dec 2025");
+  fireEvent.click(screen.getByRole("radio", { name: "Yearly" }));
+  expect(document.querySelector(".tooltip")).toBeNull();
 });
 
 test("ranks the categories of a single month, and can’t be folded away then", () => {

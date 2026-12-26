@@ -9,10 +9,11 @@ const ARROWS: Record<string, [down: number, right: number]> = {
 
 // Makes a grid of buttons one stop in the tab order, with the arrow keys moving between them. Each
 // button has its own name in `grid`, by row and column, and null is a place without one.
-export function useGridKeys(grid: readonly (readonly (string | null)[])[]) {
+// Tab goes to `first` until one has been used, or to the first one there is.
+export function useGridKeys(grid: readonly (readonly (string | null)[])[], first?: string) {
   const [last, setLast] = useState("");
   const places = grid.flat().filter((place) => place !== null);
-  const stop = places.includes(last) ? last : places[0];
+  const stop = [last, first].find((place) => place && places.includes(place)) ?? places[0];
 
   function move(e: KeyboardEvent<HTMLElement>) {
     const arrow = ARROWS[e.key];

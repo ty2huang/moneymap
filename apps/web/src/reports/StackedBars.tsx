@@ -6,9 +6,8 @@ import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
 import type { Segment } from "./breakdown";
 import { amountIn, type Period, type PivotRow } from "./pivot";
-import { labelledOf, scaleOf, ticksFor } from "./scale";
+import { labelledOf, scaleOf, ticksFor, withLeast } from "./scale";
 
-const AXIS = 52;
 const TOP = 22;
 const BOTTOM = TOP + 180;
 const HEIGHT = BOTTOM + 36;
@@ -16,7 +15,8 @@ const HEIGHT = BOTTOM + 36;
 const LEAST_SLOT = 26;
 const MOST_BAR = 56;
 const LEAST_PIECE = 5;
-const TOTAL_SPACE = 48;
+// At most, in the labels.
+const LETTER = 7.6;
 const LISTED = 5;
 
 interface Props {
@@ -47,23 +47,31 @@ const reachOf = (amounts: readonly { amount: number }[]) => ({
   down: amounts.reduce((sum, { amount }) => sum + Math.min(0, amount), 0),
 });
 
-// What takes away from the total, such as refunds, goes down from zero. All are high enough to click.
+// What takes away from the total, such as refunds, goes down from zero.
 function stack(
   amounts: readonly (Segment & { amount: number })[],
   yOf: (amount: number) => number,
 ): Piece[] {
-  let up = yOf(0);
-  let down = up;
-  return amounts.map((segment, i) => {
-    const isUp = segment.amount > 0;
-    const height = Math.max(LEAST_PIECE, Math.abs(yOf(segment.amount) - yOf(0)));
-    const isEnd = !amounts.slice(i + 1).some(({ amount }) => amount > 0 === isUp);
-    const top = isUp ? up - height : down;
-    if (isUp) up = top;
-    else down += height;
-    return { ...segment, top, height, isEnd };
-  });
+  const zero = yOf(0);
+  const side = (isUp: boolean) => {
+    const own = amounts.filter(({ amount }) => amount > 0 === isUp);
+    const heights = withLeast(
+      own.map(({ amount }) => Math.abs(yOf(amount) - zero)),
+      LEAST_PIECE,
+    );
+    let edge = zero;
+    return own.map((segment, i): Piece => {
+      const height = heights[i] ?? 0;
+      const top = isUp ? edge - height : edge;
+      edge = isUp ? top : top + height;
+      return { ...segment, top, height, isEnd: i === own.length - 1 };
+    });
+  };
+  return [...side(true), ...side(false)];
 }
+
+const widestOf = (texts: readonly string[]) =>
+  Math.max(0, ...texts.map((text) => text.length)) * LETTER;
 
 const showLatest = (box: HTMLElement | null) => {
   if (box) box.scrollLeft = box.scrollWidth;
@@ -81,15 +89,14 @@ export function StackedBars(props: Props) {
           </li>
         ))}
       </ul>
-      <div className="breakdown-plot" ref={ref} style={{ height: HEIGHT }}>
-        {width > 0 && <Plot {...props} width={width - AXIS} />}
+      <div className="breakdown-plot" ref={ref} style={{ minHeight: HEIGHT }}>
+        {width > 0 && <Plot {...props} width={width} />}
       </div>
     </>
   );
 }
 
 function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: number }) {
-  const { tip, show, hide } = usePointerTip();
   const amounts = bars.map((bar) => amountsIn(segments, bar));
   const reach = amounts.map(reachOf);
   const ticks = ticksFor(
@@ -103,12 +110,18 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
     return { bar, pieces: stack(amounts[i] ?? [], yOf), total: up + down };
   });
 
-  const slot = Math.max(LEAST_SLOT, width / bars.length);
+  const tickTexts = ticks.map((tick) => compactMoney(tick, home));
+  const totalTexts = columns.map(({ total }) => compactMoney(total, home, 1));
+  const axis = widestOf(tickTexts) + 10;
+  const slot = Math.max(LEAST_SLOT, (width - axis) / bars.length);
+  const hasTotals = slot >= widestOf(totalTexts) + 4;
   const full = slot * bars.length;
   const barWidth = Math.min(MOST_BAR, slot * 0.68);
   const centers = bars.map((_, i) => slot * (i + 0.5));
   const labelled = labelledOf(centers);
   const placeOf = ({ row }: Segment, bar: Period) => `${row.id} ${bar.id}`;
+  const latest = columns.findLast(({ pieces }) => pieces.length);
+  const [first] = latest?.pieces ?? [];
   const { propsOf, move } = useGridKeys(
     segments
       .map((segment) =>
@@ -117,6 +130,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
         ),
       )
       .reverse(),
+    latest && first && placeOf(first, latest.bar),
   );
 
   const whole = (cents: number) => money(cents, home, { whole: true });
@@ -152,12 +166,20 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
     );
   };
 
+  const { tip, show, hide } = usePointerTip((place: string) => {
+    for (const { bar, pieces, total } of columns) {
+      const piece = pieces.find((x) => placeOf(x, bar) === place);
+      if (piece) return tipOf(piece, bar, total);
+    }
+    return null;
+  });
+
   return (
     <>
-      <svg className="nw-svg breakdown-axis" width={AXIS} height={HEIGHT} aria-hidden="true">
-        {ticks.map((tick) => (
-          <text key={tick} x={AXIS - 8} y={yOf(tick) + 4} textAnchor="end">
-            {compactMoney(tick, home)}
+      <svg className="nw-svg breakdown-axis" width={axis} height={HEIGHT} aria-hidden="true">
+        {ticks.map((tick, i) => (
+          <text key={tick} x={axis - 8} y={yOf(tick) + 4} textAnchor="end">
+            {tickTexts[i]}
           </text>
         ))}
       </svg>
@@ -175,20 +197,22 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                 y2={yOf(tick)}
               />
             ))}
-            {columns.map(({ bar, pieces, total }, i) => {
+            {columns.map(({ bar, pieces }, i) => {
               const x = centers[i];
               const isMonth = bar.id.includes("-");
-              const hasYear = isMonth && (i === labelled[0] || bar.id.endsWith("-01"));
+              const year = bar.id.slice(0, 4);
+              const before = bars[labelled[labelled.indexOf(i) - 1] ?? -1];
+              const hasYear = isMonth && !before?.id.startsWith(year);
               return (
                 <g key={bar.id}>
-                  {slot >= TOTAL_SPACE && pieces.length > 0 && (
+                  {hasTotals && pieces.length > 0 && (
                     <text
                       className="breakdown-total"
                       x={x}
                       y={Math.min(yOf(0), ...pieces.map(({ top }) => top)) - 7}
                       textAnchor="middle"
                     >
-                      {compactMoney(total, home, 1)}
+                      {totalTexts[i]}
                     </text>
                   )}
                   {labelled.includes(i) && (
@@ -196,7 +220,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                       {isMonth ? monthText(bar.id) : bar.label}
                       {hasYear && (
                         <tspan x={x} dy="14">
-                          {bar.id.slice(0, 4)}
+                          {year}
                         </tspan>
                       )}
                     </text>
@@ -205,14 +229,14 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
               );
             })}
           </svg>
-          {columns.flatMap(({ bar, pieces, total }, i) =>
+          {columns.flatMap(({ bar, pieces }, i) =>
             pieces.map((piece) => {
               const { row, color, amount, top, height, isEnd } = piece;
-              const place = propsOf(placeOf(piece, bar));
-              const content = tipOf(piece, bar, total);
+              const content = placeOf(piece, bar);
+              const place = propsOf(content);
               return (
                 <button
-                  key={placeOf(piece, bar)}
+                  key={content}
                   type="button"
                   className={`breakdown-piece ${amount < 0 ? "is-down" : ""} ${isEnd ? "is-end" : ""}`}
                   style={
@@ -222,6 +246,7 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                       width: barWidth,
                       height,
                       "--color": color,
+                      "--gap": `${Math.min(1.5, height / 3)}px`,
                     } as CSSProperties
                   }
                   aria-label={`${row.label}, ${bar.label}, ${whole(amount)}`}

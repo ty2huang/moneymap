@@ -14,6 +14,17 @@ export const scaleOf =
   (value: number): number =>
     start + ((value - least) / (most - least || 1)) * (end - start);
 
+// Makes each at least `least` high, and takes what that adds from the higher ones, so that together
+// they're still as high.
+export function withLeast(heights: readonly number[], least: number): number[] {
+  const total = heights.reduce((sum, height) => sum + height, 0);
+  const floor = Math.min(least, total / heights.length);
+  const raised = heights.map((height) => Math.max(height, floor));
+  const added = raised.reduce((sum, height) => sum + height, 0) - total;
+  const spare = total + added - floor * heights.length;
+  return raised.map((height) => height - (spare ? (added * (height - floor)) / spare : 0));
+}
+
 const LABEL_SPACE = 46;
 
 // The months that have room for their name, counted from the latest, which always has one.

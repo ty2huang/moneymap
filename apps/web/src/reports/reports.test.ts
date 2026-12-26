@@ -7,7 +7,7 @@ import { barsOf, segmentsOf } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { type Point, pointsIn, stepsBetween } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, makePivot, sectionsOf } from "./pivot";
-import { scaleOf, ticksFor } from "./scale";
+import { scaleOf, ticksFor, withLeast } from "./scale";
 
 describe("scale", () => {
   it("has even steps around the values", () => {
@@ -31,6 +31,15 @@ describe("scale", () => {
       ticksFor(least, most, 4).map((tick) => compactMoney(tick, "CAD"));
     expect(textsOf(123_450_000, 123_680_000)).toEqual(["$1.234M", "$1.235M", "$1.236M", "$1.237M"]);
     expect(textsOf(0, 90_000)).toEqual(["$0", "$250", "$500", "$750", "$1K"]);
+  });
+
+  it("makes thin parts higher without making them higher together", () => {
+    expect(withLeast([100, 50], 5)).toEqual([100, 50]);
+    const heights = withLeast([90, 8, 1, 1], 5);
+    expect(Math.min(...heights)).toBeCloseTo(5);
+    expect(heights.reduce((sum, height) => sum + height)).toBeCloseTo(100);
+    expect(withLeast([3, 1], 5)).toEqual([2, 2]);
+    expect(withLeast([], 5)).toEqual([]);
   });
 
   it("places values", () => {
