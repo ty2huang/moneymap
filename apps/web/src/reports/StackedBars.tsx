@@ -1,11 +1,12 @@
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import { monthText } from "@moneymap/client/lib/months";
 import type { CSSProperties } from "react";
+import { PlainList } from "../ui/PlainList";
 import { useGridKeys } from "../ui/useGridKeys";
 import { usePointerTip } from "../ui/usePointerTip";
 import { useWidth } from "../ui/useWidth";
-import type { Segment } from "./breakdown";
-import { amountIn, type Period, type PivotRow } from "./pivot";
+import { type Segment, yearsIn } from "./breakdown";
+import { amountIn, hasAmounts, type Period, type PivotRow } from "./pivot";
 import { labelledOf, scaleOf, ticksFor, withLeast } from "./scale";
 
 const TOP = 22;
@@ -15,10 +16,13 @@ const HEIGHT = BOTTOM + 36;
 const LEAST_SLOT = 26;
 const MOST_BAR = 56;
 const LEAST_PIECE = 5;
+// In a bar that's too short for that.
+const LEAST_IN_SHORT = 2;
 const GAP = 1.5;
 // At most, in the labels.
 const LETTER = 7.6;
 const LISTED = 5;
+const YEAR_WIDTH = 40;
 
 interface Props {
   // "Expenses"
@@ -39,7 +43,7 @@ interface Piece extends Segment {
 const amountsIn = (segments: readonly Segment[], bar: Period) =>
   segments.flatMap((segment) => {
     const amount = amountIn(segment.row, bar);
-    return amount ? [{ ...segment, amount }] : [];
+    return amount !== null && hasAmounts(segment.row, bar) ? [{ ...segment, amount }] : [];
   });
 
 // How far they go up from zero, and down.
@@ -48,16 +52,23 @@ const reachOf = (amounts: readonly { amount: number }[]) => ({
   down: amounts.reduce((sum, { amount }) => sum + Math.min(0, amount), 0),
 });
 
-// What takes away from the total, such as refunds, goes down from zero.
+// What takes away from the total, such as refunds, goes down from zero. What comes to zero is thin,
+// but still there to open.
 function stack(
   amounts: readonly (Segment & { amount: number })[],
   yOf: (amount: number) => number,
 ): Piece[] {
   const zero = yOf(0);
+  const { up, down } = reachOf(amounts);
+  const isUpward = up > -down || (up === -down && zero > TOP);
   const side = (isUp: boolean) => {
-    const own = amounts.filter(({ amount }) => amount > 0 === isUp);
+    const own = amounts.filter(({ amount }) => (amount ? amount > 0 : isUpward) === isUp);
+    const total = Math.abs(yOf(isUp ? up : down) - zero);
+    const height = Math.max(total, LEAST_PIECE, own.length * LEAST_IN_SHORT);
     const heights = withLeast(
-      own.map(({ amount }) => Math.abs(yOf(amount) - zero)),
+      own.map(({ amount }) =>
+        total ? (Math.abs(yOf(amount) - zero) / total) * height : height / own.length,
+      ),
       LEAST_PIECE,
     );
     let edge = zero;
@@ -99,14 +110,14 @@ export function StackedBars(props: Props) {
   const [ref, width] = useWidth();
   return (
     <>
-      <ul className="breakdown-legend">
+      <PlainList className="breakdown-legend">
         {props.segments.map(({ row, color }) => (
           <li key={row.id}>
             <span className="swatch" style={{ background: color }} />
             {row.label}
           </li>
         ))}
-      </ul>
+      </PlainList>
       <div className="breakdown-plot" ref={ref} style={{ minHeight: HEIGHT }}>
         {width > 0 && <Plot {...props} width={width} />}
       </div>
@@ -117,11 +128,9 @@ export function StackedBars(props: Props) {
 function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: number }) {
   const amounts = bars.map((bar) => amountsIn(segments, bar));
   const reach = amounts.map(reachOf);
-  const ticks = ticksFor(
-    Math.min(...reach.map(({ down }) => down)),
-    Math.max(...reach.map(({ up }) => up)),
-    4,
-  );
+  const least = Math.min(...reach.map(({ down }) => down));
+  const most = Math.max(...reach.map(({ up }) => up));
+  const ticks = least || most ? ticksFor(least, most, 4) : [0];
   const yOf = scaleOf(ticks[0] ?? 0, ticks.at(-1) ?? 0, BOTTOM, TOP);
   const columns = bars.map((bar, i) => {
     const { up, down } = reach[i] ?? { up: 0, down: 0 };
@@ -137,19 +146,24 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
   const barWidth = Math.min(MOST_BAR, slot * 0.68);
   const centers = bars.map((_, i) => slot * (i + 0.5));
   const labelled = labelledOf(centers);
+  const isMonthly = bars.some(({ id }) => id.includes("-"));
   const placeOf = ({ row }: Segment, bar: Period) => `${row.id} ${bar.id}`;
   const latest = columns.findLast(({ pieces }) => pieces.length);
   const [first] = latest?.pieces ?? [];
   const { propsOf, move } = useGridKeys(
-    segments
-      .map((segment) =>
-        columns.map(({ bar, pieces }) =>
-          pieces.some(({ row }) => row === segment.row) ? placeOf(segment, bar) : null,
-        ),
-      )
-      .reverse(),
-    latest && first && placeOf(first, latest.bar),
+    segments.map((segment) =>
+      columns.map(({ bar, pieces }) =>
+        pieces.some(({ row }) => row === segment.row) ? placeOf(segment, bar) : null,
+      ),
+    ),
+    {
+      first: latest && first && placeOf(first, latest.bar),
+      columns: columns.map(({ bar, pieces }) =>
+        pieces.toSorted((a, b) => a.top - b.top).map((piece) => placeOf(piece, bar)),
+      ),
+    },
   );
+  const years = isMonthly ? yearsIn(bars.map(({ id }) => id)) : [];
 
   const whole = (cents: number) => money(cents, home, { whole: true });
   const tipOf = ({ row, color, amount, isOther }: Piece, bar: Period, total: number) => {
@@ -217,10 +231,6 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
             ))}
             {columns.map(({ bar, pieces }, i) => {
               const x = centers[i];
-              const isMonth = bar.id.includes("-");
-              const year = bar.id.slice(0, 4);
-              const before = bars[labelled[labelled.indexOf(i) - 1] ?? -1];
-              const hasYear = isMonth && !before?.id.startsWith(year);
               return (
                 <g key={bar.id}>
                   {hasTotals && pieces.length > 0 && (
@@ -235,18 +245,27 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                   )}
                   {labelled.includes(i) && (
                     <text x={x} y={BOTTOM + 18} textAnchor="middle">
-                      {isMonth ? monthText(bar.id) : bar.label}
-                      {hasYear && (
-                        <tspan x={x} dy="14">
-                          {year}
-                        </tspan>
-                      )}
+                      {isMonthly ? monthText(bar.id) : bar.label}
                     </text>
                   )}
                 </g>
               );
             })}
           </svg>
+          {years.map(([year, months]) => {
+            const yearWidth = slot * months.length;
+            const left = slot * bars.findIndex(({ id }) => id === months[0]);
+            return (
+              <div
+                key={year}
+                className="breakdown-year"
+                style={{ left, top: BOTTOM + 22, width: yearWidth }}
+                aria-hidden="true"
+              >
+                <span>{yearWidth < YEAR_WIDTH ? `’${year.slice(2)}` : year}</span>
+              </div>
+            );
+          })}
           {columns.flatMap(({ bar, pieces }, i) =>
             pieces.map((piece) => {
               const { row, color, amount, top, height, isEnd } = piece;
