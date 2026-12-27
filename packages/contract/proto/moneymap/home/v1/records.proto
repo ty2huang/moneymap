@@ -97,7 +97,7 @@ message Account {
   string last4 = 5;
   // Missing means joint.
   optional string owner_user_id = 6;
-  // Today or earlier. Records from before it don't change the balance.
+  // Today or earlier. Records from before it don't change today's balance, only what it was on the days before them.
   string start_on = 7;
   // At the start of start_on. On cards and loans, what was owed, which can't be negative.
   int64 start_balance_cents = 8;

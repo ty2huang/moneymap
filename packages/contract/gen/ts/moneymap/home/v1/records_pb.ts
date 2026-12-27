@@ -240,7 +240,7 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   ownerUserId?: string | undefined;
 
   /**
-   * Today or earlier. Records from before it don't change the balance.
+   * Today or earlier. Records from before it don't change today's balance, only what it was on the days before them.
    *
    * @generated from field: string start_on = 7;
    */

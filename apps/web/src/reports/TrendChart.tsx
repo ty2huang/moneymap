@@ -200,14 +200,15 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
       <input
         type="range"
         className="nw-keys"
-        aria-label="Net worth, investments and cash available at the end of each day"
+        aria-label="Net worth, investments and cash available at the end of each month"
         min={0}
-        max={points.length - 1}
-        value={active ?? points.length - 1}
+        // By month, because day by day would take too long.
+        max={monthEnds.length - 1}
+        value={active === null ? monthEnds.length - 1 : monthEnds.findIndex((i) => i >= active)}
         aria-valuetext={textOf(active ?? points.length - 1)}
         onFocus={(e) => chooseByKey(e.currentTarget, active ?? points.length - 1)}
         onBlur={leave}
-        onChange={(e) => chooseByKey(e.currentTarget, Number(e.target.value))}
+        onChange={(e) => chooseByKey(e.currentTarget, monthEnds[Number(e.target.value)] ?? 0)}
       />
       {tip}
     </div>

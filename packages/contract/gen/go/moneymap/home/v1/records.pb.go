@@ -965,7 +965,7 @@ type Account struct {
 	Last4 string `protobuf:"bytes,5,opt,name=last4,proto3" json:"last4,omitempty"`
 	// Missing means joint.
 	OwnerUserId *string `protobuf:"bytes,6,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
-	// Today or earlier. Records from before it don't change the balance.
+	// Today or earlier. Records from before it don't change today's balance, only what it was on the days before them.
 	StartOn string `protobuf:"bytes,7,opt,name=start_on,json=startOn,proto3" json:"start_on,omitempty"`
 	// At the start of start_on. On cards and loans, what was owed, which can't be negative.
 	StartBalanceCents int64 `protobuf:"varint,8,opt,name=start_balance_cents,json=startBalanceCents,proto3" json:"start_balance_cents,omitempty"`
