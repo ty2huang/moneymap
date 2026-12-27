@@ -1,4 +1,4 @@
-import type { Balances, NetWorth, Totals } from "../data/reports";
+import type { NetWorth, Totals } from "../data/reports";
 import { type Currency, money } from "../lib/money";
 
 export function greeting(hour = new Date().getHours()) {
@@ -6,15 +6,10 @@ export function greeting(hour = new Date().getHours()) {
   return hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-// Without an exchange rate for every account, net worth leaves out the ones without. Undefined until the server has
-// worked them out.
-export const totalsNow = (
-  balances: Balances | undefined,
-  netWorth: NetWorth | undefined,
-): { totals: Totals | undefined; leftOut: readonly Currency[] } => ({
-  totals: balances && (balances.totals ?? netWorth?.points.at(-1)?.totals),
-  leftOut: balances && !balances.totals ? (netWorth?.leftOut ?? []) : [],
-});
+// Undefined until the server has worked them out. They're from the same report as the trend, because the balances can be
+// from before or after an edit that it has.
+export const totalsNow = (netWorth: NetWorth | undefined): Totals | undefined =>
+  netWorth?.points.at(-1)?.totals;
 
 export const wholeText = (cents: number | undefined, home: Currency) =>
   cents === undefined ? "…" : money(cents, home, { whole: true });

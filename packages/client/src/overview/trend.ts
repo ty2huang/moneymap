@@ -1,4 +1,4 @@
-import type { NetWorth, Totals } from "../data/reports";
+import type { NetWorth } from "../data/reports";
 import { dayNumber } from "../lib/dates";
 import { monthsOf, startMonthOf } from "../lib/months";
 import { pointsIn } from "../reports/netWorth";
@@ -17,10 +17,8 @@ export interface Trend {
 // money moved to or from those would look like a loss or a gain.
 export function trendOf(
   { points, leftOut }: NetWorth,
-  // From the balances, which can be newer than the report.
-  now: Totals,
   startFrom: string | null,
-  today?: string,
+  today: string,
 ): Trend | null {
   if (leftOut.length) return null;
   const start = startFrom && startMonthOf(startFrom, today);
@@ -31,12 +29,9 @@ export function trendOf(
   const [first] = shown;
   const last = shown.at(-1);
   if (!first || !last || first === last) return null;
-  const change = now.netWorth - first.totals.netWorth;
+  const change = last.totals.netWorth - first.totals.netWorth;
   return {
-    points: shown.map((point) => ({
-      date: point.date,
-      worth: point === last ? now.netWorth : point.totals.netWorth,
-    })),
+    points: shown.map(({ date, totals }) => ({ date, worth: totals.netWorth })),
     change: Math.abs(change) < 50 ? 0 : change,
     since: first.date,
   };

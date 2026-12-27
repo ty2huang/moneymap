@@ -1,23 +1,24 @@
-import type { NetWorth, Totals } from "@moneymap/client/data/reports";
+import type { NetWorth } from "@moneymap/client/data/reports";
 import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { monthYearText } from "@moneymap/client/lib/months";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
 import { lineOf, type Trend, trendOf } from "@moneymap/client/overview/trend";
-import { useSettings } from "../app/household";
+import { useSettings, useToday } from "../app/household";
 import { Icon } from "../ui/Icon";
 import { OverviewCard } from "./OverviewCard";
 
 interface Props {
-  totals: Totals | undefined;
+  // Undefined until the server has worked it out.
   netWorth: NetWorth | undefined;
   home: Currency;
 }
 
-export function NetWorthCard({ totals, netWorth, home }: Props) {
+export function NetWorthCard({ netWorth, home }: Props) {
+  const today = useToday();
   const startFrom = startFor(useSettings(), "netWorth");
-  const trend = netWorth && totals && trendOf(netWorth, totals, startFrom);
+  const trend = netWorth && trendOf(netWorth, startFrom, today);
   return (
     <OverviewCard
       title="Net worth"
@@ -26,7 +27,7 @@ export function NetWorthCard({ totals, netWorth, home }: Props) {
     >
       <div className="worth">
         <div className="worth-now">
-          <div className="worth-amount">{wholeText(totals?.netWorth, home)}</div>
+          <div className="worth-amount">{wholeText(totalsNow(netWorth)?.netWorth, home)}</div>
           {trend && <Change trend={trend} home={home} />}
         </div>
         {trend && <TrendLine trend={trend} />}

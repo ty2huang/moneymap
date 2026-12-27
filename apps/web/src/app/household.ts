@@ -2,7 +2,9 @@ import type { HouseholdClient, HouseholdState } from "@moneymap/client/data/clie
 import type { SheetName } from "@moneymap/client/data/history";
 import type { Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
 import { refusedText } from "@moneymap/client/data/refusals";
+import { todayISO } from "@moneymap/client/lib/dates";
 import type { Currency } from "@moneymap/client/lib/money";
+import { dayStore } from "@moneymap/client/lib/today";
 import { createContext, useContext } from "react";
 import { useStore } from "zustand";
 import { announce, toast } from "../ui/toast";
@@ -31,6 +33,18 @@ export const useSettings = (): HouseholdSettings | undefined =>
   useHouseholdState((s) => s.records.householdSettings.values().next().value);
 
 export const useHomeCurrency = (): Currency => useSettings()?.currency ?? "CAD";
+
+const day = dayStore((look) => {
+  document.addEventListener("visibilitychange", look);
+  return () => document.removeEventListener("visibilitychange", look);
+});
+
+// Shows the page again once it's another day.
+export function useToday(): string {
+  useStore(day, (s) => s.today);
+  // Not the store's, because that doesn't know when the household's time zone changes.
+  return todayISO();
+}
 
 // The edits show before this resolves. If the server refuses any, they're taken back with a
 // message.

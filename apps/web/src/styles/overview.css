@@ -77,6 +77,7 @@
   flex: 1 1 210px;
 }
 .worth-amount {
+  white-space: nowrap;
   font-size: 40px;
   font-weight: 650;
   line-height: 1.15;
@@ -242,11 +243,17 @@
   color: var(--text-2);
   line-height: 1.35;
 }
+.room-line > :first-child {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.room-line > :last-child {
+  white-space: nowrap;
+}
 .room-line strong {
   color: var(--text);
   font-weight: 550;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
 }
 .room-line .is-warn {
   color: var(--warning);
@@ -292,6 +299,7 @@
 .to-sort li span {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .to-sort .icon {
   color: var(--text-3);

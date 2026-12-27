@@ -10,7 +10,6 @@ import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Households, useHouseholdChoices } from "../household/Households";
 import {
-  useBalances,
   useHomeCurrency,
   useHousehold,
   useReport,
@@ -38,8 +37,8 @@ export function Hero() {
   const today = useToday();
   const startFrom = startFor(useSettings(), "netWorth");
   const netWorth = useReport(["netWorth"], fetchNetWorth);
-  const { totals, leftOut } = totalsNow(useBalances(), netWorth);
-  const trend = netWorth && totals && trendOf(netWorth, totals, startFrom, today);
+  const trend = netWorth && trendOf(netWorth, startFrom, today);
+  const leftOut = netWorth?.leftOut ?? [];
   // Another tab, or a page over this one, has a light top.
   const isOnScreen = useIsFocused();
   return (
@@ -57,13 +56,12 @@ export function Hero() {
           maxFontSizeMultiplier={1.2}
           style={styles.amount}
         >
-          {wholeText(totals?.netWorth, home)}
+          {wholeText(totalsNow(netWorth)?.netWorth, home)}
         </Txt>
         {trend && <Change trend={trend} home={home} />}
         {leftOut.length > 0 && (
           <Txt look="small" color={colors.onDeep}>
-            Accounts in {leftOut.join(" and ")} are left out, because there’s no exchange rate for
-            today yet.
+            Accounts in {leftOut.join(" and ")} are left out, because there’s no exchange rate yet.
           </Txt>
         )}
       </View>

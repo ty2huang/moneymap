@@ -1,14 +1,15 @@
-import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
+import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, wholeChange } from "@moneymap/client/lib/money";
 import { flowsOfMonth } from "@moneymap/client/overview/month";
 import { wholeText } from "@moneymap/client/overview/summary";
+import { useToday } from "../app/household";
 import { useSections } from "../reports/useSections";
 import { LeftOut } from "../ui/LeftOut";
 import { OverviewCard } from "./OverviewCard";
 
 export function MonthCard({ home }: { home: Currency }) {
   const { report, sections, hidden } = useSections("net");
-  const today = todayISO();
+  const today = useToday();
   const flows = report && flowsOfMonth(sections, hidden, today.slice(0, 7));
   const { cameIn = 0, wentOut = 0 } = flows ?? {};
   const most = Math.max(cameIn, wentOut);

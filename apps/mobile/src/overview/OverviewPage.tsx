@@ -8,13 +8,7 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Connection } from "../household/Connection";
-import {
-  useBalances,
-  useCanEdit,
-  useHomeCurrency,
-  useReport,
-  useToday,
-} from "../household/household";
+import { useCanEdit, useHomeCurrency, useReport, useToday } from "../household/household";
 import { LeftOut } from "../household/LeftOut";
 import { useShownAs } from "../household/page";
 import { useSections } from "../reports/useSections";
@@ -35,7 +29,7 @@ export function OverviewPage() {
   const { top } = useSafeAreaInsets();
   const canEdit = useCanEdit();
   const home = useHomeCurrency();
-  const { totals } = totalsNow(useBalances(), useReport(["netWorth"], fetchNetWorth));
+  const totals = totalsNow(useReport(["netWorth"], fetchNetWorth));
   const [isAdding, setIsAdding] = useState(false);
   return (
     <View style={styles.page}>

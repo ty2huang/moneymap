@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AddAccount } from "../accounts/AddAccount";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
-import { useBalances, useReport } from "../app/useReport";
+import { useReport } from "../app/useReport";
 import { AddAsset } from "../assets/AddAsset";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
@@ -18,10 +18,9 @@ export function OverviewPage() {
   const { me } = useHousehold();
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
   const home = useHomeCurrency();
-  const balances = useBalances();
   const netWorth = useReport(["netWorth"], fetchNetWorth);
   const [adding, setAdding] = useState<"account" | "asset" | null>(null);
-  const { totals, leftOut } = totalsNow(balances, netWorth);
+  const totals = totalsNow(netWorth);
 
   return (
     <>
@@ -33,10 +32,10 @@ export function OverviewPage() {
           <Icon name="plus" size={16} /> Add account
         </button>
       </PageHeader>
-      <LeftOut currencies={leftOut} what="Accounts" />
+      {netWorth && <LeftOut currencies={netWorth.leftOut} what="Accounts" />}
       <div className="overview">
         <div className="overview-row">
-          <NetWorthCard totals={totals} netWorth={netWorth} home={home} />
+          <NetWorthCard netWorth={netWorth} home={home} />
           <MonthCard home={home} />
         </div>
         <ToSort />

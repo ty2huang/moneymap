@@ -12,10 +12,10 @@ const netWorth: NetWorth = {
   ],
   leftOut: [],
 };
-const now = { netWorth: 700 } as Totals;
+const today = "2026-02-10";
 
 test("compares today with the first point", () => {
-  expect(trendOf(netWorth, now, null)).toEqual({
+  expect(trendOf(netWorth, null, today)).toEqual({
     points: [
       { date: "2025-11-30", worth: 100 },
       { date: "2025-12-31", worth: 300 },
@@ -27,33 +27,27 @@ test("compares today with the first point", () => {
   });
 });
 
-test("ends at what the balances say, which can be newer", () => {
-  const trend = trendOf(netWorth, { netWorth: 900 } as Totals, null);
-  expect(trend?.change).toBe(800);
-  expect(trend?.points.at(-1)).toEqual({ date: "2026-02-10", worth: 900 });
-});
-
 test("there’s none while an exchange rate is missing", () => {
-  expect(trendOf({ ...netWorth, leftOut: ["USD"] }, now, null)).toBeNull();
+  expect(trendOf({ ...netWorth, leftOut: ["USD"] }, null, today)).toBeNull();
 });
 
 test("a change of cents is none", () => {
   const points = [point("2025-12-31", 100), point("2026-01-31", 149)];
-  expect(trendOf({ points, leftOut: [] }, { netWorth: 149 } as Totals, null)).toMatchObject({
+  expect(trendOf({ points, leftOut: [] }, null, today)).toMatchObject({
     change: 0,
   });
 });
 
 test("starts at the end of the month before the household's start date", () => {
-  expect(trendOf(netWorth, now, "2026-01")).toMatchObject({
+  expect(trendOf(netWorth, "2026-01", today)).toMatchObject({
     change: 400,
     since: "2025-12-31",
   });
-  expect(trendOf(netWorth, now, "2026-02")).toMatchObject({
+  expect(trendOf(netWorth, "2026-02", today)).toMatchObject({
     change: 450,
     since: "2026-01-31",
   });
-  expect(trendOf(netWorth, now, "2026-03")).toBeNull();
+  expect(trendOf(netWorth, "2026-03", today)).toBeNull();
 });
 
 test("a line goes from the lowest to the highest, with its points where their days are", () => {

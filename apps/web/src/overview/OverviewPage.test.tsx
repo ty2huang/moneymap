@@ -3,7 +3,6 @@ import type { HouseholdClient } from "@moneymap/client/data/client";
 import { Whereabouts } from "@moneymap/client/data/presence";
 import {
   AssetType,
-  GetBalancesResponseSchema,
   GetIncomeExpensesResponseSchema,
   GetNetWorthResponseSchema,
   ReportCell_Section,
@@ -41,7 +40,6 @@ const cells = [
   { month: "2026-01", section: ReportCell_Section.EXPENSES, amountCents: 70_00n },
 ];
 const answers = {
-  getBalances: { case: "balances", value: create(GetBalancesResponseSchema, { totals }) },
   getNetWorth: {
     case: "netWorth",
     value: create(GetNetWorthResponseSchema, { points: [{ on: "2026-02-10", totals }] }),
