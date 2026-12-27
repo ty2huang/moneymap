@@ -21,6 +21,11 @@ test("compares today with the first point", () => {
   });
 });
 
+test("a change of cents is none", () => {
+  const points = [point("2025-12-31", 100), point("2026-01-31", 149)];
+  expect(trendOf({ points, leftOut: [] }, null)).toMatchObject({ change: 0 });
+});
+
 test("starts at the end of the month before the household's start date", () => {
   expect(trendOf(netWorth, "2026-01")).toMatchObject({ change: 400, since: "2025-12-31" });
   expect(trendOf(netWorth, "2026-02")).toMatchObject({ change: 450, since: "2026-01-31" });

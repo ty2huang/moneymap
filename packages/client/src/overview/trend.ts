@@ -4,6 +4,7 @@ import { pointsIn } from "../reports/netWorth";
 
 export interface Trend {
   values: readonly number[];
+  // 0 if it's less than what shows in whole dollars.
   change: number;
   // The day that the change is from.
   since: string;
@@ -23,9 +24,10 @@ export function trendOf(
   const [first] = shown;
   const last = shown.at(-1);
   if (!first || !last || first === last) return null;
+  const change = last.totals.netWorth - first.totals.netWorth;
   return {
     values: shown.map(({ totals }) => totals.netWorth),
-    change: last.totals.netWorth - first.totals.netWorth,
+    change: Math.abs(change) < 50 ? 0 : change,
     since: first.date,
   };
 }

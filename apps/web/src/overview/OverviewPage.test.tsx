@@ -1,7 +1,6 @@
 import { create } from "@bufbuild/protobuf";
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import { Whereabouts } from "@moneymap/client/data/presence";
-import { todayISO } from "@moneymap/client/lib/dates";
 import {
   AssetType,
   GetBalancesResponseSchema,
@@ -17,12 +16,14 @@ import {
   RouterProvider,
 } from "@tanstack/react-router";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, expect, test } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
 import { newQueryClient } from "../app/queries";
 import { OverviewPage } from "./OverviewPage";
 
+beforeAll(() => void vi.useFakeTimers({ toFake: ["Date"], now: new Date(2026, 1, 10, 12) }));
+afterAll(() => void vi.useRealTimers());
 afterEach(cleanup);
 
 const totals = {
@@ -35,15 +36,15 @@ const totals = {
   netWorthCents: 3_100_00n,
 };
 const cells = [
-  { month: todayISO().slice(0, 7), section: ReportCell_Section.INCOME, amountCents: 900_00n },
-  { month: todayISO().slice(0, 7), section: ReportCell_Section.EXPENSES, amountCents: 250_00n },
-  { month: "2020-01", section: ReportCell_Section.EXPENSES, amountCents: 70_00n },
+  { month: "2026-02", section: ReportCell_Section.INCOME, amountCents: 900_00n },
+  { month: "2026-02", section: ReportCell_Section.EXPENSES, amountCents: 250_00n },
+  { month: "2026-01", section: ReportCell_Section.EXPENSES, amountCents: 70_00n },
 ];
 const answers = {
   getBalances: { case: "balances", value: create(GetBalancesResponseSchema, { totals }) },
   getNetWorth: {
     case: "netWorth",
-    value: create(GetNetWorthResponseSchema, { points: [{ on: todayISO(), totals }] }),
+    value: create(GetNetWorthResponseSchema, { points: [{ on: "2026-02-10", totals }] }),
   },
   getIncomeExpenses: {
     case: "incomeExpenses",
