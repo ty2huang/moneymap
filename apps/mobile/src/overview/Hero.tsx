@@ -60,7 +60,7 @@ export function Hero({ worth, netWorth, leftOut }: Props) {
         {trend && <Change trend={trend} home={home} />}
         {leftOut.length > 0 && (
           <Txt look="small" color={colors.onDeep}>
-            Accounts in {leftOut.join(" and ")} are left out, because there’s no exchange rate yet.
+            Amounts in {leftOut.join(" and ")} are left out, because there’s no exchange rate yet.
           </Txt>
         )}
       </View>

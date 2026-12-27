@@ -29,6 +29,7 @@ test("a household pairs its home server and keeps its records there", async ({
 
   await addAccount(computer);
   await openPage(computer, "Transactions");
+  await expect(computer.getByRole("grid", { name: "Transactions" })).toBeFocused();
 
   const phone = await openTransactionsOnPhone(context);
   await addTransaction(phone, "45.67", "Maple Grocer");

@@ -34,11 +34,11 @@ export function OverviewPage() {
           <Icon name="plus" size={16} /> Add account
         </button>
       </PageHeader>
-      <LeftOut currencies={leftOut} what="Accounts" />
+      <LeftOut currencies={leftOut} what="Amounts" />
       <div className="overview">
         <div className="overview-row">
           <NetWorthCard worth={totals?.netWorth} netWorth={netWorth} home={home} />
-          <MonthCard home={home} />
+          <MonthCard home={home} leftOut={leftOut} />
         </div>
         <ToSort />
         <div className="overview-row">

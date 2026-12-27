@@ -104,7 +104,11 @@ export class SheetModel<R extends SheetRow, P extends object> {
 
   show(screen: SheetScreen): () => void {
     this.#screen = screen;
-    screen.jump(startsAtEnd(this.state.view));
+    const isOnBlank = startsAtEnd(this.state.view);
+    screen.jump(isOnBlank);
+    // So that people can type right after they open the page. In another order it starts on an
+    // existing row, which typing would change.
+    if (isOnBlank && !this.state.popup) screen.focus();
     return () => {
       if (this.#screen === screen) this.#screen = this.#days;
     };
