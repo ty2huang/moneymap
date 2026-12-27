@@ -92,18 +92,15 @@ func Install(address string) error {
 	return nil
 }
 
-// Uninstall removes the service and the program. It keeps the records if approve is nil. It leaves lingering on, because
+// Uninstall removes the service and the program. It keeps the records if deleteData is nil. It leaves lingering on, because
 // other programs may need it.
-func Uninstall(approve ApproveDeleting) error {
+func Uninstall(deleteData *DeleteData) error {
 	f, err := prepare()
 	if err != nil {
 		return err
 	}
-	if approve != nil {
-		if err := checkDeletable(f.data); err != nil {
-			return err
-		}
-		if err := approve(f.data); err != nil {
+	if deleteData != nil {
+		if err := deleteData.approve(f.data); err != nil {
 			return err
 		}
 	}
@@ -117,10 +114,12 @@ func Uninstall(approve ApproveDeleting) error {
 		}
 	}
 	// Before the program is gone, so that this can be tried again.
-	if approve != nil {
-		if err := deleteData(f.data); err != nil {
+	var left []string
+	if deleteData != nil {
+		if err := deleteData.delete(f.data); err != nil {
 			return err
 		}
+		left = deleteAppFolders()
 	}
 	for _, path := range []string{f.unit, f.program} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -130,11 +129,11 @@ func Uninstall(approve ApproveDeleting) error {
 	if err := systemctl("daemon-reload"); err != nil {
 		return err
 	}
-	if approve == nil {
+	if deleteData == nil {
 		printUninstalled(f.data)
 		return nil
 	}
-	printDeleted(f.data, deleteAppFolders())
+	printDeleted(f.data, left)
 	printLeftOnSystem()
 	return nil
 }

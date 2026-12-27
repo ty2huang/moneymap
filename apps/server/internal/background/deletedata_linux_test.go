@@ -18,10 +18,10 @@ func TestDeletingTheDataStaysInItsFolder(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := deleteData(link); err == nil {
+	if err := unused.delete(link); err == nil {
 		t.Error("it deleted a link and left the records")
 	}
-	if err := deleteData(parent); err != nil {
+	if err := unused.delete(parent); err != nil {
 		t.Error(err)
 	}
 	if _, err := os.Stat(kept); err != nil {

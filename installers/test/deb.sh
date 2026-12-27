@@ -86,6 +86,6 @@ step "Remove it with everything it left"
 moneymap-server uninstall --delete-data --yes
 sudo apt-get purge --yes moneymap-server
 left=$(sudo find / -xdev \( -path /proc -o -path /sys -o -path "$PWD" -o -path /tmp -o -path "$HOME/work" \) -prune -o \
-  \( -name '*moneymap-server*' -o -name "$app_id*" -o -path "$data" \) -print)
+  \( -name '*moneymap-server*' -o -name "$app_id*" -o -path "$data*" \) -print) || true
 [ -z "$left" ] || fail "these are still there: $left"
 echo "Everything passed."

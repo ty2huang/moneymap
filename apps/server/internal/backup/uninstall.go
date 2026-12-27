@@ -38,9 +38,18 @@ func AfterDeleting(ctx context.Context, dataDir string, householdIDs []string) (
 	defer cancel()
 	var slow singleflight.Group
 	if left.Folder != "" {
-		inside, err := soon(ctx, &slow, "inside", func() (bool, error) { return isInside(folder, dataDir) })
-		// A path that doesn't open can still be read.
-		if inside || err != nil && !errors.Is(err, fs.ErrNotExist) && isWithin(folder, dataDir) {
+		chosen, err := soon(ctx, &slow, "chosen", func() (openedFolder, error) {
+			info, err := os.Stat(folder)
+			return openedFolder{info}, err
+		})
+		isDeleted := err != nil && !errors.Is(err, fs.ErrNotExist) && isWithin(folder, dataDir)
+		if err == nil {
+			if isDeleted, err = contains(dataDir, chosen.info); err != nil {
+				return Leftover{}, fmt.Errorf("finding out if the backups would be deleted: %w", err)
+			}
+			_, err = soon(ctx, &slow, "recognise", func() (struct{}, error) { return struct{}{}, recogniseFolder(folder) })
+		}
+		if isDeleted {
 			return Leftover{}, fmt.Errorf("your backups are in %s, which would be deleted too; choose another backup folder first", folder)
 		}
 		if err != nil {
@@ -56,6 +65,9 @@ func AfterDeleting(ctx context.Context, dataDir string, householdIDs []string) (
 	return left, nil
 }
 
+// openedFolder is a struct because soon can't return an interface that's nil.
+type openedFolder struct{ info fs.FileInfo }
+
 func newestIn(folder string, householdIDs []string, now time.Time) (map[string]time.Time, error) {
 	newest := map[string]time.Time{}
 	for _, id := range householdIDs {
@@ -70,33 +82,32 @@ func newestIn(folder string, householdIDs []string, now time.Time) (map[string]t
 	return newest, nil
 }
 
+// isWithin goes by the paths alone, for a folder that doesn't open.
 func isWithin(path, dir string) bool {
 	relative, err := filepath.Rel(dir, path)
 	return err == nil && filepath.IsLocal(relative)
 }
 
-// isInside is whether path is dir or in it, also if it gets there through a link or is spelled differently.
-func isInside(path, dir string) (bool, error) {
-	outer, err := os.Stat(dir)
-	if err != nil {
-		return false, err
-	}
-	resolved, err := filepath.EvalSymlinks(path)
-	if err != nil {
-		return false, err
-	}
-	for {
-		at, err := os.Stat(resolved)
-		if err != nil {
-			return false, err
+// contains is whether deleting dir would delete the folder. It looks at each folder there, because the folder's own path
+// may lead there in ways that can't be told from it, such as a junction on Windows or a bind mount on Linux.
+func contains(dir string, folder fs.FileInfo) (found bool, err error) {
+	err = filepath.WalkDir(dir, func(_ string, entry fs.DirEntry, err error) error {
+		if errors.Is(err, fs.ErrNotExist) {
+			// The server is still running, and may delete some.
+			return nil
 		}
-		if os.SameFile(at, outer) {
-			return true, nil
+		if err != nil || !entry.IsDir() {
+			return err
 		}
-		parent := filepath.Dir(resolved)
-		if parent == resolved {
-			return false, nil
+		info, err := entry.Info()
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
 		}
-		resolved = parent
-	}
+		if err == nil && os.SameFile(info, folder) {
+			found = true
+			return fs.SkipAll
+		}
+		return err
+	})
+	return found, err
 }

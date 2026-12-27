@@ -11,9 +11,20 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-// ApproveDeleting decides whether Uninstall also deletes the data folder, which has the records. It's called before
-// anything changes, and with an error nothing does.
-type ApproveDeleting func(dataFolder string) error
+// DeleteData has Uninstall delete the data folder too, which has the records.
+type DeleteData struct {
+	// Approve is called before anything changes, and with an error nothing does.
+	Approve func(dataFolder string) error
+	// CheckUnused fails if a server that isn't the installed one uses the folder. It's called once that one has stopped.
+	CheckUnused func(dataFolder string) error
+}
+
+func (d DeleteData) approve(dataFolder string) error {
+	if err := checkDeletable(dataFolder); err != nil {
+		return err
+	}
+	return d.Approve(dataFolder)
+}
 
 // checkDeletable refuses a link, because deleting one would leave the records where it leads.
 func checkDeletable(dataFolder string) error {
@@ -30,12 +41,28 @@ func checkDeletable(dataFolder string) error {
 	return nil
 }
 
-func deleteData(dataFolder string) error {
+// delete also finishes an earlier try that was cut off.
+func (d DeleteData) delete(dataFolder string) error {
+	ctx := context.Background()
+	deleting := dataFolder + ".deleting"
+	if err := fileswap.RemoveAll(ctx, deleting); err != nil {
+		return fmt.Errorf("deleting %s: %w", deleting, err)
+	}
 	if err := checkDeletable(dataFolder); err != nil {
 		return err
 	}
-	if err := fileswap.RemoveAll(context.Background(), dataFolder); err != nil {
-		return fmt.Errorf("some of %s couldn't be deleted, so try again: %w", dataFolder, err)
+	if _, err := os.Lstat(dataFolder); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err := d.CheckUnused(dataFolder); err != nil {
+		return err
+	}
+	// Windows refuses this while a file in it is open. Without it, the recovery key could be deleted and the records not.
+	if err := fileswap.Rename(ctx, dataFolder, deleting); err != nil {
+		return fmt.Errorf("%s couldn't be deleted, so all of it is still there: %w", dataFolder, err)
+	}
+	if err := fileswap.RemoveAll(ctx, deleting); err != nil {
+		return fmt.Errorf("some of %s couldn't be deleted, so try again: %w", deleting, err)
 	}
 	return nil
 }

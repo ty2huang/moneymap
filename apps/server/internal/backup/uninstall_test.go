@@ -2,6 +2,7 @@ package backup
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"testing"
@@ -49,6 +50,13 @@ func TestBackupsInAChosenFolderAreLeft(t *testing.T) {
 	if left := f.afterDeleting(); !left.Newest[household.ID].Equal(made) || !left.KeyConfirmed {
 		t.Errorf("got %+v, want a backup from %v", left, made)
 	}
+	// Its drive isn't there, but the folder that it shows up in is.
+	if err := os.Remove(filepath.Join(folder, noteName)); err != nil {
+		t.Fatal(err)
+	}
+	if left := f.afterDeleting(); left.FolderErr == nil {
+		t.Errorf("with an empty folder in its drive's place: %+v", left)
+	}
 	if err := os.RemoveAll(folder); err != nil {
 		t.Fatal(err)
 	}
@@ -63,16 +71,16 @@ func TestAChosenFolderIsNotDeletedWithTheRecords(t *testing.T) {
 	if err := os.Mkdir(inside, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	folders := []string{inside}
-	// Making links needs special rights on Windows.
-	if runtime.GOOS != "windows" {
-		link := filepath.Join(t.TempDir(), "link")
-		if err := os.Symlink(inside, link); err != nil {
-			t.Fatal(err)
+	link := filepath.Join(t.TempDir(), "link")
+	if runtime.GOOS == "windows" {
+		// Unlike other links, everyone may make this kind.
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, inside).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
 		}
-		folders = append(folders, link)
+	} else if err := os.Symlink(inside, link); err != nil {
+		t.Fatal(err)
 	}
-	for _, folder := range folders {
+	for _, folder := range []string{inside, link} {
 		if _, err := f.SetFolder(t.Context(), folder); err != nil {
 			t.Fatal(err)
 		}

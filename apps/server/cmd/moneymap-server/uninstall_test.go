@@ -84,7 +84,7 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		},
 		"drive gone": {
 			stored: one, left: backup.Leftover{Folder: "/usb", FolderErr: errors.New("gone")},
-			want: []string{"doesn't open now", "haven't saved yet"}, lack: []string{"no backup"},
+			want: []string{"can't be checked now", "haven't saved yet"}, lack: []string{"no backup"},
 		},
 		"another household without a backup": {
 			stored: two, left: backup.Leftover{Folder: "/usb", Newest: made},
@@ -92,6 +92,9 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		},
 		"moving": {
 			stored: home.Stored{Households: one.Households, IsMovingOut: true}, want: []string{"still moving"},
+		},
+		"moving in": {
+			stored: home.Stored{IsMovingIn: true}, want: []string{"moving to this computer"}, lack: []string{"no household"},
 		},
 	} {
 		got := deletionText("/data", c.stored, c.left)

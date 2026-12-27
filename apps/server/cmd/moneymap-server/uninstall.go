@@ -12,6 +12,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
+	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 )
@@ -55,13 +56,22 @@ func uninstall(args []string) error {
 	if !o.deleteData {
 		return background.Uninstall(nil)
 	}
-	err = background.Uninstall(func(dataFolder string) error {
-		return o.approve(dataFolder, bufio.NewReader(os.Stdin))
+	err = background.Uninstall(&background.DeleteData{
+		Approve:     func(dataFolder string) error { return o.approve(dataFolder, bufio.NewReader(os.Stdin)) },
+		CheckUnused: checkUnused,
 	})
 	if errors.Is(err, errOnlyShown) {
 		return nil
 	}
 	return err
+}
+
+func checkUnused(dataFolder string) error {
+	controls, err := control.Listen(dataFolder)
+	if err != nil {
+		return err
+	}
+	return controls.Close()
 }
 
 func (o uninstallOptions) approve(dataFolder string, in *bufio.Reader) error {
@@ -96,6 +106,9 @@ func (o uninstallOptions) approve(dataFolder string, in *bufio.Reader) error {
 
 // deletionText is also what the uninstaller for Windows shows.
 func deletionText(dataFolder string, stored home.Stored, left backup.Leftover) string {
+	if stored.IsMovingIn && len(stored.Households) == 0 {
+		return fmt.Sprintf("This deletes %s. A household is still moving to this computer, and what has arrived is deleted too.", dataFolder)
+	}
 	if len(stored.Households) == 0 {
 		return fmt.Sprintf("This deletes %s, which has no household's records.", dataFolder)
 	}
@@ -106,6 +119,9 @@ func deletionText(dataFolder string, stored home.Stored, left backup.Leftover) s
 	parts := []string{fmt.Sprintf("This deletes %s and everything in it: %s, the recovery key and any backups. It can't be undone.", dataFolder, records)}
 	if stored.IsMovingOut {
 		parts = append(parts, "Your household is still moving to another computer, so its records may not all be there yet.")
+	}
+	if stored.IsMovingIn {
+		parts = append(parts, "Another household is still moving to this one, and what has arrived is deleted too.")
 	}
 	parts = append(parts, backupText(stored.Households, left))
 	if left.Folder != "" && (left.FolderErr != nil || len(left.Newest) > 0) {
@@ -118,7 +134,7 @@ func deletionText(dataFolder string, stored home.Stored, left backup.Leftover) s
 func backupText(households []home.StoredHousehold, left backup.Leftover) string {
 	switch {
 	case left.FolderErr != nil && left.Folder != "":
-		return fmt.Sprintf("Your backups in %s stay, but that folder doesn't open now, so check them first.", left.Folder)
+		return fmt.Sprintf("Your backups in %s stay, but they can't be checked now. Is its drive connected?", left.Folder)
 	case left.FolderErr != nil:
 		return "The backups in it couldn't be looked at."
 	case len(left.Newest) == 0 && left.Folder != "":

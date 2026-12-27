@@ -181,14 +181,15 @@ var
   DeletesRecords: Boolean;
 
 // Only when a person uninstalls it by hand. Otherwise the records stay.
+// No line may start with a bracket, because Inno Setup would take it for a new section.
 procedure AskAboutRecords(Server: String);
 var
   Problem, Warning: String;
 begin
   while True do begin
-    case SuppressibleTaskDialogMsgBox('What should happen to your records?', '', mbConfirmation, MB_YESNOCANCEL,
-      ['&Keep them on this computer'#10'They''ll be there if you install {#Name} again.',
-       '&Delete them too'#10'You''ll see what''s deleted first.'], 0, IDYES) of
+    case SuppressibleTaskDialogMsgBox('What should happen to your records?', '', mbConfirmation, MB_YESNOCANCEL, [
+      '&Keep them on this computer'#10'They''ll be there if you install {#Name} again.',
+      '&Delete them too'#10'You''ll see what''s deleted first.'], 0, IDYES) of
       IDYES: exit;
       IDNO: ;
     else
@@ -197,8 +198,8 @@ begin
     Problem := AskServer(Server, 'uninstall --delete-data --dry-run', Warning);
     if Problem <> '' then
       SuppressibleMsgBox('The records can''t be deleted:' #13#10 + Problem, mbError, MB_OK, IDOK)
-    else if SuppressibleTaskDialogMsgBox('Delete your records for good?', Warning, mbError, MB_YESNO,
-      ['&Go back', '&Uninstall and delete everything'], 0, IDYES) = IDNO then begin
+    else if SuppressibleTaskDialogMsgBox('Delete your records for good?', Warning, mbError, MB_YESNO, [
+      '&Go back', '&Uninstall and delete everything'], 0, IDYES) = IDNO then begin
       DeletesRecords := True;
       exit;
     end;

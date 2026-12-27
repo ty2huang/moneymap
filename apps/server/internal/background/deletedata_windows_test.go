@@ -30,10 +30,10 @@ func TestDeletingTheDataStaysInItsFolder(t *testing.T) {
 	makeFile(t, kept)
 	link := filepath.Join(parent, "link")
 	makeLink(t, link, target)
-	if err := deleteData(link); err == nil {
+	if err := unused.delete(link); err == nil {
 		t.Error("it deleted a link and left the records")
 	}
-	if err := deleteData(parent); err != nil {
+	if err := unused.delete(parent); err != nil {
 		t.Error(err)
 	}
 	if !exists(kept) {
@@ -89,5 +89,28 @@ func TestFindsThisPersonsProfile(t *testing.T) {
 		return errA == nil && errB == nil && os.SameFile(a, b)
 	}) {
 		t.Errorf("%s isn't in %q", home, folders)
+	}
+}
+
+func TestDeletesAllOrNothing(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "data")
+	key, records := filepath.Join(dir, "recovery-keys.txt"), filepath.Join(dir, "household.db")
+	makeFile(t, key)
+	makeFile(t, records)
+	open, err := os.Open(records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := unused.delete(dir); err == nil {
+		t.Error("it deleted a file that's open")
+	}
+	if !exists(key) || !exists(records) {
+		t.Error("it deleted only some of it")
+	}
+	if err := open.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := unused.delete(dir); err != nil || exists(dir) {
+		t.Errorf("trying again: %v", err)
 	}
 }

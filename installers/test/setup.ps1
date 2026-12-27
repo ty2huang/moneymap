@@ -96,11 +96,14 @@ function Wait-Button($name) {
   for ($end = (Get-Date).AddSeconds(60); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) {
     $processes = (Get-Uninstaller).Id
     foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
-      if ($window.Current.ProcessId -notin $processes) { continue }
-      foreach ($button in $window.FindAll('Descendants', $isButton)) {
-        # Big buttons also have a second line.
-        if ($button.Current.Name -like "$name*") { return $button }
+      try {
+        if ($window.Current.ProcessId -notin $processes) { continue }
+        foreach ($button in $window.FindAll('Descendants', $isButton)) {
+          # Big buttons also have a second line.
+          if ($button.Current.Name -like "$name*") { return $button }
+        }
       }
+      catch [Windows.Automation.ElementNotAvailableException] { <# The window just closed. #> }
     }
   }
   Save-Screen 'missing'

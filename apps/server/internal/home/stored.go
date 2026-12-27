@@ -21,6 +21,8 @@ type Stored struct {
 	Households []StoredHousehold
 	// IsMovingOut is whether a move to another computer hasn't finished, as far as this one knows.
 	IsMovingOut bool
+	// IsMovingIn is the same for a move to this computer, whose records Households doesn't have yet.
+	IsMovingIn bool
 }
 
 type StoredHousehold struct {
@@ -67,7 +69,7 @@ func ReadStored(dir string) (Stored, error) {
 	saved := &cloudv1.Assignment{}
 	// The server ignores a damaged one too.
 	if (protojson.UnmarshalOptions{DiscardUnknown: true}).Unmarshal(data, saved) == nil {
-		stored.IsMovingOut = saved.GetMovingOut() != nil
+		stored.IsMovingOut, stored.IsMovingIn = saved.GetMovingOut() != nil, saved.GetMovingIn() != nil
 	}
 	return stored, nil
 }
