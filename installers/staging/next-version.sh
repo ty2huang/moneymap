@@ -11,7 +11,7 @@ read -r newest commit _ <<<"$builds"
 uses=(
   apps/server packages/contract packages/client/{package.json,src/backups,src/lib,src/look}
   installers/*.{sh,ps1} installers/{linux,windows}
-  apps/web/src/{backups,styles,ui} apps/web/package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version
+  apps/web/src/{styles,ui} apps/web/package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version
   apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts
   ':!apps/server/VERSION' ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'
 )

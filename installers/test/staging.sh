@@ -31,7 +31,9 @@ install_package() { # <folder> <command>
 remove_package() { # <command>
   sudo apt-get remove --yes "$1"
   if systemctl --user is-enabled --quiet "$1"; then fail "$1 is still turned on"; fi
-  if systemctl cat "$1-updater.service" "$1-updater.socket" >/dev/null 2>&1; then fail "the updater of $1 is still there"; fi
+  for unit in "$1-updater.service" "$1-updater.socket"; do
+    if systemctl cat "$unit" >/dev/null 2>&1; then fail "$unit is still there"; fi
+  done
 }
 running_version() { curl -fsS --max-time 3 "http://127.0.0.1:$1/healthz" 2>/dev/null | jq -r .version || true; }
 expect_version() { # <port> <version>
@@ -126,7 +128,9 @@ expect_version 47824 "$new_version"
 expect_unchanged "$real_before" "${real_server[@]}"
 "$program" uninstall
 [ ! -e "$program" ] || fail "the program is still there"
-if systemctl --user cat moneymap-server-staging moneymap-server-staging-updater >/dev/null 2>&1; then fail "a service is still there"; fi
+for unit in moneymap-server-staging moneymap-server-staging-updater; do
+  if systemctl --user cat "$unit" >/dev/null 2>&1; then fail "$unit is still there"; fi
+done
 [ -z "$(running_version 47824)" ] || fail "the staging server is still running"
 expect_unchanged "$real_before" "${real_server[@]}"
 

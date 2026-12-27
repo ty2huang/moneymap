@@ -27,8 +27,6 @@ jobs:
   deploy:
     name: Put it on staging
     needs: checks
-    # The checks succeed without the ones that aren't needed, but GitHub could skip this because those were skipped.
-    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
@@ -131,7 +129,6 @@ jobs:
   server-publish:
     name: Publish the staging server
     needs: [checks, server-version, server-build]
-    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.server-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # It has the key that staging servers' updates are signed with.

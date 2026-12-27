@@ -1,7 +1,7 @@
 name: Check that a commit was on staging
 description: >
   Finds out if the commit was put on staging, which it only is once it passed the checks. Waits if that's still going
-  on. The job needs the permissions "actions" and "deployments".
+  on, unless it isn't required. The job needs the permissions "actions" and "deployments".
 inputs:
   commit:
     description: A commit or tag. A short id is enough.
@@ -35,7 +35,8 @@ runs:
         until on_staging; do
           running=$(gh api "repos/$GH_REPO/actions/workflows/staging.yml/runs?head_sha=$commit" \
             --jq 'any(.workflow_runs[]; .status != "completed")')
-          if [[ $running == true ]]; then
+          # Staging runs one at a time, so a run that waited for another here could keep that from starting.
+          if [[ $running == true && $REQUIRED == true ]]; then
             looks_left=6
           elif ((--looks_left == 0)); then
             [[ $REQUIRED == true ]] || exit 0
