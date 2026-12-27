@@ -1,7 +1,7 @@
 import type { Account } from "@moneymap/client/data/model";
 import type { Holding } from "@moneymap/client/data/reports";
-import { gapIn, type HeldStock, sumsOf } from "@moneymap/client/holdings/positions";
-import { type Currency, money } from "@moneymap/client/lib/money";
+import { gapIn, type HeldStock, ownSumsOf } from "@moneymap/client/holdings/positions";
+import { money } from "@moneymap/client/lib/money";
 import { percent } from "@moneymap/client/lib/percent";
 import { priceText, roundedPrice, sharesText } from "@moneymap/client/lib/shares";
 import { StyleSheet, View } from "react-native";
@@ -16,19 +16,19 @@ import { nameOf } from "./view";
 interface Props {
   stock: HeldStock;
   accounts: ReadonlyMap<string, Account>;
-  home: Currency;
   canEdit: boolean;
   onOpen: () => void;
 }
 
 // One stock, with the accounts under it if it's in several.
-export function StockLine({ stock, accounts, home, canEdit, onOpen }: Props) {
-  const { symbol, exchange, currency, parts, price, averagePrice, value, gain, cost } = stock;
+export function StockLine({ stock, accounts, canEdit, onOpen }: Props) {
+  const { symbol, exchange, currency, parts, price, averagePrice } = stock;
+  const { value, gain, cost } = stock.own;
   const accountName = ({ accountId }: Holding) => accounts.get(accountId)?.name ?? "";
   const gap = gapIn(stock, accountName);
   const amount = [
     sharesText(stock.shares),
-    price !== null && ` × ${priceText(price, currency)}`,
+    price !== null && ` × ${priceText(roundedPrice(price), currency)}`,
   ].filter(Boolean);
   const share = gain !== null && cost ? ` · ${percent(Math.abs(gain / cost))}` : "";
   return (
@@ -36,13 +36,10 @@ export function StockLine({ stock, accounts, home, canEdit, onOpen }: Props) {
       <Row
         image={<SymbolTile symbol={symbol} />}
         title={nameOf(stock)}
-        text={[stock.isUnclear && (exchange || "Exchange?"), amount.join("")]
-          .filter(Boolean)
-          .join(" · ")}
-        value={value === null ? "—" : money(value, home, { whole: true })}
+        value={value === null ? "—" : money(value, currency)}
         note={
           gain !== null
-            ? changeText(gain, home) + share
+            ? changeText(gain, currency) + share
             : price === null && canEdit
               ? "Add a price"
               : undefined
@@ -50,6 +47,11 @@ export function StockLine({ stock, accounts, home, canEdit, onOpen }: Props) {
         noteColor={gain === null ? colors.warning : changeColor(gain)}
         onPress={onOpen}
       >
+        <Txt look="small">
+          {[stock.isUnclear && (exchange || "Exchange?"), amount.join("")]
+            .filter(Boolean)
+            .join(" · ")}
+        </Txt>
         {averagePrice !== null && (
           <Txt look="small" isNumber>
             {stock.shares < 0 ? "Sold" : "Bought"} at{" "}
@@ -61,7 +63,7 @@ export function StockLine({ stock, accounts, home, canEdit, onOpen }: Props) {
       {parts.length > 1 && (
         <View style={styles.parts}>
           {parts.map((part) => {
-            const sums = sumsOf(part);
+            const sums = ownSumsOf(part);
             return (
               <View key={part.accountId} style={styles.part} accessible>
                 <View style={styles.texts}>
@@ -74,11 +76,11 @@ export function StockLine({ stock, accounts, home, canEdit, onOpen }: Props) {
                 </View>
                 <View style={styles.values}>
                   <Txt isNumber style={styles.name}>
-                    {sums.value === null ? "—" : money(sums.value, home, { whole: true })}
+                    {sums.value === null ? "—" : money(sums.value, currency)}
                   </Txt>
                   {sums.gain !== null && (
                     <Txt look="small" isNumber color={changeColor(sums.gain)}>
-                      {changeText(sums.gain, home)}
+                      {changeText(sums.gain, currency)}
                     </Txt>
                   )}
                 </View>

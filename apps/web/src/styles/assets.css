@@ -121,11 +121,12 @@
   font-size: 12px;
   color: var(--text-3);
 }
-.equity-foot span:first-child {
+.equity-foot span {
   flex: none;
   white-space: nowrap;
 }
-.equity-foot span:last-child {
+.equity-foot .equity-loan {
+  flex: 1;
   min-width: 0;
   text-align: right;
   overflow: hidden;

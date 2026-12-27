@@ -50,7 +50,7 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
         <div className="current-box">
           <div>
             <span className="muted">Current value</span>
-            <strong>{money(worth.value, home, { whole: true })}</strong>
+            <strong>{money(worth.value, home)}</strong>
           </div>
           <span className="muted">
             {METHODS[worth.method]}

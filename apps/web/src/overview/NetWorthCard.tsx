@@ -3,7 +3,7 @@ import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { monthYearText } from "@moneymap/client/lib/months";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { lineOf, type Trend, trendOf } from "@moneymap/client/overview/trend";
 import type { CSSProperties } from "react";
 import { useSettings, useToday } from "../app/household";
@@ -21,7 +21,7 @@ export function NetWorthCard({ worth, netWorth, home }: Props) {
   const today = useToday();
   const startFrom = startFor(useSettings(), "netWorth");
   const trend = netWorth && trendOf(netWorth, startFrom, today);
-  const amount = wholeText(worth, home);
+  const amount = amountText(worth, home);
   return (
     <OverviewCard
       title="Net worth"
@@ -52,8 +52,7 @@ function Change({ trend: { change, since }, home }: { trend: Trend; home: Curren
         </>
       )}
       <span>
-        {change ? money(Math.abs(change), home, { whole: true }) : "No change"} since{" "}
-        {fmtDate(since)}
+        {change ? money(Math.abs(change), home) : "No change"} since {fmtDate(since)}
       </span>
     </div>
   );

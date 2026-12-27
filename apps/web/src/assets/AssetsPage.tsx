@@ -55,10 +55,10 @@ export function AssetsPage() {
 
   const nameOf = (userId: string | null) =>
     userId ? (people.find((p) => p.userId === userId)?.name ?? "Former member") : "Joint";
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
   const { value, owed } = assetTotals(owned, records, balances);
   const owedText = (of: (cents: number) => number) =>
-    owed === undefined ? "…" : owed === null ? "Unknown" : whole(of(owed));
+    owed === undefined ? "…" : owed === null ? "Unknown" : inHome(of(owed));
 
   async function save(edits: Edit[], message: string) {
     close();
@@ -159,7 +159,7 @@ export function AssetsPage() {
             <Stat
               label="Total value"
               icon="home"
-              value={whole(value)}
+              value={inHome(value)}
               note={`${owned.length} asset${owned.length === 1 ? "" : "s"}`}
             />
             <Stat
@@ -249,7 +249,7 @@ export function AssetsPage() {
           onSave={(now) =>
             void save(
               [valueEdit(chosen.id, now, records)],
-              `Updated ${chosen.name} to ${whole(now.value)}`,
+              `Updated ${chosen.name} to ${inHome(now.value)}`,
             )
           }
           {...fromMenu}

@@ -7,7 +7,6 @@ import { rangeOf, scaleOf } from "../reports/scale";
 export interface Trend {
   // Its last one is today's.
   points: readonly { date: string; worth: number }[];
-  // 0 if it's less than what shows in whole dollars.
   change: number;
   // The day that the change is from.
   since: string;
@@ -29,10 +28,9 @@ export function trendOf(
   const [first] = shown;
   const last = shown.at(-1);
   if (!first || !last || first === last) return null;
-  const change = last.totals.netWorth - first.totals.netWorth;
   return {
     points: shown.map(({ date, totals }) => ({ date, worth: totals.netWorth })),
-    change: Math.abs(change) < 50 ? 0 : change,
+    change: last.totals.netWorth - first.totals.netWorth,
     since: first.date,
   };
 }

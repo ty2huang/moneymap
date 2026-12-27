@@ -1,6 +1,6 @@
 import type { Currency } from "@moneymap/client/lib/money";
 import type { IconName } from "@moneymap/client/look/icons";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import type { PivotRow } from "@moneymap/client/reports/pivot";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -65,7 +65,7 @@ export function CategoryLines({ lines, home, hasBars, otherIcon, canOpen, onOpen
                     {nameOf(row)}
                   </Txt>
                   <Txt look="strong" isNumber>
-                    {wholeText(amount, home)}
+                    {amountText(amount, home)}
                   </Txt>
                 </View>
                 {hasBars && <Bar share={amount / most} height={6} color={look.hue.ink} />}
@@ -82,7 +82,7 @@ export function CategoryLines({ lines, home, hasBars, otherIcon, canOpen, onOpen
                   <Sub
                     key={sub.row.id}
                     name={nameOf(sub.row)}
-                    text={wholeText(sub.amount, home)}
+                    text={amountText(sub.amount, home)}
                     onPress={canOpen(sub.row) ? () => onOpen(sub.row) : undefined}
                   />
                 ))}

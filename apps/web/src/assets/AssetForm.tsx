@@ -138,7 +138,7 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
             <span>
               {worth ? (
                 <>
-                  Value is <strong>{money(worth.value, home, { whole: true })}</strong>
+                  Value is <strong>{money(worth.value, home)}</strong>
                   {worth.date && ` as of ${fmtDate(worth.date)}`}.
                 </>
               ) : (

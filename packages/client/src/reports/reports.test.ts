@@ -3,7 +3,7 @@ import { makeBook } from "../categories/book";
 import type { Category } from "../data/model";
 import type { ReportCell, ReportMode, Totals } from "../data/reports";
 import { compactMoney } from "../lib/money";
-import { barsOf, segmentsOf } from "./breakdown";
+import { barsOf, partsOf, segmentsOf, withoutOther } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
 import { monthEndsIn, type Point, pointsIn, stepsBetween, stopsIn } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, hasAmounts, makePivot, sectionsOf } from "./pivot";
@@ -115,10 +115,11 @@ describe("net worth", () => {
   it("says what changed net worth, and that paying down a loan adds to it", () => {
     const steps = stepsBetween(
       totals({ cash: 1000_00, loans: 500_00, investments: 200_00 }),
-      totals({ cash: 700_00, loans: 300_00, investments: 200_49 }),
+      totals({ cash: 700_00, loans: 300_00, investments: 200_01 }),
     );
     expect(steps.map(({ part, change }) => [part.short, change])).toEqual([
       ["Cash", -300_00],
+      ["Investments", 1],
       ["Loans", 200_00],
     ]);
   });
@@ -283,7 +284,7 @@ describe("income and expenses", () => {
   });
 
   describe("breakdown", () => {
-    const sizes = { rent: 5000, food: 2000, car: 900, fun: 800, pets: 700, gym: 600, gifts: 500 };
+    const sizes = { rent: 5000, food: 2000, car: 900, fun: 800, pets: 700, gym: 600 };
     const small = { bank: 60, books: 50 };
     const [month, later] = ["2026-01", "2026-02"] as const;
     const records = Object.keys({ ...sizes, ...small }).map((id) => category(id));
@@ -304,7 +305,7 @@ describe("income and expenses", () => {
       expect(labels(segments)).toEqual([...Object.keys(sizes), "Other"]);
       const other = segments.at(-1)?.row;
       expect(other && totalOf(other)).toBe(110);
-      expect(new Set(segments.map(({ color }) => color)).size).toBe(8);
+      expect(new Set(segments.map(({ color }) => color)).size).toBe(7);
     });
 
     it("opens the transactions of all the small ones", () => {
@@ -343,7 +344,7 @@ describe("income and expenses", () => {
       const after = colorsOf(breakDown(all, [later]));
       expect(after.get("gym")).toBe(before.get("gym"));
       expect(after.get("bank")).not.toBe(after.get("gym"));
-      // Past the seven colours too.
+      // Past the last colour too.
       const largest = Object.keys(sizes);
       const few = [...spent(sizes), ...spent(small)];
       const both = colorsOf(breakDown(few, [month], largest));
@@ -355,6 +356,32 @@ describe("income and expenses", () => {
       const clash = colorsOf(breakDown(few, [month], [...others, "books"]));
       expect(clash.get(first)).toBe(before.get(first));
       expect(clash.get("bank")).not.toBe(clash.get(first));
+    });
+
+    it("shows one category by its subcategories, or itself if it has none", () => {
+      const all = spent({ rent: 5000, bank: 60, cafe: 40 });
+      const everything = sectionsOf("net", all, { book: bigBook, accounts: new Map() });
+      const shown = { months: [month], hiddenIds: new Set<string>() };
+      const [section] = makePivot(everything, shown, "Net").sections;
+      const partsIn = (id: string) => {
+        const row = section?.rows.find((row) => row.id === id);
+        return partsOf("expense", row, row);
+      };
+      const names = (id: string) =>
+        partsIn(id).map(({ row }) => [row.label, totalOf(row)] as const);
+      expect(names("rent")).toEqual([["rent", 5000]]);
+      expect(new Map(names("bank"))).toEqual(
+        new Map([
+          ["cafe", 40],
+          ["(Blanks)", 60],
+        ]),
+      );
+    });
+
+    it("has each of the small ones where there’s room", () => {
+      const each = withoutOther(breakDown(spent({ ...sizes, ...small })));
+      expect(labels(each)).toEqual([...Object.keys(sizes), ...Object.keys(small)]);
+      expect(each.some(({ isOther }) => isOther)).toBe(false);
     });
 
     it("counts what comes to zero together", () => {

@@ -2,7 +2,7 @@ import type { NetWorth } from "@moneymap/client/data/reports";
 import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { lineOf, type Trend, trendOf } from "@moneymap/client/overview/trend";
 import { useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
@@ -55,7 +55,7 @@ export function Hero({ worth, netWorth, leftOut }: Props) {
           maxFontSizeMultiplier={1.2}
           style={styles.amount}
         >
-          {wholeText(worth, home)}
+          {amountText(worth, home)}
         </Txt>
         {trend && <Change trend={trend} home={home} />}
         {leftOut.length > 0 && (
@@ -101,7 +101,7 @@ function Household() {
 }
 
 function Change({ trend: { change, since }, home }: { trend: Trend; home: Currency }) {
-  const amount = change ? money(Math.abs(change), home, { whole: true }) : "No change";
+  const amount = change ? money(Math.abs(change), home) : "No change";
   const direction = change ? (change < 0 ? "Down " : "Up ") : "";
   const day = fmtDate(since, { month: "short", day: "numeric", year: "numeric" });
   return (

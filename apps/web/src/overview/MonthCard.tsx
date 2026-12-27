@@ -1,7 +1,7 @@
 import { fmtDate } from "@moneymap/client/lib/dates";
-import { type Currency, wholeChange } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { flowsOfMonth } from "@moneymap/client/overview/month";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { useToday } from "../app/household";
 import { useSections } from "../reports/useSections";
 import { LeftOut } from "../ui/LeftOut";
@@ -31,17 +31,17 @@ export function MonthCard({ home, leftOut }: Props) {
           <dt>
             <span className="swatch is-in" /> Came in
           </dt>
-          <dd>{wholeText(flows?.cameIn, home)}</dd>
+          <dd>{amountText(flows?.cameIn, home)}</dd>
         </div>
         <div>
           <dt>
             <span className="swatch is-out" /> Went out
           </dt>
-          <dd>{wholeText(flows?.wentOut, home)}</dd>
+          <dd>{amountText(flows?.wentOut, home)}</dd>
         </div>
         <div>
           <dt>Net</dt>
-          <dd>{flows ? wholeChange(flows.net, home) : "…"}</dd>
+          <dd>{flows ? money(flows.net, home, { signed: true }) : "…"}</dd>
         </div>
       </dl>
       <div className="month-bars" aria-hidden="true">

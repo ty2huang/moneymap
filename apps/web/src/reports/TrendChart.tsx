@@ -112,9 +112,7 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
 
   const textOf = (i: number) => {
     const point = points[i] ?? last;
-    const amounts = lines.map(
-      ({ label, of }) => `${label} ${money(of(point.totals), home, { whole: true })}`,
-    );
+    const amounts = lines.map(({ label, of }) => `${label} ${money(of(point.totals), home)}`);
     return [whenOf(point), ...amounts].join(", ");
   };
   const tipOf = (point: Point) => (
@@ -124,7 +122,7 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
         <span key={label} className="tip-line">
           <i className="is-line" style={{ background: tipColor }} />
           {label}
-          <b>{money(of(point.totals), home, { whole: true })}</b>
+          <b>{money(of(point.totals), home)}</b>
         </span>
       ))}
     </>

@@ -93,9 +93,7 @@ export function LineChart({ points, home, picked, onPick }: Props) {
         accessibilityValue={{
           text: [
             whenOf(shown),
-            ...LINES.map(
-              ({ label, of }) => `${label} ${money(of(shown.totals), home, { whole: true })}`,
-            ),
+            ...LINES.map(({ label, of }) => `${label} ${money(of(shown.totals), home)}`),
           ].join(", "),
         }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}

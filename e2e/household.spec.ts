@@ -52,13 +52,13 @@ test("a household pairs its home server and keeps its records there", async ({
   await expect(computer.getByText("To or from: Everyday Chequing")).toBeVisible();
 
   await openPage(computer, "Income & expenses");
-  await expect(computer.getByRole("row", { name: "Expenses $46" })).toBeVisible();
+  await expect(computer.getByRole("row", { name: "Expenses $45.67" })).toBeVisible();
 
   await computer.getByRole("navigation").getByRole("link", { name: "Overview" }).click();
   await computer.getByRole("button", { name: "1 transaction without a category" }).click();
   await expect(computer.getByText("Maple Grocer")).toBeVisible();
   await computer.goBack();
-  await computer.getByRole("link", { name: "Cash & deposits $954" }).click();
+  await computer.getByRole("link", { name: "Cash & deposits $954.33" }).click();
   await expect(computer.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
 
   await openPage(computer, "Assets");
@@ -71,7 +71,7 @@ test("a household pairs its home server and keeps its records there", async ({
   await expect(asset).toBeHidden();
   await expect(computer.getByText("Purchase price · Feb 14, 2024")).toBeVisible();
   await openPage(computer, "Net worth");
-  await expect(computer.getByText("$9,154").first()).toBeVisible();
+  await expect(computer.getByText("$9,154.33").first()).toBeVisible();
 
   await openPage(computer, "Household");
   await expect(computer.getByText("Last backup")).toBeVisible();

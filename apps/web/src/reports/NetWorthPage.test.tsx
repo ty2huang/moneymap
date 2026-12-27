@@ -41,8 +41,8 @@ function renderToday(cents: number) {
 }
 
 test.each([
-  [1_250_00, "$1,250"],
-  [0, "$0"],
+  [1_250_00, "$1,250.00"],
+  [0, "$0.00"],
 ])(
   "shows today’s figures on the first day, with nothing to chart: %i cents",
   async (cents, worth) => {

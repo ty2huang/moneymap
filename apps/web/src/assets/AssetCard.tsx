@@ -24,7 +24,7 @@ export function AssetCard(props: Props) {
   const { name, type, purchasePrice, purchasedOn, soldOn, soldPrice } = asset;
   const { label, icon } = ASSET_TYPES[type];
   const now = soldOn ? soldPrice : (worth?.value ?? null);
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
   return (
     <article className={`card asset-card ${soldOn ? "is-sold" : ""}`} aria-label={name}>
       <header className="asset-head">
@@ -56,7 +56,7 @@ export function AssetCard(props: Props) {
       </header>
       <div className="asset-value">
         <span className="label">{soldOn ? "Sold for" : "Current value"}</span>
-        <strong>{now === null ? "—" : whole(now)}</strong>
+        <strong>{now === null ? "—" : inHome(now)}</strong>
         <span className="muted">
           {soldOn
             ? fmtDate(soldOn)
@@ -72,7 +72,7 @@ export function AssetCard(props: Props) {
         <div>
           <dt>Purchased</dt>
           <dd>
-            {purchasePrice === null ? "—" : whole(purchasePrice)}
+            {purchasePrice === null ? "—" : inHome(purchasePrice)}
             {purchasedOn && (
               <span className="muted">
                 {" "}
@@ -113,12 +113,14 @@ function Equity({ value, loan, owed, home }: EquityProps) {
   if (value === null || owed == null) {
     let text = "Adding it up…";
     if (owed === null) text = "No exchange rate for the loan yet";
-    else if (owed !== undefined) text = `${money(owed, home, { whole: true })} owed`;
+    else if (owed !== undefined) text = `${money(owed, home)} owed`;
     return (
       <div className="equity">
         <div className="equity-foot">
           <span>{text}</span>
-          <span title={loan.name}>{loan.name}</span>
+          <span className="equity-loan" title={loan.name}>
+            {loan.name}
+          </span>
         </div>
       </div>
     );
@@ -128,16 +130,17 @@ function Equity({ value, loan, owed, home }: EquityProps) {
     <div className="equity">
       <div className="equity-row">
         <span>Equity</span>
-        <strong>{money(value - owed, home, { whole: true })}</strong>
+        <strong>{money(value - owed, home)}</strong>
       </div>
       <div className="equity-bar" aria-hidden="true">
         <span style={{ width: `${share * 100}%` }} />
       </div>
       <div className="equity-foot">
         <span>{percent(share, 0)} owned</span>
-        <span title={loan.name}>
-          {loan.name} · {money(owed, home, { whole: true })} owed
+        <span className="equity-loan" title={loan.name}>
+          {loan.name}
         </span>
+        <span>{money(owed, home)} owed</span>
       </div>
     </div>
   );

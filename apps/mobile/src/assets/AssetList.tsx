@@ -63,9 +63,9 @@ export function AssetList() {
   }
 
   const { value, owed } = assetTotals(owned, records, balances);
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
   const owedText = (of: (cents: number) => number) =>
-    owed === undefined ? "…" : owed === null ? "Unknown" : whole(of(owed));
+    owed === undefined ? "…" : owed === null ? "Unknown" : inHome(of(owed));
 
   async function update(a: Asset, patch: Partial<Asset>, message: string) {
     if (await saveEdits(client, [{ op: "update", kind: "asset", id: a.id, patch }])) {
@@ -92,7 +92,7 @@ export function AssetList() {
       {owned.length > 0 && (
         <Sums
           sums={[
-            { label: "Worth", texts: [whole(value)] },
+            { label: "Worth", texts: [inHome(value)] },
             { label: "Owed on them", texts: [owedText((cents) => cents)] },
             { label: "Yours", texts: [owedText((cents) => value - cents)] },
           ]}
