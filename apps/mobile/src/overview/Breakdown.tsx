@@ -2,7 +2,7 @@ import type { Totals } from "@moneymap/client/data/reports";
 import { owedOf, ownedOf } from "@moneymap/client/data/totals";
 import type { Currency } from "@moneymap/client/lib/money";
 import { type OverviewPart, OWE_PARTS, OWN_PARTS } from "@moneymap/client/overview/parts";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { useRouter } from "expo-router";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Card, Divider } from "../ui/Card";
@@ -45,7 +45,7 @@ function Side({ title, parts, totals, total, most, home }: SideProps) {
       <View style={styles.line} accessible>
         <Txt look="strong">{title}</Txt>
         <Txt look="heading" isNumber style={styles.total}>
-          {wholeText(total, home)}
+          {amountText(total, home)}
         </Txt>
       </View>
       {total > 0 && (
@@ -79,7 +79,7 @@ function Side({ title, parts, totals, total, most, home }: SideProps) {
             {label}
           </Txt>
           <Txt isNumber style={styles.value}>
-            {wholeText(value, home)}
+            {amountText(value, home)}
           </Txt>
           <Chevron />
         </Pressable>

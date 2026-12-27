@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { todayISO } from "../lib/dates";
-import { byStock, isDownloaded, knownSums, type Position } from "./positions";
+import { byStock, isDownloaded, knownSums, type Position, sumsByCurrency } from "./positions";
 
 const position = (patch: Partial<Position> = {}): Position => ({
   accountId: "tfsa",
@@ -45,8 +45,32 @@ test("keeps short positions and other currencies apart, with the largest first",
   expect(stocks[0]?.cost).toBe(1250);
 });
 
+test("has each stock and currency in its own amounts too, without an exchange rate as well", () => {
+  const usd = { currency: "USD", symbol: "VTI" } as const;
+  const list = [
+    position({ ...usd, valueHome: 560, gainHome: 140 }),
+    position({ ...usd, accountId: "rrsp", value: 100, gain: -20, valueHome: 140, gainHome: -28 }),
+    position(),
+  ];
+  const [vti] = byStock(list);
+  expect(vti).toMatchObject({ value: 700, own: { value: 500, gain: 80, cost: 420 } });
+  expect(sumsByCurrency(list, "CAD")).toEqual([
+    { currency: "CAD", value: 400, gain: 100, cost: 300 },
+    { currency: "USD", value: 500, gain: 80, cost: 420 },
+  ]);
+
+  const unconverted = position({ ...usd, valueHome: null, gainHome: null });
+  expect(byStock([unconverted])[0]).toMatchObject({ value: null, own: { value: 400, gain: 100 } });
+});
+
 test("a stock without a price has no value, but doesn’t hide the others’", () => {
-  const unknown = position({ symbol: "ACME", valueHome: null, gainHome: null });
+  const unknown = position({
+    symbol: "ACME",
+    value: null,
+    gain: null,
+    valueHome: null,
+    gainHome: null,
+  });
   expect(byStock([unknown])[0]).toMatchObject({ value: null, gain: null, cost: null });
   expect(knownSums([unknown, position()])).toEqual({ value: 400, gain: 100, cost: 300 });
   expect(knownSums([unknown])).toEqual({ value: null, gain: null, cost: null });

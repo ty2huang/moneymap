@@ -17,8 +17,8 @@ export const totalsNow = (
   leftOut: balances?.totals === null ? (netWorth?.leftOut ?? []) : [],
 });
 
-export const wholeText = (cents: number | undefined, home: Currency) =>
-  cents === undefined ? "…" : money(cents, home, { whole: true });
+export const amountText = (cents: number | undefined, home: Currency) =>
+  cents === undefined ? "…" : money(cents, home);
 
 // How much of the total something is, such as "19%".
 export function shareText(value: number, total: number): string {

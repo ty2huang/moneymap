@@ -15,7 +15,11 @@ const BOTTOM = TOP + 180;
 const HEIGHT = BOTTOM + 36;
 // More bars than fit like this scroll.
 const LEAST_SLOT = 26;
+const LEAST_PAIR_SLOT = 44;
 const MOST_BAR = 56;
+const MOST_PAIRED_BAR = 24;
+// Between the two bars of a pair.
+const PAIR_GAP = 2;
 const LEAST_PIECE = 5;
 // The same for every bar, so that none is higher than one with a larger amount.
 const LEAST_BAR = 2;
@@ -26,10 +30,15 @@ const LETTER = 7.6;
 const LISTED = 5;
 const YEAR_WIDTH = 40;
 
-interface Props {
+export interface Stack {
   // "Expenses"
-  what: string;
+  label: string;
   segments: readonly Segment[];
+}
+
+interface Props {
+  // One, or income and what went out as a pair beside each other.
+  stacks: readonly Stack[];
   bars: readonly Period[];
   home: Currency;
   onOpen: (row: PivotRow, period: Period) => void;
@@ -106,6 +115,12 @@ function stack(
   return [...side(true), ...side(false)];
 }
 
+// Short for thousands, and exact below that.
+const labelText = (cents: number, home: Currency) =>
+  Math.abs(cents) >= 1000_00 ? compactMoney(cents, home, 1) : money(cents, home);
+const signedText = (cents: number, home: Currency) =>
+  cents > 0 ? `+${labelText(cents, home)}` : labelText(cents, home);
+
 const widestOf = (texts: readonly string[]) =>
   Math.max(0, ...texts.map((text) => text.length)) * LETTER;
 
@@ -132,65 +147,98 @@ function followLatest(box: HTMLElement | null) {
 
 export function StackedBars(props: Props) {
   const [ref, width] = useWidth();
+  const [left, right] = props.stacks;
   return (
     <>
-      <PlainList className="breakdown-legend">
-        {props.segments.map(({ row, color }) => (
-          <li key={row.id}>
-            <span className="swatch" style={{ background: color }} />
-            {row.label}
-          </li>
-        ))}
-      </PlainList>
       <div className="breakdown-plot" ref={ref} style={{ minHeight: HEIGHT }}>
         {width > 0 && <Plot {...props} width={width} />}
       </div>
+      {left && right && (
+        <PlainList className="breakdown-key">
+          <li>
+            <i style={{ background: "var(--income-1)" }} />
+            Left bar: {left.label.toLowerCase()}
+          </li>
+          <li>
+            <i style={{ background: "var(--series-1)" }} />
+            Right bar: {right.label.toLowerCase()}
+          </li>
+          <li>Above each pair: net</li>
+        </PlainList>
+      )}
     </>
   );
 }
 
-function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: number }) {
-  const amounts = bars.map((bar) => amountsIn(segments, bar));
-  const reach = amounts.map(reachOf);
+function Plot({ stacks, bars, home, onOpen, width }: Props & { width: number }) {
+  const isPair = stacks.length > 1;
+  const amounts = bars.map((bar) => stacks.map(({ segments }) => amountsIn(segments, bar)));
+  const reach = amounts.flat().map(reachOf);
   const least = Math.min(...reach.map(({ down }) => down));
   const most = Math.max(...reach.map(({ up }) => up));
   const ticks = least || most ? ticksFor(least, most, 4) : [0];
   const yOf = scaleOf(ticks[0] ?? 0, ticks.at(-1) ?? 0, BOTTOM, TOP);
   const columns = bars.map((bar, i) => {
-    const { up, down } = reach[i] ?? { up: 0, down: 0 };
-    return { bar, pieces: stack(amounts[i] ?? [], yOf), total: up + down };
+    const own = stacks.map(({ label }, at) => {
+      const list = amounts[i]?.[at] ?? [];
+      const total = list.reduce((sum, { amount }) => sum + amount, 0);
+      return { label, pieces: stack(list, yOf), total };
+    });
+    const [first, second] = own;
+    return {
+      bar,
+      stacks: own,
+      pieces: own.flatMap(({ pieces }) => pieces),
+      total: (first?.total ?? 0) - (second?.total ?? 0),
+    };
   });
 
   const tickTexts = ticks.map((tick) => compactMoney(tick, home));
-  const totalTexts = columns.map(({ total }) => compactMoney(total, home, 1));
+  const totalTexts = columns.map(({ total }) => (isPair ? signedText : labelText)(total, home));
   const axis = widestOf(tickTexts) + 10;
-  const slot = Math.max(LEAST_SLOT, (width - axis) / bars.length);
-  const hasTotals = slot >= widestOf(totalTexts) + 4;
+  const labelWidth = widestOf(totalTexts) + 4;
+  // The net has nowhere else to be, so pairs always have room for it.
+  const leastSlot = isPair ? Math.max(LEAST_PAIR_SLOT, labelWidth) : LEAST_SLOT;
+  const slot = Math.max(leastSlot, (width - axis) / bars.length);
+  const hasTotals = slot >= labelWidth;
   const full = slot * bars.length;
-  const barWidth = Math.min(MOST_BAR, slot * 0.68);
+  const barWidth = isPair
+    ? Math.min(MOST_PAIRED_BAR, slot * 0.36)
+    : Math.min(MOST_BAR, slot * 0.68);
   const centers = bars.map((_, i) => slot * (i + 0.5));
+  const leftOf = (i: number, at: number) =>
+    (centers[i] ?? 0) + (isPair ? (at ? PAIR_GAP / 2 : -barWidth - PAIR_GAP / 2) : -barWidth / 2);
   const labelled = labelledOf(centers);
   const isMonthly = bars.some(({ id }) => id.includes("-"));
   const placeOf = ({ row }: Segment, bar: Period) => `${row.id} ${bar.id}`;
   const latest = columns.findLast(({ pieces }) => pieces.length);
   const [first] = latest?.pieces ?? [];
   const { propsOf, move } = useGridKeys(
-    segments.map((segment) =>
-      columns.map(({ bar, pieces }) =>
-        pieces.some(({ row }) => row === segment.row) ? placeOf(segment, bar) : null,
+    stacks
+      .flatMap(({ segments }) => segments)
+      .map((segment) =>
+        columns.map(({ bar, pieces }) =>
+          pieces.some(({ row }) => row === segment.row) ? placeOf(segment, bar) : null,
+        ),
       ),
-    ),
     {
       first: latest && first && placeOf(first, latest.bar),
-      columns: columns.map(({ bar, pieces }) =>
-        pieces.toSorted((a, b) => a.top - b.top).map((piece) => placeOf(piece, bar)),
+      // Down from the end of the left bar is the top of the right one.
+      columns: columns.map(({ bar, stacks }) =>
+        stacks.flatMap(({ pieces }) =>
+          pieces.toSorted((a, b) => a.top - b.top).map((piece) => placeOf(piece, bar)),
+        ),
       ),
     },
   );
   const years = isMonthly ? yearsIn(bars.map(({ id }) => id)) : [];
 
-  const whole = (cents: number) => money(cents, home, { whole: true });
-  const tipOf = ({ row, color, amount, isOther }: Piece, bar: Period, total: number) => {
+  const inHome = (cents: number) => money(cents, home);
+  const tipOf = (
+    { row, color, amount, isOther }: Piece,
+    { bar, total: net }: { bar: Period; total: number },
+    { label, total }: { label: string; total: number },
+  ) => {
     const parts = isOther
       ? row.rows
           .map((part) => ({ part, amount: amountIn(part, bar) ?? 0 }))
@@ -203,29 +251,37 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
         <span className="tip-line">
           <i style={{ background: color }} />
           {row.label}
-          <b>{whole(amount)}</b>
+          <b>{inHome(amount)}</b>
         </span>
         {parts.slice(0, LISTED).map(({ part, amount }) => (
           <span key={part.id} className="tip-line is-part">
             {part.label}
-            <b>{whole(amount)}</b>
+            <b>{inHome(amount)}</b>
           </span>
         ))}
         {parts.length > LISTED && (
           <span className="tip-line is-part">and {parts.length - LISTED} more</span>
         )}
         <span className="tip-line is-total">
-          {what}
-          <b>{whole(total)}</b>
+          {label}
+          <b>{inHome(total)}</b>
         </span>
+        {isPair && (
+          <span className="tip-line">
+            Net
+            <b>{money(net, home, { signed: true })}</b>
+          </span>
+        )}
       </>
     );
   };
 
   const { tip, show, hide } = usePointerTip((place: string) => {
-    for (const { bar, pieces, total } of columns) {
-      const piece = pieces.find((x) => placeOf(x, bar) === place);
-      if (piece) return tipOf(piece, bar, total);
+    for (const column of columns) {
+      for (const stack of column.stacks) {
+        const piece = stack.pieces.find((x) => placeOf(x, column.bar) === place);
+        if (piece) return tipOf(piece, column, stack);
+      }
     }
     return null;
   });
@@ -253,13 +309,13 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
                 y2={yOf(tick)}
               />
             ))}
-            {columns.map(({ bar, pieces }, i) => {
+            {columns.map(({ bar, pieces, total }, i) => {
               const x = centers[i];
               return (
                 <g key={bar.id}>
                   {hasTotals && pieces.length > 0 && (
                     <text
-                      className="breakdown-total"
+                      className={`breakdown-total ${isPair && total ? (total > 0 ? "is-up" : "is-down") : ""}`}
                       x={x}
                       y={Math.min(yOf(0), ...pieces.map(({ top }) => top)) - 7}
                       textAnchor="middle"
@@ -283,53 +339,66 @@ function Plot({ what, segments, bars, home, onOpen, width }: Props & { width: nu
               <div
                 key={year}
                 className="breakdown-year"
-                style={{ left, top: BOTTOM + 22, width: yearWidth }}
+                style={{
+                  left,
+                  top: BOTTOM + 22,
+                  width: yearWidth,
+                  textAlign: months.length > 1 ? "left" : "center",
+                }}
                 aria-hidden="true"
               >
                 <span>{yearWidth < YEAR_WIDTH ? `’${year.slice(2)}` : year}</span>
               </div>
             );
           })}
-          {columns.flatMap(({ bar, pieces }, i) =>
-            pieces.map((piece) => {
-              const { row, color, amount, top, height, target, isEnd } = piece;
-              const content = placeOf(piece, bar);
-              const place = propsOf(content);
-              return (
-                <button
-                  key={content}
-                  type="button"
-                  className={`breakdown-piece ${amount < 0 ? "is-down" : ""} ${isEnd ? "is-end" : ""}`}
-                  style={
-                    {
-                      left: (centers[i] ?? 0) - barWidth / 2,
-                      width: barWidth,
-                      ...target,
-                      "--top": `${top - target.top}px`,
-                      "--height": `${height}px`,
-                      "--color": color,
-                      "--gap": `${height < LEAST_PIECE - 1 ? 0 : GAP}px`,
-                    } as CSSProperties
-                  }
-                  aria-label={`${row.label}, ${bar.label}, ${whole(amount)}`}
-                  {...place}
-                  onClick={() => onOpen(row, bar)}
-                  onFocus={(e) => {
-                    place.onFocus();
-                    const button = e.currentTarget;
-                    // Once it's scrolled into view, because scrolling hides the tooltip.
-                    requestAnimationFrame(() => {
-                      if (!button.matches(":focus-visible")) return;
-                      const box = button.getBoundingClientRect();
-                      show({ x: box.right, y: box.top + top - target.top, content });
-                    });
-                  }}
-                  onBlur={hide}
-                  onMouseMove={(e) => show({ x: e.clientX, y: e.clientY, content })}
-                  onMouseLeave={hide}
-                />
-              );
-            }),
+          {columns.flatMap(({ bar, stacks }, i) =>
+            stacks.map(({ label, pieces }, at) => (
+              <fieldset
+                key={`${bar.id} ${label}`}
+                className="breakdown-stack"
+                aria-label={`${label}, ${bar.label}`}
+              >
+                {pieces.map((piece) => {
+                  const { row, color, amount, top, height, target, isEnd } = piece;
+                  const content = placeOf(piece, bar);
+                  const place = propsOf(content);
+                  return (
+                    <button
+                      key={content}
+                      type="button"
+                      className={`breakdown-piece ${amount < 0 ? "is-down" : ""} ${isEnd ? "is-end" : ""}`}
+                      style={
+                        {
+                          left: leftOf(i, at),
+                          width: barWidth,
+                          ...target,
+                          "--top": `${top - target.top}px`,
+                          "--height": `${height}px`,
+                          "--color": color,
+                          "--gap": `${height < LEAST_PIECE - 1 ? 0 : GAP}px`,
+                        } as CSSProperties
+                      }
+                      aria-label={`${row.label}, ${bar.label}, ${inHome(amount)}`}
+                      {...place}
+                      onClick={() => onOpen(row, bar)}
+                      onFocus={(e) => {
+                        place.onFocus();
+                        const button = e.currentTarget;
+                        // Once it's scrolled into view, because scrolling hides the tooltip.
+                        requestAnimationFrame(() => {
+                          if (!button.matches(":focus-visible")) return;
+                          const box = button.getBoundingClientRect();
+                          show({ x: box.right, y: box.top + top - target.top, content });
+                        });
+                      }}
+                      onBlur={hide}
+                      onMouseMove={(e) => show({ x: e.clientX, y: e.clientY, content })}
+                      onMouseLeave={hide}
+                    />
+                  );
+                })}
+              </fieldset>
+            )),
           )}
         </div>
       </div>

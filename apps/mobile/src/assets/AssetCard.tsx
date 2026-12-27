@@ -30,7 +30,7 @@ export function AssetCard({ asset, loan, owed, home, onLinkLoan, onOpenMenu }: P
   const about = useHouseholdState((s) => aboutWorth(asset, s.records));
   const { name, type, purchasePrice, purchasedOn, soldOn, soldPrice, notes } = asset;
   const now = soldOn ? soldPrice : worth;
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
   const change = now !== null && purchasePrice ? (now - purchasePrice) / purchasePrice : null;
   return (
     <Card isPadded style={styles.card}>
@@ -49,7 +49,7 @@ export function AssetCard({ asset, loan, owed, home, onLinkLoan, onOpenMenu }: P
       <View style={styles.worth}>
         <View style={styles.texts} accessible>
           <Txt look="title" isNumber numberOfLines={1} adjustsFontSizeToFit>
-            {now === null ? "—" : whole(now)}
+            {now === null ? "—" : inHome(now)}
           </Txt>
         </View>
         {change !== null && (
@@ -73,7 +73,7 @@ export function AssetCard({ asset, loan, owed, home, onLinkLoan, onOpenMenu }: P
       {(purchasePrice !== null || purchasedOn) && (
         <Txt look="small">
           Bought
-          {purchasePrice !== null && ` for ${whole(purchasePrice)}`}
+          {purchasePrice !== null && ` for ${inHome(purchasePrice)}`}
           {purchasedOn && ` in ${fmtDate(purchasedOn, { month: "long", year: "numeric" })}`}
         </Txt>
       )}
@@ -97,7 +97,7 @@ interface EquityProps {
 }
 
 function Equity({ value, loan, owed, home }: EquityProps) {
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
   if (owed == null) {
     return (
       <Txt look="small">
@@ -115,11 +115,11 @@ function Equity({ value, loan, owed, home }: EquityProps) {
       <View style={styles.sides}>
         {value !== null && (
           <Txt look="small">
-            <Txt style={styles.amount}>{whole(value - owed)}</Txt> yours
+            <Txt style={styles.amount}>{inHome(value - owed)}</Txt> yours
           </Txt>
         )}
         <Txt look="small">
-          <Txt style={styles.amount}>{whole(owed)}</Txt> owed
+          <Txt style={styles.amount}>{inHome(owed)}</Txt> owed
         </Txt>
       </View>
     </View>
@@ -127,9 +127,9 @@ function Equity({ value, loan, owed, home }: EquityProps) {
 }
 
 function equityLabel(value: number | null, owed: number, loan: Account, home: Currency) {
-  const whole = (cents: number) => money(cents, home, { whole: true });
-  const debt = `${whole(owed)} owed on ${loan.name}`;
-  return value === null ? debt : `${whole(value - owed)} yours, ${debt}`;
+  const inHome = (cents: number) => money(cents, home);
+  const debt = `${inHome(owed)} owed on ${loan.name}`;
+  return value === null ? debt : `${inHome(value - owed)} yours, ${debt}`;
 }
 
 const styles = StyleSheet.create({

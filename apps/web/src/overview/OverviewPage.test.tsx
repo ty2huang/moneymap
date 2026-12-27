@@ -94,26 +94,26 @@ async function linkTo(label: string, amount = "") {
 
 test("adds up all assets, and links each amount to its page", async () => {
   renderOverview(answers);
-  expect(await screen.findByText("$3,100")).toBeDefined();
-  expect(await linkTo("Cash & deposits", "$1,000")).toBe("/accounts");
-  expect(await linkTo("Investments", "$0")).toBe("/holdings");
-  expect(await linkTo("Assets", "$2,500")).toBe("/assets");
-  expect(await linkTo("Loans & lines of credit", "$400")).toBe("/accounts");
+  expect(await screen.findByText("$3,100.00")).toBeDefined();
+  expect(await linkTo("Cash & deposits", "$1,000.00")).toBe("/accounts");
+  expect(await linkTo("Investments", "$0.00")).toBe("/holdings");
+  expect(await linkTo("Assets", "$2,500.00")).toBe("/assets");
+  expect(await linkTo("Loans & lines of credit", "$400.00")).toBe("/accounts");
   expect(await linkTo("See over time")).toBe("/net-worth");
   expect(await linkTo("Income & expenses")).toBe("/income-expenses");
 });
 
 test("counts only this month, whatever else the server is still working out", async () => {
   renderOverview({ getIncomeExpenses: answers.getIncomeExpenses });
-  expect(await screen.findByText("+$650")).toBeDefined();
-  expect(screen.getByText("$900")).toBeDefined();
-  expect(screen.getByText("$250")).toBeDefined();
+  expect(await screen.findByText("+$650.00")).toBeDefined();
+  expect(screen.getByText("$900.00")).toBeDefined();
+  expect(screen.getByText("$250.00")).toBeDefined();
   expect(await linkTo("Assets", "…")).toBe("/assets");
 });
 
 test("shows today's totals without their history", async () => {
   renderOverview({ getBalances: answers.getBalances });
-  expect(await screen.findByText("$3,100")).toBeDefined();
-  expect(await linkTo("Assets", "$2,500")).toBe("/assets");
+  expect(await screen.findByText("$3,100.00")).toBeDefined();
+  expect(await linkTo("Assets", "$2,500.00")).toBe("/assets");
   expect(screen.queryByText(/since/)).toBeNull();
 });

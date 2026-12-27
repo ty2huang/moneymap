@@ -45,7 +45,7 @@ function Form({ asset }: { asset: Asset }) {
     setProblems({});
   };
   const close = () => router.back();
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
 
   function submit() {
     const read = readValue(fields, today);
@@ -56,7 +56,7 @@ function Form({ asset }: { asset: Asset }) {
     close();
     const { now } = read;
     void saveEdits(client, [valueEdit(asset.id, now, records)]).then((isSaved) => {
-      if (isSaved) toast(`Updated ${asset.name} to ${whole(now.value)}`);
+      if (isSaved) toast(`Updated ${asset.name} to ${inHome(now.value)}`);
     });
     return true;
   }
@@ -69,7 +69,7 @@ function Form({ asset }: { asset: Asset }) {
         </Txt>
         {worth && (
           <Txt look="label" style={styles.centered}>
-            {whole(worth.value)} now ·{" "}
+            {inHome(worth.value)} now ·{" "}
             {[METHODS[worth.method], worth.date && fmtDate(worth.date)].filter(Boolean).join(", ")}
           </Txt>
         )}

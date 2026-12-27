@@ -58,15 +58,15 @@ export interface ValuePoint {
 }
 
 export function valueHistory(asset: Asset, records: Records, home: Currency): ValuePoint[] {
-  const whole = (cents: number) => money(cents, home, { whole: true });
+  const inHome = (cents: number) => money(cents, home);
   const fixed = (note: string, date: string | null, cents: number | null): ValuePoint[] =>
-    date && cents !== null ? [{ id: note, date, text: whole(cents), note }] : [];
+    date && cents !== null ? [{ id: note, date, text: inHome(cents), note }] : [];
   return [
     ...fixed("Sold", asset.soldOn, asset.soldPrice),
     ...valuesOf(asset.id, records).map((saved) => ({
       id: saved.id,
       date: saved.date,
-      text: whole(saved.value),
+      text: inHome(saved.value),
       note: METHODS[saved.method],
       saved,
     })),

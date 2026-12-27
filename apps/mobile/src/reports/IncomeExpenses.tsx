@@ -3,7 +3,7 @@ import { startFor } from "@moneymap/client/data/startDate";
 import { money } from "@moneymap/client/lib/money";
 import { type Months, monthsOf } from "@moneymap/client/lib/months";
 import type { IconName } from "@moneymap/client/look/icons";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { choicesOf, hiddenAfter } from "@moneymap/client/reports/categoryChoices";
 import { flowsIn } from "@moneymap/client/reports/flows";
 import { makePivot, type Pivot, type PivotRow } from "@moneymap/client/reports/pivot";
@@ -187,7 +187,7 @@ function Amounts({ pivot, months, mode, period, startFrom }: AmountsProps) {
             {picked ? `${total} for ${picked.label}` : titleFor(total, period, startFrom, today)}
           </Txt>
           <Txt look="amount" isNumber numberOfLines={1} adjustsFontSizeToFit>
-            {money(cameIn - wentOut, home, { whole: true, signed: true })}
+            {money(cameIn - wentOut, home, { signed: true })}
           </Txt>
           <Txt look="small">{note}</Txt>
         </View>
@@ -202,8 +202,8 @@ function Amounts({ pivot, months, mode, period, startFrom }: AmountsProps) {
         )}
         <Divider />
         <View style={styles.flows}>
-          <Flow label="Came in" text={wholeText(cameIn, home)} color={colors.accent} />
-          <Flow label="Went out" text={wholeText(wentOut, home)} color={colors.out} />
+          <Flow label="Came in" text={amountText(cameIn, home)} color={colors.accent} />
+          <Flow label="Went out" text={amountText(wentOut, home)} color={colors.out} />
         </View>
       </Card>
       {(["expense", "income"] as const).map((flow) => {
@@ -215,7 +215,7 @@ function Amounts({ pivot, months, mode, period, startFrom }: AmountsProps) {
             title={flow === "expense" ? "Where it went" : "Where it came from"}
             aside={
               <Txt look="heading" isNumber style={styles.sum}>
-                {wholeText(flow === "expense" ? wentOut : cameIn, home)}
+                {amountText(flow === "expense" ? wentOut : cameIn, home)}
               </Txt>
             }
           >

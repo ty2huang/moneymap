@@ -2,7 +2,7 @@ import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { money } from "@moneymap/client/lib/money";
 import { flowsOfMonth } from "@moneymap/client/overview/month";
-import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
+import { amountText, totalsNow } from "@moneymap/client/overview/summary";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -72,9 +72,9 @@ function ThisMonth() {
   const { cameIn, wentOut, net } = flowsOfMonth(sections, hidden, today.slice(0, 7));
   const most = Math.max(cameIn, wentOut);
   const stats = [
-    { label: "Came in", text: wholeText(cameIn, home), color: colors.accent },
-    { label: "Went out", text: wholeText(wentOut, home), color: colors.out },
-    { label: "Net", text: money(net, home, { whole: true, signed: true }) },
+    { label: "Came in", text: amountText(cameIn, home), color: colors.accent },
+    { label: "Went out", text: amountText(wentOut, home), color: colors.out },
+    { label: "Net", text: money(net, home, { signed: true }) },
   ];
   return (
     <Part
