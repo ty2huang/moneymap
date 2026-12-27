@@ -43,6 +43,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 OutputBaseFilename={#SetupName}
 
+[Messages]
+; The title of the uninstaller's windows, which otherwise don't all say what they uninstall.
+UninstallAppTitle=Uninstall {#Name}
+
 [Dirs]
 ; The server makes it first, and Setup only removes folders that it made itself, unless told to.
 Name: "{app}"; Flags: uninsalwaysuninstall

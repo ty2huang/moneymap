@@ -90,6 +90,7 @@ if (Get-RunningVersion) { Fail 'the server is still running' }
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
 
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);'
 function Get-Uninstaller { Get-Process unins000, _unins*, _iu* -ErrorAction SilentlyContinue }
 function Wait-Button($name) {
   $isButton = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
@@ -116,13 +117,24 @@ function Save-Screen($name) {
   New-Item -ItemType Directory -Force screenshots | Out-Null
   $picture.Save("$PWD\screenshots\$name.png")
 }
+# With the mouse, because Windows decides by that which window may come to the front.
 function Push-Button($name, $picture) {
   $button = Wait-Button $name
-  if ($picture) { Start-Sleep 1; Save-Screen $picture }
-  $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+  Start-Sleep 1
+  if ($picture) { Save-Screen $picture }
+  $point = $button.GetClickablePoint()
+  if ([Windows.Automation.AutomationElement]::FromPoint($point).Current.ProcessId -notin (Get-Uninstaller).Id) {
+    Save-Screen 'covered'
+    Fail "another window covers the button $name"
+  }
+  [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($point.X, $point.Y)
+  [Native.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) # Left button down
+  [Native.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) # Left button up
 }
 function Open-Uninstaller {
   Start-Process "$folder\unins000.exe" -ArgumentList "/LOG=`"$log`""
+  # Windows brings it to the front when a person opens it, but not when a script does.
+  (Wait-Button 'Yes').SetFocus()
   Push-Button 'Yes'
 }
 function Wait-Closed {
