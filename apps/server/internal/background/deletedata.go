@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net"
 	"os"
+	"runtime"
 	"slices"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
@@ -203,9 +204,32 @@ func checkUpdateFolders(data, folder string) error {
 	return nil
 }
 
+// An idle updater can stay on a linked or mounted drive. An unfinished update would resume on reinstall.
+func checkUpdaterUninstall(data, folder string) (keepReason string, err error) {
+	// Only the Linux user install accepts links. The Windows uninstaller runs as administrator.
+	folderErr := checkUpdateFolders(data, folder)
+	if folderErr == nil || runtime.GOOS != "linux" {
+		return "", folderErr
+	}
+	u := updater.Updater{Dir: folder, Inbox: updater.Inbox{Root: data, Path: inboxName}}
+	pending, err := u.HasWork()
+	if err != nil {
+		return "", fmt.Errorf("checking for pending updates: %w", errors.Join(err, folderErr))
+	}
+	if pending {
+		return "", fmt.Errorf("can't safely cancel a pending update: %w", folderErr)
+	}
+	return folderErr.Error(), nil
+}
+
 func (o UninstallOptions) removeUpdaterFiles(data, folder string) error {
-	if err := checkUpdateFolders(data, folder); err != nil {
+	keepReason, err := checkUpdaterUninstall(data, folder)
+	if err != nil {
 		return err
+	}
+	if keepReason != "" {
+		fmt.Fprintf(os.Stderr, "Keeping %s and %s: %s\n", folder, UpdateInbox(data), keepReason)
+		return nil
 	}
 	if err := updater.Discard(folder, UpdateInbox(data)); err != nil {
 		return err

@@ -106,7 +106,7 @@ func Uninstall(o UninstallOptions) error {
 			return err
 		}
 	} else if _, err := os.Stat(f.updaterUnit()); err == nil {
-		if err := checkUpdateFolders(f.data, filepath.Join(f.data, "updater")); err != nil {
+		if _, err := checkUpdaterUninstall(f.data, filepath.Join(f.data, "updater")); err != nil {
 			return err
 		}
 	}

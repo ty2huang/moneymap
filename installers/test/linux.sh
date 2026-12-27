@@ -80,6 +80,21 @@ if systemctl --user cat moneymap-server >/dev/null 2>&1; then fail "the service 
 if curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null; then fail "the server is still running"; fi
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "uninstalling removed the records"
 
+step "Install and uninstall with linked records"
+mv "$data" "$data.link-target"
+ln -s "$data.link-target" "$data"
+install_from "$new"
+expect_version "$new_version"
+mkdir -p "$data/updater"
+touch "$data/updater/kept"
+if "$program" uninstall --delete-data --yes; then fail "it accepted a link for deletion"; fi
+expect_version "$new_version"
+"$program" uninstall 2>&1 | grep -F "Keeping $data/updater"
+[ -f "$data/updater/kept" ] || fail "it deleted through a link"
+if systemctl --user cat moneymap-server-updater >/dev/null 2>&1; then fail "the updater is still there"; fi
+unlink "$data"
+mv "$data.link-target" "$data"
+
 step "Install again, with the records that were kept"
 install_from "$new"
 expect_version "$new_version"

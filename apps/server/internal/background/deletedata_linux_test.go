@@ -114,10 +114,20 @@ func TestKeepingTheRecordsPreservesUpdaterFilesThroughALink(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := UninstallOptions{CheckUpdater: func(context.Context, string, string) error { return nil }}
-	if err := o.removeUpdaterFiles(link, filepath.Join(link, "updater")); err == nil {
-		t.Error("a linked data folder was accepted")
+	if err := o.removeUpdaterFiles(link, filepath.Join(link, "updater")); err != nil {
+		t.Fatal(err)
 	}
 	if _, err := os.Stat(folder); err != nil {
 		t.Errorf("uninstall followed a link: %v", err)
+	}
+	state := filepath.Join(folder, "state.json")
+	if err := os.WriteFile(state, []byte(`{"phase":"installing"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := o.removeUpdaterFiles(link, filepath.Join(link, "updater")); err == nil {
+		t.Error("uninstall left an update that would resume on reinstall")
+	}
+	if _, err := os.Stat(state); err != nil {
+		t.Errorf("uninstall discarded an update through a link: %v", err)
 	}
 }
