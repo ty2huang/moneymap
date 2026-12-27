@@ -184,11 +184,16 @@ export interface HouseholdSettings {
 
 export type CategorySort = "default" | "name" | "custom";
 
+export type SetupStep =
+  "categories" | "accounts" | "transactions" | "transfers" | "investments" | "invite";
+
 export interface MemberSettings {
   id: string;
   categorySort: CategorySort | null;
   // Left out of the income and expenses report.
   reportHiddenIds: string[];
+  // That they marked as done themselves.
+  setupStepsDone: SetupStep[];
 }
 
 export interface RecordTypes {

@@ -14,6 +14,15 @@ import (
 // oldDatabase is from before the newest migration.
 func oldDatabase(t *testing.T) string {
 	t.Helper()
+	newest, err := newestMigration()
+	if err != nil {
+		t.Fatal(err)
+	}
+	return databaseAt(t, newest-1)
+}
+
+func databaseAt(t *testing.T, version int64) string {
+	t.Helper()
 	path := filepath.Join(t.TempDir(), "household.db")
 	conn, err := connect(path)
 	if err != nil {
@@ -25,11 +34,7 @@ func oldDatabase(t *testing.T) string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	newest, err := newestMigration()
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := provider.UpTo(t.Context(), newest-1); err != nil {
+	if _, err := provider.UpTo(t.Context(), version); err != nil {
 		t.Fatal(err)
 	}
 	if err := db.New(conn).InsertHousehold(t.Context(), db.InsertHouseholdParams{

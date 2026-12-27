@@ -1,5 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { isOverdue, momentText, scheduleText } from "@moneymap/client/backups/times";
+import { zoneText } from "@moneymap/client/data/zones";
 import { ago, daysSince, todayISO } from "@moneymap/client/lib/dates";
 import type { IconName } from "@moneymap/client/look/icons";
 import type { ServerStatus } from "@moneymap/contract/home";
@@ -97,12 +98,35 @@ function BackupRows({ computer, isOwner }: Pick<Props, "computer" | "isOwner">) 
   }
   return (
     <>
+      {status.timeZone && <TimeZone timeZone={status.timeZone} computer={computer} />}
       <LastBackup status={status} computer={computer} />
       <BackupSchedule status={status} isOwner={isOwner} />
       {isOwner && status.backupFolder && <BackupFolder status={status} computer={computer} />}
     </>
   );
 }
+
+const TimeZone = ({ timeZone, computer }: { timeZone: string; computer: ReactNode }) => (
+  <ServerRow
+    icon="globe"
+    title={
+      <>
+        Time zone
+        <Tip label="About the time zone" className="help-btn" iconSize={16}>
+          <span className="tip-row">
+            It’s the reference time for everyone in the household, wherever they are. It decides
+            what day it is.
+          </span>
+          <span className="tip-row">
+            It’s always the same as the server’s. To change it, change the time zone of {computer}.
+          </span>
+        </Tip>
+      </>
+    }
+  >
+    {zoneText(timeZone)}
+  </ServerRow>
+);
 
 const isInZone = (zone: string) => Intl.DateTimeFormat().resolvedOptions().timeZone === zone;
 

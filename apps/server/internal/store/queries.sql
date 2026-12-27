@@ -10,16 +10,19 @@ UPDATE household SET last_seq = ? WHERE only_row = 1;
 -- name: SetEpoch :exec
 UPDATE household SET epoch = ? WHERE only_row = 1;
 
+-- name: SetTimeZone :exec
+UPDATE household SET time_zone = ?, epoch = ? WHERE only_row = 1;
+
 -- name: UpdateHouseholdSettings :exec
-UPDATE household SET time_zone = ?, start_from = ?, start_skips = ?, version = ? WHERE only_row = 1;
+UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1;
 
 -- name: GetMemberSettings :one
 SELECT * FROM member_settings WHERE user_id = ?;
 
 -- name: PutMemberSettings :exec
-INSERT INTO member_settings (user_id, category_sort, report_hidden, version) VALUES (?, ?, ?, ?)
+INSERT INTO member_settings (user_id, category_sort, report_hidden, version, setup_steps_done) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (user_id) DO UPDATE SET category_sort = excluded.category_sort, report_hidden = excluded.report_hidden,
-  version = excluded.version;
+  version = excluded.version, setup_steps_done = excluded.setup_steps_done;
 
 -- name: ListAccounts :many
 SELECT * FROM accounts ORDER BY id;

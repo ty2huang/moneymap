@@ -399,6 +399,7 @@ export type Hello = Message<"moneymap.home.v1.Hello"> & {
    *   1  Up to MoneyMap Server 0.2.0
    *   2  Saves every kind of record, and answers every report
    *   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
+   *   4  Saves MemberSettings.setup_steps_done
    *
    * @generated from field: uint32 protocol = 3;
    */
@@ -1119,7 +1120,7 @@ export type ServerStatus = Message<"moneymap.home.v1.ServerStatus"> & {
   version: string;
 
   /**
-   * The household's, which the backup schedule uses.
+   * HouseholdSettings.time_zone, which the backup schedule uses.
    *
    * @generated from field: string time_zone = 2;
    */

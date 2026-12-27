@@ -8,9 +8,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/coder/websocket"
+
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
 // A backup can be older than the latest rates.
@@ -38,4 +41,79 @@ func TestExchangeRatesAreCheckedAgainOnceTheRecordsAreReplaced(t *testing.T) {
 	wait()
 	_ = h.Replace(t.Context(), "unused", func() error { return errors.New("stop here") })
 	wait()
+}
+
+func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
+	zone := "Europe/London"
+	path := filepath.Join(t.TempDir(), "household.db")
+	open := func() *Household {
+		h, err := OpenHousehold(t.Context(), HouseholdOptions{
+			Path: path, Household: store.Household{ID: "h", Currency: "CAD", TimeZone: "America/Toronto"},
+			SignIn:  live.LocalSignIn{HouseholdID: "h", Members: []live.LocalMember{{UserID: "jordan", Name: "Jordan", Role: "owner"}}},
+			Channel: channel.Unencrypted, Version: "test",
+			TimeZone: func() string { return zone },
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = h.Close() })
+		return h
+	}
+	check := func(h *Household, when, want string) {
+		t.Helper()
+		if records, err := h.Describe(t.Context()); err != nil || records.TimeZone.String() != want {
+			t.Errorf("%s, it's in %v (%v), not %s", when, records.TimeZone, err, want)
+		}
+	}
+
+	h := open()
+	check(h, "with new records", "Europe/London")
+	server := httptest.NewServer(h)
+	defer server.Close()
+	socket, _, err := websocket.Dial(t.Context(), server.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = socket.CloseNow() }()
+	app, err := channel.Unencrypted(t.Context(), socket)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hello := &homev1.Hello{Protocol: live.Protocol, AccessToken: "local:jordan"}
+	if answer := ask(t, app, &homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: hello}}); answer.GetWelcome() == nil {
+		t.Fatalf("got %v", answer)
+	}
+	ask(t, app, &homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+	go func() {
+		for {
+			if _, err := app.Read(t.Context()); err != nil {
+				return
+			}
+		}
+	}()
+	if err := h.followTimeZone(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !h.IsInUse() {
+		t.Error("the app was disconnected although nothing changed")
+	}
+	zone = "Asia/Tokyo"
+	if err := h.followTimeZone(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	check(h, "after a change", "Asia/Tokyo")
+	if h.IsInUse() {
+		t.Error("the app still has the old time zone")
+	}
+	zone = ""
+	if err := h.followTimeZone(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	check(h, "when nobody can tell", "Asia/Tokyo")
+
+	if err := h.Close(); err != nil {
+		t.Fatal(err)
+	}
+	zone = "America/Vancouver"
+	check(open(), "after a restart", "America/Vancouver")
 }

@@ -19,6 +19,7 @@ const ICONS: Record<Item["page"], IconName> = {
   transactions: "tag",
   holdings: "trending",
   contributionLimits: "gauge",
+  accounts: "wallet",
 };
 
 // What someone should look at. Nothing shows if there isn't anything.

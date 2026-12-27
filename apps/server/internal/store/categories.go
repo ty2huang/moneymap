@@ -20,11 +20,12 @@ type builtin struct {
 }
 
 var (
-	// Ids are made from these names and saved in transactions, so a released name must never change.
+	// Ids are made from these names and saved in transactions, so a released name must only change with
+	// a migration that moves what was saved.
 	builtinExpenses = []builtin{
 		{"Housing", "home", []string{"Rent", "Property tax", "Condo fees", "Home insurance", "Repairs & maintenance", "Furniture & appliances"}},
 		{"Utilities", "bolt", []string{"Electricity", "Heating", "Water", "Internet", "Phone"}},
-		{"Food & drink", "utensils", []string{"Groceries", "Restaurants", "Takeout & delivery", "Coffee shops", "Alcohol"}},
+		{"Food & drink", "utensils", []string{"Groceries", "Restaurants", "Takeout & delivery", "Fast food", "Alcohol"}},
 		{"Transportation", "car", []string{"Fuel", "Public transit", "Parking", "Taxi & rideshare", "Car insurance", "Car maintenance", "Licence & registration"}},
 		{"Health", "heart", []string{"Medical", "Dental", "Vision", "Prescriptions", "Fitness"}},
 		{"Children", "smile", []string{"Child care", "School", "Activities & camps", "Toys & supplies"}},

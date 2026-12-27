@@ -2,7 +2,9 @@ import {
   type AccountFields,
   type AccountProblems,
   fieldsOf,
+  ownerHint,
   readAccount,
+  withType,
 } from "@moneymap/client/accounts/accountFields";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import type { Account, AccountType } from "@moneymap/client/data/model";
@@ -56,6 +58,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
   const group = groupOf(fields);
   const owed = isOwed(group);
   const owners = people.filter((p) => !p.hasLeft || p.userId === account?.ownerId);
+  const needsOwner = ownerHint(fields);
   const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
@@ -98,7 +101,9 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
               {...field}
               className="select"
               value={fields.type}
-              onChange={(e) => change({ type: e.target.value as AccountType })}
+              onChange={(e) =>
+                setFields((now) => withType(now, e.target.value as AccountType, people))
+              }
             >
               {ACCOUNT_GROUPS.map((x) => (
                 <optgroup key={x.group} label={x.label}>
@@ -133,7 +138,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
             </>
           )}
         </Field>
-        <Field label="Owner">
+        <Field label="Owner" hint={needsOwner} error={problems.ownerId}>
           {(field) => (
             <select
               {...field}
@@ -141,7 +146,9 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
               value={fields.ownerId}
               onChange={(e) => change({ ownerId: e.target.value })}
             >
-              <option value="">Joint (shared)</option>
+              <option value="" disabled={needsOwner !== null}>
+                {needsOwner ? "Choose a person" : "Joint (shared)"}
+              </option>
               {owners.map((p) => (
                 <option key={p.userId} value={p.userId}>
                   {p.name}

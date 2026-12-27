@@ -31,10 +31,10 @@ import {
 import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 // The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
 // that knows a newer one, and give people a few days to get it, before releasing an app that needs it.
-const OLDEST_SERVER_PROTOCOL = 3;
+const OLDEST_SERVER_PROTOCOL = 4;
 // Servers from before there were numbers say 0.
 export const isTooOld = (protocol: number) => Math.max(protocol, 1) < OLDEST_SERVER_PROTOCOL;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
@@ -677,7 +677,12 @@ export class HouseholdClient {
         else if (record) record = { ...record, ...edit.patch };
         // Members have no settings until they first change one.
         else if (kind === "memberSettings") {
-          const none: MemberSettings = { id, categorySort: null, reportHiddenIds: [] };
+          const none: MemberSettings = {
+            id,
+            categorySort: null,
+            reportHiddenIds: [],
+            setupStepsDone: [],
+          };
           record = { ...none, ...edit.patch };
         }
       }

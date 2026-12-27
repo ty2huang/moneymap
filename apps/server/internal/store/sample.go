@@ -65,7 +65,7 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		{3, visa, "Tunestream", "entertainment.streaming-and-subscriptions", "Family plan", 20_99, 0},
 		{4, visa, "Greenleaf Market", "food-and-drink.groceries", "", 112_40, 60_00},
 		{5, chequing, "City Hydro", "utilities.electricity", "", 84_10, 45_00},
-		{7, visa, "Corner Coffee", "food-and-drink.coffee-shops", "", 6_45, 4_00},
+		{7, visa, "Burger Stop", "food-and-drink.fast-food", "", 6_45, 4_00},
 		{9, visa, "Northway Fuel", "transportation.fuel", "", 48_20, 25_00},
 		{11, visa, "Greenleaf Market", "food-and-drink.groceries", "", 96_15, 70_00},
 		{12, visa, "Lakeside Internet", "utilities.internet", "", 79_66, 0},

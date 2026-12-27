@@ -445,7 +445,7 @@ func (q *Queries) GetLatestRateOn(ctx context.Context, currency string) (string,
 }
 
 const getMemberSettings = `-- name: GetMemberSettings :one
-SELECT user_id, category_sort, report_hidden, version FROM member_settings WHERE user_id = ?
+SELECT user_id, category_sort, report_hidden, version, setup_steps_done FROM member_settings WHERE user_id = ?
 `
 
 func (q *Queries) GetMemberSettings(ctx context.Context, userID string) (MemberSetting, error) {
@@ -456,6 +456,7 @@ func (q *Queries) GetMemberSettings(ctx context.Context, userID string) (MemberS
 		&i.CategorySort,
 		&i.ReportHidden,
 		&i.Version,
+		&i.SetupStepsDone,
 	)
 	return i, err
 }
@@ -2248,16 +2249,17 @@ func (q *Queries) PutInvite(ctx context.Context, arg PutInviteParams) error {
 }
 
 const putMemberSettings = `-- name: PutMemberSettings :exec
-INSERT INTO member_settings (user_id, category_sort, report_hidden, version) VALUES (?, ?, ?, ?)
+INSERT INTO member_settings (user_id, category_sort, report_hidden, version, setup_steps_done) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (user_id) DO UPDATE SET category_sort = excluded.category_sort, report_hidden = excluded.report_hidden,
-  version = excluded.version
+  version = excluded.version, setup_steps_done = excluded.setup_steps_done
 `
 
 type PutMemberSettingsParams struct {
-	UserID       string  `json:"user_id"`
-	CategorySort *string `json:"category_sort"`
-	ReportHidden string  `json:"report_hidden"`
-	Version      int64   `json:"version"`
+	UserID         string  `json:"user_id"`
+	CategorySort   *string `json:"category_sort"`
+	ReportHidden   string  `json:"report_hidden"`
+	Version        int64   `json:"version"`
+	SetupStepsDone string  `json:"setup_steps_done"`
 }
 
 func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsParams) error {
@@ -2266,6 +2268,7 @@ func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsPa
 		arg.CategorySort,
 		arg.ReportHidden,
 		arg.Version,
+		arg.SetupStepsDone,
 	)
 	return err
 }
@@ -2390,6 +2393,20 @@ UPDATE household SET last_seq = ? WHERE only_row = 1
 
 func (q *Queries) SetLastSeq(ctx context.Context, lastSeq int64) error {
 	_, err := q.db.ExecContext(ctx, setLastSeq, lastSeq)
+	return err
+}
+
+const setTimeZone = `-- name: SetTimeZone :exec
+UPDATE household SET time_zone = ?, epoch = ? WHERE only_row = 1
+`
+
+type SetTimeZoneParams struct {
+	TimeZone string `json:"time_zone"`
+	Epoch    string `json:"epoch"`
+}
+
+func (q *Queries) SetTimeZone(ctx context.Context, arg SetTimeZoneParams) error {
+	_, err := q.db.ExecContext(ctx, setTimeZone, arg.TimeZone, arg.Epoch)
 	return err
 }
 
@@ -2518,23 +2535,17 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 }
 
 const updateHouseholdSettings = `-- name: UpdateHouseholdSettings :exec
-UPDATE household SET time_zone = ?, start_from = ?, start_skips = ?, version = ? WHERE only_row = 1
+UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1
 `
 
 type UpdateHouseholdSettingsParams struct {
-	TimeZone   string  `json:"time_zone"`
 	StartFrom  *string `json:"start_from"`
 	StartSkips string  `json:"start_skips"`
 	Version    int64   `json:"version"`
 }
 
 func (q *Queries) UpdateHouseholdSettings(ctx context.Context, arg UpdateHouseholdSettingsParams) error {
-	_, err := q.db.ExecContext(ctx, updateHouseholdSettings,
-		arg.TimeZone,
-		arg.StartFrom,
-		arg.StartSkips,
-		arg.Version,
-	)
+	_, err := q.db.ExecContext(ctx, updateHouseholdSettings, arg.StartFrom, arg.StartSkips, arg.Version)
 	return err
 }
 

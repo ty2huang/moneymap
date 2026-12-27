@@ -54,7 +54,7 @@ const answers = {
 
 const RECORDS = [
   ...["account", "category", "householdSettings", "memberSettings"],
-  ...["reimbursement", "transaction"],
+  ...["reimbursement", "trade", "transaction", "transfer"],
 ];
 
 // The server never answers anything that isn't in here.

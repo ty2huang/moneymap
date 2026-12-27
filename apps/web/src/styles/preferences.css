@@ -10,18 +10,6 @@
 .start-from .select + .select {
   flex-basis: 150px;
 }
-.zone-pick .select + .select {
-  flex-basis: 260px;
-}
-@media (max-width: 560px) {
-  .zone-pick {
-    flex-wrap: wrap;
-  }
-  .zone-pick .select,
-  .zone-pick .select + .select {
-    flex: 1 1 100%;
-  }
-}
 .pref-pages {
   margin: 0;
   border: 0;

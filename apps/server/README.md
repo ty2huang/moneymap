@@ -22,7 +22,7 @@ go run ./cmd/moneymap-server run -local -sample
 | `-addr`      | Where to listen. `127.0.0.1:47821` unless you change it; `:47821` lets the rest of the network connect |
 | `-web`       | A folder with the built web app, such as `../web/dist-local`, to serve it from the same address        |
 | `-data`      | The folder for the records: `data` unless you change it. Delete it to start over                       |
-| `-time-zone` | The time zone for a new household                                                                      |
+| `-time-zone` | The household's time zone, instead of this computer's; only with `-local`                              |
 
 Without `-sample`, a new household starts with the built-in categories and nothing else, so that you can set up your own accounts. Give it its own folder if `data` already has the made-up records. Git ignores everything in `data`:
 

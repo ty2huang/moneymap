@@ -1,20 +1,12 @@
 import { expect, test } from "vitest";
 import { roomDay } from "./plans";
 import { startText } from "./startDate";
-import { regionOf, zonesByRegion, zoneText } from "./zones";
+import { zoneText } from "./zones";
 
 test("names time zones", () => {
   expect(zoneText("America/Toronto")).toBe("Eastern — Toronto");
   expect(zoneText("America/Kentucky/Louisville")).toBe("Louisville, Kentucky");
   expect(zoneText("UTC")).toBe("UTC");
-});
-
-test("lists time zones by region, with the current one even if the browser doesn’t know it", () => {
-  const regions = zonesByRegion("Mars/Olympus_Mons");
-  expect([...regions.keys()].slice(0, 2)).toEqual(["Canada", "United States"]);
-  expect(regions.get("Mars")).toEqual(["Mars/Olympus_Mons"]);
-  expect(regionOf("America/Toronto")).toBe("Canada");
-  expect(regionOf("Etc/GMT+5")).toBe("Other");
 });
 
 test("says what a start date is", () => {

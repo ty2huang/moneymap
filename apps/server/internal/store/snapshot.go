@@ -120,7 +120,7 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 	return contents, s.finishFile(ctx)
 }
 
-// adopt keeps the currency and time zone that the records were made with, because amounts and dates depend on them.
+// adopt keeps the currency that the records were made with, because amounts depend on it.
 func adopt(ctx context.Context, path, householdID string) (err error) {
 	conn, err := connect(path)
 	if err != nil {

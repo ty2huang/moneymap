@@ -60,7 +60,17 @@ test("a household pairs its home server and keeps its records there", async ({
   await computer.getByRole("link", { name: "Cash & deposits $954" }).click();
   await expect(computer.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
 
+  await computer.getByRole("navigation").getByRole("link", { name: "Overview" }).click();
+  const gettingStarted = computer.getByRole("region", { name: "Getting started" });
+  await expect(gettingStarted.getByText("2 of 6 done")).toBeVisible();
+  await gettingStarted.getByRole("button", { name: "Mark “Record transfers” as done" }).click();
+  await expect(gettingStarted.getByText("3 of 6 done")).toBeVisible();
+  // The home server keeps this.
+  await computer.reload();
+  await expect(gettingStarted.getByText("3 of 6 done")).toBeVisible();
+
   await openPage(computer, "Household");
+  await expect(computer.getByRole("button", { name: "About the time zone" })).toBeVisible();
   await expect(computer.getByText("Last backup")).toBeVisible();
   const backUp = computer.getByRole("button", { name: "Back up now" });
   // Servers up to 0.3.0 can't do this from the web app. They may be tested here too, but not by default.

@@ -42,47 +42,28 @@ func (e *edit) applyHouseholdSettings(ctx context.Context, change *homev1.Change
 	if nameIn(currencies, merged.GetCurrency()) != before.Currency {
 		return problem(homev1.Error_CODE_READ_ONLY, "currency"), nil
 	}
-	if !isTimeZone(merged.GetTimeZone()) {
-		return problem(homev1.Error_CODE_INVALID, "time_zone"), nil
+	if merged.GetTimeZone() != before.TimeZone {
+		return problem(homev1.Error_CODE_READ_ONLY, "time_zone"), nil
 	}
 	if merged.StartFrom != nil && !startFrom.MatchString(merged.GetStartFrom()) {
 		return problem(homev1.Error_CODE_INVALID, "start_from"), nil
 	}
-	skips := []string{}
-	for _, page := range merged.GetStartSkips() {
-		name := nameIn(pages, page)
-		if name == "" {
-			return problem(homev1.Error_CODE_INVALID, "start_skips"), nil
-		}
-		skips = append(skips, name)
-	}
-	slices.Sort(skips)
-	skipped, err := json.Marshal(slices.Compact(skips))
-	if err != nil {
-		return nil, err
-	}
 
 	next := before
-	next.TimeZone, next.StartFrom, next.StartSkips = merged.GetTimeZone(), merged.StartFrom, string(skipped)
+	next.StartFrom = merged.StartFrom
+	if next.StartSkips = nameList(pages, merged.GetStartSkips()); next.StartSkips == "" {
+		return problem(homev1.Error_CODE_INVALID, "start_skips"), nil
+	}
 	if reflect.DeepEqual(before, next) {
 		return nil, nil
 	}
 	next.Version = e.seq
 	if err := e.q.UpdateHouseholdSettings(ctx, db.UpdateHouseholdSettingsParams{
-		TimeZone: next.TimeZone, StartFrom: next.StartFrom, StartSkips: next.StartSkips, Version: next.Version,
+		StartFrom: next.StartFrom, StartSkips: next.StartSkips, Version: next.Version,
 	}); err != nil {
 		return nil, err
 	}
-	if next.TimeZone != before.TimeZone {
-		// Later changes in the same commit are checked against the new zone's date.
-		if e.today, err = e.todayIn(next); err != nil {
-			return nil, err
-		}
-		e.log("time_zone_set", typeHouseholdSettings, "", next.TimeZone)
-	}
-	if !reflect.DeepEqual(next.StartFrom, before.StartFrom) || next.StartSkips != before.StartSkips {
-		e.log("start_date_set", typeHouseholdSettings, "", merged.GetStartFrom())
-	}
+	e.log("start_date_set", typeHouseholdSettings, "", merged.GetStartFrom())
 	if record, err = householdRecord(next); err != nil {
 		return nil, err
 	}
@@ -104,7 +85,7 @@ func (e *edit) applyMemberSettings(ctx context.Context, change *homev1.Change) (
 	before, err := e.q.GetMemberSettings(ctx, id)
 	isNew := errors.Is(err, sql.ErrNoRows)
 	if isNew {
-		before = db.MemberSetting{UserID: id, ReportHidden: "[]"}
+		before = db.MemberSetting{UserID: id, ReportHidden: "[]", SetupStepsDone: "[]"}
 	} else if err != nil {
 		return nil, err
 	}
@@ -128,6 +109,9 @@ func (e *edit) applyMemberSettings(ctx context.Context, change *homev1.Change) (
 	}
 	if next.ReportHidden, err = e.existingCategories(ctx, merged.GetReportHiddenCategoryIds()); err != nil {
 		return nil, err
+	}
+	if next.SetupStepsDone = nameList(setupSteps, merged.GetSetupStepsDone()); next.SetupStepsDone == "" {
+		return problem(homev1.Error_CODE_INVALID, "setup_steps_done"), nil
 	}
 	if reflect.DeepEqual(before, next) {
 		return nil, nil

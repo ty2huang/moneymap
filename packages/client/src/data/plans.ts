@@ -1,6 +1,6 @@
 import { dateOn, dateParts } from "../lib/dates";
 import { money } from "../lib/money";
-import type { Plan } from "./model";
+import type { Account, Plan } from "./model";
 
 interface PlanInfo {
   label: string;
@@ -73,6 +73,10 @@ export const PLANS: Record<Plan, PlanInfo> = {
   },
 };
 export const PLAN_KEYS = Object.keys(PLANS) as Plan[];
+
+// Null for an account that isn't registered. A registered one belongs to one person.
+export const planOf = ({ type }: Pick<Account, "type">): Plan | null =>
+  PLAN_KEYS.find((plan) => plan === type) ?? null;
 
 export const FHSA_YEARLY = 8_000_00;
 export const FHSA_LIFETIME = 40_000_00;

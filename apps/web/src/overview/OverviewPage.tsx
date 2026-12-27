@@ -9,6 +9,7 @@ import { AddAsset } from "../assets/AddAsset";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
 import { Breakdown } from "./Breakdown";
+import { GettingStarted } from "./GettingStarted";
 import { MonthCard } from "./MonthCard";
 import { NetWorthCard } from "./NetWorthCard";
 import { RoomCard } from "./RoomCard";
@@ -45,6 +46,7 @@ export function OverviewPage() {
           <Breakdown totals={totals} home={home} />
           <RoomCard />
         </div>
+        <GettingStarted />
       </div>
       {adding === "account" && <AddAccount onClose={() => setAdding(null)} />}
       {adding === "asset" && <AddAsset onClose={() => setAdding(null)} />}

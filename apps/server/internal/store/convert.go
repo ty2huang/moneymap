@@ -3,6 +3,7 @@ package store
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -42,6 +43,14 @@ var (
 		"default": homev1.CategorySort_CATEGORY_SORT_DEFAULT,
 		"name":    homev1.CategorySort_CATEGORY_SORT_NAME,
 		"custom":  homev1.CategorySort_CATEGORY_SORT_CUSTOM,
+	}
+	setupSteps = map[string]homev1.SetupStep{
+		"categories":   homev1.SetupStep_SETUP_STEP_CATEGORIES,
+		"accounts":     homev1.SetupStep_SETUP_STEP_ACCOUNTS,
+		"transactions": homev1.SetupStep_SETUP_STEP_TRANSACTIONS,
+		"transfers":    homev1.SetupStep_SETUP_STEP_TRANSFERS,
+		"investments":  homev1.SetupStep_SETUP_STEP_INVESTMENTS,
+		"invite":       homev1.SetupStep_SETUP_STEP_INVITE,
 	}
 	pages = map[string]homev1.Page{
 		"transactions":    homev1.Page_PAGE_TRANSACTIONS,
@@ -89,16 +98,39 @@ func nameIn[E comparable](names map[string]E, value E) string {
 	return ""
 }
 
+// nameList is JSON, sorted and without repeats, or empty if one of the values has no name.
+func nameList[E comparable](names map[string]E, values []E) string {
+	list := []string{}
+	for _, value := range values {
+		name := nameIn(names, value)
+		if name == "" {
+			return ""
+		}
+		list = append(list, name)
+	}
+	slices.Sort(list)
+	text, _ := json.Marshal(slices.Compact(list))
+	return string(text)
+}
+
+func valuesOf[E any](names map[string]E, list string) (values []E, err error) {
+	var found []string
+	if err := json.Unmarshal([]byte(list), &found); err != nil {
+		return nil, err
+	}
+	for _, name := range found {
+		values = append(values, names[name])
+	}
+	return values, nil
+}
+
 func householdRecord(h db.Household) (*homev1.Record, error) {
-	var skips []string
-	if err := json.Unmarshal([]byte(h.StartSkips), &skips); err != nil {
+	skips, err := valuesOf(pages, h.StartSkips)
+	if err != nil {
 		return nil, fmt.Errorf("household.start_skips: %w", err)
 	}
 	settings := &homev1.HouseholdSettings{
-		Currency: currencies[h.Currency], TimeZone: h.TimeZone, StartFrom: h.StartFrom,
-	}
-	for _, skip := range skips {
-		settings.StartSkips = append(settings.StartSkips, pages[skip])
+		Currency: currencies[h.Currency], TimeZone: h.TimeZone, StartFrom: h.StartFrom, StartSkips: skips,
 	}
 	return &homev1.Record{
 		Id: householdID, Version: uint64(h.Version), Kind: &homev1.Record_HouseholdSettings{HouseholdSettings: settings},
@@ -106,7 +138,11 @@ func householdRecord(h db.Household) (*homev1.Record, error) {
 }
 
 func memberSettingsRecord(m db.MemberSetting) (*homev1.Record, error) {
-	settings := &homev1.MemberSettings{}
+	steps, err := valuesOf(setupSteps, m.SetupStepsDone)
+	if err != nil {
+		return nil, fmt.Errorf("member_settings.setup_steps_done: %w", err)
+	}
+	settings := &homev1.MemberSettings{SetupStepsDone: steps}
 	if err := json.Unmarshal([]byte(m.ReportHidden), &settings.ReportHiddenCategoryIds); err != nil {
 		return nil, fmt.Errorf("member_settings.report_hidden: %w", err)
 	}

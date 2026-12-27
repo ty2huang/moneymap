@@ -490,7 +490,7 @@ export type CreateHouseholdRequest = Message<"moneymap.cloud.v1.CreateHouseholdR
   currency: string;
 
   /**
-   * From the app. The household's records use it to decide what "today" is.
+   * From the app. The household uses it only if the server can't tell its own computer's.
    *
    * @generated from field: string time_zone = 3;
    */

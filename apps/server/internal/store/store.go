@@ -34,7 +34,7 @@ var (
 type Household struct {
 	ID       string
 	Currency string
-	TimeZone string
+	TimeZone string // for a new database
 }
 
 type Store struct {
@@ -176,6 +176,19 @@ func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
 	}
 	today, err := s.today(row)
 	return State{Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: today}, err
+}
+
+func (s *Store) TimeZone(ctx context.Context) (string, error) {
+	row, err := db.New(s.sql).GetHousehold(ctx)
+	return row.TimeZone, err
+}
+
+// SetTimeZone needs every app disconnected, because they only load it again when they connect.
+func (s *Store) SetTimeZone(ctx context.Context, zone string) error {
+	if !isTimeZone(zone) {
+		return fmt.Errorf("%q isn't a time zone, such as America/Toronto", zone)
+	}
+	return db.New(s.sql).SetTimeZone(ctx, db.SetTimeZoneParams{TimeZone: zone, Epoch: newID()})
 }
 
 func (s *Store) today(household db.Household) (string, error) {

@@ -40,7 +40,9 @@ type Options struct {
 	// Rates is where to download exchange rates, such as rates.BankOfCanada. Empty is nowhere.
 	Rates string
 	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
-	Prices   string
+	Prices string
+	// TimeZone is HouseholdOptions.TimeZone.
+	TimeZone func() string
 	Backups  *backup.Backups
 	Recovery *recovery.Recovery
 }
@@ -197,7 +199,8 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 	return OpenHousehold(ctx, HouseholdOptions{
 		Path: path, Household: describe(assigned),
 		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups, Recovery: h.options.Recovery, OnPeople: h.notePeople,
-		Rates: h.options.Rates, Prices: h.options.Prices, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
+		TimeZone: h.options.TimeZone,
+		Rates:    h.options.Rates, Prices: h.options.Prices, Version: h.options.Version, Origins: []string{h.options.WebOrigin},
 	})
 }
 

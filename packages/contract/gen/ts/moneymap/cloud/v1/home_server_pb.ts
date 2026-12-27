@@ -348,7 +348,7 @@ export type AssignedHousehold = Message<"moneymap.cloud.v1.AssignedHousehold"> &
   currency: string;
 
   /**
-   * For new records. After that, the household's own setting is the one to use.
+   * For new records, if the server can't tell its own computer's. Records that exist keep theirs then.
    *
    * @generated from field: string time_zone = 3;
    */

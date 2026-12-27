@@ -2,7 +2,9 @@ import {
   type AccountFields,
   type AccountProblems,
   fieldsOf,
+  ownerHint,
   readAccount,
+  withType,
 } from "@moneymap/client/accounts/accountFields";
 import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { changesTo } from "@moneymap/client/data/changes";
@@ -63,10 +65,10 @@ function Form({ account, type }: FormProps) {
   const trades = useHouseholdState((s) => s.records.trade);
   const assets = useHouseholdState((s) => s.records.asset);
   const today = todayISO();
-  const [fields, setFields] = useState(() => ({
-    ...fieldsOf(account, home, today),
-    ...(type && { type }),
-  }));
+  const [fields, setFields] = useState(() => {
+    const opened = fieldsOf(account, home, today);
+    return type ? withType(opened, type, people) : opened;
+  });
   const [problems, setProblems] = useState<AccountProblems>({});
   const change = (patch: Partial<AccountFields>) => {
     setFields((now) => ({ ...now, ...patch }));
@@ -75,6 +77,7 @@ function Form({ account, type }: FormProps) {
   const close = () => router.back();
   const group = groupOf(fields);
   const owed = isOwed(group);
+  const needsOwner = ownerHint(fields);
 
   function submit() {
     const read = readAccount(fields, today, account, {
@@ -122,7 +125,7 @@ function Form({ account, type }: FormProps) {
           options={typeOptions}
           text={ACCOUNT_TYPES[fields.type].label}
           value={fields.type}
-          onChange={(type) => change({ type })}
+          onChange={(type) => change(withType(fields, type, people))}
         />
       </Fields>
       <Fields>
@@ -161,7 +164,11 @@ function Form({ account, type }: FormProps) {
       <Fields>
         <SelectField
           label="Owner"
-          options={ownerOptions(people, account?.ownerId ?? null)}
+          hint={needsOwner ?? undefined}
+          error={problems.ownerId}
+          options={ownerOptions(people, account?.ownerId ?? null, needsOwner === null)}
+          text={needsOwner && !fields.ownerId ? "Choose a person" : undefined}
+          isChosen={needsOwner === null || fields.ownerId !== ""}
           value={fields.ownerId}
           onChange={(ownerId) => change({ ownerId })}
         />

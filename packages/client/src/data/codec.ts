@@ -16,6 +16,7 @@ import type {
   Plan,
   SavedChange,
   SavedRecord,
+  SetupStep,
   ValuationMethod,
 } from "./model";
 
@@ -45,6 +46,15 @@ const SORTS: Record<CategorySort, pb.CategorySort> = {
   default: pb.CategorySort.DEFAULT,
   name: pb.CategorySort.NAME,
   custom: pb.CategorySort.CUSTOM,
+};
+
+const SETUP_STEPS: Record<SetupStep, pb.SetupStep> = {
+  categories: pb.SetupStep.CATEGORIES,
+  accounts: pb.SetupStep.ACCOUNTS,
+  transactions: pb.SetupStep.TRANSACTIONS,
+  transfers: pb.SetupStep.TRANSFERS,
+  investments: pb.SetupStep.INVESTMENTS,
+  invite: pb.SetupStep.INVITE,
 };
 
 function keyOf<K extends string, V>(names: Record<K, V>, value: V): K | undefined {
@@ -281,11 +291,12 @@ export function readRecord(message: pb.Record): SavedRecord | null {
       };
     }
     case "memberSettings": {
-      const { categorySort, reportHiddenCategoryIds } = kind.value;
+      const { categorySort, reportHiddenCategoryIds, setupStepsDone } = kind.value;
       const record = {
         id,
         categorySort: keyOf(SORTS, categorySort) ?? null,
         reportHiddenIds: reportHiddenCategoryIds,
+        setupStepsDone: setupStepsDone.flatMap((step) => keyOf(SETUP_STEPS, step) ?? []),
       };
       return { kind: "memberSettings", id, record };
     }
@@ -408,6 +419,7 @@ const FIELDS: { [K in Kind]: Record<keyof Patch<K>, string> } = {
   memberSettings: {
     categorySort: "category_sort",
     reportHiddenIds: "report_hidden_category_ids",
+    setupStepsDone: "setup_steps_done",
   },
 };
 
@@ -550,6 +562,7 @@ const WRITERS: { [K in Kind]: (fields: Patch<K>) => pb.Record["kind"] } = {
     value: create(pb.MemberSettingsSchema, {
       categorySort: m.categorySort ? SORTS[m.categorySort] : undefined,
       reportHiddenCategoryIds: m.reportHiddenIds,
+      setupStepsDone: m.setupStepsDone?.map((step) => SETUP_STEPS[step]),
     }),
   }),
 };

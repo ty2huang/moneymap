@@ -114,10 +114,11 @@ type Invite struct {
 }
 
 type MemberSetting struct {
-	UserID       string  `json:"user_id"`
-	CategorySort *string `json:"category_sort"`
-	ReportHidden string  `json:"report_hidden"`
-	Version      int64   `json:"version"`
+	UserID         string  `json:"user_id"`
+	CategorySort   *string `json:"category_sort"`
+	ReportHidden   string  `json:"report_hidden"`
+	Version        int64   `json:"version"`
+	SetupStepsDone string  `json:"setup_steps_done"`
 }
 
 type Person struct {

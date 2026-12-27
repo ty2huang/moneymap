@@ -8,6 +8,7 @@ import {
   needsUpdate,
   versionNote,
 } from "@moneymap/client/cloud/serverStates";
+import { zoneText } from "@moneymap/client/data/zones";
 import { ago } from "@moneymap/client/lib/dates";
 import { type HomeServer, MoveState, ServerState } from "@moneymap/contract/cloud";
 import { Fragment, use, useState } from "react";
@@ -176,6 +177,16 @@ function Backups({ isOwner, computer }: { isOwner: boolean; computer: string }) 
   const isBusy = !isLive || latest?.isPending === true;
   return (
     <>
+      {status.timeZone !== "" && (
+        <>
+          <FactRow
+            label="Time zone"
+            text={zoneText(status.timeZone)}
+            note="Always the same as the server’s. It’s the reference time for everyone in the household."
+          />
+          <Divider inset={16} />
+        </>
+      )}
       {schedule && (
         <>
           <FactRow

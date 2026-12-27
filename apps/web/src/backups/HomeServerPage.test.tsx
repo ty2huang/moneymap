@@ -13,7 +13,7 @@ import {
   SetBackupScheduleRequestSchema,
 } from "@moneymap/contract/home";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
@@ -92,6 +92,18 @@ test("owners can change the schedule", async () => {
     }),
   );
   expect(await screen.findByText("Every Friday at 3:00am")).toBeDefined();
+});
+
+test("says which time zone it’s in, and that it follows the server", async () => {
+  renderPage("viewer", {});
+  const help = await screen.findByRole("button", { name: "About the time zone" });
+  expect(help.closest(".server-row")?.textContent).toContain("Eastern — Toronto");
+  // Tooltips only open for focus from the keyboard.
+  fireEvent.keyDown(document.body, { key: "Tab" });
+  act(() => help.focus());
+  expect((await screen.findByRole("tooltip")).textContent).toContain(
+    "always the same as the server’s",
+  );
 });
 
 test("others can only see it", async () => {

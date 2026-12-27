@@ -376,6 +376,18 @@ func TestTodayFollowsTheHouseholdsTimeZone(t *testing.T) {
 	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-22" {
 		t.Errorf("today = %q (%v), want 2026-12-22", state.Today, err)
 	}
+	before, _ := f.State(t.Context(), owner)
+	if err := f.SetTimeZone(t.Context(), "Europe/London"); err != nil {
+		t.Fatal(err)
+	}
+	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || state.Epoch == before.Epoch {
+		t.Errorf("after moving to London: %v (%v), before: %v", state, err, before)
+	}
+	for _, zone := range []string{"", "Local", "Mars/Base"} {
+		if err := f.SetTimeZone(t.Context(), zone); err == nil {
+			t.Errorf("%q was taken as a time zone", zone)
+		}
+	}
 }
 
 func TestRecordsSurviveReopening(t *testing.T) {

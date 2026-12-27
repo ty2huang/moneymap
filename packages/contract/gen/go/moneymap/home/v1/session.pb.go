@@ -1317,6 +1317,7 @@ type Hello struct {
 	//   1  Up to MoneyMap Server 0.2.0
 	//   2  Saves every kind of record, and answers every report
 	//   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
+	//   4  Saves MemberSettings.setup_steps_done
 	Protocol uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Without it, the server only lets apps in while it doesn't know anyone's identity yet.
 	Device        *DeviceProof `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`
@@ -2378,7 +2379,7 @@ func (*GetServerStatusRequest) Descriptor() ([]byte, []int) {
 type ServerStatus struct {
 	state   protoimpl.MessageState `protogen:"open.v1"`
 	Version string                 `protobuf:"bytes,1,opt,name=version,proto3" json:"version,omitempty"`
-	// The household's, which the backup schedule uses.
+	// HouseholdSettings.time_zone, which the backup schedule uses.
 	TimeZone       string          `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	BackupSchedule *BackupSchedule `protobuf:"bytes,3,opt,name=backup_schedule,json=backupSchedule,proto3" json:"backup_schedule,omitempty"`
 	// When the records were last backed up, or turned out to be the same as in the newest backup.

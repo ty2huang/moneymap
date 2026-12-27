@@ -1,6 +1,6 @@
 import { roomKey } from "../contributions/rooms";
 import type { Member, Page, Records } from "../data/model";
-import { PLANS } from "../data/plans";
+import { PLANS, planOf } from "../data/plans";
 import type { Holding, Rooms } from "../data/reports";
 import { type Currency, sumText } from "../lib/money";
 import type { TransactionRow } from "../transactions/rows";
@@ -9,7 +9,7 @@ export interface ToSort {
   // Texts can be the same, because names can.
   key: string;
   // Where to do it.
-  page: Extract<Page, "contributionLimits" | "holdings" | "transactions">;
+  page: Extract<Page, "accounts" | "contributionLimits" | "holdings" | "transactions">;
   text: string;
 }
 
@@ -22,6 +22,10 @@ export function toSort(
   rooms: Rooms | undefined,
 ): ToSort[] {
   const holdings = allHoldings?.filter((h) => !account.get(h.accountId)?.disabledOn);
+  const ownerless = [...account.values()].flatMap(({ id, name, type, ownerId, disabledOn }) => {
+    const plan = planOf({ type });
+    return plan && !ownerId && !disabledOn ? [{ id, name, plan }] : [];
+  });
   const uncategorized = [...transaction.values()].filter((t) => !t.categoryId).length;
   const missing = new Set(holdings?.filter((h) => h.isMissingTrades).map((h) => h.symbol));
   const unpriced = new Set(holdings?.filter((h) => h.price === null).map((h) => h.symbol));
@@ -34,6 +38,11 @@ export function toSort(
       key: roomKey({ plan, userId }),
       page: "contributionLimits" as const,
       text: `${nameOf(userId)} is over the ${PLANS[plan].label} limit`,
+    })),
+    ...ownerless.map(({ id, name, plan }) => ({
+      key: id,
+      page: "accounts" as const,
+      text: `${name} needs an owner. ${PLANS[plan].label}s can’t be joint.`,
     })),
     missing.size > 0 && {
       key: "missing",

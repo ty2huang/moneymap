@@ -1,7 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { AccessRefused, HouseholdClient, type UnsavedCommit } from "./client";
+import { AccessRefused, HouseholdClient, PROTOCOL, type UnsavedCommit } from "./client";
 import type { Account, Page, Transaction } from "./model";
 import { fetchBalances } from "./reports";
 import { TestDevice } from "./testDevice";
@@ -13,7 +13,7 @@ class FakeServer {
   sockets = new Set<FakeSocket>();
   isUp = true;
   isLosingAnswers = false;
-  protocol = 3;
+  protocol = PROTOCOL;
   readonly refusedTokens = new Set<string>();
   isForgetful = false;
   renewed: string[] = [];
@@ -426,7 +426,7 @@ test("says when the server is too old, before asking it for anything", async () 
   const client = await join("jordan");
   expect(client.store.getState()).toMatchObject({ status: "refused", refusal: "server-too-old" });
   expect(server.sockets.size).toBe(0);
-  server.protocol = 3;
+  server.protocol = PROTOCOL;
   client.retry();
   await settle();
   expect(client.store.getState()).toMatchObject({ status: "live", refusal: null });

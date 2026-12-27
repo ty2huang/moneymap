@@ -81,7 +81,7 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 		return nil, err
 	}
 	now := s.now().UTC().Truncate(time.Millisecond)
-	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, now: now, today: today, todayIn: s.today}
+	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, now: now, today: today}
 	response := &homev1.CommitResponse{}
 	failed := false
 	for _, change := range req.GetChanges() {
@@ -198,7 +198,6 @@ type edit struct {
 	userID  string
 	now     time.Time
 	today   string
-	todayIn func(db.Household) (string, error)
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
 	size    int // bytes of changes

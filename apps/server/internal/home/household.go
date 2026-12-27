@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"sync"
+	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
@@ -32,6 +33,9 @@ type HouseholdOptions struct {
 	Version string
 	// Recovery is nil in local mode, where nobody can lose their devices.
 	Recovery *recovery.Recovery
+	// TimeZone gives the IANA name of the zone that the household's dates are in, or "" to keep the last one. It's asked
+	// again every minute. Nil always keeps the last one.
+	TimeZone func() string
 	// OnPeople is called after a change to what KnownPeople gives, and has to return right away.
 	OnPeople func()
 	// Origins are the web apps that may connect, besides one that this server serves itself.
@@ -49,6 +53,9 @@ type Household struct {
 	// While the records move to another computer, no app may change them.
 	movingOut string // the move's id, or ""
 
+	// stopFollowing ends the checks of the time zone.
+	stopFollowing context.CancelFunc
+
 	// stopDownloads waits for the downloads of exchange rates and share prices to end. It's set whenever hub is.
 	stopDownloads func()
 }
@@ -59,8 +66,61 @@ var (
 )
 
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
-	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices)}
-	return h, h.open(ctx)
+	following, stop := context.WithCancel(context.Background())
+	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices), stopFollowing: stop}
+	if err := h.open(ctx); err != nil {
+		stop()
+		return h, err
+	}
+	if options.TimeZone != nil {
+		go h.keepInTimeZone(following)
+	}
+	return h, nil
+}
+
+func (h *Household) keepInTimeZone(ctx context.Context) {
+	every := time.NewTicker(time.Minute)
+	defer every.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-every.C:
+			if err := h.followTimeZone(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("changing the household's time zone", "error", err)
+			}
+		}
+	}
+}
+
+// followTimeZone disconnects the apps if the time zone changed. They load everything again, with the new one.
+func (h *Household) followTimeZone(ctx context.Context) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	// While a backup is being restored there's no hub, and Replace checks the zone itself. After a move, the other
+	// computer's zone counts.
+	if h.hub == nil || h.movingOut != "" {
+		return nil
+	}
+	zone, err := h.newTimeZone(ctx)
+	if zone == "" || err != nil {
+		return err
+	}
+	h.disconnectApps()
+	defer h.letAppsIn()
+	return h.records.SetTimeZone(ctx, zone)
+}
+
+// newTimeZone is "" if the records are in the right one.
+func (h *Household) newTimeZone(ctx context.Context) (string, error) {
+	if h.options.TimeZone == nil {
+		return "", nil
+	}
+	zone := h.options.TimeZone()
+	if current, err := h.records.TimeZone(ctx); err != nil || zone == current {
+		return "", err
+	}
+	return zone, nil
 }
 
 func (h *Household) open(ctx context.Context) error {
@@ -73,6 +133,13 @@ func (h *Household) open(ctx context.Context) error {
 		records.OnPeople()
 	}
 	h.records = records
+	if zone, err := h.newTimeZone(ctx); err != nil {
+		return errors.Join(err, h.close())
+	} else if zone != "" {
+		if err := records.SetTimeZone(ctx, zone); err != nil {
+			return errors.Join(err, h.close())
+		}
+	}
 	h.letAppsIn()
 	return nil
 }
@@ -138,6 +205,7 @@ func (h *Household) close() error {
 }
 
 func (h *Household) Close() error {
+	h.stopFollowing()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.close()

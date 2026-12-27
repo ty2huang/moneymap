@@ -160,6 +160,67 @@ func (Page) EnumDescriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{1}
 }
 
+type SetupStep int32
+
+const (
+	SetupStep_SETUP_STEP_UNSPECIFIED  SetupStep = 0
+	SetupStep_SETUP_STEP_CATEGORIES   SetupStep = 1
+	SetupStep_SETUP_STEP_ACCOUNTS     SetupStep = 2
+	SetupStep_SETUP_STEP_TRANSACTIONS SetupStep = 3
+	SetupStep_SETUP_STEP_TRANSFERS    SetupStep = 4
+	SetupStep_SETUP_STEP_INVESTMENTS  SetupStep = 5
+	SetupStep_SETUP_STEP_INVITE       SetupStep = 6
+)
+
+// Enum value maps for SetupStep.
+var (
+	SetupStep_name = map[int32]string{
+		0: "SETUP_STEP_UNSPECIFIED",
+		1: "SETUP_STEP_CATEGORIES",
+		2: "SETUP_STEP_ACCOUNTS",
+		3: "SETUP_STEP_TRANSACTIONS",
+		4: "SETUP_STEP_TRANSFERS",
+		5: "SETUP_STEP_INVESTMENTS",
+		6: "SETUP_STEP_INVITE",
+	}
+	SetupStep_value = map[string]int32{
+		"SETUP_STEP_UNSPECIFIED":  0,
+		"SETUP_STEP_CATEGORIES":   1,
+		"SETUP_STEP_ACCOUNTS":     2,
+		"SETUP_STEP_TRANSACTIONS": 3,
+		"SETUP_STEP_TRANSFERS":    4,
+		"SETUP_STEP_INVESTMENTS":  5,
+		"SETUP_STEP_INVITE":       6,
+	}
+)
+
+func (x SetupStep) Enum() *SetupStep {
+	p := new(SetupStep)
+	*p = x
+	return p
+}
+
+func (x SetupStep) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (SetupStep) Descriptor() protoreflect.EnumDescriptor {
+	return file_moneymap_home_v1_records_proto_enumTypes[2].Descriptor()
+}
+
+func (SetupStep) Type() protoreflect.EnumType {
+	return &file_moneymap_home_v1_records_proto_enumTypes[2]
+}
+
+func (x SetupStep) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use SetupStep.Descriptor instead.
+func (SetupStep) EnumDescriptor() ([]byte, []int) {
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{2}
+}
+
 type CategorySort int32
 
 const (
@@ -196,11 +257,11 @@ func (x CategorySort) String() string {
 }
 
 func (CategorySort) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[2].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[3].Descriptor()
 }
 
 func (CategorySort) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[2]
+	return &file_moneymap_home_v1_records_proto_enumTypes[3]
 }
 
 func (x CategorySort) Number() protoreflect.EnumNumber {
@@ -209,7 +270,7 @@ func (x CategorySort) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use CategorySort.Descriptor instead.
 func (CategorySort) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{2}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{3}
 }
 
 type AccountType int32
@@ -278,11 +339,11 @@ func (x AccountType) String() string {
 }
 
 func (AccountType) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[3].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[4].Descriptor()
 }
 
 func (AccountType) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[3]
+	return &file_moneymap_home_v1_records_proto_enumTypes[4]
 }
 
 func (x AccountType) Number() protoreflect.EnumNumber {
@@ -291,7 +352,7 @@ func (x AccountType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AccountType.Descriptor instead.
 func (AccountType) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{3}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{4}
 }
 
 type Flow int32
@@ -327,11 +388,11 @@ func (x Flow) String() string {
 }
 
 func (Flow) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[4].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[5].Descriptor()
 }
 
 func (Flow) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[4]
+	return &file_moneymap_home_v1_records_proto_enumTypes[5]
 }
 
 func (x Flow) Number() protoreflect.EnumNumber {
@@ -340,7 +401,7 @@ func (x Flow) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Flow.Descriptor instead.
 func (Flow) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{4}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{5}
 }
 
 type Side int32
@@ -376,11 +437,11 @@ func (x Side) String() string {
 }
 
 func (Side) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[5].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[6].Descriptor()
 }
 
 func (Side) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[5]
+	return &file_moneymap_home_v1_records_proto_enumTypes[6]
 }
 
 func (x Side) Number() protoreflect.EnumNumber {
@@ -389,7 +450,7 @@ func (x Side) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Side.Descriptor instead.
 func (Side) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{5}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{6}
 }
 
 type AssetType int32
@@ -434,11 +495,11 @@ func (x AssetType) String() string {
 }
 
 func (AssetType) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[6].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[7].Descriptor()
 }
 
 func (AssetType) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[6]
+	return &file_moneymap_home_v1_records_proto_enumTypes[7]
 }
 
 func (x AssetType) Number() protoreflect.EnumNumber {
@@ -447,7 +508,7 @@ func (x AssetType) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AssetType.Descriptor instead.
 func (AssetType) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{6}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{7}
 }
 
 type ValuationMethod int32
@@ -492,11 +553,11 @@ func (x ValuationMethod) String() string {
 }
 
 func (ValuationMethod) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[7].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[8].Descriptor()
 }
 
 func (ValuationMethod) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[7]
+	return &file_moneymap_home_v1_records_proto_enumTypes[8]
 }
 
 func (x ValuationMethod) Number() protoreflect.EnumNumber {
@@ -505,7 +566,7 @@ func (x ValuationMethod) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ValuationMethod.Descriptor instead.
 func (ValuationMethod) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{7}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{8}
 }
 
 type Plan int32
@@ -544,11 +605,11 @@ func (x Plan) String() string {
 }
 
 func (Plan) Descriptor() protoreflect.EnumDescriptor {
-	return file_moneymap_home_v1_records_proto_enumTypes[8].Descriptor()
+	return file_moneymap_home_v1_records_proto_enumTypes[9].Descriptor()
 }
 
 func (Plan) Type() protoreflect.EnumType {
-	return &file_moneymap_home_v1_records_proto_enumTypes[8]
+	return &file_moneymap_home_v1_records_proto_enumTypes[9]
 }
 
 func (x Plan) Number() protoreflect.EnumNumber {
@@ -557,7 +618,7 @@ func (x Plan) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use Plan.Descriptor instead.
 func (Plan) EnumDescriptor() ([]byte, []int) {
-	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{8}
+	return file_moneymap_home_v1_records_proto_rawDescGZIP(), []int{9}
 }
 
 type Record struct {
@@ -825,7 +886,8 @@ type HouseholdSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fixed when the household is created.
 	Currency Currency `protobuf:"varint,1,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
-	// IANA name, such as "America/Toronto". Decides what "today" is.
+	// The server's own, as an IANA name such as "America/Toronto". Decides what "today" is for everyone. Can't be changed
+	// by a commit.
 	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
 	StartFrom *string `protobuf:"bytes,3,opt,name=start_from,json=startFrom,proto3,oneof" json:"start_from,omitempty"`
@@ -901,8 +963,10 @@ type MemberSettings struct {
 	CategorySort CategorySort `protobuf:"varint,1,opt,name=category_sort,json=categorySort,proto3,enum=moneymap.home.v1.CategorySort" json:"category_sort,omitempty"`
 	// Ids of categories that don't exist are dropped.
 	ReportHiddenCategoryIds []string `protobuf:"bytes,2,rep,name=report_hidden_category_ids,json=reportHiddenCategoryIds,proto3" json:"report_hidden_category_ids,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// The steps in Getting Started that they marked as done themselves. Repeats are dropped. From protocol 4.
+	SetupStepsDone []SetupStep `protobuf:"varint,3,rep,packed,name=setup_steps_done,json=setupStepsDone,proto3,enum=moneymap.home.v1.SetupStep" json:"setup_steps_done,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *MemberSettings) Reset() {
@@ -949,6 +1013,13 @@ func (x *MemberSettings) GetReportHiddenCategoryIds() []string {
 	return nil
 }
 
+func (x *MemberSettings) GetSetupStepsDone() []SetupStep {
+	if x != nil {
+		return x.SetupStepsDone
+	}
+	return nil
+}
+
 // Deleting one deletes its transactions, their reimbursements, its transfers and its trades too, and unlinks its assets,
 // in the same ChangeSet. It has to be disabled first.
 type Account struct {
@@ -962,7 +1033,8 @@ type Account struct {
 	Institution string   `protobuf:"bytes,4,opt,name=institution,proto3" json:"institution,omitempty"`
 	// Four digits, or empty.
 	Last4 string `protobuf:"bytes,5,opt,name=last4,proto3" json:"last4,omitempty"`
-	// Missing means joint.
+	// Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before this was checked can be without it until
+	// their type or owner changes.
 	OwnerUserId *string `protobuf:"bytes,6,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
 	// Today or earlier. Records from before it don't change the balance.
 	StartOn string `protobuf:"bytes,7,opt,name=start_on,json=startOn,proto3" json:"start_on,omitempty"`
@@ -1970,10 +2042,11 @@ const file_moneymap_home_v1_records_proto_rawDesc = "" +
 	"start_from\x18\x03 \x01(\tH\x00R\tstartFrom\x88\x01\x01\x127\n" +
 	"\vstart_skips\x18\x04 \x03(\x0e2\x16.moneymap.home.v1.PageR\n" +
 	"startSkipsB\r\n" +
-	"\v_start_from\"\x92\x01\n" +
+	"\v_start_from\"\xd9\x01\n" +
 	"\x0eMemberSettings\x12C\n" +
 	"\rcategory_sort\x18\x01 \x01(\x0e2\x1e.moneymap.home.v1.CategorySortR\fcategorySort\x12;\n" +
-	"\x1areport_hidden_category_ids\x18\x02 \x03(\tR\x17reportHiddenCategoryIds\"\x8a\x04\n" +
+	"\x1areport_hidden_category_ids\x18\x02 \x03(\tR\x17reportHiddenCategoryIds\x12E\n" +
+	"\x10setup_steps_done\x18\x03 \x03(\x0e2\x1b.moneymap.home.v1.SetupStepR\x0esetupStepsDone\"\x8a\x04\n" +
 	"\aAccount\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x121\n" +
 	"\x04type\x18\x02 \x01(\x0e2\x1d.moneymap.home.v1.AccountTypeR\x04type\x126\n" +
@@ -2113,7 +2186,15 @@ const file_moneymap_home_v1_records_proto_rawDesc = "" +
 	"\x0fPAGE_CATEGORIES\x10\v\x12\x12\n" +
 	"\x0ePAGE_HOUSEHOLD\x10\f\x12\x14\n" +
 	"\x10PAGE_PREFERENCES\x10\r\x12\x14\n" +
-	"\x10PAGE_HOME_SERVER\x10\x0e*z\n" +
+	"\x10PAGE_HOME_SERVER\x10\x0e*\xc5\x01\n" +
+	"\tSetupStep\x12\x1a\n" +
+	"\x16SETUP_STEP_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15SETUP_STEP_CATEGORIES\x10\x01\x12\x17\n" +
+	"\x13SETUP_STEP_ACCOUNTS\x10\x02\x12\x1b\n" +
+	"\x17SETUP_STEP_TRANSACTIONS\x10\x03\x12\x18\n" +
+	"\x14SETUP_STEP_TRANSFERS\x10\x04\x12\x1a\n" +
+	"\x16SETUP_STEP_INVESTMENTS\x10\x05\x12\x15\n" +
+	"\x11SETUP_STEP_INVITE\x10\x06*z\n" +
 	"\fCategorySort\x12\x1d\n" +
 	"\x19CATEGORY_SORT_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CATEGORY_SORT_DEFAULT\x10\x01\x12\x16\n" +
@@ -2175,64 +2256,66 @@ func file_moneymap_home_v1_records_proto_rawDescGZIP() []byte {
 	return file_moneymap_home_v1_records_proto_rawDescData
 }
 
-var file_moneymap_home_v1_records_proto_enumTypes = make([]protoimpl.EnumInfo, 9)
+var file_moneymap_home_v1_records_proto_enumTypes = make([]protoimpl.EnumInfo, 10)
 var file_moneymap_home_v1_records_proto_msgTypes = make([]protoimpl.MessageInfo, 13)
 var file_moneymap_home_v1_records_proto_goTypes = []any{
 	(Currency)(0),                 // 0: moneymap.home.v1.Currency
 	(Page)(0),                     // 1: moneymap.home.v1.Page
-	(CategorySort)(0),             // 2: moneymap.home.v1.CategorySort
-	(AccountType)(0),              // 3: moneymap.home.v1.AccountType
-	(Flow)(0),                     // 4: moneymap.home.v1.Flow
-	(Side)(0),                     // 5: moneymap.home.v1.Side
-	(AssetType)(0),                // 6: moneymap.home.v1.AssetType
-	(ValuationMethod)(0),          // 7: moneymap.home.v1.ValuationMethod
-	(Plan)(0),                     // 8: moneymap.home.v1.Plan
-	(*Record)(nil),                // 9: moneymap.home.v1.Record
-	(*HouseholdSettings)(nil),     // 10: moneymap.home.v1.HouseholdSettings
-	(*MemberSettings)(nil),        // 11: moneymap.home.v1.MemberSettings
-	(*Account)(nil),               // 12: moneymap.home.v1.Account
-	(*Category)(nil),              // 13: moneymap.home.v1.Category
-	(*Transaction)(nil),           // 14: moneymap.home.v1.Transaction
-	(*Reimbursement)(nil),         // 15: moneymap.home.v1.Reimbursement
-	(*Transfer)(nil),              // 16: moneymap.home.v1.Transfer
-	(*Trade)(nil),                 // 17: moneymap.home.v1.Trade
-	(*SharePrice)(nil),            // 18: moneymap.home.v1.SharePrice
-	(*Asset)(nil),                 // 19: moneymap.home.v1.Asset
-	(*AssetValue)(nil),            // 20: moneymap.home.v1.AssetValue
-	(*RoomEntry)(nil),             // 21: moneymap.home.v1.RoomEntry
-	(*timestamppb.Timestamp)(nil), // 22: google.protobuf.Timestamp
+	(SetupStep)(0),                // 2: moneymap.home.v1.SetupStep
+	(CategorySort)(0),             // 3: moneymap.home.v1.CategorySort
+	(AccountType)(0),              // 4: moneymap.home.v1.AccountType
+	(Flow)(0),                     // 5: moneymap.home.v1.Flow
+	(Side)(0),                     // 6: moneymap.home.v1.Side
+	(AssetType)(0),                // 7: moneymap.home.v1.AssetType
+	(ValuationMethod)(0),          // 8: moneymap.home.v1.ValuationMethod
+	(Plan)(0),                     // 9: moneymap.home.v1.Plan
+	(*Record)(nil),                // 10: moneymap.home.v1.Record
+	(*HouseholdSettings)(nil),     // 11: moneymap.home.v1.HouseholdSettings
+	(*MemberSettings)(nil),        // 12: moneymap.home.v1.MemberSettings
+	(*Account)(nil),               // 13: moneymap.home.v1.Account
+	(*Category)(nil),              // 14: moneymap.home.v1.Category
+	(*Transaction)(nil),           // 15: moneymap.home.v1.Transaction
+	(*Reimbursement)(nil),         // 16: moneymap.home.v1.Reimbursement
+	(*Transfer)(nil),              // 17: moneymap.home.v1.Transfer
+	(*Trade)(nil),                 // 18: moneymap.home.v1.Trade
+	(*SharePrice)(nil),            // 19: moneymap.home.v1.SharePrice
+	(*Asset)(nil),                 // 20: moneymap.home.v1.Asset
+	(*AssetValue)(nil),            // 21: moneymap.home.v1.AssetValue
+	(*RoomEntry)(nil),             // 22: moneymap.home.v1.RoomEntry
+	(*timestamppb.Timestamp)(nil), // 23: google.protobuf.Timestamp
 }
 var file_moneymap_home_v1_records_proto_depIdxs = []int32{
-	10, // 0: moneymap.home.v1.Record.household_settings:type_name -> moneymap.home.v1.HouseholdSettings
-	11, // 1: moneymap.home.v1.Record.member_settings:type_name -> moneymap.home.v1.MemberSettings
-	12, // 2: moneymap.home.v1.Record.account:type_name -> moneymap.home.v1.Account
-	13, // 3: moneymap.home.v1.Record.category:type_name -> moneymap.home.v1.Category
-	14, // 4: moneymap.home.v1.Record.transaction:type_name -> moneymap.home.v1.Transaction
-	15, // 5: moneymap.home.v1.Record.reimbursement:type_name -> moneymap.home.v1.Reimbursement
-	16, // 6: moneymap.home.v1.Record.transfer:type_name -> moneymap.home.v1.Transfer
-	17, // 7: moneymap.home.v1.Record.trade:type_name -> moneymap.home.v1.Trade
-	19, // 8: moneymap.home.v1.Record.asset:type_name -> moneymap.home.v1.Asset
-	20, // 9: moneymap.home.v1.Record.asset_value:type_name -> moneymap.home.v1.AssetValue
-	21, // 10: moneymap.home.v1.Record.room_entry:type_name -> moneymap.home.v1.RoomEntry
-	18, // 11: moneymap.home.v1.Record.share_price:type_name -> moneymap.home.v1.SharePrice
+	11, // 0: moneymap.home.v1.Record.household_settings:type_name -> moneymap.home.v1.HouseholdSettings
+	12, // 1: moneymap.home.v1.Record.member_settings:type_name -> moneymap.home.v1.MemberSettings
+	13, // 2: moneymap.home.v1.Record.account:type_name -> moneymap.home.v1.Account
+	14, // 3: moneymap.home.v1.Record.category:type_name -> moneymap.home.v1.Category
+	15, // 4: moneymap.home.v1.Record.transaction:type_name -> moneymap.home.v1.Transaction
+	16, // 5: moneymap.home.v1.Record.reimbursement:type_name -> moneymap.home.v1.Reimbursement
+	17, // 6: moneymap.home.v1.Record.transfer:type_name -> moneymap.home.v1.Transfer
+	18, // 7: moneymap.home.v1.Record.trade:type_name -> moneymap.home.v1.Trade
+	20, // 8: moneymap.home.v1.Record.asset:type_name -> moneymap.home.v1.Asset
+	21, // 9: moneymap.home.v1.Record.asset_value:type_name -> moneymap.home.v1.AssetValue
+	22, // 10: moneymap.home.v1.Record.room_entry:type_name -> moneymap.home.v1.RoomEntry
+	19, // 11: moneymap.home.v1.Record.share_price:type_name -> moneymap.home.v1.SharePrice
 	0,  // 12: moneymap.home.v1.HouseholdSettings.currency:type_name -> moneymap.home.v1.Currency
 	1,  // 13: moneymap.home.v1.HouseholdSettings.start_skips:type_name -> moneymap.home.v1.Page
-	2,  // 14: moneymap.home.v1.MemberSettings.category_sort:type_name -> moneymap.home.v1.CategorySort
-	3,  // 15: moneymap.home.v1.Account.type:type_name -> moneymap.home.v1.AccountType
-	0,  // 16: moneymap.home.v1.Account.currency:type_name -> moneymap.home.v1.Currency
-	4,  // 17: moneymap.home.v1.Category.type:type_name -> moneymap.home.v1.Flow
-	4,  // 18: moneymap.home.v1.Transaction.type:type_name -> moneymap.home.v1.Flow
-	5,  // 19: moneymap.home.v1.Trade.side:type_name -> moneymap.home.v1.Side
-	0,  // 20: moneymap.home.v1.SharePrice.currency:type_name -> moneymap.home.v1.Currency
-	6,  // 21: moneymap.home.v1.Asset.type:type_name -> moneymap.home.v1.AssetType
-	7,  // 22: moneymap.home.v1.AssetValue.method:type_name -> moneymap.home.v1.ValuationMethod
-	8,  // 23: moneymap.home.v1.RoomEntry.plan:type_name -> moneymap.home.v1.Plan
-	22, // 24: moneymap.home.v1.RoomEntry.entered_at:type_name -> google.protobuf.Timestamp
-	25, // [25:25] is the sub-list for method output_type
-	25, // [25:25] is the sub-list for method input_type
-	25, // [25:25] is the sub-list for extension type_name
-	25, // [25:25] is the sub-list for extension extendee
-	0,  // [0:25] is the sub-list for field type_name
+	3,  // 14: moneymap.home.v1.MemberSettings.category_sort:type_name -> moneymap.home.v1.CategorySort
+	2,  // 15: moneymap.home.v1.MemberSettings.setup_steps_done:type_name -> moneymap.home.v1.SetupStep
+	4,  // 16: moneymap.home.v1.Account.type:type_name -> moneymap.home.v1.AccountType
+	0,  // 17: moneymap.home.v1.Account.currency:type_name -> moneymap.home.v1.Currency
+	5,  // 18: moneymap.home.v1.Category.type:type_name -> moneymap.home.v1.Flow
+	5,  // 19: moneymap.home.v1.Transaction.type:type_name -> moneymap.home.v1.Flow
+	6,  // 20: moneymap.home.v1.Trade.side:type_name -> moneymap.home.v1.Side
+	0,  // 21: moneymap.home.v1.SharePrice.currency:type_name -> moneymap.home.v1.Currency
+	7,  // 22: moneymap.home.v1.Asset.type:type_name -> moneymap.home.v1.AssetType
+	8,  // 23: moneymap.home.v1.AssetValue.method:type_name -> moneymap.home.v1.ValuationMethod
+	9,  // 24: moneymap.home.v1.RoomEntry.plan:type_name -> moneymap.home.v1.Plan
+	23, // 25: moneymap.home.v1.RoomEntry.entered_at:type_name -> google.protobuf.Timestamp
+	26, // [26:26] is the sub-list for method output_type
+	26, // [26:26] is the sub-list for method input_type
+	26, // [26:26] is the sub-list for extension type_name
+	26, // [26:26] is the sub-list for extension extendee
+	0,  // [0:26] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_records_proto_init() }
@@ -2267,7 +2350,7 @@ func file_moneymap_home_v1_records_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_moneymap_home_v1_records_proto_rawDesc), len(file_moneymap_home_v1_records_proto_rawDesc)),
-			NumEnums:      9,
+			NumEnums:      10,
 			NumMessages:   13,
 			NumExtensions: 0,
 			NumServices:   0,
