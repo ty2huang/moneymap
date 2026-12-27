@@ -184,12 +184,6 @@ const BackupFolder = ({ status, computer }: BackupProps) => (
         </Fragment>
       ))}
     </div>
-    {status.backupOnSameDrive && (
-      <div>
-        On the same drive as the records. Unless the folder syncs to the cloud, losing that drive
-        loses both.
-      </div>
-    )}
   </ServerRow>
 );
 

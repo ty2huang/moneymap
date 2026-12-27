@@ -7,7 +7,13 @@ import { useSections } from "../reports/useSections";
 import { LeftOut } from "../ui/LeftOut";
 import { OverviewCard } from "./OverviewCard";
 
-export function MonthCard({ home }: { home: Currency }) {
+interface Props {
+  home: Currency;
+  // Those that the page already says are left out.
+  leftOut: readonly Currency[];
+}
+
+export function MonthCard({ home, leftOut }: Props) {
   const { report, sections, hidden } = useSections("net");
   const today = useToday();
   const flows = report && flowsOfMonth(sections, hidden, today.slice(0, 7));
@@ -43,7 +49,10 @@ export function MonthCard({ home }: { home: Currency }) {
         <span className="is-out" style={{ width: widthOf(wentOut) }} />
       </div>
       {report && (
-        <LeftOut currencies={report.leftOut} what="Some amounts of this or other months" />
+        <LeftOut
+          currencies={report.leftOut.filter((currency) => !leftOut.includes(currency))}
+          what="Some amounts of this or other months"
+        />
       )}
     </OverviewCard>
   );

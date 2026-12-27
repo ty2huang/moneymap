@@ -11,16 +11,16 @@ import { colors } from "../ui/theme";
 
 const TABS = [
   { key: "accounts", label: "Accounts" },
-  { key: "holdings", label: "Holdings" },
   { key: "assets", label: "Assets" },
+  { key: "holdings", label: "Holdings" },
   { key: "contributionLimits", label: "Limits" },
 ] as const satisfies { key: Page; label: string }[];
 type Tab = (typeof TABS)[number]["key"];
 
 const LISTS = {
   accounts: AccountList,
-  holdings: HoldingList,
   assets: AssetList,
+  holdings: HoldingList,
   contributionLimits: RoomList,
 } satisfies Record<Tab, () => React.ReactNode>;
 

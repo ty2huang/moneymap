@@ -12,7 +12,7 @@ import {
   newCategory,
   sortEdit,
 } from "@moneymap/client/categories/edits";
-import { type Move, orderEdits, siblingsOf } from "@moneymap/client/categories/order";
+import { type Move, orderEdits } from "@moneymap/client/categories/order";
 import type { Category, CategorySort, Edit, Flow } from "@moneymap/client/data/model";
 import { type ReactNode, useId, useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
@@ -25,7 +25,8 @@ import { Menu, type MenuEntry } from "../ui/Menu";
 import { announce, toast } from "../ui/toast";
 import { CategoryForm } from "./CategoryForm";
 import { type CategoryActions, CategoryList } from "./CategoryList";
-import { setCollapsed, setView, useLook } from "./look";
+import { setCollapsed, setView, useLook, withCollapsed } from "./look";
+import { searchCategories } from "./search";
 
 type Open =
   | { what: "add" }
@@ -50,12 +51,15 @@ const VIEWS = [
   { value: "list", label: "List", icon: "list" },
 ] as const;
 const SHOW_HIDDEN = "categories-show-hidden";
+const NO_SEARCH = { q: "", collapsed: [] };
 
 export function CategoriesPage() {
   const { client, me } = useHousehold();
   const records = useHouseholdState((s) => s.records);
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
   const { view, collapsed } = useLook();
+  // What's found always starts open, whatever is closed without a search.
+  const [search, setSearch] = useState<{ q: string; collapsed: string[] }>(NO_SEARCH);
   const [open, setOpen] = useState<Open | null>(null);
   const [addingTo, setAddingTo] = useState<string | null>(null);
   const [wantsHidden, setWantsHidden] = useState(false);
@@ -67,7 +71,14 @@ export function CategoriesPage() {
   const book = makeBook(records.category, sort);
   const hiddenCount = [...records.category.values()].filter((x) => x.hidden).length;
   const isShowingHidden = wantsHidden && hiddenCount > 0;
-  const shown = (list: Category[]) => list.filter((x) => isShowingHidden || !x.hidden);
+  const isSearching = search.q.trim() !== "";
+  // A move during a search would also step over what isn't found, for the whole household.
+  const canReorder = canEdit && !isSearching;
+  const { categoriesOf, subsOf } = searchCategories(book, {
+    q: search.q,
+    isShowingHidden,
+    addingTo,
+  });
   const hasCustom = hasCustomOrder(records.category);
   const differs = orderEdits(book, records.category).length > 0;
   const chosen = open && "id" in open ? book.get(open.id) : undefined;
@@ -90,6 +101,11 @@ export function CategoriesPage() {
   function wantOrder(move: Move | null) {
     if (hasCustom && differs) setOpen({ what: "replaceOrder", move });
     else saveOrder(move);
+  }
+
+  function changeSearch(q: string) {
+    setAddingTo(null);
+    setSearch({ ...NO_SEARCH, q });
   }
 
   function setHidden(item: Category, hidden: boolean) {
@@ -123,6 +139,7 @@ export function CategoriesPage() {
       </>,
     );
     setAddingTo(id);
+    setSearch(NO_SEARCH);
   }
   function change(opened: Category, values: CategoryValues) {
     close();
@@ -152,13 +169,13 @@ export function CategoriesPage() {
       onAction: () => setOpen({ what: "history", id: item.id }),
     };
     // Subcategories of a hidden category can't be changed until it's shown again.
-    const isParentHidden = item.parentId !== null && book.get(item.parentId)?.hidden;
-    if (!canEdit || isParentHidden) return [history];
+    const parent = book.get(item.parentId);
+    if (!canEdit || parent?.hidden) return [history];
     // Moves step over what isn't on screen.
-    const siblings = shown(siblingsOf(book, item));
+    const siblings = parent ? subsOf(parent) : categoriesOf(item.type);
     const index = siblings.findIndex((x) => x.id === item.id);
     const previous = siblings[index - 1];
-    const next = siblings[index + 1];
+    const next = index < 0 ? undefined : siblings[index + 1];
     const isSideways = item.parentId !== null && view === "pills";
     const edit: MenuEntry = {
       label: item.parentId ? "Rename" : "Edit",
@@ -171,8 +188,7 @@ export function CategoriesPage() {
       isDanger: true,
       onAction: () => setOpen({ what: "remove", id: item.id }),
     };
-    return [
-      ...(item.builtin ? [] : [edit]),
+    const moves: MenuEntry[] = [
       {
         label: isSideways ? "Move left" : "Move up",
         icon: isSideways ? "arrowLeft" : "arrowUp",
@@ -186,6 +202,10 @@ export function CategoriesPage() {
         onAction: () => next && wantOrder({ id: item.id, to: { after: next.id } }),
       },
       { divider: "moves" },
+    ];
+    return [
+      ...(item.builtin ? [] : [edit]),
+      ...(canReorder ? moves : []),
       {
         label: item.hidden ? "Unhide" : "Hide",
         icon: item.hidden ? "eye" : "eyeOff",
@@ -202,6 +222,10 @@ export function CategoriesPage() {
     onUnhide: (category) => setHidden(category, false),
     onAddSub: (category, name) => create({ name, type: category.type, icon: "" }, category),
     onAddingChange: setAddingTo,
+    onCollapse: (ids, isCollapsed) =>
+      isSearching
+        ? setSearch({ ...search, collapsed: withCollapsed(search.collapsed, ids, isCollapsed) })
+        : setCollapsed(ids, isCollapsed),
   };
 
   return (
@@ -216,6 +240,17 @@ export function CategoriesPage() {
         </button>
       </PageHeader>
       <div className="toolbar cat-toolbar">
+        <div className="search">
+          <Icon name="search" size={16} />
+          <input
+            className="input"
+            type="search"
+            placeholder="Search categories"
+            aria-label="Search categories"
+            value={search.q}
+            onChange={(e) => changeSearch(e.target.value)}
+          />
+        </div>
         <select
           className="select select-auto"
           aria-label="Sort categories"
@@ -265,15 +300,16 @@ export function CategoriesPage() {
       </div>
       <div className="groups">
         {TYPES.map(({ type, label }) => {
-          const all = siblingsOf(book, { type, parentId: null });
-          const rows = shown(all);
+          const rows = categoriesOf(type);
+          if (isSearching && !rows.length) return null;
           const ids = rows.map((x) => x.id);
-          const isAnyOpen = ids.some((id) => !collapsed.includes(id));
+          const closed = isSearching ? search.collapsed : collapsed;
+          const isAnyOpen = ids.some((id) => !closed.includes(id));
           return (
             <Section
               key={type}
               label={label}
-              count={all.filter((x) => !x.hidden).length}
+              count={rows.filter((x) => !x.hidden).length}
               action={
                 view === "list" &&
                 rows.length > 0 && (
@@ -281,7 +317,7 @@ export function CategoriesPage() {
                     type="button"
                     className="btn btn-ghost btn-sm"
                     aria-label={`${isAnyOpen ? "Collapse" : "Expand"} all ${label.toLowerCase()} categories`}
-                    onClick={() => setCollapsed(ids, isAnyOpen)}
+                    onClick={() => actions.onCollapse(ids, isAnyOpen)}
                   >
                     {isAnyOpen ? "Collapse all" : "Expand all"}
                   </button>
@@ -293,7 +329,10 @@ export function CategoriesPage() {
                   categories={rows}
                   book={book}
                   canEdit={canEdit}
-                  isShowingHidden={isShowingHidden}
+                  canReorder={canReorder}
+                  subsOf={subsOf}
+                  view={view}
+                  collapsed={closed}
                   addingTo={addingTo}
                   actions={actions}
                 />
@@ -303,6 +342,14 @@ export function CategoriesPage() {
             </Section>
           );
         })}
+        {isSearching && !TYPES.some(({ type }) => categoriesOf(type).length) && (
+          <div className="card empty-inline">
+            No {hiddenCount > 0 && !isShowingHidden && "visible "}categories match your search.{" "}
+            <button type="button" className="link" onClick={() => setSearch(NO_SEARCH)}>
+              Clear search
+            </button>
+          </div>
+        )}
       </div>
       {open?.what === "menu" && chosen && (
         <Menu
