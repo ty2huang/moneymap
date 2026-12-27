@@ -78,8 +78,15 @@ step "Switch from the copy that the install command makes"
 cp /usr/lib/moneymap/moneymap-server /tmp/moneymap-server
 /tmp/moneymap-server install
 expect_program "$HOME/.local/bin/moneymap-server"
+mkdir -p "$data/updater/mine" "$data/update"
+"$HOME/.local/bin/moneymap-server" backup folder "$data/updater/mine"
+printf '%s\n' '{"requestId":"old","phase":"installing"}' >"$data/updater/state.json"
+printf '%s\n' '{"id":"old"}' >"$data/update/request.json"
 /usr/lib/moneymap/moneymap-server install
 expect_program /usr/lib/moneymap/moneymap-server
+[ ! -e "$data/updater/state.json" ] && [ ! -e "$data/update/request.json" ] || fail "switching left an update pending"
+[ -s "$data/updater/mine/About these MoneyMap backups.txt" ] || fail "switching removed a chosen backup folder"
+moneymap-server backup folder standard
 [ ! -e "$HOME/.local/bin/moneymap-server" ] || fail "terminals would still find the old copy"
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "switching replaced the records"
 

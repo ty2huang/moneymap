@@ -82,8 +82,10 @@ func Install(address string) error {
 	if err := startService(f, programInUnit); err != nil {
 		return err
 	}
-	if err := putUpdater(f, programInUnit); err != nil {
-		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+	if !isPackaged(programInUnit) {
+		if err := putUpdater(f, programInUnit); err != nil {
+			return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+		}
 	}
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see journalctl --user -u %s: %w", unit, err)
@@ -105,9 +107,14 @@ func Uninstall(o UninstallOptions) error {
 		}
 	}
 	// First, because an update that's going on would start the server again.
-	hadUpdater, err := removeUpdaterUnit(f)
+	hadUpdater, err := disableUpdater(f)
 	if err != nil {
 		return err
+	}
+	if hadUpdater {
+		if err := os.Remove(f.updaterUnit()); err != nil {
+			return err
+		}
 	}
 	if _, err := os.Stat(f.unit); err == nil {
 		if err := systemctl("disable", "--now", unit); err != nil {
@@ -191,6 +198,10 @@ func putProgram(f files, address string) (programInUnit string, err error) {
 		return copyInUnit, replaceProgram(f.program, address)
 	}
 	if err := checkFree(address); err != nil {
+		return "", err
+	}
+	// The package uses a different updater, but both servers use the same inbox.
+	if err := retireUserUpdater(f); err != nil {
 		return "", err
 	}
 	// Terminals would find an older copy in the home folder first.

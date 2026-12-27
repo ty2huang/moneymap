@@ -192,9 +192,6 @@ func (o UninstallOptions) removeUpdaterFiles(data, folder string) error {
 	if o.CheckUpdater == nil {
 		return nil
 	}
-	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
 	err := checkNotLink(data)
 	if err == nil {
 		err = checkNoMounts(folder)

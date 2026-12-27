@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -121,6 +122,30 @@ func (f *fake) requestID(t *testing.T) string {
 		t.Fatal(err)
 	}
 	return string(data[len(`{"id":"`) : len(data)-len(`"}`)])
+}
+
+func TestCleaningTheInboxPreservesChosenBackups(t *testing.T) {
+	f := newFake(t)
+	folder := filepath.Join(f.options.Inbox, "mine")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := json.Marshal(map[string]string{"folder": folder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.options.Dir, "backup-settings.json"), settings, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.cleanInbox(t.Context()); err == nil {
+		t.Fatal("startup would remove the backup folder")
+	}
+	if _, err := f.prepare(t.Context()); err == nil {
+		t.Fatal("an update would remove the backup folder")
+	}
+	if _, err := os.Stat(folder); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestUpdatingByItself(t *testing.T) {

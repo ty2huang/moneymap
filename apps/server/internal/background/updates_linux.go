@@ -259,10 +259,6 @@ func aptCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 }
 
 func putUpdater(f files, programInUnit string) error {
-	if isPackaged(programInUnit) {
-		_, err := removeUpdaterUnit(f)
-		return err
-	}
 	if err := writeUnit(updaterUnitTemplate, f.updaterUnit(), programInUnit); err != nil {
 		return err
 	}
@@ -274,7 +270,7 @@ func putUpdater(f files, programInUnit string) error {
 
 func (f files) updaterUnit() string { return filepath.Join(filepath.Dir(f.unit), updaterUnit) }
 
-func removeUpdaterUnit(f files) (bool, error) {
+func disableUpdater(f files) (bool, error) {
 	if _, err := os.Stat(f.updaterUnit()); errors.Is(err, fs.ErrNotExist) {
 		return false, nil
 	} else if err != nil {
@@ -283,5 +279,27 @@ func removeUpdaterUnit(f files) (bool, error) {
 	if err := systemctl("disable", "--now", updaterUnit); err != nil {
 		return false, err
 	}
-	return true, errors.Join(os.Remove(f.updaterUnit()), systemctl("daemon-reload"))
+	return true, nil
+}
+
+func retireUserUpdater(f files) error {
+	installed, err := disableUpdater(f)
+	if err != nil || !installed {
+		return err
+	}
+	dir, inbox := filepath.Join(f.data, "updater"), UpdateInbox(f.data)
+	for _, folder := range []string{f.data, dir, inbox} {
+		if err := checkNotLink(folder); err != nil {
+			return err
+		}
+	}
+	for _, folder := range []string{dir, inbox} {
+		if err := checkNoMounts(folder); err != nil {
+			return err
+		}
+	}
+	if err := updater.Discard(dir, inbox); err != nil {
+		return err
+	}
+	return os.Remove(f.updaterUnit())
 }

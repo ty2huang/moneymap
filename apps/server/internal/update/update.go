@@ -16,6 +16,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/release"
 	"github.com/ty2huang/moneymap/apps/server/internal/updater"
@@ -423,6 +424,9 @@ func (u *Updates) cleanInbox(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if err := backup.CheckRemoval(ctx, u.options.Dir, u.options.Inbox); err != nil {
+		return err
+	}
 	return updater.Clean(ctx, u.options.Inbox, last)
 }
 
@@ -432,6 +436,9 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 		return "", fmt.Errorf("backing up the records: %w", err)
 	}
 	u.enter(Installing)
+	if err := backup.CheckRemoval(ctx, u.options.Dir, u.options.Inbox); err != nil {
+		return "", err
+	}
 	if err := fileswap.RemoveAll(ctx, u.options.Inbox); err != nil {
 		return "", err
 	}

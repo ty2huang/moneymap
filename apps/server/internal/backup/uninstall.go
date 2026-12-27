@@ -36,8 +36,11 @@ type Newest struct {
 	Err error
 }
 
-// CheckRemoval protects the chosen backup folder when uninstalling only the updater.
+// CheckRemoval fails if cleaning up an updater folder could remove the chosen backup folder.
 func CheckRemoval(ctx context.Context, dataDir, folder string) error {
+	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
 	_, err := checkRemoval(ctx, dataDir, []string{folder})
 	return err
 }
