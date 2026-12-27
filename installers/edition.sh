@@ -6,7 +6,8 @@ title="MoneyMap Server" command=moneymap-server folder=moneymap app=io.github.ty
 downloads=https://github.com/ty2huang/moneymap/releases/latest/download
 if [[ $version == *-staging.* ]]; then
   title+=" (Staging)" command+=-staging folder+=-staging app+=.staging
-  downloads=https://github.com/ty2huang/moneymap/releases/download/staging
+  # The release "staging" has the newest build too, but its files are replaced one by one.
+  downloads=https://github.com/ty2huang/moneymap/releases/download/v$version
 fi
 
 fill_in() { # <template> <mode> <file to write>
