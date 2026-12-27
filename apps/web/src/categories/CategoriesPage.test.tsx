@@ -33,14 +33,21 @@ const CATEGORIES = [
 ];
 
 function renderPage() {
-  const save = vi.fn(async (_: Edit[]) => ({ refused: [] }));
   const records = {
     category: new Map(CATEGORIES.map((x) => [x.id, x])),
     memberSettings: new Map(),
     transaction: new Map(),
   };
+  const store = createStore(() => ({ status: "live", role: "owner", records }));
+  const save = vi.fn(async (edits: Edit[]) => {
+    const added = edits.flatMap((x) =>
+      x.op === "create" && x.kind === "category" ? [[x.id, x.record] as const] : [],
+    );
+    store.setState({ records: { ...records, category: new Map([...records.category, ...added]) } });
+    return { refused: [] };
+  });
   const client = {
-    store: createStore(() => ({ status: "live", role: "owner", records })),
+    store,
     save,
     presence: new Whereabouts(() => true),
   } as unknown as HouseholdClient;
@@ -86,5 +93,6 @@ test("a new category shows with all others, whatever was searched for", () => {
   fireEvent.change(screen.getByRole("textbox", { name: "Name" }), { target: { value: "Gifts" } });
   fireEvent.submit(screen.getByRole("dialog").querySelector("form") as HTMLFormElement);
   expect(searchBox().value).toBe("");
-  expect(shown()).toEqual(["Food", "Travel"]);
+  expect(shown()).toEqual(["Food", "Travel", "Gifts"]);
+  expect(screen.getByRole("textbox", { name: "New subcategory in Gifts" })).toBeTruthy();
 });

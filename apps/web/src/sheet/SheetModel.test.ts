@@ -120,6 +120,14 @@ describe("a sheet", () => {
     expect(screen.focus).toHaveBeenCalledOnce();
   });
 
+  test("doesn’t take the focus onto an existing row when its layout comes back", () => {
+    const { model, screen } = openSheet(ROWS);
+    model.changeView({ sort: { key: "name", dir: "asc" } });
+    model.show(screen);
+    expect(screen.jump).toHaveBeenLastCalledWith(false);
+    expect(screen.focus).toHaveBeenCalledOnce();
+  });
+
   test("follows changes from others, and keeps the selection on its row", () => {
     const { model, change } = openSheet(ROWS);
     expect(idsIn(model)).toEqual(["a", "b", "c", "new"]);
