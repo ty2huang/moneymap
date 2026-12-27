@@ -169,6 +169,8 @@ Invoke-Silently $New
 Assert-Installed $NewVersion
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
 Open-DesktopApp | Out-Null
+# The warning says more if there are records.
+New-Item -ItemType File "$env:ProgramData\MoneyMap\household-1b4e28ba-2fa1-41d2-883f-0016d3cca427.db" | Out-Null
 foreach ($left in $appFolders) { if (-not (Test-Path $left)) { Fail "the desktop app doesn't use $left" } }
 Open-Uninstaller
 Push-Button 'Delete them too'

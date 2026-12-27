@@ -113,7 +113,7 @@ func deletionText(dataFolder string, stored home.Stored, left backup.Leftover) s
 		return fmt.Sprintf("This deletes %s. A household is still moving to this computer, and what has arrived is deleted too.", dataFolder)
 	}
 	if len(stored.Households) == 0 {
-		return fmt.Sprintf("This deletes %s, which has no household's records.", dataFolder)
+		return fmt.Sprintf("This deletes %s. It doesn't have any household's records.", dataFolder)
 	}
 	records := "your household's records"
 	if count := len(stored.Households); count > 1 {

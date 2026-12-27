@@ -68,7 +68,7 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		left       backup.Leftover
 		want, lack []string
 	}{
-		"never paired": {want: []string{"no household's records"}, lack: []string{"recovery key"}},
+		"never paired": {want: []string{"doesn't have any household's records"}, lack: []string{"recovery key"}},
 		"no backup":    {stored: one, want: []string{"can't be undone", "There's no backup."}, lack: []string{"stay."}},
 		"backups beside the records": {
 			stored: one, left: backup.Leftover{Newest: made},
@@ -94,7 +94,7 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 			stored: home.Stored{Households: one.Households, IsMovingOut: true}, want: []string{"still moving"},
 		},
 		"moving in": {
-			stored: home.Stored{IsMovingIn: true}, want: []string{"moving to this computer"}, lack: []string{"no household"},
+			stored: home.Stored{IsMovingIn: true}, want: []string{"moving to this computer"}, lack: []string{"any household's records"},
 		},
 	} {
 		got := deletionText("/data", c.stored, c.left)
