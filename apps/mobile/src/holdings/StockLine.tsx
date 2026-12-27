@@ -28,7 +28,7 @@ export function StockLine({ stock, accounts, canEdit, onOpen }: Props) {
   const gap = gapIn(stock, accountName);
   const amount = [
     sharesText(stock.shares),
-    price !== null && ` × ${priceText(price, currency)}`,
+    price !== null && ` × ${priceText(roundedPrice(price), currency)}`,
   ].filter(Boolean);
   const share = gain !== null && cost ? ` · ${percent(Math.abs(gain / cost))}` : "";
   return (
@@ -36,9 +36,6 @@ export function StockLine({ stock, accounts, canEdit, onOpen }: Props) {
       <Row
         image={<SymbolTile symbol={symbol} />}
         title={nameOf(stock)}
-        text={[stock.isUnclear && (exchange || "Exchange?"), amount.join("")]
-          .filter(Boolean)
-          .join(" · ")}
         value={value === null ? "—" : money(value, currency)}
         note={
           gain !== null
@@ -50,6 +47,11 @@ export function StockLine({ stock, accounts, canEdit, onOpen }: Props) {
         noteColor={gain === null ? colors.warning : changeColor(gain)}
         onPress={onOpen}
       >
+        <Txt look="small">
+          {[stock.isUnclear && (exchange || "Exchange?"), amount.join("")]
+            .filter(Boolean)
+            .join(" · ")}
+        </Txt>
         {averagePrice !== null && (
           <Txt look="small" isNumber>
             {stock.shares < 0 ? "Sold" : "Bought"} at{" "}

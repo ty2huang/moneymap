@@ -138,7 +138,7 @@
     padding: 12px 14px;
   }
   .stat-value {
-    font-size: 18px;
+    --size: 18px;
   }
   /* Three totals become one card that reads like a sum: label left, amount right. */
   .stats-sum {

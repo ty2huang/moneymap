@@ -169,6 +169,12 @@
   font-weight: 700;
   border-color: rgba(255, 255, 255, 0.28);
 }
+/* Not enough room for the rows between the header and all of these. */
+@media (max-height: 560px) {
+  .pivot tfoot .is-section :is(th, td) {
+    bottom: auto;
+  }
+}
 .pivot tfoot th {
   z-index: 2;
 }

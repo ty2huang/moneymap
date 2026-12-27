@@ -88,15 +88,16 @@ export function segmentsOf(
   });
 }
 
-// What one category is made of, or itself if it has no subcategories.
+// What one category is made of, or itself in its own colour if it has no subcategories.
 export function partsOf(
   group: Group,
   everything: PivotRow | undefined,
   shown: PivotRow | undefined,
+  color = OTHER_COLOR,
 ): Segment[] {
   const colors = COLORS[group === "income" ? "income" : "expense"];
   if (!shown || shown.rows.length) return rankedSegments(colors, everything, shown);
-  return [{ row: shown, color: colors[0] ?? OTHER_COLOR, isOther: false }];
+  return [{ row: shown, color, isOther: false }];
 }
 
 // The small ones each on their own, where there's room for that.

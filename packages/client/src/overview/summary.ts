@@ -27,5 +27,5 @@ export function shareText(value: number, total: number): string {
   if (share > 0 && share < 0.005) return "<1%";
   // Multiplied first, because 0.575 × 100 is a little under 57.5.
   const whole = Math.round((Math.abs(value) * 100) / total);
-  return `${share < 0 && whole ? "-" : ""}${whole}%`;
+  return `${share < 0 && whole ? "−" : ""}${whole}%`;
 }

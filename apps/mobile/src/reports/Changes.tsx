@@ -21,7 +21,7 @@ const dateOf = (point: Point) =>
 
 // Fit the longest ones in the normal text size.
 const LABEL = 96;
-const AMOUNT = 72;
+const AMOUNT: Record<Currency, number> = { CAD: 72, USD: 90 };
 
 // How net worth went from one to the other. Each bar starts where the one above ends.
 export function Changes({ from, to, home }: Props) {
@@ -65,7 +65,7 @@ export function Changes({ from, to, home }: Props) {
               isNumber
               numberOfLines={1}
               color={changeColor(change)}
-              style={[styles.amount, { width: AMOUNT * fontScale }]}
+              style={[styles.amount, { width: AMOUNT[home] * fontScale }]}
             >
               {brief(change, home, true)}
             </Txt>

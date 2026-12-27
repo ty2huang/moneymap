@@ -11,7 +11,8 @@ import {
   yearsIn,
 } from "@moneymap/client/reports/breakdown";
 import { amountIn, type Period, type Pivot, type PivotRow } from "@moneymap/client/reports/pivot";
-import { useState } from "react";
+import { useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useKeptState } from "../app/useKeptState";
 import { focusIfLost } from "../ui/focus";
 import { Icon } from "../ui/Icon";
@@ -57,13 +58,20 @@ const GROUPS: Record<Shown, readonly Group[]> = {
   expense: ["expense"],
 };
 
+const NOTHING: Record<Shown, string> = {
+  both: "income or expenses",
+  income: "income",
+  expense: "expenses",
+};
+
 export function BreakdownCard({ sections, pivot, months, home, onOpen }: Props) {
   const [shown, setShown] = useKeptState<Shown>("report.chartShown", "both");
   const [view, setView] = useKeptState<View>("report.chartView", "time");
   const [unit, setUnit] = useKeptState<BarUnit>("report.chartUnit", "months");
   // The category that's on its own, and the last one that was.
-  const [onlyId, setOnlyId] = useState<string | null>(null);
+  const [onlyId, setOnlyId] = useKeptState<string | null>("report.chartOnly", null);
   const [lastId, setLastId] = useState<string | null>(null);
+  const foldRef = useRef<HTMLButtonElement>(null);
   const isOpen = useIsChartOpen();
   const hasYears = yearsIn(months).length > 1;
 
@@ -84,16 +92,23 @@ export function BreakdownCard({ sections, pivot, months, home, onOpen }: Props) 
     const group = groupOf(section.id as Group);
     const own = named(named(pivot.sections, section.id)?.rows, id);
     const by = group.id === "accounts" ? "by account" : "by subcategory";
+    const { label } = everything;
+    const color = withoutOther(group.segments).find(({ row }) => row.id === id)?.color;
     return {
-      label: everything.label,
-      color: withoutOther(group.segments).find(({ row }) => row.id === id)?.color,
+      label,
+      color,
       by: own?.rows.length ? by : null,
-      group: { ...group, segments: partsOf(group.id, everything, own) },
+      group: { ...group, label, segments: partsOf(group.id, everything, own, color) },
     };
   }
   function choose(id: string) {
     setOnlyId(id);
     setLastId(id);
+  }
+  function showAll() {
+    flushSync(() => setOnlyId(null));
+    // The one that was on its own may have no button now, such as one that's in "Other".
+    focusIfLost(foldRef.current);
   }
   function stacksOf(): Stack[] {
     if (only) return [{ label: only.label, segments: only.group.segments }];
@@ -107,7 +122,7 @@ export function BreakdownCard({ sections, pivot, months, home, onOpen }: Props) 
   const bars = barsOf(months, hasYears ? unit : "months");
   const [first] = bars;
   const all: Period = { id: "all", label: "", months };
-  const what = only?.label ?? (shown === "income" ? "income" : "expenses");
+  const what = only?.label ?? NOTHING[shown];
 
   return (
     <section
@@ -119,6 +134,7 @@ export function BreakdownCard({ sections, pivot, months, home, onOpen }: Props) 
           <button
             type="button"
             className="pivot-fold"
+            ref={foldRef}
             aria-expanded={isOpen}
             onClick={() => setIsChartOpen(!isOpen)}
           >
@@ -169,7 +185,7 @@ export function BreakdownCard({ sections, pivot, months, home, onOpen }: Props) 
                 type="button"
                 className="btn btn-ghost btn-sm"
                 ref={focusIfLost}
-                onClick={() => setOnlyId(null)}
+                onClick={showAll}
               >
                 <Icon name="x" size={14} />
                 Show all categories

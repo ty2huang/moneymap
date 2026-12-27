@@ -118,7 +118,9 @@ function Equity({ value, loan, owed, home }: EquityProps) {
       <div className="equity">
         <div className="equity-foot">
           <span>{text}</span>
-          <span title={loan.name}>{loan.name}</span>
+          <span className="equity-loan" title={loan.name}>
+            {loan.name}
+          </span>
         </div>
       </div>
     );
@@ -135,9 +137,10 @@ function Equity({ value, loan, owed, home }: EquityProps) {
       </div>
       <div className="equity-foot">
         <span>{percent(share, 0)} owned</span>
-        <span title={loan.name}>
-          {loan.name} · {money(owed, home)} owed
+        <span className="equity-loan" title={loan.name}>
+          {loan.name}
         </span>
+        <span>{money(owed, home)} owed</span>
       </div>
     </div>
   );

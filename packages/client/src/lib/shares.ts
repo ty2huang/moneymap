@@ -48,7 +48,7 @@ export function worth(shares: number, price: number): number {
 export const priceFor = (cents: number, shares: number) =>
   Number((BigInt(cents) * 10n ** 14n + BigInt(shares) / 2n) / BigInt(shares));
 
-// Averages rarely come out even. Cents are enough, except for shares worth less than a dollar.
+// Averages and downloaded prices rarely come out even. Cents are enough, except for shares worth less than a dollar.
 export function roundedPrice(price: number): number {
   const step = price < 1_00000000 ? 10_000 : 1_000_000;
   return Math.round(price / step) * step;

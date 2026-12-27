@@ -115,11 +115,11 @@ function stack(
   return [...side(true), ...side(false)];
 }
 
+const shortText = (cents: number, home: Currency) =>
+  compactMoney(cents, home, Math.abs(cents) < 1000_00 ? 0 : 1);
 // Short for thousands, and exact below that.
 const labelText = (cents: number, home: Currency) =>
-  Math.abs(cents) >= 1000_00 ? compactMoney(cents, home, 1) : money(cents, home);
-const signedText = (cents: number, home: Currency) =>
-  cents > 0 ? `+${labelText(cents, home)}` : labelText(cents, home);
+  Math.abs(cents) >= 1000_00 ? shortText(cents, home) : money(cents, home);
 
 const widestOf = (texts: readonly string[]) =>
   Math.max(0, ...texts.map((text) => text.length)) * LETTER;
@@ -194,12 +194,16 @@ function Plot({ stacks, bars, home, onOpen, width }: Props & { width: number }) 
   });
 
   const tickTexts = ticks.map((tick) => compactMoney(tick, home));
-  const totalTexts = columns.map(({ total }) => (isPair ? signedText : labelText)(total, home));
   const axis = widestOf(tickTexts) + 10;
+  const room = (width - axis) / bars.length;
+  const totalsAs = (textOf: typeof labelText) =>
+    columns.map(({ total }) => (isPair && total > 0 ? "+" : "") + textOf(total, home));
+  const exactTexts = totalsAs(labelText);
+  const totalTexts = widestOf(exactTexts) + 4 > room ? totalsAs(shortText) : exactTexts;
   const labelWidth = widestOf(totalTexts) + 4;
   // The net has nowhere else to be, so pairs always have room for it.
   const leastSlot = isPair ? Math.max(LEAST_PAIR_SLOT, labelWidth) : LEAST_SLOT;
-  const slot = Math.max(leastSlot, (width - axis) / bars.length);
+  const slot = Math.max(leastSlot, room);
   const hasTotals = slot >= labelWidth;
   const full = slot * bars.length;
   const barWidth = isPair

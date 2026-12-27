@@ -168,6 +168,7 @@ test("shows a category on its own, by its subcategories", () => {
   expect(screen.queryByRole("button", { name: /^Pay, / })).toBeNull();
   byCategory();
   expect(rankedRows()).toEqual(["Hydro$250.0076%", "Internet$80.0024%"]);
+  expect(screen.getByRole("heading", { level: 3 }).textContent).toBe("Home$330.00");
 
   fireEvent.click(screen.getByRole("button", { name: "Show all categories" }));
   // Back to where they were.
@@ -175,6 +176,17 @@ test("shows a category on its own, by its subcategories", () => {
   fireEvent.click(screen.getByRole("button", { name: "See Gifts over time" }));
   expect(screen.getByRole("button", { name: "Gifts, Dec 2025, $20.00" })).toBeDefined();
   expect(screen.queryByRole("button", { name: /^Hydro, / })).toBeNull();
+});
+
+test("keeps focus in the card after a small category was on its own", () => {
+  const months = ["2025-12"];
+  const small = [row("Gym", { "2025-12": 1_00 }), row("Books", { "2025-12": 2_00 })];
+  renderCard(months, [row("expense", {}, [row("Rent", { "2025-12": 1000_00 }), ...small])]);
+  byCategory();
+  fireEvent.click(screen.getByRole("button", { name: "See Gym over time" }));
+  fireEvent.click(screen.getByRole("button", { name: "Show all categories" }));
+  expect(screen.queryByRole("button", { name: "Gym" })).toBeNull();
+  expect(document.activeElement).toBe(screen.getByRole("button", { name: "Breakdown" }));
 });
 
 test("draws no bar higher than one with a larger amount", () => {
@@ -215,13 +227,14 @@ test("has a place to click for each, apart from what’s drawn of the others", (
 test("shows a refund in a single month as less than nothing", () => {
   renderCard(["2026-01"]);
   byCategory();
-  expect(rankedRows()).toEqual(["Rent$1,000.0067%", "Food$300.0020%", "Trips−$200.00-13%"]);
+  expect(rankedRows()).toEqual(["Rent$1,000.0067%", "Food$300.0020%", "Trips−$200.00−13%"]);
   const [rent, , trips] = [...document.querySelectorAll<HTMLElement>(".ranked-track span")];
   expect(rent?.style.marginLeft).toBe(trips?.style.width);
 });
 
 test("says so when there’s none", () => {
-  renderCard(["2025-12"]);
+  renderCard(["2025-12"], [row("expense", {})]);
+  expect(screen.getByText("No income or expenses in this month.")).toBeDefined();
   fireEvent.click(screen.getByRole("radio", { name: "Income" }));
   expect(screen.getByText("No income in this month.")).toBeDefined();
 });

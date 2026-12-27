@@ -69,7 +69,7 @@ const Preview = () => (
         <div className="preview-top">
           <div>
             <div className="preview-label">Net worth</div>
-            <div className="preview-value">$604,974</div>
+            <div className="preview-value">$604,974.18</div>
           </div>
           <span className="preview-delta">
             <Icon name="arrowUp" size={12} /> 2.1% this month
@@ -98,21 +98,21 @@ const Preview = () => (
               <Icon name="landmark" size={15} />
             </span>
             <span>Everyday Chequing</span>
-            <strong>$4,812</strong>
+            <strong>$4,812.36</strong>
           </li>
           <li>
             <span className="preview-ico">
               <Icon name="home" size={15} />
             </span>
             <span>42 Maple Ave</span>
-            <strong>$865,000</strong>
+            <strong>$865,000.00</strong>
           </li>
           <li>
             <span className="preview-ico">
               <Icon name="card" size={15} />
             </span>
             <span>Cash Back Visa</span>
-            <strong>−$1,284</strong>
+            <strong>−$1,284.18</strong>
           </li>
         </ul>
       </div>
