@@ -30,10 +30,10 @@ func TestDeletingTheDataStaysInItsFolder(t *testing.T) {
 	makeFile(t, kept)
 	link := filepath.Join(parent, "link")
 	makeLink(t, link, target)
-	if err := unused.delete(link); err == nil {
+	if err := unchanged.delete(link); err == nil {
 		t.Error("it deleted a link and left the records")
 	}
-	if err := unused.delete(parent); err != nil {
+	if err := unchanged.delete(parent); err != nil {
 		t.Error(err)
 	}
 	if !exists(kept) {
@@ -41,22 +41,23 @@ func TestDeletingTheDataStaysInItsFolder(t *testing.T) {
 	}
 }
 
-func TestDeletesOnlyThisEditionsAppFolders(t *testing.T) {
+func TestDeletesOnlyThisEditionsAppFolder(t *testing.T) {
 	profile := t.TempDir()
 	cache := filepath.Join(profile, "AppData", "Local", edition.Real.Title, "EBWebView", "file")
-	note := filepath.Join(profile, "AppData", "Roaming", edition.Real.Title, "tray-hidden")
 	staging := filepath.Join(profile, "AppData", "Local", edition.Staging.Title, "EBWebView", "file")
-	for _, path := range []string{cache, note, staging} {
-		makeFile(t, path)
+	makeFile(t, cache)
+	makeFile(t, staging)
+	if err := deleteAppFolderIn(profile); err != nil {
+		t.Error(err)
 	}
-	if left := deleteAppFoldersIn(profile); len(left) > 0 {
-		t.Errorf("couldn't delete %q", left)
-	}
-	if exists(filepath.Dir(filepath.Dir(cache))) || exists(filepath.Dir(note)) {
-		t.Error("the app's folders are still there")
+	if exists(filepath.Join(profile, appFolder)) {
+		t.Error("the app's folder is still there")
 	}
 	if !exists(staging) {
 		t.Error("it deleted the other edition's folder")
+	}
+	if err := deleteAppFolderIn(filepath.Join(profile, "missing")); err != nil {
+		t.Errorf("a person whose folder is gone: %v", err)
 	}
 }
 
@@ -68,7 +69,9 @@ func TestDeletingAppFoldersDoesNotLeaveTheProfile(t *testing.T) {
 		t.Fatal(err)
 	}
 	makeLink(t, filepath.Join(profile, "AppData", "Local"), elsewhere)
-	deleteAppFoldersIn(profile)
+	if err := deleteAppFolderIn(profile); err == nil {
+		t.Error("it doesn't say that it left the app's folder")
+	}
 	if !exists(kept) {
 		t.Error("it deleted through a link")
 	}
@@ -101,7 +104,7 @@ func TestDeletesAllOrNothing(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := unused.delete(dir); err == nil {
+	if err := unchanged.delete(dir); err == nil {
 		t.Error("it deleted a file that's open")
 	}
 	if !exists(key) || !exists(records) {
@@ -110,7 +113,7 @@ func TestDeletesAllOrNothing(t *testing.T) {
 	if err := open.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := unused.delete(dir); err != nil || exists(dir) {
+	if err := unchanged.delete(dir); err != nil || exists(dir) {
 		t.Errorf("trying again: %v", err)
 	}
 }

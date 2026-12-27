@@ -25,5 +25,8 @@ func RunUpdater(string, string) error { return errNotOnMac }
 func StartUpdater(context.Context, string) error { return errNotOnMac }
 func ResumeUpdater(context.Context) error        { return errNotOnMac }
 
+func appFolders() ([]string, error) { return nil, errNotOnMac }
+func checkNoMounts(string) error    { return errNotOnMac }
+
 func installedProgram() (string, error)            { return "", errNotOnMac }
 func installPackage(context.Context, string) error { return errNotOnMac }

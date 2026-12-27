@@ -41,7 +41,8 @@ func ReadStored(dir string) (Stored, error) {
 	var stored Stored
 	for _, entry := range entries {
 		id, isRecords := strings.CutPrefix(entry.Name(), "household-")
-		id, isDatabase := strings.CutSuffix(id, ".db")
+		// A household can have both, or only the older ones if a move here was cut off.
+		id, isDatabase := strings.CutSuffix(strings.TrimSuffix(id, beforeMove), ".db")
 		if !isRecords || !isDatabase || !isUUID(id) {
 			continue
 		}
@@ -54,7 +55,11 @@ func ReadStored(dir string) (Stored, error) {
 		if log, err := os.Stat(filepath.Join(dir, entry.Name()+"-wal")); err == nil && log.ModTime().After(household.LastUsed) {
 			household.LastUsed = log.ModTime()
 		}
-		stored.Households = append(stored.Households, household)
+		if at := slices.IndexFunc(stored.Households, func(other StoredHousehold) bool { return other.ID == id }); at < 0 {
+			stored.Households = append(stored.Households, household)
+		} else if household.LastUsed.After(stored.Households[at].LastUsed) {
+			stored.Households[at] = household
+		}
 	}
 	slices.SortFunc(stored.Households, func(a, b StoredHousehold) int {
 		return cmp.Or(b.LastUsed.Compare(a.LastUsed), strings.Compare(a.ID, b.ID))

@@ -18,10 +18,10 @@ func TestDeletingTheDataStaysInItsFolder(t *testing.T) {
 	if err := os.Symlink(target, link); err != nil {
 		t.Fatal(err)
 	}
-	if err := unused.delete(link); err == nil {
+	if err := unchanged.delete(link); err == nil {
 		t.Error("it deleted a link and left the records")
 	}
-	if err := unused.delete(parent); err != nil {
+	if err := unchanged.delete(parent); err != nil {
 		t.Error(err)
 	}
 	if _, err := os.Stat(kept); err != nil {
@@ -40,6 +40,9 @@ func TestDeletesOnlyThisEditionsAppFolders(t *testing.T) {
 			}
 		}
 	}
+	if folders := foldersWith(t.TempDir()); len(folders.App) != 2 {
+		t.Errorf("it says that it deletes %q", folders.App)
+	}
 	if left := deleteAppFolders(); len(left) > 0 {
 		t.Errorf("couldn't delete %q", left)
 	}
@@ -51,5 +54,31 @@ func TestDeletesOnlyThisEditionsAppFolders(t *testing.T) {
 		if len(entries) != 1 || entries[0].Name() != edition.Staging.AppID {
 			t.Errorf("%s has %v", parent, entries)
 		}
+	}
+}
+
+func TestFindsMountsInAFolder(t *testing.T) {
+	const mounts = `22 1 8:1 / / rw,relatime shared:1 - ext4 /dev/sda1 rw
+40 22 8:17 / /home/jordan/data/My\040drive rw,relatime - ext4 /dev/sdb1 rw
+41 22 8:18 / /home/jordan/data-elsewhere rw,relatime - ext4 /dev/sdc1 rw
+`
+	for folder, want := range map[string]string{
+		"/home/jordan/data":          "/home/jordan/data/My drive",
+		"/home/jordan/data/My drive": "/home/jordan/data/My drive",
+		"/home/jordan/data/backups":  "",
+		"/home/jordan/dat":           "",
+	} {
+		if got := mountIn(folder, mounts); got != want {
+			t.Errorf("%s has %q, want %q", folder, got, want)
+		}
+	}
+}
+
+func TestRefusesAFolderWithAMount(t *testing.T) {
+	if err := (Folders{Data: "/proc"}).check(); err == nil {
+		t.Error("it would delete /proc")
+	}
+	if err := (Folders{Data: t.TempDir()}).check(); err != nil {
+		t.Error(err)
 	}
 }

@@ -2,6 +2,7 @@ package background
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 
@@ -9,19 +10,30 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
-// deleteAppFolders deletes what the desktop app's web view keeps, and returns what it couldn't delete.
-func deleteAppFolders() (left []string) {
-	var parents []string
-	if cache, err := os.UserCacheDir(); err == nil {
-		parents = append(parents, cache)
+// appFolders are where the desktop app's web view keeps something.
+func appFolders() ([]string, error) {
+	var folders []string
+	cache, cacheErr := os.UserCacheDir()
+	if cacheErr == nil {
+		folders = append(folders, filepath.Join(cache, edition.Current.AppID))
 	}
 	if data := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(data) {
-		parents = append(parents, data)
-	} else if home, err := os.UserHomeDir(); err == nil {
-		parents = append(parents, filepath.Join(home, ".local", "share"))
+		return append(folders, filepath.Join(data, edition.Current.AppID)), cacheErr
 	}
-	for _, parent := range parents {
-		folder := filepath.Join(parent, edition.Current.AppID)
+	home, err := os.UserHomeDir()
+	if err == nil {
+		folders = append(folders, filepath.Join(home, ".local", "share", edition.Current.AppID))
+	}
+	return folders, errors.Join(cacheErr, err)
+}
+
+// deleteAppFolders returns what it couldn't delete.
+func deleteAppFolders() (left []string) {
+	folders, err := appFolders()
+	if err != nil {
+		left = append(left, err.Error())
+	}
+	for _, folder := range folders {
 		if err := fileswap.RemoveAll(context.Background(), folder); err != nil {
 			left = append(left, folder)
 		}

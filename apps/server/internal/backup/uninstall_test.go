@@ -6,11 +6,13 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+
+	"filippo.io/age"
 )
 
 func (f *fixture) afterDeleting() Leftover {
 	f.t.Helper()
-	left, err := AfterDeleting(f.t.Context(), f.dataDir, []string{household.ID, "another"})
+	left, err := AfterDeleting(f.t.Context(), f.dataDir, []string{f.dataDir}, []string{household.ID, "another"})
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -19,12 +21,12 @@ func (f *fixture) afterDeleting() Leftover {
 
 func TestBackupsBesideTheRecordsAreDeletedWithThem(t *testing.T) {
 	f := setUp(t)
-	if left := f.afterDeleting(); left.Folder != "" || left.FolderErr != nil || len(left.Newest) != 0 {
+	if left := f.afterDeleting(); left.Folder != "" || left.Deleted.Err != nil || len(left.Deleted.At) != 0 {
 		t.Errorf("without backups: %+v", left)
 	}
 	f.addSample()
 	made := f.backUpAndList()[0].MadeAt
-	if left := f.afterDeleting(); left.Folder != "" || len(left.Newest) != 1 || !left.Newest[household.ID].Equal(made) {
+	if left := f.afterDeleting(); left.Folder != "" || len(left.Deleted.At) != 1 || !left.Deleted.At[household.ID].Equal(made) {
 		t.Errorf("got %+v, want only a backup from %v", left, made)
 	}
 }
@@ -36,31 +38,31 @@ func TestBackupsInAChosenFolderAreLeft(t *testing.T) {
 	if _, err := f.SetFolder(t.Context(), folder); err != nil {
 		t.Fatal(err)
 	}
-	// One beside the records doesn't count, because it's deleted.
+	// It makes this one beside the records.
 	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if left := f.afterDeleting(); left.Folder != folder || len(left.Newest) != 0 || left.KeyConfirmed {
+	if left := f.afterDeleting(); left.Folder != folder || len(left.Kept.At) != 0 || len(left.Deleted.At) != 1 || left.KeyConfirmed || left.KeysFile != "" {
 		t.Errorf("without backups there: %+v", left)
 	}
 	made := f.backUpAndList()[0].MadeAt
 	if err := f.ConfirmKey(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if left := f.afterDeleting(); !left.Newest[household.ID].Equal(made) || !left.KeyConfirmed {
+	if left := f.afterDeleting(); !left.Kept.At[household.ID].Equal(made) || !left.KeyConfirmed {
 		t.Errorf("got %+v, want a backup from %v", left, made)
 	}
 	// Its drive isn't there, but the folder that it shows up in is.
 	if err := os.Remove(filepath.Join(folder, noteName)); err != nil {
 		t.Fatal(err)
 	}
-	if left := f.afterDeleting(); left.FolderErr == nil {
+	if left := f.afterDeleting(); left.Kept.Err == nil {
 		t.Errorf("with an empty folder in its drive's place: %+v", left)
 	}
 	if err := os.RemoveAll(folder); err != nil {
 		t.Fatal(err)
 	}
-	if left := f.afterDeleting(); left.Folder != folder || left.FolderErr == nil {
+	if left := f.afterDeleting(); left.Folder != folder || left.Kept.Err == nil || len(left.Deleted.At) != 1 {
 		t.Errorf("with its drive gone: %+v", left)
 	}
 }
@@ -84,9 +86,41 @@ func TestAChosenFolderIsNotDeletedWithTheRecords(t *testing.T) {
 		if _, err := f.SetFolder(t.Context(), folder); err != nil {
 			t.Fatal(err)
 		}
-		if left, err := AfterDeleting(t.Context(), f.dataDir, nil); err == nil {
+		if left, err := AfterDeleting(t.Context(), f.dataDir, []string{f.dataDir}, nil); err == nil {
 			t.Errorf("%s would be deleted: %+v", folder, left)
 		}
+	}
+}
+
+func TestAChosenFolderIsNotDeletedWithAnotherFolder(t *testing.T) {
+	f := setUp(t)
+	deleted := t.TempDir()
+	if _, err := f.SetFolder(t.Context(), deleted); err != nil {
+		t.Fatal(err)
+	}
+	missing := filepath.Join(t.TempDir(), "missing")
+	if left, err := AfterDeleting(t.Context(), f.dataDir, []string{f.dataDir, missing}, nil); err != nil || left.Kept.Err != nil {
+		t.Errorf("while it stays: %+v, %v", left, err)
+	}
+	if left, err := AfterDeleting(t.Context(), f.dataDir, []string{f.dataDir, missing, deleted}, nil); err == nil {
+		t.Errorf("it would be deleted: %+v", left)
+	}
+}
+
+func TestSaysWhenBackupsMayNeedAnOlderKey(t *testing.T) {
+	f := setUp(t)
+	if left := f.afterDeleting(); left.KeysFile != "" {
+		t.Errorf("with one key: %+v", left)
+	}
+	another, err := age.GenerateHybridIdentity()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := f.keys.add(t.Context(), another); err != nil {
+		t.Fatal(err)
+	}
+	if left := f.afterDeleting(); left.KeysFile != f.keysPath() {
+		t.Errorf("with two keys: %+v", left)
 	}
 }
 
@@ -95,7 +129,7 @@ func TestNothingIsDeletedWhileItIsUnknownWhereBackupsAre(t *testing.T) {
 	if err := os.WriteFile(f.settingsPath(), []byte("{"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if left, err := AfterDeleting(t.Context(), f.dataDir, nil); err == nil {
+	if left, err := AfterDeleting(t.Context(), f.dataDir, []string{f.dataDir}, nil); err == nil {
 		t.Errorf("got %+v", left)
 	}
 }

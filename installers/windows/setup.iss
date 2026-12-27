@@ -77,27 +77,29 @@ const
   // Microsoft's small installer: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
   WebViewInstaller = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
 
-// Returns why it failed, or nothing.
-function AskServer(Exe, Command: String; var Answer: String): String;
+// Returns why it failed, or nothing. Note is what it says about something smaller that didn't work.
+function AskServer(Exe, Command: String; var Answer, Note: String): String;
 var
   Code: Integer;
   Output: TExecOutput;
 begin
   Result := '';
+  Note := '';
   if not ExecAndCaptureOutput(Exe, Command, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code, Output) then
     Result := SysErrorMessage(Code)
   else if Code <> 0 then begin
     Result := StringJoin(#13#10, Output.StdErr);
     if Result = '' then Result := 'It ended with code ' + IntToStr(Code) + '.';
-  end;
+  end else
+    Note := StringJoin(#13#10, Output.StdErr);
   Answer := StringJoin(#13#10, Output.StdOut);
 end;
 
 function RunServer(Exe, Command: String): String;
 var
-  Answer: String;
+  Answer, Note: String;
 begin
-  Result := AskServer(Exe, Command, Answer);
+  Result := AskServer(Exe, Command, Answer, Note);
 end;
 
 function HasWebView: Boolean;
@@ -184,11 +186,17 @@ end;
 var
   DeletesRecords: Boolean;
 
+// Where the server saves what the person was shown, so that it deletes nothing else.
+function Plan: String;
+begin
+  Result := ' --plan "' + ExpandConstant('{tmp}\plan.json') + '"';
+end;
+
 // Only when a person uninstalls it by hand. Otherwise the records stay.
 // No line may start with a bracket, because Inno Setup would take it for a new section.
 procedure AskAboutRecords(Server: String);
 var
-  Problem, Warning: String;
+  Problem, Warning, Note: String;
 begin
   while True do begin
     case SuppressibleTaskDialogMsgBox('What should happen to your records?', '', mbConfirmation, MB_YESNOCANCEL, [
@@ -199,7 +207,7 @@ begin
     else
       Abort;
     end;
-    Problem := AskServer(Server, 'uninstall --delete-data --dry-run', Warning);
+    Problem := AskServer(Server, 'uninstall --delete-data --dry-run' + Plan, Warning, Note);
     if Problem <> '' then
       SuppressibleMsgBox('The records can''t be deleted:' #13#10 + Problem, mbError, MB_OK, IDOK)
     else if SuppressibleTaskDialogMsgBox('Delete your records for good?', Warning, mbError, MB_YESNO, [
@@ -212,7 +220,7 @@ end;
 
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
-  Server, Command, Problem: String;
+  Server, Command, Problem, Answer, Note: String;
 begin
   Server := ExpandConstant('{app}\{#ServerExe}');
   // The first step, right after the person confirmed that they want to uninstall it.
@@ -222,10 +230,11 @@ begin
   CloseDesktop;
   if not FileExists(Server) then exit;
   Command := 'uninstall';
-  if DeletesRecords then Command := 'uninstall --delete-data --yes';
-  Problem := RunServer(Server, Command);
+  if DeletesRecords then Command := 'uninstall --delete-data --yes' + Plan;
+  Problem := AskServer(Server, Command, Answer, Note);
   if Problem <> '' then begin
     SuppressibleMsgBox('The server couldn''t be uninstalled:' #13#10 + Problem, mbError, MB_OK, IDOK);
     Abort;
   end;
+  if DeletesRecords and (Note <> '') then SuppressibleMsgBox(Note, mbInformation, MB_OK, IDOK);
 end;

@@ -240,10 +240,11 @@ func (t *tray) show() error {
 	return nil
 }
 
-// hiddenNote is a file that's there while this person doesn't want the icon.
+// hiddenNote is a file that's there while this person doesn't want the icon. It's beside what the web view keeps, where the
+// uninstaller finds it for everyone. Organizations can keep the usual folder for settings on another computer.
 func hiddenNote() (string, error) {
-	settings, err := os.UserConfigDir()
-	return filepath.Join(settings, folderName, "tray-hidden"), err
+	cache, err := os.UserCacheDir()
+	return filepath.Join(cache, folderName, "tray-hidden"), err
 }
 
 func isTrayHidden() bool {

@@ -53,3 +53,25 @@ func TestStoredHouseholdsAreAlsoOnesThatLeft(t *testing.T) {
 		t.Error("it doesn't say that the household is moving")
 	}
 }
+
+func TestStoredHouseholdsAreAlsoOnesWhoseMoveWasCutOff(t *testing.T) {
+	dir := t.TempDir()
+	now := time.Now().Truncate(time.Second)
+	for name, at := range map[string]time.Time{
+		"household-" + oneHousehold + ".db.before-move":     now,
+		"household-" + anotherHousehold + ".db":             now.Add(-time.Hour),
+		"household-" + anotherHousehold + ".db.before-move": now.Add(-2 * time.Hour),
+	} {
+		path := filepath.Join(dir, name)
+		if err := os.WriteFile(path, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chtimes(path, at, at); err != nil {
+			t.Fatal(err)
+		}
+	}
+	stored := readStored(t, dir)
+	if len(stored.Households) != 2 || stored.Households[0].ID != oneHousehold || !stored.Households[1].LastUsed.Equal(now.Add(-time.Hour)) {
+		t.Errorf("got %+v, want each once, with when it was last used", stored.Households)
+	}
+}

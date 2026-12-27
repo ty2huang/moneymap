@@ -163,9 +163,11 @@ function Wait-Closed {
 }
 
 Step 'Uninstall by hand, but cancel'
-$appFolders = "$env:LOCALAPPDATA\MoneyMap Server", "$env:APPDATA\MoneyMap Server"
+$appFolder = "$env:LOCALAPPDATA\MoneyMap Server"
 Invoke-Silently $New
-New-Item -ItemType File -Force "$($appFolders[1])\tray-hidden" | Out-Null
+New-Item -ItemType File -Force "$appFolder\tray-hidden" | Out-Null
+$app = [Diagnostics.Process]::Start("$folder\moneymap-server-desktop.exe", '-tray')
+if (-not $app.WaitForExit(30000)) { Fail "the desktop app doesn't keep that its icon is hidden in $appFolder" }
 Open-Uninstaller
 Push-Button 'Cancel' 'choice'
 Wait-Closed
@@ -188,13 +190,13 @@ if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the 
 Open-DesktopApp | Out-Null
 # The warning says more if there are records.
 New-Item -ItemType File "$env:ProgramData\MoneyMap\household-1b4e28ba-2fa1-41d2-883f-0016d3cca427.db" | Out-Null
-foreach ($left in $appFolders) { if (-not (Test-Path $left)) { Fail "the desktop app doesn't use $left" } }
+if (-not (Test-Path "$appFolder\EBWebView")) { Fail "the desktop app doesn't use $appFolder" }
 Open-Uninstaller
 Push-Button 'Delete them too'
 Push-Button 'Uninstall and delete everything' 'warning'
 Push-Button 'OK'
 Wait-Closed
-foreach ($left in @($folder, "$env:ProgramData\MoneyMap") + $appFolders) {
+foreach ($left in $folder, "$env:ProgramData\MoneyMap", $appFolder, "$env:APPDATA\MoneyMap Server") {
   if (Test-Path $left) { Fail "$left still has $(Get-ChildItem $left)" }
 }
 if (Get-Service MoneyMap* -ErrorAction SilentlyContinue) { Fail 'a service is still there' }

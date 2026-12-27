@@ -12,56 +12,80 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// Leftover is what's left of the backups once the server's data folder is deleted.
+// Leftover is what becomes of the backups when the server's data folder is deleted.
 type Leftover struct {
-	// Folder is the one that someone chose, or empty if the backups are deleted with the data folder.
+	// Folder is the one that someone chose, or empty if there's none. Its backups are Kept.
 	Folder string
-	// FolderErr is why Folder couldn't be looked into. Its drive may not be connected.
-	FolderErr error
-	// Newest is when each household's newest backup was made, in Folder or else in the data folder. Households without any
-	// are missing from it.
-	Newest       map[string]time.Time
-	KeyConfirmed bool
+	Kept   Newest
+	// DeletedFolder is the standard one in the data folder. It can also have newer backups than Folder, because the server
+	// makes the ones before an update or restore there.
+	DeletedFolder string
+	Deleted       Newest
+	KeyConfirmed  bool
+	// KeysFile is set if the current recovery key may not open all backups. It's in the data folder, and has the older ones.
+	KeysFile string
 }
 
-// AfterDeleting also works while the server is stopped or doesn't start. It fails if deleting the data folder would delete a
-// folder that someone chose for backups.
-func AfterDeleting(ctx context.Context, dataDir string, householdIDs []string) (Leftover, error) {
+// Newest is when each household's newest backup in a folder was made. Households without any are missing from At.
+type Newest struct {
+	At map[string]time.Time
+	// Err is why the folder couldn't be looked into. Its drive may not be connected.
+	Err error
+}
+
+// AfterDeleting also works while the server is stopped or doesn't start. deleted are all folders that are to be deleted,
+// also ones outside of dataDir. It fails if that would delete a folder that someone chose for backups.
+func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []string) (Leftover, error) {
 	b := &Backups{dir: dataDir}
 	if err := b.readSettings(&b.settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return Leftover{}, fmt.Errorf("finding out where the backups are: %w", err)
 	}
-	left := Leftover{Folder: b.settings.Folder, KeyConfirmed: b.settings.KeyConfirmed}
-	folder := b.folder(b.settings)
+	left := Leftover{Folder: b.settings.Folder, DeletedFolder: b.standardFolder(), KeyConfirmed: b.settings.KeyConfirmed}
+	if keys, err := readKeys(b.keysPath()); err == nil && len(keys.all) > 1 || err != nil && !errors.Is(err, fs.ErrNotExist) {
+		left.KeysFile = b.keysPath()
+	}
+
+	var slow singleflight.Group
+	newestSoon := func(folder string) Newest {
+		ctx, cancel := context.WithTimeout(ctx, listTimeout)
+		defer cancel()
+		at, err := soon(ctx, &slow, folder, func() (map[string]time.Time, error) { return newestIn(folder, householdIDs, time.Now()) })
+		return Newest{at, err}
+	}
+	left.Deleted = newestSoon(left.DeletedFolder)
+	if errors.Is(left.Deleted.Err, fs.ErrNotExist) {
+		left.Deleted.Err = nil
+	}
+	if left.Folder == "" {
+		return left, nil
+	}
 
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	var slow singleflight.Group
-	if left.Folder != "" {
-		chosen, err := soon(ctx, &slow, "chosen", func() (openedFolder, error) {
-			info, err := os.Stat(folder)
-			return openedFolder{info}, err
-		})
-		isDeleted := err != nil && !errors.Is(err, fs.ErrNotExist) && isWithin(folder, dataDir)
+	chosen, err := soon(ctx, &slow, "chosen", func() (openedFolder, error) {
+		info, err := os.Stat(left.Folder)
+		return openedFolder{info}, err
+	})
+	for _, dir := range deleted {
+		isDeleted := err != nil && !errors.Is(err, fs.ErrNotExist) && isWithin(left.Folder, dir)
 		if err == nil {
-			if isDeleted, err = contains(dataDir, chosen.info); err != nil {
-				return Leftover{}, fmt.Errorf("finding out if the backups would be deleted: %w", err)
+			var walkErr error
+			if isDeleted, walkErr = contains(dir, chosen.info); walkErr != nil {
+				return Leftover{}, fmt.Errorf("finding out if the backups would be deleted: %w", walkErr)
 			}
-			_, err = soon(ctx, &slow, "recognise", func() (struct{}, error) { return struct{}{}, recogniseFolder(folder) })
 		}
 		if isDeleted {
-			return Leftover{}, fmt.Errorf("your backups are in %s, which would be deleted too; choose another backup folder first", folder)
-		}
-		if err != nil {
-			left.FolderErr = err
-			return left, nil
+			return Leftover{}, fmt.Errorf("your backups are in %s, which would be deleted too; choose another backup folder first", left.Folder)
 		}
 	}
-	newest, err := soon(ctx, &slow, "newest", func() (map[string]time.Time, error) { return newestIn(folder, householdIDs, time.Now()) })
-	if left.Folder == "" && errors.Is(err, fs.ErrNotExist) {
+	if err == nil {
+		_, err = soon(ctx, &slow, "recognise", func() (struct{}, error) { return struct{}{}, recogniseFolder(left.Folder) })
+	}
+	if err != nil {
+		left.Kept.Err = err
 		return left, nil
 	}
-	left.Newest, left.FolderErr = newest, err
+	left.Kept = newestSoon(left.Folder)
 	return left, nil
 }
 
