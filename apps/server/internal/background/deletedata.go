@@ -41,10 +41,21 @@ func checkDeletable(dataFolder string) error {
 	return nil
 }
 
+func deletingFolder(dataFolder string) string { return dataFolder + ".deleting" }
+
+// Undeleted is the folder with what's left of the data after a try to delete it that was cut off, or empty.
+func Undeleted(dataFolder string) string {
+	folder := deletingFolder(dataFolder)
+	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
+		return ""
+	}
+	return folder
+}
+
 // delete also finishes an earlier try that was cut off.
 func (d DeleteData) delete(dataFolder string) error {
 	ctx := context.Background()
-	deleting := dataFolder + ".deleting"
+	deleting := deletingFolder(dataFolder)
 	if err := fileswap.RemoveAll(ctx, deleting); err != nil {
 		return fmt.Errorf("deleting %s: %w", deleting, err)
 	}

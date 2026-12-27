@@ -91,6 +91,9 @@ func (o uninstallOptions) approve(dataFolder string, in *bufio.Reader) error {
 		return nil
 	}
 	fmt.Println(deletionText(dataFolder, stored, left))
+	if undeleted := background.Undeleted(dataFolder); undeleted != "" {
+		fmt.Printf("\nDeleting records didn't finish before. What's left of them, in %s, is deleted too.\n", undeleted)
+	}
 	if o.dryRun {
 		return errOnlyShown
 	}
@@ -121,7 +124,7 @@ func deletionText(dataFolder string, stored home.Stored, left backup.Leftover) s
 		parts = append(parts, "Your household is still moving to another computer, so its records may not all be there yet.")
 	}
 	if stored.IsMovingIn {
-		parts = append(parts, "Another household is still moving to this one, and what has arrived is deleted too.")
+		parts = append(parts, "A household is still moving to this computer, and what has arrived is deleted too.")
 	}
 	parts = append(parts, backupText(stored.Households, left))
 	if left.Folder != "" && (left.FolderErr != nil || len(left.Newest) > 0) {

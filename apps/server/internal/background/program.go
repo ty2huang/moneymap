@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"net"
 	"net/http"
 	"os"
@@ -110,5 +111,12 @@ func printInstalled(address, data string) {
 }
 
 func printUninstalled(data string) {
+	if left := Undeleted(data); left != "" {
+		fmt.Printf("Deleting the records didn't finish before. What's left of them is in %s\n", left)
+	}
+	if _, err := os.Stat(data); errors.Is(err, fs.ErrNotExist) {
+		fmt.Printf("%s is uninstalled.\n", edition.Current.Title)
+		return
+	}
 	fmt.Printf("%s is uninstalled. Its records are still in %s\n", edition.Current.Title, data)
 }
