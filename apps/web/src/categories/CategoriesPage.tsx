@@ -72,6 +72,8 @@ export function CategoriesPage() {
   const hiddenCount = [...records.category.values()].filter((x) => x.hidden).length;
   const isShowingHidden = wantsHidden && hiddenCount > 0;
   const isSearching = search.q.trim() !== "";
+  // A move during a search would also step over what isn't found, for the whole household.
+  const canReorder = canEdit && !isSearching;
   const { categoriesOf, subsOf } = searchCategories(book, {
     q: search.q,
     isShowingHidden,
@@ -186,8 +188,7 @@ export function CategoriesPage() {
       isDanger: true,
       onAction: () => setOpen({ what: "remove", id: item.id }),
     };
-    return [
-      ...(item.builtin ? [] : [edit]),
+    const moves: MenuEntry[] = [
       {
         label: isSideways ? "Move left" : "Move up",
         icon: isSideways ? "arrowLeft" : "arrowUp",
@@ -201,6 +202,10 @@ export function CategoriesPage() {
         onAction: () => next && wantOrder({ id: item.id, to: { after: next.id } }),
       },
       { divider: "moves" },
+    ];
+    return [
+      ...(item.builtin ? [] : [edit]),
+      ...(canReorder ? moves : []),
       {
         label: item.hidden ? "Unhide" : "Hide",
         icon: item.hidden ? "eye" : "eyeOff",
@@ -324,6 +329,7 @@ export function CategoriesPage() {
                   categories={rows}
                   book={book}
                   canEdit={canEdit}
+                  canReorder={canReorder}
                   subsOf={subsOf}
                   view={view}
                   collapsed={closed}

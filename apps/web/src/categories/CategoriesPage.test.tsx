@@ -1,13 +1,18 @@
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Category, Edit } from "@moneymap/client/data/model";
 import { Whereabouts } from "@moneymap/client/data/presence";
+import { sleep } from "@moneymap/client/lib/sleep";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
 import { CategoriesPage } from "./CategoriesPage";
+import { setView } from "./look";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  setView("pills");
+});
 
 const category = (
   id: string,
@@ -32,9 +37,9 @@ const CATEGORIES = [
   category("Travel", 1),
 ];
 
-function renderPage() {
+function renderPage(categories = CATEGORIES) {
   const records = {
-    category: new Map(CATEGORIES.map((x) => [x.id, x])),
+    category: new Map(categories.map((x) => [x.id, x])),
     memberSettings: new Map(),
     transaction: new Map(),
   };
@@ -64,9 +69,24 @@ const searchBox = () => screen.getByRole<HTMLInputElement>("searchbox");
 const searchFor = (q: string) => fireEvent.change(searchBox(), { target: { value: q } });
 const shown = () => screen.queryAllByRole("heading", { level: 3 }).map((x) => x.textContent);
 
-test("a move during a search steps over what isn’t found", () => {
-  const save = renderPage();
-  searchFor("snacks");
+const grips = () => document.querySelectorAll(".grip").length;
+const movesOf = (name: RegExp) => {
+  fireEvent.click(screen.getByRole("button", { name }));
+  const labels = screen.getAllByRole("menuitem").map((x) => x.textContent);
+  fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+  return labels.filter((x) => x?.startsWith("Move"));
+};
+// Past the end of every row, since nothing has a size here.
+async function drag(from: Element) {
+  fireEvent.pointerDown(from, { button: 0, pointerType: "mouse", pointerId: 1 });
+  fireEvent.pointerMove(document, { pointerId: 1, clientX: 50, clientY: 50 });
+  fireEvent.pointerUp(document, { pointerId: 1 });
+  // A click right after a drag is ignored.
+  await sleep(0);
+}
+
+test("a move steps over what’s hidden", () => {
+  const save = renderPage(CATEGORIES.map((x) => ({ ...x, hidden: x.id === "Restaurants" })));
   expect(screen.queryByRole("button", { name: /^Restaurants/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^Pet snacks/ }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Move right" }));
@@ -77,6 +97,33 @@ test("a move during a search steps over what isn’t found", () => {
     ["Snacks", { customPosition: 1 }],
     ["Pet snacks", { customPosition: 2 }],
   ]);
+});
+
+test("the order can’t be changed during a search", async () => {
+  Element.prototype.setPointerCapture = () => {};
+  const save = renderPage();
+  const petSnacks = () => screen.getByRole("button", { name: /^Pet snacks/ });
+  searchFor("snacks");
+  expect(grips()).toBe(0);
+  expect(movesOf(/^Actions for Food/)).toEqual([]);
+  expect(movesOf(/^Pet snacks/)).toEqual([]);
+  await drag(petSnacks());
+  expect(save).not.toHaveBeenCalled();
+
+  searchFor("");
+  expect(grips()).toBe(2);
+  expect(movesOf(/^Actions for Food/)).toEqual(["Move up", "Move down"]);
+  expect(movesOf(/^Pet snacks/)).toEqual(["Move left", "Move right"]);
+  await drag(petSnacks());
+  expect(save).toHaveBeenCalledOnce();
+});
+
+test("the list’s subcategories have no grips during a search either", () => {
+  renderPage();
+  fireEvent.click(screen.getByRole("radio", { name: "List" }));
+  expect(grips()).toBe(5);
+  searchFor("snacks");
+  expect(grips()).toBe(0);
 });
 
 test("a field left open doesn’t keep its category in a new search", () => {

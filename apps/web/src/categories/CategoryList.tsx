@@ -20,6 +20,7 @@ export interface CategoryActions {
 interface Shared {
   book: CategoryBook;
   canEdit: boolean;
+  canReorder: boolean;
   // Those on screen.
   subsOf: (category: Category) => Category[];
   // The category whose field for adding a subcategory is open.
@@ -44,7 +45,7 @@ interface Props extends Shared {
 }
 
 export function CategoryList({ categories, view, collapsed, ...shared }: Props) {
-  const { canEdit, actions } = shared;
+  const { canReorder, actions } = shared;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: categories.map((x) => x.id),
     hasGrips: true,
@@ -52,7 +53,7 @@ export function CategoryList({ categories, view, collapsed, ...shared }: Props) 
   });
   const Contents = view === "list" ? ListContents : PillContents;
   return (
-    <div className="cat-list" {...(canEdit && { onPointerDown })}>
+    <div className="cat-list" {...(canReorder && { onPointerDown })}>
       {order.map((id) => {
         const category = shared.book.get(id);
         if (!category) return null;
@@ -70,7 +71,7 @@ export function CategoryList({ categories, view, collapsed, ...shared }: Props) 
             data-item={id}
             onContextMenu={(e) => openAtPointer(e, id, actions)}
           >
-            {canEdit && <Grip />}
+            {canReorder && <Grip />}
             <Contents {...shared} category={category} isOpen={!collapsed.includes(id)} />
           </div>
         );
@@ -84,7 +85,7 @@ type ContentsProps = Shared & { category: Category; isOpen: boolean };
 function PillContents(props: ContentsProps) {
   const { category, canEdit, actions } = props;
   const subs = props.subsOf(category);
-  const areEditable = canEdit && !category.hidden;
+  const isSortable = props.canReorder && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
     hasGrips: false,
@@ -101,7 +102,7 @@ function PillContents(props: ContentsProps) {
         <ul
           className="chips"
           aria-label={`Subcategories of ${category.name}`}
-          {...(areEditable && { onPointerDown })}
+          {...(isSortable && { onPointerDown })}
         >
           {order.map((id) => {
             const sub = props.book.get(id);
@@ -147,7 +148,7 @@ function PillContents(props: ContentsProps) {
 function ListContents(props: ContentsProps) {
   const { category, canEdit, isOpen, actions } = props;
   const subs = props.subsOf(category);
-  const areEditable = canEdit && !category.hidden;
+  const isSortable = props.canReorder && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
     hasGrips: true,
@@ -181,7 +182,7 @@ function ListContents(props: ContentsProps) {
         <ul
           className="sub-list"
           aria-label={`Subcategories of ${category.name}`}
-          {...(areEditable && { onPointerDown })}
+          {...(isSortable && { onPointerDown })}
         >
           {order.map((id) => {
             const sub = props.book.get(id);
@@ -194,7 +195,7 @@ function ListContents(props: ContentsProps) {
                 data-item={id}
                 onContextMenu={(e) => openAtPointer(e, id, actions)}
               >
-                {areEditable && <Grip />}
+                {isSortable && <Grip />}
                 <span className="sub-name">{sub.name}</span>
                 <Badges item={sub} />
                 <MenuButton item={sub} actions={actions} />
