@@ -69,7 +69,7 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		want, lack []string
 	}{
 		"never paired": {want: []string{"doesn't have any household's records"}, lack: []string{"recovery key"}},
-		"no backup":    {stored: one, want: []string{"can't be undone", "There's no backup."}, lack: []string{"stay."}},
+		"no backup":    {stored: one, want: []string{"can't be undone", "There's no backup, so"}, lack: []string{"stay."}},
 		"backups beside the records": {
 			stored: one, left: backup.Leftover{Newest: made},
 			want: []string{"December 26, 2026", "Backups are deleted too"}, lack: []string{"stay.", "only open"},

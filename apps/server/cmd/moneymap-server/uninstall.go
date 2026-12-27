@@ -130,7 +130,7 @@ func deletionText(dataFolder string, stored home.Stored, left backup.Leftover) s
 	if left.Folder != "" && (left.FolderErr != nil || len(left.Newest) > 0) {
 		parts = append(parts, keyText(left.KeyConfirmed))
 	}
-	parts = append(parts, "The household itself stays on MoneyMap until an owner deletes it there.")
+	parts = append(parts, "The household itself stays in the web app until an owner deletes it there.")
 	return strings.Join(parts, "\n\n")
 }
 
@@ -143,7 +143,7 @@ func backupText(households []home.StoredHousehold, left backup.Leftover) string 
 	case len(left.Newest) == 0 && left.Folder != "":
 		return fmt.Sprintf("There's no backup in %s.", left.Folder)
 	case len(left.Newest) == 0:
-		return "There's no backup."
+		return "There's no backup, so you couldn't get them back."
 	}
 	var text string
 	if len(households) == 1 {
