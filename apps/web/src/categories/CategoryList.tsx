@@ -6,7 +6,7 @@ import { menuButton } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { type Place, useSortable } from "../ui/useSortable";
 import { AddSubcategory } from "./AddSubcategory";
-import { setCollapsed, useLook } from "./look";
+import type { View } from "./look";
 
 export interface CategoryActions {
   onOpenMenu: (id: string, anchor: Element, at?: { x: number; y: number }) => void;
@@ -14,12 +14,14 @@ export interface CategoryActions {
   onUnhide: (category: Category) => void;
   onAddSub: (category: Category, name: string) => void;
   onAddingChange: (id: string | null) => void;
+  onCollapse: (ids: string[], isCollapsed: boolean) => void;
 }
 
 interface Shared {
   book: CategoryBook;
   canEdit: boolean;
-  isShowingHidden: boolean;
+  // Those on screen.
+  subsOf: (category: Category) => Category[];
   // The category whose field for adding a subcategory is open.
   addingTo: string | null;
   actions: CategoryActions;
@@ -34,9 +36,15 @@ function openAtPointer(e: MouseEvent, id: string, { onOpenMenu }: CategoryAction
   onOpenMenu(id, button, { x: e.clientX, y: e.clientY });
 }
 
-export function CategoryList({ categories, ...shared }: { categories: Category[] } & Shared) {
+interface Props extends Shared {
+  categories: Category[];
+  view: View;
+  // The ids of those closed in the list view.
+  collapsed: string[];
+}
+
+export function CategoryList({ categories, view, collapsed, ...shared }: Props) {
   const { canEdit, actions } = shared;
-  const { view, collapsed } = useLook();
   const { order, draggedId, onPointerDown } = useSortable({
     ids: categories.map((x) => x.id),
     hasGrips: true,
@@ -73,12 +81,9 @@ export function CategoryList({ categories, ...shared }: { categories: Category[]
 
 type ContentsProps = Shared & { category: Category; isOpen: boolean };
 
-const shownSubs = ({ book, category, isShowingHidden }: ContentsProps) =>
-  book.subsOf(category).filter((x) => isShowingHidden || !x.hidden);
-
 function PillContents(props: ContentsProps) {
   const { category, canEdit, actions } = props;
-  const subs = shownSubs(props);
+  const subs = props.subsOf(category);
   const areEditable = canEdit && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
@@ -141,7 +146,7 @@ function PillContents(props: ContentsProps) {
 
 function ListContents(props: ContentsProps) {
   const { category, canEdit, isOpen, actions } = props;
-  const subs = shownSubs(props);
+  const subs = props.subsOf(category);
   const areEditable = canEdit && !category.hidden;
   const { order, draggedId, onPointerDown } = useSortable({
     ids: subs.map((x) => x.id),
@@ -156,7 +161,7 @@ function ListContents(props: ContentsProps) {
             type="button"
             className="cat-toggle"
             aria-expanded={isOpen}
-            onClick={() => setCollapsed([category.id], isOpen)}
+            onClick={() => actions.onCollapse([category.id], isOpen)}
           >
             <Icon name="chevronRight" size={16} className="cat-chevron" />
             <CategoryIcon category={category} />

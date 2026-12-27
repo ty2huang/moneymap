@@ -105,6 +105,8 @@ export class SheetModel<R extends SheetRow, P extends object> {
   show(screen: SheetScreen): () => void {
     this.#screen = screen;
     screen.jump(startsAtEnd(this.state.view));
+    // So that people can type right after they open the page.
+    if (!this.state.popup) screen.focus();
     return () => {
       if (this.#screen === screen) this.#screen = this.#days;
     };
