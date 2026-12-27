@@ -10,11 +10,12 @@ import {
   type Position,
   priceSource,
   stocksIn,
+  sumsByCurrency,
 } from "@moneymap/client/holdings/positions";
 import { priceHistory } from "@moneymap/client/holdings/prices";
 import { stockKey } from "@moneymap/client/investments/rows";
 import { fmtDate } from "@moneymap/client/lib/dates";
-import { money } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -35,13 +36,14 @@ import { ALL } from "../lists/period";
 import { Button, ButtonRow } from "../ui/Button";
 import { Card, Empty, Part, Rows } from "../ui/Card";
 import { Chips } from "../ui/Chip";
-import { changeText } from "../ui/change";
+import { changeColor, changeText } from "../ui/change";
 import { confirm } from "../ui/confirm";
 import { DatedAmounts } from "../ui/DatedAmounts";
 import { ListPage } from "../ui/Page";
 import { Pill } from "../ui/Pill";
 import { type Action, Actions, Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
+import { colors } from "../ui/theme";
 import { StockLine } from "./StockLine";
 import { usePositions } from "./usePositions";
 import { nameOf, SORTS, sorted } from "./view";
@@ -86,7 +88,7 @@ export function HoldingList() {
   const shown = positions.filter((h) => !chosen || h.accountId === chosen);
   const long = shown.filter((h) => h.shares > 0);
   const short = shown.filter((h) => h.shares < 0);
-  const notes = notesOn(shown, home);
+  const notes = notesOn(shown);
   const toType = stocksIn(positions).filter((h) => !isDownloaded(h));
   const lines = (list: readonly Position[]) => (
     <Rows inset={BESIDE_SYMBOL}>
@@ -95,7 +97,6 @@ export function HoldingList() {
           key={stock.id}
           stock={stock}
           accounts={accounts}
-          home={home}
           canEdit={canEdit}
           onOpen={() => setOpen({ what: "menu", stock })}
         />
@@ -107,18 +108,18 @@ export function HoldingList() {
       <Part
         title={title}
         aside={
-          <Txt look="strong" isNumber>
-            {wholeOf(list)}
-          </Txt>
+          <View style={styles.sums}>
+            {sumsByCurrency(list, home).map(({ currency, value }) => (
+              <Txt key={currency} look="strong" isNumber>
+                {valueText(value, currency)}
+              </Txt>
+            ))}
+          </View>
         }
       >
         {lines(list)}
       </Part>
     );
-  function wholeOf(list: readonly Position[]) {
-    const { value } = knownSums(list);
-    return value === null ? "—" : money(value, home, { whole: true });
-  }
 
   function openTrades(stock: HeldStock) {
     views.trades.setState({
@@ -148,14 +149,21 @@ export function HoldingList() {
       : []),
   ];
 
-  const { gain, cost } = knownSums(shown);
+  const { value, gain, cost } = knownSums(shown);
+  const currencies = sumsByCurrency(shown, home);
+  const isAllHome = currencies.every(({ currency }) => currency === home);
+  const isNet = long.length > 0 && short.length > 0;
   return (
     <ListPage>
-      <LeftOut currencies={leftOutOf(shown)} what="Stocks and funds" />
+      <LeftOut currencies={leftOutOf(shown)} what="Stocks and funds" from="the estimated total" />
       <Card style={styles.summary}>
-        <Txt look="small">Stocks and funds{long.length && short.length ? ", net" : ""}</Txt>
+        <Txt look="small">
+          {isAllHome
+            ? `Stocks and funds${isNet ? ", net" : ""}`
+            : `Estimated ${isNet ? "net total" : "total"} in ${home}`}
+        </Txt>
         <Txt look="amount" isNumber numberOfLines={1} adjustsFontSizeToFit>
-          {wholeOf(shown)}
+          {valueText(value, home)}
         </Txt>
         {gain !== null && (
           <View style={styles.gain}>
@@ -164,6 +172,27 @@ export function HoldingList() {
               parts={[changeText(gain, home, cost)]}
               tone={gain < 0 ? "down" : "good"}
             />
+          </View>
+        )}
+        {!isAllHome && (
+          <View style={styles.subtotals}>
+            {currencies.map(({ currency, value, gain, cost }) => (
+              <View key={currency} style={styles.subtotal} accessible>
+                <Txt look="label" style={styles.subtotalLabel}>
+                  {currency} subtotal
+                </Txt>
+                <View style={styles.sums}>
+                  <Txt look="strong" isNumber>
+                    {valueText(value, currency)}
+                  </Txt>
+                  {gain !== null && (
+                    <Txt look="small" isNumber color={changeColor(gain)}>
+                      {changeText(gain, currency, cost)}
+                    </Txt>
+                  )}
+                </View>
+              </View>
+            ))}
           </View>
         )}
       </Card>
@@ -219,6 +248,9 @@ export function HoldingList() {
   );
 }
 
+const valueText = (value: number | null, currency: Currency) =>
+  value === null ? "—" : money(value, currency);
+
 const aboutPrice = (stock: HeldStock) =>
   [
     [stock.symbol, stock.exchange || "Exchange unknown"].join(" · "),
@@ -255,5 +287,15 @@ function Prices({ stock, onClose }: { stock: HeldStock; onClose: () => void }) {
 const styles = StyleSheet.create({
   summary: { padding: 16, gap: 2 },
   gain: { flexDirection: "row", paddingTop: 4 },
+  subtotals: {
+    gap: 10,
+    marginTop: 14,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  subtotal: { flexDirection: "row", gap: 12 },
+  subtotalLabel: { flex: 1 },
+  sums: { alignItems: "flex-end" },
   notes: { paddingHorizontal: 4 },
 });

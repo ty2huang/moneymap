@@ -33,10 +33,10 @@ test("going over is only taxed past what CRA allows", () => {
   expect(overText("tfsa", now())).toBeNull();
   const over = now({ left: -500_00, buffer: 2000_00 });
   expect(toneOf(over)).toBe("warn");
-  expect(overText("rrsp", over)).toContain("Within the $2,000");
+  expect(overText("rrsp", over)).toContain("Within the $2,000.00");
   const far = now({ left: -2500_00, buffer: 2000_00 });
   expect(toneOf(far)).toBe("over");
-  expect(overText("rrsp", far)).toContain("$500 is past the $2,000");
+  expect(overText("rrsp", far)).toContain("$500.00 is past the $2,000.00");
 });
 
 test("no room at all is used up", () => {
@@ -67,12 +67,12 @@ test("explains the room of the next year", () => {
   ]);
   expect(facts[1]).toMatchObject({ text: "None", reasons: [] });
   expect(facts[2]?.reasons).toContainEqual({
-    note: "$100 took off the excess, so it doesn’t come back.",
+    note: "$100.00 took off the excess, so it doesn’t come back.",
   });
   expect(facts[3]?.reasons).toEqual([
-    { label: "Left today", text: "$500" },
-    { label: "2027 limit", text: "+$7,000" },
-    { label: "Comes back from 2026", text: "+$300" },
+    { label: "Left today", text: "$500.00" },
+    { label: "2027 limit", text: "+$7,000.00" },
+    { label: "Comes back from 2026", text: "+$300.00" },
   ]);
 });
 

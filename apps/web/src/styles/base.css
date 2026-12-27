@@ -29,6 +29,13 @@
   --series-7: #6a4ce2;
   --series-8: #ec4647;
   --series-other: #98a2b3;
+  --income-1: #0b5850;
+  --income-2: #21897c;
+  --income-3: #5cbcae;
+  --income-4: #b8e8e0;
+  --costs-1: #27323f;
+  --costs-2: #5b6b80;
+  --costs-3: #c3cad4;
 
   --radius-sm: 6px;
   --radius: 10px;
@@ -818,6 +825,7 @@ textarea.input {
   grid-template-columns: repeat(3, minmax(0, 1fr));
 }
 .stat {
+  container-type: inline-size;
   padding: 16px 18px;
 }
 .stat-label {
@@ -833,7 +841,8 @@ textarea.input {
 }
 .stat-value {
   margin-top: 6px;
-  font-size: 24px;
+  /* Smaller if the amount wouldn't fit on one line. */
+  font-size: min(var(--size, 24px), 100cqw / (var(--length) * 0.58));
   font-weight: 650;
   letter-spacing: -0.015em;
 }

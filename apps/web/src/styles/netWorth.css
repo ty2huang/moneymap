@@ -4,6 +4,11 @@
 .nw-stats {
   grid-template-columns: repeat(5, minmax(0, 1fr));
 }
+@media (min-width: 1181px) and (max-width: 1439px) {
+  .nw-stats .stat-value {
+    --size: 21px;
+  }
+}
 .nw-card + .nw-card {
   margin-top: 20px;
 }

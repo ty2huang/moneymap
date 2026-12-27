@@ -10,20 +10,14 @@ interface Props {
   currency: Currency;
 }
 
-const LEAST = 50;
-
 export function Delta({ cents, of, currency }: Props) {
   if (cents === null) return <span className="muted">—</span>;
-  // Less than half a dollar would show as $0.
-  if (Math.abs(cents) < LEAST) return <span className="muted">No change</span>;
+  if (!cents) return <span className="muted">No change</span>;
   const isUp = cents > 0;
   return (
-    <span
-      className={`delta ${isUp ? "delta-up" : "delta-down"}`}
-      title={money(cents, currency, { signed: true })}
-    >
+    <span className={`delta ${isUp ? "delta-up" : "delta-down"}`}>
       <Icon name={isUp ? "arrowUp" : "arrowDown"} size={13} />
-      {money(Math.abs(cents), currency, { whole: true })}
+      {money(Math.abs(cents), currency)}
       {of ? (
         <span className="delta-pct">
           ({isUp ? "+" : "−"}

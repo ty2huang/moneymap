@@ -1,5 +1,5 @@
 import { fmtDate } from "@moneymap/client/lib/dates";
-import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { brief, isToday, type Point, stepsBetween } from "@moneymap/client/reports/netWorth";
 import { scaleOf } from "@moneymap/client/reports/scale";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
@@ -21,7 +21,7 @@ const dateOf = (point: Point) =>
 
 // Fit the longest ones in the normal text size.
 const LABEL = 96;
-const AMOUNT = 72;
+const AMOUNT: Record<Currency, number> = { CAD: 72, USD: 90 };
 
 // How net worth went from one to the other. Each bar starts where the one above ends.
 export function Changes({ from, to, home }: Props) {
@@ -44,7 +44,7 @@ export function Changes({ from, to, home }: Props) {
             key={part.label}
             style={styles.row}
             accessible
-            accessibilityLabel={`${part.label}, ${wholeChange(change, home)}`}
+            accessibilityLabel={`${part.label}, ${money(change, home, { signed: true })}`}
           >
             <Txt look="label" numberOfLines={1} style={{ width: LABEL * fontScale }}>
               {part.short}
@@ -65,7 +65,7 @@ export function Changes({ from, to, home }: Props) {
               isNumber
               numberOfLines={1}
               color={changeColor(change)}
-              style={[styles.amount, { width: AMOUNT * fontScale }]}
+              style={[styles.amount, { width: AMOUNT[home] * fontScale }]}
             >
               {brief(change, home, true)}
             </Txt>
@@ -83,7 +83,7 @@ const Total = ({ point, home }: { point: Point; home: Currency }) => (
   <View style={styles.total} accessible>
     <Txt look="strong">{dateOf(point)}</Txt>
     <Txt look="strong" isNumber>
-      {money(point.totals.netWorth, home, { whole: true })}
+      {money(point.totals.netWorth, home)}
     </Txt>
   </View>
 );

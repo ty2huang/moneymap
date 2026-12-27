@@ -1,6 +1,6 @@
 import { describe, expect, test } from "vitest";
 import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
-import { compactMoney, money, parseMoney, sumText, sumTexts, wholeChange } from "./money";
+import { compactMoney, money, parseMoney, sumText, sumTexts } from "./money";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -50,14 +50,13 @@ test("says how long ago", () => {
 });
 
 describe("money", () => {
-  test("less than half a dollar has no sign in whole dollars", () => {
-    expect([-30, 30, -50, 0].map((cents) => wholeChange(cents, "CAD"))).toEqual([
-      "$0",
-      "$0",
-      "−$1",
-      "$0",
+  test("always has two decimals, and no sign on zero", () => {
+    expect([-30, 5_00, 1_234_50, 0].map((cents) => money(cents, "CAD", { signed: true }))).toEqual([
+      "−$0.30",
+      "+$5.00",
+      "+$1,234.50",
+      "$0.00",
     ]);
-    expect(money(-30, "CAD", { whole: true })).toBe("$0");
   });
   test.each([
     ["$1,234.50", 123450, false],

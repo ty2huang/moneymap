@@ -1,5 +1,5 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
-import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { FIGURES, type Point, pointsIn } from "@moneymap/client/reports/netWorth";
 import type { ReactNode } from "react";
 import { useHomeCurrency } from "../app/household";
@@ -93,11 +93,11 @@ function Figures({ from, to, home }: { from: Point | null; to: Point; home: Curr
       key={label}
       label={label}
       isPrimary={i === 0}
-      value={money(of(to.totals), home, { whole: true })}
+      value={money(of(to.totals), home)}
       note={
         from && (
           <>
-            {wholeChange(of(to.totals) - of(from.totals), home)}
+            {money(of(to.totals) - of(from.totals), home, { signed: true })}
             <br />
             since <span className="nw-since">{inSentence(from)}</span>
           </>

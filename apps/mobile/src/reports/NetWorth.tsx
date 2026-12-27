@@ -1,8 +1,8 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
-import { type Currency, money, wholeChange } from "@moneymap/client/lib/money";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { type Currency, money } from "@moneymap/client/lib/money";
+import { amountText } from "@moneymap/client/overview/summary";
 import { FIGURES, isToday, type Point } from "@moneymap/client/reports/netWorth";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
@@ -119,7 +119,7 @@ function Worth({ points }: { points: readonly Point[] }) {
         <View style={[styles.worth, points.length < 2 && styles.worthAlone]} accessible>
           <Txt look="label">Net worth {isToday(last) ? "today" : `on ${whenOf(last)}`}</Txt>
           <Txt look="amount" isNumber numberOfLines={1} adjustsFontSizeToFit>
-            {wholeText(is, home)}
+            {amountText(is, home)}
           </Txt>
           {from && (
             <Pill
@@ -171,11 +171,11 @@ const Figure = ({ label, cents, change, isOwed, home }: FigureProps) => (
   <View style={[card, styles.tile]} accessible>
     <Txt look="small">{label}</Txt>
     <Txt look="heading" isNumber numberOfLines={1} adjustsFontSizeToFit style={styles.tileAmount}>
-      {money(cents, home, { whole: true })}
+      {money(cents, home)}
     </Txt>
     {change !== null && (
       <Txt look="small" isNumber color={changeColor(isOwed ? -change : change)}>
-        {wholeChange(change, home)}
+        {money(change, home, { signed: true })}
       </Txt>
     )}
   </View>

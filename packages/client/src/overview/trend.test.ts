@@ -31,13 +31,6 @@ test("there’s none while an exchange rate is missing", () => {
   expect(trendOf({ ...netWorth, leftOut: ["USD"] }, null, today)).toBeNull();
 });
 
-test("a change of cents is none", () => {
-  const points = [point("2025-12-31", 100), point("2026-01-31", 149)];
-  expect(trendOf({ points, leftOut: [] }, null, today)).toMatchObject({
-    change: 0,
-  });
-});
-
 test("starts at the end of the month before the household's start date", () => {
   expect(trendOf(netWorth, "2026-01", today)).toMatchObject({
     change: 400,

@@ -2,36 +2,23 @@ import { plainDigits } from "./typedNumber";
 
 export type Currency = "CAD" | "USD";
 
-const formats = new Map<string, Intl.NumberFormat>();
-function formatOf(currency: Currency, whole: boolean) {
-  const key = `${currency} ${whole}`;
-  let format = formats.get(key);
+const formats = new Map<Currency, Intl.NumberFormat>();
+function formatOf(currency: Currency) {
+  let format = formats.get(currency);
   if (!format) {
-    format = new Intl.NumberFormat("en-CA", {
-      style: "currency",
-      currency,
-      ...(whole && { maximumFractionDigits: 0 }),
-    });
-    formats.set(key, format);
+    format = new Intl.NumberFormat("en-CA", { style: "currency", currency });
+    formats.set(currency, format);
   }
   return format;
 }
 
-export function money(
-  cents: number,
-  currency: Currency,
-  { signed = false, whole = false } = {},
-): string {
-  // Rounded first, because $0 has no sign.
-  const size = whole ? Math.round(Math.abs(cents) / 100) : Math.abs(cents) / 100;
-  const text = formatOf(currency, whole).format(size);
-  if (!size) return text;
+// Always with two decimals. Only a chart's axis and labels are shorter, with compactMoney.
+export function money(cents: number, currency: Currency, { signed = false } = {}): string {
+  const text = formatOf(currency).format(Math.abs(cents) / 100);
+  if (!cents) return text;
   if (cents < 0) return `−${text}`;
   return signed ? `+${text}` : text;
 }
-
-export const wholeChange = (cents: number, currency: Currency) =>
-  money(cents, currency, { whole: true, signed: true });
 
 const SIZES = [
   { size: 1e3, letter: "K" },
