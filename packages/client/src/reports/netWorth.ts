@@ -32,6 +32,12 @@ export const monthEndsIn = (points: readonly Point[]): number[] =>
     points[i + 1]?.date.slice(0, 7) === date.slice(0, 7) ? [] : [i],
   );
 
+// The places to step through without a pointer, where day by day would take too long: the first
+// point and the month ends.
+export const stopsIn = (points: readonly Point[]): number[] => [
+  ...new Set([0, ...monthEndsIn(points)]),
+];
+
 export interface Step {
   part: Part;
   isOwed: boolean;

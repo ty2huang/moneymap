@@ -1,7 +1,14 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
-import { dayOf, isToday, monthEndsIn, type Point, whenOf } from "@moneymap/client/reports/netWorth";
+import {
+  dayOf,
+  isToday,
+  monthEndsIn,
+  type Point,
+  stopsIn,
+  whenOf,
+} from "@moneymap/client/reports/netWorth";
 import { labelledOf, rangeOf, scaleOf, ticksFor } from "@moneymap/client/reports/scale";
 import { type MouseEvent, useState } from "react";
 import { useKeptState } from "../app/useKeptState";
@@ -98,6 +105,7 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
   const ticks = ticksFor(Math.min(0, least), Math.max(0, most) * 1.04, 5);
   const yOf = scaleOf(ticks[0] ?? 0, ticks.at(-1) ?? 0, bottom, TOP);
   const monthEnds = monthEndsIn(points);
+  const stops = stopsIn(points);
   const labelled = labelledOf(monthEnds.map((i) => xs[i] ?? 0)).map((at) => monthEnds[at] ?? 0);
 
   const textOf = (i: number) => {
@@ -200,15 +208,14 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
       <input
         type="range"
         className="nw-keys"
-        aria-label="Net worth, investments and cash available at the end of each month"
+        aria-label="Net worth, investments and cash available over time"
         min={0}
-        // By month, because day by day would take too long.
-        max={monthEnds.length - 1}
-        value={active === null ? monthEnds.length - 1 : monthEnds.findIndex((i) => i >= active)}
+        max={stops.length - 1}
+        value={active === null ? stops.length - 1 : stops.findIndex((i) => i >= active)}
         aria-valuetext={textOf(active ?? points.length - 1)}
         onFocus={(e) => chooseByKey(e.currentTarget, active ?? points.length - 1)}
         onBlur={leave}
-        onChange={(e) => chooseByKey(e.currentTarget, monthEnds[Number(e.target.value)] ?? 0)}
+        onChange={(e) => chooseByKey(e.currentTarget, stops[Number(e.target.value)] ?? 0)}
       />
       {tip}
     </div>

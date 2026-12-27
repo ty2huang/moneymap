@@ -1,7 +1,14 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import { monthYearText } from "@moneymap/client/lib/months";
-import { dayOf, isToday, monthEndsIn, type Point, whenOf } from "@moneymap/client/reports/netWorth";
+import {
+  dayOf,
+  isToday,
+  monthEndsIn,
+  type Point,
+  stopsIn,
+  whenOf,
+} from "@moneymap/client/reports/netWorth";
 import { rangeOf, scaleOf, ticksFor } from "@moneymap/client/reports/scale";
 import { useRef } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
@@ -60,15 +67,17 @@ export function LineChart({ points, home, picked, onPick }: Props) {
     const closest = xs.reduce((best, _, i) => (gap(i) < gap(best) ? i : best), 0);
     onPick(closest === lastAt ? null : closest);
   }
-  const monthEnds = monthEndsIn(points);
-  // By month, because day by day would take too long.
+  const stops = stopsIn(points);
   const step = (by: number) => {
-    const next = by > 0 ? monthEnds.find((i) => i > at) : (monthEnds.findLast((i) => i < at) ?? 0);
-    onPick(next === undefined || next === lastAt ? null : next);
+    const next = (by > 0 ? stops.find((i) => i > at) : stops.findLast((i) => i < at)) ?? at;
+    onPick(next === lastAt ? null : next);
   };
 
   const middleOf = gapTo((left + width - RIGHT) / 2);
-  const middle = monthEnds.reduce((best, i) => (middleOf(i) < middleOf(best) ? i : best), lastAt);
+  const middle = monthEndsIn(points).reduce(
+    (best, i) => (middleOf(i) < middleOf(best) ? i : best),
+    lastAt,
+  );
   const middleX = xs[middle] ?? 0;
   const hasMiddle =
     middleX - left > LABEL_WIDTH * 1.5 && width - RIGHT - middleX > LABEL_WIDTH * 1.5;

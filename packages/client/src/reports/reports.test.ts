@@ -5,7 +5,7 @@ import type { ReportCell, ReportMode, Totals } from "../data/reports";
 import { compactMoney } from "../lib/money";
 import { barsOf, segmentsOf } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
-import { monthEndsIn, type Point, pointsIn, stepsBetween } from "./netWorth";
+import { monthEndsIn, type Point, pointsIn, stepsBetween, stopsIn } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, hasAmounts, makePivot, sectionsOf } from "./pivot";
 import { rangeOf, scaleOf, ticksFor, withLeast } from "./scale";
 
@@ -94,6 +94,22 @@ describe("net worth", () => {
     // A year later, it's the same month.
     expect(endsOf(["2025-01-31", "2026-01-31"])).toEqual(["2025-01-31", "2026-01-31"]);
     expect(endsOf([])).toEqual([]);
+  });
+
+  it("steps through the first day and the ends of months", () => {
+    const stopsOf = (dates: string[]) =>
+      stopsIn(dates.map((date) => ({ date, totals: totals() }))).map((i) => dates[i]);
+    expect(stopsOf(["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"])).toEqual([
+      "2026-01-30",
+      "2026-01-31",
+      "2026-02-02",
+    ]);
+    expect(stopsOf(["2026-01-31", "2026-02-01"])).toEqual(["2026-01-31", "2026-02-01"]);
+    // All in one month.
+    expect(stopsOf(["2026-02-01", "2026-02-02", "2026-02-03"])).toEqual([
+      "2026-02-01",
+      "2026-02-03",
+    ]);
   });
 
   it("says what changed net worth, and that paying down a loan adds to it", () => {
