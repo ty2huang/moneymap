@@ -72,8 +72,23 @@ func main() {
 	}
 }
 
+var commandList = inEdition(`moneymap-server install     runs the server in the background, starting with the computer
+moneymap-server status      shows the pairing code, or how the server is doing
+moneymap-server start       starts it again after you stopped it
+moneymap-server stop        stops it until you start it or the computer restarts
+moneymap-server update      installs the newest version now, instead of when nobody is using the server
+moneymap-server backup      shows the commands for backing up and restoring
+moneymap-server recover     lets an owner back in who lost all their devices
+moneymap-server uninstall   removes the server, and keeps the records
+moneymap-server version     prints which version this is
+moneymap-server run         runs a server in this terminal until you close it; -help shows its options
+`)
+
 func command(args []string) error {
 	switch strings.Join(args, " ") {
+	case "", "-h", "-help", "--help":
+		fmt.Print(commandList)
+		return nil
 	case "install":
 		if defaultCloud == "" {
 			return errors.New("this build can't be installed, because it wasn't given a cloud to connect to; see apps/server/README.md")
@@ -94,23 +109,16 @@ func command(args []string) error {
 	return background.Run(func(ctx context.Context, stop func() error) error { return run(ctx, c, stop) })
 }
 
+// parse also takes options without "run", because that's how installed services start the server. Those stay as they are
+// when it updates itself, and have to start an older version if it goes back to that.
 func parse(args []string) (config, error) {
+	if len(args) > 0 && args[0] == "run" {
+		args = args[1:]
+	}
 	var c config
-	flags := flag.NewFlagSet("moneymap-server", flag.ExitOnError)
+	flags := flag.NewFlagSet("moneymap-server run", flag.ExitOnError)
 	flags.Usage = func() {
-		fmt.Fprint(flags.Output(), inEdition(`moneymap-server [options]   runs the server until you close it
-moneymap-server install     runs it in the background, starting with the computer
-moneymap-server uninstall   stops that, and keeps the records
-moneymap-server version     prints which version this is
-moneymap-server stop        stops it until you start it or the computer restarts
-moneymap-server start       starts it again
-moneymap-server status      shows the pairing code, or how the server is doing
-moneymap-server update      installs the newest version now, instead of when nobody is using the server
-moneymap-server backup      shows the commands for backing up and restoring
-moneymap-server recover     lets an owner back in who lost all their devices
-
-Options:
-`))
+		fmt.Fprint(flags.Output(), inEdition("moneymap-server run [options]   runs the server until you close it\n\nOptions:\n"))
 		flags.PrintDefaults()
 	}
 	flags.StringVar(&c.addr, "addr", edition.Current.Address, "address to listen on; with -local, :47821 lets other devices on the network connect")

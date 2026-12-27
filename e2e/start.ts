@@ -140,6 +140,7 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
     cleanUps.unshift(frontDoor.stop);
     await eventually("The web app", async () => (await fetch(ORIGIN)).ok);
     const address = new URL(SETUP).host;
+    // Without "run", which servers up to 0.3.0 don't know.
     const options = ["-cloud", ORIGIN, "-no-tunnel", "-addr", address, "-data", data];
     const startServer = () => start(program, options, data);
     let homeServer = startServer();

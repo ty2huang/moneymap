@@ -26,12 +26,10 @@ import (
 
 var controlUsage = inEdition(`moneymap-server status                          shows the pairing code, or how the server is doing
 
-moneymap-server update                          installs the newest version now
-
-moneymap-server recover                         lets an owner back in who lost all their devices
-
-moneymap-server stop                            stops the server until you start it or the computer restarts
 moneymap-server start                           starts the installed server again
+moneymap-server stop                            stops the server until you start it or the computer restarts
+
+moneymap-server update                          installs the newest version now
 
 moneymap-server backup now                      makes a backup
 moneymap-server backup list                     lists the backups
@@ -41,6 +39,8 @@ moneymap-server backup schedule daily HOUR      backs up every day; HOUR is from
 moneymap-server backup schedule DAY HOUR        backs up every week, such as on friday
 moneymap-server backup key                      shows the recovery key, which opens your backups
 moneymap-server backup restore FILE             replaces the household's records with the ones in a backup
+
+moneymap-server recover                         lets an owner back in who lost all their devices
 
 These ask the server that's already running. If it isn't the installed one, end the command with -data and its data
 folder.

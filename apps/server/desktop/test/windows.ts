@@ -49,7 +49,7 @@ try {
     { cwd: desktop, stdio: "inherit" },
   );
   running.push(
-    spawn(server, ["-local", "-sample", "-data", data, "-addr", "127.0.0.1:47890"], {
+    spawn(server, ["run", "-local", "-sample", "-data", data, "-addr", "127.0.0.1:47890"], {
       stdio: "inherit",
     }),
     // The installed server's, which has to leave the other one alone.
