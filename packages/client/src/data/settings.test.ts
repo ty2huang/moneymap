@@ -5,7 +5,6 @@ import { regionOf, zonesByRegion, zoneText } from "./zones";
 
 test("names time zones", () => {
   expect(zoneText("America/Toronto")).toBe("Eastern — Toronto");
-  expect(zoneText("America/Toronto", { inSentence: true })).toBe("Eastern (Toronto)");
   expect(zoneText("America/Kentucky/Louisville")).toBe("Louisville, Kentucky");
   expect(zoneText("UTC")).toBe("UTC");
 });

@@ -140,12 +140,12 @@
 
 .month-flows {
   display: flex;
+  flex-wrap: wrap;
   gap: 12px;
   margin: auto 0;
 }
 .month-flows > div {
-  flex: 1;
-  min-width: 0;
+  flex: 1 0 28%;
 }
 .month-flows dt {
   display: flex;
