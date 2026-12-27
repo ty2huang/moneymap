@@ -1,6 +1,8 @@
 import type { Member, Page, Records } from "../data/model";
 import { PLANS } from "../data/plans";
 import type { Holding, Rooms } from "../data/reports";
+import { type Currency, sumText } from "../lib/money";
+import type { TransactionRow } from "../transactions/rows";
 
 export interface ToSort {
   // Where to do it.
@@ -40,4 +42,15 @@ export function toSort(
     },
   ];
   return items.filter((item) => item !== false);
+}
+
+// Null if nobody owes anything.
+export function owedBack(
+  rows: readonly Pick<TransactionRow, "owed" | "currency">[],
+  home: Currency,
+): { text: string; expenses: number } | null {
+  const owed = rows.filter((row) => row.owed);
+  if (!owed.length) return null;
+  const amounts = owed.map(({ owed: cents, currency }) => ({ cents, currency }));
+  return { text: `${sumText(amounts, home)} owed back to you`, expenses: owed.length };
 }

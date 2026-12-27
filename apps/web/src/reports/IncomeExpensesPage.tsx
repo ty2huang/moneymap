@@ -1,5 +1,4 @@
-import { makeBook, sortInUse } from "@moneymap/client/categories/book";
-import { fetchIncomeExpenses, type ReportMode } from "@moneymap/client/data/reports";
+import type { ReportMode } from "@moneymap/client/data/reports";
 import type { ColumnFilter, FilterItem } from "@moneymap/client/lib/filters";
 import { includesMonth, monthsOf } from "@moneymap/client/lib/months";
 import { choicesOf, hiddenAfter } from "@moneymap/client/reports/categoryChoices";
@@ -8,14 +7,12 @@ import {
   makePivot,
   type Period,
   type PivotRow,
-  sectionsOf,
 } from "@moneymap/client/reports/pivot";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { useKeptState } from "../app/useKeptState";
-import { useReport } from "../app/useReport";
 import { ColumnFilterPopup } from "../sheet/ColumnFilterPopup";
 import { Timeline } from "../sheet/Timeline";
 import { Icon } from "../ui/Icon";
@@ -24,6 +21,7 @@ import { Segmented } from "../ui/Segmented";
 import { Tip } from "../ui/Tip";
 import { BreakdownCard } from "./BreakdownCard";
 import { type Folds, NO_FOLDS, PivotTable } from "./PivotTable";
+import { useSections } from "./useSections";
 import { useTimeline } from "./useTimeline";
 
 const MODES = [
@@ -42,17 +40,12 @@ export function IncomeExpensesPage() {
   const home = useHomeCurrency();
   const [mode, setMode] = useKeptState<ReportMode>("report.mode", "net");
   const [folds, setFolds] = useKeptState<Folds>("report.folds", NO_FOLDS);
-  const report = useReport(["incomeExpenses", mode], (c) => fetchIncomeExpenses(c, mode));
+  const { report, sections, hidden, shownMode } = useSections(mode);
 
   const dates = (report?.cells ?? []).map(({ month }) => month);
   const timeline = useTimeline("incomeExpenses", dates);
   const { chosen } = timeline;
   const months = monthsOf(dates).filter((month) => !chosen || includesMonth(chosen, month));
-  // The last answer still shows while the server works out the other mode.
-  const shownMode = report?.mode ?? mode;
-  const book = makeBook(records.category, sortInUse(records, me.userId));
-  const sections = sectionsOf(shownMode, report?.cells ?? [], { book, accounts: records.account });
-  const hidden = records.memberSettings.get(me.userId)?.reportHiddenIds ?? [];
   const hiddenIds = new Set(hidden);
   const choices = choicesOf(sections, records.category, hidden);
   const pivot = makePivot(sections, { months, hiddenIds }, MODE_TEXT[shownMode].total);

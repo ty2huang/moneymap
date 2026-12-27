@@ -1,5 +1,5 @@
-import type { NetWorth, Totals } from "@moneymap/client/data/reports";
 import { expect, test } from "vitest";
+import type { NetWorth, Totals } from "../data/reports";
 import { lineOf, trendOf } from "./trend";
 
 const point = (date: string, netWorth: number) => ({ date, totals: { netWorth } as Totals });

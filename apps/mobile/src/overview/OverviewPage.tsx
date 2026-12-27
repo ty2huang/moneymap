@@ -1,9 +1,8 @@
-import { fetchActivity, fetchNetWorth } from "@moneymap/client/data/reports";
-import { ago, fmtDate } from "@moneymap/client/lib/dates";
+import { fetchNetWorth } from "@moneymap/client/data/reports";
+import { fmtDate } from "@moneymap/client/lib/dates";
 import { money } from "@moneymap/client/lib/money";
-import { activityText } from "@moneymap/client/overview/activity";
+import { flowsOfMonth } from "@moneymap/client/overview/month";
 import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
-import { makePivot } from "@moneymap/client/reports/pivot";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -13,18 +12,15 @@ import {
   useBalances,
   useCanEdit,
   useHomeCurrency,
-  useHousehold,
   useReport,
   useToday,
 } from "../household/household";
 import { LeftOut } from "../household/LeftOut";
 import { useShownAs } from "../household/page";
 import { useSections } from "../reports/useSections";
-import { flowsIn } from "../reports/view";
-import { Avatar } from "../ui/Avatar";
 import { Bar } from "../ui/Bar";
 import { TextLink } from "../ui/Button";
-import { Card, Part, Rows } from "../ui/Card";
+import { Card, Part } from "../ui/Card";
 import { FAB_ROOM, Fab } from "../ui/Fab";
 import { PAGE_END } from "../ui/Page";
 import { Txt } from "../ui/Txt";
@@ -34,11 +30,8 @@ import { Hero } from "./Hero";
 import { QuickAdd } from "./QuickAdd";
 import { ToSort } from "./ToSort";
 
-const RECENT = 6;
-
 export function OverviewPage() {
   useShownAs("overview");
-  const router = useRouter();
   const { top } = useSafeAreaInsets();
   const canEdit = useCanEdit();
   const home = useHomeCurrency();
@@ -55,14 +48,10 @@ export function OverviewPage() {
           <ToSort />
           <ThisMonth />
           {totals && (
-            <Part
-              title="What you own and owe"
-              aside={<TextLink label="Balances" onPress={() => router.navigate("/balances")} />}
-            >
+            <Part title="What you own and owe">
               <Breakdown totals={totals} home={home} />
             </Part>
           )}
-          <Activity />
         </View>
       </ScrollView>
       {canEdit && <Fab label="Add" onPress={() => setIsAdding(true)} />}
@@ -77,12 +66,8 @@ function ThisMonth() {
   const home = useHomeCurrency();
   const { report, sections, hidden } = useSections("net");
   if (!report) return null;
-  const month = today.slice(0, 7);
-  const months = [month];
-  const pivot = makePivot(sections, { months, hiddenIds: new Set(hidden) }, "");
-  const { cameIn, wentOut } = flowsIn(pivot, { id: month, label: "", months });
+  const { cameIn, wentOut, net } = flowsOfMonth(sections, hidden, today.slice(0, 7));
   const most = Math.max(cameIn, wentOut);
-  const net = cameIn - wentOut;
   const stats = [
     { label: "Came in", text: wholeText(cameIn, home), color: colors.accent },
     { label: "Went out", text: wholeText(wentOut, home), color: colors.out },
@@ -119,37 +104,6 @@ function ThisMonth() {
   );
 }
 
-function Activity() {
-  const { people } = useHousehold();
-  const items = useReport(["activity", RECENT], (client) => fetchActivity(client, RECENT));
-  if (!items) return null;
-  return (
-    <Part title="Recent activity">
-      {items.length ? (
-        <Rows inset={62}>
-          {items.map((item, i) => {
-            const person = people.find(({ userId }) => userId === item.userId);
-            return (
-              // Two can be the same in every way, and this list has no state that belongs to one of them.
-              <View key={i} style={styles.activity} accessible>
-                <Avatar person={person} size={34} />
-                <Txt look="label" style={styles.what}>
-                  <Txt style={styles.who}>{person?.name ?? "Someone"}</Txt> {activityText(item)}
-                </Txt>
-                <Txt look="small">{ago(item.at)}</Txt>
-              </View>
-            );
-          })}
-        </Rows>
-      ) : (
-        <Card isPadded>
-          <Txt look="label">Nothing yet.</Txt>
-        </Card>
-      )}
-    </Part>
-  );
-}
-
 const styles = StyleSheet.create({
   page: { flex: 1, backgroundColor: colors.background },
   parts: { paddingHorizontal: GAP, paddingTop: GAP, gap: PART_GAP },
@@ -159,13 +113,4 @@ const styles = StyleSheet.create({
   statLabel: { flexDirection: "row", alignItems: "center", gap: 6 },
   dot: { width: 9, height: 9, borderRadius: 5 },
   bars: { gap: 6 },
-  activity: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 11,
-  },
-  what: { flex: 1 },
-  who: { fontWeight: "600" },
 });

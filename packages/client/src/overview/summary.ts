@@ -1,23 +1,9 @@
-import { groupOf, isOwed } from "../data/accounts";
-import type { Records } from "../data/model";
 import type { Balances, NetWorth, Totals } from "../data/reports";
 import { type Currency, money } from "../lib/money";
 
 export function greeting(hour = new Date().getHours()) {
   if (hour < 12) return "Good morning";
   return hour < 18 ? "Good afternoon" : "Good evening";
-}
-
-const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-export function countsOf({ account, asset }: Pick<Records, "account" | "asset">) {
-  const accounts = [...account.values()].filter((a) => !a.disabledOn);
-  const owed = accounts.filter((a) => isOwed(groupOf(a))).length;
-  const assets = [...asset.values()].filter((a) => !a.soldOn).length;
-  return {
-    owned: `${counted(accounts.length - owed, "account", "accounts")} · ${counted(assets, "asset", "assets")}`,
-    owed: counted(owed, "card or loan", "cards & loans"),
-  };
 }
 
 // Without an exchange rate for every account, net worth leaves out the ones without. Undefined until the server has

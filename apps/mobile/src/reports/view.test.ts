@@ -1,9 +1,10 @@
+import { flowsIn } from "@moneymap/client/reports/flows";
 import type { Point } from "@moneymap/client/reports/netWorth";
 import type { Pivot, PivotRow } from "@moneymap/client/reports/pivot";
 import { expect, test } from "vitest";
 import { ALL, START } from "../lists/period";
 import { NO_CATEGORY } from "../transactions/view";
-import { behind, flowBars, flowsIn, linesFor, titleFor, yearEnds } from "./view";
+import { behind, flowBars, linesFor, titleFor, yearEnds } from "./view";
 
 const row = (id: string, amounts: Record<string, number>, rest: Partial<PivotRow> = {}) => ({
   id,

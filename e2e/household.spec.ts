@@ -53,6 +53,13 @@ test("a household pairs its home server and keeps its records there", async ({
   await openPage(computer, "Income & expenses");
   await expect(computer.getByRole("row", { name: "Expenses $46" })).toBeVisible();
 
+  await computer.getByRole("navigation").getByRole("link", { name: "Overview" }).click();
+  await computer.getByRole("link", { name: "1 transaction without a category" }).click();
+  await expect(computer.getByText("Maple Grocer")).toBeVisible();
+  await computer.goBack();
+  await computer.getByRole("link", { name: "Cash & deposits $954" }).click();
+  await expect(computer.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
+
   await openPage(computer, "Household");
   await expect(computer.getByText("Last backup")).toBeVisible();
   const backUp = computer.getByRole("button", { name: "Back up now" });

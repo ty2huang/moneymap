@@ -1,7 +1,6 @@
 import { fetchHoldings, fetchRooms } from "@moneymap/client/data/reports";
-import { sumTexts } from "@moneymap/client/lib/money";
 import type { IconName } from "@moneymap/client/look/icons";
-import { type ToSort as Item, toSort } from "@moneymap/client/overview/toSort";
+import { type ToSort as Item, owedBack, toSort } from "@moneymap/client/overview/toSort";
 import { useRouter } from "expo-router";
 import {
   useHomeCurrency,
@@ -36,17 +35,13 @@ export function ToSort() {
     useReport(["holdings"], fetchHoldings),
     useReport(["rooms"], fetchRooms),
   );
-  const owed = rows.filter((row) => row.owed);
-  if (!items.length && !owed.length) return null;
+  const owed = owedBack(rows, home);
+  if (!items.length && !owed) return null;
 
   const open = (filter: Partial<typeof wholeView>) => {
     views.transactions.setState({ ...wholeView, period: ALL, ...filter });
     router.navigate({ pathname: "/activity", params: { page: "transactions" } });
   };
-  const amounts = sumTexts(
-    owed.map(({ owed: cents, currency }) => ({ cents, currency })),
-    home,
-  );
   return (
     <Rows>
       {items.map(({ page, text }) => (
@@ -63,11 +58,11 @@ export function ToSort() {
           }
         />
       ))}
-      {owed.length > 0 && (
+      {owed && (
         <Row
           image={<Tile icon="rotate" hue={GREEN} />}
-          title={`${amounts.join(" ")} owed back to you`}
-          text={`From ${owed.length} expense${owed.length === 1 ? "" : "s"}`}
+          title={owed.text}
+          text={`From ${owed.expenses} expense${owed.expenses === 1 ? "" : "s"}`}
           after={<Chevron />}
           onPress={() => open({ reimbursed: "owed" })}
         />

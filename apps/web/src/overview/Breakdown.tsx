@@ -1,94 +1,73 @@
 import type { Totals } from "@moneymap/client/data/reports";
-import { OWED, OWNED, owedOf, ownedOf, type Part } from "@moneymap/client/data/totals";
-import { type Currency, money } from "@moneymap/client/lib/money";
-import { percent } from "@moneymap/client/lib/percent";
-import { shareText } from "@moneymap/client/overview/summary";
-import { usePointerTip } from "../ui/usePointerTip";
+import { owedOf, ownedOf } from "@moneymap/client/data/totals";
+import type { Currency } from "@moneymap/client/lib/money";
+import { type OverviewPart, OWE_PARTS, OWN_PARTS } from "@moneymap/client/overview/parts";
+import { wholeText } from "@moneymap/client/overview/summary";
+import { Link } from "@tanstack/react-router";
+import { Icon } from "../ui/Icon";
+import { PlainList } from "../ui/PlainList";
+import { OverviewCard, PATHS } from "./OverviewCard";
 
 interface Props {
-  totals: Totals;
+  // Undefined until the server has worked them out.
+  totals: Totals | undefined;
   home: Currency;
 }
 
 export function Breakdown({ totals, home }: Props) {
+  const owned = totals && ownedOf(totals);
+  const owed = totals && owedOf(totals);
   // Both bars are on one scale, so their lengths can be compared.
-  const most = Math.max(ownedOf(totals), owedOf(totals));
-  const side = { totals, home, most };
+  const side = { totals, home, most: Math.max(owned ?? 0, owed ?? 0) };
   return (
     <>
-      <Side title="What you own" parts={OWNED} total={ownedOf(totals)} {...side} />
-      <Side title="What you owe" parts={OWED} total={owedOf(totals)} {...side} />
-      <div className="nw-result">
-        <span>Net worth</span>
-        <strong>{money(totals.netWorth, home, { whole: true })}</strong>
-      </div>
+      <Side title="What you own" parts={OWN_PARTS} total={owned} {...side} />
+      <Side title="What you owe" parts={OWE_PARTS} total={owed} {...side} />
     </>
   );
 }
 
 interface SideProps extends Props {
   title: string;
-  parts: Part[];
-  total: number;
+  parts: readonly OverviewPart[];
+  total: number | undefined;
   most: number;
 }
 
-function Side({ title, parts, totals, total, most, home }: SideProps) {
-  const { tip, show, hide } = usePointerTip();
-  const whole = (cents: number) => money(cents, home, { whole: true });
-  const amounts = parts.map((part) => ({
-    ...part,
-    value: part.of(totals),
-    color: `var(--series-${part.series})`,
+function Side({ title, parts, totals, total = 0, most, home }: SideProps) {
+  const amounts = parts.map(({ label, of, series, page }) => ({
+    label,
+    page,
+    value: totals && of(totals),
+    color: `var(--series-${series})`,
   }));
   return (
-    <div className="bd-block">
-      <div className="bd-head">
-        <span className="bd-title">{title}</span>
-        <span className="bd-total">{whole(total)}</span>
-      </div>
+    <OverviewCard title={title} total={wholeText(totals && total, home)}>
       {/* The list below says the same. */}
-      <div className="bd-track" aria-hidden="true">
+      <div className="own-track" aria-hidden="true">
         {total > 0 && (
-          <div className="bd-bar" style={{ width: `${(total / most) * 100}%` }}>
-            {amounts
-              .filter(({ value }) => value > 0)
-              .map(({ label, value, color }) => (
-                // biome-ignore lint/a11y/noStaticElementInteractions: only for a tooltip, and the list below says the same
-                <span
-                  key={label}
-                  className="bd-seg"
-                  style={{ flex: `${value} 1 0`, background: color }}
-                  onMouseMove={(e) =>
-                    show({
-                      x: e.clientX,
-                      y: e.clientY,
-                      content: (
-                        <>
-                          <strong>{label}</strong>
-                          <br />
-                          {whole(value)} · {percent(value / total)} of {title.toLowerCase()}
-                        </>
-                      ),
-                    })
-                  }
-                  onMouseLeave={hide}
-                />
-              ))}
+          <div className="own-bar" style={{ width: `${(total / most) * 100}%` }}>
+            {amounts.map(
+              ({ label, value = 0, color }) =>
+                value > 0 && (
+                  <span key={label} style={{ flex: `${value} 1 0`, background: color }} />
+                ),
+            )}
           </div>
         )}
       </div>
-      <ul className="bd-legend">
-        {amounts.map(({ label, value, color }) => (
-          <li key={label} className={value ? "" : "is-zero"}>
-            <span className="swatch" style={{ background: color }} />
-            <span className="bd-label">{label}</span>
-            <span className="bd-value">{whole(value)}</span>
-            <span className="bd-pct">{shareText(value, total)}</span>
+      <PlainList className="own-parts">
+        {amounts.map(({ label, page, value, color }) => (
+          <li key={label}>
+            <Link to={PATHS[page]}>
+              <span className="swatch" style={{ background: color }} />
+              <span className="own-label">{label}</span>
+              <span className="own-value">{wholeText(value, home)}</span>
+              <Icon name="chevronRight" size={16} />
+            </Link>
           </li>
         ))}
-      </ul>
-      {tip}
-    </div>
+      </PlainList>
+    </OverviewCard>
   );
 }

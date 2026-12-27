@@ -1,0 +1,47 @@
+import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
+import { type Currency, wholeChange } from "@moneymap/client/lib/money";
+import { flowsOfMonth } from "@moneymap/client/overview/month";
+import { wholeText } from "@moneymap/client/overview/summary";
+import { useSections } from "../reports/useSections";
+import { LeftOut } from "../ui/LeftOut";
+import { OverviewCard } from "./OverviewCard";
+
+export function MonthCard({ home }: { home: Currency }) {
+  const { report, sections, hidden } = useSections("net");
+  const today = todayISO();
+  const flows = report && flowsOfMonth(sections, hidden, today.slice(0, 7));
+  const { cameIn = 0, wentOut = 0 } = flows ?? {};
+  const most = Math.max(cameIn, wentOut);
+  const widthOf = (cents: number) => `${most > 0 ? Math.max(0, cents / most) * 100 : 0}%`;
+  return (
+    <OverviewCard
+      title={`${fmtDate(today, { month: "long" })} so far`}
+      className="is-month-so-far"
+      more={{ label: "Income & expenses", page: "incomeExpenses" }}
+    >
+      <dl className="month-flows">
+        <div>
+          <dt>
+            <span className="swatch is-in" /> Came in
+          </dt>
+          <dd>{wholeText(flows?.cameIn, home)}</dd>
+        </div>
+        <div>
+          <dt>
+            <span className="swatch is-out" /> Went out
+          </dt>
+          <dd>{wholeText(flows?.wentOut, home)}</dd>
+        </div>
+        <div>
+          <dt>Net</dt>
+          <dd>{flows ? wholeChange(flows.net, home) : "…"}</dd>
+        </div>
+      </dl>
+      <div className="month-bars" aria-hidden="true">
+        <span className="is-in" style={{ width: widthOf(cameIn) }} />
+        <span className="is-out" style={{ width: widthOf(wentOut) }} />
+      </div>
+      {report && <LeftOut currencies={report.leftOut} what="Some amounts" />}
+    </OverviewCard>
+  );
+}

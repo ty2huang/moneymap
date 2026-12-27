@@ -1,6 +1,6 @@
-import type { NetWorth } from "@moneymap/client/data/reports";
-import { periodOf } from "../lists/period";
-import { pointsShown } from "../reports/view";
+import type { NetWorth } from "../data/reports";
+import { monthsOf, startMonthOf } from "../lib/months";
+import { pointsIn } from "../reports/netWorth";
 
 export interface Trend {
   values: readonly number[];
@@ -15,7 +15,11 @@ export function trendOf(
   startFrom: string | null,
   today?: string,
 ): Trend | null {
-  const shown = pointsShown(points, periodOf(null, startFrom), startFrom, today);
+  const start = startFrom && startMonthOf(startFrom, today);
+  const months = monthsOf(points.map(({ date }) => date)).filter(
+    (month) => !start || month >= start,
+  );
+  const shown = pointsIn(points, months);
   const [first] = shown;
   const last = shown.at(-1);
   if (!first || !last || first === last) return null;

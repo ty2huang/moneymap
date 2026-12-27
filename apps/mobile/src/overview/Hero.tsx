@@ -3,6 +3,7 @@ import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
+import { lineOf, type Trend, trendOf } from "@moneymap/client/overview/trend";
 import { useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
@@ -23,7 +24,6 @@ import { LightStatusBar } from "../ui/LightStatusBar";
 import { Place, Trail } from "../ui/Trail";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
-import { lineOf, type Trend, trendOf } from "./trend";
 
 const HILLS = [
   { x: 330, y: 70, rings: 9, innermost: 18, gap: 24, seed: 0.4 },
