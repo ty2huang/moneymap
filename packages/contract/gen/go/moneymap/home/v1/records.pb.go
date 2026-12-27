@@ -1033,8 +1033,8 @@ type Account struct {
 	Institution string   `protobuf:"bytes,4,opt,name=institution,proto3" json:"institution,omitempty"`
 	// Four digits, or empty.
 	Last4 string `protobuf:"bytes,5,opt,name=last4,proto3" json:"last4,omitempty"`
-	// Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before this was checked can be without it until
-	// their type or owner changes.
+	// Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before protocol 4, and from apps that don't have it
+	// yet, can be without it until their type or owner changes.
 	OwnerUserId *string `protobuf:"bytes,6,opt,name=owner_user_id,json=ownerUserId,proto3,oneof" json:"owner_user_id,omitempty"`
 	// Today or earlier. Records from before it don't change the balance.
 	StartOn string `protobuf:"bytes,7,opt,name=start_on,json=startOn,proto3" json:"start_on,omitempty"`

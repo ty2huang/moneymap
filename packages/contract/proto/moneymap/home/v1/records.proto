@@ -108,8 +108,8 @@ message Account {
   string institution = 4;
   // Four digits, or empty.
   string last4 = 5;
-  // Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before this was checked can be without it until
-  // their type or owner changes.
+  // Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before protocol 4, and from apps that don't have it
+  // yet, can be without it until their type or owner changes.
   optional string owner_user_id = 6;
   // Today or earlier. Records from before it don't change the balance.
   string start_on = 7;

@@ -51,7 +51,7 @@ func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
 			Path: path, Household: store.Household{ID: "h", Currency: "CAD", TimeZone: "America/Toronto"},
 			SignIn:  live.LocalSignIn{HouseholdID: "h", Members: []live.LocalMember{{UserID: "jordan", Name: "Jordan", Role: "owner"}}},
 			Channel: channel.Unencrypted, Version: "test",
-			TimeZone: func() string { return zone },
+			TimeZone: func(string) string { return zone },
 		})
 		if err != nil {
 			t.Fatal(err)

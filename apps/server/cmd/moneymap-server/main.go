@@ -189,9 +189,9 @@ func run(ctx context.Context, c config, stop func() error) error {
 func runLocal(ctx context.Context, c config, listener, controls net.Listener, stop func() error) (err error) {
 	timeZone := timezone.OfComputer
 	if c.timeZone != "" {
-		timeZone = func() string { return c.timeZone }
+		timeZone = func(string) string { return c.timeZone }
 	}
-	household.TimeZone = cmp.Or(timeZone(), "UTC")
+	household.TimeZone = cmp.Or(timeZone(""), "UTC")
 	backups, err := backup.New(ctx, c.dataDir)
 	if err != nil {
 		return err

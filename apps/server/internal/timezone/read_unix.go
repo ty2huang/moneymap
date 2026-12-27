@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-func read() string { return readFrom("/etc") }
+func read(string) string { return readFrom("/etc") }
 
 func readFrom(etc string) string {
 	if zone, isSet := os.LookupEnv("TZ"); isSet {

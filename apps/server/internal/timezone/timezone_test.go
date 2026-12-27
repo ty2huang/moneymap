@@ -6,7 +6,7 @@ import (
 )
 
 func TestTheComputersTimeZoneIsFound(t *testing.T) {
-	name := OfComputer()
+	name := OfComputer("")
 	zone, err := time.LoadLocation(name)
 	if name == "" || err != nil {
 		t.Fatalf("got %q, %v", name, err)

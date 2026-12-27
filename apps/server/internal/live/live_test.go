@@ -112,7 +112,12 @@ func (a *app) next() *homev1.ServerMessage {
 
 func (a *app) hello(token string) *homev1.ServerMessage {
 	a.t.Helper()
-	a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{AccessToken: token, Protocol: 1}}})
+	return a.helloWith(token, 1)
+}
+
+func (a *app) helloWith(token string, protocol uint32) *homev1.ServerMessage {
+	a.t.Helper()
+	a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{AccessToken: token, Protocol: protocol}}})
 	return a.next()
 }
 
@@ -405,6 +410,27 @@ func TestViewersCanSeeEveryReport(t *testing.T) {
 		id := a.send(test.request)
 		if msg := a.next(); msg.GetRequestId() != id || test.size(msg) == 0 {
 			t.Errorf("%s: got %v", name, msg)
+		}
+	}
+}
+
+func TestOnlyNewAppsHaveToSayWhoOwnsATFSA(t *testing.T) {
+	url := startServer(t)
+	for protocol, want := range map[uint32]int{ownerProtocol - 1: 0, ownerProtocol: 1} {
+		a := connect(t, url)
+		a.helloWith("local:jordan", protocol)
+		a.load()
+		a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{
+			CommitId: uuid.NewString(),
+			Changes: []*homev1.Change{{Operation: homev1.Operation_OPERATION_CREATE, Record: &homev1.Record{
+				Id: uuid.NewString(), Kind: &homev1.Record_Account{Account: &homev1.Account{
+					Name: "TFSA", Type: homev1.AccountType_ACCOUNT_TYPE_TFSA, Currency: homev1.Currency_CURRENCY_CAD, StartOn: "2026-01-01",
+				}},
+			}}},
+		}}})
+		answer := a.next().GetCommit()
+		if errs := answer.GetResults()[0].GetErrors(); len(errs) != want {
+			t.Errorf("with protocol %d, got %v", protocol, errs)
 		}
 	}
 }

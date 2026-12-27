@@ -69,7 +69,7 @@ export function SetupPage() {
         <Row
           image={<Tile icon="calendar" />}
           title="Preferences"
-          text="Start date, time zone"
+          text="Start date"
           after={<Chevron />}
           onPress={() => router.navigate("/preferences")}
         />

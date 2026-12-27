@@ -41,7 +41,7 @@ export const STEPS: Record<SetupStep, About> = {
   },
   investments: {
     title: "Record investments",
-    text: "Buys, sells and dividends in your investment accounts, so holdings and gains add up.",
+    text: "Buys and sells in your investment accounts, so holdings and gains add up.",
     icon: "trending",
     to: "/investments",
     page: "Investments",

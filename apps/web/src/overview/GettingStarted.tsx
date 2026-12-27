@@ -21,7 +21,8 @@ export function GettingStarted() {
   if (role === "viewer") return null;
 
   function mark(step: SetupStep, isMarked: boolean) {
-    const others = progress.filter((p) => p.isMarked && p.step !== step).map((p) => p.step);
+    const marked = records.memberSettings.get(me.userId)?.setupStepsDone ?? [];
+    const others = marked.filter((other) => other !== step);
     const setupStepsDone = isMarked ? [...others, step] : others;
     void saveEdits(client, [
       { op: "update", kind: "memberSettings", id: me.userId, patch: { setupStepsDone } },

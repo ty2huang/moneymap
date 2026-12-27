@@ -241,8 +241,8 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   last4: string;
 
   /**
-   * Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before this was checked can be without it until
-   * their type or owner changes.
+   * Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before protocol 4, and from apps that don't have it
+   * yet, can be without it until their type or owner changes.
    *
    * @generated from field: optional string owner_user_id = 6;
    */

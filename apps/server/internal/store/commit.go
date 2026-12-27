@@ -31,6 +31,15 @@ const activityWindow = time.Hour
 const timeLayout = "2006-01-02T15:04:05.000Z"
 
 func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
+	return s.checkAndCommit(ctx, m, req, false)
+}
+
+// CommitWithJointPlans is for apps that don't ask who owns a new TFSA, RRSP or FHSA, which is all before protocol 4.
+func (s *Store) CommitWithJointPlans(ctx context.Context, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
+	return s.checkAndCommit(ctx, m, req, true)
+}
+
+func (s *Store) checkAndCommit(ctx context.Context, m member.Member, req *homev1.CommitRequest, allowsJointPlans bool) (*homev1.CommitResponse, error) {
 	if err := s.check(m); err != nil {
 		return nil, err
 	}
@@ -46,7 +55,7 @@ func (s *Store) Commit(ctx context.Context, m member.Member, req *homev1.CommitR
 
 	var response *homev1.CommitResponse
 	err := s.inTx(ctx, func(tx *sql.Tx) (err error) {
-		response, err = s.commit(ctx, tx, m, req)
+		response, err = s.commit(ctx, tx, m, req, allowsJointPlans)
 		return err
 	})
 	if err != nil {
@@ -64,7 +73,7 @@ func changesOnlySettingsOfMembers(req *homev1.CommitRequest) bool {
 	return len(req.GetChanges()) > 0
 }
 
-func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *homev1.CommitRequest) (*homev1.CommitResponse, error) {
+func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *homev1.CommitRequest, allowsJointPlans bool) (*homev1.CommitResponse, error) {
 	q := db.New(tx)
 	if answered, err := earlierAnswer(ctx, q, m, req.GetCommitId()); answered != nil || err != nil {
 		return answered, err
@@ -81,7 +90,7 @@ func (s *Store) commit(ctx context.Context, tx *sql.Tx, m member.Member, req *ho
 		return nil, err
 	}
 	now := s.now().UTC().Truncate(time.Millisecond)
-	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, now: now, today: today}
+	e := &edit{q: q, seq: household.LastSeq + 1, userID: m.UserID, now: now, today: today, allowsJointPlans: allowsJointPlans}
 	response := &homev1.CommitResponse{}
 	failed := false
 	for _, change := range req.GetChanges() {
@@ -201,6 +210,8 @@ type edit struct {
 	changes []*homev1.RecordChange
 	history []db.InsertChangeParams
 	size    int // bytes of changes
+
+	allowsJointPlans bool
 
 	counts   []count
 	activity []db.InsertActivityParams

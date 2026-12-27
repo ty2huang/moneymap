@@ -130,7 +130,7 @@ function Contents({ backup, timeZone }: { backup: InspectBackupResponse; timeZon
       {backup.lastChangeAt &&
         ` The last change in it was ${moment(backup.lastChangeAt, timeZone)}.`}
       {backup.otherHousehold &&
-        ` It’s from another household. Yours keeps its members, roles and recovery key, but gets the backup’s time zone and main currency (${backup.currency}).`}
+        ` It’s from another household. Yours keeps its members, roles and recovery key, but gets the backup’s main currency (${backup.currency}).`}
     </p>
   );
 }

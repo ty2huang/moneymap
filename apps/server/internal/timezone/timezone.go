@@ -8,9 +8,10 @@ import (
 )
 
 // OfComputer looks again every time, because someone can change the setting while the server runs. It returns an IANA
-// name, such as America/Toronto, or "" if it can't tell.
-func OfComputer() string {
-	name := read()
+// name, such as America/Toronto, or "" if it can't tell. On Windows, where one zone can have more than one of those, it
+// returns last if that's one of them.
+func OfComputer(last string) string {
+	name := read(last)
 	if _, err := time.LoadLocation(name); err != nil || name == "Local" {
 		return ""
 	}

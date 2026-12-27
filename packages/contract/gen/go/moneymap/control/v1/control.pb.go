@@ -1345,7 +1345,7 @@ type InspectBackupResponse struct {
 	Accounts     uint64                 `protobuf:"varint,2,opt,name=accounts,proto3" json:"accounts,omitempty"`
 	Transactions uint64                 `protobuf:"varint,3,opt,name=transactions,proto3" json:"transactions,omitempty"`
 	// They were another household's. Restoring them gives them to this one, which keeps its members, roles and recovery key,
-	// but takes over their main currency and time zone.
+	// but takes over their main currency.
 	OtherHousehold bool `protobuf:"varint,4,opt,name=other_household,json=otherHousehold,proto3" json:"other_household,omitempty"`
 	// The main currency, such as "CAD".
 	Currency      string `protobuf:"bytes,5,opt,name=currency,proto3" json:"currency,omitempty"`

@@ -238,7 +238,7 @@ message InspectBackupResponse {
   uint64 accounts = 2;
   uint64 transactions = 3;
   // They were another household's. Restoring them gives them to this one, which keeps its members, roles and recovery key,
-  // but takes over their main currency and time zone.
+  // but takes over their main currency.
   bool other_household = 4;
   // The main currency, such as "CAD".
   string currency = 5;

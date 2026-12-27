@@ -1,7 +1,7 @@
 -- +goose Up
 
 -- Fast food replaces Coffee shops as a built-in category, and gets what was in it. A household's own Fast food is used
--- instead if it has one.
+-- instead if it has one. It isn't hidden where Coffee shops was, because it's for other spending.
 INSERT INTO categories (id, type, parent_id, name, builtin, default_position, custom_position, version)
 SELECT 'food-and-drink.fast-food', type, parent_id, 'Fast food', 1, default_position, custom_position, 0
 FROM categories WHERE id = 'food-and-drink.coffee-shops'

@@ -26,6 +26,8 @@ const (
 	oldestProtocol = 1
 	// The first one whose apps show which device they're on.
 	deviceProtocol = 3
+	// Older apps don't ask who owns a registered account.
+	ownerProtocol = 4
 
 	helloTimeout = 10 * time.Second
 	writeTimeout = 30 * time.Second
@@ -39,10 +41,11 @@ const (
 )
 
 type session struct {
-	id      string // new for each connection, and shown to other members
-	hub     *Hub
-	socket  *websocket.Conn
-	channel channel.Conn // over socket, and nil until it's open
+	id       string // new for each connection, and shown to other members
+	hub      *Hub
+	socket   *websocket.Conn
+	channel  channel.Conn // over socket, and nil until it's open
+	protocol uint32       // the app's
 
 	mu      sync.Mutex
 	out     []outgoing
@@ -183,6 +186,7 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 		slog.Error("checking a device", "error", err)
 		return refuse(homev1.Refused_REASON_BUSY)
 	}
+	s.protocol = hello.GetProtocol()
 	welcome, err := s.welcome(ctx, access.Member, min(hello.GetProtocol(), Protocol))
 	if errors.Is(err, store.ErrWrongHousehold) {
 		return refuse(homev1.Refused_REASON_NO_ACCESS)

@@ -124,6 +124,14 @@ test("steps can be marked as done, and back", async () => {
   expect(screen.getByText("1 of 6 done")).toBeDefined();
 });
 
+test("keeps what an owner marked while they’re an editor", async () => {
+  const memberSettings = new Map([["u_1", { setupStepsDone: ["invite"] }]]);
+  const { save } = await open({ role: "editor", records: { memberSettings } });
+  fireEvent.click(stepOf("Record transfers").getByRole("button"));
+  const [edit] = save.mock.lastCall?.[0] ?? [];
+  expect(edit).toMatchObject({ patch: { setupStepsDone: ["invite", "transfers"] } });
+});
+
 test("folds once every step is done, but not right when the last one is marked", async () => {
   const records = {
     category: some(1, { builtin: false }),

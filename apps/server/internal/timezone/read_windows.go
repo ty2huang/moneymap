@@ -6,22 +6,78 @@ import (
 	"golang.org/x/sys/windows"
 )
 
-var icu = windows.NewLazySystemDLL("icu.dll")
+var (
+	kernel = windows.NewLazySystemDLL("kernel32.dll")
+	// Windows' copy of https://icu.unicode.org, which knows which IANA zones are in each of Windows' own.
+	icu = windows.NewLazySystemDLL("icu.dll")
+)
 
-// Windows has names of its own for time zones, and its copy of ICU knows which IANA one each is in the computer's country.
-func read() string {
-	// The first notices a change of the setting, but Windows 10 only has the second.
-	for _, function := range []string{"ucal_getHostTimeZone", "ucal_getDefaultTimeZone"} {
-		get := icu.NewProc(function)
-		if get.Find() != nil {
-			continue
-		}
-		var name [128]uint16
-		var status int32 // above 0 is an error
-		_, _, _ = get.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)), uintptr(unsafe.Pointer(&status)))
-		if status <= 0 {
-			return windows.UTF16ToString(name[:])
-		}
+// ICU can also read the setting itself, but on Windows 10 it only does that once.
+func read(last string) string {
+	zone := setting()
+	if inWindows(last) == zone {
+		return last
 	}
-	return ""
+	return inIANA(zone, country())
+}
+
+// setting is what Windows calls the zone in every language, such as "Eastern Standard Time", or "" if it can't tell.
+func setting() string {
+	var info struct {
+		windows.Timezoneinformation
+		KeyName          [128]uint16
+		DaylightDisabled bool
+	}
+	const invalid = 0xffffffff
+	if result, _, _ := kernel.NewProc("GetDynamicTimeZoneInformation").Call(uintptr(unsafe.Pointer(&info))); uint32(result) == invalid {
+		return ""
+	}
+	return windows.UTF16ToString(info.KeyName[:])
+}
+
+// country is a code such as CA, from the settings of the account that this runs as. For a service that can be another
+// country than the person's.
+func country() string {
+	var code [16]uint16
+	lookUp := kernel.NewProc("GetUserDefaultGeoName")
+	if lookUp.Find() == nil {
+		_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&code[0])), uintptr(len(code)))
+	}
+	return windows.UTF16ToString(code[:])
+}
+
+// inWindows is the zone of Windows that an IANA one is in, or "" if there's none.
+func inWindows(iana string) string {
+	name, err := windows.UTF16FromString(iana)
+	lookUp := icu.NewProc("ucal_getWindowsTimeZoneID")
+	if err != nil || lookUp.Find() != nil {
+		return ""
+	}
+	var zone [128]uint16
+	var status int32
+	_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)-1),
+		uintptr(unsafe.Pointer(&zone[0])), uintptr(len(zone)), uintptr(unsafe.Pointer(&status)))
+	return answer(zone[:], status)
+}
+
+// inIANA is the best known IANA zone in the country, or in the world if the country has none in this zone of Windows.
+func inIANA(zone, country string) string {
+	name, err := windows.UTF16FromString(zone)
+	code, codeErr := windows.ByteSliceFromString(country)
+	lookUp := icu.NewProc("ucal_getTimeZoneIDForWindowsID")
+	if err != nil || codeErr != nil || lookUp.Find() != nil {
+		return ""
+	}
+	var iana [128]uint16
+	var status int32
+	_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)-1), uintptr(unsafe.Pointer(&code[0])),
+		uintptr(unsafe.Pointer(&iana[0])), uintptr(len(iana)), uintptr(unsafe.Pointer(&status)))
+	return answer(iana[:], status)
+}
+
+func answer(text []uint16, status int32) string {
+	if status > 0 { // ICU's errors are above 0, and its warnings below.
+		return ""
+	}
+	return windows.UTF16ToString(text)
 }

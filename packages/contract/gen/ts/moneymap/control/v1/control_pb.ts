@@ -718,7 +718,7 @@ export type InspectBackupResponse = Message<"moneymap.control.v1.InspectBackupRe
 
   /**
    * They were another household's. Restoring them gives them to this one, which keeps its members, roles and recovery key,
-   * but takes over their main currency and time zone.
+   * but takes over their main currency.
    *
    * @generated from field: bool other_household = 4;
    */

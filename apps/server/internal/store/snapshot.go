@@ -44,7 +44,7 @@ type Description struct {
 	// those as soon as an owner opens it, and an empty backup would be newer than the one that they came to restore.
 	IsUntouched bool
 	// Version is different after every change that someone saves, and after a restore. Prices and exchange rates that the
-	// server downloads don't change it. It's also different after a change to people, devices or invites.
+	// server downloads don't change it. It's also different after a change to people, devices, invites or the time zone.
 	Version string
 }
 

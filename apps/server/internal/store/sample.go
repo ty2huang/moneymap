@@ -138,7 +138,7 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		if err != nil || len(accounts) > 0 {
 			return err
 		}
-		response, err := s.commit(ctx, tx, m, &homev1.CommitRequest{CommitId: newID(), Changes: changes, AllOrNothing: true})
+		response, err := s.commit(ctx, tx, m, &homev1.CommitRequest{CommitId: newID(), Changes: changes, AllOrNothing: true}, false)
 		if err != nil {
 			return err
 		}
