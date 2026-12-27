@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -29,6 +30,8 @@ type Leftover struct {
 // Newest is when each household's newest backup in a folder was made. Households without any are missing from At.
 type Newest struct {
 	At map[string]time.Time
+	// HasOthers is whether the folder also has backups of households that weren't asked about.
+	HasOthers bool
 	// Err is why the folder couldn't be looked into. Its drive may not be connected.
 	Err error
 }
@@ -49,8 +52,9 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 	newestSoon := func(folder string) Newest {
 		ctx, cancel := context.WithTimeout(ctx, listTimeout)
 		defer cancel()
-		at, err := soon(ctx, &slow, folder, func() (map[string]time.Time, error) { return newestIn(folder, householdIDs, time.Now()) })
-		return Newest{at, err}
+		newest, err := soon(ctx, &slow, folder, func() (Newest, error) { return newestIn(folder, householdIDs, time.Now()) })
+		newest.Err = err
+		return newest
 	}
 	left.Deleted = newestSoon(left.DeletedFolder)
 	if errors.Is(left.Deleted.Err, fs.ErrNotExist) {
@@ -92,17 +96,28 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 // openedFolder is a struct because soon can't return an interface that's nil.
 type openedFolder struct{ info fs.FileInfo }
 
-func newestIn(folder string, householdIDs []string, now time.Time) (map[string]time.Time, error) {
-	newest := map[string]time.Time{}
+func newestIn(folder string, householdIDs []string, now time.Time) (Newest, error) {
+	newest := Newest{At: map[string]time.Time{}}
+	known := map[string]bool{}
 	for _, id := range householdIDs {
 		backups, err := list(folder, id, now)
 		if err != nil {
-			return nil, err
+			return Newest{}, err
+		}
+		for _, one := range backups {
+			known[filepath.Base(one.Path)] = true
 		}
 		if len(backups) > 0 {
-			newest[id] = backups[0].MadeAt
+			newest.At[id] = backups[0].MadeAt
 		}
 	}
+	entries, err := os.ReadDir(folder)
+	if err != nil {
+		return Newest{}, err
+	}
+	newest.HasOthers = slices.ContainsFunc(entries, func(entry fs.DirEntry) bool {
+		return isBackup(entry.Name()) && !known[entry.Name()]
+	})
 	return newest, nil
 }
 

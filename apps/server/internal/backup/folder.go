@@ -78,6 +78,11 @@ func parseName(name, householdID string) (at time.Time, reason Reason, ok bool) 
 	return at, reason, ours && whole && unique && err == nil
 }
 
+// isBackup is also true for other households' backups.
+func isBackup(name string) bool {
+	return strings.HasPrefix(name, "moneymap-") && strings.HasSuffix(name, extension)
+}
+
 // list returns the household's backups, newest first. Ones from the future come last, because they were made while the clock
 // was wrong.
 func list(folder, householdID string, now time.Time) ([]Backup, error) {

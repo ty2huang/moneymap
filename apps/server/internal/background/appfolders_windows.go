@@ -28,27 +28,24 @@ func appFolders() ([]string, error) {
 	return folders, err
 }
 
-// deleteAppFolders returns what it couldn't delete.
-func deleteAppFolders() (left []string) {
+// deleteAppFolders returns the folders that it couldn't delete, and why it couldn't look for all of them.
+func deleteAppFolders() (left []string, err error) {
 	profiles, err := profileFolders()
-	if err != nil {
-		left = append(left, err.Error())
-	}
 	for _, profile := range profiles {
+		if _, err := os.Lstat(filepath.Join(profile, appFolder)); errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
 		if err := deleteAppFolderIn(profile); err != nil {
 			left = append(left, filepath.Join(profile, appFolder))
 		}
 	}
-	return left
+	return left, err
 }
 
 func deleteAppFolderIn(profile string) error {
 	// People can put links in their own folders, through which an administrator would delete something elsewhere. A Root
 	// doesn't follow those out of the profile.
 	root, err := os.OpenRoot(profile)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
 	if err != nil {
 		return err
 	}

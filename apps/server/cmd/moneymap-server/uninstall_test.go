@@ -107,7 +107,11 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		want, lack []string
 	}{
 		"never paired": {want: []string{"doesn't have any household's records"}, lack: []string{"recovery key"}},
-		"no backup":    {stored: one, want: []string{"can't be undone", "There's no backup, so"}, lack: []string{"stay."}},
+		"never paired, but with backups": {
+			left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{HasOthers: true}, DeletedFolder: "/data/backups", Deleted: backup.Newest{HasOthers: true}},
+			want: []string{"Backups in /usb stay.", "/data/backups also has backups", "haven't saved yet"},
+		},
+		"no backup": {stored: one, want: []string{"can't be undone", "There's no backup, so"}, lack: []string{"stay."}},
 		"backups beside the records": {
 			stored: one, left: backup.Leftover{Deleted: backup.Newest{At: made}},
 			want: []string{"December 26, 2026", "Backups are deleted too"}, lack: []string{"stay.", "only open"},
@@ -159,5 +163,24 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 				t.Errorf("%s: %q is in:\n%s", name, text, got)
 			}
 		}
+	}
+}
+
+type changeOnRead struct{ change func() }
+
+func (c changeOnRead) Read(p []byte) (int, error) {
+	c.change()
+	return copy(p, "delete\n"), nil
+}
+
+func TestDeletesNothingIfItChangedWhileAsking(t *testing.T) {
+	dir := t.TempDir()
+	d := &deletion{uninstallOptions: uninstallOptions{deleteData: true}, in: bufio.NewReader(changeOnRead{func() {
+		if err := os.WriteFile(filepath.Join(dir, "household-1b4e28ba-2fa1-41d2-883f-0016d3cca427.db"), nil, 0o600); err != nil {
+			t.Error(err)
+		}
+	}})}
+	if err := d.approve(background.Folders{Data: dir}); !errors.Is(err, errChanged) {
+		t.Errorf("got %v", err)
 	}
 }

@@ -190,11 +190,12 @@ func Uninstall(deleteData *DeleteData) error {
 	}
 	// Before the program is gone, so that this can be tried again.
 	var left []string
+	var leftErr error
 	if deleteData != nil {
 		if err := deleteData.delete(f.data); err != nil {
 			return err
 		}
-		left = deleteAppFolders()
+		left, leftErr = deleteAppFolders()
 	}
 	if err := removeProgram(f.exe()); err != nil {
 		return err
@@ -206,7 +207,7 @@ func Uninstall(deleteData *DeleteData) error {
 		printUninstalled(f.data)
 		return nil
 	}
-	printDeleted(f.data, left)
+	printDeleted(f.data, left, leftErr)
 	return nil
 }
 

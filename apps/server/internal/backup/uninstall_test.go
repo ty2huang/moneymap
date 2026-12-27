@@ -26,7 +26,10 @@ func TestBackupsBesideTheRecordsAreDeletedWithThem(t *testing.T) {
 	}
 	f.addSample()
 	made := f.backUpAndList()[0].MadeAt
-	if left := f.afterDeleting(); left.Folder != "" || len(left.Deleted.At) != 1 || !left.Deleted.At[household.ID].Equal(made) {
+	if left, err := AfterDeleting(t.Context(), f.dataDir, nil, nil); err != nil || !left.Deleted.HasOthers {
+		t.Errorf("it doesn't notice backups of a household whose records are gone: %+v, %v", left, err)
+	}
+	if left := f.afterDeleting(); left.Folder != "" || left.Deleted.HasOthers || len(left.Deleted.At) != 1 || !left.Deleted.At[household.ID].Equal(made) {
 		t.Errorf("got %+v, want only a backup from %v", left, made)
 	}
 }

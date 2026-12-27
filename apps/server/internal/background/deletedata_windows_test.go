@@ -56,9 +56,6 @@ func TestDeletesOnlyThisEditionsAppFolder(t *testing.T) {
 	if !exists(staging) {
 		t.Error("it deleted the other edition's folder")
 	}
-	if err := deleteAppFolderIn(filepath.Join(profile, "missing")); err != nil {
-		t.Errorf("a person whose folder is gone: %v", err)
-	}
 }
 
 func TestDeletingAppFoldersDoesNotLeaveTheProfile(t *testing.T) {

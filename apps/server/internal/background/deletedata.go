@@ -99,7 +99,7 @@ func (d DeleteData) delete(dataFolder string) error {
 		err = d.Recheck(folders)
 	}
 	if err != nil {
-		return fmt.Errorf("%s is stopped, but nothing was deleted: %w", edition.Current.Title, err)
+		return fmt.Errorf("%s is stopped and won't start again, but nothing was deleted: %w", edition.Current.Title, err)
 	}
 	deleting := deletingFolder(dataFolder)
 	if err := fileswap.RemoveAll(ctx, deleting); err != nil {
@@ -118,11 +118,14 @@ func (d DeleteData) delete(dataFolder string) error {
 	return nil
 }
 
-// printDeleted has what couldn't be deleted go to stderr, from where the uninstaller for Windows shows it.
-func printDeleted(dataFolder string, left []string) {
+// printDeleted has what couldn't be found or deleted go to stderr, from where the uninstaller for Windows shows it.
+func printDeleted(dataFolder string, left []string, err error) {
 	fmt.Printf("%s is uninstalled, and %s is deleted.\n", edition.Current.Title, dataFolder)
 	if len(left) > 0 {
 		fmt.Fprintf(os.Stderr, "Some of what the desktop app keeps couldn't be deleted, because the app may be open. You can delete it yourself:\n%s\n",
 			strings.Join(left, "\n"))
+	}
+	if err != nil {
+		fmt.Fprintf(os.Stderr, "The desktop app's settings may not all be deleted: %v\n", err)
 	}
 }

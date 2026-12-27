@@ -141,6 +141,12 @@ func (d *deletion) approve(folders background.Folders) error {
 	if !strings.EqualFold(answer, "delete") {
 		return errNotDeleted
 	}
+	// Someone may first do what the text suggests, such as choosing another backup folder.
+	if now, _, _, err := look(folders); err != nil {
+		return err
+	} else if !now.isSame(d.approved) {
+		return errChanged
+	}
 	return nil
 }
 
@@ -202,7 +208,18 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 		if stored.IsMovingIn {
 			what = "A household is still moving to this computer, and what has arrived is deleted too."
 		}
-		return fmt.Sprintf("This deletes %s. %s%s", folders.Data, what, app)
+		parts := []string{fmt.Sprintf("This deletes %s. %s%s", folders.Data, what, app)}
+		staysSome := left.Folder != "" && (left.Kept.HasOthers || left.Kept.Err != nil)
+		if staysSome {
+			parts = append(parts, fmt.Sprintf("Backups in %s stay.", left.Folder))
+		}
+		if left.Deleted.HasOthers {
+			parts = append(parts, otherDeletedText(left))
+		}
+		if staysSome || left.Deleted.HasOthers {
+			parts = append(parts, keyText(left))
+		}
+		return strings.Join(parts, "\n\n")
 	}
 	records := "your household's records"
 	if count := len(stored.Households); count > 1 {
@@ -225,6 +242,9 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 		if left.Kept.Err != nil || len(left.Kept.At) > 0 || len(left.Deleted.At) > 0 {
 			parts = append(parts, keyText(left))
 		}
+	}
+	if left.Deleted.HasOthers {
+		parts = append(parts, otherDeletedText(left))
 	}
 	parts = append(parts, "The household itself stays in the web app until an owner deletes it there.")
 	return strings.Join(parts, "\n\n")
@@ -273,6 +293,10 @@ func newerDeletedText(households []home.StoredHousehold, left backup.Leftover) s
 		backups, left.DeletedFolder, momentAt(newest))
 }
 
+func otherDeletedText(left backup.Leftover) string {
+	return fmt.Sprintf("%s also has backups of a household whose records aren't here. They're deleted, so copy them somewhere else first if you need them.", left.DeletedFolder)
+}
+
 func lastBackupsText(households []home.StoredHousehold, newest map[string]time.Time) string {
 	if len(households) == 1 {
 		return fmt.Sprintf("The last backup is from %s.", momentAt(newest[households[0].ID]))
@@ -291,7 +315,7 @@ func lastBackupsText(households []home.StoredHousehold, newest map[string]time.T
 func keyText(left backup.Leftover) string {
 	switch {
 	case left.KeysFile != "":
-		return fmt.Sprintf("Backups only open with the recovery key they were made with. This server has had more than one, so copy %s somewhere safe first.", left.KeysFile)
+		return fmt.Sprintf("Backups only open with the recovery key they were made with. This server may have had more than one, so copy %s somewhere safe first.", left.KeysFile)
 	case left.KeyConfirmed:
 		return "Backups only open with your recovery key, so make sure that you still have your copy."
 	}

@@ -43,8 +43,8 @@ func TestDeletesOnlyThisEditionsAppFolders(t *testing.T) {
 	if folders := foldersWith(t.TempDir()); len(folders.App) != 2 {
 		t.Errorf("it says that it deletes %q", folders.App)
 	}
-	if left := deleteAppFolders(); len(left) > 0 {
-		t.Errorf("couldn't delete %q", left)
+	if left, err := deleteAppFolders(); len(left) > 0 || err != nil {
+		t.Errorf("couldn't delete %q, %v", left, err)
 	}
 	for _, parent := range []string{cache, data} {
 		entries, err := os.ReadDir(parent)
