@@ -44,9 +44,9 @@ export function ToSort() {
   };
   return (
     <Rows>
-      {items.map(({ page, text }) => (
+      {items.map(({ key, page, text }) => (
         <Row
-          key={text}
+          key={key}
           image={<Tile icon={ICONS[page]} hue={AMBER} />}
           title={text}
           isLong

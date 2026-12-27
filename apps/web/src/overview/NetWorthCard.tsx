@@ -17,7 +17,7 @@ interface Props {
 
 export function NetWorthCard({ totals, netWorth, home }: Props) {
   const startFrom = startFor(useSettings(), "netWorth");
-  const trend = netWorth && trendOf(netWorth, startFrom);
+  const trend = netWorth && totals && trendOf(netWorth, totals, startFrom);
   return (
     <OverviewCard
       title="Net worth"
@@ -56,17 +56,17 @@ function Change({ trend: { change, since }, home }: { trend: Trend; home: Curren
 const SIZE = 100;
 
 // The amounts beside it say the same, so screen readers skip it.
-function TrendLine({ trend: { values, since } }: { trend: Trend }) {
-  const points = lineOf(values, { width: SIZE, top: 8, bottom: 80 });
-  const [, now] = points.at(-1) ?? [0, 0];
-  const line = points.map((point, i) => `${i ? "L" : "M"}${point.join(" ")}`).join("");
+function TrendLine({ trend: { points, since } }: { trend: Trend }) {
+  const line = lineOf(points, { width: SIZE, top: 8, bottom: 80 });
+  const [, now] = line.at(-1) ?? [0, 0];
+  const path = line.map((point, i) => `${i ? "L" : "M"}${point.join(" ")}`).join("");
   return (
     <div className="worth-trend" aria-hidden="true">
       <div className="worth-plot">
         {/* Stretches to the card's width, so only what has no shape of its own can be in it. */}
         <svg viewBox={`0 0 ${SIZE} ${SIZE}`} preserveAspectRatio="none" aria-hidden="true">
-          <path className="worth-area" d={`${line}V${SIZE}H0Z`} />
-          <path className="worth-line" d={line} vectorEffect="non-scaling-stroke" />
+          <path className="worth-area" d={`${path}V${SIZE}H0Z`} />
+          <path className="worth-line" d={path} vectorEffect="non-scaling-stroke" />
         </svg>
         <span className="worth-today" style={{ top: `${now}%` }} />
       </div>

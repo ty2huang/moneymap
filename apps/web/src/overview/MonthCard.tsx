@@ -15,8 +15,8 @@ export function MonthCard({ home }: { home: Currency }) {
   const widthOf = (cents: number) => `${most > 0 ? Math.max(0, cents / most) * 100 : 0}%`;
   return (
     <OverviewCard
-      title={`${fmtDate(today, { month: "long" })} so far`}
-      className="is-month-so-far"
+      title={fmtDate(today, { month: "long" })}
+      className="is-month"
       more={{ label: "Income & expenses", page: "incomeExpenses" }}
     >
       <dl className="month-flows">
@@ -41,7 +41,9 @@ export function MonthCard({ home }: { home: Currency }) {
         <span className="is-in" style={{ width: widthOf(cameIn) }} />
         <span className="is-out" style={{ width: widthOf(wentOut) }} />
       </div>
-      {report && <LeftOut currencies={report.leftOut} what="Some amounts" />}
+      {report && (
+        <LeftOut currencies={report.leftOut} what="Some amounts of this or other months" />
+      )}
     </OverviewCard>
   );
 }

@@ -18,7 +18,7 @@
 .overview-card.is-worth {
   flex: 3 1 460px;
 }
-.overview-card.is-month-so-far {
+.overview-card.is-month {
   flex: 2 1 340px;
 }
 .overview-head {
@@ -263,27 +263,33 @@
 .to-sort li + li {
   border-top: 1px solid var(--border);
 }
-.to-sort a {
+.to-sort :is(a, button) {
   display: flex;
   align-items: center;
   gap: 12px;
+  width: 100%;
   padding: 11px 20px;
+  border: 0;
+  background: none;
   color: var(--text);
+  font: inherit;
+  text-align: left;
   text-decoration: none;
+  cursor: pointer;
 }
-.to-sort a:hover {
+.to-sort :is(a, button):hover {
   background: var(--surface-2);
 }
-.to-sort li:first-child a {
+.to-sort li:first-child :is(a, button) {
   border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 }
-.to-sort li:last-child a {
+.to-sort li:last-child :is(a, button) {
   border-radius: 0 0 var(--radius-lg) var(--radius-lg);
 }
-.to-sort li:only-child a {
+.to-sort li:only-child :is(a, button) {
   border-radius: var(--radius-lg);
 }
-.to-sort a > span {
+.to-sort li span {
   flex: 1;
   min-width: 0;
 }

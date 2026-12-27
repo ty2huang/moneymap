@@ -3,7 +3,7 @@ import { BLANK, type Filters } from "@moneymap/client/lib/filters";
 import type { IconName } from "@moneymap/client/look/icons";
 import { type ToSort as Item, owedBack, toSort } from "@moneymap/client/overview/toSort";
 import { makeRowBuilder } from "@moneymap/client/transactions/rows";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { useReport } from "../app/useReport";
@@ -28,9 +28,9 @@ export function ToSort() {
   if (!items.length && !owed) return null;
   return (
     <ul className="card to-sort" aria-label="To sort out">
-      {items.map(({ page, text }) => (
+      {items.map(({ key, page, text }) => (
         <Line
-          key={text}
+          key={key}
           page={page}
           text={text}
           icon="alert"
@@ -49,12 +49,26 @@ interface LineProps {
   filters?: Filters;
 }
 
-const Line = ({ page, text, icon, filters }: LineProps) => (
-  <li>
-    <Link to={PATHS[page]} {...(filters && { state: { filters } })}>
+function Line({ page, text, icon, filters }: LineProps) {
+  const navigate = useNavigate();
+  const to = PATHS[page];
+  const content = (
+    <>
       <Icon name={icon} size={16} className={`is-${icon}`} />
       <span>{text}</span>
       <Icon name="chevronRight" size={16} />
-    </Link>
-  </li>
-);
+    </>
+  );
+  return (
+    <li>
+      {filters ? (
+        // Not a link, because in a new tab it would lose the filters.
+        <button type="button" onClick={() => void navigate({ to, state: { filters } })}>
+          {content}
+        </button>
+      ) : (
+        <Link to={to}>{content}</Link>
+      )}
+    </li>
+  );
+}

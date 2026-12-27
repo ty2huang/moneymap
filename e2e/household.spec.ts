@@ -54,7 +54,7 @@ test("a household pairs its home server and keeps its records there", async ({
   await expect(computer.getByRole("row", { name: "Expenses $46" })).toBeVisible();
 
   await computer.getByRole("navigation").getByRole("link", { name: "Overview" }).click();
-  await computer.getByRole("link", { name: "1 transaction without a category" }).click();
+  await computer.getByRole("button", { name: "1 transaction without a category" }).click();
   await expect(computer.getByText("Maple Grocer")).toBeVisible();
   await computer.goBack();
   await computer.getByRole("link", { name: "Cash & deposits $954" }).click();

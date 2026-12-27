@@ -75,7 +75,7 @@ function ThisMonth() {
   ];
   return (
     <Part
-      title={`${fmtDate(today, { month: "long" })} so far`}
+      title={fmtDate(today, { month: "long" })}
       aside={<TextLink label="Reports" onPress={() => router.navigate("/reports")} />}
     >
       <Card style={styles.month}>
@@ -99,7 +99,7 @@ function ThisMonth() {
           </View>
         )}
       </Card>
-      <LeftOut currencies={report.leftOut} what="Some amounts" />
+      <LeftOut currencies={report.leftOut} what="Some amounts of this or other months" />
     </Part>
   );
 }

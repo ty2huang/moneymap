@@ -30,7 +30,7 @@ export function RoomCard() {
 
 function Line({ room: { plan, userId, now } }: { room: Room }) {
   const { people } = useHousehold();
-  const name = people.find((p) => p.userId === userId)?.name.split(" ")[0] ?? "Former member";
+  const name = people.find((p) => p.userId === userId)?.name ?? "Former member";
   return (
     <li>
       <div className="room-line">

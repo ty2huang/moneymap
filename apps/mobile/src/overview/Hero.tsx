@@ -39,7 +39,7 @@ export function Hero() {
   const startFrom = startFor(useSettings(), "netWorth");
   const netWorth = useReport(["netWorth"], fetchNetWorth);
   const { totals, leftOut } = totalsNow(useBalances(), netWorth);
-  const trend = netWorth && trendOf(netWorth, startFrom, today);
+  const trend = netWorth && totals && trendOf(netWorth, totals, startFrom, today);
   // Another tab, or a page over this one, has a light top.
   const isOnScreen = useIsFocused();
   return (
@@ -67,7 +67,7 @@ export function Hero() {
           </Txt>
         )}
       </View>
-      {trend ? <Chart values={trend.values} /> : <View style={styles.noChart} />}
+      {trend ? <Chart trend={trend} /> : <View style={styles.noChart} />}
     </View>
   );
 }
@@ -104,27 +104,25 @@ function Household() {
 }
 
 function Change({ trend: { change, since }, home }: { trend: Trend; home: Currency }) {
-  const amount = money(Math.abs(change), home, { whole: true });
+  const amount = change ? money(Math.abs(change), home, { whole: true }) : "No change";
+  const direction = change ? (change < 0 ? "Down " : "Up ") : "";
   const day = fmtDate(since, { month: "short", day: "numeric", year: "numeric" });
   return (
-    <View
-      style={styles.change}
-      accessibilityLabel={`${change < 0 ? "Down" : "Up"} ${amount} since ${day}`}
-    >
+    <View style={styles.change} accessibilityLabel={`${direction}${amount} since ${day}`}>
       {change !== 0 && (
         <Icon name={change < 0 ? "arrowDown" : "arrowUp"} size={17} color={colors.trail} />
       )}
       <Txt isNumber color={colors.trail} style={styles.changeText}>
-        {change ? amount : "No change"} since {day}
+        {amount} since {day}
       </Txt>
     </View>
   );
 }
 
 // The amounts above say the same, so screen readers skip it.
-function Chart({ values }: { values: readonly number[] }) {
+function Chart({ trend }: { trend: Trend }) {
   const { width } = useWindowDimensions();
-  const points = lineOf(values, { width: width - AFTER_TODAY, top: 14, bottom: 84 });
+  const points = lineOf(trend.points, { width: width - AFTER_TODAY, top: 14, bottom: 84 });
   const [x, y] = points.at(-1) ?? [0, 0];
   const line = points.map((point, i) => `${i ? "L" : "M"}${point.map((n) => n.toFixed(1))}`);
   const d = line.join("");
