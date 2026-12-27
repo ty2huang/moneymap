@@ -1,55 +1,72 @@
 # How records are encrypted on the way
 
-A household's records are on its home computer. When someone opens MoneyMap, the records go from there to their browser through a Cloudflare Tunnel. Cloudflare ends the usual web encryption (TLS) inside its own network, so without anything more it could read them.
+When you open a household over the internet, the web or phone app connects to MoneyMap Server on the home computer through a Cloudflare Tunnel. Cloudflare terminates TLS inside its network. MoneyMap adds a second layer of encryption between the app and the server so the tunnel can carry the records without reading them.
 
-MoneyMap therefore encrypts everything between the browser and the home computer a second time, with keys that only those two have. It uses the [Noise Protocol Framework](https://noiseprotocol.org/noise.html), which WireGuard and WhatsApp are also built on, in the variant `Noise_NK_25519_ChaChaPoly_SHA256`. The exact format is at the top of [`session.proto`](../packages/contract/proto/moneymap/home/v1/session.proto).
+The apps use [Noise](https://noiseprotocol.org/noise.html) (`Noise_NK_25519_ChaChaPoly_SHA256`). [The session contract](../packages/contract/proto/moneymap/home/v1/session.proto) describes the handshake, message format and device proof.
 
 ## What it protects against
 
-- **Reading records on the way.** Cloudflare, an internet provider or anyone else in between sees only scrambled bytes. That includes the token that lets someone in, so nobody can copy it and use it themselves.
-- **Changing records on the way.** A message that was altered, repeated, cut off or left out ends the connection, and nothing in it is saved.
-- **Posing as the home computer.** Someone who takes over the tunnel or its address doesn't have the home computer's key, so apps don't talk to them.
-- **Posing as someone in the household.** The home computer only lets people in on devices that they approved themselves, see [below](#people-and-their-devices). Someone who knows a person's Google password, or a cloud that names somebody else, doesn't have one.
-- **Keeping recordings for later.** Each connection has new keys, which are thrown away afterwards. Stealing the home computer's key later doesn't open old recordings.
+- **Reading records in transit.** The tunnel carries encrypted records and an encrypted sign-in message. The cloud issues the access token in that message, so it already knows the token.
+- **Changing messages.** The receiver closes the connection if a message fails authentication or arrives out of sequence. A network interruption can still leave you unsure whether the server saved a change before the connection closed.
+- **Impersonating the home computer.** Once the app knows the right public key, taking over the tunnel address alone won't let someone pose as the server.
+- **Impersonating a member.** Once the server checks devices, signing in to Google or presenting a cloud token alone can't open the records. See [how device approval works](#people-and-their-devices).
+- **Keeping recordings for later.** Each connection uses fresh session keys. Stealing the server's long-term channel key later doesn't reveal earlier conversations.
 
-There is no way around it. Apps never connect to a home computer without encryption, and a paired MoneyMap Server refuses apps that try. Only local mode, which has made-up records, works without.
+Paired servers require this encryption. [Local development mode](../apps/server/README.md#run-it-in-local-mode) skips both encryption and sign-in. Use it only with made-up records.
 
 ## What it doesn't protect against
 
-- **Whoever controls MoneyMap's cloud account, or Cloudflare itself, if they attack on purpose.** They can't let themselves in, but other ways are open:
-  - The web app itself comes from there. A changed one could send the records elsewhere. The phone app isn't loaded from there.
-  - The cloud says what role each person has, and what they're called. A changed one could make a viewer an owner, or show an owner a wrong name beside a request to join. It can't make up a person who the home computer doesn't know.
-  - The cloud arranges moves to another computer. A changed one could start one, and have the home computer copy the household to a computer of the attacker's.
-- **Whoever is first when a household is created.** The home computer takes the first owner who connects after it was paired for the right one. So does one that was set up before devices needed approval, the first time an owner opens the new web app.
-- **People in the household.** Each person manages their own devices, and owners don't hear about them.
-- **The first visit in each browser.** The browser learns the home computer's key from the cloud. After that it remembers the key and asks before it accepts another. To be sure from the start, choose "Check your connection" in the menu under your name, and compare the security code with the one that MoneyMap Server shows on the home computer.
-- **What can be seen from outside.** The times, the sizes of messages and the internet addresses of both ends aren't hidden.
-- **Anyone who can use the home computer or a signed-in device.** The records aren't encrypted on the home computer's own disk. Use its disk encryption, such as BitLocker, for that.
-
-The cloud still knows people's names and email addresses, the household's name and members, and when its home computer is online. It never gets accounts, transactions or anything else from the records.
+- **Initial setup and upgrades.** Until the first owner connects with an identity, the server trusts cloud tokens for access, including for other members. It accepts that first owner's identity without independent confirmation. This also applies when upgrading a household that predates device checks.
+- **The first connection on each device.** The app learns the server key from the cloud and remembers it for that household. Once the household is open, choose **Check your connection** under your name on the web or in **Setup** on the phone. Compare the code with the one shown by MoneyMap Server on the home computer.
+- **A change of computer.** After a move or reinstall, the app may ask you to trust a new key before it opens the household. Compare the code **in that prompt** with the one on the new installation before accepting. If the codes differ or you didn't expect the change, stop and check with the owner.
+- **Control of the cloud or web app.** The cloud supplies names, email addresses and roles. It could mislabel a request or give an existing member owner privileges. It also coordinates moves and could direct the server to copy the household to another computer. Whoever serves the web app could change its code to send records elsewhere. The phone app is installed separately.
+- **Access to either end.** Someone who can use an approved device may be able to read records or approve another device. The live database on the home computer is unencrypted. Use disk encryption and keep the [backup recovery key](install.md#connect-it-to-your-household) safe.
+- **Metadata.** The cloud knows household names, memberships, device lists and when servers are online. The tunnel can reveal network addresses, timing and message sizes.
 
 To get share prices, the home computer asks Yahoo Finance about each share that the household has traded, and about what people type when they search for one. Yahoo therefore sees those symbols and the home's internet address, but not how many shares there are or whose they are. The cloud sees none of it.
 
 ## People and their devices
 
-Each device that someone uses MoneyMap on makes a key of its own, and never shows it to anyone. Each person has a list of their devices, and every change to it is signed by a device that's already on it. The list's first entry never changes and says whose it is, so it's the person's identity. The cloud passes these lists around but can't change them. [`identity.proto`](../packages/contract/proto/moneymap/identity/v1/identity.proto) has the format.
+Each browser profile or phone app creates a private key that stays on that device. The first device starts a signed list. The first statement defines your **identity** even if that device is removed later. Each addition or removal links to the previous statement and requires a signature from a listed device. The cloud stores and relays the list. See [the identity format](../packages/contract/proto/moneymap/identity/v1/identity.proto).
 
-- **Getting in.** A home computer remembers the identity of each person in the household. It only talks to devices that are on that person's list and prove it for each connection. The token that the cloud gives a device to connect with only works for that device and identity. Neither the home computer nor a person's devices go back to an older list than one they've seen, so the cloud can't hide that a device was removed. The one exception is a phone that's too full to remember the newer list.
-- **Adding a device.** The new device shows six digits, which the person types on one of their others. The two use the digits to make sure that they talk to each other, with [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/). Somebody in between can only guess a code when the person types one, and learns nothing else from it. After five wrong ones, the new device stops until the person asks it for another code. Safari [deletes](https://webkit.org/blog/10218/full-third-party-cookie-blocking-and-more/) what a website kept after seven days of use without a visit to it, and then that browser counts as a new device.
-- **Joining a household.** An invite link ends in a secret that browsers don't send to the cloud. The home computer knows the public half of it. Whoever joins signs their identity with the secret, so the home computer knows that it came with the link, whatever the cloud says. Each link works once, for a few days, and an owner still has to accept.
-- **Losing every device.** Nobody else can add a device for the person, so they start a new identity. Households keep to the earlier one until an owner sends another link and accepts it, and then the old devices stop working. An owner who has nobody to ask uses the home computer, which shows a code that works for 10 minutes. If that computer is gone too, they can delete the household once it has been offline, and they have had the new identity, for three days, unless an owner's device that the computer lets in was used meanwhile. Someone else who got into the person's Google account can start a new identity too. The person's own devices then ask about it, go on working, and can sign it out.
-- **Removing a device.** Each home computer hears of it the next time that one of the person's other devices connects, and disconnects the removed one. The app that removes it also tells every computer that's online right away. Until then only the cloud's part is done, which signs the device out. A device that removes itself is signed out at once, so it can't tell them, and they only hear of it from the person's next one.
-- **Restoring an older backup on another computer.** Its lists can be from before a device was removed or an identity was replaced. The cloud remembers what's newest and gives the older ones no tokens, and the computer catches up when the person's other devices connect.
+### Approve or remove a device
+
+1. Sign in on the new device with the same Google account as on your approved device and leave the six digits on screen. Clearing browser storage can make a familiar browser count as new.
+2. On an approved device, enter the digits shown on the new one. Only approve a sign-in you started. The devices use [CPace](https://datatracker.ietf.org/doc/draft-irtf-cfrg-cpace/) to check the code without sending it to the cloud. After five wrong attempts, request another code.
+3. Open **Your devices** under your name on the web or in **Setup** on the phone to check recent use, rename devices or remove one. You can't remove the last device. Add a second one while you still have access.
+
+Your list applies across households. Owners approve people. You manage your own devices.
+
+Once device checks begin, the server verifies your identity, the signed list and proof that the connecting device holds its key. For a linked session, the cloud also names the device and identity in the token. The server checks those fields when present. Older tokens can omit them, but the proof is still required. The server remembers the newest list it has seen and won't restore a removed device from an older list. Apps also remember the latest list they have seen. A phone that runs out of storage may fall back to an earlier list for the same identity.
+
+Removing a device signs it out of the cloud. The app tries to notify online home servers right away. Each server disconnects the removed device when it learns of the change. If a server was offline or you removed the device you were using, another device on your list passes the change along when it connects.
+
+### Join a household
+
+An owner opens **Household** while connected to the home computer and chooses **Create an invite link**. Send the link privately. Open it in the browser or paste it into the phone app and choose **Ask to join**. The first person to request access claims the link. Unclaimed links expire after three days. The owner checks the requester's email, chooses a role and selects **Admit** on the web or **Let in as …** on Android.
+
+The secret after `#` stays out of the browser's HTTP request. The recipient uses it to sign their identity. The home computer checks that signature against the public key registered when the owner made the link. It accepts the invitation for only one person and identity, up to 30 days after creation. This gives the owner time to answer a pending request. Possession of the link alone doesn't identify the intended recipient.
+
+### Get back in after losing every device
+
+Starting again creates a new identity. Each household still recognizes the old one until it accepts the replacement.
+
+- **With another owner**, ask for a fresh link for your membership. Choose **Ask to rejoin**. The owner checks the request and chooses **Let back in**. You keep your role and the previous identity loses access to that household.
+- **As an owner with access to the home computer**, choose **Let an owner back in** in the desktop app or run `moneymap-server recover`. Enter the six-character code on the new device within 10 minutes. It works once. The backup recovery key opens backup files and can't approve devices.
+- **If someone else started again with your Google account**, choose **It wasn't me** on an existing device and secure your Google account. Check which households have already accepted the other identity. You need to regain access separately to each of those.
+- **If the computer is lost too**, deletion is a last resort. The cloud requires the computer to have been offline and the owner's newest identity to have been current for at least three days. No owner can still have access through their current identity, and no remaining device on a recognized owner's list can have been used in the past three days.
+
+Restoring a backup keeps newer identity and invitation information already on the computer. On a replacement computer an old backup may still list removed devices. Until the server learns of later changes, it relies on the cloud to withhold access tokens from removed devices and replaced identities.
 
 ## The keys
 
-| Key                                         | Where it is                                                                          | What it's for                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------- |
-| `channel-key.pem`                           | The home computer's data folder. Its public part goes to the cloud                   | What apps encrypt to                              |
-| `server-key.pem`                            | The home computer's data folder. Its public part is the server's id                  | Proving to the cloud that it's the same computer  |
-| `ACCESS_TOKEN_KEYS`                         | The cloud. The home computer gets the public parts                                   | Signing the tokens that let people in             |
-| A device's key                              | Each browser's IndexedDB, where it can be used but not read, or the phone's keychain | Proving that it's one of the person's devices     |
-| `moneymap.server.<household>`, a public key | Each browser's local storage, or the phone's keychain                                | Noticing when a household's home computer changes |
+| Key                             | Where it is                                                                                      | What it's for                                     |
+| ------------------------------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------- |
+| `channel-key.pem`               | The home computer's data folder. Its public part goes to the cloud                               | What apps encrypt to                              |
+| `server-key.pem`                | The home computer's data folder. Its public part is the server's id                              | Proving to the cloud that it's the same computer  |
+| `ACCESS_TOKEN_KEYS`             | The cloud. The home computer gets the public parts                                               | Signing the tokens that let people in             |
+| A device's key                  | Each browser's IndexedDB, where it can be used but not read, or the phone's keychain             | Proving that it's one of the person's devices     |
+| The server's public channel key | Web: `moneymap.server.<household>` in local storage. Phone: `server.<household>` in the keychain | Noticing when a household's home computer changes |
 
 Security codes are 100 bits of the SHA-256 hash of the public key in `channel-key.pem`, so two computers never have the same one in practice.
 

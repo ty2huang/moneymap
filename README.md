@@ -12,7 +12,7 @@ MoneyMap is at an early stage and isn't ready to use yet.
 | `apps/cloud`          | Signing in, households, and pairing them with a home computer: Cloudflare Workers. It never sees financial records |
 | `apps/server`         | MoneyMap Server, which runs on the home computer: Go                                                               |
 | `apps/server/desktop` | Its desktop app for Windows and Linux: Wails (Go) and React                                                        |
-| `apps/mobile`         | The app for Android, which can be built for iPhones too: Expo and React Native                                     |
+| `apps/mobile`         | [The Android app](apps/mobile/README.md), built with Expo and React Native                                         |
 | `packages/contract`   | The API they share: Protocol Buffers, with generated Go and TypeScript                                             |
 | `packages/client`     | What apps for people have in common: the encrypted connection, the records and the rules for changing them         |
 | `e2e`                 | A test of the web app, cloud and server together, which can be of different versions                               |
@@ -22,7 +22,7 @@ To install MoneyMap Server, see [docs/install.md](docs/install.md). How the reco
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22 (22.22.2 or later), 24 (24.15 or later) or 26, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later.
+You need [Node.js](https://nodejs.org) 22 (22.22.2 or later), 24 (24.15 or later) or 26 and later, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later.
 
 ```
 pnpm install
@@ -37,10 +37,10 @@ This picks who you are from a list instead of signing in. To try signing in and 
 
 | Command          | What it does                                                                      |
 | ---------------- | --------------------------------------------------------------------------------- |
-| `pnpm check`     | Everything the GitHub checks run on each system: lint, types, tests and build     |
+| `pnpm check`     | Runs lint, type checks, tests and builds. Run end-to-end tests separately         |
 | `pnpm e2e`       | Tests the web app, cloud and server together in Chrome, which has to be installed |
 | `pnpm e2e:phone` | The same for the phone app, see [apps/mobile](apps/mobile/README.md)              |
-| `pnpm format`    | Formats all the code                                                              |
+| `pnpm format`    | Applies Biome fixes and runs each package's format script                         |
 | `pnpm generate`  | Regenerates the Go and TypeScript after a change to the contract                  |
 
 ## GitHub checks

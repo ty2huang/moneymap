@@ -25,10 +25,21 @@ curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install
 ## Connect it to your household
 
 1. **Get the pairing code.** The desktop app shows it, and so does http://localhost:47821 on the same computer. Without a screen, run `moneymap-server status`.
-2. **Sign in** to MoneyMap on any device.
+2. **Sign in** to the MoneyMap web app in a browser on any device.
 3. **Create your household**, and type the pairing code when it asks for it.
-4. **Set up backups.** Your records are only on that computer, so choose a folder on another drive in the desktop app, or run `moneymap-server backup folder <folder>`. It makes a backup every night.
+4. **Set up backups.** Your records are only on that computer, so choose a folder on another drive in the desktop app, or run `moneymap-server backup folder "FOLDER"`. By default the server checks at 3 AM in the household's time zone and backs up changed records. To make the first copy after saving records, run `moneymap-server backup now`.
 5. **Save your recovery key** somewhere other than that computer. It's in the desktop app, or run `moneymap-server backup key`. Without it, nobody can open your backups, not even you.
+
+## Restore a backup
+
+Restoring replaces the household's current records. Run these commands on the paired computer while MoneyMap Server is running. On Windows, sign in with a local administrator account. On Linux, use the account running the service. Household ownership alone doesn't give you access to these commands.
+
+1. Run `moneymap-server backup list` to find backups for the current household. Backups from a deleted household won't appear. If a file is missing, check both the backup folder you chose and the `backups` folder inside the old server's data folder. The server puts copies it makes before updates and restores in that second folder, even if you chose another one for scheduled backups.
+2. Run `moneymap-server backup restore "FILE"` with the backup's original full path in quotes. The server opens the file. On Windows, if access is denied, the command tries to grant the service account read access and retries if that succeeds.
+3. If the server still can't read the file, copy it to an available folder the service account can read, such as `backups` in the current server's data folder. Run the restore command again with the copy's full path.
+4. If prompted, enter the recovery key used to make that backup. You need it whenever the file belongs to another household. Check the account and transaction counts before confirming the restore.
+
+If you run either command as root on Linux, append `-data "FOLDER"` with the service account's data folder. See [how the server handles backups](../apps/server/README.md#backups).
 
 ## Update it
 
@@ -51,7 +62,7 @@ Your records stay in `C:\ProgramData\MoneyMap` on Windows and `~/.local/share/mo
 
 ## Why Windows warns you
 
-MoneyMap Server isn't signed with a paid certificate yet, so Windows doesn't know who made it and says that it "protected your PC". Only choose **Run anyway** if you got the file from MoneyMap's download page or from [its releases on GitHub](https://github.com/ty2huang/moneymap/releases). The command doesn't show the warning, because Windows checks only files that a browser downloaded.
+MoneyMap Server isn't signed with a paid certificate yet, so Windows doesn't know who made it and says that it "protected your PC". Only choose **Run anyway** if you got the file from MoneyMap's download page or from [its releases on GitHub](https://github.com/ty2huang/moneymap/releases). The command downloads and runs a script, so check its source before running it.
 
 If Smart App Control is on in Windows 11, it can block the program completely, with no way to allow only this one.
 

@@ -64,10 +64,11 @@ The cloud says who is in the household, and signs a token for each of them. Once
 
 - The first owner whose app shows an identity is remembered. Until then, a token is enough for everyone. From then on, everyone needs an identity that the server knows.
 - Everyone else gets in with an invite that an owner's app made, which works once. The owner's app then passes on the identity of whoever used it. Someone who lost all their devices gets a new identity known the same way.
-- When someone adds or removes a device, the server learns it from the next of their devices that connects. A removed one is disconnected. The token also names the device that's signed in to the cloud and its identity, so a removed one that signs in again, even with an identity of its own, can't use an older list to get in before the server learns of its removal.
+- A linked session's token names the device and identity. The server checks both against the signed proof. Older tokens can omit those fields. Once the server checks devices, the proof is still required.
+- A connected app can pass on a newer signed list. When the server learns of a removal it disconnects the removed device. [Your devices](../../docs/encryption.md#approve-or-remove-a-device) explains when that happens.
 - An owner who has nobody to invite them back uses this computer: "Let an owner back in" in the desktop app, or `moneymap-server recover`, shows a code to type on the new device.
 
-One thing still only takes the cloud's word: moving the household to another computer. A changed cloud could have the records copied to a computer of its own.
+The server still trusts the cloud for roles and for where to send records during a move. See [the remaining trust assumptions](../../docs/encryption.md#what-it-doesnt-protect-against).
 
 People's identities are in the household's database, so they come along when it moves or is restored on another computer.
 
@@ -190,7 +191,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/keyfile`    | Private keys on disk                                                            |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 
-It saves every kind of record in the contract, and answers every report. Not answered yet: a record's history, and presence.
+The server lists changes to financial records and returns up to 200 recent entries in a [record's history](internal/store/record_history.go). Members' personal settings are excluded from record history. It also [shares presence](internal/live/presence.go) with other connected apps so they can show where people are working.
 
 Share prices come from Yahoo Finance, which has no official API: `internal/market` asks what its website asks, without an account or key, so it can stop working any day. Prices that people type in or trade at always work, and are used until there's a newer one. The server asks Yahoo itself, not through the cloud, because then the cloud would learn which shares a household has. The tests use a stand-in for Yahoo. To try the real one, set `MONEYMAP_TEST_YAHOO=1` and run `go test ./internal/market`.
 

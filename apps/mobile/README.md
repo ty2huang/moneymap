@@ -15,7 +15,14 @@ MONEYMAP_CLOUD=http://localhost:5173 pnpm expo run:android
 MONEYMAP_CLOUD=http://localhost:5173 pnpm expo run:ios
 ```
 
-An Android phone or emulator also needs `adb reverse tcp:5173 tcp:5173` to find your computer.
+Create and pair a household in the web app first. On Android, forward both the cloud port and the home server's records port. The server picks a free port each time it starts. In the browser's developer tools, open Network, reload the household and find the WebSocket at `ws://127.0.0.1:PORT/ws`. Substitute that number for `PORT` below. Port 47822 serves the setup page.
+
+```
+adb reverse tcp:5173 tcp:5173
+adb reverse tcp:PORT tcp:PORT
+```
+
+Sign in on the phone with the **same Google account** you used in the browser. If the phone asks for approval, enter the [code it shows](../../docs/encryption.md#approve-or-remove-a-device) in the browser. To test a different account, [invite it to the household](../../docs/encryption.md#join-a-household).
 
 The folders `android` and `ios` are generated from `app.config.ts`, so don't change anything in them.
 

@@ -12,7 +12,7 @@ What people download to install MoneyMap Server. The download page is in `apps/w
 | `SHA256SUMS`                                    | The checksums of the others                                          |
 | `moneymap-server-update.json`                   | The version and checksums, signed. What servers read to update       |
 
-All of them leave the service to `moneymap-server install` and `uninstall`, so a computer only ever has one server, and people can switch between them.
+All of them leave the service to `moneymap-server install` and `uninstall`, so switching installers for the same edition reuses its service. The [staging edition](#the-staging-server) has a separate service.
 
 The names have no version in them, because the download page links to the newest release by name. Changing one breaks the page until the next release.
 
@@ -61,7 +61,7 @@ To try it, move a household to it from another server on staging, or create a ne
 
 ## Try it on your computer
 
-`build.sh` needs Go, on Linux:
+On Linux, `build.sh` needs Go, Bash, `tar`, `zip` and `sha256sum`. Run it from the repository root.
 
 ```
 installers/build.sh 0.0.1 https://example.com /tmp/release
