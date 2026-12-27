@@ -42,7 +42,7 @@ const day = dayStore((look) => {
 // Shows the page again once it's another day.
 export function useToday(): string {
   useStore(day, (s) => s.today);
-  // Not the store's, because that doesn't know when the household's time zone changes.
+  // Not the store's, because that can be from before anything watched it.
   return todayISO();
 }
 

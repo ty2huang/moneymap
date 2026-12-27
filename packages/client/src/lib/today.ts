@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { msUntilTomorrow, todayISO } from "./dates";
+import { msUntilTomorrow, onTimeZoneChange, todayISO } from "./dates";
 import { whileUsed } from "./whileUsed";
 
 // Changes when another day starts. `watch` calls back when the app is in front again, because timers can stand still while
@@ -14,10 +14,10 @@ export function dayStore(watch: (look: () => void) => () => void): StoreApi<{ to
       store.setState({ today: todayISO() });
     };
     look();
-    const stopWatching = watch(look);
+    const stops = [watch(look), onTimeZoneChange(look)];
     return () => {
       clearTimeout(timer);
-      stopWatching();
+      for (const stop of stops) stop();
     };
   });
 }

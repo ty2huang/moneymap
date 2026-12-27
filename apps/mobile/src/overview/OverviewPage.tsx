@@ -8,7 +8,13 @@ import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Connection } from "../household/Connection";
-import { useCanEdit, useHomeCurrency, useReport, useToday } from "../household/household";
+import {
+  useBalances,
+  useCanEdit,
+  useHomeCurrency,
+  useReport,
+  useToday,
+} from "../household/household";
 import { LeftOut } from "../household/LeftOut";
 import { useShownAs } from "../household/page";
 import { useSections } from "../reports/useSections";
@@ -29,7 +35,10 @@ export function OverviewPage() {
   const { top } = useSafeAreaInsets();
   const canEdit = useCanEdit();
   const home = useHomeCurrency();
-  const totals = totalsNow(useReport(["netWorth"], fetchNetWorth));
+  // Asked first, because if the server gets stuck on net worth, it answers nothing after it.
+  const balances = useBalances();
+  const netWorth = useReport(["netWorth"], fetchNetWorth);
+  const { totals, leftOut } = totalsNow(netWorth, balances);
   const [isAdding, setIsAdding] = useState(false);
   return (
     <View style={styles.page}>
@@ -37,7 +46,7 @@ export function OverviewPage() {
       <View style={{ height: top, backgroundColor: colors.deep }} />
       <Connection />
       <ScrollView>
-        <Hero />
+        <Hero worth={totals?.netWorth} netWorth={netWorth} leftOut={leftOut} />
         <View style={[styles.parts, { paddingBottom: canEdit ? FAB_ROOM : PAGE_END }]}>
           <ToSort />
           <ThisMonth />

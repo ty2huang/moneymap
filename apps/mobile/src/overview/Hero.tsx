@@ -1,21 +1,15 @@
-import { fetchNetWorth } from "@moneymap/client/data/reports";
+import type { NetWorth } from "@moneymap/client/data/reports";
 import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
+import { wholeText } from "@moneymap/client/overview/summary";
 import { lineOf, type Trend, trendOf } from "@moneymap/client/overview/trend";
 import { useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Households, useHouseholdChoices } from "../household/Households";
-import {
-  useHomeCurrency,
-  useHousehold,
-  useReport,
-  useSettings,
-  useToday,
-} from "../household/household";
+import { useHomeCurrency, useHousehold, useSettings, useToday } from "../household/household";
 import { Avatar } from "../ui/Avatar";
 import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
@@ -32,13 +26,18 @@ const CHART_HEIGHT = 118;
 // So that the mark for today isn't cut off.
 const AFTER_TODAY = 34;
 
-export function Hero() {
+interface Props {
+  // Both are undefined until the server has worked them out.
+  worth: number | undefined;
+  netWorth: NetWorth | undefined;
+  leftOut: readonly Currency[];
+}
+
+export function Hero({ worth, netWorth, leftOut }: Props) {
   const home = useHomeCurrency();
   const today = useToday();
   const startFrom = startFor(useSettings(), "netWorth");
-  const netWorth = useReport(["netWorth"], fetchNetWorth);
   const trend = netWorth && trendOf(netWorth, startFrom, today);
-  const leftOut = netWorth?.leftOut ?? [];
   // Another tab, or a page over this one, has a light top.
   const isOnScreen = useIsFocused();
   return (
@@ -56,7 +55,7 @@ export function Hero() {
           maxFontSizeMultiplier={1.2}
           style={styles.amount}
         >
-          {wholeText(totalsNow(netWorth)?.netWorth, home)}
+          {wholeText(worth, home)}
         </Txt>
         {trend && <Change trend={trend} home={home} />}
         {leftOut.length > 0 && (

@@ -1,3 +1,5 @@
+import { createStore } from "zustand/vanilla";
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 export const isoDate = (d: Date) =>
@@ -17,30 +19,36 @@ export function toLocalDate(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
-let zone: string | undefined;
-let zoneFormat = formatIn(undefined);
-
-function formatIn(timeZone: string | undefined) {
-  return new Intl.DateTimeFormat("en-US", {
+const formatIn = (timeZone: string | undefined) =>
+  new Intl.DateTimeFormat("en-US", {
     timeZone,
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
   });
-}
+
+const zone = createStore<{ timeZone?: string; format: Intl.DateTimeFormat }>(() => ({
+  format: formatIn(undefined),
+}));
+
+export const onTimeZoneChange = (listener: () => void) => zone.subscribe(listener);
 
 // Today is the household's date, not the browser's, so it's the same for every member wherever
 // they are.
 export function setTimeZone(timeZone: string) {
-  if (timeZone === zone) return;
+  if (timeZone === zone.getState().timeZone) return;
+  let format: Intl.DateTimeFormat;
   try {
-    zoneFormat = formatIn(timeZone || undefined);
-    zone = timeZone;
-  } catch {}
+    format = formatIn(timeZone || undefined);
+  } catch {
+    return;
+  }
+  zone.setState({ timeZone, format });
 }
 
 export function todayISO(now = new Date()): string {
-  const part = Object.fromEntries(zoneFormat.formatToParts(now).map((x) => [x.type, x.value]));
+  const { format } = zone.getState();
+  const part = Object.fromEntries(format.formatToParts(now).map((x) => [x.type, x.value]));
   return `${part.year}-${part.month}-${part.day}`;
 }
 
@@ -108,7 +116,7 @@ export function ago(then: Date, now = new Date()): string {
 
 export const fmtMoment = (then: Date) =>
   new Intl.DateTimeFormat("en-US", {
-    timeZone: zone,
+    timeZone: zone.getState().timeZone,
     dateStyle: "medium",
     timeStyle: "short",
   }).format(then);

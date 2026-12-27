@@ -3,6 +3,7 @@ import type { HouseholdClient } from "@moneymap/client/data/client";
 import { Whereabouts } from "@moneymap/client/data/presence";
 import {
   AssetType,
+  GetBalancesResponseSchema,
   GetIncomeExpensesResponseSchema,
   GetNetWorthResponseSchema,
   ReportCell_Section,
@@ -40,6 +41,7 @@ const cells = [
   { month: "2026-01", section: ReportCell_Section.EXPENSES, amountCents: 70_00n },
 ];
 const answers = {
+  getBalances: { case: "balances", value: create(GetBalancesResponseSchema, { totals }) },
   getNetWorth: {
     case: "netWorth",
     value: create(GetNetWorthResponseSchema, { points: [{ on: "2026-02-10", totals }] }),
@@ -107,4 +109,11 @@ test("counts only this month, whatever else the server is still working out", as
   expect(screen.getByText("$900")).toBeDefined();
   expect(screen.getByText("$250")).toBeDefined();
   expect(await linkTo("Assets", "…")).toBe("/assets");
+});
+
+test("shows today's totals without their history", async () => {
+  renderOverview({ getBalances: answers.getBalances });
+  expect(await screen.findByText("$3,100")).toBeDefined();
+  expect(await linkTo("Assets", "$2,500")).toBe("/assets");
+  expect(screen.queryByText(/since/)).toBeNull();
 });

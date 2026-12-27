@@ -66,6 +66,7 @@
 }
 
 .worth {
+  container-type: inline-size;
   flex: 1;
   display: flex;
   flex-wrap: wrap;
@@ -77,8 +78,10 @@
   flex: 1 1 210px;
 }
 .worth-amount {
+  --largest: 40px;
+  /* Characters are less than 0.65 of the font’s size wide on average, so that any amount fits on a line. */
+  font-size: min(var(--largest), 100cqi / (var(--length) * 0.65));
   white-space: nowrap;
-  font-size: 40px;
   font-weight: 650;
   line-height: 1.15;
   letter-spacing: -0.025em;
@@ -217,6 +220,7 @@
 .own-label {
   flex: 1;
   min-width: 0;
+  overflow-wrap: anywhere;
   color: var(--text-2);
 }
 .own-value {
@@ -317,7 +321,7 @@
     gap: 16px;
   }
   .worth-amount {
-    font-size: 36px;
+    --largest: 36px;
   }
   .own-parts a {
     min-height: 44px;

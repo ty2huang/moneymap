@@ -4,7 +4,7 @@ import { useState } from "react";
 import { AddAccount } from "../accounts/AddAccount";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
-import { useReport } from "../app/useReport";
+import { useBalances, useReport } from "../app/useReport";
 import { AddAsset } from "../assets/AddAsset";
 import { Icon } from "../ui/Icon";
 import { LeftOut } from "../ui/LeftOut";
@@ -18,9 +18,11 @@ export function OverviewPage() {
   const { me } = useHousehold();
   const canEdit = useHouseholdState((s) => s.role !== "viewer");
   const home = useHomeCurrency();
+  // Asked first, because if the server gets stuck on net worth, it answers nothing after it.
+  const balances = useBalances();
   const netWorth = useReport(["netWorth"], fetchNetWorth);
   const [adding, setAdding] = useState<"account" | "asset" | null>(null);
-  const totals = totalsNow(netWorth);
+  const { totals, leftOut } = totalsNow(netWorth, balances);
 
   return (
     <>
@@ -32,10 +34,10 @@ export function OverviewPage() {
           <Icon name="plus" size={16} /> Add account
         </button>
       </PageHeader>
-      {netWorth && <LeftOut currencies={netWorth.leftOut} what="Accounts" />}
+      <LeftOut currencies={leftOut} what="Accounts" />
       <div className="overview">
         <div className="overview-row">
-          <NetWorthCard netWorth={netWorth} home={home} />
+          <NetWorthCard worth={totals?.netWorth} netWorth={netWorth} home={home} />
           <MonthCard home={home} />
         </div>
         <ToSort />
