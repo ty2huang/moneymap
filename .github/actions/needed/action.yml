@@ -1,0 +1,72 @@
+name: Find out which checks are needed
+description: >
+  In a pull request, that depends on what it changes. After a merge none are, if the pull request's checks passed with
+  exactly this code. The job needs the permissions "actions" and "deployments", and the git history back to the first
+  parent.
+inputs:
+  before:
+    description: What main had before a merge.
+    default: ""
+outputs:
+  tests:
+    description: Whether to run the tests of everything but the server's desktop app.
+    value: ${{ steps.changed.outputs.tests || !steps.staged.outputs.commit }}
+  desktop:
+    description: Whether to run those of the server's desktop app.
+    value: ${{ steps.changed.outputs.desktop || !steps.staged.outputs.commit }}
+runs:
+  using: composite
+  steps:
+    - id: changed
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        changes() { if git diff --quiet HEAD^ HEAD -- "$@"; then echo false; else echo true; fi; }
+        {
+          echo "tests=$(changes ':!*.md' ':!docs')"
+          # apps/server/desktop uses the server's code, and these parts of the web app.
+          echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui} \
+            .github/{actions/needed,workflows/checks.yml} .node-version package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            tsconfig.base.json turbo.json biome.json ':!*.md' ':!apps/server/VERSION')"
+          echo "code=$(git rev-parse HEAD^)-$(git rev-parse 'HEAD^{tree}')"
+        } >>"$GITHUB_OUTPUT"
+    # What the checks of this run are about. After the merge, a successful run with this name is looked for.
+    - if: github.event_name == 'pull_request'
+      shell: bash
+      run: echo "$CODE" >"$RUNNER_TEMP/checked-code"
+      env:
+        CODE: ${{ steps.changed.outputs.code }}
+    - if: github.event_name == 'pull_request'
+      uses: actions/upload-artifact@v7
+      with:
+        name: checked-${{ steps.changed.outputs.code }}
+        path: ${{ runner.temp }}/checked-code
+        overwrite: true
+    - id: passed
+      if: github.event_name == 'push' && inputs.before != ''
+      shell: bash
+      run: |
+        name=checked-$BEFORE-$(git rev-parse 'HEAD^{tree}')
+        # Someone else's copy of the repository could have other checks.
+        runs=$(gh api "repos/$GH_REPO/actions/artifacts?name=$name" --jq \
+          '.artifacts[].workflow_run | select(.head_repository_id == .repository_id).id')
+        for id in $runs; do
+          passed=$(gh api "repos/$GH_REPO/actions/runs/$id" --jq \
+            '.path == ".github/workflows/checks.yml" and .event == "pull_request" and .conclusion == "success"')
+          if [[ $passed == true ]]; then
+            echo "This code passed in https://github.com/$GH_REPO/actions/runs/$id"
+            echo "passed=true" >>"$GITHUB_OUTPUT"
+            break
+          fi
+        done
+      env:
+        BEFORE: ${{ inputs.before }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+    # The pull request left out the checks of what it didn't change. Those only passed if what it was merged into did.
+    - id: staged
+      if: steps.passed.outputs.passed == 'true'
+      uses: ./.github/actions/staged
+      with:
+        commit: ${{ inputs.before }}
+        required: "false"

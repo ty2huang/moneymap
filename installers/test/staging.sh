@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Installs MoneyMap Server (Staging) beside the real server, for real, and checks that neither changes the other:
-#   staging.sh <folder with the real package> <folder with a staging one> <its version> <folder with a newer one> <its version>
+#   staging.sh <folder with the real package> <folder with a staging build> <its version> <folder with a newer one> <its version>
 # They all have to look for updates on port 47950. See publish.sh for the key.
 set -euo pipefail
 shopt -s inherit_errexit
@@ -111,6 +111,24 @@ remove_package moneymap-server-staging
 [ -z "$(running_version 47824)" ] || fail "the staging server is still running"
 expect_unchanged "$real_before" "${real_server[@]}"
 app_pid moneymap-server >/dev/null || fail "the real server's desktop app was closed"
+
+step "Install it from the command line, and update it"
+"$publish" "$old" "$old_version" "$served"
+export MONEYMAP_DOWNLOADS=http://127.0.0.1:47950/download/staging
+curl -fsSL "$MONEYMAP_DOWNLOADS/install.sh" | sh
+program=$HOME/.local/bin/moneymap-server-staging
+expect_version 47824 "$old_version"
+[ "$(key_of moneymap-staging)" = "$key" ] || fail "installing it another way replaced the records"
+"$publish" "$new" "$new_version" "$served"
+"$program" update
+expect_version 47824 "$new_version"
+[ "$("$program" version)" = "$new_version" ] || fail "the installed program is another version"
+expect_unchanged "$real_before" "${real_server[@]}"
+"$program" uninstall
+[ ! -e "$program" ] || fail "the program is still there"
+if systemctl --user cat moneymap-server-staging moneymap-server-staging-updater >/dev/null 2>&1; then fail "a service is still there"; fi
+[ -z "$(running_version 47824)" ] || fail "the staging server is still running"
+expect_unchanged "$real_before" "${real_server[@]}"
 
 step "Uninstall the real one, and keep staging"
 install_package "$new" moneymap-server-staging

@@ -17,12 +17,18 @@ concurrency:
 jobs:
   checks:
     name: Checks
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
     uses: ./.github/workflows/checks.yml
 
   # Releases look for this job's deployments, so it must never succeed without putting its commit online.
   deploy:
     name: Put it on staging
     needs: checks
+    # The checks succeed without the ones that aren't needed, but GitHub could skip this because those were skipped.
+    if: ${{ !cancelled() && needs.checks.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     environment: staging
@@ -77,10 +83,11 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { name: windows-amd64, os: windows-latest, folder: windows }
+          - { name: command-line, os: ubuntu-latest, script: installers/build.sh }
+          - { name: windows-amd64, os: windows-latest, script: installers/windows/build.sh }
           # Programs built on a newer Ubuntu don't run on older ones.
-          - { name: linux-amd64, os: ubuntu-24.04, folder: linux }
-          - { name: linux-arm64, os: ubuntu-24.04-arm, folder: linux }
+          - { name: linux-amd64, os: ubuntu-24.04, script: installers/linux/build.sh }
+          - { name: linux-arm64, os: ubuntu-24.04-arm, script: installers/linux/build.sh }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     # For the token. A deployment would look like the web app's to releases.
@@ -107,12 +114,12 @@ jobs:
         run: node apps/cloud/scripts/findAddress.ts staging
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - if: runner.os == 'Linux'
+      - if: matrix.script == 'installers/linux/build.sh'
         run: sudo apt-get update && sudo apt-get install --yes libgtk-4-dev libwebkitgtk-6.0-dev
       - run: pnpm install --frozen-lockfile
-      - run: installers/$FOLDER/build.sh "$VERSION" "$CLOUD" files
+      - run: $SCRIPT "$VERSION" "$CLOUD" files
         env:
-          FOLDER: ${{ matrix.folder }}
+          SCRIPT: ${{ matrix.script }}
           VERSION: ${{ needs.server-version.outputs.version }}
           CLOUD: ${{ steps.find.outputs.address }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
@@ -124,6 +131,7 @@ jobs:
   server-publish:
     name: Publish the staging server
     needs: [checks, server-version, server-build]
+    if: ${{ !cancelled() && needs.checks.result == 'success' && needs.server-build.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # It has the key that staging servers' updates are signed with.

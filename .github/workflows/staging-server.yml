@@ -15,7 +15,8 @@ on:
       - apps/server/internal/release/**
       - apps/server/internal/update/**
       - apps/server/internal/updater/**
-      - installers/build-server.sh
+      - installers/*.ps1
+      - installers/*.sh
       - installers/linux/**
       - installers/test/publish.sh
       - installers/test/staging.*
@@ -27,6 +28,13 @@ permissions:
 concurrency:
   group: staging-server-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  REAL: 0.0.1
+  # Compared as text, the first would be newer.
+  OLD: 0.0.2-staging.9
+  NEW: 0.0.2-staging.10
+  UPDATE_ADDRESS: http://127.0.0.1:47950
 
 jobs:
   test:
@@ -43,10 +51,6 @@ jobs:
       run:
         shell: bash
     env:
-      REAL: 0.0.1
-      # Compared as text, the first would be newer.
-      OLD: 0.0.2-staging.9
-      NEW: 0.0.2-staging.10
       UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
     steps:
       - uses: actions/checkout@v7
@@ -71,12 +75,13 @@ jobs:
           openssl genpkey -algorithm ed25519 -out key/key.pem
           UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
           export UPDATE_KEYS
+          installers/build.sh "$OLD" https://moneymap.example old
+          installers/build.sh "$NEW" https://moneymap.example new
           "installers/$FOLDER/build.sh" "$REAL" https://moneymap.example real
           "installers/$FOLDER/build.sh" "$OLD" https://moneymap.example old
           "installers/$FOLDER/build.sh" "$NEW" https://moneymap.example new
         env:
           FOLDER: ${{ matrix.folder }}
-          UPDATE_ADDRESS: http://127.0.0.1:47950
       - if: runner.os == 'Linux'
         run: installers/test/staging.sh real old "$OLD" new "$NEW"
       - if: runner.os == 'Windows'

@@ -50,15 +50,13 @@ export const DownloadPage = () => (
           </SystemRow>
         </div>
       </section>
-      {commands && (
-        <section aria-labelledby="command-line">
-          <h2 id="command-line">Command line</h2>
-          <div className="card">
-            <Command label="Windows PowerShell, as administrator" text={commands.windows} />
-            <Command label="Linux" text={commands.linux} />
-          </div>
-        </section>
-      )}
+      <section aria-labelledby="command-line">
+        <h2 id="command-line">Command line</h2>
+        <div className="card">
+          <Command label="Windows PowerShell, as administrator" text={commands.windows} />
+          <Command label="Linux" text={commands.linux} />
+        </div>
+      </section>
       <footer className="download-links">
         <a href={guide}>Setup guide</a>
         <a href={`${REPOSITORY}/releases`}>All releases</a>

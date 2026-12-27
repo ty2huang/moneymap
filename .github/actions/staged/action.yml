@@ -1,14 +1,17 @@
 name: Check that a commit was on staging
 description: >
-  Fails unless the commit was put on staging and passed the checks there. Waits if that's still going on. The job needs
-  the permissions "actions" and "deployments".
+  Finds out if the commit was put on staging, which it only is once it passed the checks. Waits if that's still going
+  on. The job needs the permissions "actions" and "deployments".
 inputs:
   commit:
     description: A commit or tag. A short id is enough.
     required: true
+  required:
+    description: Whether to fail if it wasn't.
+    default: "true"
 outputs:
   commit:
-    description: Its full id.
+    description: Its full id. Empty if it wasn't.
     value: ${{ steps.find.outputs.commit }}
 runs:
   using: composite
@@ -35,6 +38,7 @@ runs:
           if [[ $running == true ]]; then
             looks_left=6
           elif ((--looks_left == 0)); then
+            [[ $REQUIRED == true ]] || exit 0
             echo "::error::$commit hasn't been on staging. Re-run the Staging workflow and then this, or merge the next version if main has moved on."
             exit 1
           fi
@@ -43,5 +47,6 @@ runs:
         echo "commit=$commit" >>"$GITHUB_OUTPUT"
       env:
         COMMIT: ${{ inputs.commit }}
+        REQUIRED: ${{ inputs.required }}
         GH_REPO: ${{ github.repository }}
         GH_TOKEN: ${{ github.token }}

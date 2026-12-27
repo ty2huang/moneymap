@@ -101,11 +101,9 @@ export function UseComputer({ household: { id, name, server }, onBack, onOpen }:
               {server && ` on ${server.label}`}
             </strong>
             <span className="muted">Choose “Let an owner back in”.</span>
-            {SERVER.commands && (
-              <p className="field-hint">
-                Without a screen, run <code className="nowrap">moneymap-server recover</code>.
-              </p>
-            )}
+            <p className="field-hint">
+              Without a screen, run <code className="nowrap">{SERVER.command} recover</code>.
+            </p>
           </Part>
           <Part icon="key">
             <Field label="Enter the code it shows" error={problem} isAnnounced>

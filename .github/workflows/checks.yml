@@ -12,8 +12,64 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  tidy:
+    name: Formatting, generated code and versions
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      deployments: read
+    outputs:
+      tests: ${{ steps.needed.outputs.tests }}
+      desktop: ${{ steps.needed.outputs.desktop }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+      # The other jobs wait for this one, but also run if something after this step fails.
+      - id: needed
+        uses: ./.github/actions/needed
+        with:
+          before: ${{ github.event.before }}
+      # The first parent is what the pull request merges into. Releases check their own push.
+      - id: new
+        if: github.event_name == 'pull_request'
+        uses: ./.github/actions/only-version
+        with:
+          before: HEAD^
+      - if: steps.new.outputs.file == 'apps/server/VERSION'
+        uses: ./.github/actions/newer
+        with:
+          version: ${{ steps.new.outputs.version }}
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+      - uses: actions/setup-go@v7
+        with:
+          go-version-file: apps/server/go.mod
+          cache-dependency-path: "**/go.sum"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm generate
+      - run: pnpm format
+      - run: go mod tidy
+        working-directory: packages/contract
+      - run: go mod tidy
+        working-directory: apps/server
+      - run: go mod tidy
+        working-directory: apps/server/desktop
+      - name: Fail if anything changed
+        run: |
+          git add --all
+          git diff --cached --exit-code
+
   test:
     name: Test on ${{ matrix.os }}
+    needs: tidy
+    if: ${{ !cancelled() && needs.tidy.outputs.tests == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -38,6 +94,8 @@ jobs:
 
   e2e:
     name: Web app, cloud and server together
+    needs: tidy
+    if: ${{ !cancelled() && needs.tidy.outputs.tests == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -74,6 +132,8 @@ jobs:
 
   desktop:
     name: Server desktop app on ${{ matrix.os }}
+    needs: tidy
+    if: ${{ !cancelled() && needs.tidy.outputs.desktop == 'true' }}
     strategy:
       fail-fast: false
       matrix:
@@ -106,54 +166,3 @@ jobs:
           name: desktop-app-on-windows
           path: apps/server/desktop/bin/screenshot.png
           retention-days: 7
-
-  versions:
-    name: Versions change on their own
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-          fetch-depth: 2
-      # The first parent is what the pull request merges into. Releases check their own push.
-      - id: new
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/only-version
-        with:
-          before: HEAD^
-      - if: steps.new.outputs.file == 'apps/server/VERSION'
-        uses: ./.github/actions/newer
-        with:
-          version: ${{ steps.new.outputs.version }}
-
-  tidy:
-    name: Formatting and generated code
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@v6
-      - uses: actions/setup-node@v7
-        with:
-          node-version-file: .node-version
-          cache: pnpm
-      - uses: actions/setup-go@v7
-        with:
-          go-version-file: apps/server/go.mod
-          cache-dependency-path: "**/go.sum"
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm generate
-      - run: pnpm format
-      - run: go mod tidy
-        working-directory: packages/contract
-      - run: go mod tidy
-        working-directory: apps/server
-      - run: go mod tidy
-        working-directory: apps/server/desktop
-      - name: Fail if anything changed
-        run: |
-          git add --all
-          git diff --cached --exit-code

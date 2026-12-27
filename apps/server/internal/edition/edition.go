@@ -9,12 +9,12 @@ type Edition struct {
 	Title string
 	// Folder is the name of its folders in Program Files and ProgramData.
 	Folder string
-	// LinuxFolder is the name of its folders in /usr/lib and ~/.local/share. installers/linux/build-deb.sh has it too.
+	// LinuxFolder is the name of its folders in /usr/lib and ~/.local/share. installers/edition.sh has it too.
 	LinuxFolder string
 	// Service is the name of its Windows service and, with NT SERVICE\ before it, that service's account.
 	Service string
 	// Command is the name of its program, without .exe. Terminals find both editions by it. On Linux, its package, services
-	// and updater are named after it too, which installers/linux/build-deb.sh also does.
+	// and updater are named after it too, which installers/edition.sh also does.
 	Command string
 	// Address is where the installed server listens. Only this computer can reach it.
 	Address string

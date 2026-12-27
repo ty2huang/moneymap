@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds the package with the server and its desktop app, on the kind of computer it's for:
 #   build-deb.sh <version> <moneymap-server> <moneymap-server-desktop> <folder>
-# A version like 1.2.3-staging.4 makes it the one for MoneyMap Server (Staging), which can be installed beside the real one.
+# See edition.sh for the staging one.
 set -euo pipefail
 
 version=$1 server=$(realpath "$2") desktop=$(realpath "$3")
@@ -9,23 +9,16 @@ mkdir -p "$4"
 out=$(cd "$4" && pwd)
 here=$(cd "$(dirname "$0")" && pwd)
 packaging=$here/../../apps/server/desktop/packaging
-# These are also in apps/server/internal/edition.
-title="MoneyMap Server" command=moneymap-server folder=moneymap app=io.github.ty2huang.moneymap.server icons=$packaging
-if [[ $version == *-staging.* ]]; then
-  title+=" (Staging)" command+=-staging folder+=-staging app+=.staging icons+=/staging
-fi
+# shellcheck source=installers/edition.sh
+source "$here/../edition.sh"
+icons=$packaging
+if [[ $version == *-staging.* ]]; then icons+=/staging; fi
 architecture=$(dpkg --print-architecture)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root=$work/package
 chmod 755 "$work"
 umask 022
-
-fill_in() { # <template> <mode> <file to write>
-  mkdir -p "$(dirname "$3")"
-  sed "s|@TITLE@|$title|g; s|@COMMAND@|$command|g; s|@FOLDER@|$folder|g; s|@APP@|$app|g" "$1" >"$3"
-  chmod "$2" "$3"
-}
 
 install -D "$server" "$root/usr/lib/$folder/$command"
 install -D "$desktop" "$root/usr/lib/$folder/$command-desktop"

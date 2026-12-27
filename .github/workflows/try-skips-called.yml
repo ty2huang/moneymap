@@ -1,0 +1,21 @@
+name: Try skipped checks, called (temporary)
+on:
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  tidy:
+    runs-on: ubuntu-latest
+    outputs:
+      tests: ${{ steps.a.outputs.tests }}
+    steps:
+      - id: a
+        run: echo "tests=false" >>"$GITHUB_OUTPUT"
+  test:
+    needs: tidy
+    if: ${{ !cancelled() && needs.tidy.outputs.tests == 'true' }}
+    strategy:
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps: [{ run: echo hi }]

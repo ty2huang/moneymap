@@ -38,7 +38,7 @@ func UpdatePackage() (name string, ok bool) {
 	if _, err := os.Stat(filepath.Join(f.program, edition.Current.DesktopFile)); err == nil {
 		return edition.Current.SetupFile, true
 	}
-	return "moneymap-server-windows-amd64.zip", true
+	return edition.Current.Command + "-windows-amd64.zip", true
 }
 
 func installedProgram() (string, error) {

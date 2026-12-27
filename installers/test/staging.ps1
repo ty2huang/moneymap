@@ -73,6 +73,14 @@ function Open-DesktopApp($server) {
   if ($app.HasExited) { Fail "$($server.Desktop) closed by itself" }
   return $app
 }
+function Wait-Updated {
+  for ($end = (Get-Date).AddMinutes(5); (Get-Date) -lt $end; Start-Sleep 1) {
+    # The updater may be writing it.
+    $phase = try { (Get-Content -Raw "$($staging.Folder)\updater\state.json" | ConvertFrom-Json).phase } catch { $null }
+    if ($phase -eq 'updated') { return }
+  }
+  Fail "the updater ended with: $phase"
+}
 function Publish($release, $version) {
   # The other bash on Windows is WSL's.
   & "$env:ProgramFiles\Git\bin\bash.exe" "$PSScriptRoot/publish.sh".Replace('\', '/') $release.Replace('\', '/') $version $served.Replace('\', '/') | Out-Host
@@ -105,23 +113,42 @@ try {
   Assert-Version $staging $NewVersion
   $said = & "$($staging.Folder)\moneymap-server-staging.exe" version
   if ($said -ne $NewVersion) { Fail "the installed program is version $said" }
-  for ($end = (Get-Date).AddMinutes(5); (Get-Date) -lt $end; Start-Sleep 1) {
-    # The updater may be writing it.
-    $phase = try { (Get-Content -Raw "$($staging.Folder)\updater\state.json" | ConvertFrom-Json).phase } catch { $null }
-    if ($phase -eq 'updated') { break }
-  }
-  if ($phase -ne 'updated') { Fail "the updater ended with: $phase" }
+  Wait-Updated
   if ((Get-FileHash "$($staging.Data)\server-key.pem").Hash -ne $key) { Fail "the update lost the server's key" }
+  Assert-Unchanged $realServer $realBefore
+
+  Step 'Uninstall it, and keep the real one'
+  Uninstall $staging
+  if (-not $stagingApp.HasExited) { Fail 'its desktop app is still open' }
+  if ($realApp.HasExited) { Fail "the real server's desktop app was closed" }
+  if ((Get-SearchPath) -ne $pathBefore) { Fail 'it changed the search path' }
+  Assert-Unchanged $realServer $realBefore
+
+  Step 'Install it from the command line, and update it'
+  Publish $Old $OldVersion
+  $env:MONEYMAP_DOWNLOADS = 'http://127.0.0.1:47950/download/staging'
+  powershell.exe -NoProfile -Command "irm $env:MONEYMAP_DOWNLOADS/install.ps1 | iex" | Out-Host
+  if ($LASTEXITCODE -ne 0) { Fail "it didn't install" }
+  $program = "$($staging.Folder)\moneymap-server-staging.exe"
+  Assert-Version $staging $OldVersion
+  if ((Get-FileHash "$($staging.Data)\server-key.pem").Hash -ne $key) { Fail 'installing it another way replaced the records' }
+  Publish $New $NewVersion
+  & $program update | Out-Host
+  if ($LASTEXITCODE -ne 0) { Fail "it didn't update" }
+  Assert-Version $staging $NewVersion
+  $said = & $program version
+  if ($said -ne $NewVersion) { Fail "the installed program is version $said" }
+  Assert-Unchanged $realServer $realBefore
+  # It can't be uninstalled before that.
+  Wait-Updated
+  & $program uninstall | Out-Host
+  if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
+  if (Test-Path $staging.Folder) { Fail "$($staging.Folder) still has $(Get-ChildItem $staging.Folder)" }
+  if (Get-Service $staging.Service, "$($staging.Service)Updater" -ErrorAction SilentlyContinue) { Fail 'a service is still there' }
+  if ((Get-SearchPath) -ne $pathBefore) { Fail 'it changed the search path' }
   Assert-Unchanged $realServer $realBefore
 }
 finally { Stop-Process $web }
-
-Step 'Uninstall it, and keep the real one'
-Uninstall $staging
-if (-not $stagingApp.HasExited) { Fail 'its desktop app is still open' }
-if ($realApp.HasExited) { Fail "the real server's desktop app was closed" }
-if ((Get-SearchPath) -ne $pathBefore) { Fail 'it changed the search path' }
-Assert-Unchanged $realServer $realBefore
 
 Step 'Uninstall the real one, and keep staging'
 Invoke-Silently "$New\MoneyMap-Server-Staging-Setup.exe"
