@@ -65,6 +65,7 @@ test("a household pairs its home server and keeps its records there", async ({
   await expect(gettingStarted.getByText("2 of 6 done")).toBeVisible();
   await gettingStarted.getByRole("button", { name: "Mark “Record transfers” as done" }).click();
   await expect(gettingStarted.getByText("3 of 6 done")).toBeVisible();
+  await expect(computer.getByText("Saving…")).toBeHidden();
   // The home server keeps this.
   await computer.reload();
   await expect(gettingStarted.getByText("3 of 6 done")).toBeVisible();

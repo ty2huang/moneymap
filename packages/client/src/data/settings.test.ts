@@ -7,6 +7,8 @@ test("names time zones", () => {
   expect(zoneText("America/Toronto")).toBe("Eastern — Toronto");
   expect(zoneText("America/Kentucky/Louisville")).toBe("Louisville, Kentucky");
   expect(zoneText("UTC")).toBe("UTC");
+  expect(zoneText("Etc/GMT+5")).toBe("UTC−5, without daylight saving");
+  expect(zoneText("Etc/GMT-10")).toBe("UTC+10, without daylight saving");
 });
 
 test("says what a start date is", () => {

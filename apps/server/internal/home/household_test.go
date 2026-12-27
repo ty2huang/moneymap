@@ -12,6 +12,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -115,5 +116,42 @@ func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	zone = "America/Vancouver"
-	check(open(), "after a restart", "America/Vancouver")
+	h = open()
+	check(h, "after a restart", "America/Vancouver")
+
+	backup := func() string {
+		t.Helper()
+		copied := filepath.Join(t.TempDir(), "backup.db")
+		if err := h.Snapshot(t.Context(), copied); err != nil {
+			t.Fatal(err)
+		}
+		return copied
+	}
+	restore := func(path string) {
+		t.Helper()
+		if err := h.Replace(t.Context(), path, func() error { return nil }); err != nil {
+			t.Fatal(err)
+		}
+	}
+	jordan := member.Member{HouseholdID: "h", UserID: "jordan", Role: homev1.Role_ROLE_OWNER}
+	if added, err := h.records.AddSample(t.Context(), jordan); err != nil || !added {
+		t.Fatalf("the sample was added: %v (%v)", added, err)
+	}
+	old := backup()
+	zone = "Asia/Tokyo"
+	if err := h.followTimeZone(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	zone = ""
+	restore(old)
+	check(h, "after restoring a backup from another time zone", "Asia/Tokyo")
+
+	inTokyo := backup()
+	if err := h.Close(); err != nil {
+		t.Fatal(err)
+	}
+	path = filepath.Join(t.TempDir(), "new.db")
+	h = open()
+	restore(inTokyo)
+	check(h, "after restoring a backup on a new computer", "Asia/Tokyo")
 }

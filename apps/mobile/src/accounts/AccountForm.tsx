@@ -4,7 +4,7 @@ import {
   fieldsOf,
   ownerHint,
   readAccount,
-  withType,
+  withOnlyOwner,
 } from "@moneymap/client/accounts/accountFields";
 import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { changesTo } from "@moneymap/client/data/changes";
@@ -65,13 +65,14 @@ function Form({ account, type }: FormProps) {
   const trades = useHouseholdState((s) => s.records.trade);
   const assets = useHouseholdState((s) => s.records.asset);
   const today = todayISO();
-  const [fields, setFields] = useState(() => {
-    const opened = fieldsOf(account, home, today);
-    return type ? withType(opened, type, people) : opened;
-  });
+  const [chosen, setChosen] = useState(() => ({
+    ...fieldsOf(account, home, today),
+    ...(type && { type }),
+  }));
+  const fields = withOnlyOwner(chosen, account, people);
   const [problems, setProblems] = useState<AccountProblems>({});
   const change = (patch: Partial<AccountFields>) => {
-    setFields((now) => ({ ...now, ...patch }));
+    setChosen((now) => ({ ...now, ...patch }));
     setProblems({});
   };
   const close = () => router.back();
@@ -125,7 +126,7 @@ function Form({ account, type }: FormProps) {
           options={typeOptions}
           text={ACCOUNT_TYPES[fields.type].label}
           value={fields.type}
-          onChange={(type) => change(withType(fields, type, people))}
+          onChange={(type) => change({ type })}
         />
       </Fields>
       <Fields>

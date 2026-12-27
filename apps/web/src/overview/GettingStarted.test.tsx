@@ -17,12 +17,11 @@ import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
 import { GettingStarted } from "./GettingStarted";
-import { setIsOpen } from "./gettingStartedFold";
+import { forgetFolds } from "./gettingStartedFold";
 
 afterEach(() => {
   cleanup();
-  setIsOpen("unfinished", true);
-  setIsOpen("finished", false);
+  forgetFolds();
 });
 
 const some = (n: number, fields: object = {}) =>
@@ -35,9 +34,12 @@ interface Options {
   others?: Member[];
   // Missing in local mode.
   name?: string | null;
+  // The household's.
+  id?: string;
 }
 
-async function open({ role = "owner", records = {}, others = [], name = "Lee" }: Options = {}) {
+async function open(options: Options = {}) {
+  const { role = "owner", records = {}, others = [], name = "Lee", id = "h_1" } = options;
   const me: Member = { userId: "u_1", name: "Jordan Lee", role };
   const store = createStore(() => ({
     role,
@@ -59,7 +61,7 @@ async function open({ role = "owner", records = {}, others = [], name = "Lee" }:
   });
   await act(async () => {
     render(
-      <HouseholdContext value={{ client, me, people: [me, ...others], ...(name && { name }) }}>
+      <HouseholdContext value={{ client, me, people: [me, ...others], id, ...(name && { name }) }}>
         <RouterProvider router={router} />
       </HouseholdContext>,
     );
@@ -143,6 +145,17 @@ test("folds once every step is done, but not right when the last one is marked",
   expect(titles()).toHaveLength(5);
   cleanup();
 
+  await open({ role: "editor", records });
+  fireEvent.click(stepOf("Record investments").getByRole("button"));
+  fireEvent.click(fold());
+  fireEvent.click(fold());
+  expect(titles()).toHaveLength(5);
+  cleanup();
+  await open({ role: "editor", records: { ...records, trade: some(1) } });
+  expect(titles()).toHaveLength(5);
+  fireEvent.click(fold());
+  cleanup();
+
   await open({ role: "editor", records: { ...records, trade: some(1) } });
   expect(fold().getAttribute("aria-expanded")).toBe("false");
   expect(titles()).toHaveLength(0);
@@ -156,4 +169,7 @@ test("stays folded for someone who folded it", async () => {
   cleanup();
   await open();
   expect(titles()).toHaveLength(0);
+  cleanup();
+  await open({ id: "h_2" });
+  expect(titles()).toHaveLength(6);
 });

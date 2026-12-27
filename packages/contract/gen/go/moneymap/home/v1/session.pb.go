@@ -1768,9 +1768,10 @@ func (x *LoadPage) GetSeq() uint64 {
 // Apps apply them in order of seq. A gap means one was missed: load again from the last one.
 // Other members' own settings are left out, so changes can be empty.
 type ChangeSet struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Seq           uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
-	CommitId      string                 `protobuf:"bytes,2,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Seq      uint64                 `protobuf:"varint,1,opt,name=seq,proto3" json:"seq,omitempty"`
+	CommitId string                 `protobuf:"bytes,2,opt,name=commit_id,json=commitId,proto3" json:"commit_id,omitempty"`
+	// Empty if the home server made the change by itself, such as to its time zone.
 	UserId        string                 `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	SavedAt       *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=saved_at,json=savedAt,proto3" json:"saved_at,omitempty"`
 	Changes       []*RecordChange        `protobuf:"bytes,5,rep,name=changes,proto3" json:"changes,omitempty"`

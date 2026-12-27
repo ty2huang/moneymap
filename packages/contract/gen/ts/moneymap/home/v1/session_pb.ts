@@ -685,6 +685,8 @@ export type ChangeSet = Message<"moneymap.home.v1.ChangeSet"> & {
   commitId: string;
 
   /**
+   * Empty if the home server made the change by itself, such as to its time zone.
+   *
    * @generated from field: string user_id = 3;
    */
   userId: string;

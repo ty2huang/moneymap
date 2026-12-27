@@ -5,10 +5,13 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
+	"time"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -68,6 +71,40 @@ func (e *edit) applyHouseholdSettings(ctx context.Context, change *homev1.Change
 		return nil, err
 	}
 	return nil, e.remember(typeHouseholdSettings, "update", record, before, next)
+}
+
+// SetTimeZone goes in the history as a change that nobody made. The apps have to be disconnected, because that's what gets
+// them to ask for it.
+func (s *Store) SetTimeZone(ctx context.Context, zone string) error {
+	if !isTimeZone(zone) {
+		return fmt.Errorf("%q isn't a time zone, such as America/Toronto", zone)
+	}
+	return s.inTx(ctx, func(tx *sql.Tx) error {
+		q := db.New(tx)
+		before, err := q.GetHousehold(ctx)
+		if err != nil {
+			return err
+		}
+		e := &edit{q: q, seq: before.LastSeq + 1, now: s.now().UTC().Truncate(time.Millisecond)}
+		next := before
+		next.TimeZone, next.Version = zone, e.seq
+		if err := q.SetTimeZone(ctx, db.SetTimeZoneParams{TimeZone: next.TimeZone, Version: next.Version}); err != nil {
+			return err
+		}
+		record, err := householdRecord(next)
+		if err != nil {
+			return err
+		}
+		if err := e.remember(typeHouseholdSettings, "update", record, before, next); err != nil {
+			return err
+		}
+		commitID := newID()
+		if err := q.InsertCommit(ctx, db.InsertCommitParams{CommitID: commitID, UserID: "", Results: []byte{}}); err != nil {
+			return err
+		}
+		_, err = s.recordHistory(ctx, e, member.Member{}, commitID)
+		return err
+	})
 }
 
 func (e *edit) applyMemberSettings(ctx context.Context, change *homev1.Change) ([]*homev1.Error, error) {

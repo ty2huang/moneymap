@@ -1,6 +1,7 @@
 package home
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
@@ -68,7 +69,7 @@ var (
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
 	following, stop := context.WithCancel(context.Background())
 	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices), stopFollowing: stop}
-	if err := h.open(ctx); err != nil {
+	if err := h.open(ctx, ""); err != nil {
 		stop()
 		return h, err
 	}
@@ -93,7 +94,7 @@ func (h *Household) keepInTimeZone(ctx context.Context) {
 	}
 }
 
-// followTimeZone disconnects the apps if the time zone changed. They load everything again, with the new one.
+// followTimeZone disconnects the apps if the time zone changed. They get the new one when they connect again.
 func (h *Household) followTimeZone(ctx context.Context) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -102,7 +103,7 @@ func (h *Household) followTimeZone(ctx context.Context) error {
 	if h.hub == nil || h.movingOut != "" {
 		return nil
 	}
-	zone, err := h.newTimeZone(ctx)
+	zone, err := h.newTimeZone(ctx, "")
 	if zone == "" || err != nil {
 		return err
 	}
@@ -111,22 +112,25 @@ func (h *Household) followTimeZone(ctx context.Context) error {
 	return h.records.SetTimeZone(ctx, zone)
 }
 
-// newTimeZone is "" if the records are in the right one.
-func (h *Household) newTimeZone(ctx context.Context) (string, error) {
+// newTimeZone is "" if the records are in the right one. last is the one that this household was in, or "" for the
+// records' own.
+func (h *Household) newTimeZone(ctx context.Context, last string) (string, error) {
 	if h.options.TimeZone == nil {
 		return "", nil
 	}
-	last, err := h.records.TimeZone(ctx)
+	own, err := h.records.TimeZone(ctx)
 	if err != nil {
 		return "", err
 	}
-	if zone := h.options.TimeZone(last); zone != last {
+	last = cmp.Or(last, own)
+	if zone := cmp.Or(h.options.TimeZone(last), last); zone != own {
 		return zone, nil
 	}
 	return "", nil
 }
 
-func (h *Household) open(ctx context.Context) error {
+// open puts the records in newTimeZone's zone.
+func (h *Household) open(ctx context.Context, last string) error {
 	records, err := store.Open(ctx, h.options.Path, h.options.Household)
 	if err != nil {
 		return err
@@ -136,7 +140,7 @@ func (h *Household) open(ctx context.Context) error {
 		records.OnPeople()
 	}
 	h.records = records
-	if zone, err := h.newTimeZone(ctx); err != nil {
+	if zone, err := h.newTimeZone(ctx, last); err != nil {
 		return errors.Join(err, h.close())
 	} else if zone != "" {
 		if err := records.SetTimeZone(ctx, zone); err != nil {
@@ -325,25 +329,35 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 	}
 	// Stopping halfway would leave nothing open.
 	ctx = context.WithoutCancel(ctx)
+	// The restored records can be from a computer in another time zone. They still say more than new ones do.
+	running, err := h.records.Describe(ctx)
+	if err != nil {
+		h.letAppsIn()
+		return err
+	}
+	last := ""
+	if !running.IsUntouched {
+		last = running.TimeZone.String()
+	}
 	if err := h.close(); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	// A second name for the old database, so that a power cut never leaves the server without one.
 	old := h.options.Path + ".replaced"
 	if err := fileswap.Remove(ctx, old); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	if err := os.Link(h.options.Path, old); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	if err := fileswap.Rename(ctx, path, h.options.Path); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
-	if err := h.open(ctx); err != nil {
+	if err := h.open(ctx, last); err != nil {
 		if undo := fileswap.Rename(ctx, old, h.options.Path); undo != nil {
 			return errors.Join(err, undo)
 		}
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	// The next Replace tries again, and the new records are already in use.
 	if err := fileswap.Remove(ctx, old); err != nil {

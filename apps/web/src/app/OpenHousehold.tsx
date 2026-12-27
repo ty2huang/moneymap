@@ -202,7 +202,8 @@ export const showFirstPage = () => router.history.replace("/");
 interface Props {
   me: Member;
   people: Member[];
-  // Missing in local mode, along with the switcher and the server.
+  // Missing in local mode, along with the name, the switcher and the server.
+  id?: string;
   name?: string;
   switcher?: Switcher;
   server?: ServerPlace | undefined;
@@ -223,7 +224,7 @@ interface Props {
 
 // Give it a key that changes with the person or the household, because it keeps the first getAccess.
 export function OpenHousehold(props: Props) {
-  const { me, people, name, getAccess, onRefusal, renewEveryMs } = props;
+  const { me, people, id, name, getAccess, onRefusal, renewEveryMs } = props;
   const { footer, onServerChanged } = props;
   const { switcher, server, householdPage, devicesPage, serverUpdate, userMenu } = props;
   const connect = () =>
@@ -252,8 +253,8 @@ export function OpenHousehold(props: Props) {
   // Records that are open stay open, so that nothing half typed is lost.
   const update = !isLoaded || isRefused ? serverUpdate : null;
   const opened = useMemo(
-    () => ({ client, me, people, ...(name && { name }) }),
-    [client, me, people, name],
+    () => ({ client, me, people, ...(id && { id }), ...(name && { name }) }),
+    [client, me, people, id, name],
   );
   return (
     <HouseholdContext value={opened}>

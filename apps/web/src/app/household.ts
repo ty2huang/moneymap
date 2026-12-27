@@ -14,7 +14,8 @@ export interface Household {
   client: HouseholdClient;
   me: Member;
   people: Member[];
-  // Missing in local mode, where a household has no name.
+  // Both missing in local mode.
+  id?: string;
   name?: string;
 }
 

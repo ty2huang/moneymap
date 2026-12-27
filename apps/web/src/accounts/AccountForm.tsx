@@ -4,7 +4,7 @@ import {
   fieldsOf,
   ownerHint,
   readAccount,
-  withType,
+  withOnlyOwner,
 } from "@moneymap/client/accounts/accountFields";
 import { ACCOUNT_GROUPS, ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import type { Account, AccountType } from "@moneymap/client/data/model";
@@ -50,10 +50,11 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
   const trades = useHouseholdState((s) => s.records.trade);
   const assets = useHouseholdState((s) => s.records.asset);
   const today = todayISO();
-  const [fields, setFields] = useState(() => fieldsOf(account, home, today));
+  const [chosen, setChosen] = useState(() => fieldsOf(account, home, today));
+  const fields = withOnlyOwner(chosen, account, people);
   const [problems, setProblems] = useState<AccountProblems>({});
   const institutions = useId();
-  const change = (patch: Partial<AccountFields>) => setFields((now) => ({ ...now, ...patch }));
+  const change = (patch: Partial<AccountFields>) => setChosen((now) => ({ ...now, ...patch }));
 
   const group = groupOf(fields);
   const owed = isOwed(group);
@@ -101,9 +102,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
               {...field}
               className="select"
               value={fields.type}
-              onChange={(e) =>
-                setFields((now) => withType(now, e.target.value as AccountType, people))
-              }
+              onChange={(e) => change({ type: e.target.value as AccountType })}
             >
               {ACCOUNT_GROUPS.map((x) => (
                 <optgroup key={x.group} label={x.label}>

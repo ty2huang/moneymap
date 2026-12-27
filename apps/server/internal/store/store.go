@@ -183,14 +183,6 @@ func (s *Store) TimeZone(ctx context.Context) (string, error) {
 	return row.TimeZone, err
 }
 
-// SetTimeZone needs every app disconnected, because they only load it again when they connect.
-func (s *Store) SetTimeZone(ctx context.Context, zone string) error {
-	if !isTimeZone(zone) {
-		return fmt.Errorf("%q isn't a time zone, such as America/Toronto", zone)
-	}
-	return db.New(s.sql).SetTimeZone(ctx, db.SetTimeZoneParams{TimeZone: zone, Epoch: newID()})
-}
-
 func (s *Store) today(household db.Household) (string, error) {
 	location, err := time.LoadLocation(household.TimeZone)
 	if err != nil {

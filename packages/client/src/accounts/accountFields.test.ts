@@ -6,7 +6,7 @@ import {
   fieldsOf,
   ownerHint,
   readAccount,
-  withType,
+  withOnlyOwner,
 } from "./accountFields";
 
 const TODAY = "2026-12-22";
@@ -84,14 +84,20 @@ describe("an account’s form", () => {
     expect(ownerHint({ type: "rrsp" })).toContain("RRSPs can’t be joint");
     expect(ownerHint({ type: "savings" })).toBeNull();
 
-    const fields = fieldsOf(null, "CAD", TODAY);
+    const choose = (patch: Partial<AccountFields>) => ({
+      ...fieldsOf(null, "CAD", TODAY),
+      ...patch,
+    });
     const me = { userId: "u", name: "Jordan", role: "owner" } as const;
     const left = { userId: "x", name: "Alex", role: "editor", hasLeft: true } as const;
     const sam = { userId: "v", name: "Sam", role: "editor" } as const;
-    expect(withType(fields, "fhsa", [me, left])).toMatchObject({ type: "fhsa", ownerId: "u" });
-    expect(withType(fields, "fhsa", [me, sam])).toMatchObject({ type: "fhsa", ownerId: "" });
-    expect(withType(fields, "savings", [me])).toMatchObject({ type: "savings", ownerId: "" });
-    expect(withType({ ...fields, ownerId: "v" }, "rrsp", [me])).toMatchObject({ ownerId: "v" });
+    expect(withOnlyOwner(choose({ type: "fhsa" }), null, [me, left]).ownerId).toBe("u");
+    expect(withOnlyOwner(choose({ type: "fhsa" }), null, [me, sam]).ownerId).toBe("");
+    expect(withOnlyOwner(choose({ type: "savings" }), null, [me]).ownerId).toBe("");
+    expect(withOnlyOwner(choose({ type: "rrsp", ownerId: "v" }), null, [me]).ownerId).toBe("v");
+    const joint = { type: "tfsa" } as Account;
+    expect(withOnlyOwner(choose({ type: "tfsa" }), joint, [me]).ownerId).toBe("");
+    expect(withOnlyOwner(choose({ type: "rrsp" }), joint, [me]).ownerId).toBe("u");
   });
 
   test("leaves out what doesn’t apply to the type", () => {

@@ -3,7 +3,7 @@ import { Link } from "@tanstack/react-router";
 import { useId, useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
 import { Icon } from "../ui/Icon";
-import { type Phase, setIsOpen, useIsOpen } from "./gettingStartedFold";
+import { type Phase, useFold } from "./gettingStartedFold";
 import { isDone, type Progress, STEPS, setupProgress } from "./setup";
 
 export function GettingStarted() {
@@ -14,11 +14,17 @@ export function GettingStarted() {
   const progress = setupProgress(records, { ...me, role }, people, name !== undefined);
   const done = progress.filter(isDone).length;
   const isFinished = done === progress.length;
-  // As it was when the page opened, so that it doesn't fold right when someone marks the last step.
-  const [phase] = useState<Phase>(isFinished ? "finished" : "unfinished");
-  const isOpen = useIsOpen(phase);
+  const current: Phase = isFinished ? "finished" : "unfinished";
+  // As it was when they last folded it or opened the page, so that it doesn't fold right when they mark the last step.
+  const [phase, setPhase] = useState(current);
+  const [isOpen, setIsOpen] = useFold(phase);
   const next = progress.find((p) => !isDone(p));
   if (role === "viewer") return null;
+
+  function toggle() {
+    setPhase(current);
+    setIsOpen(current, !isOpen);
+  }
 
   function mark(step: SetupStep, isMarked: boolean) {
     const marked = records.memberSettings.get(me.userId)?.setupStepsDone ?? [];
@@ -35,7 +41,7 @@ export function GettingStarted() {
         <Icon name={isOpen ? "chevronDown" : "chevronRight"} size={16} />
         <div className="gs-title">
           <h2 id={id}>
-            <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(phase, !isOpen)}>
+            <button type="button" aria-expanded={isOpen} onClick={toggle}>
               Getting started
             </button>
           </h2>

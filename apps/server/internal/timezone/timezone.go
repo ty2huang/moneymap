@@ -2,7 +2,7 @@
 package timezone
 
 import (
-	"strings"
+	"fmt"
 	"time"
 	_ "time/tzdata" // Windows has no time zone database that Go can read.
 )
@@ -18,12 +18,22 @@ func OfComputer(last string) string {
 	return name
 }
 
-// nameIn finds the name in the path of a time zone's file, such as /usr/share/zoneinfo/America/Toronto.
-func nameIn(path string) string {
-	_, name, _ := strings.Cut(path, "zoneinfo/")
-	// Some computers have two more copies of every zone, whose names browsers don't know.
-	for _, folder := range []string{"posix/", "right/"} {
-		name = strings.TrimPrefix(name, folder)
+// withoutDaylightSaving is for a computer that stays offset seconds east of UTC all year, although it's set to the named
+// zone. No name stands for every such offset, so the name stays the same for one that isn't in whole hours.
+func withoutDaylightSaving(name string, offset int) string {
+	zone, err := time.LoadLocation(name)
+	if err != nil || offset%3600 != 0 {
+		return name
 	}
-	return name
+	year := time.Now().Year()
+	_, winter := time.Date(year, time.January, 1, 0, 0, 0, 0, zone).Zone()
+	_, summer := time.Date(year, time.July, 1, 0, 0, 0, 0, zone).Zone()
+	if winter == offset && summer == offset {
+		return name
+	}
+	if offset == 0 {
+		return "UTC"
+	}
+	// These names have the sign the other way around: Etc/GMT+5 is UTC−5. See https://data.iana.org/time-zones/tzdb/etcetera
+	return fmt.Sprintf("Etc/GMT%+d", -offset/3600)
 }

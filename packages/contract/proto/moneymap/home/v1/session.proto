@@ -208,6 +208,7 @@ message LoadPage {
 message ChangeSet {
   uint64 seq = 1;
   string commit_id = 2;
+  // Empty if the home server made the change by itself, such as to its time zone.
   string user_id = 3;
   google.protobuf.Timestamp saved_at = 4;
   repeated RecordChange changes = 5;

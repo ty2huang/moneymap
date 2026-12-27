@@ -25,14 +25,26 @@ func TestTheNamesOfWindowsZones(t *testing.T) {
 	}
 }
 
-func TestTheLastNameOfTheSameZoneIsKept(t *testing.T) {
-	zone := setting()
-	for _, country := range []string{"CA", "US", "MX", "GB", "FR", "AU", ""} {
-		if last := inIANA(zone, country); last == "" || read(last) != last {
-			t.Errorf("%q became %q", last, read(last))
+func TestTheNameForWhatWindowsIsSetTo(t *testing.T) {
+	eastern := zoneSetting{zone: "Eastern Standard Time"}
+	fixed := zoneSetting{zone: "Eastern Standard Time", isFixed: true, offset: -5 * 3600}
+	for _, test := range []struct {
+		setting    zoneSetting
+		last, want string
+	}{
+		{eastern, "", "America/Toronto"},
+		{eastern, "America/New_York", "America/New_York"},
+		{eastern, "Asia/Kathmandu", "America/Toronto"},
+		{eastern, "Etc/GMT+5", "America/Toronto"},
+		{fixed, "America/New_York", "Etc/GMT+5"},
+		{fixed, "Etc/GMT+5", "Etc/GMT+5"},
+		{zoneSetting{}, "America/Toronto", ""},
+	} {
+		if got := test.setting.name(test.last, "CA"); got != test.want {
+			t.Errorf("%+v after %q is %q, not %q", test.setting, test.last, got, test.want)
 		}
 	}
-	if got := read("Asia/Kathmandu"); got == "Asia/Kathmandu" {
-		t.Errorf("%s stayed in Nepal", zone)
+	if s := setting(); inIANA(s.zone, "") == "" {
+		t.Errorf("this computer is set to %+v", s)
 	}
 }

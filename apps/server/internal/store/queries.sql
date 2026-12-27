@@ -11,7 +11,7 @@ UPDATE household SET last_seq = ? WHERE only_row = 1;
 UPDATE household SET epoch = ? WHERE only_row = 1;
 
 -- name: SetTimeZone :exec
-UPDATE household SET time_zone = ?, epoch = ? WHERE only_row = 1;
+UPDATE household SET time_zone = ?, version = ? WHERE only_row = 1;
 
 -- name: UpdateHouseholdSettings :exec
 UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1;
@@ -351,9 +351,14 @@ UPDATE activity SET record_count = record_count + sqlc.arg(more), last_at = sqlc
 -- name: GetLastCommitID :one
 SELECT CAST(ifnull((SELECT commit_id FROM change_sets ORDER BY seq DESC LIMIT 1), '') AS TEXT) AS commit_id;
 
+-- name: GetLastChangeByPerson :one
+SELECT CAST(ifnull((
+  SELECT change_sets.saved_at FROM change_sets JOIN commits ON commits.commit_id = change_sets.commit_id
+  WHERE commits.user_id != '' ORDER BY change_sets.seq DESC LIMIT 1
+), '') AS TEXT) AS saved_at;
+
 -- name: DescribeRecords :one
-SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last_change_at,
-  (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions;
+SELECT (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions;
 
 -- name: ListPeople :many
 SELECT * FROM people;

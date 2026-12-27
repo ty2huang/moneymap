@@ -43,15 +43,16 @@ export function fieldsOf(account: Account | null, home: Currency, today: string)
   };
 }
 
-// Someone who's alone doesn't have to choose who owns a registered account.
-export function withType(
-  fields: AccountFields,
-  type: AccountType,
+// Someone who's alone doesn't have to choose who owns a registered account, unless it's one that was joint until now. The
+// form keeps what was chosen, because the owner has to go again with the type.
+export function withOnlyOwner(
+  chosen: AccountFields,
+  opened: Account | null,
   people: readonly Member[],
 ): AccountFields {
   const [first, ...others] = people.filter((p) => !p.hasLeft);
-  const isChosen = fields.ownerId !== "" || !planOf({ type }) || !first || others.length > 0;
-  return { ...fields, type, ...(!isChosen && { ownerId: first.userId }) };
+  const isUpToThem = !planOf(chosen) || chosen.type === opened?.type || !first || others.length > 0;
+  return chosen.ownerId || isUpToThem ? chosen : { ...chosen, ownerId: first.userId };
 }
 
 // Null if it can be joint.

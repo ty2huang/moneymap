@@ -376,17 +376,70 @@ func TestTodayFollowsTheHouseholdsTimeZone(t *testing.T) {
 	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-22" {
 		t.Errorf("today = %q (%v), want 2026-12-22", state.Today, err)
 	}
+	f.add(expense, 1, 0)
 	before, _ := f.State(t.Context(), owner)
+	backedUp, err := f.Describe(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.now = func() time.Time { return time.Date(2026, 12, 23, 4, 0, 0, 0, time.UTC) }
 	if err := f.SetTimeZone(t.Context(), "Europe/London"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || state.Epoch == before.Epoch {
+	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || state.Epoch != before.Epoch {
 		t.Errorf("after moving to London: %v (%v), before: %v", state, err, before)
+	}
+	loaded, err := f.Load(t.Context(), owner, before.Epoch, before.Seq)
+	if err != nil || loaded.Everything || len(loaded.ChangeSets) != 1 {
+		t.Fatalf("an app that was here before gets %v (%v)", loaded, err)
+	}
+	if got := loaded.ChangeSets[0].GetChanges()[0].GetRecord().GetHouseholdSettings().GetTimeZone(); got != "Europe/London" {
+		t.Errorf("it's told that the time zone is %s", got)
+	}
+	records, err := f.Describe(t.Context())
+	if err != nil || records.Version == backedUp.Version {
+		t.Errorf("a backup made before counts as up to date (%v)", err)
+	}
+	copied := filepath.Join(t.TempDir(), "copy.db")
+	if err := f.Snapshot(t.Context(), copied); err != nil {
+		t.Fatal(err)
+	}
+	contents, err := PrepareRestored(t.Context(), copied, home, false)
+	if want := time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC); err != nil || !contents.LastChange.Equal(want) {
+		t.Errorf("the last change was at %v (%v), not %v", contents.LastChange, err, want)
 	}
 	for _, zone := range []string{"", "Local", "Mars/Base"} {
 		if err := f.SetTimeZone(t.Context(), zone); err == nil {
 			t.Errorf("%q was taken as a time zone", zone)
 		}
+	}
+}
+
+func TestATimeZoneAloneLeavesTheRecordsUntouched(t *testing.T) {
+	f := setUp(t)
+	if err := f.SetTimeZone(t.Context(), "Europe/London"); err != nil {
+		t.Fatal(err)
+	}
+	if records, err := f.Describe(t.Context()); err != nil || !records.IsUntouched {
+		t.Errorf("got %v (%v)", records, err)
+	}
+	f.add(expense, 1, 0)
+	if records, err := f.Describe(t.Context()); err != nil || records.IsUntouched {
+		t.Errorf("after an expense: %v (%v)", records, err)
+	}
+}
+
+func TestTheSampleUsesTheHouseholdsOwnFastFood(t *testing.T) {
+	s, err := Open(t.Context(), filepath.Join(t.TempDir(), "household.db"), home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = s.Close() }()
+	if _, err := s.sql.ExecContext(t.Context(), "UPDATE categories SET id = 'own', name = 'FAST FOOD', builtin = 0 WHERE id = 'food-and-drink.fast-food'"); err != nil {
+		t.Fatal(err)
+	}
+	if added, err := s.AddSample(t.Context(), owner); err != nil || !added {
+		t.Errorf("got %v (%v), want the whole sample", added, err)
 	}
 }
 

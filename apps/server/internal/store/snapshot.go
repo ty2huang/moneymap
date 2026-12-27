@@ -59,17 +59,21 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 	if err != nil {
 		return Description{}, err
 	}
+	lastChange, err := q.GetLastChangeByPerson(ctx)
+	if err != nil {
+		return Description{}, err
+	}
 	zone, err := time.LoadLocation(row.TimeZone)
 	version := row.Epoch + "/" + last
 	people, peopleErr := s.peopleVersion(ctx)
 	if people != "" {
 		version += "/" + people
 	}
-	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: version}, errors.Join(err, peopleErr)
+	return Description{TimeZone: zone, IsUntouched: lastChange == "", Version: version}, errors.Join(err, peopleErr)
 }
 
 type Contents struct {
-	LastChange             time.Time // zero if nothing was ever changed
+	LastChange             time.Time // zero if nobody ever changed anything
 	Accounts, Transactions int64
 	WasOtherHousehold      bool
 	Currency               string // the household's main one
@@ -112,8 +116,12 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 	contents = Contents{
 		Accounts: row.Accounts, Transactions: row.Transactions, WasOtherHousehold: isOther, Currency: settings.Currency,
 	}
-	if row.LastChangeAt != "" {
-		if contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt); err != nil {
+	lastChange, err := q.GetLastChangeByPerson(ctx)
+	if err != nil {
+		return contents, err
+	}
+	if lastChange != "" {
+		if contents.LastChange, err = time.Parse(time.RFC3339Nano, lastChange); err != nil {
 			return contents, err
 		}
 	}

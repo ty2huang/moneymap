@@ -184,20 +184,18 @@ func (q *Queries) DeleteTransfer(ctx context.Context, id string) error {
 }
 
 const describeRecords = `-- name: DescribeRecords :one
-SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last_change_at,
-  (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions
+SELECT (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions
 `
 
 type DescribeRecordsRow struct {
-	LastChangeAt string `json:"last_change_at"`
-	Accounts     int64  `json:"accounts"`
-	Transactions int64  `json:"transactions"`
+	Accounts     int64 `json:"accounts"`
+	Transactions int64 `json:"transactions"`
 }
 
 func (q *Queries) DescribeRecords(ctx context.Context) (DescribeRecordsRow, error) {
 	row := q.db.QueryRowContext(ctx, describeRecords)
 	var i DescribeRecordsRow
-	err := row.Scan(&i.LastChangeAt, &i.Accounts, &i.Transactions)
+	err := row.Scan(&i.Accounts, &i.Transactions)
 	return i, err
 }
 
@@ -400,6 +398,20 @@ func (q *Queries) GetInvite(ctx context.Context, key []byte) (Invite, error) {
 	var i Invite
 	err := row.Scan(&i.Key, &i.MadeAt, &i.UsedBy)
 	return i, err
+}
+
+const getLastChangeByPerson = `-- name: GetLastChangeByPerson :one
+SELECT CAST(ifnull((
+  SELECT change_sets.saved_at FROM change_sets JOIN commits ON commits.commit_id = change_sets.commit_id
+  WHERE commits.user_id != '' ORDER BY change_sets.seq DESC LIMIT 1
+), '') AS TEXT) AS saved_at
+`
+
+func (q *Queries) GetLastChangeByPerson(ctx context.Context) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLastChangeByPerson)
+	var saved_at string
+	err := row.Scan(&saved_at)
+	return saved_at, err
 }
 
 const getLastCommitID = `-- name: GetLastCommitID :one
@@ -2397,16 +2409,16 @@ func (q *Queries) SetLastSeq(ctx context.Context, lastSeq int64) error {
 }
 
 const setTimeZone = `-- name: SetTimeZone :exec
-UPDATE household SET time_zone = ?, epoch = ? WHERE only_row = 1
+UPDATE household SET time_zone = ?, version = ? WHERE only_row = 1
 `
 
 type SetTimeZoneParams struct {
 	TimeZone string `json:"time_zone"`
-	Epoch    string `json:"epoch"`
+	Version  int64  `json:"version"`
 }
 
 func (q *Queries) SetTimeZone(ctx context.Context, arg SetTimeZoneParams) error {
-	_, err := q.db.ExecContext(ctx, setTimeZone, arg.TimeZone, arg.Epoch)
+	_, err := q.db.ExecContext(ctx, setTimeZone, arg.TimeZone, arg.Version)
 	return err
 }
 

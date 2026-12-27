@@ -166,7 +166,7 @@ export function PairedHousehold(props: Props) {
     <>
       <Connected
         key={keyId(linked.key.publicKey)}
-        householdId={householdId}
+        id={householdId}
         me={me}
         people={details.people}
         name={household.name}
@@ -230,17 +230,23 @@ export function PairedHousehold(props: Props) {
 
 const issueIn = ({ server }: Household) => server && issueOf(server);
 
-type ConnectedProps = { householdId: string } & Omit<
+type ConnectedProps = { id: string } & Omit<
   ComponentProps<typeof OpenHousehold>,
   "getAccess" | "onRefusal" | "renewEveryMs" | "onServerChanged"
 >;
 
-function Connected({ householdId, ...props }: ConnectedProps) {
+function Connected(props: ConnectedProps) {
   const queries = useQueryClient();
   const { user, linked } = useLinked();
   const lookAtDevices = useLookAtDevices(user.id);
   const [access] = useState(
-    () => new HouseholdAccess({ householdId, device: linked, accessTokens, servers: knownServers }),
+    () =>
+      new HouseholdAccess({
+        householdId: props.id,
+        device: linked,
+        accessTokens,
+        servers: knownServers,
+      }),
   );
 
   function lookAgain(refusal: Refusal) {
