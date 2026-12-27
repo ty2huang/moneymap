@@ -14,3 +14,16 @@ func TestInstalledServicesStartTheServerWithoutACommand(t *testing.T) {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
 	}
 }
+
+func TestOnlyRunOrOptionsStartTheServer(t *testing.T) {
+	for _, args := range [][]string{nil, {"help"}, {"-h"}, {"-help"}, {"--help"}} {
+		if !wantsCommandList(args) {
+			t.Errorf("%q doesn't list the commands", args)
+		}
+	}
+	for _, args := range [][]string{{"run"}, {"-data", "records"}} {
+		if wantsCommandList(args) {
+			t.Errorf("%q doesn't start the server", args)
+		}
+	}
+}

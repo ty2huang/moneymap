@@ -84,11 +84,16 @@ moneymap-server version     prints which version this is
 moneymap-server run         runs a server in this terminal until you close it; -help shows its options
 `)
 
+func wantsCommandList(args []string) bool {
+	return len(args) == 0 || len(args) == 1 && slices.Contains([]string{"help", "-h", "-help", "--help"}, args[0])
+}
+
 func command(args []string) error {
-	switch strings.Join(args, " ") {
-	case "", "-h", "-help", "--help":
+	if wantsCommandList(args) {
 		fmt.Print(commandList)
 		return nil
+	}
+	switch strings.Join(args, " ") {
 	case "install":
 		if defaultCloud == "" {
 			return errors.New("this build can't be installed, because it wasn't given a cloud to connect to; see apps/server/README.md")
