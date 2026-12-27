@@ -1,5 +1,3 @@
-import { groupOf, isOwed } from "../data/accounts";
-import type { Records } from "../data/model";
 import type { Balances, NetWorth, Totals } from "../data/reports";
 import { type Currency, money } from "../lib/money";
 
@@ -8,26 +6,15 @@ export function greeting(hour = new Date().getHours()) {
   return hour < 18 ? "Good afternoon" : "Good evening";
 }
 
-const counted = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-
-export function countsOf({ account, asset }: Pick<Records, "account" | "asset">) {
-  const accounts = [...account.values()].filter((a) => !a.disabledOn);
-  const owed = accounts.filter((a) => isOwed(groupOf(a))).length;
-  const assets = [...asset.values()].filter((a) => !a.soldOn).length;
-  return {
-    owned: `${counted(accounts.length - owed, "account", "accounts")} · ${counted(assets, "asset", "assets")}`,
-    owed: counted(owed, "card or loan", "cards & loans"),
-  };
-}
-
-// Without an exchange rate for every account, net worth leaves out the ones without. Undefined until the server has
-// worked them out.
+// Undefined until the server has worked them out. From the same report as the trend if possible, because the balances can
+// be from before or after an edit that it has.
 export const totalsNow = (
-  balances: Balances | undefined,
   netWorth: NetWorth | undefined,
+  balances: Balances | undefined,
 ): { totals: Totals | undefined; leftOut: readonly Currency[] } => ({
-  totals: balances && (balances.totals ?? netWorth?.points.at(-1)?.totals),
-  leftOut: balances && !balances.totals ? (netWorth?.leftOut ?? []) : [],
+  totals: netWorth?.points.at(-1)?.totals ?? balances?.totals ?? undefined,
+  // Net worth also names those that are only missing in earlier months. Balances have no totals if any is missing today.
+  leftOut: balances?.totals === null ? (netWorth?.leftOut ?? []) : [],
 });
 
 export const wholeText = (cents: number | undefined, home: Currency) =>

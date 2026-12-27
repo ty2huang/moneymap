@@ -5,6 +5,7 @@ import { type Months, monthsOf } from "@moneymap/client/lib/months";
 import type { IconName } from "@moneymap/client/look/icons";
 import { wholeText } from "@moneymap/client/overview/summary";
 import { choicesOf, hiddenAfter } from "@moneymap/client/reports/categoryChoices";
+import { flowsIn } from "@moneymap/client/reports/flows";
 import { makePivot, type Pivot, type PivotRow } from "@moneymap/client/reports/pivot";
 import { useRouter } from "expo-router";
 import { useState } from "react";
@@ -34,7 +35,7 @@ import { CategoryChip } from "./CategoryChip";
 import { CategoryLines } from "./CategoryLines";
 import { FlowBars } from "./FlowBars";
 import { useSections } from "./useSections";
-import { behind, flowBars, flowsIn, linesFor, monthsShown, titleFor } from "./view";
+import { behind, flowBars, linesFor, monthsShown, titleFor } from "./view";
 
 const MODES = [
   { key: "net", label: "Net" },

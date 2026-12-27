@@ -43,11 +43,10 @@ export function regionOf(zone: string): string {
   return !place || area === "Etc" ? OTHER : (REGIONS[area] ?? area);
 }
 
-// Such as "Eastern — Toronto" or, in a sentence, "Eastern (Toronto)". Those without a name of their
-// own are like "Louisville, Kentucky".
-export function zoneText(zone: string, { inSentence = false } = {}): string {
+// Such as "Eastern — Toronto". Those without a name of their own are like "Louisville, Kentucky".
+export function zoneText(zone: string): string {
   const own = named.get(zone);
-  if (own) return inSentence ? `${own.name} (${own.city})` : `${own.name} — ${own.city}`;
+  if (own) return `${own.name} — ${own.city}`;
   const [area = "", ...place] = zone.replace(/_/g, " ").split("/");
   return place.reverse().join(", ") || area;
 }

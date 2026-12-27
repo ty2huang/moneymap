@@ -1,21 +1,15 @@
-import { fetchNetWorth } from "@moneymap/client/data/reports";
+import type { NetWorth } from "@moneymap/client/data/reports";
 import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
+import { wholeText } from "@moneymap/client/overview/summary";
+import { lineOf, type Trend, trendOf } from "@moneymap/client/overview/trend";
 import { useIsFocused, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { Households, useHouseholdChoices } from "../household/Households";
-import {
-  useBalances,
-  useHomeCurrency,
-  useHousehold,
-  useReport,
-  useSettings,
-  useToday,
-} from "../household/household";
+import { useHomeCurrency, useHousehold, useSettings, useToday } from "../household/household";
 import { Avatar } from "../ui/Avatar";
 import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
@@ -23,7 +17,6 @@ import { LightStatusBar } from "../ui/LightStatusBar";
 import { Place, Trail } from "../ui/Trail";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
-import { lineOf, type Trend, trendOf } from "./trend";
 
 const HILLS = [
   { x: 330, y: 70, rings: 9, innermost: 18, gap: 24, seed: 0.4 },
@@ -33,12 +26,17 @@ const CHART_HEIGHT = 118;
 // So that the mark for today isn't cut off.
 const AFTER_TODAY = 34;
 
-export function Hero() {
+interface Props {
+  // Both are undefined until the server has worked them out.
+  worth: number | undefined;
+  netWorth: NetWorth | undefined;
+  leftOut: readonly Currency[];
+}
+
+export function Hero({ worth, netWorth, leftOut }: Props) {
   const home = useHomeCurrency();
   const today = useToday();
   const startFrom = startFor(useSettings(), "netWorth");
-  const netWorth = useReport(["netWorth"], fetchNetWorth);
-  const { totals, leftOut } = totalsNow(useBalances(), netWorth);
   const trend = netWorth && trendOf(netWorth, startFrom, today);
   // Another tab, or a page over this one, has a light top.
   const isOnScreen = useIsFocused();
@@ -57,17 +55,16 @@ export function Hero() {
           maxFontSizeMultiplier={1.2}
           style={styles.amount}
         >
-          {wholeText(totals?.netWorth, home)}
+          {wholeText(worth, home)}
         </Txt>
         {trend && <Change trend={trend} home={home} />}
         {leftOut.length > 0 && (
           <Txt look="small" color={colors.onDeep}>
-            Accounts in {leftOut.join(" and ")} are left out, because there’s no exchange rate for
-            today yet.
+            Accounts in {leftOut.join(" and ")} are left out, because there’s no exchange rate yet.
           </Txt>
         )}
       </View>
-      {trend ? <Chart values={trend.values} /> : <View style={styles.noChart} />}
+      {trend ? <Chart trend={trend} /> : <View style={styles.noChart} />}
     </View>
   );
 }
@@ -104,27 +101,25 @@ function Household() {
 }
 
 function Change({ trend: { change, since }, home }: { trend: Trend; home: Currency }) {
-  const amount = money(Math.abs(change), home, { whole: true });
+  const amount = change ? money(Math.abs(change), home, { whole: true }) : "No change";
+  const direction = change ? (change < 0 ? "Down " : "Up ") : "";
   const day = fmtDate(since, { month: "short", day: "numeric", year: "numeric" });
   return (
-    <View
-      style={styles.change}
-      accessibilityLabel={`${change < 0 ? "Down" : "Up"} ${amount} since ${day}`}
-    >
+    <View style={styles.change} accessibilityLabel={`${direction}${amount} since ${day}`}>
       {change !== 0 && (
         <Icon name={change < 0 ? "arrowDown" : "arrowUp"} size={17} color={colors.trail} />
       )}
       <Txt isNumber color={colors.trail} style={styles.changeText}>
-        {change ? amount : "No change"} since {day}
+        {amount} since {day}
       </Txt>
     </View>
   );
 }
 
 // The amounts above say the same, so screen readers skip it.
-function Chart({ values }: { values: readonly number[] }) {
+function Chart({ trend }: { trend: Trend }) {
   const { width } = useWindowDimensions();
-  const points = lineOf(values, { width: width - AFTER_TODAY, top: 14, bottom: 84 });
+  const points = lineOf(trend.points, { width: width - AFTER_TODAY, top: 14, bottom: 84 });
   const [x, y] = points.at(-1) ?? [0, 0];
   const line = points.map((point, i) => `${i ? "L" : "M"}${point.map((n) => n.toFixed(1))}`);
   const d = line.join("");

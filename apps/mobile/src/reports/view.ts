@@ -3,6 +3,7 @@ import type { ReportMode } from "@moneymap/client/data/reports";
 import { BLANK } from "@moneymap/client/lib/filters";
 import { type Months, monthsOf } from "@moneymap/client/lib/months";
 import { type BarUnit, barsOf } from "@moneymap/client/reports/breakdown";
+import { spentIn } from "@moneymap/client/reports/flows";
 import { type Point, pointsIn } from "@moneymap/client/reports/netWorth";
 import { amountIn, type Period, type Pivot, type PivotRow } from "@moneymap/client/reports/pivot";
 import { ALL, type Period as Dates, isIn, periodText, START } from "../lists/period";
@@ -55,17 +56,6 @@ export function titleFor(
 const MOST_MONTHS = 24;
 export const flowBars = (months: Months): Period[] =>
   barsOf(months, months.length > MOST_MONTHS ? "years" : "months");
-
-const spentIn = (pivot: Pivot) => pivot.sections.filter(({ id }) => id !== "income");
-
-export function flowsIn(pivot: Pivot, period: Period): { cameIn: number; wentOut: number } {
-  const sum = (rows: readonly PivotRow[]) =>
-    rows.reduce((all, row) => all + (amountIn(row, period) ?? 0), 0);
-  return {
-    cameIn: sum(pivot.sections.filter(({ id }) => id === "income")),
-    wentOut: sum(spentIn(pivot)),
-  };
-}
 
 export interface Line {
   row: PivotRow;

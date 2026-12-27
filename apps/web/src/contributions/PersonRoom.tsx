@@ -5,8 +5,6 @@ import {
   type Reason,
   type RoomNow,
   roomKey,
-  toneOf,
-  usedShare,
 } from "@moneymap/client/contributions/rooms";
 import type { Plan } from "@moneymap/client/data/model";
 import { cad, PLANS } from "@moneymap/client/data/plans";
@@ -15,8 +13,7 @@ import { Avatar } from "../app/Avatar";
 import { useHousehold, useHouseholdState } from "../app/household";
 import { Icon } from "../ui/Icon";
 import { Tipped } from "../ui/Tip";
-
-const TONES = { fine: "", warn: "is-warn", over: "is-over" };
+import { Meter, toneClass } from "./Meter";
 
 interface Props {
   room: Room;
@@ -51,7 +48,7 @@ export function PersonRoom({ room, canEdit, onUpdate }: Props) {
           </div>
         </div>
         {now ? (
-          <div className={`room-left ${TONES[toneOf(now)]}`}>
+          <div className={`room-left ${toneClass(now)}`}>
             <strong>{cad(Math.abs(now.left))}</strong>
             <span>{now.left < 0 ? "over" : "left"}</span>
           </div>
@@ -74,7 +71,7 @@ export function PersonRoom({ room, canEdit, onUpdate }: Props) {
         <>
           <Meter now={now} />
           {over && (
-            <p className={`room-note ${TONES[toneOf(now)]}`}>
+            <p className={`room-note ${toneClass(now)}`}>
               <Icon name="alert" size={14} />
               <span>{over}</span>
             </p>
@@ -85,12 +82,6 @@ export function PersonRoom({ room, canEdit, onUpdate }: Props) {
     </section>
   );
 }
-
-const Meter = ({ now }: { now: RoomNow }) => (
-  <div className={`room-meter ${TONES[toneOf(now)]}`} aria-hidden="true">
-    <span style={{ width: `${usedShare(now) * 100}%` }} />
-  </div>
-);
 
 function Facts({ plan, now }: { plan: Plan; now: RoomNow }) {
   const entry = useHouseholdState((s) => s.records.roomEntry.get(now.entryId));

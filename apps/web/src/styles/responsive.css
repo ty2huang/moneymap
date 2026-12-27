@@ -186,8 +186,7 @@
     padding: 12px 12px 14px;
   }
 
-  .form-grid,
-  .bd-legend {
+  .form-grid {
     grid-template-columns: 1fr;
   }
 

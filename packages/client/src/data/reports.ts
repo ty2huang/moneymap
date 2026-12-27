@@ -305,35 +305,6 @@ export async function fetchRooms(client: HouseholdClient): Promise<Rooms> {
   };
 }
 
-export interface ActivityItem {
-  userId: string;
-  at: Date;
-  action: string;
-  recordType: string;
-  count: number;
-  // What it was called then. Empty for records without a name.
-  name: string;
-  // The old name if it was renamed, or the new setting.
-  detail: string;
-}
-
-export async function fetchActivity(
-  client: HouseholdClient,
-  limit: number,
-): Promise<ActivityItem[]> {
-  const value = create(pb.ListActivityRequestSchema, { limit });
-  const { items } = await answerTo(client, { case: "listActivity", value }, "activity");
-  return items.map(({ userId, at, action, recordType, count, name, detail }) => ({
-    userId,
-    at: new Date(at ? timestampMs(at) : 0),
-    action,
-    recordType,
-    count,
-    name,
-    detail,
-  }));
-}
-
 export interface HistoryEntry {
   userId: string;
   at: Date;

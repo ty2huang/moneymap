@@ -1,10 +1,10 @@
 import type { Currency } from "@moneymap/client/lib/money";
 import { wholeText } from "@moneymap/client/overview/summary";
+import { flowsIn } from "@moneymap/client/reports/flows";
 import type { Period, Pivot } from "@moneymap/client/reports/pivot";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
-import { flowsIn } from "./view";
 
 interface Props {
   bars: readonly Period[];

@@ -4,15 +4,14 @@ import { refusedText } from "@moneymap/client/data/refusals";
 import { reportQuery } from "@moneymap/client/data/reportQuery";
 import { fetchBalances } from "@moneymap/client/data/reports";
 import { lookupsOf } from "@moneymap/client/investments/lookups";
-import { msUntilTomorrow, todayISO } from "@moneymap/client/lib/dates";
+import { todayISO } from "@moneymap/client/lib/dates";
 import type { Currency } from "@moneymap/client/lib/money";
-import { whileUsed } from "@moneymap/client/lib/whileUsed";
+import { dayStore } from "@moneymap/client/lib/today";
 import type { Household as HouseholdMessage, User } from "@moneymap/contract/cloud";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { createContext, use } from "react";
 import { AppState } from "react-native";
 import { useStore } from "zustand";
-import { createStore } from "zustand/vanilla";
 import type { UnsavedProblem } from "../device/unsaved";
 import { toast } from "../ui/toast";
 import type { Books, Views } from "./books";
@@ -61,27 +60,15 @@ const settingsIn = (s: HouseholdState): HouseholdSettings | undefined =>
 export const useSettings = () => useHouseholdState(settingsIn);
 export const useHomeCurrency = (): Currency => useSettings()?.currency ?? "CAD";
 
-const dayStore = createStore(() => ({ today: todayISO() }));
-const day = whileUsed(dayStore, () => {
-  let timer: ReturnType<typeof setTimeout>;
-  // Phones hold timers back while the app isn't on screen.
-  const look = () => {
-    clearTimeout(timer);
-    timer = setTimeout(look, msUntilTomorrow());
-    dayStore.setState({ today: todayISO() });
-  };
-  look();
+const day = dayStore((look) => {
   const inFront = AppState.addEventListener("change", look);
-  return () => {
-    clearTimeout(timer);
-    inFront.remove();
-  };
+  return () => inFront.remove();
 });
 
 // Shows the page again once it's another day.
 export function useToday(): string {
   useStore(day, (s) => s.today);
-  // Not the store's, because that doesn't know when the household's time zone changes.
+  // Not the store's, because that can be from before anything watched it.
   return todayISO();
 }
 

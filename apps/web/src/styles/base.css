@@ -988,15 +988,6 @@ textarea.input {
   gap: 20px;
   min-width: 0;
 }
-.card-footnote {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  border-top: 1px solid var(--border);
-  padding: 12px 20px;
-  color: var(--text-3);
-  font-size: 13px;
-}
 .tipped {
   padding: 0;
   border: 0;
