@@ -58,7 +58,17 @@ If you used the command on Linux before and now installed the desktop app, run t
 - **With the desktop app:** uninstall it under Installed apps in Windows Settings, or with `sudo apt remove moneymap-server` on Linux.
 - **Without it:** run `moneymap-server uninstall` in a new terminal. On Windows, open that as administrator.
 
-Your records stay in `C:\ProgramData\MoneyMap` on Windows and `~/.local/share/moneymap` on Linux. Delete that folder too if you don't want them anymore. That can't be undone.
+Your records stay in `C:\ProgramData\MoneyMap` on Windows and `~/.local/share/moneymap` on Linux, in case you install it again.
+
+### Delete your records too
+
+This can't be undone. It first shows when your last backup was made. Backups in a folder that you chose stay, but you need your recovery key to open them, so save that first.
+
+- **Windows, with the desktop app:** choose **Delete them too** when the uninstaller asks about your records.
+- **Linux, with the desktop app:** run `moneymap-server uninstall --delete-data`, and then `sudo apt purge moneymap-server`.
+- **Without it:** run `moneymap-server uninstall --delete-data`.
+
+Your household stays on MoneyMap until an owner deletes it on the Household page.
 
 ## Why Windows warns you
 

@@ -351,7 +351,7 @@ func printBackupStatus(b *controlv1.BackupStatus) {
 }
 
 func moment(at *timestamppb.Timestamp) string {
-	return at.AsTime().Local().Format("Monday, January 2, 2006 at 3:04 PM MST")
+	return momentAt(at.AsTime())
 }
 
 func scheduleText(s *controlv1.BackupSchedule, zone string) string {

@@ -66,6 +66,13 @@ func main() {
 		}
 		return
 	}
+	if len(args) > 0 && args[0] == "uninstall" {
+		if err := uninstall(args[1:]); err != nil {
+			fmt.Fprintln(os.Stderr, err)
+			os.Exit(1)
+		}
+		return
+	}
 	if err := command(args); err != nil {
 		slog.Error("moneymap-server failed", "error", err)
 		os.Exit(1)
@@ -79,7 +86,7 @@ moneymap-server stop        stops it until you start it or the computer restarts
 moneymap-server update      installs the newest version now, instead of when nobody is using the server
 moneymap-server backup      shows the commands for backing up and restoring
 moneymap-server recover     lets an owner back in who lost all their devices
-moneymap-server uninstall   removes the server, and keeps the records
+moneymap-server uninstall   removes the server, and keeps the records unless you add --delete-data
 moneymap-server version     prints which version this is
 moneymap-server run         runs a server in this terminal until you close it; -help shows its options
 `)
@@ -99,8 +106,6 @@ func command(args []string) error {
 			return errors.New("this build can't be installed, because it wasn't given a cloud to connect to; see apps/server/README.md")
 		}
 		return background.Install(edition.Current.Address)
-	case "uninstall":
-		return background.Uninstall()
 	case "updater":
 		return background.RunUpdater(httpapi.Version, edition.Current.Address)
 	case "version":

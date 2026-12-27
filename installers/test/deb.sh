@@ -4,7 +4,7 @@
 set -euo pipefail
 
 old=$(realpath "$1") old_version=$2 new=$(realpath "$3") new_version=$4
-data=$HOME/.local/share/moneymap
+data=$HOME/.local/share/moneymap app_id=io.github.ty2huang.moneymap.server
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 
 fail() {
@@ -80,4 +80,12 @@ expect_program "$HOME/.local/bin/moneymap-server"
 expect_program /usr/lib/moneymap/moneymap-server
 [ ! -e "$HOME/.local/bin/moneymap-server" ] || fail "terminals would still find the old copy"
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "switching replaced the records"
+
+step "Remove it with everything it left"
+[ -e "$HOME/.cache/$app_id" ] || fail "the desktop app keeps its cache somewhere else"
+moneymap-server uninstall --delete-data --yes
+sudo apt-get purge --yes moneymap-server
+left=$(sudo find / -xdev \( -path /proc -o -path /sys -o -path "$PWD" -o -path /tmp -o -path "$HOME/work" \) -prune -o \
+  \( -name '*moneymap-server*' -o -name "$app_id*" -o -path "$data" \) -print)
+[ -z "$left" ] || fail "these are still there: $left"
 echo "Everything passed."

@@ -77,6 +77,7 @@ sudo DEBIAN_FRONTEND=noninteractive apt-get install --yes xvfb
 install_package "$real" moneymap-server
 [ -n "$(running_version 47821)" ] || fail "the real server isn't running"
 real_before=$(everything "${real_server[@]}")
+real_key=$(key_of moneymap)
 open_app moneymap-server 1
 
 step "Install the staging one beside it"
@@ -141,5 +142,10 @@ staging_before=$(everything "${staging[@]}")
 remove_package moneymap-server
 [ -z "$(running_version 47821)" ] || fail "the real server is still running"
 expect_unchanged "$staging_before" "${staging[@]}"
+
+step "Delete everything of the staging one, and keep the real records"
+moneymap-server-staging uninstall --delete-data --yes
 remove_package moneymap-server-staging
+[ ! -e "$HOME/.local/share/moneymap-staging" ] || fail "the staging records are still there"
+[ "$(key_of moneymap)" = "$real_key" ] || fail "that changed the real records"
 echo "Everything passed."

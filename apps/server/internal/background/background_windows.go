@@ -161,11 +161,19 @@ func Install(address string) error {
 	return nil
 }
 
-// Uninstall removes the service and the program, and keeps the records.
-func Uninstall() error {
+// Uninstall removes the service and the program. It keeps the records if approve is nil.
+func Uninstall(approve ApproveDeleting) error {
 	f, s, err := prepare()
 	if err != nil {
 		return err
+	}
+	if approve != nil {
+		if err := checkDeletable(f.data); err != nil {
+			return err
+		}
+		if err := approve(f.data); err != nil {
+			return err
+		}
 	}
 	// Windows won't delete it while it's running.
 	if err := fileswap.Remove(context.Background(), f.updaterCopy()); err != nil {
@@ -183,13 +191,23 @@ func Uninstall() error {
 	if err := removeUpdater(f); err != nil {
 		return err
 	}
+	// Before the program is gone, so that this can be tried again.
+	if approve != nil {
+		if err := deleteData(f.data); err != nil {
+			return err
+		}
+	}
 	if err := removeProgram(f.exe()); err != nil {
 		return err
 	}
 	if err := removeFromSearchPath(f.program); err != nil {
 		return err
 	}
-	printUninstalled(f.data)
+	if approve == nil {
+		printUninstalled(f.data)
+		return nil
+	}
+	printDeleted(f.data, deleteAppFolders())
 	return nil
 }
 

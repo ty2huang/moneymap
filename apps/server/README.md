@@ -81,7 +81,7 @@ go build -ldflags "-X main.defaultCloud=https://example.com" -o bin/ ./cmd/money
 bin/moneymap-server install
 ```
 
-It starts with the computer, before anyone signs in. Run the same commands with newer code to replace it. `moneymap-server uninstall` removes it and keeps the records. It never runs in local mode, and its setup page is at http://localhost:47821.
+It starts with the computer, before anyone signs in. Run the same commands with newer code to replace it. `moneymap-server uninstall` removes it and keeps the records. With `--delete-data` it also deletes the data folder and what the desktop app keeps, after showing what's lost and asking. `--yes` leaves out the question, and `--dry-run` only shows what would be deleted. It never deletes a backup folder that someone chose. It never runs in local mode, and its setup page is at http://localhost:47821.
 
 |            | Windows                                                                       | Linux, with systemd                                             |
 | ---------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |

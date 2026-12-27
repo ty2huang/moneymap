@@ -281,6 +281,12 @@ jobs:
           -Old "desktop-old-$env:PACKAGE\MoneyMap-Server-Setup.exe" -OldVersion $env:OLD_VERSION
           -New "desktop-new-$env:PACKAGE\MoneyMap-Server-Setup.exe" -NewVersion $env:VERSION
         shell: pwsh
+      - if: always() && runner.os == 'Windows'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: uninstaller-${{ matrix.os }}
+          path: screenshots
+          retention-days: 3
       - if: runner.os == 'Linux'
         run: >
           installers/test/updates.sh "desktop-old-$PACKAGE" "$OLD_VERSION" "desktop-new-$PACKAGE" "$VERSION"

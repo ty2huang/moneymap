@@ -84,5 +84,26 @@ step "Install again, with the records that were kept"
 install_from "$new"
 expect_version "$new_version"
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "installing again replaced the records"
-"$program" uninstall
+
+step "Uninstall and delete everything"
+expect_nothing_changed() {
+  expect_version "$new_version"
+  [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "$1"
+}
+"$program" uninstall --delete-data --dry-run | grep -F "$data"
+expect_nothing_changed "a dry run deleted something"
+if echo no | "$program" uninstall --delete-data; then fail "it uninstalled without a yes"; fi
+if "$program" uninstall --delete-data </dev/null; then fail "it uninstalled without an answer"; fi
+expect_nothing_changed "it deleted something without a yes"
+mkdir "$data/mine"
+"$program" backup folder "$data/mine"
+if "$program" uninstall --delete-data --yes; then fail "it deleted a folder that was chosen for backups"; fi
+expect_nothing_changed "it deleted something along with a folder that was chosen for backups"
+"$program" backup folder "$backups"
+echo delete | "$program" uninstall --delete-data
+[ ! -e "$data" ] || fail "the records are still there"
+[ ! -e "$program" ] || fail "the program is still there"
+if systemctl --user cat moneymap-server >/dev/null 2>&1; then fail "the service is still there"; fi
+if curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null; then fail "the server is still running"; fi
+[ -s "$backups/About these MoneyMap backups.txt" ] || fail "it deleted the chosen backup folder"
 echo "Everything passed."

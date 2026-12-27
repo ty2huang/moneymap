@@ -14,6 +14,8 @@ What people download to install MoneyMap Server. The download page is in `apps/w
 
 All of them leave the service to `moneymap-server install` and `uninstall`, so switching installers for the same edition reuses its service. The [staging edition](#the-staging-server) has a separate service.
 
+Uninstalling keeps the records, unless someone chooses in the Windows uninstaller to delete them, or runs `moneymap-server uninstall --delete-data`. A silent uninstall and removing the Linux package never delete them.
+
 The names have no version in them, because the download page links to the newest release by name. Changing one breaks the page until the next release.
 
 None of it is signed with a certificate, so Windows warns about downloads opened by hand.

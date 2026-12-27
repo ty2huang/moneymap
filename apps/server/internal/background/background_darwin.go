@@ -19,7 +19,7 @@ func InstalledState() State           { return NotInstalled }
 func Run(run Runner) error            { return runInTerminal(run) }
 func Start() error                    { return errNotOnMac }
 func Install(string) error            { return errNotOnMac }
-func Uninstall() error                { return errNotOnMac }
+func Uninstall(ApproveDeleting) error { return errNotOnMac }
 func RunUpdater(string, string) error { return errNotOnMac }
 
 func StartUpdater(context.Context, string) error { return errNotOnMac }

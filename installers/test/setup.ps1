@@ -88,4 +88,80 @@ if ((Get-ItemProperty $run).'MoneyMap Server') { Fail 'Windows still runs it whe
 if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service is still there' }
 if (Get-RunningVersion) { Fail 'the server is still running' }
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
+
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+function Get-Uninstaller { Get-Process unins000, _unins*, _iu* -ErrorAction SilentlyContinue }
+function Wait-Button($name) {
+  $isButton = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+  for ($end = (Get-Date).AddSeconds(60); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) {
+    $processes = (Get-Uninstaller).Id
+    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+      if ($window.Current.ProcessId -notin $processes) { continue }
+      foreach ($button in $window.FindAll('Descendants', $isButton)) {
+        # Big buttons also have a second line.
+        if ($button.Current.Name -like "$name*") { return $button }
+      }
+    }
+  }
+  Save-Screen 'missing'
+  Fail "the uninstaller has no button $name"
+}
+function Save-Screen($name) {
+  $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $picture = [Drawing.Bitmap]::new($screen.Width, $screen.Height)
+  [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+  New-Item -ItemType Directory -Force screenshots | Out-Null
+  $picture.Save("$PWD\screenshots\$name.png")
+}
+function Push-Button($name, $picture) {
+  $button = Wait-Button $name
+  if ($picture) { Start-Sleep 1; Save-Screen $picture }
+  $button.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke()
+}
+function Open-Uninstaller {
+  Start-Process "$folder\unins000.exe" -ArgumentList "/LOG=`"$log`""
+  Push-Button 'Yes'
+}
+function Wait-Closed {
+  for ($end = (Get-Date).AddSeconds(60); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) {
+    if (-not (Get-Uninstaller)) { return }
+  }
+  Save-Screen 'open'
+  Fail 'the uninstaller is still open'
+}
+
+Step 'Uninstall by hand, but cancel'
+$appFolders = "$env:LOCALAPPDATA\MoneyMap Server", "$env:APPDATA\MoneyMap Server"
+Invoke-Silently $New
+New-Item -ItemType File -Force "$($appFolders[1])\tray-hidden" | Out-Null
+Open-Uninstaller
+Push-Button 'Cancel' 'choice'
+Wait-Closed
+Assert-Installed $NewVersion
+
+Step 'Uninstall by hand, and keep the records'
+Open-Uninstaller
+Push-Button 'Delete them too'
+Push-Button 'Go back'
+Push-Button 'Keep them on this computer'
+Push-Button 'OK'
+Wait-Closed
+if (Test-Path $folder) { Fail "$folder still has $(Get-ChildItem $folder)" }
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
+
+Step 'Uninstall by hand, and delete everything'
+Invoke-Silently $New
+Assert-Installed $NewVersion
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
+Open-DesktopApp | Out-Null
+foreach ($left in $appFolders) { if (-not (Test-Path $left)) { Fail "the desktop app doesn't use $left" } }
+Open-Uninstaller
+Push-Button 'Delete them too'
+Push-Button 'Uninstall and delete everything' 'warning'
+Push-Button 'OK'
+Wait-Closed
+foreach ($left in @($folder, "$env:ProgramData\MoneyMap") + $appFolders) {
+  if (Test-Path $left) { Fail "$left still has $(Get-ChildItem $left)" }
+}
+if (Get-Service MoneyMap* -ErrorAction SilentlyContinue) { Fail 'a service is still there' }
 Write-Host 'Everything passed.'
