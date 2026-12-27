@@ -107,11 +107,15 @@ func (l *ledger) netWorthStart() string {
 	return first
 }
 
-func (l *ledger) netWorth() *homev1.GetNetWorthResponse {
+// netWorth has a point for every day, or for the last day of each month and today.
+func (l *ledger) netWorth(isDaily bool) *homev1.GetNetWorthResponse {
 	answer := &homev1.GetNetWorthResponse{}
 	leftOut := map[string]bool{}
 	for day := dateOf(l.netWorthStart()); ; day = day.AddDate(0, 0, 1) {
 		on := day.Format(time.DateOnly)
+		if !isDaily && on < l.today && day.AddDate(0, 0, 1).Month() == day.Month() {
+			continue
+		}
 		totals, without := l.totalsOn(on)
 		answer.Points = append(answer.Points, &homev1.NetWorthPoint{On: on, Totals: totals})
 		for _, currency := range without {
@@ -122,18 +126,6 @@ func (l *ledger) netWorth() *homev1.GetNetWorthResponse {
 		}
 	}
 	answer.LeftOut = currenciesNamed(sortedKeys(leftOut))
-	return answer
-}
-
-// monthEnds leaves out the days that aren't the last of their month, or today.
-func monthEnds(daily *homev1.GetNetWorthResponse) *homev1.GetNetWorthResponse {
-	answer := &homev1.GetNetWorthResponse{LeftOut: daily.GetLeftOut()}
-	for i, point := range daily.GetPoints() {
-		isLast := i == len(daily.GetPoints())-1
-		if isLast || monthOf(daily.GetPoints()[i+1].GetOn()) != monthOf(point.GetOn()) {
-			answer.Points = append(answer.Points, point)
-		}
-	}
 	return answer
 }
 

@@ -24,7 +24,10 @@ export const CHOSEN_METHODS = (Object.keys(METHODS) as ValuationMethod[]).filter
 );
 
 // The latest first.
-export const valuesOf = (assetId: string, { assetValue }: Records): AssetValue[] =>
+export const valuesOf = (
+  assetId: string,
+  { assetValue }: Pick<Records, "assetValue">,
+): AssetValue[] =>
   [...assetValue.values()]
     .filter((v) => v.assetId === assetId)
     .sort((a, b) => (a.date < b.date ? 1 : -1));

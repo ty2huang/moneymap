@@ -4,6 +4,7 @@ import {
   type AssetValues,
   fieldsOf,
   type NewValue,
+  neededOf,
   readAsset,
   STARTS,
   type StartsWith,
@@ -60,7 +61,7 @@ export function AssetForm() {
 function Form({ asset }: { asset: Asset | null }) {
   const router = useRouter();
   const { client, people } = useHousehold();
-  const accounts = useHouseholdState((s) => s.records.account);
+  const records = useHouseholdState((s) => s.records);
   const home = useHomeCurrency();
   const today = todayISO();
   const [fields, setFields] = useState(() => fieldsOf(asset, today));
@@ -69,10 +70,11 @@ function Form({ asset }: { asset: Asset | null }) {
     setFields((now) => ({ ...now, ...patch }));
     setProblems({});
   };
+  const needed = neededOf(asset, fields.startsWith, records);
   const close = () => router.back();
 
   function submit() {
-    const read = readAsset(fields, asset, today);
+    const read = readAsset(fields, asset, needed, today);
     if ("problems" in read) {
       setProblems(read.problems);
       return false;
@@ -152,13 +154,13 @@ function Form({ asset }: { asset: Asset | null }) {
         <Fields>
           <InputField
             label="Purchase price"
-            isOptional={Boolean(asset)}
+            isOptional={!needed.price}
             {...amount("purchasePrice")}
           />
           <DateField
             label="Purchase date"
-            isOptional={Boolean(asset)}
-            canClear={Boolean(asset)}
+            isOptional={!needed.date}
+            canClear={!needed.date}
             error={problems.purchasedOn}
             max={today}
             value={fields.purchasedOn}
@@ -171,7 +173,7 @@ function Form({ asset }: { asset: Asset | null }) {
           label="Mortgage or loan"
           isOptional
           hint="To see how much of it is yours."
-          options={loanOptions(accounts.values(), fields.loanId)}
+          options={loanOptions(records.account.values(), fields.loanId)}
           value={fields.loanId}
           onChange={(loanId) => change({ loanId })}
         />

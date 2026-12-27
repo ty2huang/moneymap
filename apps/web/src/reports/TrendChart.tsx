@@ -106,6 +106,8 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
   const yOf = scaleOf(ticks[0] ?? 0, ticks.at(-1) ?? 0, bottom, TOP);
   const monthEnds = monthEndsIn(points);
   const stops = stopsIn(points);
+  // The pointer can be on a day between two stops.
+  const stop = active === null ? stops.length - 1 : stops.findIndex((i) => i >= active);
   const labelled = labelledOf(monthEnds.map((i) => xs[i] ?? 0)).map((at) => monthEnds[at] ?? 0);
 
   const textOf = (i: number) => {
@@ -211,9 +213,9 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
         aria-label="Net worth, investments and cash available over time"
         min={0}
         max={stops.length - 1}
-        value={active === null ? stops.length - 1 : stops.findIndex((i) => i >= active)}
-        aria-valuetext={textOf(active ?? points.length - 1)}
-        onFocus={(e) => chooseByKey(e.currentTarget, active ?? points.length - 1)}
+        value={stop}
+        aria-valuetext={textOf(stops[stop] ?? 0)}
+        onFocus={(e) => chooseByKey(e.currentTarget, stops[stop] ?? 0)}
         onBlur={leave}
         onChange={(e) => chooseByKey(e.currentTarget, stops[Number(e.target.value)] ?? 0)}
       />

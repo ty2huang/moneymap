@@ -3,6 +3,7 @@ import {
   type AssetValues,
   fieldsOf,
   type NewValue,
+  neededOf,
   readAsset,
   STARTS,
   type StartsWith,
@@ -43,11 +44,12 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   const [fields, setFields] = useState(() => fieldsOf(asset, today));
   const [problems, setProblems] = useState<AssetProblems>({});
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
+  const needed = neededOf(asset, fields.startsWith, records);
   const owners = people.filter((p) => !p.hasLeft || p.userId === asset?.ownerId);
   const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
-    const read = readAsset(fields, asset, today);
+    const read = readAsset(fields, asset, needed, today);
     if ("problems" in read) {
       setProblems(read.problems);
       focusFirstError();
@@ -181,14 +183,14 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
           </>
         ) : (
           <>
-            {amountField("Purchase price", "purchasePrice", Boolean(asset))}
-            <Field label="Purchase date" isOptional={Boolean(asset)} error={problems.purchasedOn}>
+            {amountField("Purchase price", "purchasePrice", !needed.price)}
+            <Field label="Purchase date" isOptional={!needed.date} error={problems.purchasedOn}>
               {(field) => (
                 <DateInput
                   field={field}
                   max={today}
                   value={fields.purchasedOn}
-                  canClear={Boolean(asset)}
+                  canClear={!needed.date}
                   onChange={(purchasedOn) => change({ purchasedOn })}
                 />
               )}

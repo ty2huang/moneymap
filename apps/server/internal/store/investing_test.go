@@ -488,6 +488,19 @@ func TestNetWorthSaysWhichTransfersItLeavesOut(t *testing.T) {
 	}
 }
 
+func TestNetWorthByMonthSaysOnlyWhatItsOwnDaysLeaveOut(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	f.save(accountChange(update, f.usd, &homev1.Account{
+		StartOn: "2026-01-01", DisabledOn: proto.String("2026-01-20"),
+	}, "start_on", "disabled_on"))
+	for isDaily, want := range map[bool][]homev1.Currency{true: {usdCurrency}, false: nil} {
+		report, err := f.NetWorth(t.Context(), viewer, isDaily)
+		if err != nil || !slices.Equal(report.GetLeftOut(), want) {
+			t.Errorf("daily %t: got %v, %v", isDaily, report.GetLeftOut(), err)
+		}
+	}
+}
+
 func TestNetWorthStartsWithTheFirstActivity(t *testing.T) {
 	f := setUpOn(t, "2026-04-10")
 	account := f.open(taxable, cadCurrency, "2026-02-15", 0, "")

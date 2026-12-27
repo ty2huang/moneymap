@@ -155,8 +155,8 @@ func loadLedger(ctx context.Context, q *db.Queries, home, today string, m *marke
 		l.eves[account.ID] = l.movedBy(account.ID, dayBefore(account.StartOn))
 	}
 	l.balancesReport = sync.OnceValue(l.balances)
-	l.netWorthReport = sync.OnceValue(l.netWorth)
-	l.monthsReport = sync.OnceValue(func() *homev1.GetNetWorthResponse { return monthEnds(l.netWorthReport()) })
+	l.netWorthReport = sync.OnceValue(func() *homev1.GetNetWorthResponse { return l.netWorth(true) })
+	l.monthsReport = sync.OnceValue(func() *homev1.GetNetWorthResponse { return l.netWorth(false) })
 	l.holdingsReport = sync.OnceValue(l.held)
 	l.roomReport = sync.OnceValue(l.contributionRoom)
 	l.netReport = sync.OnceValue(l.net)

@@ -1,4 +1,5 @@
-import type { Asset, AssetType, AssetValue, ValuationMethod } from "../data/model";
+import { valuesOf } from "../data/assets";
+import type { Asset, AssetType, AssetValue, Records, ValuationMethod } from "../data/model";
 import { fmtDate } from "../lib/dates";
 import { centsText, parseMoney } from "../lib/money";
 
@@ -74,29 +75,45 @@ export function readValue(
   return { now: { date: valuedOn, value, method } };
 }
 
+export interface Needed {
+  price: boolean;
+  date: boolean;
+}
+// Which parts of its purchase an asset can't do without: a new one that starts with them, and one that nothing else says
+// the worth of.
+export function neededOf(
+  opened: Asset | null,
+  startsWith: StartsWith,
+  records: Pick<Records, "assetValue">,
+): Needed {
+  if (!opened) return { price: startsWith === "purchase", date: startsWith === "purchase" };
+  const isItsWorth = opened.purchasePrice !== null && !valuesOf(opened.id, records).length;
+  return { price: isItsWorth, date: isItsWorth && opened.purchasedOn !== null };
+}
+
 export function readAsset(
   fields: AssetFields,
   // The asset as it was when the form opened. Null for a new one.
   opened: Asset | null,
+  needed: Needed,
   today: string,
 ): { values: AssetValues; now: NewValue | null } | { problems: AssetProblems } {
   const { type, ownerId, loanId } = fields;
   const needsValue = !opened && fields.startsWith === "value";
-  const needsPurchase = !opened && fields.startsWith === "purchase";
   // What was typed before choosing the other one isn't saved.
   const purchasedOn = needsValue ? "" : fields.purchasedOn;
   const priceText = needsValue ? "" : fields.purchasePrice.trim();
   const problems: AssetProblems = {};
   const name = fields.name.trim();
   if (!name) problems.name = "Give this asset a name.";
-  if (needsPurchase && !purchasedOn) problems.purchasedOn = "Pick the day you bought it.";
+  if (needed.date && !purchasedOn) problems.purchasedOn = "Pick the day you bought it.";
   else if (purchasedOn > today && purchasedOn !== opened?.purchasedOn) {
     problems.purchasedOn = "The date can’t be in the future.";
   } else if (opened?.soldOn && purchasedOn > opened.soldOn) {
     problems.purchasedOn = `It was sold on ${fmtDate(opened.soldOn)}, so it was bought by then.`;
   }
   const purchasePrice = priceText ? readAmount(priceText) : null;
-  if (needsPurchase && purchasePrice === null) problems.purchasePrice = "Enter what you paid.";
+  if (needed.price && purchasePrice === null) problems.purchasePrice = "Enter what you paid.";
   else if (priceText && purchasePrice === null) {
     problems.purchasePrice = "Enter an amount, or leave it empty.";
   }
