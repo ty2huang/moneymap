@@ -1,7 +1,7 @@
 # Rules for working in this repository
 
 - Avoid shortcuts and tech debt. Build things optimally the first time, unless an external dependency prevents it.
-- Before you ask Greptile to review a pull request, have a subagent review it and fix what holds up. Each Greptile review costs credits, so ask only once checks pass and you have high confidence of no more anticipated file changes. Monitor the PR for feedback, and continue asking Greptile for review until it gives no more feedback and a confidence score of 5/5.
+- Before you ask Greptile to review a pull request, have a subagent review it and fix what holds up. Each Greptile review costs credits, so ask only once checks pass and you have high confidence of no more anticipated file changes. Monitor the PR for feedback, and continue asking Greptile for review until it gives no more feedback and a confidence score of 5/5. If there’s nothing actionable to change, report what’s blocking that goal to the maintainer and wait for guidance before spending credits on the same commit again.
 
 ## Compatibility
 

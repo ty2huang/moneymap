@@ -34,9 +34,10 @@ curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install
 
 Restoring replaces the household's current records. Run these commands on the paired computer while MoneyMap Server is running. On Windows, sign in with a local administrator account. On Linux, use the account running the service. Household ownership alone doesn't give you access to these commands.
 
-1. Run `moneymap-server backup list` to find backups for the current household. If the backup is missing from the list, find the file in your backup folder and copy its full path. Backups from a deleted household won't appear in the list.
-2. Run `moneymap-server backup restore "FILE"`. Replace `FILE` with the full path to the backup and keep the quotes so paths with spaces work.
-3. If prompted, enter the recovery key used to make that backup. You need it whenever the file belongs to another household. Check the account and transaction counts before confirming the restore.
+1. Run `moneymap-server backup list` to find backups for the current household. Backups from a deleted household won't appear. If a file is missing, check both the backup folder you chose and the `backups` folder inside the old server's data folder. The server puts copies it makes before updates and restores in that second folder, even if you chose another one for scheduled backups.
+2. Make sure the account running MoneyMap Server can read the file. The server opens it using the path you give it. If the file is in a private folder such as your Windows Downloads folder, copy it into the current server's configured backup folder and use the copy's path.
+3. Run `moneymap-server backup restore "FILE"`. Replace `FILE` with the full path to the backup and keep the quotes so paths with spaces work.
+4. If prompted, enter the recovery key used to make that backup. You need it whenever the file belongs to another household. Check the account and transaction counts before confirming the restore.
 
 If you run either command as root on Linux, append `-data "FOLDER"` with the service account's data folder. See [how the server handles backups](../apps/server/README.md#backups).
 
