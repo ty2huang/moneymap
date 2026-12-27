@@ -5,6 +5,7 @@ set -euo pipefail
 
 old=$(realpath "$1") old_version=$2 new=$(realpath "$3") new_version=$4
 data=$HOME/.local/share/moneymap app_id=io.github.ty2huang.moneymap.server
+cache=$HOME/.cache/$app_id
 export XDG_RUNTIME_DIR=${XDG_RUNTIME_DIR:-/run/user/$(id -u)}
 
 fail() {
@@ -46,10 +47,11 @@ app=$!
 # The app has this once its window shows a page. It can take a minute, because GTK waits for a desktop that GitHub's
 # computers don't have. The system cuts off names after 15 characters.
 for _ in $(seq 120); do
-  if pgrep --exact WebKitWebProces >/dev/null; then break; fi
+  if pgrep --exact WebKitWebProces >/dev/null && [ -e "$cache" ]; then break; fi
   sleep 1
 done
 pgrep --exact WebKitWebProces >/dev/null || fail "the desktop app didn't show its page"
+[ -e "$cache" ] || fail "the desktop app keeps its cache somewhere else"
 kill -0 "$app" || fail "the desktop app closed by itself"
 # xvfb-run doesn't pass signals on, but ends by itself when the app does.
 pkill -KILL -f '^moneymap-server-desktop$' || fail "the desktop app wasn't running"
@@ -82,7 +84,6 @@ expect_program /usr/lib/moneymap/moneymap-server
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "switching replaced the records"
 
 step "Remove it with everything it left"
-[ -e "$HOME/.cache/$app_id" ] || fail "the desktop app keeps its cache somewhere else"
 moneymap-server uninstall --delete-data --yes
 sudo apt-get purge --yes moneymap-server
 left=$(sudo find / -xdev \( -path /proc -o -path /sys -o -path "$PWD" -o -path /tmp -o -path "$HOME/work" \) -prune -o \
