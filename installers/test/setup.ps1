@@ -117,16 +117,31 @@ function Save-Screen($name) {
   New-Item -ItemType Directory -Force screenshots | Out-Null
   $picture.Save("$PWD\screenshots\$name.png")
 }
+function Test-InFront($button) {
+  $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
+  $window = $button
+  while (($parent = $walker.GetParent($window)) -ne [Windows.Automation.AutomationElement]::RootElement) { $window = $parent }
+  $area = $window.Current.BoundingRectangle
+  $processes = (Get-Uninstaller).Id
+  # The edges are left out, because Windows counts the shadow as part of the window.
+  foreach ($x in 0.1, 0.5, 0.9) {
+    foreach ($y in 0.1, 0.5, 0.9) {
+      $point = [Windows.Point]::new($area.X + $x * $area.Width, $area.Y + $y * $area.Height)
+      if ([Windows.Automation.AutomationElement]::FromPoint($point).Current.ProcessId -notin $processes) { return $false }
+    }
+  }
+  return $true
+}
 # With the mouse, because Windows decides by that which window may come to the front.
 function Push-Button($name, $picture) {
   $button = Wait-Button $name
   Start-Sleep 1
   if ($picture) { Save-Screen $picture }
-  $point = $button.GetClickablePoint()
-  if ([Windows.Automation.AutomationElement]::FromPoint($point).Current.ProcessId -notin (Get-Uninstaller).Id) {
+  if (-not (Test-InFront $button)) {
     Save-Screen 'covered'
-    Fail "another window covers the button $name"
+    Fail "another window covers the question with the button $name"
   }
+  $point = $button.GetClickablePoint()
   [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($point.X, $point.Y)
   [Native.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) # Left button down
   [Native.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) # Left button up
@@ -134,7 +149,9 @@ function Push-Button($name, $picture) {
 function Open-Uninstaller {
   Start-Process "$folder\unins000.exe" -ArgumentList "/LOG=`"$log`""
   # Windows brings it to the front when a person opens it, but not when a script does.
-  (Wait-Button 'Yes').SetFocus()
+  $button = Wait-Button 'Yes'
+  Start-Sleep 1
+  $button.SetFocus()
   Push-Button 'Yes'
 }
 function Wait-Closed {
