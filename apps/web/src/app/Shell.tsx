@@ -3,6 +3,7 @@ import { Link, type LinkProps, Outlet, useLocation, useNavigate } from "@tanstac
 import { type ComponentType, type KeyboardEvent, type ReactNode, useState } from "react";
 import { BackupAlert } from "../backups/BackupAlert";
 import { BackupResult } from "../backups/BackupResult";
+import { UnsetLimits } from "../contributions/UnsetLimits";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
 import { Avatar } from "./Avatar";
@@ -31,9 +32,14 @@ const NAV: { label?: string; items: NavItem[] }[] = [
     label: "Balances",
     items: [
       { label: "Accounts", icon: "wallet", to: "/accounts" },
-      { label: "Holdings", icon: "briefcase", to: "/holdings" },
       { label: "Assets", icon: "home", to: "/assets" },
-      { label: "Contribution limits", icon: "gauge", to: "/contribution-limits" },
+      { label: "Holdings", icon: "briefcase", to: "/holdings" },
+      {
+        label: "Contribution limits",
+        icon: "gauge",
+        to: "/contribution-limits",
+        Alert: UnsetLimits,
+      },
     ],
   },
   {

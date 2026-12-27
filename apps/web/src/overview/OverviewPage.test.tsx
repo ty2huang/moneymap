@@ -3,6 +3,7 @@ import type { HouseholdClient } from "@moneymap/client/data/client";
 import { Whereabouts } from "@moneymap/client/data/presence";
 import {
   AssetType,
+  Currency,
   GetBalancesResponseSchema,
   GetIncomeExpensesResponseSchema,
   GetNetWorthResponseSchema,
@@ -116,4 +117,24 @@ test("shows today's totals without their history", async () => {
   expect(await screen.findByText("$3,100.00")).toBeDefined();
   expect(await linkTo("Assets", "$2,500.00")).toBe("/assets");
   expect(screen.queryByText(/since/)).toBeNull();
+});
+
+test("says only once that a currency is left out", async () => {
+  const leftOut = [Currency.USD];
+  const month = {
+    case: "incomeExpenses",
+    value: create(GetIncomeExpensesResponseSchema, { cells, leftOut }),
+  };
+  const noTotals = { case: "balances", value: create(GetBalancesResponseSchema) };
+  const worth = { case: "netWorth", value: create(GetNetWorthResponseSchema, { leftOut }) };
+  renderOverview({ getBalances: noTotals, getNetWorth: worth, getIncomeExpenses: month });
+  expect(await screen.findByText(/^Amounts in USD are left out/)).toBeDefined();
+  expect(await screen.findByText("$900.00")).toBeDefined();
+  expect(screen.getAllByRole("status")).toHaveLength(1);
+  cleanup();
+
+  // Everything can be converted today, but not on an earlier day.
+  renderOverview({ ...answers, getIncomeExpenses: month });
+  expect(await screen.findByText(/^Some amounts of this or other months in USD/)).toBeDefined();
+  expect(screen.getAllByRole("status")).toHaveLength(1);
 });
