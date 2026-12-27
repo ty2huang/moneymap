@@ -275,6 +275,7 @@ enum ValuationMethod {
   VALUATION_METHOD_APPRAISAL = 2;
   VALUATION_METHOD_PROPERTY_ASSESSMENT = 3;
   VALUATION_METHOD_MARKET_COMPARISON = 4;
+  // Only from older apps. An asset has its purchase price itself.
   VALUATION_METHOD_PURCHASE_PRICE = 5;
 }
 

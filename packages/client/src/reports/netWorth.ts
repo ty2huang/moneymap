@@ -26,6 +26,12 @@ export function pointsIn(points: readonly Point[], chosen: Months | null): Point
   return points.filter(({ date }, i) => i === first - 1 || includesMonth(chosen, date.slice(0, 7)));
 }
 
+// The places of the last point of each month, which is today's in this month.
+export const monthEndsIn = (points: readonly Point[]): number[] =>
+  points.flatMap(({ date }, i) =>
+    points[i + 1]?.date.slice(0, 7) === date.slice(0, 7) ? [] : [i],
+  );
+
 export interface Step {
   part: Part;
   isOwed: boolean;

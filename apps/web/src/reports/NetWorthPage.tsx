@@ -28,11 +28,7 @@ export function NetWorthPage() {
 
   return (
     <>
-      <PageHeader
-        title="Net worth"
-        subtitle="What you own and owe, at the end of each month."
-        canEdit
-      />
+      <PageHeader title="Net worth" subtitle="What you own and owe, day by day." canEdit />
       {report && <LeftOut currencies={report.leftOut} what="Accounts" />}
       {!report && (
         <p className="card empty-inline" role="status">
@@ -50,7 +46,7 @@ export function NetWorthPage() {
             <Icon name="lineChart" size={22} />
           </div>
           <h2>Nothing to chart yet</h2>
-          <p>Net worth is charted here month by month, from next month on.</p>
+          <p>Net worth is charted here day by day, from tomorrow on.</p>
         </div>
       )}
       {all.length > 1 && (
@@ -63,10 +59,7 @@ export function NetWorthPage() {
               <Figures from={hasChange ? first : null} to={last} home={home} />
             </div>
           )}
-          <Chart
-            title="Net worth, investments & cash"
-            subtitle="At the end of each month, and today"
-          >
+          <Chart title="Net worth, investments & cash" subtitle="At the end of each day">
             {hasChange ? <TrendChart points={points} home={home} /> : <TooFew />}
           </Chart>
           <Chart
@@ -119,4 +112,4 @@ const Chart = (props: { title: string; subtitle: string; children: ReactNode }) 
   </section>
 );
 
-const TooFew = () => <p className="nw-few">Choose more than one month to see how it changed.</p>;
+const TooFew = () => <p className="nw-few">Choose more months to see how it changed.</p>;

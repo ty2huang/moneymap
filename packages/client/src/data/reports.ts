@@ -70,14 +70,14 @@ export async function fetchBalances(client: HouseholdClient): Promise<Balances> 
 }
 
 export interface NetWorth {
-  // The end of each month, then today.
+  // Each day up to today. Only the end of each month and today from servers that don't know of days.
   points: { date: string; totals: Totals }[];
   // Accounts in these currencies are missing, because there's no exchange rate.
   leftOut: Currency[];
 }
 
 export async function fetchNetWorth(client: HouseholdClient): Promise<NetWorth> {
-  const value = create(pb.GetNetWorthRequestSchema);
+  const value = create(pb.GetNetWorthRequestSchema, { daily: true });
   const { points, leftOut } = await answerTo(client, { case: "getNetWorth", value }, "netWorth");
   return {
     points: points.flatMap(({ on, totals }) =>

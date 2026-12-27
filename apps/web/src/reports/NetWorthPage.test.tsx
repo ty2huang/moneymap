@@ -43,10 +43,13 @@ function renderToday(cents: number) {
 test.each([
   [1_250_00, "$1,250"],
   [0, "$0"],
-])("shows today’s figures before there’s a month to chart: %i cents", async (cents, worth) => {
-  renderToday(cents);
-  expect(await screen.findByText("Nothing to chart yet")).toBeDefined();
-  expect(
-    screen.getByText("Net worth", { selector: ".stat *" }).closest(".stat")?.textContent,
-  ).toContain(worth);
-});
+])(
+  "shows today’s figures on the first day, with nothing to chart: %i cents",
+  async (cents, worth) => {
+    renderToday(cents);
+    expect(await screen.findByText("Nothing to chart yet")).toBeDefined();
+    expect(
+      screen.getByText("Net worth", { selector: ".stat *" }).closest(".stat")?.textContent,
+    ).toContain(worth);
+  },
+);

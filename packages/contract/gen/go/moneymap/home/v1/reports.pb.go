@@ -664,7 +664,9 @@ func (x *ReportCell) GetAmountCents() int64 {
 }
 
 type GetNetWorthRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Without it, only the end of each month and today. Servers from before this field always answer like that.
+	Daily         bool `protobuf:"varint,1,opt,name=daily,proto3" json:"daily,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -699,7 +701,15 @@ func (*GetNetWorthRequest) Descriptor() ([]byte, []int) {
 	return file_moneymap_home_v1_reports_proto_rawDescGZIP(), []int{9}
 }
 
-// The end of each month since the first account's start date, then today. Without accounts, since the first asset was bought or valued.
+func (x *GetNetWorthRequest) GetDaily() bool {
+	if x != nil {
+		return x.Daily
+	}
+	return false
+}
+
+// Each day since the first start date of an account, transaction, transfer or trade, up to today. Without accounts, assets
+// also count as a start.
 type GetNetWorthResponse struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Points []*NetWorthPoint       `protobuf:"bytes,1,rep,name=points,proto3" json:"points,omitempty"`
@@ -753,6 +763,7 @@ func (x *GetNetWorthResponse) GetLeftOut() []Currency {
 	return nil
 }
 
+// At the end of a day. Before an account's start date, its balance is worked out backwards from its start balance.
 type NetWorthPoint struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	On            string                 `protobuf:"bytes,1,opt,name=on,proto3" json:"on,omitempty"`
@@ -2107,8 +2118,9 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x15SECTION_LOAN_PAYMENTS\x10\x06\x12\x18\n" +
 	"\x14SECTION_STOCK_TRADES\x10\aB\x0e\n" +
 	"\f_category_idB\r\n" +
-	"\v_account_id\"\x14\n" +
-	"\x12GetNetWorthRequest\"\x85\x01\n" +
+	"\v_account_id\"*\n" +
+	"\x12GetNetWorthRequest\x12\x14\n" +
+	"\x05daily\x18\x01 \x01(\bR\x05daily\"\x85\x01\n" +
 	"\x13GetNetWorthResponse\x127\n" +
 	"\x06points\x18\x01 \x03(\v2\x1f.moneymap.home.v1.NetWorthPointR\x06points\x125\n" +
 	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"Q\n" +

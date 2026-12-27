@@ -60,6 +60,18 @@ test("a household pairs its home server and keeps its records there", async ({
   await computer.getByRole("link", { name: "Cash & deposits $954" }).click();
   await expect(computer.getByRole("heading", { level: 1, name: "Accounts" })).toBeVisible();
 
+  await openPage(computer, "Assets");
+  await computer.getByRole("button", { name: "Add your first asset" }).click();
+  const asset = computer.getByRole("dialog");
+  await asset.getByLabel("Name").fill("Piano");
+  await asset.getByRole("textbox", { name: "Purchase price" }).fill("8200");
+  await asset.getByLabel("Purchase date").fill("2024-02-14");
+  await asset.getByRole("button", { name: "Add asset" }).click();
+  await expect(asset).toBeHidden();
+  await expect(computer.getByText("Purchase price · Feb 14, 2024")).toBeVisible();
+  await openPage(computer, "Net worth");
+  await expect(computer.getByText("$9,154").first()).toBeVisible();
+
   await openPage(computer, "Household");
   await expect(computer.getByText("Last backup")).toBeVisible();
   const backUp = computer.getByRole("button", { name: "Back up now" });

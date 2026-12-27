@@ -8,6 +8,16 @@ export function ticksFor(least: number, most: number, count: number): number[] {
   return Array.from({ length: last - first + 1 }, (_, i) => (first + i) * step);
 }
 
+// The least and the most. Unlike Math.min and Math.max, it takes any number of values.
+export function rangeOf(values: readonly number[]): [least: number, most: number] {
+  let [least, most] = [Number.POSITIVE_INFINITY, Number.NEGATIVE_INFINITY];
+  for (const value of values) {
+    if (value < least) least = value;
+    if (value > most) most = value;
+  }
+  return [least, most];
+}
+
 // Turns a value between the first two into a place between the last two.
 export const scaleOf =
   (least: number, most: number, start: number, end: number) =>

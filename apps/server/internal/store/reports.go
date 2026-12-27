@@ -22,10 +22,13 @@ func (s *Store) Balances(ctx context.Context, m member.Member) (*homev1.GetBalan
 	return l.balancesReport(), nil
 }
 
-func (s *Store) NetWorth(ctx context.Context, m member.Member) (*homev1.GetNetWorthResponse, error) {
+func (s *Store) NetWorth(ctx context.Context, m member.Member, isDaily bool) (*homev1.GetNetWorthResponse, error) {
 	l, err := s.ledger(ctx, m)
 	if err != nil {
 		return nil, err
+	}
+	if !isDaily {
+		return l.monthsReport(), nil
 	}
 	return l.netWorthReport(), nil
 }
@@ -75,11 +78,21 @@ func (l *ledger) balances() *homev1.GetBalancesResponse {
 	return answer
 }
 
-// An asset may have been bought decades before the household's accounts begin, so assets only count without any accounts.
+// netWorthStart is the first day that a balance or any activity is known for. An asset may have been bought decades before
+// that, so assets only count without any accounts.
 func (l *ledger) netWorthStart() string {
 	first := l.today
 	for _, account := range l.accounts {
 		first = min(first, account.StartOn)
+	}
+	for _, t := range l.transactions {
+		first = min(first, t.HappenedOn)
+	}
+	for _, t := range l.transfers {
+		first = min(first, t.SentOn)
+	}
+	for _, t := range l.trades {
+		first = min(first, t.TradedOn)
 	}
 	if len(l.accounts) > 0 {
 		return first
@@ -96,29 +109,35 @@ func (l *ledger) netWorthStart() string {
 
 func (l *ledger) netWorth() *homev1.GetNetWorthResponse {
 	answer := &homev1.GetNetWorthResponse{}
-	first := l.netWorthStart()
 	leftOut := map[string]bool{}
-	add := func(on string) {
+	for day := dateOf(l.netWorthStart()); ; day = day.AddDate(0, 0, 1) {
+		on := day.Format(time.DateOnly)
 		totals, without := l.totalsOn(on)
 		answer.Points = append(answer.Points, &homev1.NetWorthPoint{On: on, Totals: totals})
 		for _, currency := range without {
 			leftOut[currency] = true
 		}
-	}
-	month := dateOf(first)
-	for {
-		end := time.Date(month.Year(), month.Month()+1, 0, 0, 0, 0, 0, time.UTC)
-		if on := end.Format(time.DateOnly); on < l.today {
-			add(on)
-		} else {
+		if on >= l.today {
 			break
 		}
-		month = end.AddDate(0, 0, 1)
 	}
-	add(l.today)
 	answer.LeftOut = currenciesNamed(sortedKeys(leftOut))
 	return answer
 }
+
+// monthEnds leaves out the days that aren't the last of their month, or today.
+func monthEnds(daily *homev1.GetNetWorthResponse) *homev1.GetNetWorthResponse {
+	answer := &homev1.GetNetWorthResponse{LeftOut: daily.GetLeftOut()}
+	for i, point := range daily.GetPoints() {
+		isLast := i == len(daily.GetPoints())-1
+		if isLast || monthOf(daily.GetPoints()[i+1].GetOn()) != monthOf(point.GetOn()) {
+			answer.Points = append(answer.Points, point)
+		}
+	}
+	return answer
+}
+
+func monthOf(on string) string { return on[:len("2006-01")] }
 
 const maxActivity = 200
 
@@ -171,7 +190,7 @@ func (c *cells) add(on string, key cellKey, cents int64, currency string) {
 		c.leftOut[currency] = true
 		return
 	}
-	key.month = on[:len("2006-01")]
+	key.month = monthOf(on)
 	c.sums[key] += home
 }
 

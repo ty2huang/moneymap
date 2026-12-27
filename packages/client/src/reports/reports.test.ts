@@ -5,9 +5,9 @@ import type { ReportCell, ReportMode, Totals } from "../data/reports";
 import { compactMoney } from "../lib/money";
 import { barsOf, segmentsOf } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
-import { type Point, pointsIn, stepsBetween } from "./netWorth";
+import { monthEndsIn, type Point, pointsIn, stepsBetween } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, hasAmounts, makePivot, sectionsOf } from "./pivot";
-import { scaleOf, ticksFor, withLeast } from "./scale";
+import { rangeOf, scaleOf, ticksFor, withLeast } from "./scale";
 
 describe("scale", () => {
   it("has even steps around the values", () => {
@@ -44,6 +44,10 @@ describe("scale", () => {
     expect(withLeast([], 5)).toEqual([]);
   });
 
+  it("finds the least and the most of very many values", () => {
+    expect(rangeOf(Array.from({ length: 500_000 }, (_, i) => i - 9))).toEqual([-9, 499_990]);
+  });
+
   it("places values", () => {
     const y = scaleOf(0, 200, 100, 0);
     expect([0, 50, 200].map(y)).toEqual([100, 75, 0]);
@@ -69,6 +73,27 @@ describe("net worth", () => {
     expect(datesIn(["2026-11", "2026-12"])).toEqual(["2026-10-31", "2026-11-30", "2026-12-23"]);
     expect(datesIn(["2026-09"])).toEqual(["2026-09-30"]);
     expect(datesIn(null)).toHaveLength(4);
+  });
+
+  it("measures changes from the last day before, with a point for each day", () => {
+    const points = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"].map(
+      (date): Point => ({ date, totals: totals() }),
+    );
+    expect(pointsIn(points, ["2026-12"]).map(({ date }) => date)).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+    ]);
+  });
+
+  it("finds the ends of months, and today", () => {
+    const endsOf = (dates: string[]) =>
+      monthEndsIn(dates.map((date) => ({ date, totals: totals() }))).map((i) => dates[i]);
+    const days = ["2025-12-30", "2025-12-31", "2026-01-30", "2026-01-31", "2026-02-01"];
+    expect(endsOf(days)).toEqual(["2025-12-31", "2026-01-31", "2026-02-01"]);
+    // A year later, it's the same month.
+    expect(endsOf(["2025-01-31", "2026-01-31"])).toEqual(["2025-01-31", "2026-01-31"]);
+    expect(endsOf([])).toEqual([]);
   });
 
   it("says what changed net worth, and that paying down a loan adds to it", () => {

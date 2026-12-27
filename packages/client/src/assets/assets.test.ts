@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { CHOSEN_METHODS } from "../data/assets";
 import type { Asset, Records } from "../data/model";
 import { blankValue, fieldsOf, readAsset, readSale } from "./form";
 import { assetOrder, assetTotals, equityShare } from "./worth";
@@ -42,14 +43,32 @@ test("the ones that are sold come last", () => {
   expect(list.sort(assetOrder(records)).map(({ id }) => id)).toEqual(["large", "small", "sold"]);
 });
 
-test("a new asset needs a value, and one that’s there keeps its own", () => {
+test("a new asset starts with what it was bought for", () => {
   const fields = { ...fieldsOf(null, today), name: " Cottage " };
+  expect(readAsset(fields, null, today)).toEqual({
+    problems: { purchasePrice: expect.any(String), purchasedOn: expect.any(String) },
+  });
+  const typed = { purchasePrice: "250,000", purchasedOn: "2019-05-01" };
+  expect(readAsset({ ...fields, ...typed, value: "9" }, null, today)).toMatchObject({
+    values: { name: "Cottage", purchasePrice: 250_000_00, purchasedOn: "2019-05-01" },
+    now: null,
+  });
+});
+
+test("or with what it’s worth now", () => {
+  const fields = { ...fieldsOf(null, today), name: "Cottage", startsWith: "value" as const };
   expect(readAsset(fields, null, today)).toEqual({ problems: { value: expect.any(String) } });
-  expect(readAsset({ ...fields, value: "250,000" }, null, today)).toMatchObject({
-    values: { name: "Cottage", purchasePrice: null, purchasedOn: null },
+  const typed = { value: "250,000", purchasePrice: "oops", purchasedOn: "2027-01-01" };
+  expect(readAsset({ ...fields, ...typed }, null, today)).toMatchObject({
+    values: { purchasePrice: null, purchasedOn: null },
     now: { date: today, value: 250_000_00, method: "estimate" },
   });
-  expect(readAsset(fieldsOf(asset("home"), today), asset("home"), today)).toMatchObject({
+});
+
+test("an asset that’s there can do without its purchase", () => {
+  const home = asset("home", { purchasePrice: null, purchasedOn: null });
+  expect(readAsset(fieldsOf(home, today), home, today)).toMatchObject({
+    values: { purchasePrice: null, purchasedOn: null },
     now: null,
   });
 });
@@ -67,6 +86,7 @@ test("an asset is bought before it’s sold", () => {
 });
 
 test("a new value isn’t what it was bought for", () => {
+  expect(CHOSEN_METHODS).not.toContain("purchasePrice");
   expect(blankValue(today, "purchasePrice").method).toBe("estimate");
   expect(blankValue(today, "appraisal").method).toBe("appraisal");
 });

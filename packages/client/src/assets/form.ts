@@ -11,11 +11,19 @@ export interface ValueFields {
   valuedOn: string;
   method: ValuationMethod;
 }
+// A new asset has one of the two: what it was bought for or what it's worth now, each with its day.
+export type StartsWith = "purchase" | "value";
+export const STARTS: Record<StartsWith, string> = {
+  purchase: "Purchase price",
+  value: "Current value",
+};
 export interface AssetFields extends ValueFields {
   name: string;
   type: AssetType;
   // Empty for joint.
   ownerId: string;
+  // Only for a new one.
+  startsWith: StartsWith;
   purchasedOn: string;
   purchasePrice: string;
   // Empty for none.
@@ -34,6 +42,7 @@ export const fieldsOf = (asset: Asset | null, today: string): AssetFields => ({
   name: asset?.name ?? "",
   type: asset?.type ?? "realEstate",
   ownerId: asset?.ownerId ?? "",
+  startsWith: "purchase",
   purchasedOn: asset?.purchasedOn ?? "",
   purchasePrice: asset?.purchasePrice == null ? "" : centsText(asset.purchasePrice),
   loanId: asset?.loanId ?? "",
@@ -67,24 +76,31 @@ export function readValue(
 
 export function readAsset(
   fields: AssetFields,
-  // The asset as it was when the form opened. Null for a new one, which also needs a value.
+  // The asset as it was when the form opened. Null for a new one.
   opened: Asset | null,
   today: string,
 ): { values: AssetValues; now: NewValue | null } | { problems: AssetProblems } {
-  const { type, ownerId, purchasedOn, loanId } = fields;
+  const { type, ownerId, loanId } = fields;
+  const needsValue = !opened && fields.startsWith === "value";
+  const needsPurchase = !opened && fields.startsWith === "purchase";
+  // What was typed before choosing the other one isn't saved.
+  const purchasedOn = needsValue ? "" : fields.purchasedOn;
+  const priceText = needsValue ? "" : fields.purchasePrice.trim();
   const problems: AssetProblems = {};
   const name = fields.name.trim();
   if (!name) problems.name = "Give this asset a name.";
-  if (purchasedOn > today && purchasedOn !== opened?.purchasedOn) {
+  if (needsPurchase && !purchasedOn) problems.purchasedOn = "Pick the day you bought it.";
+  else if (purchasedOn > today && purchasedOn !== opened?.purchasedOn) {
     problems.purchasedOn = "The date can’t be in the future.";
   } else if (opened?.soldOn && purchasedOn > opened.soldOn) {
     problems.purchasedOn = `It was sold on ${fmtDate(opened.soldOn)}, so it was bought by then.`;
   }
-  const purchasePrice = fields.purchasePrice.trim() ? readAmount(fields.purchasePrice) : null;
-  if (fields.purchasePrice.trim() && purchasePrice === null) {
+  const purchasePrice = priceText ? readAmount(priceText) : null;
+  if (needsPurchase && purchasePrice === null) problems.purchasePrice = "Enter what you paid.";
+  else if (priceText && purchasePrice === null) {
     problems.purchasePrice = "Enter an amount, or leave it empty.";
   }
-  const valued = opened ? { now: null } : readValue(fields, today);
+  const valued = needsValue ? readValue(fields, today) : { now: null };
   if ("problems" in valued) return { problems: { ...problems, ...valued.problems } };
   if (Object.keys(problems).length) return { problems };
   return {

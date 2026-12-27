@@ -458,7 +458,8 @@ const (
 	ValuationMethod_VALUATION_METHOD_APPRAISAL           ValuationMethod = 2
 	ValuationMethod_VALUATION_METHOD_PROPERTY_ASSESSMENT ValuationMethod = 3
 	ValuationMethod_VALUATION_METHOD_MARKET_COMPARISON   ValuationMethod = 4
-	ValuationMethod_VALUATION_METHOD_PURCHASE_PRICE      ValuationMethod = 5
+	// Only from older apps. An asset has its purchase price itself.
+	ValuationMethod_VALUATION_METHOD_PURCHASE_PRICE ValuationMethod = 5
 )
 
 // Enum value maps for ValuationMethod.

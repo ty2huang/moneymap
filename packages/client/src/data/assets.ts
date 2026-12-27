@@ -18,6 +18,11 @@ export const METHODS: Record<ValuationMethod, string> = {
   purchasePrice: "Purchase price",
 };
 
+// What an asset was bought for is saved with the asset itself, but values saved by older apps can say it's that.
+export const CHOSEN_METHODS = (Object.keys(METHODS) as ValuationMethod[]).filter(
+  (method) => method !== "purchasePrice",
+);
+
 // The latest first.
 export const valuesOf = (assetId: string, { assetValue }: Records): AssetValue[] =>
   [...assetValue.values()]

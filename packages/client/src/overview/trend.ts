@@ -2,7 +2,7 @@ import type { NetWorth } from "../data/reports";
 import { dayNumber } from "../lib/dates";
 import { monthsOf, startMonthOf } from "../lib/months";
 import { pointsIn } from "../reports/netWorth";
-import { scaleOf } from "../reports/scale";
+import { rangeOf, scaleOf } from "../reports/scale";
 
 export interface Trend {
   // Its last one is today's.
@@ -43,8 +43,7 @@ export function lineOf(
   { width, top, bottom }: { width: number; top: number; bottom: number },
 ): [x: number, y: number][] {
   const days = points.map(({ date }) => dayNumber(date));
-  const worths = points.map(({ worth }) => worth);
-  const [least, most] = [Math.min(...worths), Math.max(...worths)];
+  const [least, most] = rangeOf(points.map(({ worth }) => worth));
   const xOf = scaleOf(days[0] ?? 0, days.at(-1) ?? 0, 0, width);
   const yOf = scaleOf(least, most, bottom, top);
   return points.map(({ date, worth }) => [

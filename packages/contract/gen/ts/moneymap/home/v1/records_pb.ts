@@ -1121,6 +1121,8 @@ export enum ValuationMethod {
   MARKET_COMPARISON = 4,
 
   /**
+   * Only from older apps. An asset has its purchase price itself.
+   *
    * @generated from enum value: VALUATION_METHOD_PURCHASE_PRICE = 5;
    */
   PURCHASE_PRICE = 5,

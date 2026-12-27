@@ -4,6 +4,8 @@ import {
   fieldsOf,
   type NewValue,
   readAsset,
+  STARTS,
+  type StartsWith,
 } from "@moneymap/client/assets/form";
 import { ASSET_TYPES, worthOf } from "@moneymap/client/data/assets";
 import type { Asset, AssetType } from "@moneymap/client/data/model";
@@ -15,8 +17,14 @@ import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
+import { Segmented } from "../ui/Segmented";
 import { LoanSelect } from "./loan";
 import { MethodSelect } from "./ValueDialog";
+
+const STARTING = (Object.keys(STARTS) as StartsWith[]).map((value) => ({
+  value,
+  label: STARTS[value],
+}));
 
 interface Props {
   // Null to add one.
@@ -138,6 +146,17 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
             </span>
           </div>
         ) : (
+          <div className="span-2">
+            <Segmented
+              label="What to enter"
+              name="startsWith"
+              options={STARTING}
+              value={fields.startsWith}
+              onChange={(startsWith) => change({ startsWith })}
+            />
+          </div>
+        )}
+        {!asset && fields.startsWith === "value" ? (
           <>
             {amountField("Current value", "value")}
             <Field label="Valued on" error={problems.valuedOn}>
@@ -160,24 +179,22 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
               )}
             </Field>
           </>
+        ) : (
+          <>
+            {amountField("Purchase price", "purchasePrice", Boolean(asset))}
+            <Field label="Purchase date" isOptional={Boolean(asset)} error={problems.purchasedOn}>
+              {(field) => (
+                <DateInput
+                  field={field}
+                  max={today}
+                  value={fields.purchasedOn}
+                  canClear={Boolean(asset)}
+                  onChange={(purchasedOn) => change({ purchasedOn })}
+                />
+              )}
+            </Field>
+          </>
         )}
-        {amountField("Purchase price", "purchasePrice", true)}
-        <Field
-          label="Purchase date"
-          isOptional
-          error={problems.purchasedOn}
-          hint="It counts in your net worth from this day on."
-        >
-          {(field) => (
-            <DateInput
-              field={field}
-              max={today}
-              value={fields.purchasedOn}
-              canClear
-              onChange={(purchasedOn) => change({ purchasedOn })}
-            />
-          )}
-        </Field>
         <Field
           label="Linked loan"
           isOptional

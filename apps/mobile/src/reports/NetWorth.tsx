@@ -30,7 +30,7 @@ import { LineChart } from "./LineChart";
 import { pointsShown, yearEnds } from "./view";
 
 const UNITS = [
-  { key: "months", label: "By month" },
+  { key: "days", label: "By day" },
   { key: "years", label: "By year" },
 ] as const;
 
@@ -58,10 +58,10 @@ export function NetWorth() {
   }
   const all = report.points;
   const period = periodOf(periodStill(chosen, startFrom), startFrom);
-  const monthly = pointsShown(all, period, startFrom, today);
-  const yearly = yearEnds(monthly);
+  const daily = pointsShown(all, period, startFrom, today);
+  const yearly = yearEnds(daily);
   const canBeYearly = yearly.length > 2;
-  const points = canBeYearly && unit === "years" ? yearly : monthly;
+  const points = canBeYearly && unit === "years" ? yearly : daily;
   return (
     <ListPage>
       {all.length > 1 && (
@@ -93,7 +93,7 @@ export function NetWorth() {
         <Empty
           icon="lineChart"
           title="Nothing to chart yet"
-          text="Net worth is charted here month by month, from next month on."
+          text="Net worth is charted here day by day, from tomorrow on."
         />
       )}
     </ListPage>
