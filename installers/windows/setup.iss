@@ -185,11 +185,12 @@ end;
 
 var
   DeletesRecords: Boolean;
+  PlanNumber: Integer;
 
 // Where the server saves what the person was shown, so that it deletes nothing else.
 function Plan: String;
 begin
-  Result := ' --plan "' + ExpandConstant('{tmp}\plan.json') + '"';
+  Result := ' --plan "' + ExpandConstant('{tmp}\plan-') + IntToStr(PlanNumber) + '.json"';
 end;
 
 // Only when a person uninstalls it by hand. Otherwise the records stay.
@@ -207,6 +208,7 @@ begin
     else
       Abort;
     end;
+    PlanNumber := PlanNumber + 1;
     Problem := AskServer(Server, 'uninstall --delete-data --dry-run' + Plan, Warning, Note);
     if Problem <> '' then
       SuppressibleMsgBox('The records can''t be deleted:' #13#10 + Problem, mbError, MB_OK, IDOK)
@@ -236,5 +238,5 @@ begin
     SuppressibleMsgBox('The server couldn''t be uninstalled:' #13#10 + Problem, mbError, MB_OK, IDOK);
     Abort;
   end;
-  if DeletesRecords and (Note <> '') then SuppressibleMsgBox(Note, mbInformation, MB_OK, IDOK);
+  if not UninstallSilent and (Note <> '') then SuppressibleMsgBox(Note, mbInformation, MB_OK, IDOK);
 end;

@@ -27,13 +27,9 @@ func appFolders() ([]string, error) {
 	return folders, errors.Join(cacheErr, err)
 }
 
-// deleteAppFolders returns the folders that it couldn't delete, and why it couldn't look for all of them.
-func deleteAppFolders() (left []string, err error) {
-	folders, err := appFolders()
-	for _, folder := range folders {
-		if err := fileswap.RemoveAll(context.Background(), folder); err != nil {
-			left = append(left, folder)
-		}
+func deleteAppFolder(folder string) error {
+	if err := checkNoMounts(folder); err != nil {
+		return err
 	}
-	return left, err
+	return fileswap.RemoveAll(context.Background(), folder)
 }

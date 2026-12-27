@@ -62,11 +62,13 @@ Your records stay in `C:\ProgramData\MoneyMap` on Windows and `~/.local/share/mo
 
 ### Delete your records too
 
-This can't be undone. It first shows when your last backup was made. Backups in a folder that you chose stay, but you need your recovery key to open them, so save that first.
+This can't be undone. You'll see what will be deleted and when your last backup was made. The desktop app's settings and cache are deleted too, for all users on Windows. Backups in a folder you chose stay, but you need the original recovery key to open them. Save it first. If the folder is inside one that would be deleted, choose another backup folder before uninstalling.
 
 - **Windows, with the desktop app:** choose **Delete them too** when the uninstaller asks about your records.
 - **Linux, with the desktop app:** run `moneymap-server uninstall --delete-data`, and then `sudo apt purge moneymap-server`.
 - **Without it:** run `moneymap-server uninstall --delete-data`.
+
+To preview this from a terminal without changing anything, run `moneymap-server uninstall --delete-data --dry-run`. If deletion stops partway through, close the desktop app and run the uninstall again to finish. Reinstalling won't restore files left in a folder ending in `.deleting`.
 
 Your household stays on MoneyMap until an owner deletes it on the Household page.
 

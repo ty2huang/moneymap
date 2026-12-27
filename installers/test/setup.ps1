@@ -165,9 +165,11 @@ function Wait-Closed {
 Step 'Uninstall by hand, but cancel'
 $appFolder = "$env:LOCALAPPDATA\MoneyMap Server"
 Invoke-Silently $New
-New-Item -ItemType File -Force "$appFolder\tray-hidden" | Out-Null
+$oldNote = "$env:APPDATA\MoneyMap Server\tray-hidden"
+New-Item -ItemType File -Force $oldNote | Out-Null
 $app = [Diagnostics.Process]::Start("$folder\moneymap-server-desktop.exe", '-tray')
 if (-not $app.WaitForExit(30000)) { Fail "the desktop app doesn't keep that its icon is hidden in $appFolder" }
+if ((Test-Path $oldNote) -or -not (Test-Path "$appFolder\tray-hidden")) { Fail "the old tray setting didn't move" }
 Open-Uninstaller
 Push-Button 'Cancel' 'choice'
 Wait-Closed
@@ -192,6 +194,8 @@ Open-DesktopApp | Out-Null
 New-Item -ItemType File "$env:ProgramData\MoneyMap\household-1b4e28ba-2fa1-41d2-883f-0016d3cca427.db" | Out-Null
 if (-not (Test-Path "$appFolder\EBWebView")) { Fail "the desktop app doesn't use $appFolder" }
 Open-Uninstaller
+Push-Button 'Delete them too'
+Push-Button 'Go back'
 Push-Button 'Delete them too'
 Push-Button 'Uninstall and delete everything' 'warning'
 Push-Button 'OK'

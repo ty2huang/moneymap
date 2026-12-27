@@ -36,12 +36,52 @@ type Newest struct {
 	Err error
 }
 
+// CheckRemoval protects the chosen backup folder when uninstalling only the updater.
+func CheckRemoval(ctx context.Context, dataDir, folder string) error {
+	_, err := checkRemoval(ctx, dataDir, []string{folder})
+	return err
+}
+
+func checkRemoval(ctx context.Context, dataDir string, deleted []string) (*Backups, error) {
+	b := &Backups{dir: dataDir}
+	if err := b.readSettings(&b.settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("finding out where the backups are: %w", err)
+	}
+	folder := b.settings.Folder
+	if folder == "" {
+		return b, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	chosen, err := soon(ctx, &singleflight.Group{}, "chosen", func() (openedFolder, error) {
+		info, err := os.Stat(folder)
+		return openedFolder{info}, err
+	})
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return nil, fmt.Errorf("checking the backup folder %s before deleting anything: %w", folder, err)
+	}
+	for _, dir := range deleted {
+		relative, relErr := filepath.Rel(dir, folder)
+		isDeleted := relErr == nil && filepath.IsLocal(relative)
+		if !isDeleted && err == nil {
+			var walkErr error
+			if isDeleted, walkErr = contains(dir, chosen.info); walkErr != nil {
+				return nil, fmt.Errorf("finding out if the backups would be deleted: %w", walkErr)
+			}
+		}
+		if isDeleted {
+			return nil, fmt.Errorf("your backups are in %s, which would be deleted too; choose another backup folder first", folder)
+		}
+	}
+	return b, nil
+}
+
 // AfterDeleting also works while the server is stopped or doesn't start. deleted are all folders that are to be deleted,
 // also ones outside of dataDir. It fails if that would delete a folder that someone chose for backups.
 func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []string) (Leftover, error) {
-	b := &Backups{dir: dataDir}
-	if err := b.readSettings(&b.settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return Leftover{}, fmt.Errorf("finding out where the backups are: %w", err)
+	b, err := checkRemoval(ctx, dataDir, deleted)
+	if err != nil {
+		return Leftover{}, err
 	}
 	left := Leftover{Folder: b.settings.Folder, DeletedFolder: b.standardFolder(), KeyConfirmed: b.settings.KeyConfirmed}
 	if keys, err := readKeys(b.keysPath()); err == nil && len(keys.all) > 1 || err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -66,25 +106,7 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 
 	ctx, cancel := context.WithTimeout(ctx, listTimeout)
 	defer cancel()
-	chosen, err := soon(ctx, &slow, "chosen", func() (openedFolder, error) {
-		info, err := os.Stat(left.Folder)
-		return openedFolder{info}, err
-	})
-	for _, dir := range deleted {
-		isDeleted := err != nil && !errors.Is(err, fs.ErrNotExist) && isWithin(left.Folder, dir)
-		if err == nil {
-			var walkErr error
-			if isDeleted, walkErr = contains(dir, chosen.info); walkErr != nil {
-				return Leftover{}, fmt.Errorf("finding out if the backups would be deleted: %w", walkErr)
-			}
-		}
-		if isDeleted {
-			return Leftover{}, fmt.Errorf("your backups are in %s, which would be deleted too; choose another backup folder first", left.Folder)
-		}
-	}
-	if err == nil {
-		_, err = soon(ctx, &slow, "recognise", func() (struct{}, error) { return struct{}{}, recogniseFolder(left.Folder) })
-	}
+	_, err = soon(ctx, &slow, "recognise", func() (struct{}, error) { return struct{}{}, recogniseFolder(left.Folder) })
 	if err != nil {
 		left.Kept.Err = err
 		return left, nil
@@ -119,12 +141,6 @@ func newestIn(folder string, householdIDs []string, now time.Time) (Newest, erro
 		return isBackup(entry.Name()) && !known[entry.Name()]
 	})
 	return newest, nil
-}
-
-// isWithin goes by the paths alone, for a folder that doesn't open.
-func isWithin(path, dir string) bool {
-	relative, err := filepath.Rel(dir, path)
-	return err == nil && filepath.IsLocal(relative)
 }
 
 // contains is whether deleting dir would delete the folder. It looks at each folder there, because the folder's own path

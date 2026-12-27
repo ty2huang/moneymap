@@ -81,7 +81,11 @@ go build -ldflags "-X main.defaultCloud=https://example.com" -o bin/ ./cmd/money
 bin/moneymap-server install
 ```
 
-It starts with the computer, before anyone signs in. Run the same commands with newer code to replace it. `moneymap-server uninstall` removes it and keeps the records. With `--delete-data` it also deletes the data folder and what the desktop app keeps, after showing what's lost and asking. `--yes` leaves out the question, and `--dry-run` only shows what would be deleted. With `--plan FILE`, `--yes` only deletes what `--dry-run` showed before. It never deletes a backup folder that someone chose. It never runs in local mode, and its setup page is at http://localhost:47821.
+It starts with the computer, before anyone signs in. Run the same commands with newer code to replace it. It never runs in local mode, and its setup page is at http://localhost:47821.
+
+`moneymap-server uninstall` removes it and keeps the records. Add `--delete-data` to delete the data folder and the desktop app's settings and cache. On Windows this affects everyone who used the app. The command shows what will be lost and asks you to type `delete`. A backup folder you chose is protected. If it's inside a folder that would be deleted, choose another location before uninstalling.
+
+To preview the deletion, add `--dry-run`. To skip the question, add `--yes`. To use the same checks as the Windows uninstaller, supply a new file name with `--dry-run --plan FILE`, then pass that file to `--yes --plan FILE`. If the folders, households, move status or backup and recovery warnings change, the command stops. Review a fresh preview before trying again.
 
 |            | Windows                                                                       | Linux, with systemd                                             |
 | ---------- | ----------------------------------------------------------------------------- | --------------------------------------------------------------- |

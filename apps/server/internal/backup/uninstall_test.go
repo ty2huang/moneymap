@@ -1,6 +1,8 @@
 package backup
 
 import (
+	"encoding/json"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -134,5 +136,28 @@ func TestNothingIsDeletedWhileItIsUnknownWhereBackupsAre(t *testing.T) {
 	}
 	if left, err := AfterDeleting(t.Context(), f.dataDir, []string{f.dataDir}, nil); err == nil {
 		t.Errorf("got %+v", left)
+	}
+}
+
+func TestUnresolvedBackupAliasBlocksDeletion(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("a symbolic link loop gives ELOOP on Unix")
+	}
+	f := setUp(t)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(link, link); err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(settings{Folder: link})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(f.settingsPath(), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, err = AfterDeleting(t.Context(), f.dataDir, []string{f.dataDir}, nil)
+	var pathErr *os.PathError
+	if !errors.As(err, &pathErr) || pathErr.Path != link {
+		t.Errorf("a backup folder that won't resolve: %v", err)
 	}
 }

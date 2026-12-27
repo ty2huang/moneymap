@@ -80,6 +80,17 @@ func TestDeletesOnlyWhatWasShown(t *testing.T) {
 	if err := approved.recheck(folders); err != nil {
 		t.Errorf("without a change: %v", err)
 	}
+	original := folders
+	folders.Data = t.TempDir()
+	if _, err := run(uninstallOptions{yes: true}); !errors.Is(err, errChanged) {
+		t.Errorf("a plan for another server: %v", err)
+	}
+	folders = original
+	folders.App = []string{t.TempDir()}
+	if err := approved.recheck(folders); !errors.Is(err, errChanged) {
+		t.Errorf("with a new desktop folder: %v", err)
+	}
+	folders = original
 	settings, err := json.Marshal(map[string]string{"folder": t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -92,6 +103,75 @@ func TestDeletesOnlyWhatWasShown(t *testing.T) {
 	}
 	if _, err := run(uninstallOptions{yes: true}); !errors.Is(err, errChanged) {
 		t.Errorf("after the uninstaller asked: %v", err)
+	}
+}
+
+func TestPreviewNeverReplacesAFile(t *testing.T) {
+	dir := t.TempDir()
+	file := filepath.Join(dir, "recovery-keys.txt")
+	if err := os.WriteFile(file, []byte("keep me"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	d := deletion{uninstallOptions: uninstallOptions{deleteData: true, dryRun: true, plan: file}}
+	if err := d.approve(background.Folders{Data: dir}); !errors.Is(err, os.ErrExist) {
+		t.Errorf("writing over a file: %v", err)
+	}
+	if got, err := os.ReadFile(file); err != nil || string(got) != "keep me" {
+		t.Errorf("the file now has %q, %v", got, err)
+	}
+}
+
+func TestRechecksRecoveryWarnings(t *testing.T) {
+	const id = "1b4e28ba-2fa1-41d2-883f-0016d3cca427"
+	dir := filepath.Join(t.TempDir(), "data")
+	folders := background.Folders{Data: dir}
+	if err := os.MkdirAll(filepath.Join(dir, "backups"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(file, text string) {
+		t.Helper()
+		if err := os.WriteFile(filepath.Join(dir, file), []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("household-"+id+".db", "")
+	d := deletion{uninstallOptions: uninstallOptions{deleteData: true, yes: true}}
+	check := func(change func()) {
+		t.Helper()
+		if err := d.approve(folders); err != nil {
+			t.Fatal(err)
+		}
+		change()
+		if err := d.recheck(folders); !errors.Is(err, errChanged) {
+			t.Errorf("after the warning changed: %v", err)
+		}
+	}
+	check(func() { write("backups/moneymap-"+id+"-20261220T210000Z-before-restore-copy.db.gz.age", "") })
+	check(func() { write("backups/moneymap-"+id+"-20261221T210000Z-before-restore-copy.db.gz.age", "") })
+	check(func() { write("backup-settings.json", `{"keyConfirmed":true}`) })
+	check(func() { write("recovery-keys.txt", "unreadable") })
+	check(func() {
+		if err := os.Mkdir(dir+".deleting", 0o700); err != nil {
+			t.Fatal(err)
+		}
+	})
+}
+
+func TestUpdaterCannotDeleteAChosenBackupFolder(t *testing.T) {
+	dir, updater := t.TempDir(), t.TempDir()
+	data, err := json.Marshal(map[string]string{"folder": updater})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "backup-settings.json"), data, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := backup.CheckRemoval(t.Context(), dir, updater); err == nil {
+		t.Error("uninstalling just the program could delete the backups")
+	}
+	d := deletion{uninstallOptions: uninstallOptions{deleteData: true, yes: true}}
+	if err := d.approve(background.Folders{Data: dir, Updater: updater}); err == nil {
+		t.Error("deleting the data could delete the backups")
 	}
 }
 
@@ -110,6 +190,18 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		"never paired, but with backups": {
 			left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{HasOthers: true}, DeletedFolder: "/data/backups", Deleted: backup.Newest{HasOthers: true}},
 			want: []string{"Backups in /usb stay.", "/data/backups also has backups", "haven't saved yet"},
+		},
+		"unreadable backups without records": {
+			left: backup.Leftover{DeletedFolder: "/data/backups", Deleted: backup.Newest{Err: os.ErrPermission}},
+			want: []string{"/data/backups couldn't be looked at", "are deleted"},
+		},
+		"other backups need older keys": {
+			stored: one, left: backup.Leftover{Deleted: backup.Newest{HasOthers: true}, KeysFile: "/data/keys"},
+			want: []string{"copy them somewhere else", "copy /data/keys"},
+		},
+		"only other backups stay": {
+			stored: one, left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{HasOthers: true}, KeysFile: "/data/keys"},
+			want: []string{"Backups in /usb stay", "copy /data/keys"}, lack: []string{"There's no backup in /usb"},
 		},
 		"no backup": {stored: one, want: []string{"can't be undone", "There's no backup, so"}, lack: []string{"stay."}},
 		"backups beside the records": {

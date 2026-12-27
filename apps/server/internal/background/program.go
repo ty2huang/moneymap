@@ -112,7 +112,7 @@ func printInstalled(address, data string) {
 
 func printUninstalled(data string) {
 	if left := Undeleted(data); left != "" {
-		fmt.Printf("Deleting the records didn't finish before. What's left of them is in %s\n", left)
+		fmt.Fprintf(os.Stderr, "An earlier deletion didn't finish. What's left in %s won't be restored by reinstalling.\n", left)
 	}
 	if _, err := os.Stat(data); errors.Is(err, fs.ErrNotExist) {
 		fmt.Printf("%s is uninstalled.\n", edition.Current.Title)

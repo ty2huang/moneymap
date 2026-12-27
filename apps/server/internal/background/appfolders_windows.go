@@ -4,9 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows/registry"
 
@@ -28,21 +28,11 @@ func appFolders() ([]string, error) {
 	return folders, err
 }
 
-// deleteAppFolders returns the folders that it couldn't delete, and why it couldn't look for all of them.
-func deleteAppFolders() (left []string, err error) {
-	profiles, err := profileFolders()
-	for _, profile := range profiles {
-		if _, err := os.Lstat(filepath.Join(profile, appFolder)); errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err := deleteAppFolderIn(profile); err != nil {
-			left = append(left, filepath.Join(profile, appFolder))
-		}
+func deleteAppFolder(folder string) error {
+	profile, ok := strings.CutSuffix(folder, appFolder)
+	if !ok || !filepath.IsAbs(profile) || !strings.HasSuffix(profile, `\`) {
+		return fmt.Errorf("unexpected desktop app folder %q", folder)
 	}
-	return left, err
-}
-
-func deleteAppFolderIn(profile string) error {
 	// People can put links in their own folders, through which an administrator would delete something elsewhere. A Root
 	// doesn't follow those out of the profile.
 	root, err := os.OpenRoot(profile)

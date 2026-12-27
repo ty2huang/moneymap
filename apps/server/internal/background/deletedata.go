@@ -5,8 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"net"
 	"os"
-	"strings"
+	"slices"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
@@ -18,24 +19,39 @@ type Folders struct {
 	Data string
 	// App are the desktop app's own, without ones that aren't there.
 	App []string
+	// Updater is set on Windows, where the updater's files are outside Data.
+	Updater string
+	appErr  error
 }
 
-func foldersWith(dataFolder string) Folders {
-	folders := Folders{Data: dataFolder}
-	// deleteAppFolders reports what can't be found.
-	candidates, _ := appFolders()
+func foldersWith(dataFolder, updater string) Folders {
+	candidates, err := appFolders()
+	folders := Folders{Data: dataFolder, Updater: updater, appErr: err}
 	for _, folder := range candidates {
 		if _, err := os.Lstat(folder); err == nil {
 			folders.App = append(folders.App, folder)
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			folders.appErr = errors.Join(folders.appErr, err)
 		}
 	}
+	slices.Sort(folders.App)
+	folders.App = slices.Compact(folders.App)
 	return folders
 }
 
-func (f Folders) All() []string { return append([]string{f.Data, deletingFolder(f.Data)}, f.App...) }
+func (f Folders) All() []string {
+	all := []string{f.Data, deletingFolder(f.Data)}
+	if f.Updater != "" {
+		all = append(all, f.Updater)
+	}
+	return append(all, f.App...)
+}
 
 // check refuses what can't be deleted without leaving the records or losing something that isn't MoneyMap's.
 func (f Folders) check() error {
+	if f.appErr != nil {
+		return fmt.Errorf("finding the desktop app's folders: %w", f.appErr)
+	}
 	if err := checkNotLink(f.Data); err != nil {
 		return err
 	}
@@ -62,17 +78,26 @@ func checkNotLink(dataFolder string) error {
 	return nil
 }
 
+type UninstallOptions struct {
+	// With nil DeleteData, Uninstall keeps the records and the desktop app's folders.
+	DeleteData *DeleteData
+	// CheckUpdater protects chosen backups in the updater's folder when keeping the records.
+	// Without it the folder stays. When deleting the records, Approve and Recheck cover that folder too.
+	CheckUpdater func(ctx context.Context, data, folder string) error
+}
+
 // DeleteData has Uninstall delete the data folder and the desktop app's folders too.
 type DeleteData struct {
 	// Approve is called before anything changes, and with an error nothing does.
 	Approve func(Folders) error
+	// Listen reserves the data folder just as starting the server does, until it's renamed.
+	Listen func(string) (net.Listener, error)
 	// Recheck is called once the server has stopped, and with an error nothing is deleted. Until then, someone could still
 	// change what Approve looked at.
 	Recheck func(Folders) error
 }
 
-func (d DeleteData) approve(dataFolder string) error {
-	folders := foldersWith(dataFolder)
+func (d DeleteData) approve(folders Folders) error {
 	if err := folders.check(); err != nil {
 		return err
 	}
@@ -90,27 +115,71 @@ func Undeleted(dataFolder string) string {
 	return folder
 }
 
-// delete also finishes an earlier try that was cut off. It leaves the desktop app's folders to deleteAppFolders.
-func (d DeleteData) delete(dataFolder string) error {
-	ctx := context.Background()
-	folders := foldersWith(dataFolder)
-	err := folders.check()
-	if err == nil {
-		err = d.Recheck(folders)
+func (d DeleteData) delete(f Folders) error {
+	if err := d.deleteRecords(f); err != nil {
+		return err
 	}
-	if err != nil {
+	var left error
+	for _, folder := range f.App {
+		if err := deleteAppFolder(folder); err != nil {
+			left = errors.Join(left, fmt.Errorf("deleting %s: %w", folder, err))
+		}
+	}
+	if left != nil {
+		return fmt.Errorf("the records were deleted, but some desktop settings remain. Close the desktop app and try again: %w", left)
+	}
+	return nil
+}
+
+func (d DeleteData) deleteRecords(f Folders) error {
+	stopped := func(err error) error {
 		return fmt.Errorf("%s is stopped and won't start again, but nothing was deleted: %w", edition.Current.Title, err)
 	}
-	deleting := deletingFolder(dataFolder)
+	if err := f.check(); err != nil {
+		return stopped(err)
+	}
+	_, err := os.Lstat(f.Data)
+	if err != nil && !errors.Is(err, fs.ErrNotExist) {
+		return stopped(err)
+	}
+	exists := err == nil
+	var listener net.Listener
+	if exists {
+		listener, err = d.Listen(f.Data)
+		if err != nil {
+			return stopped(err)
+		}
+		defer func() { _ = listener.Close() }()
+	}
+	if err := d.Recheck(f); err != nil {
+		return stopped(err)
+	}
+	if err := f.check(); err != nil {
+		return stopped(err)
+	}
+	ctx := context.Background()
+	if f.Updater != "" {
+		if err := fileswap.RemoveAll(ctx, f.Updater); err != nil {
+			return err
+		}
+	}
+	deleting := deletingFolder(f.Data)
 	if err := fileswap.RemoveAll(ctx, deleting); err != nil {
 		return fmt.Errorf("deleting %s: %w", deleting, err)
 	}
-	if _, err := os.Lstat(dataFolder); errors.Is(err, fs.ErrNotExist) {
+	if !exists {
 		return nil
 	}
 	// Windows refuses this while a file in it is open. Without it, the recovery key could be deleted and the records not.
-	if err := fileswap.Rename(ctx, dataFolder, deleting); err != nil {
-		return fmt.Errorf("%s couldn't be deleted, so all of it is still there: %w", dataFolder, err)
+	if err := fileswap.Rename(ctx, f.Data, deleting); err != nil {
+		return fmt.Errorf("%s couldn't be deleted, so all of it is still there: %w", f.Data, err)
+	}
+	if socket, ok := listener.(*net.UnixListener); ok {
+		// The socket moved too. Closing it mustn't unlink a new server's socket at the old path.
+		socket.SetUnlinkOnClose(false)
+	}
+	if err := checkNoMounts(deleting); err != nil {
+		return err
 	}
 	if err := fileswap.RemoveAll(ctx, deleting); err != nil {
 		return fmt.Errorf("some of %s couldn't be deleted, so try again: %w", deleting, err)
@@ -118,14 +187,28 @@ func (d DeleteData) delete(dataFolder string) error {
 	return nil
 }
 
-// printDeleted has what couldn't be found or deleted go to stderr, from where the uninstaller for Windows shows it.
-func printDeleted(dataFolder string, left []string, err error) {
-	fmt.Printf("%s is uninstalled, and %s is deleted.\n", edition.Current.Title, dataFolder)
-	if len(left) > 0 {
-		fmt.Fprintf(os.Stderr, "Some of what the desktop app keeps couldn't be deleted, because the app may be open. You can delete it yourself:\n%s\n",
-			strings.Join(left, "\n"))
+func (o UninstallOptions) removeUpdaterFiles(data, folder string) error {
+	ctx := context.Background()
+	if o.CheckUpdater == nil {
+		return nil
+	}
+	if _, err := os.Lstat(folder); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	err := checkNotLink(data)
+	if err == nil {
+		err = checkNoMounts(folder)
+	}
+	if err == nil {
+		err = o.CheckUpdater(ctx, data, folder)
 	}
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "The desktop app's settings may not all be deleted: %v\n", err)
+		fmt.Fprintf(os.Stderr, "Keeping %s: %v\n", folder, err)
+		return nil
 	}
+	return fileswap.RemoveAll(ctx, folder)
+}
+
+func printDeleted(dataFolder string) {
+	fmt.Printf("%s is uninstalled, and %s is deleted.\n", edition.Current.Title, dataFolder)
 }

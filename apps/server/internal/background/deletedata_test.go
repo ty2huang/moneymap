@@ -2,12 +2,16 @@ package background
 
 import (
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"testing"
 )
 
-var unchanged = DeleteData{Recheck: func(Folders) error { return nil }}
+var unchanged = DeleteData{
+	Listen:  func(string) (net.Listener, error) { return &reservation{close: func() {}}, nil },
+	Recheck: func(Folders) error { return nil },
+}
 
 func TestDeletesTheDataFolder(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "data")
@@ -26,7 +30,7 @@ func TestDeletesTheDataFolder(t *testing.T) {
 	}
 	// Again, because someone tries again after a problem.
 	for range 2 {
-		if err := unchanged.delete(dir); err != nil {
+		if err := unchanged.delete(Folders{Data: dir}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Lstat(dir); !os.IsNotExist(err) {
@@ -50,7 +54,9 @@ func TestDeletesNothingThatChanged(t *testing.T) {
 		}
 	}
 	changed := errors.New("changed")
-	if err := (DeleteData{Recheck: func(Folders) error { return changed }}).delete(dir); !errors.Is(err, changed) {
+	d := unchanged
+	d.Recheck = func(Folders) error { return changed }
+	if err := d.delete(Folders{Data: dir}); !errors.Is(err, changed) {
 		t.Errorf("got %v", err)
 	}
 	for _, folder := range []string{dir, dir + ".deleting"} {
@@ -58,4 +64,37 @@ func TestDeletesNothingThatChanged(t *testing.T) {
 			t.Error(err)
 		}
 	}
+}
+
+func TestReservesTheDataFolderUntilRename(t *testing.T) {
+	dir := t.TempDir()
+	d := unchanged
+	var closed bool
+	d.Listen = func(folder string) (net.Listener, error) {
+		if folder != dir {
+			t.Errorf("reserved %s instead of %s", folder, dir)
+		}
+		return &reservation{close: func() {
+			closed = true
+			if _, err := os.Stat(dir); !errors.Is(err, os.ErrNotExist) {
+				t.Errorf("released the data folder before renaming it: %v", err)
+			}
+		}}, nil
+	}
+	if err := d.delete(Folders{Data: dir}); err != nil {
+		t.Fatal(err)
+	}
+	if !closed {
+		t.Error("the data folder was never released")
+	}
+}
+
+type reservation struct {
+	net.Listener
+	close func()
+}
+
+func (r *reservation) Close() error {
+	r.close()
+	return nil
 }

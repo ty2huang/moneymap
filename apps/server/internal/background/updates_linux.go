@@ -260,7 +260,8 @@ func aptCommand(ctx context.Context, name string, args ...string) *exec.Cmd {
 
 func putUpdater(f files, programInUnit string) error {
 	if isPackaged(programInUnit) {
-		return removeUpdater(f)
+		_, err := removeUpdaterUnit(f)
+		return err
 	}
 	if err := writeUnit(updaterUnitTemplate, f.updaterUnit(), programInUnit); err != nil {
 		return err
@@ -273,12 +274,14 @@ func putUpdater(f files, programInUnit string) error {
 
 func (f files) updaterUnit() string { return filepath.Join(filepath.Dir(f.unit), updaterUnit) }
 
-func removeUpdater(f files) error {
+func removeUpdaterUnit(f files) (bool, error) {
 	if _, err := os.Stat(f.updaterUnit()); errors.Is(err, fs.ErrNotExist) {
-		return nil
+		return false, nil
+	} else if err != nil {
+		return false, err
 	}
 	if err := systemctl("disable", "--now", updaterUnit); err != nil {
-		return err
+		return false, err
 	}
-	return errors.Join(os.Remove(f.updaterUnit()), os.RemoveAll(filepath.Join(f.data, "updater")), systemctl("daemon-reload"))
+	return true, errors.Join(os.Remove(f.updaterUnit()), systemctl("daemon-reload"))
 }

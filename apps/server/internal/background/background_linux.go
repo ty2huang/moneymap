@@ -92,20 +92,21 @@ func Install(address string) error {
 	return nil
 }
 
-// Uninstall removes the service and the program. It keeps the records if deleteData is nil. It leaves lingering on, because
-// other programs may need it.
-func Uninstall(deleteData *DeleteData) error {
+// Uninstall removes the service and the program. It leaves lingering on, because other programs may need it.
+func Uninstall(o UninstallOptions) error {
+	deleteData := o.DeleteData
 	f, err := prepare()
 	if err != nil {
 		return err
 	}
 	if deleteData != nil {
-		if err := deleteData.approve(f.data); err != nil {
+		if err := deleteData.approve(foldersWith(f.data, "")); err != nil {
 			return err
 		}
 	}
 	// First, because an update that's going on would start the server again.
-	if err := removeUpdater(f); err != nil {
+	hadUpdater, err := removeUpdaterUnit(f)
+	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(f.unit); err == nil {
@@ -114,13 +115,14 @@ func Uninstall(deleteData *DeleteData) error {
 		}
 	}
 	// Before the program is gone, so that this can be tried again.
-	var left []string
-	var leftErr error
 	if deleteData != nil {
-		if err := deleteData.delete(f.data); err != nil {
+		if err := deleteData.delete(foldersWith(f.data, "")); err != nil {
 			return err
 		}
-		left, leftErr = deleteAppFolders()
+	} else if hadUpdater {
+		if err := o.removeUpdaterFiles(f.data, filepath.Join(f.data, "updater")); err != nil {
+			return err
+		}
 	}
 	for _, path := range []string{f.unit, f.program} {
 		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
@@ -134,7 +136,7 @@ func Uninstall(deleteData *DeleteData) error {
 		printUninstalled(f.data)
 		return nil
 	}
-	printDeleted(f.data, left, leftErr)
+	printDeleted(f.data)
 	printLeftOnSystem()
 	return nil
 }

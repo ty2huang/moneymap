@@ -22,6 +22,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
 
@@ -252,8 +253,34 @@ func isTrayHidden() bool {
 	if err != nil {
 		return false
 	}
+	if old := roamingNote(note); old != "" {
+		if info, err := os.Lstat(old); err == nil && info.Mode().IsRegular() {
+			if err := setTrayHidden(true); err != nil {
+				slog.Warn("moving the hidden icon setting", "error", err)
+			}
+			return true
+		}
+	}
 	_, err = os.Stat(note)
 	return err == nil
+}
+
+// Only this person can locate their own redirected roaming folder.
+func roamingNote(local string) string {
+	settings, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	old := filepath.Join(settings, folderName, "tray-hidden")
+	if pathKey(old) == pathKey(local) {
+		return ""
+	}
+	a, errA := os.Stat(filepath.Dir(old))
+	b, errB := os.Stat(filepath.Dir(local))
+	if errA == nil && errB == nil && os.SameFile(a, b) {
+		return ""
+	}
+	return old
 }
 
 func setTrayHidden(isHidden bool) error {
@@ -261,16 +288,29 @@ func setTrayHidden(isHidden bool) error {
 	if err != nil {
 		return err
 	}
+	if isHidden {
+		if err := os.MkdirAll(filepath.Dir(note), 0o700); err != nil {
+			return err
+		}
+		if err := fileswap.Create(note, nil); err != nil {
+			if info, statErr := os.Lstat(note); !errors.Is(err, fs.ErrExist) || statErr != nil || !info.Mode().IsRegular() {
+				return err
+			}
+		}
+	}
+	if old := roamingNote(note); old != "" {
+		if err := os.Remove(old); err == nil {
+			_ = os.Remove(filepath.Dir(old))
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return err
+		}
+	}
 	if !isHidden {
 		if err := os.Remove(note); !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
-		return nil
 	}
-	if err := os.MkdirAll(filepath.Dir(note), 0o700); err != nil {
-		return err
-	}
-	return os.WriteFile(note, nil, 0o600)
+	return nil
 }
 
 const endLimit = 10 * time.Second

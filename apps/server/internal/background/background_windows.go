@@ -161,14 +161,15 @@ func Install(address string) error {
 	return nil
 }
 
-// Uninstall removes the service and the program. It keeps the records if deleteData is nil.
-func Uninstall(deleteData *DeleteData) error {
+// Uninstall removes the service and the program.
+func Uninstall(o UninstallOptions) error {
+	deleteData := o.DeleteData
 	f, s, err := prepare()
 	if err != nil {
 		return err
 	}
 	if deleteData != nil {
-		if err := deleteData.approve(f.data); err != nil {
+		if err := deleteData.approve(foldersWith(f.data, f.updater())); err != nil {
 			return err
 		}
 	}
@@ -185,17 +186,16 @@ func Uninstall(deleteData *DeleteData) error {
 			return err
 		}
 	}
-	if err := removeUpdater(f); err != nil {
+	if err := removeUpdaterService(); err != nil {
 		return err
 	}
 	// Before the program is gone, so that this can be tried again.
-	var left []string
-	var leftErr error
 	if deleteData != nil {
-		if err := deleteData.delete(f.data); err != nil {
+		if err := deleteData.delete(foldersWith(f.data, f.updater())); err != nil {
 			return err
 		}
-		left, leftErr = deleteAppFolders()
+	} else if err := o.removeUpdaterFiles(f.data, f.updater()); err != nil {
+		return err
 	}
 	if err := removeProgram(f.exe()); err != nil {
 		return err
@@ -207,7 +207,7 @@ func Uninstall(deleteData *DeleteData) error {
 		printUninstalled(f.data)
 		return nil
 	}
-	printDeleted(f.data, left, leftErr)
+	printDeleted(f.data)
 	return nil
 }
 

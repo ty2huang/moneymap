@@ -2,12 +2,12 @@ package main
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
-	"io/fs"
 	"os"
 	"runtime"
 	"slices"
@@ -18,13 +18,14 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/home"
 )
 
 var (
 	errOnlyShown  = errors.New("nothing was changed, because of --dry-run")
 	errNotDeleted = errors.New("nothing was changed")
-	errChanged    = errors.New("the records or the backup folder have changed since you were asked, so try again")
+	errChanged    = errors.New("what would be deleted or how you can recover it has changed, so review it again")
 )
 
 type uninstallOptions struct {
@@ -42,7 +43,7 @@ func parseUninstall(args []string) (uninstallOptions, error) {
 	flags.BoolVar(&o.deleteData, "delete-data", false, "also delete the records and everything else that the server and its desktop app keep on this computer")
 	flags.BoolVar(&o.dryRun, "dry-run", false, "only show what --delete-data would delete")
 	flags.BoolVar(&o.yes, "yes", false, "show it, and delete it without asking")
-	flags.StringVar(&o.plan, "plan", "", "`FILE` where --dry-run saves what it showed; with the same one, --yes only goes on if that hasn't changed")
+	flags.StringVar(&o.plan, "plan", "", "new `FILE` where --dry-run saves what it showed; with the same one, --yes only goes on if that hasn't changed")
 	if err := flags.Parse(args); err != nil {
 		return uninstallOptions{}, err
 	}
@@ -63,76 +64,101 @@ func uninstall(args []string) error {
 	if err != nil {
 		return err
 	}
-	if !o.deleteData {
-		return background.Uninstall(nil)
+	options := background.UninstallOptions{CheckUpdater: backup.CheckRemoval}
+	if o.deleteData {
+		d := &deletion{uninstallOptions: o, in: bufio.NewReader(os.Stdin)}
+		options.DeleteData = &background.DeleteData{Approve: d.approve, Listen: control.Listen, Recheck: d.recheck}
 	}
-	d := &deletion{uninstallOptions: o, in: bufio.NewReader(os.Stdin)}
-	err = background.Uninstall(&background.DeleteData{Approve: d.approve, Recheck: d.recheck})
+	err = background.Uninstall(options)
 	if errors.Is(err, errOnlyShown) {
 		return nil
 	}
 	return err
 }
 
-func checkUnused(dataFolder string) error {
-	controls, err := control.Listen(dataFolder)
-	if err != nil {
-		return err
-	}
-	return controls.Close()
-}
-
 // deletion asks once, and then makes sure that it still deletes what was shown.
 type deletion struct {
 	uninstallOptions
 	in       *bufio.Reader
-	approved plan
+	approved []byte
 }
 
-// plan is what someone approves, without what changes by itself, such as when the last backup was made.
+// Closing SQLite can change the databases' modification times without changing which households are there.
 type plan struct {
+	Folders                 []string
+	Undeleted               string
 	Households              []string
-	BackupFolder            string
 	IsMovingOut, IsMovingIn bool
+	BackupFolder, KeysFile  string
+	KeyConfirmed            bool
+	Kept, Deleted           backupStatus
 }
 
-func (p plan) isSame(other plan) bool {
-	return p.BackupFolder == other.BackupFolder && slices.Equal(p.Households, other.Households) &&
-		p.IsMovingOut == other.IsMovingOut && p.IsMovingIn == other.IsMovingIn
+type backupStatus struct {
+	At                    map[string]time.Time
+	HasOthers, Unreadable bool
 }
 
-func look(folders background.Folders) (plan, home.Stored, backup.Leftover, error) {
+func statusOf(newest backup.Newest) backupStatus {
+	return backupStatus{newest.At, newest.HasOthers, newest.Err != nil}
+}
+
+func look(folders background.Folders) ([]byte, string, error) {
 	stored, err := home.ReadStored(folders.Data)
 	if err != nil {
-		return plan{}, home.Stored{}, backup.Leftover{}, err
+		return nil, "", err
 	}
 	var ids []string
 	for _, household := range stored.Households {
 		ids = append(ids, household.ID)
 	}
 	slices.Sort(ids)
-	left, err := backup.AfterDeleting(context.Background(), folders.Data, folders.All(), ids)
-	return plan{ids, left.Folder, stored.IsMovingOut, stored.IsMovingIn}, stored, left, err
+	all := folders.All()
+	left, err := backup.AfterDeleting(context.Background(), folders.Data, all, ids)
+	if err != nil {
+		return nil, "", err
+	}
+	p := plan{
+		Folders: all, Undeleted: background.Undeleted(folders.Data), Households: ids,
+		IsMovingOut: stored.IsMovingOut, IsMovingIn: stored.IsMovingIn,
+		BackupFolder: left.Folder, KeysFile: left.KeysFile, KeyConfirmed: left.KeyConfirmed,
+		Kept: statusOf(left.Kept), Deleted: statusOf(left.Deleted),
+	}
+	text := deletionText(folders, stored, left)
+	if p.Undeleted != "" {
+		text += fmt.Sprintf("\n\nDeleting records didn't finish before. What's left of them, in %s, is deleted too.", p.Undeleted)
+	}
+	data, err := json.Marshal(p)
+	return data, text, err
 }
 
 func (d *deletion) approve(folders background.Folders) error {
-	found, stored, left, err := look(folders)
+	found, text, err := look(folders)
 	if err != nil {
 		return err
 	}
-	fmt.Println(deletionText(folders, stored, left))
-	if undeleted := background.Undeleted(folders.Data); undeleted != "" {
-		fmt.Printf("\nDeleting records didn't finish before. What's left of them, in %s, is deleted too.\n", undeleted)
-	}
+	fmt.Println(text)
 	d.approved = found
 	if d.dryRun {
-		if err := d.savePlan(); err != nil {
-			return err
+		if d.plan != "" {
+			if err := fileswap.Create(d.plan, found); err != nil {
+				return err
+			}
 		}
 		return errOnlyShown
 	}
 	if d.yes {
-		return d.checkPlan()
+		if d.plan == "" {
+			return nil
+		}
+		shown, err := os.ReadFile(d.plan)
+		if err != nil {
+			return err
+		}
+		if !bytes.Equal(shown, found) {
+			return errChanged
+		}
+		return nil
 	}
 	answer, err := terminal{in: d.in}.ask("\nTo uninstall and delete all of this, type \"delete\": ")
 	if err != nil {
@@ -142,52 +168,15 @@ func (d *deletion) approve(folders background.Folders) error {
 		return errNotDeleted
 	}
 	// Someone may first do what the text suggests, such as choosing another backup folder.
-	if now, _, _, err := look(folders); err != nil {
-		return err
-	} else if !now.isSame(d.approved) {
-		return errChanged
-	}
-	return nil
+	return d.recheck(folders)
 }
 
 func (d *deletion) recheck(folders background.Folders) error {
-	found, _, _, err := look(folders)
+	found, _, err := look(folders)
 	if err != nil {
 		return err
 	}
-	if !found.isSame(d.approved) {
-		return errChanged
-	}
-	if _, err := os.Lstat(folders.Data); errors.Is(err, fs.ErrNotExist) {
-		return nil
-	}
-	return checkUnused(folders.Data)
-}
-
-func (d *deletion) savePlan() error {
-	if d.plan == "" {
-		return nil
-	}
-	data, err := json.Marshal(d.approved)
-	if err != nil {
-		return err
-	}
-	return os.WriteFile(d.plan, data, 0o600)
-}
-
-func (d *deletion) checkPlan() error {
-	if d.plan == "" {
-		return nil
-	}
-	data, err := os.ReadFile(d.plan)
-	if err != nil {
-		return err
-	}
-	var shown plan
-	if err := json.Unmarshal(data, &shown); err != nil {
-		return err
-	}
-	if !shown.isSame(d.approved) {
+	if !bytes.Equal(found, d.approved) {
 		return errChanged
 	}
 	return nil
@@ -209,14 +198,18 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 			what = "A household is still moving to this computer, and what has arrived is deleted too."
 		}
 		parts := []string{fmt.Sprintf("This deletes %s. %s%s", folders.Data, what, app)}
-		staysSome := left.Folder != "" && (left.Kept.HasOthers || left.Kept.Err != nil)
-		if staysSome {
+		if left.Kept.Err != nil {
+			parts = append(parts, keptBackupsText(nil, left))
+		} else if left.Kept.HasOthers {
 			parts = append(parts, fmt.Sprintf("Backups in %s stay.", left.Folder))
+		}
+		if left.Deleted.Err != nil {
+			parts = append(parts, newerDeletedText(nil, left))
 		}
 		if left.Deleted.HasOthers {
 			parts = append(parts, otherDeletedText(left))
 		}
-		if staysSome || left.Deleted.HasOthers {
+		if needsKeyWarning(left) {
 			parts = append(parts, keyText(left))
 		}
 		return strings.Join(parts, "\n\n")
@@ -239,15 +232,20 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 		if text := newerDeletedText(stored.Households, left); text != "" {
 			parts = append(parts, text)
 		}
-		if left.Kept.Err != nil || len(left.Kept.At) > 0 || len(left.Deleted.At) > 0 {
-			parts = append(parts, keyText(left))
-		}
 	}
 	if left.Deleted.HasOthers {
 		parts = append(parts, otherDeletedText(left))
 	}
+	if needsKeyWarning(left) {
+		parts = append(parts, keyText(left))
+	}
 	parts = append(parts, "The household itself stays in the web app until an owner deletes it there.")
 	return strings.Join(parts, "\n\n")
+}
+
+func needsKeyWarning(left backup.Leftover) bool {
+	return left.Deleted.HasOthers || left.Deleted.Err != nil || left.Kept.HasOthers || left.Kept.Err != nil ||
+		len(left.Kept.At) > 0 || len(left.Deleted.At) > 0 && (left.Folder != "" || left.KeysFile != "")
 }
 
 func deletedBackupsText(households []home.StoredHousehold, left backup.Leftover) string {
@@ -265,6 +263,8 @@ func keptBackupsText(households []home.StoredHousehold, left backup.Leftover) st
 	switch {
 	case left.Kept.Err != nil:
 		return fmt.Sprintf("Your backups in %s stay, but they can't be checked now. Is its drive connected?", left.Folder)
+	case len(left.Kept.At) == 0 && left.Kept.HasOthers:
+		return fmt.Sprintf("Backups in %s stay, but none are for the households here.", left.Folder)
 	case len(left.Kept.At) == 0:
 		return fmt.Sprintf("There's no backup in %s.", left.Folder)
 	}

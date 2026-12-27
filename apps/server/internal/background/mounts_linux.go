@@ -35,8 +35,8 @@ var unescapeMount = strings.NewReplacer(`\040`, " ", `\011`, "\t", `\012`, "\n",
 // https://man7.org/linux/man-pages/man5/proc_pid_mountinfo.5.html
 func mountIn(folder, mounts string) string {
 	for line := range strings.Lines(mounts) {
-		fields := strings.Fields(line)
-		if len(fields) < 5 {
+		fields := strings.SplitN(line, " ", 6)
+		if len(fields) < 6 {
 			continue
 		}
 		mount := unescapeMount.Replace(fields[4])
