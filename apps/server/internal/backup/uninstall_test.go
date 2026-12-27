@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"testing"
+	"time"
 
 	"filippo.io/age"
 )
@@ -33,6 +34,40 @@ func TestBackupsBesideTheRecordsAreDeletedWithThem(t *testing.T) {
 	}
 	if left := f.afterDeleting(); left.Folder != "" || left.Deleted.HasOthers || len(left.Deleted.At) != 1 || !left.Deleted.At[household.ID].Equal(made) {
 		t.Errorf("got %+v, want only a backup from %v", left, made)
+	}
+}
+
+func TestLinkedStandardBackupsSurviveOnlyOutsideDeletedFolders(t *testing.T) {
+	dir, target := t.TempDir(), t.TempDir()
+	link := filepath.Join(dir, "backups")
+	if runtime.GOOS == "windows" {
+		if out, err := exec.Command("cmd", "/c", "mklink", "/J", link, target).CombinedOutput(); err != nil {
+			t.Fatalf("%v: %s", err, out)
+		}
+	} else if err := os.Symlink(target, link); err != nil {
+		t.Fatal(err)
+	}
+	path := filepath.Join(target, fileName(household.ID, time.Now(), BeforeRestore))
+	if err := os.WriteFile(path, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	left, err := AfterDeleting(t.Context(), dir, []string{dir}, []string{household.ID})
+	if err != nil || left.LinkedFolder == "" || len(left.Linked.At) != 1 || len(left.Deleted.At) != 0 {
+		t.Fatalf("external backups: %+v, %v", left, err)
+	}
+	left, err = AfterDeleting(t.Context(), dir, []string{dir, target}, []string{household.ID})
+	if err != nil || left.LinkedFolder != "" || len(left.Deleted.At) != 1 {
+		t.Fatalf("target also being deleted: %+v, %v", left, err)
+	}
+}
+
+func TestFutureDatedBackupDoesNotHideALoss(t *testing.T) {
+	now := time.Now()
+	yesterday, tomorrow := now.Add(-time.Hour), now.Add(time.Hour)
+	left := Leftover{checkedAt: now, Kept: Newest{At: map[string]time.Time{"a": tomorrow}},
+		Deleted: Newest{At: map[string]time.Time{"a": yesterday, "b": tomorrow}}}
+	if got := left.NewestLost(); !got.Equal(yesterday) {
+		t.Errorf("got %v, want %v", got, yesterday)
 	}
 }
 

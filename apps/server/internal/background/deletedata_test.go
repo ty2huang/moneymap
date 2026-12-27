@@ -1,12 +1,39 @@
 package background
 
 import (
+	"context"
 	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"testing"
 )
+
+func TestKeepingBackupsCancelsThePendingUpdate(t *testing.T) {
+	data, folder := t.TempDir(), t.TempDir()
+	if err := os.Mkdir(UpdateInbox(data), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	state, request := filepath.Join(folder, "state.json"), filepath.Join(UpdateInbox(data), "request.json")
+	backup := filepath.Join(folder, "backup")
+	for _, file := range []string{state, request, backup} {
+		if err := os.WriteFile(file, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	o := UninstallOptions{CheckUpdater: func(context.Context, string, string) error { return errors.New("chosen folder") }}
+	if err := o.removeUpdaterFiles(data, folder); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{state, request} {
+		if _, err := os.Stat(file); !errors.Is(err, os.ErrNotExist) {
+			t.Errorf("still pending: %s, %v", file, err)
+		}
+	}
+	if _, err := os.Stat(backup); err != nil {
+		t.Fatal(err)
+	}
+}
 
 var unchanged = DeleteData{
 	Listen:  func(string) (net.Listener, error) { return &reservation{close: func() {}}, nil },

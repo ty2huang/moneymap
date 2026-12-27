@@ -126,7 +126,7 @@ func (f *fake) requestID(t *testing.T) string {
 
 func TestCleaningTheInboxPreservesChosenBackups(t *testing.T) {
 	f := newFake(t)
-	folder := filepath.Join(f.options.Inbox, "mine")
+	folder := filepath.Join(f.options.Inbox, updater.NewFolder, "mine")
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -137,12 +137,14 @@ func TestCleaningTheInboxPreservesChosenBackups(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(f.options.Dir, "backup-settings.json"), settings, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := f.cleanInbox(t.Context()); err == nil {
-		t.Fatal("startup would remove the backup folder")
+	if err := f.cleanInbox(t.Context()); err != nil {
+		t.Fatal(err)
 	}
-	if _, err := f.prepare(t.Context()); err == nil {
-		t.Fatal("an update would remove the backup folder")
+	if err := os.WriteFile(filepath.Join(f.options.Dir, "backup-settings.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
 	}
+	f.run(t)
+	f.expectStart(t, true)
 	if _, err := os.Stat(folder); err != nil {
 		t.Error(err)
 	}

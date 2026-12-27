@@ -11,6 +11,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
+	"github.com/ty2huang/moneymap/apps/server/internal/updater"
 )
 
 // Folders are all the ones that Uninstall deletes with the data.
@@ -73,7 +74,7 @@ func checkNotLink(dataFolder string) error {
 		return err
 	}
 	if !info.IsDir() {
-		return fmt.Errorf("%s leads to another folder; uninstall without deleting the data, and then delete that folder yourself", dataFolder)
+		return fmt.Errorf("%s isn't a regular directory. Move the link or file aside before trying again", dataFolder)
 	}
 	return nil
 }
@@ -187,19 +188,33 @@ func (d DeleteData) deleteRecords(f Folders) error {
 	return nil
 }
 
+func checkUpdateFolders(data, folder string) error {
+	if err := checkNotLink(data); err != nil {
+		return err
+	}
+	for _, path := range []string{folder, UpdateInbox(data)} {
+		if err := checkNotLink(path); err != nil {
+			return err
+		}
+		if err := checkNoMounts(path); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (o UninstallOptions) removeUpdaterFiles(data, folder string) error {
-	ctx := context.Background()
+	if err := checkUpdateFolders(data, folder); err != nil {
+		return err
+	}
+	if err := updater.Discard(folder, UpdateInbox(data)); err != nil {
+		return err
+	}
 	if o.CheckUpdater == nil {
 		return nil
 	}
-	err := checkNotLink(data)
-	if err == nil {
-		err = checkNoMounts(folder)
-	}
-	if err == nil {
-		err = o.CheckUpdater(ctx, data, folder)
-	}
-	if err != nil {
+	ctx := context.Background()
+	if err := o.CheckUpdater(ctx, data, folder); err != nil {
 		fmt.Fprintf(os.Stderr, "Keeping %s: %v\n", folder, err)
 		return nil
 	}

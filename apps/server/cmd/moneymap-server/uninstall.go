@@ -35,7 +35,7 @@ type uninstallOptions struct {
 
 func parseUninstall(args []string) (uninstallOptions, error) {
 	var o uninstallOptions
-	flags := flag.NewFlagSet("moneymap-server uninstall", flag.ExitOnError)
+	flags := flag.NewFlagSet("moneymap-server uninstall", flag.ContinueOnError)
 	flags.Usage = func() {
 		fmt.Fprint(flags.Output(), inEdition("moneymap-server uninstall [options]   removes the server, and keeps the records\n\nOptions:\n"))
 		flags.PrintDefaults()
@@ -43,7 +43,13 @@ func parseUninstall(args []string) (uninstallOptions, error) {
 	flags.BoolVar(&o.deleteData, "delete-data", false, "also delete the records and everything else that the server and its desktop app keep on this computer")
 	flags.BoolVar(&o.dryRun, "dry-run", false, "only show what --delete-data would delete")
 	flags.BoolVar(&o.yes, "yes", false, "show it, and delete it without asking")
-	flags.StringVar(&o.plan, "plan", "", "new `FILE` where --dry-run saves what it showed; with the same one, --yes only goes on if that hasn't changed")
+	flags.Func("plan", "new `FILE` where --dry-run saves what it showed; with the same one, --yes only goes on if that hasn't changed", func(file string) error {
+		if strings.TrimSpace(file) == "" {
+			return errors.New("--plan needs a file name")
+		}
+		o.plan = file
+		return nil
+	})
 	if err := flags.Parse(args); err != nil {
 		return uninstallOptions{}, err
 	}
@@ -61,6 +67,9 @@ func parseUninstall(args []string) (uninstallOptions, error) {
 
 func uninstall(args []string) error {
 	o, err := parseUninstall(args)
+	if errors.Is(err, flag.ErrHelp) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -91,7 +100,9 @@ type plan struct {
 	IsMovingOut, IsMovingIn bool
 	BackupFolder, KeysFile  string
 	KeyConfirmed            bool
-	Kept, Deleted           backupStatus
+	Kept, Deleted, Linked   backupStatus
+	LinkedFolder            string
+	NewestLost              time.Time
 }
 
 type backupStatus struct {
@@ -123,6 +134,7 @@ func look(folders background.Folders) ([]byte, string, error) {
 		IsMovingOut: stored.IsMovingOut, IsMovingIn: stored.IsMovingIn,
 		BackupFolder: left.Folder, KeysFile: left.KeysFile, KeyConfirmed: left.KeyConfirmed,
 		Kept: statusOf(left.Kept), Deleted: statusOf(left.Deleted),
+		Linked: statusOf(left.Linked), LinkedFolder: left.LinkedFolder, NewestLost: left.NewestLost(),
 	}
 	text := deletionText(folders, stored, left)
 	if p.Undeleted != "" {
@@ -192,19 +204,25 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 		}
 		app += "."
 	}
+	if left.LinkedFolder != "" {
+		app += " The link to the standard backup folder is removed."
+	}
 	if len(stored.Households) == 0 {
 		what := "It doesn't have any household's records."
 		if stored.IsMovingIn {
 			what = "A household is still moving to this computer, and what has arrived is deleted too."
 		}
 		parts := []string{fmt.Sprintf("This deletes %s. %s%s", folders.Data, what, app)}
+		if left.LinkedFolder != "" {
+			parts = append(parts, linkedBackupsText(nil, left))
+		}
 		if left.Kept.Err != nil {
 			parts = append(parts, keptBackupsText(nil, left))
 		} else if left.Kept.HasOthers {
 			parts = append(parts, fmt.Sprintf("Backups in %s stay.", left.Folder))
 		}
 		if left.Deleted.Err != nil {
-			parts = append(parts, newerDeletedText(nil, left))
+			parts = append(parts, newerDeletedText(left))
 		}
 		if left.Deleted.HasOthers {
 			parts = append(parts, otherDeletedText(left))
@@ -225,11 +243,14 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 	if stored.IsMovingIn {
 		parts = append(parts, "A household is still moving to this computer, and what has arrived is deleted too.")
 	}
-	if left.Folder == "" {
+	if left.LinkedFolder != "" {
+		parts = append(parts, linkedBackupsText(stored.Households, left))
+	} else if left.Folder == "" {
 		parts = append(parts, deletedBackupsText(stored.Households, left))
-	} else {
+	}
+	if left.Folder != "" {
 		parts = append(parts, keptBackupsText(stored.Households, left))
-		if text := newerDeletedText(stored.Households, left); text != "" {
+		if text := newerDeletedText(left); text != "" {
 			parts = append(parts, text)
 		}
 	}
@@ -244,8 +265,23 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 }
 
 func needsKeyWarning(left backup.Leftover) bool {
-	return left.Deleted.HasOthers || left.Deleted.Err != nil || left.Kept.HasOthers || left.Kept.Err != nil ||
+	return left.Linked.Err != nil || left.Linked.HasOthers || len(left.Linked.At) > 0 ||
+		left.Deleted.HasOthers || left.Deleted.Err != nil || left.Kept.HasOthers || left.Kept.Err != nil ||
 		len(left.Kept.At) > 0 || len(left.Deleted.At) > 0 && (left.Folder != "" || left.KeysFile != "")
+}
+
+func linkedBackupsText(households []home.StoredHousehold, left backup.Leftover) string {
+	if left.Linked.Err != nil {
+		return fmt.Sprintf("Backups in %s stay, but they can't be checked now.", left.LinkedFolder)
+	}
+	text := fmt.Sprintf("Backups in %s stay.", left.LinkedFolder)
+	if len(households) > 0 {
+		if len(left.Linked.At) == 0 {
+			return text + " There are none for the households here."
+		}
+		text += "\n" + lastBackupsText(households, left.Linked.At)
+	}
+	return text
 }
 
 func deletedBackupsText(households []home.StoredHousehold, left backup.Leftover) string {
@@ -272,16 +308,11 @@ func keptBackupsText(households []home.StoredHousehold, left backup.Leftover) st
 }
 
 // newerDeletedText is empty unless a household loses its newest backup.
-func newerDeletedText(households []home.StoredHousehold, left backup.Leftover) string {
+func newerDeletedText(left backup.Leftover) string {
 	if left.Deleted.Err != nil {
 		return fmt.Sprintf("The backups in %s couldn't be looked at, and are deleted.", left.DeletedFolder)
 	}
-	newest := time.Time{}
-	for _, household := range households {
-		if at := left.Deleted.At[household.ID]; at.After(left.Kept.At[household.ID]) && at.After(newest) {
-			newest = at
-		}
-	}
+	newest := left.NewestLost()
 	if newest.IsZero() {
 		return ""
 	}

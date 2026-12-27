@@ -105,16 +105,15 @@ func Uninstall(o UninstallOptions) error {
 		if err := deleteData.approve(foldersWith(f.data, "")); err != nil {
 			return err
 		}
+	} else if _, err := os.Stat(f.updaterUnit()); err == nil {
+		if err := checkUpdateFolders(f.data, filepath.Join(f.data, "updater")); err != nil {
+			return err
+		}
 	}
 	// First, because an update that's going on would start the server again.
 	hadUpdater, err := disableUpdater(f)
 	if err != nil {
 		return err
-	}
-	if hadUpdater {
-		if err := os.Remove(f.updaterUnit()); err != nil {
-			return err
-		}
 	}
 	if _, err := os.Stat(f.unit); err == nil {
 		if err := systemctl("disable", "--now", unit); err != nil {
@@ -128,6 +127,11 @@ func Uninstall(o UninstallOptions) error {
 		}
 	} else if hadUpdater {
 		if err := o.removeUpdaterFiles(f.data, filepath.Join(f.data, "updater")); err != nil {
+			return err
+		}
+	}
+	if hadUpdater {
+		if err := os.Remove(f.updaterUnit()); err != nil {
 			return err
 		}
 	}
@@ -201,11 +205,7 @@ func putProgram(f files, address string) (programInUnit string, err error) {
 		return "", err
 	}
 	// The package uses a different updater, but both servers use the same inbox.
-	if err := retireUserUpdater(f); err != nil {
-		return "", err
-	}
-	// Terminals would find an older copy in the home folder first.
-	if err := os.Remove(f.program); err != nil && !os.IsNotExist(err) {
+	if err := retireUserInstall(f); err != nil {
 		return "", err
 	}
 	return self, nil

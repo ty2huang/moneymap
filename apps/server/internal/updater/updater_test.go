@@ -275,7 +275,7 @@ func TestCleaningTheInbox(t *testing.T) {
 		requestID string
 		isKept    bool
 	}{{"none", true}, {"one", false}} {
-		if err := Clean(t.Context(), c.inbox, State{RequestID: last.requestID}); err != nil {
+		if err := Clean(t.Context(), c.inbox, testPackage, State{RequestID: last.requestID}); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := os.Stat(c.inbox); (err == nil) != last.isKept {

@@ -172,6 +172,8 @@ func Uninstall(o UninstallOptions) error {
 		if err := deleteData.approve(foldersWith(f.data, f.updater())); err != nil {
 			return err
 		}
+	} else if err := checkUpdateFolders(f.data, f.updater()); err != nil {
+		return err
 	}
 	// Windows won't delete it while it's running.
 	if err := fileswap.Remove(context.Background(), f.updaterCopy()); err != nil {

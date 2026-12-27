@@ -78,8 +78,8 @@ func (i Inbox) read(name string) ([]byte, error) {
 	return io.ReadAll(io.LimitReader(file, maxText))
 }
 
-// Clean deletes an inbox, unless the updater still has to do what it asks. last is what the updater did last.
-func Clean(ctx context.Context, inbox string, last State) error {
+// Clean removes the last download unless the updater still has to do what it asks.
+func Clean(ctx context.Context, inbox, packageName string, last State) error {
 	data, err := os.ReadFile(filepath.Join(inbox, requestName))
 	if err == nil {
 		var asked request
@@ -89,7 +89,54 @@ func Clean(ctx context.Context, inbox string, last State) error {
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
-	return fileswap.RemoveAll(ctx, inbox)
+	return Clear(ctx, inbox, packageName)
+}
+
+// Clear removes only the files we stage. A backup folder may also be here, and its configured path can be
+// unreachable even when its contents are accessible locally.
+func Clear(ctx context.Context, inbox, packageName string) error {
+	if !filepath.IsLocal(packageName) || filepath.Base(packageName) != packageName || packageName == "." {
+		return fmt.Errorf("invalid package name %q", packageName)
+	}
+	dirs := []string{inbox, filepath.Join(inbox, NewFolder), filepath.Join(inbox, OldFolder)}
+	for _, dir := range dirs {
+		info, err := os.Lstat(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("expected an update directory at %s", dir)
+		}
+	}
+	paths := sent(packageName)
+	// Invalidate the request before removing any files it needs.
+	for i := len(paths) - 1; i >= 0; i-- {
+		file := filepath.Join(inbox, paths[i])
+		info, err := os.Lstat(file)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("expected an update file at %s", file)
+		}
+		if err := fileswap.Remove(ctx, file); err != nil {
+			return err
+		}
+	}
+	for i := len(dirs) - 1; i >= 0; i-- {
+		if entries, err := os.ReadDir(dirs[i]); err == nil && len(entries) == 0 {
+			if err := fileswap.Remove(ctx, dirs[i]); err != nil {
+				return err
+			}
+		}
+	}
+	return nil
 }
 
 // sent is what Send writes, in this order: each manifest is before its package, because it says how big that can be.

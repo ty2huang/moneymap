@@ -58,6 +58,19 @@ func TestDeletesOnlyThisEditionsAppFolder(t *testing.T) {
 	}
 }
 
+func TestDeletesOnlyTheOldTrayMarker(t *testing.T) {
+	note := filepath.Join(t.TempDir(), oldTrayNote)
+	other := filepath.Join(filepath.Dir(note), "keep")
+	makeFile(t, note)
+	makeFile(t, other)
+	if err := deleteAppFolder(note); err != nil {
+		t.Fatal(err)
+	}
+	if exists(note) || !exists(other) {
+		t.Error("only the old tray setting should be removed")
+	}
+}
+
 func TestDeletingAppFoldersDoesNotLeaveTheProfile(t *testing.T) {
 	profile, elsewhere := t.TempDir(), t.TempDir()
 	kept := filepath.Join(elsewhere, edition.Current.Title, "file")

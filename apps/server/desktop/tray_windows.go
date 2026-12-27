@@ -241,8 +241,7 @@ func (t *tray) show() error {
 	return nil
 }
 
-// hiddenNote is a file that's there while this person doesn't want the icon. It's beside what the web view keeps, where the
-// uninstaller finds it for everyone. Organizations can keep the usual folder for settings on another computer.
+// An empty file means hidden. Saving an explicit "shown" prevents a stale roaming preference from overriding it.
 func hiddenNote() (string, error) {
 	cache, err := os.UserCacheDir()
 	return filepath.Join(cache, folderName, "tray-hidden"), err
@@ -253,16 +252,24 @@ func isTrayHidden() bool {
 	if err != nil {
 		return false
 	}
+	if data, err := os.ReadFile(note); err == nil {
+		return string(data) != "shown"
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
 	if old := roamingNote(note); old != "" {
 		if info, err := os.Lstat(old); err == nil && info.Mode().IsRegular() {
 			if err := setTrayHidden(true); err != nil {
 				slog.Warn("moving the hidden icon setting", "error", err)
+			} else if err := os.Remove(old); err == nil {
+				_ = os.Remove(filepath.Dir(old))
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				slog.Warn("removing the old icon setting", "error", err)
 			}
 			return true
 		}
 	}
-	_, err = os.Stat(note)
-	return err == nil
+	return false
 }
 
 // Only this person can locate their own redirected roaming folder.
@@ -288,29 +295,13 @@ func setTrayHidden(isHidden bool) error {
 	if err != nil {
 		return err
 	}
+	if err := os.MkdirAll(filepath.Dir(note), 0o700); err != nil {
+		return err
+	}
 	if isHidden {
-		if err := os.MkdirAll(filepath.Dir(note), 0o700); err != nil {
-			return err
-		}
-		if err := fileswap.Create(note, nil); err != nil {
-			if info, statErr := os.Lstat(note); !errors.Is(err, fs.ErrExist) || statErr != nil || !info.Mode().IsRegular() {
-				return err
-			}
-		}
+		return fileswap.Write(context.Background(), note, nil)
 	}
-	if old := roamingNote(note); old != "" {
-		if err := os.Remove(old); err == nil {
-			_ = os.Remove(filepath.Dir(old))
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	if !isHidden {
-		if err := os.Remove(note); !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-	}
-	return nil
+	return fileswap.Write(context.Background(), note, []byte("shown"))
 }
 
 const endLimit = 10 * time.Second

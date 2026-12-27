@@ -29,6 +29,11 @@ func TestDeletesDataOnlyWhenTold(t *testing.T) {
 	if o, err := parseUninstall([]string{"--delete-data", "--yes"}); err != nil || o != (uninstallOptions{deleteData: true, yes: true}) {
 		t.Errorf("got %+v, %v", o, err)
 	}
+	for _, args := range [][]string{{"--yes", "--plan", ""}, {"--dry-run", "--plan="}, {"--yes", "--plan= "}} {
+		if _, err := parseUninstall(append([]string{"--delete-data"}, args...)); err == nil {
+			t.Errorf("accepted an empty plan with %q", args)
+		}
+	}
 }
 
 func TestDeletingNeedsTheTypedWord(t *testing.T) {
@@ -211,6 +216,11 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 		"backups elsewhere": {
 			stored: one, left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{At: made}, Deleted: backup.Newest{At: older}, KeyConfirmed: true},
 			want: []string{"December 26, 2026", "Backups in /usb stay.", "still have your copy"}, lack: []string{"haven't saved", "Backups in /data", "Newer"},
+		},
+		"standard backups linked elsewhere": {
+			stored: one, left: backup.Leftover{LinkedFolder: "/elsewhere", Linked: backup.Newest{At: made}, Folder: "/usb", Kept: backup.Newest{At: older}},
+			want: []string{"Backups in /elsewhere stay.", "December 26, 2026", "Backups in /usb stay.", "haven't saved yet"},
+			lack: []string{"Newer backups", "Backups are deleted too"},
 		},
 		"key not saved": {
 			stored: one, left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{At: made}},

@@ -30,7 +30,19 @@ func TestHiddenIconMovesFromRoamingToLocal(t *testing.T) {
 	if err := setTrayHidden(false); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.MkdirAll(filepath.Dir(old), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if isTrayHidden() {
 		t.Error("showing the icon didn't last")
+	}
+	t.Setenv("APPDATA", old)
+	for _, hide := range []bool{true, false} {
+		if err := setTrayHidden(hide); err != nil || isTrayHidden() != hide {
+			t.Errorf("with inaccessible roaming settings: hidden = %v, %v", hide, err)
+		}
 	}
 }

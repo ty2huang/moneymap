@@ -23,6 +23,7 @@ import (
 	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/updater"
 )
 
@@ -282,24 +283,52 @@ func disableUpdater(f files) (bool, error) {
 	return true, nil
 }
 
-func retireUserUpdater(f files) error {
-	installed, err := disableUpdater(f)
-	if err != nil || !installed {
-		return err
-	}
-	dir, inbox := filepath.Join(f.data, "updater"), UpdateInbox(f.data)
-	for _, folder := range []string{f.data, dir, inbox} {
-		if err := checkNotLink(folder); err != nil {
+func retireUserInstall(f files) (err error) {
+	// Terminals would find an older copy in the home folder first.
+	removeProgram := func() error {
+		if err := os.Remove(f.program); !errors.Is(err, fs.ErrNotExist) {
 			return err
 		}
+		return nil
 	}
-	for _, folder := range []string{dir, inbox} {
-		if err := checkNoMounts(folder); err != nil {
-			return err
-		}
+	unit, err := os.ReadFile(f.updaterUnit())
+	if errors.Is(err, fs.ErrNotExist) {
+		return removeProgram()
 	}
-	if err := updater.Discard(dir, inbox); err != nil {
+	if err != nil {
 		return err
 	}
-	return os.Remove(f.updaterUnit())
+	dir := filepath.Join(f.data, "updater")
+	if err := checkUpdateFolders(f.data, dir); err != nil {
+		return err
+	}
+	enabled := systemctl("is-enabled", updaterUnit) == nil
+	running := systemctl("is-active", updaterUnit) == nil
+	defer func() {
+		if err == nil {
+			return
+		}
+		if enabled {
+			err = errors.Join(err, systemctl("enable", updaterUnit))
+		}
+		if running {
+			err = errors.Join(err, systemctl("start", "--no-block", updaterUnit))
+		}
+	}()
+	if _, err := disableUpdater(f); err != nil {
+		return err
+	}
+	if err := checkUpdateFolders(f.data, dir); err != nil {
+		return err
+	}
+	if err := updater.Discard(dir, UpdateInbox(f.data)); err != nil {
+		return err
+	}
+	if err := os.Remove(f.updaterUnit()); err != nil {
+		return err
+	}
+	if err := removeProgram(); err != nil {
+		return errors.Join(err, fileswap.Write(context.Background(), f.updaterUnit(), unit))
+	}
+	return nil
 }

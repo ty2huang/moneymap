@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
@@ -17,19 +18,23 @@ import (
 // appFolder is in a person's own folder. It has the desktop app's settings and what its web view keeps. Windows can keep
 // AppData\Roaming on another computer, but not AppData\Local.
 var appFolder = filepath.Join("AppData", "Local", edition.Current.Title)
+var oldTrayNote = filepath.Join("AppData", "Roaming", edition.Current.Title, "tray-hidden")
 
 // appFolders are the ones of everyone who has signed in to this computer.
 func appFolders() ([]string, error) {
 	profiles, err := profileFolders()
 	var folders []string
 	for _, profile := range profiles {
-		folders = append(folders, filepath.Join(profile, appFolder))
+		folders = append(folders, filepath.Join(profile, appFolder), filepath.Join(profile, oldTrayNote))
 	}
 	return folders, err
 }
 
 func deleteAppFolder(folder string) error {
 	profile, ok := strings.CutSuffix(folder, appFolder)
+	if !ok {
+		profile, ok = strings.CutSuffix(folder, oldTrayNote)
+	}
 	if !ok || !filepath.IsAbs(profile) || !strings.HasSuffix(profile, `\`) {
 		return fmt.Errorf("unexpected desktop app folder %q", folder)
 	}
@@ -40,6 +45,22 @@ func deleteAppFolder(folder string) error {
 		return err
 	}
 	defer func() { _ = root.Close() }()
+	if strings.HasSuffix(folder, oldTrayNote) {
+		info, err := root.Lstat(oldTrayNote)
+		if errors.Is(err, fs.ErrNotExist) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if !info.Mode().IsRegular() {
+			return fmt.Errorf("unexpected tray setting %q", folder)
+		}
+		if err := root.Remove(oldTrayNote); err != nil {
+			return err
+		}
+		return nil
+	}
 	return fileswap.RemoveAllIn(context.Background(), root, appFolder)
 }
 

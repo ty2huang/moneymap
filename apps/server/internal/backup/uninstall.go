@@ -22,7 +22,11 @@ type Leftover struct {
 	// makes the ones before an update or restore there.
 	DeletedFolder string
 	Deleted       Newest
-	KeyConfirmed  bool
+	// LinkedFolder is the surviving target of a link in place of the standard folder.
+	LinkedFolder string
+	Linked       Newest
+	checkedAt    time.Time
+	KeyConfirmed bool
 	// KeysFile is set if the current recovery key may not open all backups. It's in the data folder, and has the older ones.
 	KeysFile string
 }
@@ -91,17 +95,44 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 		left.KeysFile = b.keysPath()
 	}
 
+	left.checkedAt = time.Now()
 	var slow singleflight.Group
 	newestSoon := func(folder string) Newest {
 		ctx, cancel := context.WithTimeout(ctx, listTimeout)
 		defer cancel()
-		newest, err := soon(ctx, &slow, folder, func() (Newest, error) { return newestIn(folder, householdIDs, time.Now()) })
+		newest, err := soon(ctx, &slow, folder, func() (Newest, error) { return newestIn(folder, householdIDs, left.checkedAt) })
 		newest.Err = err
 		return newest
 	}
-	left.Deleted = newestSoon(left.DeletedFolder)
-	if errors.Is(left.Deleted.Err, fs.ErrNotExist) {
-		left.Deleted.Err = nil
+	// Windows reports directory junctions as irregular files.
+	if info, err := os.Lstat(left.DeletedFolder); err == nil && info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+		target, err := filepath.EvalSymlinks(left.DeletedFolder)
+		if err != nil {
+			return Leftover{}, fmt.Errorf("checking where %s leads: %w", left.DeletedFolder, err)
+		}
+		info, err := os.Stat(target)
+		if err != nil {
+			return Leftover{}, err
+		}
+		left.LinkedFolder = target
+		for _, dir := range deleted {
+			inside, err := contains(dir, info)
+			if err != nil {
+				return Leftover{}, err
+			}
+			if inside {
+				left.LinkedFolder = ""
+				break
+			}
+		}
+	}
+	if left.LinkedFolder != "" {
+		left.Linked = newestSoon(left.LinkedFolder)
+	} else {
+		left.Deleted = newestSoon(left.DeletedFolder)
+		if errors.Is(left.Deleted.Err, fs.ErrNotExist) {
+			left.Deleted.Err = nil
+		}
 	}
 	if left.Folder == "" {
 		return left, nil
@@ -116,6 +147,20 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 	}
 	left.Kept = newestSoon(left.Folder)
 	return left, nil
+}
+
+// NewestLost returns the most recent backup lost by a household without an equally recent copy elsewhere.
+func (left Leftover) NewestLost() time.Time {
+	var newest time.Time
+	for id, at := range left.Deleted.At {
+		if kept := left.Kept.At[id]; !kept.IsZero() && compareDates(at, kept, left.checkedAt) >= 0 {
+			continue
+		}
+		if newest.IsZero() || compareDates(at, newest, left.checkedAt) < 0 {
+			newest = at
+		}
+	}
+	return newest
 }
 
 // openedFolder is a struct because soon can't return an interface that's nil.
