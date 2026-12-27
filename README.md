@@ -43,4 +43,10 @@ This picks who you are from a list instead of signing in. To try signing in and 
 | `pnpm format`    | Formats all the code                                                              |
 | `pnpm generate`  | Regenerates the Go and TypeScript after a change to the contract                  |
 
+## GitHub checks
+
+- **Pull requests** run what their changes need ([needed](.github/actions/needed/action.yml) decides): only formatting for docs, and the server's desktop app only if something it uses changed. Changes to the [installers](installers/README.md) also try them, on one Ubuntu and one Windows.
+- **Merges** don't repeat the checks if the pull request's passed with exactly the same code. If `main` had moved on in between, or production got a new web app, they all run.
+- **Releases** test the installers on all the systems they support.
+
 This repository is public. Never commit real financial records, not even as sample data or in a screenshot.

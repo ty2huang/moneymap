@@ -12,6 +12,8 @@ if grep --quiet --fixed-strings "v$version $GITHUB_SHA " <<<"$builds"; then
   exit
 fi
 
+# Each of the computers that built them only had some.
+(cd "$files" && rm -f SHA256SUMS && sums=$(sha256sum -- *) && echo "$sums" >SHA256SUMS)
 (cd apps/server &&
   go run -ldflags "-X github.com/ty2huang/moneymap/apps/server/internal/edition.name=staging" ./cmd/sign-release "$version" "$files")
 gh release create "v$version" "$files"/* --target "$GITHUB_SHA" --prerelease --latest=false \

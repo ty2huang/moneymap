@@ -1,0 +1,88 @@
+name: Find out which checks are needed
+description: >
+  In a pull request, that depends on what it changes. After a merge none are, if the pull request's checks passed with
+  exactly this code and what's in production now. The job needs the permissions "actions" and "deployments", and the git history back to the first
+  parent.
+inputs:
+  before:
+    description: What main had before a merge.
+    default: ""
+outputs:
+  tests:
+    description: Whether to run the tests of everything but the server's desktop app.
+    value: ${{ steps.changed.outputs.tests || !steps.staged.outputs.commit }}
+  desktop:
+    description: Whether to run those of the server's desktop app.
+    value: ${{ steps.changed.outputs.desktop || !steps.staged.outputs.commit }}
+runs:
+  using: composite
+  steps:
+    - id: changed
+      if: github.event_name == 'pull_request'
+      shell: bash
+      run: |
+        changes() { if git diff --quiet HEAD^ HEAD -- "$@"; then echo false; else echo true; fi; }
+        {
+          echo "tests=$(changes ':!*.md' ':!docs')"
+          # apps/server/desktop uses the server's code, and these parts of the web app.
+          echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui} \
+            .github/{actions/needed,workflows/checks.yml} .node-version package.json pnpm-lock.yaml pnpm-workspace.yaml \
+            tsconfig.base.json turbo.json biome.json ':!*.md' ':!apps/server/VERSION')"
+          echo "before=$(git rev-parse HEAD^)"
+        } >>"$GITHUB_OUTPUT"
+    # The rest only saves time after the merge. If any of it fails, all checks run then.
+    - id: checked
+      if: github.event_name == 'pull_request' || inputs.before != ''
+      continue-on-error: true
+      shell: bash
+      run: |
+        {
+          echo "$BEFORE"
+          git rev-parse 'HEAD^{tree}'
+          # Servers are also tested with the web app and tables that production has.
+          for environment in web-app web-app-tables; do
+            gh api "repos/$GH_REPO/deployments?environment=$environment&per_page=1" --jq '.[].sha'
+          done
+        } >"$RUNNER_TEMP/checked"
+        name=checked-$(sha256sum <"$RUNNER_TEMP/checked" | cut -d ' ' -f 1)
+        echo "name=$name" >>"$GITHUB_OUTPUT"
+      env:
+        BEFORE: ${{ steps.changed.outputs.before || inputs.before }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+    - if: github.event_name == 'pull_request' && steps.checked.outputs.name != ''
+      continue-on-error: true
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ steps.checked.outputs.name }}
+        path: ${{ runner.temp }}/checked
+        overwrite: true
+    - id: passed
+      if: github.event_name == 'push' && steps.checked.outputs.name != ''
+      continue-on-error: true
+      shell: bash
+      run: |
+        # Someone else's copy of the repository could have other checks.
+        runs=$(gh api "repos/$GH_REPO/actions/artifacts?name=$NAME" --jq \
+          '.artifacts[].workflow_run | select(.head_repository_id == .repository_id).id')
+        for id in $runs; do
+          passed=$(gh api "repos/$GH_REPO/actions/runs/$id" --jq \
+            '(.path | split("@")[0]) == ".github/workflows/checks.yml" and .event == "pull_request" and .conclusion == "success"')
+          if [[ $passed == true ]]; then
+            echo "This code passed in https://github.com/$GH_REPO/actions/runs/$id"
+            echo "passed=true" >>"$GITHUB_OUTPUT"
+            break
+          fi
+        done
+      env:
+        NAME: ${{ steps.checked.outputs.name }}
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}
+    # The pull request left out the checks of what it didn't change. Those only passed if what it was merged into did.
+    - id: staged
+      if: steps.passed.outputs.passed == 'true'
+      continue-on-error: true
+      uses: ./.github/actions/staged
+      with:
+        commit: ${{ inputs.before }}
+        required: "false"

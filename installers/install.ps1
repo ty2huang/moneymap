@@ -1,5 +1,5 @@
-# Installs MoneyMap Server on Windows, or updates it. Run this in a terminal opened with "Run as administrator":
-#   irm https://github.com/ty2huang/moneymap/releases/latest/download/install.ps1 | iex
+# Installs @TITLE@ on Windows, or updates it. Run this in a terminal opened with "Run as administrator":
+#   irm @DOWNLOADS@/install.ps1 | iex
 
 # Run with iex, this shares the terminal's variables, and "exit" would close it.
 & {
@@ -11,18 +11,18 @@
 
   # The tests set MONEYMAP_DOWNLOADS to try a release before it's published.
   $downloads = $env:MONEYMAP_DOWNLOADS
-  if (-not $downloads) { $downloads = 'https://github.com/ty2huang/moneymap/releases/latest/download' }
+  if (-not $downloads) { $downloads = '@DOWNLOADS@' }
 
   $me = [Security.Principal.WindowsPrincipal][Security.Principal.WindowsIdentity]::GetCurrent()
   if (-not $me.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
-    throw 'MoneyMap Server needs administrator rights to install. Right-click the Start button, choose "Terminal (Admin)" or "PowerShell (Admin)", and run this there.'
+    throw '@TITLE@ needs administrator rights to install. Right-click the Start button, choose "Terminal (Admin)" or "PowerShell (Admin)", and run this there.'
   }
 
-  $file = 'moneymap-server-windows-amd64.zip'
+  $file = '@COMMAND@-windows-amd64.zip'
   $folder = Join-Path ([IO.Path]::GetTempPath()) "moneymap-$([Guid]::NewGuid())"
   New-Item -ItemType Directory $folder | Out-Null
   try {
-    Write-Host 'Downloading MoneyMap Server...'
+    Write-Host 'Downloading @TITLE@...'
     foreach ($name in $file, 'SHA256SUMS') {
       Invoke-WebRequest -UseBasicParsing "$downloads/$name" -OutFile (Join-Path $folder $name)
     }
@@ -34,7 +34,7 @@
 
     Expand-Archive $zip $folder
     & (Join-Path $folder 'moneymap-server.exe') install
-    if ($LASTEXITCODE -ne 0) { throw "MoneyMap Server wasn't installed. The reason is above." }
+    if ($LASTEXITCODE -ne 0) { throw "@TITLE@ wasn't installed. The reason is above." }
   }
   finally {
     # Windows can keep a program's file open for a moment after it ends.

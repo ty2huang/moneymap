@@ -10,18 +10,21 @@ const stagingUrl = (name: string) => `${REPOSITORY}/releases/download/staging/${
 
 interface Server {
   name: string;
+  // Its name in a terminal.
+  command: string;
   // Shows the pairing code, on the computer that has the server.
   setupPage: string;
   guide: string;
   windowsApp: string;
   linuxApps: { x64: string; arm64: string };
-  commands?: { windows: string; linux: string };
+  commands: { windows: string; linux: string };
 }
 
-// The server that connects to this web app. Staging's is only built as a desktop app.
+// The server that connects to this web app.
 export const SERVER: Server = isStaging
   ? {
       name: "MoneyMap Server (Staging)",
+      command: "moneymap-server-staging",
       setupPage: "localhost:47824",
       guide: `${REPOSITORY}/blob/main/installers/README.md#the-staging-server`,
       windowsApp: stagingUrl("MoneyMap-Server-Staging-Setup.exe"),
@@ -29,9 +32,14 @@ export const SERVER: Server = isStaging
         x64: stagingUrl("moneymap-server-staging-linux-amd64.deb"),
         arm64: stagingUrl("moneymap-server-staging-linux-arm64.deb"),
       },
+      commands: {
+        windows: `irm ${stagingUrl("install.ps1")} | iex`,
+        linux: `curl -fsSL ${stagingUrl("install.sh")} | sh`,
+      },
     }
   : {
       name: "MoneyMap Server",
+      command: "moneymap-server",
       setupPage: "localhost:47821",
       guide: INSTALL_GUIDE,
       windowsApp: fileUrl("MoneyMap-Server-Setup.exe"),

@@ -82,13 +82,7 @@ const WhereCodeShows = ({ id }: { id: string }) => (
     <a href={`http://${SERVER.setupPage}`} target="_blank" rel="noopener">
       {SERVER.setupPage}
     </a>{" "}
-    on that computer.
-    {SERVER.commands && (
-      <>
-        {" "}
-        Without a screen, run <code className="nowrap">moneymap-server status</code>.
-      </>
-    )}
+    on that computer. Without a screen, run <code className="nowrap">{SERVER.command} status</code>.
   </p>
 );
 

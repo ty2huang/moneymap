@@ -58,7 +58,6 @@ test("only offers the staging server on staging", async () => {
   const { DownloadPage: StagingPage } = await import("./DownloadPage");
   renderIn(LINUX, undefined, StagingPage);
   screen.getByRole("heading", { name: "Download MoneyMap Server (Staging)" });
-  expect(screen.queryByRole("heading", { name: "Command line" })).toBeNull();
   const files = screen
     .getAllByRole("link", { name: /^Download/ })
     .map((link) => link.getAttribute("href"));
@@ -69,6 +68,8 @@ test("only offers the staging server on staging", async () => {
     `${newest}/moneymap-server-staging-linux-amd64.deb`,
     `${newest}/moneymap-server-staging-linux-arm64.deb`,
   ]);
+  screen.getByText(`irm ${newest}/install.ps1 | iex`);
+  screen.getByText(`curl -fsSL ${newest}/install.sh | sh`);
   expect(screen.getByRole("link", { name: "Setup guide" }).getAttribute("href")).toMatch(
     /#the-staging-server$/,
   );

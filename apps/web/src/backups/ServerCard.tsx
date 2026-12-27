@@ -5,6 +5,7 @@ import type { IconName } from "@moneymap/client/look/icons";
 import type { ServerStatus } from "@moneymap/contract/home";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
 import { HouseholdContext, useHouseholdState } from "../app/household";
+import { SERVER } from "../download/server";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
 import { Tip } from "../ui/Tip";
@@ -163,8 +164,8 @@ const BackupFolder = ({ status, computer }: BackupProps) => (
         Backup folder
         <Tip label="Changing the backup folder" className="help-btn" iconSize={16}>
           <span className="tip-row">
-            To change it, open MoneyMap Server on {computer}, or run{" "}
-            <code>moneymap-server backup</code> there. Only that computer can browse its own
+            To change it, open {SERVER.name} on {computer}, or run{" "}
+            <code>{SERVER.command} backup</code> there. Only that computer can browse its own
             folders.
           </span>
           <span className="tip-row">

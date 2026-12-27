@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Has staging servers update to the newest staging build. They look for its manifest in the pre-release "staging". The web
-# app on staging links to the setup program and packages there.
+# app on staging links to the other files there.
 set -euo pipefail
 
 manifest=moneymap-server-update.json

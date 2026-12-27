@@ -12,7 +12,7 @@ It runs in one of two ways:
 `pnpm dev` starts it with made-up records on port 47822, on this computer only. To choose the options yourself, run this in `apps/server`:
 
 ```
-go run ./cmd/moneymap-server -local -sample
+go run ./cmd/moneymap-server run -local -sample
 ```
 
 | Option       | What it does                                                                                           |
@@ -30,7 +30,7 @@ Without `-sample`, a new household starts with the built-in categories and nothi
 cd apps/web
 pnpm build:local
 cd ../server
-go run ./cmd/moneymap-server -local -data data/own -addr 127.0.0.1:47822 -web ../web/dist-local
+go run ./cmd/moneymap-server run -local -data data/own -addr 127.0.0.1:47822 -web ../web/dist-local
 ```
 
 Then open http://localhost:47822.
@@ -41,7 +41,7 @@ To try it with two devices on your network:
 cd apps/web
 pnpm build:local
 cd ../server
-go run ./cmd/moneymap-server -local -sample -addr :47821 -web ../web/dist-local
+go run ./cmd/moneymap-server run -local -sample -addr :47821 -web ../web/dist-local
 ```
 
 Then open `http://` + this computer's IP address + `:47821` on each.
@@ -49,7 +49,7 @@ Then open `http://` + this computer's IP address + `:47821` on each.
 ## Pair it
 
 ```
-go run ./cmd/moneymap-server -cloud https://example.com
+go run ./cmd/moneymap-server run -cloud https://example.com
 ```
 
 `-cloud` is the address where people open MoneyMap. Then open http://localhost:47821 on the same computer and follow it. `-no-tunnel` leaves out the tunnel, so that only browsers on this computer can connect. [apps/cloud](../cloud/README.md) says how to run a cloud of your own for development.
@@ -97,16 +97,16 @@ The server has no window of its own. [Its desktop app](desktop/README.md) and it
 | Command                                                        | What it does                                              |
 | -------------------------------------------------------------- | --------------------------------------------------------- |
 | `moneymap-server status`                                       | Shows the pairing code, or how the server is doing        |
-| `moneymap-server update`                                       | Installs the newest release now                           |
-| `moneymap-server stop`                                         | Stops it until you start it or the computer restarts      |
 | `moneymap-server start`                                        | Starts it again                                           |
-| `moneymap-server recover`                                      | Shows a code that lets an owner back in on a new device   |
+| `moneymap-server stop`                                         | Stops it until you start it or the computer restarts      |
+| `moneymap-server update`                                       | Installs the newest release now                           |
 | `moneymap-server backup`                                       | Lists the commands for backups                            |
 | `moneymap-server backup folder "E:\MoneyMap backups"`          | Chooses the folder, such as one on a USB drive            |
 | `moneymap-server backup schedule daily 3`                      | Backs up every day at 3 AM. `friday 22` does so weekly    |
 | `moneymap-server backup now`, `list`, `key` and `restore FILE` | Backs up, lists backups, shows the recovery key, restores |
+| `moneymap-server recover`                                      | Shows a code that lets an owner back in on a new device   |
 
-They look for the installed server. For another one, end the command with `-data` and its data folder.
+They look for the installed server. For another one, end the command with `-data` and its data folder. `moneymap-server` by itself lists all commands.
 
 They reach it through a named pipe on Windows and a socket in the data folder on Linux, never the network. The messages are in `control.proto` in the contract. Only administrators of the computer can use it on Windows, elevated or not, and only the person the server runs as (or root) on Linux. The exception is `start`, which asks the system instead of the server, and on Windows works for everyone who is signed in at the computer.
 
