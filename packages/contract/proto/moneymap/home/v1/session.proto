@@ -156,7 +156,7 @@ message Welcome {
   uint64 seq = 5;
   // Today in the household's time zone.
   string today = 6;
-  // The clock in the household's time zone, from years ago until years ahead, oldest first. Apps go by it and not by
+  // The clock in the household's time zone, from 2026 until years ahead, oldest first. Apps go by it and not by
   // their device, which may not know the zone or its newest rules.
   repeated ClockSpan clock = 7;
 }

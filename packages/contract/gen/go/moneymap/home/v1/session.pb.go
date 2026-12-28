@@ -1504,7 +1504,7 @@ type Welcome struct {
 	Seq uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
 	// Today in the household's time zone.
 	Today string `protobuf:"bytes,6,opt,name=today,proto3" json:"today,omitempty"`
-	// The clock in the household's time zone, from years ago until years ahead, oldest first. Apps go by it and not by
+	// The clock in the household's time zone, from 2026 until years ahead, oldest first. Apps go by it and not by
 	// their device, which may not know the zone or its newest rules.
 	Clock         []*ClockSpan `protobuf:"bytes,7,rep,name=clock,proto3" json:"clock,omitempty"`
 	unknownFields protoimpl.UnknownFields

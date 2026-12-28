@@ -515,7 +515,7 @@ export type Welcome = Message<"moneymap.home.v1.Welcome"> & {
   today: string;
 
   /**
-   * The clock in the household's time zone, from years ago until years ahead, oldest first. Apps go by it and not by
+   * The clock in the household's time zone, from 2026 until years ahead, oldest first. Apps go by it and not by
    * their device, which may not know the zone or its newest rules.
    *
    * @generated from field: repeated moneymap.home.v1.ClockSpan clock = 7;

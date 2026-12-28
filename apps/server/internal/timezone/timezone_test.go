@@ -57,7 +57,7 @@ func TestAComputerWithoutDaylightSaving(t *testing.T) {
 
 func TestWhenTheClocksChange(t *testing.T) {
 	now := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
-	for zone, atLeast := range map[string]int{"America/Toronto": 40, "America/Asuncion": 1, "-03:30": 1, "UTC": 1} {
+	for zone, atLeast := range map[string]int{"America/Toronto": 20, "Australia/Sydney": 20, "America/Asuncion": 1, "-03:30": 1, "UTC": 1} {
 		location, err := Load(zone)
 		if err != nil {
 			t.Fatal(err)
@@ -71,7 +71,7 @@ func TestWhenTheClocksChange(t *testing.T) {
 				t.Errorf("%s changes nothing at %s", zone, span.Since)
 			}
 		}
-		for day := now.AddDate(-10, 0, 0); day.Before(now.AddDate(10, 0, 0)); day = day.Add(6 * time.Hour) {
+		for day := time.Date(2026, 1, 2, 0, 0, 0, 0, time.UTC); day.Before(now.AddDate(10, 0, 0)); day = day.Add(6 * time.Hour) {
 			for len(spans) > 1 && !spans[1].Since.After(day) {
 				spans = spans[1:]
 			}

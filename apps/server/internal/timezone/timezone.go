@@ -30,20 +30,25 @@ type Span struct {
 	Offset int // seconds east of UTC
 }
 
-// Spans gives the zone's from years ago until years ahead, for clients whose own rules for it can be old or missing.
+// Spans gives the zone's from 2026, before which MoneyMap recorded nothing, until years ahead. It's for clients, whose own
+// rules for the zone can be old or missing.
 func Spans(zone *time.Location, now time.Time) []Span {
-	const years = 10
-	since, last := time.Date(now.Year()-years, 1, 1, 0, 0, 0, 0, zone), now.AddDate(years, 0, 0)
+	since, last := time.Date(2026, 1, 1, 0, 0, 0, 0, zone), now.AddDate(10, 0, 0)
 	var spans []Span
 	for {
 		// Go also ends its bounds at some new years, when the offset stays the same.
 		if _, offset := since.Zone(); len(spans) == 0 || spans[len(spans)-1].Offset != offset {
 			spans = append(spans, Span{since, offset})
 		}
-		_, since = since.ZoneBounds()
-		if since.IsZero() || since.After(last) {
+		_, next := since.ZoneBounds()
+		if next.IsZero() || next.After(last) {
 			return spans
 		}
+		if !next.After(since) {
+			// Go 1.27.0 gives this for the last day of a leap year.
+			next = since.AddDate(0, 0, 1)
+		}
+		since = next
 	}
 }
 
