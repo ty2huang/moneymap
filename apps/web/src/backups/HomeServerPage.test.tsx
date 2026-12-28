@@ -25,7 +25,7 @@ import { BackupAlert } from "./BackupAlert";
 import { BackupResult } from "./BackupResult";
 import { HomeServerPage } from "./HomeServerPage";
 
-beforeEach(() => setHouseholdClock(TORONTO));
+beforeEach(() => setHouseholdClock(TORONTO, "America/Toronto"));
 afterEach(cleanup);
 
 function Page() {
@@ -256,6 +256,18 @@ test.each(["before", "after"])("a restore cuts the connection %s it’s answered
     "To undo this, restore the backup from 4:00pm on Dec 24, 2026 that says “Before a restore”.",
   );
   expect(started).toMatchObject([{ case: "startRestore", value: { backupId: "new" } }]);
+});
+
+test("times and the time zone change together, also in a dialog that’s open", async () => {
+  serve({ state: BackupTask_State.DONE });
+  await press("Restore a backup");
+  const dialog = await screen.findByRole("dialog");
+  await screen.findAllByRole("radio");
+  expect(dialog.textContent).toContain("3:00am on Dec 24, 2026");
+  act(() => setHouseholdClock([{ utcOffsetSeconds: 0 }], "Europe/London"));
+  expect(dialog.textContent).toContain("8:00am on Dec 24, 2026");
+  expect(screen.queryByText("Eastern — Toronto")).toBeNull();
+  expect(screen.getByText("London")).toBeDefined();
 });
 
 test.each([

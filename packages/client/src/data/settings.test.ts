@@ -1,7 +1,7 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { roomDay } from "./plans";
 import { startText } from "./startDate";
-import { zoneText } from "./zones";
+import { isDeviceZone, zoneText } from "./zones";
 
 test("names time zones", () => {
   expect(zoneText("America/Toronto")).toBe("Eastern — Toronto");
@@ -28,4 +28,11 @@ test("RRSP room counts from the 61st day of the year once the notices have come,
   expect(roomDay("rrsp", "2026-12-23")).toBe("2026-03-02");
   expect(roomDay("rrsp", "2026-05-31")).toBe("2025-03-02");
   expect(roomDay("rrsp", "2026-06-01")).toBe("2026-03-02");
+});
+
+test("knows the device's time zone by its other names", () => {
+  vi.stubEnv("TZ", "Asia/Kolkata");
+  expect(["Asia/Kolkata", "Asia/Calcutta"].map(isDeviceZone)).toEqual([true, true]);
+  expect(["Asia/Tokyo", "Nowhere/Land"].map(isDeviceZone)).toEqual([false, false]);
+  vi.unstubAllEnvs();
 });

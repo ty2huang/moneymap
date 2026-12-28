@@ -668,9 +668,12 @@ test("says why an update didn’t work", async () => {
   expect(screen.getByRole("button", { name: "Try again" })).toBeDefined();
 });
 
-test("times are in the household’s time zone", () => {
+test.each([
+  ["", { clock: TORONTO, timeZone: "America/Toronto" }],
+  [", also with a server that only sends its name", { clock: [], timeZone: "America/Toronto" }],
+])("times are in the household’s time zone%s", (_, zone) => {
   const now = new Date("2026-12-23T04:30:00Z"); // still December 22 in Toronto
-  const at = (text: string) => moment(timestampFromMs(Date.parse(text)), TORONTO, now);
+  const at = (text: string) => moment(timestampFromMs(Date.parse(text)), zone, now);
   expect(at("2026-12-23T08:00:00Z")).toBe("tomorrow at 3:00 AM");
   expect(at("2026-12-22T08:00:00Z")).toBe("today at 3:00 AM");
   expect(at("2026-12-01T08:00:00Z")).toBe("December 1, 2026 at 3:00 AM");

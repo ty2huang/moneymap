@@ -1,5 +1,5 @@
 import { createStore, type StoreApi } from "zustand/vanilla";
-import { msUntilTomorrow, onClockChange, todayISO } from "./dates";
+import { householdClock, msUntilTomorrow, todayISO } from "./dates";
 import { whileUsed } from "./whileUsed";
 
 // Changes when another day starts. `watch` calls back when the app is in front again, because timers can stand still while
@@ -14,7 +14,7 @@ export function dayStore(watch: (look: () => void) => () => void): StoreApi<{ to
       store.setState({ today: todayISO() });
     };
     look();
-    const stops = [watch(look), onClockChange(look)];
+    const stops = [watch(look), householdClock.subscribe(look)];
     return () => {
       clearTimeout(timer);
       for (const stop of stops) stop();

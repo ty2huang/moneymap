@@ -16,6 +16,16 @@ const NAMED: Record<string, string> = {
   "America/New_York": "Eastern — New York",
 };
 
+// Browsers can use another name for the same zone, such as Asia/Calcutta for the server's Asia/Kolkata.
+export function isDeviceZone(zone: string): boolean {
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    return Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone === own;
+  } catch {
+    return false;
+  }
+}
+
 // Those without a name of their own are like "Louisville, Kentucky".
 export function zoneText(zone: string): string {
   // Such as Etc/GMT+5, which is 5 hours behind UTC, or -03:30.

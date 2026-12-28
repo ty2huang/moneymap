@@ -1,7 +1,7 @@
 import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { todayISO } from "../lib/dates";
+import { householdClock, todayISO } from "../lib/dates";
 import { AccessRefused, HouseholdClient, PROTOCOL, type UnsavedCommit } from "./client";
 import type { Account, Page, Transaction } from "./model";
 import { fetchBalances } from "./reports";
@@ -16,6 +16,7 @@ class FakeServer {
   isLosingAnswers = false;
   protocol = PROTOCOL;
   clock: { utcOffsetSeconds: number }[] = [];
+  timeZone = "UTC";
   readonly refusedTokens = new Set<string>();
   isForgetful = false;
   renewed: string[] = [];
@@ -105,15 +106,15 @@ class FakeSocket {
           this.receive(requestId, { case: "refused", value });
           return;
         }
-        const { protocol, clock } = this.server;
+        const { protocol, clock, timeZone } = this.server;
         const role = pb.Role.EDITOR;
-        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock });
+        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock, timeZone });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "renewToken") {
         this.server.renewed.push(message.value.accessToken);
-        const { protocol, clock } = this.server;
+        const { protocol, clock, timeZone } = this.server;
         const role = pb.Role.VIEWER;
-        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock });
+        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock, timeZone });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "load") {
         const { log, rows } = this.server;
@@ -413,11 +414,14 @@ test("the token is renewed without reconnecting, and the role can change with it
 test("today is the server's, also after the household moved to another time zone", async () => {
   vi.setSystemTime(new Date("2026-07-02T04:58:00Z"));
   server.clock = [{ utcOffsetSeconds: -5 * 3600 }];
+  server.timeZone = "Etc/GMT+5";
   await join("jordan", { renewEveryMs: 60_000 });
   expect(todayISO()).toBe("2026-07-01");
   server.clock = [{ utcOffsetSeconds: -4 * 3600 }];
+  server.timeZone = "Etc/GMT+4";
   await vi.advanceTimersByTimeAsync(61_000);
   expect(todayISO()).toBe("2026-07-02");
+  expect(householdClock.getState().timeZone).toBe("Etc/GMT+4");
 });
 
 test("a refused token is replaced once, because a changed role ends it early", async () => {

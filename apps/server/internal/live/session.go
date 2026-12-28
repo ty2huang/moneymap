@@ -228,6 +228,7 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	}
 	welcome := &homev1.Welcome{
 		ServerVersion: s.hub.version, Protocol: protocol, Role: m.Role, Epoch: state.Epoch, Seq: state.Seq, Today: state.Today,
+		TimeZone: state.TimeZone,
 	}
 	for _, span := range state.Clock {
 		welcome.Clock = append(welcome.Clock, &homev1.ClockSpan{Since: timestamppb.New(span.Since), UtcOffsetSeconds: int32(span.Offset)})

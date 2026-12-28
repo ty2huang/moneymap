@@ -284,7 +284,6 @@ export function readRecord(message: pb.Record): SavedRecord | null {
         record: {
           id,
           currency: readCurrency(h.currency),
-          timeZone: h.timeZone,
           startFrom: h.startFrom ?? null,
           startSkips: h.startSkips.flatMap((page) => keyOf(DATED_PAGES, page) ?? []),
         },
@@ -412,7 +411,6 @@ const FIELDS: { [K in Kind]: Record<keyof Patch<K>, string> } = {
   },
   householdSettings: {
     currency: "currency",
-    timeZone: "time_zone",
     startFrom: "start_from",
     startSkips: "start_skips",
   },
@@ -552,7 +550,6 @@ const WRITERS: { [K in Kind]: (fields: Patch<K>) => pb.Record["kind"] } = {
     case: "householdSettings",
     value: create(pb.HouseholdSettingsSchema, {
       currency: writeCurrency(h.currency),
-      timeZone: h.timeZone,
       startFrom: h.startFrom ?? undefined,
       startSkips: h.startSkips?.map((page) => PAGES[page]),
     }),

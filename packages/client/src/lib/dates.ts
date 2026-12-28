@@ -41,15 +41,22 @@ export function clockTime(at: Date, clock: Clock): Date {
 export const clockDate = (at: Date, clock: Clock) =>
   clockTime(at, clock).toISOString().slice(0, 10);
 
-const household = createStore<{ clock: Clock }>(() => ({ clock: [] }));
+const household = createStore<{ clock: Clock; timeZone: string }>(() => ({
+  clock: [],
+  timeZone: "",
+}));
 
-export const onClockChange = (listener: () => void) => household.subscribe(listener);
+// The clock, and the time zone that it's for, change together.
+export const householdClock = {
+  getState: household.getState,
+  getInitialState: household.getInitialState,
+  subscribe: household.subscribe,
+};
 
 // Today is the household's date, not the browser's, so it's the same for every member wherever
 // they are.
-export const setHouseholdClock = (clock: Clock) => household.setState({ clock });
-
-export const householdTime = (at: Date) => clockTime(at, household.getState().clock);
+export const setHouseholdClock = (clock: Clock, timeZone: string) =>
+  household.setState({ clock, timeZone });
 
 export const todayISO = (now = new Date()) => clockDate(now, household.getState().clock);
 
@@ -115,12 +122,12 @@ export function ago(then: Date, now = new Date()): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-export function fmtMoment(then: Date): string {
+export function fmtMoment(then: Date, clock: Clock): string {
   return new Intl.DateTimeFormat("en-US", {
     timeZone: "UTC",
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(householdTime(then));
+  }).format(clockTime(then, clock));
 }
 
 export const WEEKDAYS = [

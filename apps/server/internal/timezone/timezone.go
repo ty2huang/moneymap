@@ -30,6 +30,8 @@ type Span struct {
 	Offset int // seconds east of UTC
 }
 
+func (s Span) Equal(other Span) bool { return s.Since.Equal(other.Since) && s.Offset == other.Offset }
+
 // Spans gives the zone's from 2026, before which MoneyMap recorded nothing, until years ahead. It's for clients, whose own
 // rules for the zone can be old or missing.
 func Spans(zone *time.Location, now time.Time) []Span {

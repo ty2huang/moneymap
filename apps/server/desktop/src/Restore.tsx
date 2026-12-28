@@ -1,21 +1,20 @@
 import { reasonText } from "@moneymap/client/backups/times";
-import type { Clock } from "@moneymap/client/lib/dates";
 import { type Backup, type InspectBackupResponse, Problem_Kind } from "@moneymap/contract/control";
 import { Dialog, Field } from "@moneymap/web/ui/Dialog";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { errorText, problemOf, server } from "./api";
 import { pickBackup } from "./desktop";
-import { moment } from "./moment";
+import { moment, type Zone } from "./moment";
 import { useBackupChange } from "./useStatus";
 
 interface Props {
   folder: string;
-  clock: Clock;
+  zone: Zone;
   onClose: () => void;
 }
 
-export function Restore({ folder, clock, onClose }: Props) {
+export function Restore({ folder, zone, onClose }: Props) {
   const [path, setPath] = useState("");
   const [recoveryKey, setRecoveryKey] = useState("");
   const [isOtherHousehold, setIsOtherHousehold] = useState(false);
@@ -57,7 +56,7 @@ export function Restore({ folder, clock, onClose }: Props) {
         onSubmit={() => !restore.isPending && restore.mutate({ path, recoveryKey })}
         onClose={onClose}
       >
-        <Contents backup={inspect.data} clock={clock} />
+        <Contents backup={inspect.data} zone={zone} />
         <p>
           This replaces the records that everyone in your household sees now. Any that are here now
           are backed up first, so you can go back.
@@ -111,7 +110,7 @@ export function Restore({ folder, clock, onClose }: Props) {
   return (
     <PickBackup
       folder={folder}
-      clock={clock}
+      zone={zone}
       isBusy={inspect.isPending}
       error={inspect.error}
       onPick={choose}
@@ -123,12 +122,12 @@ export function Restore({ folder, clock, onClose }: Props) {
 const count = (many: bigint, one: string) =>
   `${many.toLocaleString("en-CA")} ${one}${many === 1n ? "" : "s"}`;
 
-function Contents({ backup, clock }: { backup: InspectBackupResponse; clock: Clock }) {
+function Contents({ backup, zone }: { backup: InspectBackupResponse; zone: Zone }) {
   return (
     <p>
       The backup has <b>{count(backup.accounts, "account")}</b> and{" "}
       <b>{count(backup.transactions, "transaction")}</b>.
-      {backup.lastChangeAt && ` The last change in it was ${moment(backup.lastChangeAt, clock)}.`}
+      {backup.lastChangeAt && ` The last change in it was ${moment(backup.lastChangeAt, zone)}.`}
       {backup.otherHousehold &&
         ` It’s from another household. Yours keeps its members, roles and recovery key, but gets the backup’s main currency (${backup.currency}).`}
     </p>
@@ -141,7 +140,7 @@ interface PickProps extends Props {
   onPick: (path: string) => void;
 }
 
-function PickBackup({ folder, clock, isBusy, error, onPick, onClose }: PickProps) {
+function PickBackup({ folder, zone, isBusy, error, onPick, onClose }: PickProps) {
   const [isOlder, setIsOlder] = useState(false);
   const { data, error: listError } = useQuery({
     queryKey: ["backups"],
@@ -168,7 +167,7 @@ function PickBackup({ folder, clock, isBusy, error, onPick, onClose }: PickProps
       {isLatest && (
         <>
           <p>
-            The latest backup is from <b>{latest.madeAt && moment(latest.madeAt, clock)}</b>
+            The latest backup is from <b>{latest.madeAt && moment(latest.madeAt, zone)}</b>
             {reason && `, ${reason.toLowerCase()}`}.
           </p>
           <button
@@ -184,7 +183,7 @@ function PickBackup({ folder, clock, isBusy, error, onPick, onClose }: PickProps
       {!isLatest && (
         <>
           {backups.length > 1 ? (
-            <BackupList backups={backups} clock={clock} isDisabled={isBusy} onChoose={choose} />
+            <BackupList backups={backups} zone={zone} isDisabled={isBusy} onChoose={choose} />
           ) : (
             data && <p>There are no {latest && "older "}backups in your backup folder.</p>
           )}
@@ -209,12 +208,12 @@ function PickBackup({ folder, clock, isBusy, error, onPick, onClose }: PickProps
 
 interface ListProps {
   backups: Backup[];
-  clock: Clock;
+  zone: Zone;
   isDisabled: boolean;
   onChoose: (path: string) => void;
 }
 
-const BackupList = ({ backups, clock, isDisabled, onChoose }: ListProps) => (
+const BackupList = ({ backups, zone, isDisabled, onChoose }: ListProps) => (
   <ul className="backup-list">
     {backups.map((backup, i) => {
       const { path, madeAt, sizeBytes } = backup;
@@ -223,7 +222,7 @@ const BackupList = ({ backups, clock, isDisabled, onChoose }: ListProps) => (
         <li key={path}>
           <button type="button" disabled={isDisabled} onClick={() => onChoose(path)}>
             <span>
-              {madeAt && moment(madeAt, clock)}
+              {madeAt && moment(madeAt, zone)}
               {hint && <small className="muted">{hint}</small>}
             </span>
             <span className="muted">{sizeText(Number(sizeBytes))}</span>

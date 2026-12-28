@@ -175,7 +175,6 @@ export type Page =
 export interface HouseholdSettings {
   id: string;
   currency: Currency;
-  timeZone: string;
   // "2026", "2026-05", "this-year" or "last-12". Null means all dates.
   startFrom: string | null;
   // Pages that ignore startFrom and open with all dates.

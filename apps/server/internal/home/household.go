@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
 	"time"
 
@@ -18,6 +19,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 )
 
@@ -53,6 +55,10 @@ type Household struct {
 	hub     *live.Hub    // also nil while the records are being replaced, so that apps can't change them
 	// While the records move to another computer, no app may change them.
 	movingOut string // the move's id, or ""
+
+	// clock is what the connected apps go by, worked out at clockAt.
+	clock   []timezone.Span
+	clockAt time.Time
 
 	// stopFollowing ends the checks of the time zone.
 	stopFollowing context.CancelFunc
@@ -94,7 +100,8 @@ func (h *Household) keepInTimeZone(ctx context.Context) {
 	}
 }
 
-// followTimeZone disconnects the apps if the time zone changed. They get the new one when they connect again.
+// followTimeZone disconnects the apps if the time zone changed, or the computer learned new rules for it. They get the new
+// clock when they connect again.
 func (h *Household) followTimeZone(ctx context.Context) error {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -104,12 +111,46 @@ func (h *Household) followTimeZone(ctx context.Context) error {
 		return nil
 	}
 	zone, err := h.newTimeZone(ctx, "")
-	if zone == "" || err != nil {
+	if err != nil {
 		return err
+	}
+	if zone == "" {
+		// Ends as many years ahead as the apps' own, so that only the rules can make a difference.
+		clock, err := h.clockFrom(ctx, h.clockAt)
+		if err != nil || slices.EqualFunc(clock, h.clock, timezone.Span.Equal) {
+			return err
+		}
 	}
 	h.disconnectApps()
 	defer h.letAppsIn()
-	return h.records.SetTimeZone(ctx, zone)
+	if zone != "" {
+		if err := h.records.SetTimeZone(ctx, zone); err != nil {
+			return err
+		}
+	}
+	return h.noteClock(ctx)
+}
+
+func (h *Household) clockFrom(ctx context.Context, now time.Time) ([]timezone.Span, error) {
+	name, err := h.records.TimeZone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	zone, err := timezone.Load(name)
+	if err != nil {
+		return nil, err
+	}
+	return timezone.Spans(zone, now), nil
+}
+
+func (h *Household) noteClock(ctx context.Context) error {
+	now := time.Now()
+	clock, err := h.clockFrom(ctx, now)
+	if err != nil {
+		return err
+	}
+	h.clock, h.clockAt = clock, now
+	return nil
 }
 
 // newTimeZone is "" if the records are in the right one. last is the one that this household was in, or "" for the
@@ -146,6 +187,9 @@ func (h *Household) open(ctx context.Context, last string) error {
 		if err := records.SetTimeZone(ctx, zone); err != nil {
 			return errors.Join(err, h.close())
 		}
+	}
+	if err := h.noteClock(ctx); err != nil {
+		return errors.Join(err, h.close())
 	}
 	h.letAppsIn()
 	return nil

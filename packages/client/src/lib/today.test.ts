@@ -28,11 +28,11 @@ test("changes at midnight and when the app is in front again", () => {
 });
 
 test("changes at midnight in the household's new time zone", () => {
-  setHouseholdClock([{ utcOffsetSeconds: 0 }]);
+  setHouseholdClock([{ utcOffsetSeconds: 0 }], "UTC");
   vi.setSystemTime(Date.UTC(2026, 0, 31, 12));
   const day = dayStore(() => () => {});
   const stop = day.subscribe(() => {});
-  setHouseholdClock([{ utcOffsetSeconds: 9 * 3600 }]);
+  setHouseholdClock([{ utcOffsetSeconds: 9 * 3600 }], "Asia/Tokyo");
   expect(day.getState().today).toBe("2026-01-31");
   vi.advanceTimersByTime(3 * 3_600_000);
   expect(day.getState().today).toBe("2026-02-01");
@@ -40,15 +40,15 @@ test("changes at midnight in the household's new time zone", () => {
 });
 
 test("goes by the household's clock at that moment", () => {
-  setHouseholdClock(TORONTO);
+  setHouseholdClock(TORONTO, "America/Toronto");
   const days = ["2020-01-02T04:59:00Z", "2026-07-02T03:59:00Z", "2026-07-02T04:00:00Z"];
   expect(days.map((day) => todayISO(new Date(day)))).toEqual([
     "2020-01-01",
     "2026-07-01",
     "2026-07-02",
   ]);
-  expect(fmtMoment(new Date("2026-01-02T04:59:00Z"))).toMatch(/^Jan 1, 2026, 11:59\sPM$/);
-  expect(fmtMoment(new Date("2026-07-02T04:59:00Z"))).toMatch(/^Jul 2, 2026, 12:59\sAM$/);
-  setHouseholdClock([{ utcOffsetSeconds: -3.5 * 3600 }]);
-  expect(fmtMoment(new Date("2026-07-02T03:29:00Z"))).toMatch(/^Jul 1, 2026, 11:59\sPM$/);
+  expect(fmtMoment(new Date("2026-01-02T04:59:00Z"), TORONTO)).toMatch(/^Jan 1, 2026, 11:59\sPM$/);
+  expect(fmtMoment(new Date("2026-07-02T04:59:00Z"), TORONTO)).toMatch(/^Jul 2, 2026, 12:59\sAM$/);
+  const always = [{ utcOffsetSeconds: -3.5 * 3600 }];
+  expect(fmtMoment(new Date("2026-07-02T03:29:00Z"), always)).toMatch(/^Jul 1, 2026, 11:59\sPM$/);
 });

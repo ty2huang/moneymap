@@ -4,7 +4,7 @@ import { refusedText } from "@moneymap/client/data/refusals";
 import { reportQuery } from "@moneymap/client/data/reportQuery";
 import { fetchBalances } from "@moneymap/client/data/reports";
 import { lookupsOf } from "@moneymap/client/investments/lookups";
-import { todayISO } from "@moneymap/client/lib/dates";
+import { householdClock, todayISO } from "@moneymap/client/lib/dates";
 import type { Currency } from "@moneymap/client/lib/money";
 import { dayStore } from "@moneymap/client/lib/today";
 import type { Household as HouseholdMessage, User } from "@moneymap/contract/cloud";
@@ -71,6 +71,9 @@ export function useToday(): string {
   // Not the store's, because that can be from before anything watched it.
   return todayISO();
 }
+
+// Shows the page again if the household moves to another time zone, or if its zone gets other rules.
+export const useHouseholdClock = () => useStore(householdClock);
 
 // Undefined until the server first answers. After that it stays up to date by itself.
 export const useReport = <T>(...report: Parameters<typeof useAnswer<T>>): T | undefined =>

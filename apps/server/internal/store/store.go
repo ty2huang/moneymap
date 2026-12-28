@@ -165,8 +165,9 @@ type State struct {
 	Epoch string
 	Seq   uint64
 	Today string
-	// Clock is the household's.
-	Clock []timezone.Span
+	// Clock is TimeZone's, which is the household's.
+	Clock    []timezone.Span
+	TimeZone string
 }
 
 func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
@@ -180,6 +181,7 @@ func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
 	now, err := s.householdTime(row)
 	return State{
 		Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: now.Format(time.DateOnly), Clock: timezone.Spans(now.Location(), now),
+		TimeZone: row.TimeZone,
 	}, err
 }
 

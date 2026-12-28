@@ -19,7 +19,7 @@ interface Props {
 export function Backups({ status, backUp, folder, onBack }: Props) {
   const [isRestoring, setIsRestoring] = useState(false);
   const isBusy = status.busy || folder.isBusy || backUp.isPending;
-  const { lastBackupAt, lastFileAt, nextBackupAt, clock } = status;
+  const { lastBackupAt, lastFileAt, nextBackupAt } = status;
   const checkedAt =
     lastFileAt &&
     lastBackupAt &&
@@ -28,17 +28,17 @@ export function Backups({ status, backUp, folder, onBack }: Props) {
   return (
     <Screen title="Backups" onBack={onBack}>
       <p>
-        {lastFileAt ? `Last one ${moment(lastFileAt, clock)}` : "Nothing is backed up here yet"}
+        {lastFileAt ? `Last one ${moment(lastFileAt, status)}` : "Nothing is backed up here yet"}
         {checkedAt && (
           <>
             <br />
-            No changes as of {moment(checkedAt, clock)}
+            No changes as of {moment(checkedAt, status)}
           </>
         )}
         {nextBackupAt && (
           <>
             <br />
-            Next one {moment(nextBackupAt, clock)}
+            Next one {moment(nextBackupAt, status)}
           </>
         )}
       </p>
@@ -105,7 +105,7 @@ export function Backups({ status, backUp, folder, onBack }: Props) {
         </button>
       </div>
       {isRestoring && (
-        <Restore folder={status.folder} clock={clock} onClose={() => setIsRestoring(false)} />
+        <Restore folder={status.folder} zone={status} onClose={() => setIsRestoring(false)} />
       )}
     </Screen>
   );

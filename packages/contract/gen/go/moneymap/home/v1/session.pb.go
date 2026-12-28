@@ -1317,7 +1317,7 @@ type Hello struct {
 	//   1  Up to MoneyMap Server 0.2.0
 	//   2  Saves every kind of record, and answers every report
 	//   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
-	//   4  Saves MemberSettings.setup_steps_done, and sends Welcome.clock
+	//   4  Saves MemberSettings.setup_steps_done, and sends Welcome.clock and time_zone
 	Protocol uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Without it, the server only lets apps in while it doesn't know anyone's identity yet.
 	Device        *DeviceProof `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`
@@ -1506,7 +1506,9 @@ type Welcome struct {
 	Today string `protobuf:"bytes,6,opt,name=today,proto3" json:"today,omitempty"`
 	// The clock in the household's time zone, from 2026 until years ahead, oldest first. Apps go by it and not by
 	// their device, which may not know the zone or its newest rules.
-	Clock         []*ClockSpan `protobuf:"bytes,7,rep,name=clock,proto3" json:"clock,omitempty"`
+	Clock []*ClockSpan `protobuf:"bytes,7,rep,name=clock,proto3" json:"clock,omitempty"`
+	// The zone that clock is for, like HouseholdSettings.time_zone.
+	TimeZone      string `protobuf:"bytes,8,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1588,6 +1590,13 @@ func (x *Welcome) GetClock() []*ClockSpan {
 		return x.Clock
 	}
 	return nil
+}
+
+func (x *Welcome) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
+	}
+	return ""
 }
 
 // A time in which a time zone's clocks don't change.
@@ -3556,7 +3565,7 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\tsignature\x18\x03 \x01(\fR\tsignature\"/\n" +
 	"\n" +
 	"RenewToken\x12!\n" +
-	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\"\xe9\x01\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\"\x86\x02\n" +
 	"\aWelcome\x12%\n" +
 	"\x0eserver_version\x18\x01 \x01(\tR\rserverVersion\x12\x1a\n" +
 	"\bprotocol\x18\x02 \x01(\rR\bprotocol\x12*\n" +
@@ -3564,7 +3573,8 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\x05epoch\x18\x04 \x01(\tR\x05epoch\x12\x10\n" +
 	"\x03seq\x18\x05 \x01(\x04R\x03seq\x12\x14\n" +
 	"\x05today\x18\x06 \x01(\tR\x05today\x121\n" +
-	"\x05clock\x18\a \x03(\v2\x1b.moneymap.home.v1.ClockSpanR\x05clock\"k\n" +
+	"\x05clock\x18\a \x03(\v2\x1b.moneymap.home.v1.ClockSpanR\x05clock\x12\x1b\n" +
+	"\ttime_zone\x18\b \x01(\tR\btimeZone\"k\n" +
 	"\tClockSpan\x120\n" +
 	"\x05since\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampR\x05since\x12,\n" +
 	"\x12utc_offset_seconds\x18\x02 \x01(\x11R\x10utcOffsetSeconds\"\x98\x02\n" +

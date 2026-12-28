@@ -447,9 +447,10 @@ func TestAppsAreToldWhatTheHouseholdsClockShows(t *testing.T) {
 			t.Fatal(err)
 		}
 	})
-	clock := connect(t, url).hello("local:sam").GetWelcome().GetClock()
-	if len(clock) != 1 || clock[0].GetUtcOffsetSeconds() != -3.5*3600 || !clock[0].GetSince().AsTime().Before(time.Now()) {
-		t.Errorf("got %v", clock)
+	welcome := connect(t, url).hello("local:sam").GetWelcome()
+	clock := welcome.GetClock()
+	if welcome.GetTimeZone() != "-03:30" || len(clock) != 1 || clock[0].GetUtcOffsetSeconds() != -3.5*3600 || !clock[0].GetSince().AsTime().Before(time.Now()) {
+		t.Errorf("got %q, %v", welcome.GetTimeZone(), clock)
 	}
 }
 

@@ -3,7 +3,12 @@ import { fetchRecordHistory } from "@moneymap/client/data/reports";
 import { eventsOf, type HistoryEvent, type Line } from "@moneymap/client/history/events";
 import { ago, fmtMoment } from "@moneymap/client/lib/dates";
 import { Avatar } from "../app/Avatar";
-import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
+import {
+  useHomeCurrency,
+  useHousehold,
+  useHouseholdClock,
+  useHouseholdState,
+} from "../app/household";
 import { useAnswer } from "../app/useReport";
 import { Dialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
@@ -57,6 +62,7 @@ export function ChangeHistory({ id, name, ...dialog }: Props) {
 
 function Event({ event: { userId, at, what, lines } }: { event: HistoryEvent }) {
   const { people } = useHousehold();
+  const { clock } = useHouseholdClock();
   const person = people.find((p) => p.userId === userId) ?? {
     userId,
     name: "Former member",
@@ -70,7 +76,7 @@ function Event({ event: { userId, at, what, lines } }: { event: HistoryEvent }) 
           <span>
             <strong>{person.name}</strong> {VERBS[what]}
           </span>
-          <time dateTime={at.toISOString()} title={fmtMoment(at)}>
+          <time dateTime={at.toISOString()} title={fmtMoment(at, clock)}>
             {ago(at)}
           </time>
         </div>

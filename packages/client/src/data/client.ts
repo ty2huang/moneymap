@@ -498,14 +498,14 @@ export class HouseholdClient {
     }
   }
 
-  #welcome({ role, epoch, clock }: pb.Welcome) {
+  #welcome({ role, epoch, clock, timeZone }: pb.Welcome) {
     if (epoch !== this.#epoch) {
       // The epoch changes when the database is another one, or was restored from a backup.
       this.#epoch = epoch;
       this.#seq = 0;
     }
     this.#isTokenNew = false;
-    setHouseholdClock(clock);
+    setHouseholdClock(clock, timeZone);
     this.#store.setState({
       role: role === pb.Role.OWNER ? "owner" : role === pb.Role.EDITOR ? "editor" : "viewer",
     });

@@ -71,33 +71,45 @@ func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
 	check(h, "with new records", "Europe/London")
 	server := httptest.NewServer(h)
 	defer server.Close()
-	socket, _, err := websocket.Dial(t.Context(), server.URL, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = socket.CloseNow() }()
-	app, err := channel.Unencrypted(t.Context(), socket)
-	if err != nil {
-		t.Fatal(err)
-	}
-	hello := &homev1.Hello{Protocol: live.Protocol, AccessToken: "local:jordan"}
-	if answer := ask(t, app, &homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: hello}}); answer.GetWelcome() == nil {
-		t.Fatalf("got %v", answer)
-	}
-	ask(t, app, &homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
-	go func() {
-		for {
-			if _, err := app.Read(t.Context()); err != nil {
-				return
-			}
+	connect := func() {
+		t.Helper()
+		socket, _, err := websocket.Dial(t.Context(), server.URL, nil)
+		if err != nil {
+			t.Fatal(err)
 		}
-	}()
+		t.Cleanup(func() { _ = socket.CloseNow() })
+		app, err := channel.Unencrypted(t.Context(), socket)
+		if err != nil {
+			t.Fatal(err)
+		}
+		hello := &homev1.Hello{Protocol: live.Protocol, AccessToken: "local:jordan"}
+		if answer := ask(t, app, &homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: hello}}); answer.GetWelcome() == nil {
+			t.Fatalf("got %v", answer)
+		}
+		ask(t, app, &homev1.ClientMessage{Message: &homev1.ClientMessage_Load{Load: &homev1.LoadRequest{}}})
+		go func() {
+			for {
+				if _, err := app.Read(t.Context()); err != nil {
+					return
+				}
+			}
+		}()
+	}
+	connect()
 	if err := h.followTimeZone(t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	if !h.IsInUse() {
 		t.Error("the app was disconnected although nothing changed")
 	}
+	h.clock = h.clock[:1]
+	if err := h.followTimeZone(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if h.IsInUse() {
+		t.Error("the app still has the old rules of the time zone")
+	}
+	connect()
 	zone = "Asia/Tokyo"
 	if err := h.followTimeZone(t.Context()); err != nil {
 		t.Fatal(err)

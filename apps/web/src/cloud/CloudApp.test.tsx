@@ -874,7 +874,6 @@ test("shows the main currency of the records, not the cloud’s", async () => {
   const settings = {
     id: "s_1",
     currency: "USD",
-    timeZone: "America/Toronto",
     startFrom: null,
   } as const;
   client.store.setState({
