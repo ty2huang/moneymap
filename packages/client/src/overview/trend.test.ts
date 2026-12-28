@@ -2,7 +2,11 @@ import { expect, test } from "vitest";
 import type { NetWorth, Totals } from "../data/reports";
 import { lineOf, trendOf } from "./trend";
 
-const point = (date: string, netWorth: number) => ({ date, totals: { netWorth } as Totals });
+const point = (date: string, netWorth: number) => ({
+  date,
+  totals: { netWorth } as Totals,
+  leftOut: [],
+});
 const netWorth: NetWorth = {
   points: [
     point("2025-11-30", 100),
@@ -28,7 +32,12 @@ test("compares today with the first point", () => {
 });
 
 test("there’s none while an exchange rate is missing", () => {
-  expect(trendOf({ ...netWorth, leftOut: ["USD"] }, null, today)).toBeNull();
+  const [first, ...later] = netWorth.points;
+  if (!first) throw new Error("No points");
+  const points = [{ ...first, leftOut: ["USD" as const] }, ...later];
+  expect(trendOf({ points, leftOut: ["USD"] }, null, today)).toBeNull();
+  // The end of December is the first that this one shows.
+  expect(trendOf({ points, leftOut: ["USD"] }, "2026-01", today)).toMatchObject({ change: 400 });
 });
 
 test("starts at the end of the month before the household's start date", () => {

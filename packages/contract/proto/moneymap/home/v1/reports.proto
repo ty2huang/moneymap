@@ -109,6 +109,8 @@ message GetNetWorthResponse {
 message NetWorthPoint {
   string on = 1;
   Totals totals = 2;
+  // The currencies that this one's totals are missing. Servers from before this field only have those of all the points.
+  repeated Currency left_out = 3;
 }
 
 message GetHoldingsRequest {}

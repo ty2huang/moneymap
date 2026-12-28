@@ -5,7 +5,7 @@ import type { ReportCell, ReportMode, Totals } from "../data/reports";
 import { compactMoney } from "../lib/money";
 import { barsOf, partsOf, segmentsOf, withoutOther } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
-import { monthEndsIn, type Point, pointsIn, stepsBetween, stopsIn } from "./netWorth";
+import { areDaily, monthEndsIn, type Point, pointsIn, stepsBetween, stopsIn } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, hasAmounts, makePivot, sectionsOf } from "./pivot";
 import { rangeOf, scaleOf, ticksFor, withLeast } from "./scale";
 
@@ -67,7 +67,7 @@ describe("net worth", () => {
 
   it("measures changes from the end of the month before", () => {
     const points = ["2026-09-30", "2026-10-31", "2026-11-30", "2026-12-23"].map(
-      (date): Point => ({ date, totals: totals() }),
+      (date): Point => ({ date, totals: totals(), leftOut: [] }),
     );
     const datesIn = (months: string[] | null) => pointsIn(points, months).map(({ date }) => date);
     expect(datesIn(["2026-11", "2026-12"])).toEqual(["2026-10-31", "2026-11-30", "2026-12-23"]);
@@ -77,7 +77,7 @@ describe("net worth", () => {
 
   it("measures changes from the last day before, with a point for each day", () => {
     const points = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"].map(
-      (date): Point => ({ date, totals: totals() }),
+      (date): Point => ({ date, totals: totals(), leftOut: [] }),
     );
     expect(pointsIn(points, ["2026-12"]).map(({ date }) => date)).toEqual([
       "2026-11-30",
@@ -86,9 +86,18 @@ describe("net worth", () => {
     ]);
   });
 
+  it("tells days from the month ends of older servers", () => {
+    const isDaily = (...dates: string[]) =>
+      areDaily(dates.map((date) => ({ date, totals: totals(), leftOut: [] })));
+    expect(isDaily("2026-03-07", "2026-03-08", "2026-03-09")).toBe(true);
+    expect(isDaily("2026-01-31", "2026-02-28", "2026-03-01")).toBe(false);
+  });
+
   it("finds the ends of months, and today", () => {
     const endsOf = (dates: string[]) =>
-      monthEndsIn(dates.map((date) => ({ date, totals: totals() }))).map((i) => dates[i]);
+      monthEndsIn(dates.map((date) => ({ date, totals: totals(), leftOut: [] }))).map(
+        (i) => dates[i],
+      );
     const days = ["2025-12-30", "2025-12-31", "2026-01-30", "2026-01-31", "2026-02-01"];
     expect(endsOf(days)).toEqual(["2025-12-31", "2026-01-31", "2026-02-01"]);
     // A year later, it's the same month.
@@ -98,7 +107,7 @@ describe("net worth", () => {
 
   it("steps through the first day and the ends of months", () => {
     const stopsOf = (dates: string[]) =>
-      stopsIn(dates.map((date) => ({ date, totals: totals() }))).map((i) => dates[i]);
+      stopsIn(dates.map((date) => ({ date, totals: totals(), leftOut: [] }))).map((i) => dates[i]);
     expect(stopsOf(["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"])).toEqual([
       "2026-01-30",
       "2026-01-31",

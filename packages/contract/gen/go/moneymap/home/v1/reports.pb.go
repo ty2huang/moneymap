@@ -765,9 +765,11 @@ func (x *GetNetWorthResponse) GetLeftOut() []Currency {
 
 // At the end of a day. Before an account's start date, its balance is worked out backwards from its start balance.
 type NetWorthPoint struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	On            string                 `protobuf:"bytes,1,opt,name=on,proto3" json:"on,omitempty"`
-	Totals        *Totals                `protobuf:"bytes,2,opt,name=totals,proto3" json:"totals,omitempty"`
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	On     string                 `protobuf:"bytes,1,opt,name=on,proto3" json:"on,omitempty"`
+	Totals *Totals                `protobuf:"bytes,2,opt,name=totals,proto3" json:"totals,omitempty"`
+	// The currencies that this one's totals are missing. Servers from before this field only have those of all the points.
+	LeftOut       []Currency `protobuf:"varint,3,rep,packed,name=left_out,json=leftOut,proto3,enum=moneymap.home.v1.Currency" json:"left_out,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -812,6 +814,13 @@ func (x *NetWorthPoint) GetOn() string {
 func (x *NetWorthPoint) GetTotals() *Totals {
 	if x != nil {
 		return x.Totals
+	}
+	return nil
+}
+
+func (x *NetWorthPoint) GetLeftOut() []Currency {
+	if x != nil {
+		return x.LeftOut
 	}
 	return nil
 }
@@ -2123,10 +2132,11 @@ const file_moneymap_home_v1_reports_proto_rawDesc = "" +
 	"\x05daily\x18\x01 \x01(\bR\x05daily\"\x85\x01\n" +
 	"\x13GetNetWorthResponse\x127\n" +
 	"\x06points\x18\x01 \x03(\v2\x1f.moneymap.home.v1.NetWorthPointR\x06points\x125\n" +
-	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"Q\n" +
+	"\bleft_out\x18\x02 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"\x88\x01\n" +
 	"\rNetWorthPoint\x12\x0e\n" +
 	"\x02on\x18\x01 \x01(\tR\x02on\x120\n" +
-	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\"\x14\n" +
+	"\x06totals\x18\x02 \x01(\v2\x18.moneymap.home.v1.TotalsR\x06totals\x125\n" +
+	"\bleft_out\x18\x03 \x03(\x0e2\x1a.moneymap.home.v1.CurrencyR\aleftOut\"\x14\n" +
 	"\x12GetHoldingsRequest\"L\n" +
 	"\x13GetHoldingsResponse\x125\n" +
 	"\bholdings\x18\x01 \x03(\v2\x19.moneymap.home.v1.HoldingR\bholdings\"\x91\x06\n" +
@@ -2311,27 +2321,28 @@ var file_moneymap_home_v1_reports_proto_depIdxs = []int32{
 	13, // 8: moneymap.home.v1.GetNetWorthResponse.points:type_name -> moneymap.home.v1.NetWorthPoint
 	33, // 9: moneymap.home.v1.GetNetWorthResponse.left_out:type_name -> moneymap.home.v1.Currency
 	6,  // 10: moneymap.home.v1.NetWorthPoint.totals:type_name -> moneymap.home.v1.Totals
-	16, // 11: moneymap.home.v1.GetHoldingsResponse.holdings:type_name -> moneymap.home.v1.Holding
-	20, // 12: moneymap.home.v1.GetContributionRoomResponse.people:type_name -> moneymap.home.v1.ContributionRoom
-	33, // 13: moneymap.home.v1.GetContributionRoomResponse.left_out:type_name -> moneymap.home.v1.Currency
-	19, // 14: moneymap.home.v1.GetContributionRoomResponse.tfsa_limit:type_name -> moneymap.home.v1.TFSALimit
-	34, // 15: moneymap.home.v1.ContributionRoom.plan:type_name -> moneymap.home.v1.Plan
-	21, // 16: moneymap.home.v1.ContributionRoom.contributions:type_name -> moneymap.home.v1.RoomFlow
-	21, // 17: moneymap.home.v1.ContributionRoom.withdrawals:type_name -> moneymap.home.v1.RoomFlow
-	22, // 18: moneymap.home.v1.ContributionRoom.next:type_name -> moneymap.home.v1.NextRoom
-	25, // 19: moneymap.home.v1.ListActivityResponse.items:type_name -> moneymap.home.v1.ActivityItem
-	35, // 20: moneymap.home.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
-	28, // 21: moneymap.home.v1.GetRecordHistoryResponse.entries:type_name -> moneymap.home.v1.HistoryEntry
-	35, // 22: moneymap.home.v1.HistoryEntry.at:type_name -> google.protobuf.Timestamp
-	36, // 23: moneymap.home.v1.HistoryEntry.before:type_name -> moneymap.home.v1.Record
-	36, // 24: moneymap.home.v1.HistoryEntry.after:type_name -> moneymap.home.v1.Record
-	31, // 25: moneymap.home.v1.SearchSecuritiesResponse.securities:type_name -> moneymap.home.v1.Security
-	33, // 26: moneymap.home.v1.Security.currency:type_name -> moneymap.home.v1.Currency
-	27, // [27:27] is the sub-list for method output_type
-	27, // [27:27] is the sub-list for method input_type
-	27, // [27:27] is the sub-list for extension type_name
-	27, // [27:27] is the sub-list for extension extendee
-	0,  // [0:27] is the sub-list for field type_name
+	33, // 11: moneymap.home.v1.NetWorthPoint.left_out:type_name -> moneymap.home.v1.Currency
+	16, // 12: moneymap.home.v1.GetHoldingsResponse.holdings:type_name -> moneymap.home.v1.Holding
+	20, // 13: moneymap.home.v1.GetContributionRoomResponse.people:type_name -> moneymap.home.v1.ContributionRoom
+	33, // 14: moneymap.home.v1.GetContributionRoomResponse.left_out:type_name -> moneymap.home.v1.Currency
+	19, // 15: moneymap.home.v1.GetContributionRoomResponse.tfsa_limit:type_name -> moneymap.home.v1.TFSALimit
+	34, // 16: moneymap.home.v1.ContributionRoom.plan:type_name -> moneymap.home.v1.Plan
+	21, // 17: moneymap.home.v1.ContributionRoom.contributions:type_name -> moneymap.home.v1.RoomFlow
+	21, // 18: moneymap.home.v1.ContributionRoom.withdrawals:type_name -> moneymap.home.v1.RoomFlow
+	22, // 19: moneymap.home.v1.ContributionRoom.next:type_name -> moneymap.home.v1.NextRoom
+	25, // 20: moneymap.home.v1.ListActivityResponse.items:type_name -> moneymap.home.v1.ActivityItem
+	35, // 21: moneymap.home.v1.ActivityItem.at:type_name -> google.protobuf.Timestamp
+	28, // 22: moneymap.home.v1.GetRecordHistoryResponse.entries:type_name -> moneymap.home.v1.HistoryEntry
+	35, // 23: moneymap.home.v1.HistoryEntry.at:type_name -> google.protobuf.Timestamp
+	36, // 24: moneymap.home.v1.HistoryEntry.before:type_name -> moneymap.home.v1.Record
+	36, // 25: moneymap.home.v1.HistoryEntry.after:type_name -> moneymap.home.v1.Record
+	31, // 26: moneymap.home.v1.SearchSecuritiesResponse.securities:type_name -> moneymap.home.v1.Security
+	33, // 27: moneymap.home.v1.Security.currency:type_name -> moneymap.home.v1.Currency
+	28, // [28:28] is the sub-list for method output_type
+	28, // [28:28] is the sub-list for method input_type
+	28, // [28:28] is the sub-list for extension type_name
+	28, // [28:28] is the sub-list for extension extendee
+	0,  // [0:28] is the sub-list for field type_name
 }
 
 func init() { file_moneymap_home_v1_reports_proto_init() }

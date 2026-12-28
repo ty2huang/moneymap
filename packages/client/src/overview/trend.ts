@@ -1,7 +1,7 @@
 import type { NetWorth } from "../data/reports";
 import { dayNumber } from "../lib/dates";
 import { monthsOf, startMonthOf } from "../lib/months";
-import { pointsIn } from "../reports/netWorth";
+import { leftOutOf, pointsIn } from "../reports/netWorth";
 import { rangeOf, scaleOf } from "../reports/scale";
 
 export interface Trend {
@@ -15,11 +15,10 @@ export interface Trend {
 // How net worth got to what it is. Null while there's nothing to compare with, and while accounts are left out, because
 // money moved to or from those would look like a loss or a gain.
 export function trendOf(
-  { points, leftOut }: NetWorth,
+  { points }: NetWorth,
   startFrom: string | null,
   today: string,
 ): Trend | null {
-  if (leftOut.length) return null;
   const start = startFrom && startMonthOf(startFrom, today);
   const months = monthsOf(points.map(({ date }) => date)).filter(
     (month) => !start || month >= start,
@@ -27,7 +26,7 @@ export function trendOf(
   const shown = pointsIn(points, months);
   const [first] = shown;
   const last = shown.at(-1);
-  if (!first || !last || first === last) return null;
+  if (!first || !last || first === last || leftOutOf(shown).length) return null;
   return {
     points: shown.map(({ date, totals }) => ({ date, worth: totals.netWorth })),
     change: last.totals.netWorth - first.totals.netWorth,

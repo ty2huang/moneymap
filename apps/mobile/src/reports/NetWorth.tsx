@@ -3,7 +3,13 @@ import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { amountText } from "@moneymap/client/overview/summary";
-import { FIGURES, isToday, type Point } from "@moneymap/client/reports/netWorth";
+import {
+  areDaily,
+  FIGURES,
+  isToday,
+  leftOutOf,
+  type Point,
+} from "@moneymap/client/reports/netWorth";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
@@ -29,10 +35,11 @@ import { Changes } from "./Changes";
 import { LineChart } from "./LineChart";
 import { pointsShown, yearEnds } from "./view";
 
-const UNITS = [
-  { key: "days", label: "By day" },
-  { key: "years", label: "By year" },
-] as const;
+const unitsFor = (isDaily: boolean) =>
+  [
+    { key: "days", label: isDaily ? "By day" : "By month" },
+    { key: "years", label: "By year" },
+  ] as const;
 
 const [NET_WORTH, ...PARTS] = FIGURES;
 const TILE_LABELS: Record<string, string> = {
@@ -76,7 +83,7 @@ export function NetWorth() {
           {canBeYearly && (
             <ChooserChip
               what="Points in the chart"
-              options={UNITS}
+              options={unitsFor(areDaily(all))}
               chosen={unit}
               isOn={unit === "years"}
               onChoose={(unit) => views.netWorth.setState({ unit })}
@@ -84,7 +91,7 @@ export function NetWorth() {
           )}
         </Chips>
       )}
-      <LeftOut currencies={report.leftOut} what="Accounts" />
+      <LeftOut currencies={leftOutOf(points)} what="Accounts" />
       {points.length > 0 && <Worth key={`${period} ${unit}`} points={points} />}
       {all.length > 1 && !points.length && (
         <NothingFound what="amounts" onClear={() => views.netWorth.setState({ dates: ALL })} />
@@ -93,7 +100,7 @@ export function NetWorth() {
         <Empty
           icon="lineChart"
           title="Nothing to chart yet"
-          text="Net worth is charted here day by day, from tomorrow on."
+          text="Net worth is charted here once there’s more than today to show."
         />
       )}
     </ListPage>

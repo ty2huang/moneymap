@@ -1,6 +1,12 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { FIGURES, type Point, pointsIn } from "@moneymap/client/reports/netWorth";
+import {
+  areDaily,
+  FIGURES,
+  leftOutOf,
+  type Point,
+  pointsIn,
+} from "@moneymap/client/reports/netWorth";
 import type { ReactNode } from "react";
 import { useHomeCurrency } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
@@ -28,8 +34,8 @@ export function NetWorthPage() {
 
   return (
     <>
-      <PageHeader title="Net worth" subtitle="What you own and owe, day by day." canEdit />
-      {report && <LeftOut currencies={report.leftOut} what="Accounts" />}
+      <PageHeader title="Net worth" subtitle="What you own and owe over time." canEdit />
+      <LeftOut currencies={leftOutOf(points)} what="Accounts" />
       {!report && (
         <p className="card empty-inline" role="status">
           Adding it up…
@@ -46,7 +52,7 @@ export function NetWorthPage() {
             <Icon name="lineChart" size={22} />
           </div>
           <h2>Nothing to chart yet</h2>
-          <p>Net worth is charted here day by day, from tomorrow on.</p>
+          <p>Net worth is charted here once there’s more than today to show.</p>
         </div>
       )}
       {all.length > 1 && (
@@ -59,7 +65,12 @@ export function NetWorthPage() {
               <Figures from={hasChange ? first : null} to={last} home={home} />
             </div>
           )}
-          <Chart title="Net worth, investments & cash" subtitle="At the end of each day">
+          <Chart
+            title="Net worth, investments & cash"
+            subtitle={
+              areDaily(all) ? "At the end of each day" : "At the end of each month, and today"
+            }
+          >
             {hasChange ? <TrendChart points={points} home={home} /> : <TooFew />}
           </Chart>
           <Chart

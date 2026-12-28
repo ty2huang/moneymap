@@ -78,7 +78,8 @@ func (l *ledger) balances() *homev1.GetBalancesResponse {
 	return answer
 }
 
-// netWorthStart is the first day that a balance or any activity is known for. An asset may have been bought decades before
+// netWorthStart is the first day that a balance or any activity is known for. Entering a balance again moves its day along,
+// so days from before any activity go, when nothing had moved yet. An asset may have been bought decades before
 // that, so assets only count without any accounts.
 func (l *ledger) netWorthStart() string {
 	first := l.today
@@ -117,7 +118,7 @@ func (l *ledger) netWorth(isDaily bool) *homev1.GetNetWorthResponse {
 			continue
 		}
 		totals, without := l.totalsOn(on)
-		answer.Points = append(answer.Points, &homev1.NetWorthPoint{On: on, Totals: totals})
+		answer.Points = append(answer.Points, &homev1.NetWorthPoint{On: on, Totals: totals, LeftOut: currenciesNamed(without)})
 		for _, currency := range without {
 			leftOut[currency] = true
 		}

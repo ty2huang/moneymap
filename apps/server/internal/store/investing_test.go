@@ -488,7 +488,7 @@ func TestNetWorthSaysWhichTransfersItLeavesOut(t *testing.T) {
 	}
 }
 
-func TestNetWorthByMonthSaysOnlyWhatItsOwnDaysLeaveOut(t *testing.T) {
+func TestNetWorthSaysWhichPointsLeaveOutWhat(t *testing.T) {
 	f := setUpOn(t, "2026-04-10")
 	f.save(accountChange(update, f.usd, &homev1.Account{
 		StartOn: "2026-01-01", DisabledOn: proto.String("2026-01-20"),
@@ -497,6 +497,11 @@ func TestNetWorthByMonthSaysOnlyWhatItsOwnDaysLeaveOut(t *testing.T) {
 		report, err := f.NetWorth(t.Context(), viewer, isDaily)
 		if err != nil || !slices.Equal(report.GetLeftOut(), want) {
 			t.Errorf("daily %t: got %v, %v", isDaily, report.GetLeftOut(), err)
+		}
+		for _, point := range report.GetPoints() {
+			if got := point.GetLeftOut(); (len(got) > 0) != (point.GetOn() < "2026-01-20") {
+				t.Errorf("daily %t, on %s: got %v", isDaily, point.GetOn(), got)
+			}
 		}
 	}
 }

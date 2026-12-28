@@ -23,8 +23,8 @@ const totalsOf = (netWorth: number): Totals => ({
 const balancesOf = (totals: Totals | null) => ({ accounts: new Map(), totals });
 const history: NetWorth = {
   points: [
-    { date: "2026-01-31", totals: totalsOf(1) },
-    { date: "2026-02-10", totals: totalsOf(2) },
+    { date: "2026-01-31", totals: totalsOf(1), leftOut: ["USD"] },
+    { date: "2026-02-10", totals: totalsOf(2), leftOut: [] },
   ],
   leftOut: ["USD"],
 };
