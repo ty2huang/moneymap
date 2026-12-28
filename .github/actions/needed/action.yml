@@ -9,8 +9,17 @@ inputs:
     default: ""
 outputs:
   tests:
-    description: Whether to run the tests of everything but the server's desktop app.
+    description: Whether to run the tests of the packages, which leaves out most of the server's desktop app.
     value: ${{ steps.changed.outputs.tests || !steps.staged.outputs.commit }}
+  only:
+    description: The option that has Turborepo run those of what changed and what uses it. Empty for all of them.
+    value: ${{ steps.changed.outputs.only }}
+  windows:
+    description: Whether to run them on Windows too.
+    value: ${{ steps.changed.outputs.windows || !steps.staged.outputs.commit }}
+  e2e:
+    description: Whether to test the web app, cloud and server together.
+    value: ${{ steps.changed.outputs.e2e || !steps.staged.outputs.commit }}
   desktop:
     description: Whether to run those of the server's desktop app.
     value: ${{ steps.changed.outputs.desktop || !steps.staged.outputs.commit }}
@@ -22,8 +31,20 @@ runs:
       shell: bash
       run: |
         changes() { if git diff --quiet HEAD^ HEAD -- "$@"; then echo false; else echo true; fi; }
+        # These change how everything is tested. Of the files at the root, Turborepo only knows what uses the lockfile.
+        all=$(changes ':(glob)*' .github/{actions/needed,workflows/checks.yml} ':!*.md' ':!biome.json' ':!pnpm-lock.yaml')
+        # The installers have a workflow of their own, and the other workflows aren't part of what's tested here.
+        needs() { if [[ $all == true ]]; then echo true; else changes ':!*.md' ':!docs' ':!installers' ':!.github' "$@"; fi; }
         {
-          echo "tests=$(changes ':!*.md' ':!docs')"
+          echo "only=$([[ $all == true ]] || echo --affected)"
+          echo "tests=$(needs)"
+          # Of these packages, only the server runs on Windows.
+          echo "windows=$(needs ':!apps/server/desktop' ':!apps/'{cloud,mobile,web} ':!packages/client' ':!e2e')"
+          if [[ $(changes .github/actions/{e2e,online,tables}) == true ]]; then
+            echo "e2e=true"
+          else
+            echo "e2e=$(needs ':!apps/server/desktop' ':!apps/mobile' ':!e2e/phone')"
+          fi
           # apps/server/desktop uses the server's code, and these parts of the web app.
           echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui} \
             .github/{actions/needed,workflows/checks.yml} .node-version package.json pnpm-lock.yaml pnpm-workspace.yaml \
