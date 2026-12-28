@@ -9,9 +9,13 @@ import (
 
 const offsetLayout = "-07:00"
 
-// Load takes an IANA name, such as America/Toronto, or an offset from UTC, such as -03:30.
+// Offset is at's from UTC, such as -03:30.
+func Offset(at time.Time) string { return at.Format(offsetLayout) }
+
+// Load takes an IANA name, such as America/Toronto, or an Offset.
 func Load(zone string) (*time.Location, error) {
-	if at, err := time.Parse(offsetLayout, zone); err == nil {
+	// Parse also takes 24 hours and 60 minutes.
+	if at, err := time.Parse(offsetLayout, zone); err == nil && Offset(at) == zone && zone[1:] < "24:00" {
 		_, offset := at.Zone()
 		return time.FixedZone(zone, offset), nil
 	}
@@ -48,7 +52,7 @@ func withoutDaylightSaving(name string, offset int) string {
 	case offset == 0:
 		return "UTC"
 	case offset%3600 != 0:
-		return now.In(time.FixedZone("", offset)).Format(offsetLayout)
+		return Offset(now.In(time.FixedZone("", offset)))
 	}
 	// These names have the sign the other way around: Etc/GMT+5 is UTC−5. See https://data.iana.org/time-zones/tzdb/etcetera
 	return fmt.Sprintf("Etc/GMT%+d", -offset/3600)

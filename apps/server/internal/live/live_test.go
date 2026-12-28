@@ -435,6 +435,17 @@ func TestOnlyNewAppsHaveToSayWhoOwnsATFSA(t *testing.T) {
 	}
 }
 
+func TestAppsAreToldHowFarTheTimeZoneIsFromUTC(t *testing.T) {
+	url := startServer(t, func(h *Hub) {
+		if err := h.store.SetTimeZone(t.Context(), "-03:30"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	if got := connect(t, url).hello("local:sam").GetWelcome(); got.GetUtcOffset() != "-03:30" {
+		t.Errorf("got %v", got)
+	}
+}
+
 func TestOnlyTheMemberGetsTheirOwnSettings(t *testing.T) {
 	url := startServer(t)
 	dev, sam := connect(t, url).signInAndLoad("dev"), connect(t, url).signInAndLoad("sam")

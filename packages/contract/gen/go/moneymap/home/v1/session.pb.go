@@ -1503,7 +1503,9 @@ type Welcome struct {
 	// The latest change number.
 	Seq uint64 `protobuf:"varint,5,opt,name=seq,proto3" json:"seq,omitempty"`
 	// Today in the household's time zone.
-	Today         string `protobuf:"bytes,6,opt,name=today,proto3" json:"today,omitempty"`
+	Today string `protobuf:"bytes,6,opt,name=today,proto3" json:"today,omitempty"`
+	// How far the household's time zone is from UTC now, such as "-05:00", for devices that don't know the zone.
+	UtcOffset     string `protobuf:"bytes,7,opt,name=utc_offset,json=utcOffset,proto3" json:"utc_offset,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1576,6 +1578,13 @@ func (x *Welcome) GetSeq() uint64 {
 func (x *Welcome) GetToday() string {
 	if x != nil {
 		return x.Today
+	}
+	return ""
+}
+
+func (x *Welcome) GetUtcOffset() string {
+	if x != nil {
+		return x.UtcOffset
 	}
 	return ""
 }
@@ -3492,14 +3501,16 @@ const file_moneymap_home_v1_session_proto_rawDesc = "" +
 	"\tsignature\x18\x03 \x01(\fR\tsignature\"/\n" +
 	"\n" +
 	"RenewToken\x12!\n" +
-	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\"\xb6\x01\n" +
+	"\faccess_token\x18\x01 \x01(\tR\vaccessToken\"\xd5\x01\n" +
 	"\aWelcome\x12%\n" +
 	"\x0eserver_version\x18\x01 \x01(\tR\rserverVersion\x12\x1a\n" +
 	"\bprotocol\x18\x02 \x01(\rR\bprotocol\x12*\n" +
 	"\x04role\x18\x03 \x01(\x0e2\x16.moneymap.home.v1.RoleR\x04role\x12\x14\n" +
 	"\x05epoch\x18\x04 \x01(\tR\x05epoch\x12\x10\n" +
 	"\x03seq\x18\x05 \x01(\x04R\x03seq\x12\x14\n" +
-	"\x05today\x18\x06 \x01(\tR\x05today\"\x98\x02\n" +
+	"\x05today\x18\x06 \x01(\tR\x05today\x12\x1d\n" +
+	"\n" +
+	"utc_offset\x18\a \x01(\tR\tutcOffset\"\x98\x02\n" +
 	"\aRefused\x128\n" +
 	"\x06reason\x18\x01 \x01(\x0e2 .moneymap.home.v1.Refused.ReasonR\x06reason\x12%\n" +
 	"\x0eserver_version\x18\x02 \x01(\tR\rserverVersion\"\xab\x01\n" +

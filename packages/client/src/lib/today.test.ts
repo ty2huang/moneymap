@@ -38,6 +38,16 @@ test("changes at midnight in the household's new time zone", () => {
   stop();
 });
 
+test("knows the day in a time zone that this device doesn't know", () => {
+  setTimeZone("America/New_Town", "-05:00");
+  expect(todayISO(new Date("2026-07-02T04:59:00Z"))).toBe("2026-07-01");
+  setTimeZone("America/New_Town", "-04:00");
+  expect(todayISO(new Date("2026-07-02T04:59:00Z"))).toBe("2026-07-02");
+  expect(fmtMoment(new Date("2026-01-02T04:59:00Z"))).toMatch(/^Jan 2, 2026, 4:59\sAM UTC$/);
+  setTimeZone("America/Toronto", "-05:00");
+  expect(todayISO(new Date("2026-07-02T04:59:00Z"))).toBe("2026-07-02");
+});
+
 test("knows the day in a time zone that is only an offset", () => {
   setTimeZone("-03:30");
   expect(todayISO(new Date("2026-07-02T03:29:00Z"))).toBe("2026-07-01");

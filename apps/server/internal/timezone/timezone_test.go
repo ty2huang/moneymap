@@ -55,12 +55,12 @@ func TestAComputerWithoutDaylightSaving(t *testing.T) {
 }
 
 func TestWhatIsATimeZone(t *testing.T) {
-	for _, zone := range []string{"America/Toronto", "UTC", "Etc/GMT+5", "-03:30", "+10:30"} {
+	for _, zone := range []string{"America/Toronto", "UTC", "Etc/GMT+5", "-03:30", "+10:30", "+23:59"} {
 		if location, err := Load(zone); err != nil || location.String() != zone {
 			t.Errorf("%s is %v (%v)", zone, location, err)
 		}
 	}
-	for _, zone := range []string{"", "Local", "Nowhere", "-3:30", "-03:30 "} {
+	for _, zone := range []string{"", "Local", "Nowhere", "-3:30", "-03:30 ", "+24:00", "-24:00", "+05:60", "+25:00"} {
 		if location, err := Load(zone); err == nil {
 			t.Errorf("%q is %v", zone, location)
 		}

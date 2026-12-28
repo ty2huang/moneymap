@@ -165,6 +165,8 @@ type State struct {
 	Epoch string
 	Seq   uint64
 	Today string
+	// UTCOffset is the household's now, as timezone.Offset gives it.
+	UTCOffset string
 }
 
 func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
@@ -175,8 +177,10 @@ func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	today, err := s.today(row)
-	return State{Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: today}, err
+	now, err := s.householdTime(row)
+	return State{
+		Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: now.Format(time.DateOnly), UTCOffset: timezone.Offset(now),
+	}, err
 }
 
 func (s *Store) TimeZone(ctx context.Context) (string, error) {
@@ -185,11 +189,16 @@ func (s *Store) TimeZone(ctx context.Context) (string, error) {
 }
 
 func (s *Store) today(household db.Household) (string, error) {
+	now, err := s.householdTime(household)
+	return now.Format(time.DateOnly), err
+}
+
+func (s *Store) householdTime(household db.Household) (time.Time, error) {
 	location, err := timezone.Load(household.TimeZone)
 	if err != nil {
-		return "", err
+		return time.Time{}, err
 	}
-	return s.now().In(location).Format(time.DateOnly), nil
+	return s.now().In(location), nil
 }
 
 func newID() string { return uuid.Must(uuid.NewV7()).String() }

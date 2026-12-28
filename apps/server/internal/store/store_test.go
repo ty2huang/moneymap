@@ -373,8 +373,8 @@ func TestEveryRequestChecksTheMember(t *testing.T) {
 func TestTodayFollowsTheHouseholdsTimeZone(t *testing.T) {
 	f := setUp(t)
 	f.now = func() time.Time { return time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC) }
-	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-22" {
-		t.Errorf("today = %q (%v), want 2026-12-22", state.Today, err)
+	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-22" || state.UTCOffset != "-05:00" {
+		t.Errorf("got %v (%v), want 2026-12-22 at -05:00", state, err)
 	}
 	f.add(expense, 1, 0)
 	before, _ := f.State(t.Context(), owner)
@@ -386,7 +386,7 @@ func TestTodayFollowsTheHouseholdsTimeZone(t *testing.T) {
 	if err := f.SetTimeZone(t.Context(), "Europe/London"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || state.Epoch != before.Epoch {
+	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || state.UTCOffset != "+00:00" || state.Epoch != before.Epoch {
 		t.Errorf("after moving to London: %v (%v), before: %v", state, err, before)
 	}
 	loaded, err := f.Load(t.Context(), owner, before.Epoch, before.Seq)

@@ -19,9 +19,9 @@ export function toLocalDate(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
-// What to format, and in which time zone, to show a time in a household's zone. That can be an offset such as "-03:30",
-// which not every phone can format in.
-export function inZone(at: Date, zone: string | undefined): { at: Date; timeZone?: string } {
+// What to format, and in which time zone, for a zone that can be an offset such as "-03:30". Not every phone can format in
+// those.
+function shifted(at: Date, zone: string | undefined): { at: Date; timeZone?: string } {
   const [, sign, hours, minutes] = /^([+-])(\d\d):(\d\d)$/.exec(zone ?? "") ?? [];
   if (!sign) return { at, timeZone: zone || undefined };
   const ms = (Number(hours) * 60 + Number(minutes)) * 60_000;
@@ -36,28 +36,49 @@ const formatIn = (timeZone: string | undefined) =>
     day: "2-digit",
   });
 
-const zone = createStore<{ timeZone?: string; format: Intl.DateTimeFormat }>(() => ({
-  format: formatIn(undefined),
-}));
+// A server can know newer ones than this device does.
+function isTimeZone(zone: string): boolean {
+  try {
+    formatIn(shifted(new Date(), zone).timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// What to format, and in which time zone, to show a time in a household's zone. It's UTC, with a suffix that says so, if
+// this device doesn't know the zone.
+export function inZone(at: Date, zone: string | undefined) {
+  return !zone || isTimeZone(zone)
+    ? { ...shifted(at, zone), suffix: "" }
+    : { at, timeZone: "UTC", suffix: " UTC" };
+}
+
+interface Zone {
+  name?: string;
+  utcOffset?: string;
+  // The name, or the offset if this device doesn't know the zone.
+  timeZone?: string;
+  format: Intl.DateTimeFormat;
+}
+
+const zone = createStore<Zone>(() => ({ format: formatIn(undefined) }));
 
 export const onTimeZoneChange = (listener: () => void) => zone.subscribe(listener);
 
 // Today is the household's date, not the browser's, so it's the same for every member wherever
-// they are.
-export function setTimeZone(timeZone: string) {
-  if (timeZone === zone.getState().timeZone) return;
-  let format: Intl.DateTimeFormat;
-  try {
-    format = formatIn(inZone(new Date(), timeZone).timeZone);
-  } catch {
-    return;
-  }
-  zone.setState({ timeZone, format });
+// they are. utcOffset is what the zone's is now, such as "-05:00", for if this device doesn't know the zone.
+export function setTimeZone(name: string, utcOffset = "") {
+  const last = zone.getState();
+  if (name === last.name && utcOffset === last.utcOffset) return;
+  const timeZone = isTimeZone(name) ? name : utcOffset;
+  const format = formatIn(shifted(new Date(), timeZone).timeZone);
+  zone.setState({ name, utcOffset, timeZone, format });
 }
 
 export function todayISO(now = new Date()): string {
   const { format, timeZone } = zone.getState();
-  const parts = format.formatToParts(inZone(now, timeZone).at);
+  const parts = format.formatToParts(shifted(now, timeZone).at);
   const part = Object.fromEntries(parts.map((x) => [x.type, x.value]));
   return `${part.year}-${part.month}-${part.day}`;
 }
@@ -125,12 +146,13 @@ export function ago(then: Date, now = new Date()): string {
 }
 
 export function fmtMoment(then: Date): string {
-  const { at, timeZone } = inZone(then, zone.getState().timeZone);
-  return new Intl.DateTimeFormat("en-US", {
+  const { at, timeZone, suffix } = inZone(then, zone.getState().name);
+  const text = new Intl.DateTimeFormat("en-US", {
     timeZone,
     dateStyle: "medium",
     timeStyle: "short",
   }).format(at);
+  return text + suffix;
 }
 
 export const WEEKDAYS = [

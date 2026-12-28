@@ -156,6 +156,8 @@ message Welcome {
   uint64 seq = 5;
   // Today in the household's time zone.
   string today = 6;
+  // How far the household's time zone is from UTC now, such as "-05:00", for devices that don't know the zone.
+  string utc_offset = 7;
 }
 
 message Refused {

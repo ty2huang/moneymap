@@ -227,6 +227,7 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	}
 	return &homev1.ServerMessage{Message: &homev1.ServerMessage_Welcome{Welcome: &homev1.Welcome{
 		ServerVersion: s.hub.version, Protocol: protocol, Role: m.Role, Epoch: state.Epoch, Seq: state.Seq, Today: state.Today,
+		UtcOffset: state.UTCOffset,
 	}}}, nil
 }
 

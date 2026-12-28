@@ -222,6 +222,8 @@ export class HouseholdClient {
   #confirmed = noRecords();
   #seq = 0;
   #epoch = "";
+  // How far the household's time zone was from UTC when the server last said.
+  #utcOffset = "";
   // Live updates that arrive during a load wait here until the load is complete.
   #loading: { fresh: Records | null; waiting: ChangeSet[] } | null = null;
 
@@ -498,16 +500,23 @@ export class HouseholdClient {
     }
   }
 
-  #welcome({ role, epoch }: pb.Welcome) {
+  #welcome({ role, epoch, utcOffset }: pb.Welcome) {
     if (epoch !== this.#epoch) {
       // The epoch changes when the database is another one, or was restored from a backup.
       this.#epoch = epoch;
       this.#seq = 0;
     }
     this.#isTokenNew = false;
+    this.#utcOffset = utcOffset;
+    this.#followTimeZone(this.#store.getState().records);
     this.#store.setState({
       role: role === pb.Role.OWNER ? "owner" : role === pb.Role.EDITOR ? "editor" : "viewer",
     });
+  }
+
+  #followTimeZone({ householdSettings }: Records) {
+    const [settings] = householdSettings.values();
+    if (settings) setTimeZone(settings.timeZone, this.#utcOffset);
   }
 
   #renewLater() {
@@ -717,9 +726,7 @@ export class HouseholdClient {
   }
 
   #publish(records?: Records) {
-    const { householdSettings } = records ?? this.#store.getState().records;
-    const [settings] = householdSettings.values();
-    if (settings) setTimeZone(settings.timeZone);
+    this.#followTimeZone(records ?? this.#store.getState().records);
     this.#store.setState({
       ...(records && { records }),
       unsaved: this.#pending.length,

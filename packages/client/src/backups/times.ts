@@ -16,23 +16,10 @@ export const hourText = (hour: number) =>
 
 // Such as "3:00am on Dec 1, 2026". In UTC, and saying so, if this device doesn't know the time zone.
 export function momentText(moment: Date, zone: string): string {
-  const shown = inZone(moment, zone);
-  const { at } = shown;
-  const isKnown = isTimeZone(shown.timeZone);
-  const timeZone = isKnown ? shown.timeZone : "UTC";
+  const { at, timeZone, suffix } = inZone(moment, zone);
   const time = short(at.toLocaleTimeString("en-US", { timeStyle: "short", timeZone }));
   const date = at.toLocaleDateString("en-US", { dateStyle: "medium", timeZone });
-  return `${time}${isKnown ? "" : " UTC"} on ${date}`;
-}
-
-// The server can know newer ones than this device does.
-function isTimeZone(timeZone: string | undefined): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
+  return `${time}${suffix} on ${date}`;
 }
 
 export const scheduleText = ({ weekly, weekday, hour }: Schedule) =>
