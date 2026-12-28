@@ -1,5 +1,6 @@
 import type { Account, Records } from "../data/model";
 import { type Currency, centsText, money, parseMoney } from "../lib/money";
+import { numberError } from "../lib/typedNumber";
 import {
   accountOf,
   costOf,
@@ -101,8 +102,10 @@ export function readTransfer(
   });
   const sent = parseMoney(fields.sent)?.cents;
   const received = fields.received.trim() ? parseMoney(fields.received)?.cents : null;
-  if (!sent) return fail("sent", "Enter an amount.");
-  if (received === undefined) return fail("received", "Enter an amount, or leave it empty.");
+  if (!sent) return fail("sent", numberError(fields.sent, "Enter an amount."));
+  if (received === undefined) {
+    return fail("received", numberError(fields.received, "Enter an amount, or leave it empty."));
+  }
   if (!fields.date) return fail("date", "Choose a date.");
   if (!fields.receivedOn || fields.receivedOn < fields.date) {
     return fail("receivedOn", "Choose the day it was sent, or a later one.");

@@ -50,7 +50,7 @@ test("a new asset starts with what it was bought for", () => {
   expect(read(fields, null)).toEqual({
     problems: { purchasePrice: expect.any(String), purchasedOn: expect.any(String) },
   });
-  const typed = { purchasePrice: "250,000", purchasedOn: "2019-05-01" };
+  const typed = { purchasePrice: "250,000.00", purchasedOn: "2019-05-01" };
   expect(read({ ...fields, ...typed, value: "9" }, null)).toMatchObject({
     values: { name: "Cottage", purchasePrice: 250_000_00, purchasedOn: "2019-05-01" },
     now: null,
@@ -60,7 +60,7 @@ test("a new asset starts with what it was bought for", () => {
 test("or with what it’s worth now", () => {
   const fields = { ...fieldsOf(null, today), name: "Cottage", startsWith: "value" as const };
   expect(read(fields, null)).toEqual({ problems: { value: expect.any(String) } });
-  const typed = { value: "250,000", purchasePrice: "oops", purchasedOn: "2027-01-01" };
+  const typed = { value: "250000", purchasePrice: "oops", purchasedOn: "2027-01-01" };
   expect(read({ ...fields, ...typed }, null)).toMatchObject({
     values: { purchasePrice: null, purchasedOn: null },
     now: { date: today, value: 250_000_00, method: "estimate" },

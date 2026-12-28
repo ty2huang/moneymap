@@ -1,6 +1,7 @@
 import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
+import { numberError } from "@moneymap/client/lib/typedNumber";
 import { same } from "@moneymap/client/lib/words";
 import {
   costOf,
@@ -27,7 +28,9 @@ type TransferColumn = Column<TransferRow, TransferPatch>;
 
 function parseAmount(text: string): { cents: number } | { error: string } {
   const cents = parseMoney(text)?.cents;
-  return cents === undefined ? { error: `“${text}” isn’t an amount.` } : { cents: Math.abs(cents) };
+  return cents === undefined
+    ? { error: numberError(text, `“${text}” isn’t an amount.`) }
+    : { cents: Math.abs(cents) };
 }
 
 export const nameIn = (accounts: Account[]) => (id: string) =>

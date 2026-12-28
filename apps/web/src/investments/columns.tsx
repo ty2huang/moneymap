@@ -18,6 +18,7 @@ import {
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
 import { E8, e8Text, parseE8, priceFor, priceText, sharesText } from "@moneymap/client/lib/shares";
+import { numberError } from "@moneymap/client/lib/typedNumber";
 import { same } from "@moneymap/client/lib/words";
 import { accountOptions, Clipped, dateColumn, Ghost, Need, parseAccount } from "../sheet/cells";
 import type { Column } from "../sheet/types";
@@ -143,7 +144,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
       text: (row) => (row.shares === null ? "" : e8Text(row.shares)),
       parse(text, _, { given }) {
         const read = parseE8(text);
-        if (!read) return { error: `“${text}” isn’t a number of shares.` };
+        if (!read) return { error: numberError(text, `“${text}” isn’t a number of shares.`) };
         if (!read.size) return { error: "Enter a number other than zero." };
         const isSale = read.isNegative && !given.includes("side");
         return { patch: { shares: read.size, ...(isSale && { side: "sell" }) } };
@@ -180,7 +181,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
         const price = parseE8(text);
         return price && !price.isNegative
           ? { patch: { price: price.size } }
-          : { error: `“${text}” isn’t a price.` };
+          : { error: numberError(text, `“${text}” isn’t a price.`) };
       },
       clear: () => ({ price: null }),
       filter: { cents: (row) => inHundredths(row.price) },
@@ -197,7 +198,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
       parse(text) {
         const cents = parseMoney(text)?.cents;
         return cents === undefined
-          ? { error: `“${text}” isn’t an amount.` }
+          ? { error: numberError(text, `“${text}” isn’t an amount.`) }
           : { patch: { fee: Math.abs(cents) } };
       },
       clear: () => ({ fee: 0 }),
@@ -227,7 +228,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
       parse(text, row, { given }) {
         if (given.includes("price")) return { patch: {} };
         const cents = parseMoney(text)?.cents;
-        if (cents === undefined) return { error: `“${text}” isn’t an amount.` };
+        if (cents === undefined) return { error: numberError(text, `“${text}” isn’t an amount.`) };
         if (!row.shares) return { error: "Enter the shares first." };
         const traded = Math.abs(cents) + (row.side === "buy" ? -row.fee : row.fee);
         if (traded < 0) return { error: "That’s less than the fee." };

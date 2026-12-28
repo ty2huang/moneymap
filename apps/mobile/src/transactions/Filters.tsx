@@ -1,5 +1,6 @@
 import type { Flow } from "@moneymap/client/data/model";
 import { centsText, parseMoney } from "@moneymap/client/lib/money";
+import { numberError } from "@moneymap/client/lib/typedNumber";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { accountOptions } from "../accounts/options";
@@ -152,7 +153,7 @@ function AmountBox({ label, cents, onChange }: AmountProps) {
         inputMode="decimal"
         autoComplete="off"
         placeholder="Any amount"
-        error={text.trim() && !read ? "Enter an amount." : undefined}
+        error={text.trim() && !read ? numberError(text, "Enter an amount.") : undefined}
         value={text}
         onChange={(typed) => {
           setText(typed);

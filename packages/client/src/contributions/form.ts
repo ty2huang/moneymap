@@ -1,6 +1,7 @@
 import type { Edit, Plan, Records, RoomEntry } from "../data/model";
 import { FHSA_LIFETIME, roomDay } from "../data/plans";
 import { parseMoney } from "../lib/money";
+import { numberError } from "../lib/typedNumber";
 import { uuidv7 } from "../lib/uuid";
 import { entriesOf, type Whose } from "./rooms";
 
@@ -32,9 +33,11 @@ export function readRoom(
   const amount = parseMoney(typed.amount)?.cents;
   const lifetime = plan === "fhsa" ? parseMoney(typed.lifetimeLeft)?.cents : null;
   if (!asOf || asOf > today) problems.asOf = "Pick a date that isn’t in the future.";
-  if (amount === undefined) problems.amount = "Enter the room left, such as 7000.";
+  if (amount === undefined) {
+    problems.amount = numberError(typed.amount, "Enter the room left, such as 7000.");
+  }
   if (lifetime === undefined || (lifetime ?? 0) < 0 || (lifetime ?? 0) > FHSA_LIFETIME) {
-    problems.lifetimeLeft = "Enter what’s left of the $40,000.";
+    problems.lifetimeLeft = numberError(typed.lifetimeLeft, "Enter what’s left of the $40,000.");
   }
   if (amount === undefined || lifetime === undefined || Object.keys(problems).length) {
     return { problems };

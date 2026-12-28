@@ -67,8 +67,8 @@ export function parseMoney(text: string): { cents: number; signed: boolean } | n
     .trim();
   const inParens = /^\((.+)\)$/.exec(plain);
   const [, sign = "", size = ""] = /^([+-]?)(.*)$/.exec(inParens ? `-${inParens[1]}` : plain) ?? [];
-  const digits = plainDigits(size, 2);
-  if (!digits || !/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
+  const digits = plainDigits(size);
+  if (!digits) return null;
   // Not × 100, which would turn 1.005 into 100.49999.
   const cents = Math.round(Number(`${digits}e2`));
   if (cents > MOST) return null;

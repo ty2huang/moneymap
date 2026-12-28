@@ -10,7 +10,7 @@ import { blockText, pastedBlock, readBlock } from "../sheet/blocks";
 import { tradeColumns } from "./columns";
 import { tradeSource } from "./source";
 
-test("pasting an empty amount keeps the price that came with it", () => {
+function pasteAtShares(text: string) {
   const rows = makeRowBuilder()(records.trade, records.account, new Map());
   const [row] = rows;
   if (!row) throw new Error("There's no row");
@@ -25,8 +25,21 @@ test("pasting an empty amount keeps the price that came with it", () => {
     canEdit: true,
   });
   const cell = { r: 0, id: row.id, c: columns.findIndex((x) => x.key === "shares") };
-  const block = pastedBlock("20\t7.50\t\t", { cur: cell, end: cell, isWhole: false }, rows);
-  expect(readBlock(block, columns, row).changes[0]?.patch).toEqual({
+  const block = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, rows);
+  return readBlock(block, columns, row);
+}
+
+test("pasting shares and prices with commas requires a decimal point", () => {
+  const error = expect.stringContaining("period");
+  expect(pasteAtShares("1,125\t1,1250")).toEqual({ changes: [], problems: [error, error] });
+  expect(pasteAtShares("1,125.00\t1.125").changes[0]?.patch).toEqual({
+    shares: 1125 * E8,
+    price: 112_500_000,
+  });
+});
+
+test("pasting an empty amount keeps the price that came with it", () => {
+  expect(pasteAtShares("20\t7.50\t\t").changes[0]?.patch).toEqual({
     shares: 20 * E8,
     price: 7.5 * E8,
     fee: 0,

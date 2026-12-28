@@ -50,7 +50,7 @@ test("reads only the changes, and says what’s wrong with an amount", () => {
   });
   const problemWith = (text: string) => readPicked(context, withPick(picked, "pay", text));
   expect(problemWith("")).toMatchObject({ problem: { message: "Enter how much, or untick it." } });
-  expect(problemWith("9,999")).toMatchObject({
+  expect(problemWith("9,999.00")).toMatchObject({
     problem: { message: "Only $80.00 of this deposit is available." },
   });
 });

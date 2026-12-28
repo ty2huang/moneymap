@@ -2,6 +2,7 @@ import { valuesOf } from "../data/assets";
 import type { Asset, AssetType, AssetValue, Records, ValuationMethod } from "../data/model";
 import { fmtDate } from "../lib/dates";
 import { centsText, parseMoney } from "../lib/money";
+import { numberError } from "../lib/typedNumber";
 
 export type AssetValues = Omit<Asset, "id" | "soldOn" | "soldPrice">;
 export type NewValue = Pick<AssetValue, "date" | "value" | "method">;
@@ -69,7 +70,7 @@ export function readValue(
 ): { now: NewValue } | { problems: ValueProblems } {
   const problems: ValueProblems = {};
   const value = readAmount(text);
-  if (value === null) problems.value = "Enter what it’s worth.";
+  if (value === null) problems.value = numberError(text, "Enter what it’s worth.");
   if (!valuedOn || valuedOn > today) problems.valuedOn = NOT_IN_FUTURE;
   if (value === null || problems.valuedOn) return { problems };
   return { now: { date: valuedOn, value, method } };
@@ -113,9 +114,11 @@ export function readAsset(
     problems.purchasedOn = `It was sold on ${fmtDate(opened.soldOn)}, so it was bought by then.`;
   }
   const purchasePrice = priceText ? readAmount(priceText) : null;
-  if (needed.price && purchasePrice === null) problems.purchasePrice = "Enter what you paid.";
-  else if (priceText && purchasePrice === null) {
-    problems.purchasePrice = "Enter an amount, or leave it empty.";
+  if ((needed.price || priceText) && purchasePrice === null) {
+    problems.purchasePrice = numberError(
+      priceText,
+      needed.price ? "Enter what you paid." : "Enter an amount, or leave it empty.",
+    );
   }
   const valued = needsValue ? readValue(fields, today) : { now: null };
   if ("problems" in valued) return { problems: { ...problems, ...valued.problems } };
@@ -146,7 +149,7 @@ export function readSale(
 ): { sale: Pick<Asset, "soldOn" | "soldPrice"> } | { problems: Partial<SaleFields> } {
   const problems: Partial<SaleFields> = {};
   const soldPrice = readAmount(price);
-  if (soldPrice === null) problems.price = "Enter what you sold it for.";
+  if (soldPrice === null) problems.price = numberError(price, "Enter what you sold it for.");
   if (!soldOn || soldOn > today) problems.soldOn = "Choose today or an earlier day.";
   else if (purchasedOn && soldOn < purchasedOn) problems.soldOn = "That’s before you bought it.";
   return Object.keys(problems).length ? { problems } : { sale: { soldOn, soldPrice } };

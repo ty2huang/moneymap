@@ -2,6 +2,7 @@ import { type CategoryBook, listedCategories, listedSubs } from "@moneymap/clien
 import type { Account, Flow } from "@moneymap/client/data/model";
 import type { FilterItem } from "@moneymap/client/lib/filters";
 import { centsText, money, parseMoney } from "@moneymap/client/lib/money";
+import { numberError } from "@moneymap/client/lib/typedNumber";
 import { same } from "@moneymap/client/lib/words";
 import { iconNamed } from "@moneymap/client/look/icons";
 import {
@@ -214,7 +215,7 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
       // In a pasted column where only some amounts have a sign, the others are positive.
       parse(text, row, { signed, given }) {
         const read = parseMoney(text);
-        if (!read) return { error: `“${text}” isn’t an amount.` };
+        if (!read) return { error: numberError(text, `“${text}” isn’t an amount.`) };
         if (!read.cents) return { error: "Enter an amount other than zero." };
         const hasSign = read.signed || (signed && !given.includes("type"));
         const type = read.cents < 0 ? "expense" : "income";
@@ -297,7 +298,7 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
         const cents = share
           ? Math.round(((row.amount ?? 0) * Number(share)) / 100)
           : parseMoney(text)?.cents;
-        if (cents === undefined) return { error: `“${text}” isn’t an amount.` };
+        if (cents === undefined) return { error: numberError(text, `“${text}” isn’t an amount.`) };
         if (row.type === "income") {
           return cents < 0 ? { patch: {} } : { error: "Only expenses can be reimbursable." };
         }

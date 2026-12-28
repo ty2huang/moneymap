@@ -157,6 +157,39 @@ test("only shows the exchange of symbols that are on several, or on none", () =>
   expect([...unclearSymbols(trades)]).toEqual(["T", "SHOP"]);
 });
 
+test("the trade form only totals and saves unambiguous amounts", () => {
+  const row = blankTrade(records.account, "2026-12-01", "tfsa");
+  const securities = new SecurityList(clientThatFinds({}));
+  const context = { row, rows: [], securities, currency: row.currency };
+  const fields = { ...fieldsOf(row), symbol: "T", shares: "1.125", price: "20" };
+  for (const field of ["shares", "price", "fee"]) {
+    const typed = { ...fields, [field]: "1,125" };
+    expect(totalOf(typed)).toBeNull();
+    expect(readTrade(typed, context)).toMatchObject({
+      problem: { field, message: expect.stringContaining("period") },
+    });
+  }
+  expect(totalOf(fields)).toBe(-2250);
+  expect(readTrade(fields, context)).toMatchObject({
+    patch: { shares: 112_500_000, price: 20 * E8, fee: 0 },
+  });
+});
+
+test("editing an existing trade keeps whole shares in the thousands and fractional prices", () => {
+  const row = {
+    ...blankTrade(records.account, trade.date, trade.accountId),
+    ...trade,
+    isNew: false,
+    shares: 1125 * E8,
+    price: 112_500_001,
+  };
+  const securities = new SecurityList(clientThatFinds({}));
+  const context = { row, rows: [row], securities, currency: row.currency };
+  expect(readTrade(fieldsOf(row), context)).toMatchObject({
+    patch: { shares: row.shares, price: row.price, fee: row.fee },
+  });
+});
+
 test("the form reads a stock with its exchange in either field", async () => {
   const securities = new SecurityList(clientThatFinds(LISTINGS));
   await securities.lookUp("T");
