@@ -68,14 +68,16 @@ func (u *Updater) HasWork() (bool, error) {
 }
 
 func (u *Updater) asked(last State) (asked request, isNew bool, err error) {
-	data, err := u.Inbox.read(requestName)
+	downloads, err := u.Inbox.downloads()
+	if err != nil {
+		return asked, false, err
+	}
+	data, err := downloads.read(requestName)
 	if errors.Is(err, fs.ErrNotExist) {
 		return asked, false, nil
 	}
-	if err == nil {
-		err = json.Unmarshal(data, &asked)
-	}
-	return asked, err == nil && asked.ID != last.RequestID, err
+	asked = parseRequest(data)
+	return asked, err == nil && asked.ID != "" && asked.ID != last.RequestID, err
 }
 
 // Run finishes an update that was cut off, such as by a power cut, and then does what the inbox asks. Only one can run at

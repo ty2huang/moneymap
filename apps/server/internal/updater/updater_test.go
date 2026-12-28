@@ -107,7 +107,7 @@ func (c *computer) fill(t *testing.T, id, newer, old string) {
 			t.Fatal(err)
 		}
 	}
-	if err := Ask(t.Context(), c.inbox, id); err != nil {
+	if err := Ask(t.Context(), dir, id); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -319,18 +319,26 @@ func TestDownloadsKeepPersonalCopiesOfTheSameFiles(t *testing.T) {
 }
 
 func TestUnrecognizedRequestIsNeverReplaced(t *testing.T) {
-	dir := t.TempDir()
-	file := filepath.Join(dir, requestName)
+	c := newComputer(t)
+	if err := os.Mkdir(c.inbox, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	file := filepath.Join(c.inbox, requestName)
 	const contents = `{"id":"invoice","notes":"mine"}`
 	releasetest.Write(t, file, contents)
-	if _, err := Downloads(t.Context(), dir, testPackage); err == nil {
-		t.Error("reserved someone else's request file")
+	if pending, err := c.HasWork(); err != nil || pending {
+		t.Fatalf("unexpected update: %v, %v", pending, err)
 	}
-	if err := Discard(t.TempDir(), dir); err == nil {
-		t.Error("discarded someone else's request file")
+	if err := Discard(c.Dir, c.inbox); err != nil {
+		t.Fatal(err)
 	}
-	if err := Ask(t.Context(), dir, firstRequest); !errors.Is(err, os.ErrExist) {
-		t.Errorf("asking: %v", err)
+	c.fill(t, firstRequest, newVersion, oldVersion)
+	if err := c.Run(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	c.expect(t, newVersion, Updated, newVersion)
+	if err := Discard(c.Dir, c.inbox); err != nil {
+		t.Fatal(err)
 	}
 	if data, err := os.ReadFile(file); err != nil || string(data) != contents {
 		t.Errorf("request: %q, %v", data, err)
@@ -343,7 +351,7 @@ func TestCleanupAfterChangingInstaller(t *testing.T) {
 		c.fill(t, firstRequest, newVersion, oldVersion)
 		last := State{RequestID: firstRequest, Package: testPackage}
 		if legacy {
-			for _, name := range []string{NewFolder, OldFolder} {
+			for _, name := range []string{NewFolder, OldFolder, requestName} {
 				if err := os.Rename(filepath.Join(c.downloads, name), filepath.Join(c.inbox, name)); err != nil {
 					t.Fatal(err)
 				}

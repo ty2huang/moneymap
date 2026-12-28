@@ -35,7 +35,7 @@ type request struct {
 	ID string `json:"id"`
 }
 
-// Ask marks the inbox as complete. id must be a fresh UUID.
+// Ask marks the directory returned by Downloads as complete. id must be a fresh UUID.
 func Ask(ctx context.Context, inbox, id string) error {
 	if err := uuid.Validate(id); err != nil {
 		return err
@@ -44,14 +44,18 @@ func Ask(ctx context.Context, inbox, id string) error {
 	if err != nil {
 		return err
 	}
-	return createDurably(ctx, filepath.Join(inbox, requestName), data)
+	return fileswap.Write(ctx, filepath.Join(inbox, requestName), data)
 }
 
-func createDurably(ctx context.Context, file string, data []byte) error {
-	if err := fileswap.Create(file, data); err != nil {
-		return err
+func parseRequest(data []byte) request {
+	var asked request
+	if json.Unmarshal(data, &asked) == nil && uuid.Validate(asked.ID) == nil {
+		encoded, err := json.Marshal(asked)
+		if err == nil && bytes.Equal(bytes.TrimSpace(data), encoded) {
+			return asked
+		}
 	}
-	return fileswap.Sync(ctx, file)
+	return request{}
 }
 
 // Inbox is a folder that a less trusted account can change. Everything in it is opened through Root, a folder that the
@@ -113,14 +117,8 @@ func Downloads(ctx context.Context, inbox, packageName string) (string, error) {
 		return "", err
 	}
 	// An old server may have stopped after asking, before the updater accepted its request.
-	id, err := requestID(inbox)
-	if err != nil {
+	if err := cancelRequest(ctx, inbox); err != nil {
 		return "", err
-	}
-	if id != "" {
-		if err := removeUpdateFile(ctx, filepath.Join(inbox, requestName)); err != nil {
-			return "", err
-		}
 	}
 	dir := filepath.Join(inbox, downloadDir)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
@@ -131,7 +129,7 @@ func Downloads(ctx context.Context, inbox, packageName string) (string, error) {
 			return "", err
 		}
 	}
-	for _, name := range downloadFiles(packageName) {
+	for _, name := range sent(packageName) {
 		file := filepath.Join(dir, name)
 		if _, err := os.Lstat(file); !errors.Is(err, fs.ErrNotExist) {
 			if err == nil {
@@ -141,7 +139,7 @@ func Downloads(ctx context.Context, inbox, packageName string) (string, error) {
 		}
 	}
 	// A power cut or a switch to a different installer can leave either download unfinished.
-	if err := createDurably(ctx, filepath.Join(dir, packageFile), []byte(packageName)); err != nil {
+	if err := fileswap.Write(ctx, filepath.Join(dir, packageFile), []byte(packageName)); err != nil {
 		return "", err
 	}
 	return dir, nil
@@ -149,7 +147,11 @@ func Downloads(ctx context.Context, inbox, packageName string) (string, error) {
 
 // Clean removes the last download unless the updater still has to do what it asks.
 func Clean(ctx context.Context, inbox string, last State) error {
-	id, err := requestID(inbox)
+	downloads, err := (Inbox{Root: inbox}).downloads()
+	if err != nil {
+		return err
+	}
+	id, err := requestID(filepath.Join(inbox, downloads.Path))
 	if err != nil || id != "" && id != last.RequestID {
 		return err
 	}
@@ -168,20 +170,22 @@ func requestID(inbox string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	var asked request
 	if info.Mode().IsRegular() && info.Size() <= maxText {
 		data, err := os.ReadFile(file)
 		if err != nil {
 			return "", err
 		}
-		if json.Unmarshal(data, &asked) == nil && uuid.Validate(asked.ID) == nil {
-			encoded, err := json.Marshal(asked)
-			if err == nil && bytes.Equal(bytes.TrimSpace(data), encoded) {
-				return asked.ID, nil
-			}
-		}
+		return parseRequest(data).ID, nil
 	}
-	return "", fmt.Errorf("%s isn't an update request; move it aside first", file)
+	return "", nil
+}
+
+func cancelRequest(ctx context.Context, dir string) error {
+	id, err := requestID(dir)
+	if err != nil || id == "" {
+		return err
+	}
+	return removeUpdateFile(ctx, filepath.Join(dir, requestName))
 }
 
 func clearDownloads(ctx context.Context, inbox, legacyPackage string) error {
@@ -224,10 +228,7 @@ func clearDownloads(ctx context.Context, inbox, legacyPackage string) error {
 		dirs = append(dirs, folder)
 	}
 	if marker != "" {
-		if _, err := requestID(inbox); err != nil {
-			return err
-		}
-		if err := removeUpdateFile(ctx, filepath.Join(inbox, requestName)); err != nil {
+		if err := cancelRequest(ctx, dir); err != nil {
 			return err
 		}
 	}
@@ -311,11 +312,7 @@ func Send(to io.Writer, inbox, packageName string) error {
 	}
 	w := tar.NewWriter(to)
 	for _, name := range sent(packageName) {
-		folder := inbox
-		if name != requestName {
-			folder = filepath.Join(inbox, downloads.Path)
-		}
-		if err := sendFile(w, folder, name); err != nil {
+		if err := sendFile(w, filepath.Join(inbox, downloads.Path), name); err != nil {
 			return err
 		}
 	}

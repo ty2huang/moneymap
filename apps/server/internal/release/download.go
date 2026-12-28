@@ -86,7 +86,7 @@ func (s Source) read(ctx context.Context, folder string) (Release, error) {
 	return Release{Manifest: m, signed: signed, folder: folder}, err
 }
 
-// Download creates the manifest and the requested file in dir. Neither may already exist.
+// Download writes the manifest and the requested file in a reserved staging directory.
 func (r Release) Download(ctx context.Context, name, dir string) error {
 	file, err := r.File(name)
 	if err != nil {
@@ -106,7 +106,7 @@ func (r Release) Download(ctx context.Context, name, dir string) error {
 	if err := file.CopyTo(path, body); err != nil {
 		return err
 	}
-	return fileswap.Create(filepath.Join(dir, ManifestName), r.signed)
+	return fileswap.Write(ctx, filepath.Join(dir, ManifestName), r.signed)
 }
 
 func get(ctx context.Context, url string) (io.ReadCloser, error) {

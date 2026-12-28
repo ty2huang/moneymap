@@ -117,7 +117,7 @@ func (f *fake) expectState(t *testing.T, want State) Status {
 
 func (f *fake) requestID(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(f.options.Inbox, "request.json"))
+	data, err := os.ReadFile(filepath.Join(f.options.Inbox, ".moneymap-download", "request.json"))
 	if err != nil {
 		t.Fatal(err)
 	}

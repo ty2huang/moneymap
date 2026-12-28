@@ -74,7 +74,10 @@ expect_version "$new_version"
 grep -q "$backups" "$data/backup-settings.json" || fail "the update lost the backup folder"
 
 step "Uninstall with the installed program"
+mkdir -p "$data/update"
+printf '%s\n' '{"id":"personal"}' >"$data/update/request.json"
 "$program" uninstall
+[ "$(cat "$data/update/request.json")" = '{"id":"personal"}' ] || fail "uninstalling removed a personal file"
 [ ! -e "$program" ] || fail "the program is still there"
 if systemctl --user cat moneymap-server >/dev/null 2>&1; then fail "the service is still there"; fi
 if curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null; then fail "the server is still running"; fi

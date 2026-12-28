@@ -7,7 +7,6 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"slices"
 	"time"
 
 	"golang.org/x/sync/singleflight"
@@ -98,10 +97,12 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 
 	left.checkedAt = time.Now()
 	var slow singleflight.Group
-	newestSoon := func(folder string) Newest {
+	newestSoon := func(folder string, avoid []string) Newest {
 		ctx, cancel := context.WithTimeout(ctx, listTimeout)
 		defer cancel()
-		newest, err := soon(ctx, &slow, folder, func() (Newest, error) { return newestIn(folder, householdIDs, left.checkedAt) })
+		newest, err := soon(ctx, &slow, folder, func() (Newest, error) {
+			return newestIn(folder, householdIDs, left.checkedAt, avoid)
+		})
 		newest.Err = err
 		return newest
 	}
@@ -116,10 +117,10 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 	}
 	if left.LinkedFolder != "" {
 		if left.Linked.Err == nil {
-			left.Linked = newestSoon(left.LinkedFolder)
+			left.Linked = newestSoon(left.LinkedFolder, deleted)
 		}
 	} else {
-		left.Deleted = newestSoon(left.DeletedFolder)
+		left.Deleted = newestSoon(left.DeletedFolder, nil)
 		if errors.Is(left.Deleted.Err, fs.ErrNotExist) {
 			left.Deleted.Err = nil
 		}
@@ -135,7 +136,7 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 		left.Kept.Err = err
 		return left, nil
 	}
-	left.Kept = newestSoon(left.Folder)
+	left.Kept = newestSoon(left.Folder, deleted)
 	return left, nil
 }
 
@@ -183,29 +184,79 @@ func (left Leftover) NewestLost() time.Time {
 // openedFolder is a struct because soon can't return an interface that's nil.
 type openedFolder struct{ info fs.FileInfo }
 
-func newestIn(folder string, householdIDs []string, now time.Time) (Newest, error) {
-	newest := Newest{At: map[string]time.Time{}}
-	known := map[string]bool{}
-	for _, id := range householdIDs {
-		backups, err := list(folder, id, now)
-		if err != nil {
-			return Newest{}, err
-		}
-		for _, one := range backups {
-			known[filepath.Base(one.Path)] = true
-		}
-		if len(backups) > 0 {
-			newest.At[id] = backups[0].MadeAt
-		}
-	}
+func newestIn(folder string, householdIDs []string, now time.Time, deleted []string) (Newest, error) {
 	entries, err := os.ReadDir(folder)
 	if err != nil {
 		return Newest{}, err
 	}
-	newest.HasOthers = slices.ContainsFunc(entries, func(entry fs.DirEntry) bool {
-		return isBackup(entry.Name()) && !known[entry.Name()]
-	})
+	newest := Newest{At: map[string]time.Time{}}
+	for _, entry := range entries {
+		if !isBackup(entry.Name()) {
+			continue
+		}
+		usable, err := backupFile(filepath.Join(folder, entry.Name()), deleted)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return Newest{}, err
+		}
+		if !usable {
+			continue
+		}
+		known := false
+		for _, id := range householdIDs {
+			if at, _, ok := parseName(entry.Name(), id); ok {
+				if previous, ok := newest.At[id]; !ok || compareDates(at, previous, now) < 0 {
+					newest.At[id] = at
+				}
+				known = true
+				break
+			}
+		}
+		newest.HasOthers = newest.HasOthers || !known
+	}
 	return newest, nil
+}
+
+func backupFile(path string, deleted []string) (bool, error) {
+	info, err := os.Lstat(path)
+	if err != nil {
+		return false, err
+	}
+	if info.Mode()&(os.ModeSymlink|os.ModeIrregular) == 0 {
+		return info.Mode().IsRegular(), nil
+	}
+	target, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return false, err
+	}
+	// An intermediate link could disappear even if the final file survives.
+	direct, err := os.Readlink(path)
+	if err != nil {
+		return false, err
+	}
+	if !filepath.IsAbs(direct) {
+		direct = filepath.Join(filepath.Dir(path), direct)
+	}
+	if relative, err := filepath.Rel(direct, target); err != nil || relative != "." {
+		return false, fmt.Errorf("can't verify all the links from %s to %s", path, target)
+	}
+	info, err = os.Stat(target)
+	if err != nil || !info.Mode().IsRegular() {
+		return false, err
+	}
+	// A hard link outside a deleted folder still works. A symbolic link needs its target's directory too.
+	parent, err := os.Stat(filepath.Dir(target))
+	if err != nil {
+		return false, err
+	}
+	for _, dir := range deleted {
+		if inside, err := contains(dir, parent); err != nil || inside {
+			return false, err
+		}
+	}
+	return true, nil
 }
 
 // contains is whether deleting dir would delete the folder. It looks at each folder there, because the folder's own path

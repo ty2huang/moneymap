@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -48,37 +47,28 @@ func statePath(dir string) string { return filepath.Join(dir, "state.json") }
 // Discard cancels a stopped updater's work when switching installers. Forget the request first so it can't be
 // mistaken for a new one after the state is gone. Neither directory is exclusively ours to delete.
 func Discard(dir, inbox string) error {
-	if _, err := requestID(inbox); err != nil {
-		return err
-	}
+	ctx := context.Background()
 	if last, err := ReadState(dir); err == nil && last.RequestID != "" {
-		if err := Clean(context.Background(), inbox, last); err != nil {
+		if err := Clean(ctx, inbox, last); err != nil {
 			return err
 		}
 	}
-	for _, path := range []string{filepath.Join(inbox, requestName), statePath(dir)} {
-		info, err := os.Lstat(path)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-		if err != nil {
+	for _, folder := range []string{inbox, filepath.Join(inbox, downloadDir)} {
+		if err := checkDirectory(folder); err != nil {
 			return err
 		}
-		if !info.Mode().IsRegular() {
-			return &os.PathError{Op: "discard update", Path: path, Err: fs.ErrInvalid}
-		}
-		if err := os.Remove(path); err != nil {
+		if err := cancelRequest(ctx, folder); err != nil {
 			return err
 		}
 	}
-	return nil
+	return removeUpdateFile(ctx, statePath(dir))
 }
 
 // ReadState returns an empty state if there was never an update. dir is Updater.Dir.
 func ReadState(dir string) (State, error) {
 	var state State
 	data, err := os.ReadFile(statePath(dir))
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
 	}
 	if err != nil {

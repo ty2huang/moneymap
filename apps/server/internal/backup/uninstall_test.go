@@ -114,6 +114,64 @@ func TestBackupsInAChosenFolderAreLeft(t *testing.T) {
 	}
 }
 
+func TestOnlySurvivingBackupFilesCountAsKept(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	dir := t.TempDir()
+	if _, err := f.SetFolder(t.Context(), dir); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	files, err := list(filepath.Join(f.dataDir, "backups"), household.ID, time.Now())
+	if err != nil || len(files) != 1 {
+		t.Fatalf("standard backups: %v, %v", files, err)
+	}
+	local := files[0]
+	if err := os.Mkdir(filepath.Join(dir, fileName(household.ID, local.MadeAt.Add(time.Minute), BeforeRestore)), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	checkLost := func() {
+		t.Helper()
+		left := f.afterDeleting()
+		if left.Kept.Err != nil || len(left.Kept.At) != 0 || left.Kept.HasOthers || !left.NewestLost().Equal(local.MadeAt) {
+			t.Fatalf("the last backup would be lost: %+v", left)
+		}
+	}
+	checkLost()
+	link := filepath.Join(dir, filepath.Base(local.Path))
+	if err := os.Symlink(local.Path, link); err != nil {
+		if runtime.GOOS == "windows" {
+			t.Skip(err)
+		}
+		t.Fatal(err)
+	}
+	checkLost()
+	target := filepath.Join(t.TempDir(), "offsite")
+	if err := os.Symlink(target, filepath.Join(dir, fileName(household.ID, local.MadeAt.Add(-time.Hour), BeforeUpdate))); err != nil {
+		t.Fatal(err)
+	}
+	checkLost()
+	if err := os.WriteFile(target, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	left := f.afterDeleting()
+	if !left.Kept.At[household.ID].Equal(local.MadeAt.Add(-time.Hour)) || !left.NewestLost().Equal(local.MadeAt) {
+		t.Errorf("an older backup survives: %+v", left)
+	}
+	alias := filepath.Join(f.dataDir, "alias")
+	if err := os.Symlink(filepath.Dir(target), alias); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(filepath.Join(alias, filepath.Base(target)), filepath.Join(dir, fileName(household.ID, local.MadeAt.Add(2*time.Minute), BeforeUpdate))); err != nil {
+		t.Fatal(err)
+	}
+	if left := f.afterDeleting(); left.Kept.Err == nil || !left.NewestLost().Equal(local.MadeAt) {
+		t.Errorf("an intermediate link would be removed: %+v", left)
+	}
+}
+
 func TestAChosenFolderIsNotDeletedWithTheRecords(t *testing.T) {
 	f := setUp(t)
 	inside := filepath.Join(f.dataDir, "mine")

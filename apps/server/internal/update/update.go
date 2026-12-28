@@ -454,7 +454,7 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 		return "", errMoving
 	}
 	id = uuid.NewString()
-	return id, updater.Ask(ctx, u.options.Inbox, id)
+	return id, updater.Ask(ctx, dir, id)
 }
 
 // handOver only returns if the update fails or ctx is done, because an update that works ends this server.
