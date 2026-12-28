@@ -212,13 +212,17 @@ function withoutHidden(row: PivotRow, hiddenIds: ReadonlySet<string>): PivotRow 
   return makeRow(id, label, level, rows, drill && { ...drill, filters });
 }
 
-// Categories of one section as one row, which opens the transactions of them all.
+// Rows of the same kind as one, which opens what's behind them all.
 export function mergeRows(id: string, label: string, rows: readonly PivotRow[]): PivotRow {
   const [first] = rows;
   const merged = makeRow(id, label, "category", [...rows], first?.drill);
   if (!first?.drill) return merged;
-  const { category: _, subcategory: __, ...others } = first.drill.filters;
-  return { ...merged, drill: { ...first.drill, filters: { ...others, ...filtersOf(rows) } } };
+  const { category, subcategory: _, ...others } = first.drill.filters;
+  // Those without a category are accounts, with only the filter for the account.
+  const filters = category
+    ? { ...others, ...filtersOf(rows) }
+    : Object.assign({}, ...Object.keys(others).map((column) => keysIn(rows, column)));
+  return { ...merged, drill: { ...first.drill, filters } };
 }
 
 interface Shown {

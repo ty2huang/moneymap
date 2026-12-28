@@ -2,7 +2,7 @@ import type { Totals } from "@moneymap/client/data/reports";
 import { owedOf, ownedOf } from "@moneymap/client/data/totals";
 import type { Currency } from "@moneymap/client/lib/money";
 import { type OverviewPart, OWE_PARTS, OWN_PARTS } from "@moneymap/client/overview/parts";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { Link } from "@tanstack/react-router";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
@@ -42,7 +42,7 @@ function Side({ title, parts, totals, total = 0, most, home }: SideProps) {
     color: `var(--series-${series})`,
   }));
   return (
-    <OverviewCard title={title} total={wholeText(totals && total, home)}>
+    <OverviewCard title={title} total={amountText(totals && total, home)}>
       {/* The list below says the same. */}
       <div className="own-track" aria-hidden="true">
         {total > 0 && (
@@ -62,7 +62,7 @@ function Side({ title, parts, totals, total = 0, most, home }: SideProps) {
             <Link to={PATHS[page]}>
               <span className="swatch" style={{ background: color }} />
               <span className="own-label">{label}</span>
-              <span className="own-value">{wholeText(value, home)}</span>
+              <span className="own-value">{amountText(value, home)}</span>
               <Icon name="chevronRight" size={16} />
             </Link>
           </li>

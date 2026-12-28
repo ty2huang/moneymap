@@ -1,13 +1,19 @@
 import { fmtDate } from "@moneymap/client/lib/dates";
-import { type Currency, wholeChange } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { flowsOfMonth } from "@moneymap/client/overview/month";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { useToday } from "../app/household";
 import { useSections } from "../reports/useSections";
 import { LeftOut } from "../ui/LeftOut";
 import { OverviewCard } from "./OverviewCard";
 
-export function MonthCard({ home }: { home: Currency }) {
+interface Props {
+  home: Currency;
+  // Those that the page already says are left out.
+  leftOut: readonly Currency[];
+}
+
+export function MonthCard({ home, leftOut }: Props) {
   const { report, sections, hidden } = useSections("net");
   const today = useToday();
   const flows = report && flowsOfMonth(sections, hidden, today.slice(0, 7));
@@ -25,17 +31,17 @@ export function MonthCard({ home }: { home: Currency }) {
           <dt>
             <span className="swatch is-in" /> Came in
           </dt>
-          <dd>{wholeText(flows?.cameIn, home)}</dd>
+          <dd>{amountText(flows?.cameIn, home)}</dd>
         </div>
         <div>
           <dt>
             <span className="swatch is-out" /> Went out
           </dt>
-          <dd>{wholeText(flows?.wentOut, home)}</dd>
+          <dd>{amountText(flows?.wentOut, home)}</dd>
         </div>
         <div>
           <dt>Net</dt>
-          <dd>{flows ? wholeChange(flows.net, home) : "…"}</dd>
+          <dd>{flows ? money(flows.net, home, { signed: true }) : "…"}</dd>
         </div>
       </dl>
       <div className="month-bars" aria-hidden="true">
@@ -43,7 +49,10 @@ export function MonthCard({ home }: { home: Currency }) {
         <span className="is-out" style={{ width: widthOf(wentOut) }} />
       </div>
       {report && (
-        <LeftOut currencies={report.leftOut} what="Some amounts of this or other months" />
+        <LeftOut
+          currencies={report.leftOut.filter((currency) => !leftOut.includes(currency))}
+          what="Some amounts of this or other months"
+        />
       )}
     </OverviewCard>
   );

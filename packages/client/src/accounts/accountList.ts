@@ -55,7 +55,7 @@ export const creditUsed = (a: Account, { amount }: Balance) =>
   a.type === "creditCard" && a.creditLimit
     ? {
         share: Math.max(0, amount / a.creditLimit),
-        limit: money(a.creditLimit, a.currency, { whole: true }),
+        limit: money(a.creditLimit, a.currency),
       }
     : null;
 
@@ -64,14 +64,12 @@ export const rateText = ({ interestRate }: Account): string =>
 
 // What an investment has gained, or what's paid off a loan. Empty if that's nothing.
 export function changeText(a: Account, { amount, growth }: Balance): string {
-  const whole = (cents: number) => money(cents, a.currency, { whole: true });
   if (!isOwed(groupOf(a))) {
-    // Less than half a dollar would show as $0.
-    if (Math.abs(growth) < 50) return "";
-    return `${whole(Math.abs(growth))} ${growth > 0 ? "gain" : "loss"}`;
+    if (!growth) return "";
+    return `${money(Math.abs(growth), a.currency)} ${growth > 0 ? "gain" : "loss"}`;
   }
   const repaid = a.startBalance - amount;
-  return repaid > 0 ? `${whole(repaid)} paid down` : "";
+  return repaid > 0 ? `${money(repaid, a.currency)} paid down` : "";
 }
 
 // A line for under its balance. Null if there's nothing to say.

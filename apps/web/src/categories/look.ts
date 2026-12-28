@@ -20,6 +20,9 @@ const store = createStore<Look>()(
 export const useLook = () => useStore(store);
 export const setView = (view: View) => store.setState({ view });
 export const setCollapsed = (ids: string[], isCollapsed: boolean) =>
-  store.setState(({ collapsed }) => ({
-    collapsed: [...collapsed.filter((id) => !ids.includes(id)), ...(isCollapsed ? ids : [])],
-  }));
+  store.setState(({ collapsed }) => ({ collapsed: withCollapsed(collapsed, ids, isCollapsed) }));
+
+export const withCollapsed = (collapsed: string[], ids: string[], isCollapsed: boolean) => [
+  ...collapsed.filter((id) => !ids.includes(id)),
+  ...(isCollapsed ? ids : []),
+];

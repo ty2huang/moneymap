@@ -4,7 +4,7 @@ import {
   readValue,
   type ValueFields,
 } from "@moneymap/client/assets/form";
-import { METHODS, type Worth } from "@moneymap/client/data/assets";
+import { CHOSEN_METHODS, METHODS, type Worth } from "@moneymap/client/data/assets";
 import type { Asset, ValuationMethod } from "@moneymap/client/data/model";
 import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
@@ -50,7 +50,7 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
         <div className="current-box">
           <div>
             <span className="muted">Current value</span>
-            <strong>{money(worth.value, home, { whole: true })}</strong>
+            <strong>{money(worth.value, home)}</strong>
           </div>
           <span className="muted">
             {METHODS[worth.method]}
@@ -111,9 +111,9 @@ export const MethodSelect = ({ field, method, onChange }: MethodProps) => (
     value={method}
     onChange={(e) => onChange(e.target.value as ValuationMethod)}
   >
-    {Object.entries(METHODS).map(([key, label]) => (
+    {CHOSEN_METHODS.map((key) => (
       <option key={key} value={key}>
-        {label}
+        {METHODS[key]}
       </option>
     ))}
   </select>

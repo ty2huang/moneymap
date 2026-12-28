@@ -1,8 +1,8 @@
-import { METHODS } from "@moneymap/client/data/assets";
+import { CHOSEN_METHODS, METHODS } from "@moneymap/client/data/assets";
 import type { ValuationMethod } from "@moneymap/client/data/model";
 import { SelectField } from "../ui/Field";
 
-const OPTIONS = (Object.keys(METHODS) as ValuationMethod[]).map((key) => ({
+const OPTIONS = CHOSEN_METHODS.map((key) => ({
   key,
   label: METHODS[key],
 }));

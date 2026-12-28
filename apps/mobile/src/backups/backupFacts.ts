@@ -34,10 +34,7 @@ export function lastBackupFact(status: ServerStatus, computer: string): Fact {
 }
 
 // Empty for someone who isn't an owner.
-export const folderFact = ({ backupFolder, backupOnSameDrive }: ServerStatus): Fact => ({
+export const folderFact = ({ backupFolder }: ServerStatus): Fact => ({
   label: "Backup folder",
   text: backupFolder,
-  note: backupOnSameDrive
-    ? "On the same drive as the records. Unless the folder syncs to the cloud, losing that drive loses both."
-    : undefined,
 });

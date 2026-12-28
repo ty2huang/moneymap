@@ -2,17 +2,19 @@ import type { Account } from "@moneymap/client/data/model";
 import type { Holding } from "@moneymap/client/data/reports";
 import {
   byStock,
+  type CurrencySums,
   gapIn,
   type HeldStock,
   isDownloaded,
   knownSums,
+  ownSumsOf,
   type Position,
   priceSource,
-  type Sums,
-  sumsOf,
+  sumsByCurrency,
 } from "@moneymap/client/holdings/positions";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { priceText, roundedPrice, sharesText } from "@moneymap/client/lib/shares";
+import type { CSSProperties } from "react";
 import { Delta } from "../ui/Delta";
 import { Icon } from "../ui/Icon";
 
@@ -31,19 +33,25 @@ interface Props {
 export function HoldingsTable({ positions, home, ...rows }: Props) {
   const long = positions.filter((h) => h.shares > 0);
   const short = positions.filter((h) => h.shares < 0);
+  const total = long.length && short.length ? "Net total" : "Total";
+  const currencies = sumsByCurrency(positions, home);
+  const isAllHome = currencies.every(({ currency }) => currency === home);
   const section = (label: string, list: Position[]) =>
     list.length > 0 && (
       <>
         {short.length > 0 && (
-          <SumRow className="is-section" label={label} list={list} home={home} />
+          <SumRow className="is-section" label={label} sums={sumsByCurrency(list, home)} />
         )}
         {byStock(list).map((stock) => (
-          <StockRows key={stock.id} stock={stock} home={home} {...rows} />
+          <StockRows key={stock.id} stock={stock} {...rows} />
         ))}
       </>
     );
   return (
-    <div className="pivot-scroll">
+    <div
+      className="pivot-scroll"
+      style={{ "--feet": isAllHome ? 1 : currencies.length + 1 } as CSSProperties}
+    >
       <table className="pivot holdings">
         <caption className="sr-only">Stocks and funds held now</caption>
         <thead>
@@ -78,10 +86,19 @@ export function HoldingsTable({ positions, home, ...rows }: Props) {
           {section("Short", short)}
         </tbody>
         <tfoot>
+          {!isAllHome &&
+            currencies.map((sums, i) => (
+              <SumRow
+                key={sums.currency}
+                className="is-section"
+                label={`${sums.currency} subtotal`}
+                sums={[sums]}
+                below={currencies.length - i}
+              />
+            ))}
           <SumRow
-            label={long.length && short.length ? "Net total" : "Total"}
-            list={positions}
-            home={home}
+            label={isAllHome ? total : `Estimated ${total.toLowerCase()} in ${home}`}
+            sums={[{ currency: home, ...knownSums(positions) }]}
           />
         </tfoot>
       </table>
@@ -91,46 +108,54 @@ export function HoldingsTable({ positions, home, ...rows }: Props) {
 
 interface SumRowProps {
   label: string;
-  list: readonly Position[];
-  home: Currency;
+  // One under the other.
+  sums: readonly CurrencySums[];
   className?: string;
+  // How many rows stay in view under it.
+  below?: number;
 }
 
-const SumRow = ({ label, list, home, className }: SumRowProps) => (
-  <tr className={className}>
+const SumRow = ({ label, sums, className, below = 0 }: SumRowProps) => (
+  <tr className={className} style={{ "--below": below } as CSSProperties}>
     <th scope="row">{label}</th>
     <td className="hide-sm" colSpan={4} />
-    <Totals sums={knownSums(list)} home={home} />
+    <Totals sums={sums} />
   </tr>
 );
 
-const Totals = ({ sums: { value, gain, cost }, home }: { sums: Sums; home: Currency }) => (
+const Totals = ({ sums }: { sums: readonly CurrencySums[] }) => (
   <>
-    <td className="is-total" title={value === null ? undefined : money(value, home)}>
-      {value === null ? "—" : money(value, home, { whole: true })}
+    <td className="is-total">
+      {sums.map(({ currency, value }) => (
+        <div key={currency}>{value === null ? "—" : money(value, currency)}</div>
+      ))}
     </td>
     <td className="is-total">
-      <Delta cents={gain} of={cost} currency={home} />
+      {sums.map(({ currency, gain, cost }) => (
+        <div key={currency}>
+          <Delta cents={gain} of={cost} currency={currency} />
+        </div>
+      ))}
     </td>
   </>
 );
 
-type StockRowsProps = Omit<Props, "positions"> & { stock: HeldStock };
+type StockRowsProps = Omit<Props, "positions" | "home"> & { stock: HeldStock };
 
 function StockRows(props: StockRowsProps) {
-  const { stock, accounts, home, canEdit, closed, onToggle, onOpenStock, onOpenPrice } = props;
+  const { stock, accounts, canEdit, closed, onToggle, onOpenStock, onOpenPrice } = props;
   const { symbol, exchange, name, currency, parts, isUnclear } = stock;
   const nameOf = ({ accountId }: Holding) => accounts.get(accountId)?.name ?? "";
   const isSplit = parts.length > 1;
   const isOpen = isSplit && !closed.has(stock.id);
   const idsOf = (list: readonly Holding[]) => list.map((h) => h.accountId);
   const openTitle = `${[symbol, exchange || "exchange unknown", name].filter(Boolean).join(" · ")}. See its trades`;
-  const average = (price: number | null) =>
+  const priceOf = (price: number | null) =>
     price === null ? "—" : priceText(roundedPrice(price), currency);
   const onPhone = (shares: number) => (
     <span className="hold-line show-sm">
       {sharesText(shares)}
-      {stock.price !== null && ` × ${priceText(stock.price, currency)}`}
+      {stock.price !== null && ` × ${priceOf(stock.price)}`}
     </span>
   );
   return (
@@ -166,7 +191,7 @@ function StockRows(props: StockRowsProps) {
           {isSplit ? `${parts.length} accounts` : parts.map(nameOf)}
         </td>
         <td className="hide-sm">{sharesText(stock.shares)}</td>
-        <td className="hide-sm">{average(stock.averagePrice)}</td>
+        <td className="hide-sm">{priceOf(stock.averagePrice)}</td>
         <td className="hide-sm">
           <button
             type="button"
@@ -179,7 +204,7 @@ function StockRows(props: StockRowsProps) {
             <CurrentPrice stock={stock} canEdit={canEdit} />
           </button>
         </td>
-        <Totals sums={stock} home={home} />
+        <Totals sums={[{ currency, ...stock.own }]} />
       </tr>
       {isOpen &&
         parts.map((h) => (
@@ -199,9 +224,9 @@ function StockRows(props: StockRowsProps) {
             </th>
             <td className="hide-sm" />
             <td className="hide-sm">{sharesText(h.shares)}</td>
-            <td className="hide-sm">{average(h.averagePrice)}</td>
-            <td className="hide-sm">{h.price !== null && priceText(h.price, currency)}</td>
-            <Totals sums={sumsOf(h)} home={home} />
+            <td className="hide-sm">{priceOf(h.averagePrice)}</td>
+            <td className="hide-sm">{h.price !== null && priceOf(h.price)}</td>
+            <Totals sums={[{ currency, ...ownSumsOf(h) }]} />
           </tr>
         ))}
     </>
@@ -230,6 +255,6 @@ function CurrentPrice({ stock, canEdit }: { stock: HeldStock; canEdit: boolean }
       <span className="muted">—</span>
     );
   }
-  const text = priceText(price, currency);
+  const text = priceText(roundedPrice(price), currency);
   return priceFrom?.what === "trade" || isOld ? <span className="muted">{text}</span> : text;
 }

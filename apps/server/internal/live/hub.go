@@ -215,7 +215,7 @@ func (h *Hub) report(ctx context.Context, m member.Member, msg *homev1.ClientMes
 		answer, err := h.store.IncomeExpenses(ctx, m, request.GetIncomeExpenses.GetMode())
 		return &homev1.ServerMessage{Message: &homev1.ServerMessage_IncomeExpenses{IncomeExpenses: answer}}, err
 	case *homev1.ClientMessage_GetNetWorth:
-		answer, err := h.store.NetWorth(ctx, m)
+		answer, err := h.store.NetWorth(ctx, m, request.GetNetWorth.GetDaily())
 		return &homev1.ServerMessage{Message: &homev1.ServerMessage_NetWorth{NetWorth: answer}}, err
 	case *homev1.ClientMessage_GetHoldings:
 		answer, err := h.store.Holdings(ctx, m)

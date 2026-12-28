@@ -111,7 +111,7 @@ message Account {
   // Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before protocol 4, and from apps that don't have it
   // yet, can be without it until their type or owner changes.
   optional string owner_user_id = 6;
-  // Today or earlier. Records from before it don't change the balance.
+  // Today or earlier. Records from before it don't change today's balance, only what it was on the days before them.
   string start_on = 7;
   // At the start of start_on. On cards and loans, what was owed, which can't be negative.
   int64 start_balance_cents = 8;
@@ -289,6 +289,7 @@ enum ValuationMethod {
   VALUATION_METHOD_APPRAISAL = 2;
   VALUATION_METHOD_PROPERTY_ASSESSMENT = 3;
   VALUATION_METHOD_MARKET_COMPARISON = 4;
+  // Only from older apps. An asset has its purchase price itself.
   VALUATION_METHOD_PURCHASE_PRICE = 5;
 }
 

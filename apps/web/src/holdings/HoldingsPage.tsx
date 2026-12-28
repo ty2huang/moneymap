@@ -59,7 +59,7 @@ export function HoldingsPage() {
     .sort((a, b) => a.name.localeCompare(b.name));
   const chosen = holding.some(({ id }) => id === accountId) ? accountId : ALL;
   const shown = positions.filter((h) => chosen === ALL || h.accountId === chosen);
-  const notes = notesOn(shown, home);
+  const notes = notesOn(shown);
   const priced = stocksIn(positions);
   const notDownloaded = priced.filter((h) => !isDownloaded(h));
 
@@ -141,7 +141,7 @@ export function HoldingsPage() {
   return (
     <div className="sheet-page is-page-width">
       {header}
-      <LeftOut currencies={leftOutOf(shown)} what="Stocks and funds" />
+      <LeftOut currencies={leftOutOf(shown)} what="Stocks and funds" from="the estimated total" />
       {(holding.length > 1 || notes.length > 0) && (
         <div className="toolbar">
           {holding.length > 1 && (

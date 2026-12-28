@@ -249,7 +249,7 @@ export type Account = Message<"moneymap.home.v1.Account"> & {
   ownerUserId?: string | undefined;
 
   /**
-   * Today or earlier. Records from before it don't change the balance.
+   * Today or earlier. Records from before it don't change today's balance, only what it was on the days before them.
    *
    * @generated from field: string start_on = 7;
    */
@@ -1176,6 +1176,8 @@ export enum ValuationMethod {
   MARKET_COMPARISON = 4,
 
   /**
+   * Only from older apps. An asset has its purchase price itself.
+   *
    * @generated from enum value: VALUATION_METHOD_PURCHASE_PRICE = 5;
    */
   PURCHASE_PRICE = 5,

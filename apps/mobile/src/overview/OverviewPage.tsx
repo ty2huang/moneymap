@@ -1,8 +1,8 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { fmtDate } from "@moneymap/client/lib/dates";
-import { money } from "@moneymap/client/lib/money";
+import { type Currency, money } from "@moneymap/client/lib/money";
 import { flowsOfMonth } from "@moneymap/client/overview/month";
-import { totalsNow, wholeText } from "@moneymap/client/overview/summary";
+import { amountText, totalsNow } from "@moneymap/client/overview/summary";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -49,7 +49,7 @@ export function OverviewPage() {
         <Hero worth={totals?.netWorth} netWorth={netWorth} leftOut={leftOut} />
         <View style={[styles.parts, { paddingBottom: canEdit ? FAB_ROOM : PAGE_END }]}>
           <ToSort />
-          <ThisMonth />
+          <ThisMonth leftOut={leftOut} />
           {totals && (
             <Part title="What you own and owe">
               <Breakdown totals={totals} home={home} />
@@ -63,7 +63,8 @@ export function OverviewPage() {
   );
 }
 
-function ThisMonth() {
+// `leftOut` has the currencies that the top of the page already says are left out.
+function ThisMonth({ leftOut }: { leftOut: readonly Currency[] }) {
   const router = useRouter();
   const today = useToday();
   const home = useHomeCurrency();
@@ -72,9 +73,9 @@ function ThisMonth() {
   const { cameIn, wentOut, net } = flowsOfMonth(sections, hidden, today.slice(0, 7));
   const most = Math.max(cameIn, wentOut);
   const stats = [
-    { label: "Came in", text: wholeText(cameIn, home), color: colors.accent },
-    { label: "Went out", text: wholeText(wentOut, home), color: colors.out },
-    { label: "Net", text: money(net, home, { whole: true, signed: true }) },
+    { label: "Came in", text: amountText(cameIn, home), color: colors.accent },
+    { label: "Went out", text: amountText(wentOut, home), color: colors.out },
+    { label: "Net", text: money(net, home, { signed: true }) },
   ];
   return (
     <Part
@@ -102,7 +103,10 @@ function ThisMonth() {
           </View>
         )}
       </Card>
-      <LeftOut currencies={report.leftOut} what="Some amounts of this or other months" />
+      <LeftOut
+        currencies={report.leftOut.filter((currency) => !leftOut.includes(currency))}
+        what="Some amounts of this or other months"
+      />
     </Part>
   );
 }

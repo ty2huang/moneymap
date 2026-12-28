@@ -17,8 +17,8 @@ export const totalsNow = (
   leftOut: balances?.totals === null ? (netWorth?.leftOut ?? []) : [],
 });
 
-export const wholeText = (cents: number | undefined, home: Currency) =>
-  cents === undefined ? "…" : money(cents, home, { whole: true });
+export const amountText = (cents: number | undefined, home: Currency) =>
+  cents === undefined ? "…" : money(cents, home);
 
 // How much of the total something is, such as "19%".
 export function shareText(value: number, total: number): string {
@@ -27,5 +27,5 @@ export function shareText(value: number, total: number): string {
   if (share > 0 && share < 0.005) return "<1%";
   // Multiplied first, because 0.575 × 100 is a little under 57.5.
   const whole = Math.round((Math.abs(value) * 100) / total);
-  return `${share < 0 && whole ? "-" : ""}${whole}%`;
+  return `${share < 0 && whole ? "−" : ""}${whole}%`;
 }

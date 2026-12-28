@@ -1,4 +1,4 @@
-import { type Currency, compactMoney, money, wholeChange } from "@moneymap/client/lib/money";
+import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import {
   brief,
   isToday,
@@ -50,17 +50,17 @@ export function Waterfall({ from, to, home }: Props) {
           <tbody>
             <tr>
               <th scope="row">Net worth, {inSentence(from)}</th>
-              <td>{money(from.totals.netWorth, home, { whole: true })}</td>
+              <td>{money(from.totals.netWorth, home)}</td>
             </tr>
             {steps.map(({ part, change }) => (
               <tr key={part.label}>
                 <th scope="row">{part.label}</th>
-                <td>{wholeChange(change, home)}</td>
+                <td>{money(change, home, { signed: true })}</td>
               </tr>
             ))}
             <tr>
               <th scope="row">Net worth, {inSentence(to)}</th>
-              <td>{money(to.totals.netWorth, home, { whole: true })}</td>
+              <td>{money(to.totals.netWorth, home)}</td>
             </tr>
           </tbody>
         </table>
@@ -88,11 +88,9 @@ function Bars({ from, to, home, steps, width }: Props & { steps: Step[]; width: 
   const bottom = TOP + (bars.length + 2) * ROW;
   const topOf = (row: number) => TOP + row * ROW;
 
-  const whole = (cents: number) => money(cents, home, { whole: true });
-  const amount = (cents: number, isChange: boolean) => {
-    if (isNarrow) return brief(cents, home, isChange);
-    return isChange ? wholeChange(cents, home) : whole(cents);
-  };
+  const inHome = (cents: number) => money(cents, home);
+  const amount = (cents: number, isChange: boolean) =>
+    isNarrow ? brief(cents, home, isChange) : money(cents, home, { signed: isChange });
   const follow = (content: ReactNode) => ({
     onMouseMove: (e: MouseEvent) => show({ x: e.clientX, y: e.clientY, content }),
     onMouseLeave: hide,
@@ -108,7 +106,7 @@ function Bars({ from, to, home, steps, width }: Props & { steps: Step[]; width: 
         {...follow(
           <>
             <strong>Net worth</strong>
-            <TipRow label={whenOf(point)} value={whole(point.totals.netWorth)} />
+            <TipRow label={whenOf(point)} value={inHome(point.totals.netWorth)} />
           </>,
         )}
       >
@@ -163,9 +161,9 @@ function Bars({ from, to, home, steps, width }: Props & { steps: Step[]; width: 
               {...follow(
                 <>
                   <strong>{part.label}</strong>
-                  <TipRow label={`${what}, ${inSentence(from)}`} value={whole(step.from)} />
-                  <TipRow label={`${what}, ${inSentence(to)}`} value={whole(step.to)} />
-                  <TipRow label="Net worth" value={wholeChange(change, home)} />
+                  <TipRow label={`${what}, ${inSentence(from)}`} value={inHome(step.from)} />
+                  <TipRow label={`${what}, ${inSentence(to)}`} value={inHome(step.to)} />
+                  <TipRow label="Net worth" value={money(change, home, { signed: true })} />
                 </>,
               )}
             >

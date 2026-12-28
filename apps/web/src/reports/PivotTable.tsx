@@ -118,10 +118,10 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
       const amount = amountIn(row, column);
       const className = COLUMN_CLASS[column.kind];
       if (amount === null) return <td key={column.id} className={className} />;
-      const text = money(amount, home, { whole: true });
+      const text = money(amount, home);
       if (!row.drill) {
         return (
-          <td key={column.id} className={className} title={money(amount, home)}>
+          <td key={column.id} className={className}>
             {text}
           </td>
         );
@@ -132,7 +132,6 @@ export function PivotTable({ pivot, months, home, caption, folds, onFold, onOpen
             type="button"
             className="pivot-value"
             {...propsOf(`${row.id} ${column.id}`)}
-            title={money(amount, home)}
             onClick={() => onOpen(row, column)}
           >
             {text}

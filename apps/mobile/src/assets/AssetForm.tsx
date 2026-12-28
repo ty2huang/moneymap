@@ -4,7 +4,10 @@ import {
   type AssetValues,
   fieldsOf,
   type NewValue,
+  neededOf,
   readAsset,
+  STARTS,
+  type StartsWith,
 } from "@moneymap/client/assets/form";
 import { ASSET_TYPES, valueEdit } from "@moneymap/client/data/assets";
 import { changesTo } from "@moneymap/client/data/changes";
@@ -26,6 +29,7 @@ import { CantEdit } from "../records/CantEdit";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField, SelectField } from "../ui/Field";
 import { FormPage } from "../ui/FormPage";
+import { Segments } from "../ui/Segments";
 import { toast } from "../ui/toast";
 import { AssetTile } from "./AssetTile";
 import { loanOptions } from "./loans";
@@ -36,6 +40,11 @@ const TYPES = (Object.keys(ASSET_TYPES) as AssetType[]).map((key) => ({
   key,
   label: ASSET_TYPES[key].label,
   image: <AssetTile type={key} />,
+}));
+
+const STARTING = (Object.keys(STARTS) as StartsWith[]).map((key) => ({
+  key,
+  label: STARTS[key],
 }));
 
 export function AssetForm() {
@@ -52,7 +61,7 @@ export function AssetForm() {
 function Form({ asset }: { asset: Asset | null }) {
   const router = useRouter();
   const { client, people } = useHousehold();
-  const accounts = useHouseholdState((s) => s.records.account);
+  const records = useHouseholdState((s) => s.records);
   const home = useHomeCurrency();
   const today = todayISO();
   const [fields, setFields] = useState(() => fieldsOf(asset, today));
@@ -61,10 +70,11 @@ function Form({ asset }: { asset: Asset | null }) {
     setFields((now) => ({ ...now, ...patch }));
     setProblems({});
   };
+  const needed = neededOf(asset, fields.startsWith, records);
   const close = () => router.back();
 
   function submit() {
-    const read = readAsset(fields, asset, today);
+    const read = readAsset(fields, asset, needed, today);
     if ("problems" in read) {
       setProblems(read.problems);
       return false;
@@ -122,6 +132,13 @@ function Form({ asset }: { asset: Asset | null }) {
         />
       </Fields>
       {!asset && (
+        <Segments
+          options={STARTING}
+          value={fields.startsWith}
+          onChange={(startsWith) => change({ startsWith })}
+        />
+      )}
+      {!asset && fields.startsWith === "value" ? (
         <Fields>
           <InputField label="Current value" {...amount("value")} />
           <DateField
@@ -133,24 +150,30 @@ function Form({ asset }: { asset: Asset | null }) {
           />
           <MethodField value={fields.method} onChange={(method) => change({ method })} />
         </Fields>
+      ) : (
+        <Fields>
+          <InputField
+            label="Purchase price"
+            isOptional={!needed.price}
+            {...amount("purchasePrice")}
+          />
+          <DateField
+            label="Purchase date"
+            isOptional={!needed.date}
+            canClear={!needed.date}
+            error={problems.purchasedOn}
+            max={today}
+            value={fields.purchasedOn}
+            onChange={(purchasedOn) => change({ purchasedOn })}
+          />
+        </Fields>
       )}
       <Fields>
-        <InputField label="Purchase price" isOptional {...amount("purchasePrice")} />
-        <DateField
-          label="Purchase date"
-          isOptional
-          canClear
-          hint="It counts in your net worth from this day on."
-          error={problems.purchasedOn}
-          max={today}
-          value={fields.purchasedOn}
-          onChange={(purchasedOn) => change({ purchasedOn })}
-        />
         <SelectField
           label="Mortgage or loan"
           isOptional
           hint="To see how much of it is yours."
-          options={loanOptions(accounts.values(), fields.loanId)}
+          options={loanOptions(records.account.values(), fields.loanId)}
           value={fields.loanId}
           onChange={(loanId) => change({ loanId })}
         />

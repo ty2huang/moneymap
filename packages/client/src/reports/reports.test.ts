@@ -3,11 +3,11 @@ import { makeBook } from "../categories/book";
 import type { Category } from "../data/model";
 import type { ReportCell, ReportMode, Totals } from "../data/reports";
 import { compactMoney } from "../lib/money";
-import { barsOf, segmentsOf } from "./breakdown";
+import { barsOf, partsOf, segmentsOf, withoutOther } from "./breakdown";
 import { choicesOf, hiddenAfter } from "./categoryChoices";
-import { type Point, pointsIn, stepsBetween } from "./netWorth";
+import { areDaily, monthEndsIn, type Point, pointsIn, stepsBetween, stopsIn } from "./netWorth";
 import { amountIn, columnsOf, filtersBehind, hasAmounts, makePivot, sectionsOf } from "./pivot";
-import { scaleOf, ticksFor, withLeast } from "./scale";
+import { rangeOf, scaleOf, ticksFor, withLeast } from "./scale";
 
 describe("scale", () => {
   it("has even steps around the values", () => {
@@ -44,6 +44,10 @@ describe("scale", () => {
     expect(withLeast([], 5)).toEqual([]);
   });
 
+  it("finds the least and the most of very many values", () => {
+    expect(rangeOf(Array.from({ length: 500_000 }, (_, i) => i - 9))).toEqual([-9, 499_990]);
+  });
+
   it("places values", () => {
     const y = scaleOf(0, 200, 100, 0);
     expect([0, 50, 200].map(y)).toEqual([100, 75, 0]);
@@ -63,7 +67,7 @@ describe("net worth", () => {
 
   it("measures changes from the end of the month before", () => {
     const points = ["2026-09-30", "2026-10-31", "2026-11-30", "2026-12-23"].map(
-      (date): Point => ({ date, totals: totals() }),
+      (date): Point => ({ date, totals: totals(), leftOut: [] }),
     );
     const datesIn = (months: string[] | null) => pointsIn(points, months).map(({ date }) => date);
     expect(datesIn(["2026-11", "2026-12"])).toEqual(["2026-10-31", "2026-11-30", "2026-12-23"]);
@@ -71,13 +75,60 @@ describe("net worth", () => {
     expect(datesIn(null)).toHaveLength(4);
   });
 
+  it("measures changes from the last day before, with a point for each day", () => {
+    const points = ["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02"].map(
+      (date): Point => ({ date, totals: totals(), leftOut: [] }),
+    );
+    expect(pointsIn(points, ["2026-12"]).map(({ date }) => date)).toEqual([
+      "2026-11-30",
+      "2026-12-01",
+      "2026-12-02",
+    ]);
+  });
+
+  it("tells days from the month ends of older servers", () => {
+    const isDaily = (...dates: string[]) =>
+      areDaily(dates.map((date) => ({ date, totals: totals(), leftOut: [] })));
+    expect(isDaily("2026-03-07", "2026-03-08", "2026-03-09")).toBe(true);
+    expect(isDaily("2026-01-31", "2026-02-28", "2026-03-01")).toBe(false);
+  });
+
+  it("finds the ends of months, and today", () => {
+    const endsOf = (dates: string[]) =>
+      monthEndsIn(dates.map((date) => ({ date, totals: totals(), leftOut: [] }))).map(
+        (i) => dates[i],
+      );
+    const days = ["2025-12-30", "2025-12-31", "2026-01-30", "2026-01-31", "2026-02-01"];
+    expect(endsOf(days)).toEqual(["2025-12-31", "2026-01-31", "2026-02-01"]);
+    // A year later, it's the same month.
+    expect(endsOf(["2025-01-31", "2026-01-31"])).toEqual(["2025-01-31", "2026-01-31"]);
+    expect(endsOf([])).toEqual([]);
+  });
+
+  it("steps through the first day and the ends of months", () => {
+    const stopsOf = (dates: string[]) =>
+      stopsIn(dates.map((date) => ({ date, totals: totals(), leftOut: [] }))).map((i) => dates[i]);
+    expect(stopsOf(["2026-01-30", "2026-01-31", "2026-02-01", "2026-02-02"])).toEqual([
+      "2026-01-30",
+      "2026-01-31",
+      "2026-02-02",
+    ]);
+    expect(stopsOf(["2026-01-31", "2026-02-01"])).toEqual(["2026-01-31", "2026-02-01"]);
+    // All in one month.
+    expect(stopsOf(["2026-02-01", "2026-02-02", "2026-02-03"])).toEqual([
+      "2026-02-01",
+      "2026-02-03",
+    ]);
+  });
+
   it("says what changed net worth, and that paying down a loan adds to it", () => {
     const steps = stepsBetween(
       totals({ cash: 1000_00, loans: 500_00, investments: 200_00 }),
-      totals({ cash: 700_00, loans: 300_00, investments: 200_49 }),
+      totals({ cash: 700_00, loans: 300_00, investments: 200_01 }),
     );
     expect(steps.map(({ part, change }) => [part.short, change])).toEqual([
       ["Cash", -300_00],
+      ["Investments", 1],
       ["Loans", 200_00],
     ]);
   });
@@ -242,7 +293,7 @@ describe("income and expenses", () => {
   });
 
   describe("breakdown", () => {
-    const sizes = { rent: 5000, food: 2000, car: 900, fun: 800, pets: 700, gym: 600, gifts: 500 };
+    const sizes = { rent: 5000, food: 2000, car: 900, fun: 800, pets: 700, gym: 600 };
     const small = { bank: 60, books: 50 };
     const [month, later] = ["2026-01", "2026-02"] as const;
     const records = Object.keys({ ...sizes, ...small }).map((id) => category(id));
@@ -263,7 +314,7 @@ describe("income and expenses", () => {
       expect(labels(segments)).toEqual([...Object.keys(sizes), "Other"]);
       const other = segments.at(-1)?.row;
       expect(other && totalOf(other)).toBe(110);
-      expect(new Set(segments.map(({ color }) => color)).size).toBe(8);
+      expect(new Set(segments.map(({ color }) => color)).size).toBe(7);
     });
 
     it("opens the transactions of all the small ones", () => {
@@ -302,7 +353,7 @@ describe("income and expenses", () => {
       const after = colorsOf(breakDown(all, [later]));
       expect(after.get("gym")).toBe(before.get("gym"));
       expect(after.get("bank")).not.toBe(after.get("gym"));
-      // Past the seven colours too.
+      // Past the last colour too.
       const largest = Object.keys(sizes);
       const few = [...spent(sizes), ...spent(small)];
       const both = colorsOf(breakDown(few, [month], largest));
@@ -314,6 +365,32 @@ describe("income and expenses", () => {
       const clash = colorsOf(breakDown(few, [month], [...others, "books"]));
       expect(clash.get(first)).toBe(before.get(first));
       expect(clash.get("bank")).not.toBe(clash.get(first));
+    });
+
+    it("shows one category by its subcategories, or itself if it has none", () => {
+      const all = spent({ rent: 5000, bank: 60, cafe: 40 });
+      const everything = sectionsOf("net", all, { book: bigBook, accounts: new Map() });
+      const shown = { months: [month], hiddenIds: new Set<string>() };
+      const [section] = makePivot(everything, shown, "Net").sections;
+      const partsIn = (id: string) => {
+        const row = section?.rows.find((row) => row.id === id);
+        return partsOf("expense", row, row);
+      };
+      const names = (id: string) =>
+        partsIn(id).map(({ row }) => [row.label, totalOf(row)] as const);
+      expect(names("rent")).toEqual([["rent", 5000]]);
+      expect(new Map(names("bank"))).toEqual(
+        new Map([
+          ["cafe", 40],
+          ["(Blanks)", 60],
+        ]),
+      );
+    });
+
+    it("has each of the small ones where there’s room", () => {
+      const each = withoutOther(breakDown(spent({ ...sizes, ...small })));
+      expect(labels(each)).toEqual([...Object.keys(sizes), ...Object.keys(small)]);
+      expect(each.some(({ isOther }) => isOther)).toBe(false);
     });
 
     it("counts what comes to zero together", () => {

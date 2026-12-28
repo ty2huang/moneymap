@@ -1,5 +1,5 @@
 import type { Currency } from "@moneymap/client/lib/money";
-import { wholeText } from "@moneymap/client/overview/summary";
+import { amountText } from "@moneymap/client/overview/summary";
 import { flowsIn } from "@moneymap/client/reports/flows";
 import type { Period, Pivot } from "@moneymap/client/reports/pivot";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -39,7 +39,7 @@ export function FlowBars({ bars, pivot, home, pickedId, onPick }: Props) {
             key={bar.id}
             accessibilityRole="button"
             accessibilityState={{ selected: isOn }}
-            accessibilityLabel={`${bar.label}: ${wholeText(cameIn, home)} came in, ${wholeText(wentOut, home)} went out`}
+            accessibilityLabel={`${bar.label}: ${amountText(cameIn, home)} came in, ${amountText(wentOut, home)} went out`}
             style={styles.column}
             onPress={() => onPick(bar.id)}
           >

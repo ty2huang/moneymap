@@ -1,8 +1,15 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
-import { dayOf, isToday, type Point, whenOf } from "@moneymap/client/reports/netWorth";
-import { labelledOf, scaleOf, ticksFor } from "@moneymap/client/reports/scale";
+import {
+  dayOf,
+  isToday,
+  monthEndsIn,
+  type Point,
+  stopsIn,
+  whenOf,
+} from "@moneymap/client/reports/netWorth";
+import { labelledOf, rangeOf, scaleOf, ticksFor } from "@moneymap/client/reports/scale";
 import { type MouseEvent, useState } from "react";
 import { useKeptState } from "../app/useKeptState";
 import { usePointerTip } from "../ui/usePointerTip";
@@ -94,16 +101,18 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
   const height = bottom + 34;
   const xOf = scaleOf(dayOf(first), dayOf(last), left, width - RIGHT);
   const xs = points.map((point) => xOf(dayOf(point)));
-  const values = points.flatMap(({ totals }) => lines.map(({ of }) => of(totals)));
-  const ticks = ticksFor(Math.min(0, ...values), Math.max(0, ...values) * 1.04, 5);
+  const [least, most] = rangeOf(points.flatMap(({ totals }) => lines.map(({ of }) => of(totals))));
+  const ticks = ticksFor(Math.min(0, least), Math.max(0, most) * 1.04, 5);
   const yOf = scaleOf(ticks[0] ?? 0, ticks.at(-1) ?? 0, bottom, TOP);
-  const labelled = labelledOf(xs);
+  const monthEnds = monthEndsIn(points);
+  const stops = stopsIn(points);
+  // The pointer can be on a day between two stops.
+  const stop = active === null ? stops.length - 1 : stops.findIndex((i) => i >= active);
+  const labelled = labelledOf(monthEnds.map((i) => xs[i] ?? 0)).map((at) => monthEnds[at] ?? 0);
 
   const textOf = (i: number) => {
     const point = points[i] ?? last;
-    const amounts = lines.map(
-      ({ label, of }) => `${label} ${money(of(point.totals), home, { whole: true })}`,
-    );
+    const amounts = lines.map(({ label, of }) => `${label} ${money(of(point.totals), home)}`);
     return [whenOf(point), ...amounts].join(", ");
   };
   const tipOf = (point: Point) => (
@@ -113,7 +122,7 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
         <span key={label} className="tip-line">
           <i className="is-line" style={{ background: tipColor }} />
           {label}
-          <b>{money(of(point.totals), home, { whole: true })}</b>
+          <b>{money(of(point.totals), home)}</b>
         </span>
       ))}
     </>
@@ -199,14 +208,14 @@ function Plot({ points, home, lines, width }: Props & { lines: Line[]; width: nu
       <input
         type="range"
         className="nw-keys"
-        aria-label="Net worth, investments and cash available at the end of each month"
+        aria-label="Net worth, investments and cash available over time"
         min={0}
-        max={points.length - 1}
-        value={active ?? points.length - 1}
-        aria-valuetext={textOf(active ?? points.length - 1)}
-        onFocus={(e) => chooseByKey(e.currentTarget, active ?? points.length - 1)}
+        max={stops.length - 1}
+        value={stop}
+        aria-valuetext={textOf(stops[stop] ?? 0)}
+        onFocus={(e) => chooseByKey(e.currentTarget, stops[stop] ?? 0)}
         onBlur={leave}
-        onChange={(e) => chooseByKey(e.currentTarget, Number(e.target.value))}
+        onChange={(e) => chooseByKey(e.currentTarget, stops[Number(e.target.value)] ?? 0)}
       />
       {tip}
     </div>

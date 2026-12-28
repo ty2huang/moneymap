@@ -1,8 +1,15 @@
 import type { Totals } from "@moneymap/client/data/reports";
 import { type Currency, compactMoney, money } from "@moneymap/client/lib/money";
 import { monthYearText } from "@moneymap/client/lib/months";
-import { dayOf, isToday, type Point, whenOf } from "@moneymap/client/reports/netWorth";
-import { scaleOf, ticksFor } from "@moneymap/client/reports/scale";
+import {
+  dayOf,
+  isToday,
+  monthEndsIn,
+  type Point,
+  stopsIn,
+  whenOf,
+} from "@moneymap/client/reports/netWorth";
+import { rangeOf, scaleOf, ticksFor } from "@moneymap/client/reports/scale";
 import { useRef } from "react";
 import { StyleSheet, useWindowDimensions, View } from "react-native";
 import Svg, { Circle, Line, Path } from "react-native-svg";
@@ -43,8 +50,8 @@ export function LineChart({ points, home, picked, onPick }: Props) {
   const [first, last] = [points[0], points.at(-1)];
   if (!first || !last) return null;
 
-  const values = points.flatMap(({ totals }) => LINES.map(({ of }) => of(totals)));
-  const ticks = ticksFor(Math.min(0, ...values), Math.max(0, ...values) * 1.04, 4);
+  const [least, most] = rangeOf(points.flatMap(({ totals }) => LINES.map(({ of }) => of(totals))));
+  const ticks = ticksFor(Math.min(0, least), Math.max(0, most) * 1.04, 4);
   const tickTexts = ticks.map((tick) => compactMoney(tick, home));
   const left = Math.max(LEAST_LEFT, ...tickTexts.map((text) => text.length * LETTER + LABEL_GAP));
   const xOf = scaleOf(dayOf(first), dayOf(last), left, width - RIGHT);
@@ -60,13 +67,17 @@ export function LineChart({ points, home, picked, onPick }: Props) {
     const closest = xs.reduce((best, _, i) => (gap(i) < gap(best) ? i : best), 0);
     onPick(closest === lastAt ? null : closest);
   }
+  const stops = stopsIn(points);
   const step = (by: number) => {
-    const next = Math.max(0, Math.min(lastAt, at + by));
+    const next = (by > 0 ? stops.find((i) => i > at) : stops.findLast((i) => i < at)) ?? at;
     onPick(next === lastAt ? null : next);
   };
 
   const middleOf = gapTo((left + width - RIGHT) / 2);
-  const middle = xs.reduce((best, _, i) => (middleOf(i) < middleOf(best) ? i : best), 0);
+  const middle = monthEndsIn(points).reduce(
+    (best, i) => (middleOf(i) < middleOf(best) ? i : best),
+    lastAt,
+  );
   const middleX = xs[middle] ?? 0;
   const hasMiddle =
     middleX - left > LABEL_WIDTH * 1.5 && width - RIGHT - middleX > LABEL_WIDTH * 1.5;
@@ -82,9 +93,7 @@ export function LineChart({ points, home, picked, onPick }: Props) {
         accessibilityValue={{
           text: [
             whenOf(shown),
-            ...LINES.map(
-              ({ label, of }) => `${label} ${money(of(shown.totals), home, { whole: true })}`,
-            ),
+            ...LINES.map(({ label, of }) => `${label} ${money(of(shown.totals), home)}`),
           ].join(", "),
         }}
         accessibilityActions={[{ name: "increment" }, { name: "decrement" }]}

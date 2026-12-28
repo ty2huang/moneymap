@@ -7,7 +7,7 @@ test.each([
   [1, 1000, "<1%"],
   [23, 40, "58%"],
   [0, 100, "0%"],
-  [-25, 1000, "-3%"],
+  [-25, 1000, "−3%"],
   [-1, 1000, "0%"],
   [5, 0, "—"],
 ])("%i of %i is %s", (value, total, text) => expect(shareText(value, total)).toBe(text));
@@ -23,8 +23,8 @@ const totalsOf = (netWorth: number): Totals => ({
 const balancesOf = (totals: Totals | null) => ({ accounts: new Map(), totals });
 const history: NetWorth = {
   points: [
-    { date: "2026-01-31", totals: totalsOf(1) },
-    { date: "2026-02-10", totals: totalsOf(2) },
+    { date: "2026-01-31", totals: totalsOf(1), leftOut: ["USD"] },
+    { date: "2026-02-10", totals: totalsOf(2), leftOut: [] },
   ],
   leftOut: ["USD"],
 };

@@ -32,11 +32,10 @@ export const stocksIn = (positions: readonly Position[]): Position[] =>
   );
 
 // What to know about the amounts.
-export function notesOn(positions: readonly Position[], home: Currency): string[] {
+export function notesOn(positions: readonly Position[]): string[] {
   const unpriced = new Set(positions.filter((h) => h.price === null).map(stockKey)).size;
   return [
     positions.some(isDownloaded) && "Prices from Yahoo Finance",
-    positions.some(({ currency }) => currency !== home) && `Values and gains in ${home}`,
     unpriced > 0 && `Without ${unpriced} that ${unpriced === 1 ? "has" : "have"} no price`,
   ].filter((note) => note !== false);
 }
@@ -48,7 +47,7 @@ export const leftOutOf = (positions: readonly Position[]): Currency[] => [
   ),
 ];
 
-// Cents in the household's currency.
+// Cents, all in one currency.
 export interface Sums {
   value: number | null;
   gain: number | null;
@@ -62,8 +61,9 @@ const RECENT_DAYS = 7;
 export const isDownloaded = ({ priceFrom }: Pick<Holding, "priceFrom">) =>
   priceFrom?.what === "market" && daysSince(priceFrom.date) <= RECENT_DAYS;
 
-// One stock on one side, in every account that holds it.
+// One stock on one side, in every account that holds it. Its sums are in the household's currency.
 export interface HeldStock extends Sums {
+  own: Sums;
   id: string;
   symbol: string;
   exchange: string;
@@ -78,15 +78,20 @@ export interface HeldStock extends Sums {
   parts: Position[];
 }
 
-export const sumsOf = ({ valueHome: value, gainHome: gain }: Holding): Sums => ({
+const withCost = (value: number | null, gain: number | null): Sums => ({
   value,
   gain,
   cost: value === null || gain === null ? null : Math.abs(value - gain),
 });
 
+// In the household's currency.
+export const sumsOf = (h: Holding): Sums => withCost(h.valueHome, h.gainHome);
+// In its account's currency, which is known without an exchange rate too.
+export const ownSumsOf = (h: Holding): Sums => withCost(h.value, h.gain);
+
 // Without the ones that aren't known. Null if none are.
-export function knownSums(list: readonly Holding[]): Sums {
-  const all = list.map(sumsOf);
+export function knownSums(list: readonly Holding[], of = sumsOf): Sums {
+  const all = list.map(of);
   const total = (key: keyof Sums) => {
     const known = all.flatMap((sums) => sums[key] ?? []);
     return known.length ? known.reduce((sum, cents) => sum + cents, 0) : null;
@@ -94,8 +99,28 @@ export function knownSums(list: readonly Holding[]): Sums {
   return { value: total("value"), gain: total("gain"), cost: total("cost") };
 }
 
-const isKnown = (of: (h: Holding) => number | null, list: readonly Holding[]) =>
-  list.every((h) => of(h) !== null);
+// Null if any isn't known.
+function wholeSums(list: readonly Holding[], of: typeof sumsOf): Sums {
+  const all = list.map(of);
+  const { value, gain, cost } = knownSums(list, of);
+  const isValued = all.every((sums) => sums.value !== null);
+  const isGainKnown = isValued && all.every((sums) => sums.gain !== null);
+  return {
+    value: isValued ? value : null,
+    gain: isGainKnown ? gain : null,
+    cost: isGainKnown ? cost : null,
+  };
+}
+
+export interface CurrencySums extends Sums {
+  currency: Currency;
+}
+
+// What's known of each currency in itself, with the household's first.
+export const sumsByCurrency = (positions: readonly Position[], home: Currency): CurrencySums[] =>
+  [...groupBy(positions, ({ currency }) => currency)]
+    .map(([currency, list]) => ({ currency, ...knownSums(list, ownSumsOf) }))
+    .sort((a, b) => Number(b.currency === home) - Number(a.currency === home));
 
 const sizeOf = ({ valueHome }: Holding) => Math.abs(valueHome ?? 0);
 
@@ -104,9 +129,6 @@ function stockOf(id: string, parts: Position[]): HeldStock | null {
   if (!first) return null;
   const shares = parts.reduce((sum, h) => sum + h.shares, 0);
   const paid = parts.reduce((sum, h) => sum + (h.shares / shares) * (h.averagePrice ?? 0), 0);
-  const known = knownSums(parts);
-  const isValued = isKnown((h) => h.valueHome, parts);
-  const isGainKnown = isValued && isKnown((h) => h.gainHome, parts);
   return {
     id,
     symbol: first.symbol,
@@ -117,10 +139,9 @@ function stockOf(id: string, parts: Position[]): HeldStock | null {
     priceFrom: first.priceFrom,
     isUnclear: first.isUnclear,
     shares,
-    averagePrice: isKnown((h) => h.averagePrice, parts) ? Math.round(paid) : null,
-    value: isValued ? known.value : null,
-    gain: isGainKnown ? known.gain : null,
-    cost: isGainKnown ? known.cost : null,
+    averagePrice: parts.every((h) => h.averagePrice !== null) ? Math.round(paid) : null,
+    ...wholeSums(parts, sumsOf),
+    own: wholeSums(parts, ownSumsOf),
     parts: [...parts].sort((a, b) => sizeOf(b) - sizeOf(a)),
   };
 }

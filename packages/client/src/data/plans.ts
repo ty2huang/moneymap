@@ -92,5 +92,5 @@ export function roomDay(plan: Plan, today: string): string {
   return dateOn(month < NOTICE_MONTH ? year - 1 : year, 1, RRSP_DAYS_FOR_LAST_YEAR + 1);
 }
 
-// Room is always in CAD, whatever the household's currency is. Cents only show if there are some.
-export const cad = (cents: number) => money(cents, "CAD", { whole: cents % 100 === 0 });
+// Room is always in CAD, whatever the household's currency is.
+export const cad = (cents: number) => money(cents, "CAD");
