@@ -97,6 +97,11 @@ func RemoveAll(ctx context.Context, path string) error {
 	return retry(ctx, func() error { return os.RemoveAll(path) })
 }
 
+// RemoveAllIn is RemoveAll for a folder inside root, which it never leaves through a link.
+func RemoveAllIn(ctx context.Context, root *os.Root, name string) error {
+	return retry(ctx, func() error { return root.RemoveAll(name) })
+}
+
 func retry(ctx context.Context, do func() error) error {
 	for try := 1; ; try++ {
 		err := do()

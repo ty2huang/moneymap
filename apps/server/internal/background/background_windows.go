@@ -161,10 +161,18 @@ func Install(address string) error {
 	return nil
 }
 
-// Uninstall removes the service and the program, and keeps the records.
-func Uninstall() error {
+// Uninstall removes the service and the program.
+func Uninstall(o UninstallOptions) error {
+	deleteData := o.DeleteData
 	f, s, err := prepare()
 	if err != nil {
+		return err
+	}
+	if deleteData != nil {
+		if err := deleteData.approve(foldersWith(f.data, f.updater())); err != nil {
+			return err
+		}
+	} else if err := checkUpdateFolders(f.data, f.updater()); err != nil {
 		return err
 	}
 	// Windows won't delete it while it's running.
@@ -180,7 +188,15 @@ func Uninstall() error {
 			return err
 		}
 	}
-	if err := removeUpdater(f); err != nil {
+	if err := removeUpdaterService(); err != nil {
+		return err
+	}
+	// Before the program is gone, so that this can be tried again.
+	if deleteData != nil {
+		if err := deleteData.delete(foldersWith(f.data, f.updater())); err != nil {
+			return err
+		}
+	} else if err := o.removeUpdaterFiles(f.data, f.updater()); err != nil {
 		return err
 	}
 	if err := removeProgram(f.exe()); err != nil {
@@ -189,7 +205,11 @@ func Uninstall() error {
 	if err := removeFromSearchPath(f.program); err != nil {
 		return err
 	}
-	printUninstalled(f.data)
+	if deleteData == nil {
+		printUninstalled(f.data)
+		return nil
+	}
+	printDeleted(f.data)
 	return nil
 }
 

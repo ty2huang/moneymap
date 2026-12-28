@@ -78,6 +78,11 @@ func parseName(name, householdID string) (at time.Time, reason Reason, ok bool) 
 	return at, reason, ours && whole && unique && err == nil
 }
 
+// isBackup is also true for other households' backups.
+func isBackup(name string) bool {
+	return strings.HasPrefix(name, "moneymap-") && strings.HasSuffix(name, extension)
+}
+
 // list returns the household's backups, newest first. Ones from the future come last, because they were made while the clock
 // was wrong.
 func list(folder, householdID string, now time.Time) ([]Backup, error) {
@@ -108,14 +113,18 @@ func list(folder, householdID string, now time.Time) ([]Backup, error) {
 
 func newestFirst(backups []Backup, now time.Time) {
 	slices.SortFunc(backups, func(a, b Backup) int {
-		if isAhead := a.MadeAt.After(now); isAhead != b.MadeAt.After(now) {
-			if isAhead {
-				return 1
-			}
-			return -1
-		}
-		return cmp.Or(b.MadeAt.Compare(a.MadeAt), strings.Compare(b.Path, a.Path))
+		return cmp.Or(compareDates(a.MadeAt, b.MadeAt, now), strings.Compare(b.Path, a.Path))
 	})
+}
+
+func compareDates(a, b, now time.Time) int {
+	if ahead := a.After(now); ahead != b.After(now) {
+		if ahead {
+			return 1
+		}
+		return -1
+	}
+	return b.Compare(a)
 }
 
 // prune keeps made, the last one this server made, and the newest of the others. made isn't always the newest of all:

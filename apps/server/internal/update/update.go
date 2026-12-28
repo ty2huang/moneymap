@@ -47,7 +47,7 @@ type Options struct {
 	// the server before it has installed everything that this depends on.
 	Package func() (string, error)
 	Source  release.Source
-	// Dir is the server's data folder, and Inbox a folder in it that's only used for updates.
+	// Dir is the server's data folder, and Inbox is where it sends requests to the updater.
 	Dir, Inbox string
 
 	// BackUp backs up the household's records, if there are any.
@@ -432,9 +432,6 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 		return "", fmt.Errorf("backing up the records: %w", err)
 	}
 	u.enter(Installing)
-	if err := fileswap.RemoveAll(ctx, u.options.Inbox); err != nil {
-		return "", err
-	}
 	current, err := u.options.Source.Version(ctx, u.options.Version)
 	if err != nil {
 		return "", fmt.Errorf("finding this version, to go back to if the new one doesn't work: %w", err)
@@ -443,8 +440,12 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 	if err != nil {
 		return "", err
 	}
+	dir, err := updater.Downloads(ctx, u.options.Inbox, file)
+	if err != nil {
+		return "", err
+	}
 	for folder, r := range map[string]release.Release{updater.NewFolder: u.latest, updater.OldFolder: current} {
-		if err := r.Download(ctx, file, filepath.Join(u.options.Inbox, folder)); err != nil {
+		if err := r.Download(ctx, file, filepath.Join(dir, folder)); err != nil {
 			return "", err
 		}
 	}
@@ -453,7 +454,7 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 		return "", errMoving
 	}
 	id = uuid.NewString()
-	return id, updater.Ask(ctx, u.options.Inbox, id)
+	return id, updater.Ask(ctx, dir, id)
 }
 
 // handOver only returns if the update fails or ctx is done, because an update that works ends this server.

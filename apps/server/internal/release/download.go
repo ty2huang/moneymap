@@ -3,7 +3,6 @@ package release
 import (
 	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -87,13 +86,13 @@ func (s Source) read(ctx context.Context, folder string) (Release, error) {
 	return Release{Manifest: m, signed: signed, folder: folder}, err
 }
 
-// Download puts the manifest and one of the files in dir, which it empties first.
+// Download writes the manifest and the requested file in a reserved staging directory.
 func (r Release) Download(ctx context.Context, name, dir string) error {
 	file, err := r.File(name)
 	if err != nil {
 		return err
 	}
-	if err := errors.Join(fileswap.RemoveAll(ctx, dir), os.MkdirAll(dir, 0o700)); err != nil {
+	if err := os.MkdirAll(dir, 0o700); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, fileLimit)
@@ -103,10 +102,11 @@ func (r Release) Download(ctx context.Context, name, dir string) error {
 		return err
 	}
 	defer func() { _ = body.Close() }()
-	if err := file.CopyTo(filepath.Join(dir, name), body); err != nil {
+	path := filepath.Join(dir, name)
+	if err := file.CopyTo(path, body); err != nil {
 		return err
 	}
-	return os.WriteFile(filepath.Join(dir, ManifestName), r.signed, 0o600)
+	return fileswap.Write(ctx, filepath.Join(dir, ManifestName), r.signed)
 }
 
 func get(ctx context.Context, url string) (io.ReadCloser, error) {

@@ -30,6 +30,8 @@ const (
 	// the household.
 	arriving = ".arriving-"
 	partial  = ".part"
+	// Records that this server had when the household moved here again.
+	beforeMove = ".before-move"
 
 	tryAgainAfter = 10 * time.Second
 	// The old server copies its whole database before it sends the first piece.
@@ -249,7 +251,7 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 	if err != nil {
 		return err
 	}
-	if err := fileswap.Rename(ctx, path, path+".before-move"); err != nil && !errors.Is(err, fs.ErrNotExist) {
+	if err := fileswap.Rename(ctx, path, path+beforeMove); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
 	// SQLite would apply these to the new database.

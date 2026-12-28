@@ -88,4 +88,120 @@ if ((Get-ItemProperty $run).'MoneyMap Server') { Fail 'Windows still runs it whe
 if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service is still there' }
 if (Get-RunningVersion) { Fail 'the server is still running' }
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
+
+Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
+Add-Type -Namespace Native -Name Mouse -MemberDefinition '[DllImport("user32.dll")] public static extern void mouse_event(uint flags, int x, int y, uint data, UIntPtr extra);'
+function Get-Uninstaller { Get-Process unins000, _unins*, _iu* -ErrorAction SilentlyContinue }
+function Wait-Button($name) {
+  $isButton = [Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty, [Windows.Automation.ControlType]::Button)
+  for ($end = (Get-Date).AddSeconds(60); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) {
+    $processes = (Get-Uninstaller).Id
+    foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
+      try {
+        if ($window.Current.ProcessId -notin $processes) { continue }
+        foreach ($button in $window.FindAll('Descendants', $isButton)) {
+          # Big buttons also have a second line.
+          if ($button.Current.Name -like "$name*") { return $button }
+        }
+      }
+      catch [Windows.Automation.ElementNotAvailableException] { <# The window just closed. #> }
+    }
+  }
+  Save-Screen 'missing'
+  Fail "the uninstaller has no button $name"
+}
+function Save-Screen($name) {
+  $screen = [Windows.Forms.Screen]::PrimaryScreen.Bounds
+  $picture = [Drawing.Bitmap]::new($screen.Width, $screen.Height)
+  [Drawing.Graphics]::FromImage($picture).CopyFromScreen(0, 0, 0, 0, $picture.Size)
+  New-Item -ItemType Directory -Force screenshots | Out-Null
+  $picture.Save("$PWD\screenshots\$name.png")
+}
+function Test-InFront($button) {
+  $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
+  $window = $button
+  while (($parent = $walker.GetParent($window)) -ne [Windows.Automation.AutomationElement]::RootElement) { $window = $parent }
+  $area = $window.Current.BoundingRectangle
+  $processes = (Get-Uninstaller).Id
+  # The edges are left out, because Windows counts the shadow as part of the window.
+  foreach ($x in 0.1, 0.5, 0.9) {
+    foreach ($y in 0.1, 0.5, 0.9) {
+      $point = [Windows.Point]::new($area.X + $x * $area.Width, $area.Y + $y * $area.Height)
+      if ([Windows.Automation.AutomationElement]::FromPoint($point).Current.ProcessId -notin $processes) { return $false }
+    }
+  }
+  return $true
+}
+# With the mouse, because Windows decides by that which window may come to the front.
+function Push-Button($name, $picture) {
+  $button = Wait-Button $name
+  Start-Sleep 1
+  if ($picture) { Save-Screen $picture }
+  if (-not (Test-InFront $button)) {
+    Save-Screen 'covered'
+    Fail "another window covers the question with the button $name"
+  }
+  $point = $button.GetClickablePoint()
+  [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($point.X, $point.Y)
+  [Native.Mouse]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero) # Left button down
+  [Native.Mouse]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) # Left button up
+}
+function Open-Uninstaller {
+  Start-Process "$folder\unins000.exe" -ArgumentList "/LOG=`"$log`""
+  # Windows brings it to the front when a person opens it, but not when a script does.
+  $button = Wait-Button 'Yes'
+  Start-Sleep 1
+  $button.SetFocus()
+  Push-Button 'Yes'
+}
+function Wait-Closed {
+  for ($end = (Get-Date).AddSeconds(60); (Get-Date) -lt $end; Start-Sleep -Milliseconds 300) {
+    if (-not (Get-Uninstaller)) { return }
+  }
+  Save-Screen 'open'
+  Fail 'the uninstaller is still open'
+}
+
+Step 'Uninstall by hand, but cancel'
+$appFolder = "$env:LOCALAPPDATA\MoneyMap Server"
+Invoke-Silently $New
+$oldNote = "$env:APPDATA\MoneyMap Server\tray-hidden"
+New-Item -ItemType File -Force $oldNote | Out-Null
+$app = [Diagnostics.Process]::Start("$folder\moneymap-server-desktop.exe", '-tray')
+if (-not $app.WaitForExit(30000)) { Fail "the desktop app doesn't keep that its icon is hidden in $appFolder" }
+if ((Test-Path $oldNote) -or -not (Test-Path "$appFolder\tray-hidden")) { Fail "the old tray setting didn't move" }
+Open-Uninstaller
+Push-Button 'Cancel' 'choice'
+Wait-Closed
+Assert-Installed $NewVersion
+
+Step 'Uninstall by hand, and keep the records'
+Open-Uninstaller
+Push-Button 'Delete them too'
+Push-Button 'Go back'
+Push-Button 'Keep them on this computer'
+Push-Button 'OK'
+Wait-Closed
+if (Test-Path $folder) { Fail "$folder still has $(Get-ChildItem $folder)" }
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'uninstalling removed the records' }
+
+Step 'Uninstall by hand, and delete everything'
+Invoke-Silently $New
+Assert-Installed $NewVersion
+if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
+Open-DesktopApp | Out-Null
+# The warning says more if there are records.
+New-Item -ItemType File "$env:ProgramData\MoneyMap\household-1b4e28ba-2fa1-41d2-883f-0016d3cca427.db" | Out-Null
+if (-not (Test-Path "$appFolder\EBWebView")) { Fail "the desktop app doesn't use $appFolder" }
+Open-Uninstaller
+Push-Button 'Delete them too'
+Push-Button 'Go back'
+Push-Button 'Delete them too'
+Push-Button 'Uninstall and delete everything' 'warning'
+Push-Button 'OK'
+Wait-Closed
+foreach ($left in $folder, "$env:ProgramData\MoneyMap", $appFolder, "$env:APPDATA\MoneyMap Server") {
+  if (Test-Path $left) { Fail "$left still has $(Get-ChildItem $left)" }
+}
+if (Get-Service MoneyMap* -ErrorAction SilentlyContinue) { Fail 'a service is still there' }
 Write-Host 'Everything passed.'

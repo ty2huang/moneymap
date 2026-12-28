@@ -23,18 +23,24 @@ type keys struct {
 }
 
 func loadKeys(ctx context.Context, path string) (*keys, error) {
-	k := &keys{path: path}
-	data, err := os.ReadFile(path)
-	if errors.Is(err, fs.ErrNotExist) {
-		made, err := age.GenerateHybridIdentity()
-		if err != nil {
-			return nil, err
-		}
-		return k, k.add(ctx, made)
+	k, err := readKeys(path)
+	if !errors.Is(err, fs.ErrNotExist) {
+		return k, err
 	}
+	made, err := age.GenerateHybridIdentity()
 	if err != nil {
 		return nil, err
 	}
+	k = &keys{path: path}
+	return k, k.add(ctx, made)
+}
+
+func readKeys(path string) (*keys, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return nil, err
+	}
+	k := &keys{path: path}
 	identities, err := age.ParseIdentities(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)

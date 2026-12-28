@@ -9,7 +9,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"time"
@@ -45,11 +44,31 @@ type State struct {
 
 func statePath(dir string) string { return filepath.Join(dir, "state.json") }
 
+// Discard cancels a stopped updater's work when switching installers. Forget the request first so it can't be
+// mistaken for a new one after the state is gone. Neither directory is exclusively ours to delete.
+func Discard(dir, inbox string) error {
+	ctx := context.Background()
+	if last, err := ReadState(dir); err == nil && last.RequestID != "" {
+		if err := Clean(ctx, inbox, last); err != nil {
+			return err
+		}
+	}
+	for _, folder := range []string{inbox, filepath.Join(inbox, downloadDir)} {
+		if err := checkDirectory(folder); err != nil {
+			return err
+		}
+		if err := cancelRequest(ctx, folder); err != nil {
+			return err
+		}
+	}
+	return removeUpdateFile(ctx, statePath(dir))
+}
+
 // ReadState returns an empty state if there was never an update. dir is Updater.Dir.
 func ReadState(dir string) (State, error) {
 	var state State
 	data, err := os.ReadFile(statePath(dir))
-	if errors.Is(err, fs.ErrNotExist) {
+	if errors.Is(err, os.ErrNotExist) {
 		return state, nil
 	}
 	if err != nil {

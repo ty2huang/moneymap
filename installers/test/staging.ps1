@@ -91,6 +91,7 @@ Step 'Install the real server'
 Invoke-Silently $realSetup
 if (-not (Get-RunningVersion $realServer)) { Fail "the real server isn't running" }
 $realBefore = Get-Everything $realServer
+$realKey = (Get-FileHash "$($realServer.Data)\server-key.pem").Hash
 $pathBefore = Get-SearchPath
 $realApp = Open-DesktopApp $realServer
 
@@ -156,5 +157,11 @@ if ((Get-FileHash "$($staging.Data)\server-key.pem").Hash -ne $key) { Fail 'inst
 $stagingBefore = Get-Everything $staging
 Uninstall $realServer
 Assert-Unchanged $staging $stagingBefore
+
+Step 'Delete everything of the staging one, and keep the real records'
+& "$($staging.Folder)\moneymap-server-staging.exe" uninstall --delete-data --yes
+if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
+if (Test-Path $staging.Data) { Fail "$($staging.Data) still has $(Get-ChildItem $staging.Data)" }
+if ((Get-FileHash "$($realServer.Data)\server-key.pem").Hash -ne $realKey) { Fail 'that changed the real records' }
 Uninstall $staging
 Write-Host 'Everything passed.'

@@ -74,15 +74,54 @@ expect_version "$new_version"
 grep -q "$backups" "$data/backup-settings.json" || fail "the update lost the backup folder"
 
 step "Uninstall with the installed program"
+mkdir -p "$data/update"
+printf '%s\n' '{"id":"personal"}' >"$data/update/request.json"
 "$program" uninstall
+[ "$(cat "$data/update/request.json")" = '{"id":"personal"}' ] || fail "uninstalling removed a personal file"
 [ ! -e "$program" ] || fail "the program is still there"
 if systemctl --user cat moneymap-server >/dev/null 2>&1; then fail "the service is still there"; fi
 if curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null; then fail "the server is still running"; fi
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "uninstalling removed the records"
 
+step "Install and uninstall with linked records"
+mv "$data" "$data.link-target"
+ln -s "$data.link-target" "$data"
+install_from "$new"
+expect_version "$new_version"
+mkdir -p "$data/updater"
+touch "$data/updater/kept"
+if "$program" uninstall --delete-data --yes; then fail "it accepted a link for deletion"; fi
+expect_version "$new_version"
+"$program" uninstall 2>&1 | grep -F "Keeping $data/updater"
+[ -f "$data/updater/kept" ] || fail "it deleted through a link"
+if systemctl --user cat moneymap-server-updater >/dev/null 2>&1; then fail "the updater is still there"; fi
+unlink "$data"
+mv "$data.link-target" "$data"
+
 step "Install again, with the records that were kept"
 install_from "$new"
 expect_version "$new_version"
 [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "installing again replaced the records"
-"$program" uninstall
+
+step "Uninstall and delete everything"
+expect_nothing_changed() {
+  expect_version "$new_version"
+  [ "$(sha256sum "$data/server-key.pem")" = "$key" ] || fail "$1"
+}
+"$program" uninstall --delete-data --dry-run | grep -F "$data"
+expect_nothing_changed "a dry run deleted something"
+if echo no | "$program" uninstall --delete-data; then fail "it uninstalled without a yes"; fi
+if "$program" uninstall --delete-data </dev/null; then fail "it uninstalled without an answer"; fi
+expect_nothing_changed "it deleted something without a yes"
+mkdir "$data/mine"
+"$program" backup folder "$data/mine"
+if "$program" uninstall --delete-data --yes; then fail "it deleted a folder that was chosen for backups"; fi
+expect_nothing_changed "it deleted something along with a folder that was chosen for backups"
+"$program" backup folder "$backups"
+echo delete | "$program" uninstall --delete-data
+[ ! -e "$data" ] || fail "the records are still there"
+[ ! -e "$program" ] || fail "the program is still there"
+if systemctl --user cat moneymap-server >/dev/null 2>&1; then fail "the service is still there"; fi
+if curl -fsS http://127.0.0.1:47821/healthz 2>/dev/null; then fail "the server is still running"; fi
+[ -s "$backups/About these MoneyMap backups.txt" ] || fail "it deleted the chosen backup folder"
 echo "Everything passed."

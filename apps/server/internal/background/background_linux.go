@@ -82,8 +82,10 @@ func Install(address string) error {
 	if err := startService(f, programInUnit); err != nil {
 		return err
 	}
-	if err := putUpdater(f, programInUnit); err != nil {
-		return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+	if !isPackaged(programInUnit) {
+		if err := putUpdater(f, programInUnit); err != nil {
+			return fmt.Errorf("the server is running, but it can't update itself: %w", err)
+		}
 	}
 	if err := waitUntilUp(address); err != nil {
 		return fmt.Errorf("the server was installed but isn't answering; see journalctl --user -u %s: %w", unit, err)
@@ -92,19 +94,44 @@ func Install(address string) error {
 	return nil
 }
 
-// Uninstall removes the service and the program, and keeps the records. It leaves lingering on, because other programs
-// may need it.
-func Uninstall() error {
+// Uninstall removes the service and the program. It leaves lingering on, because other programs may need it.
+func Uninstall(o UninstallOptions) error {
+	deleteData := o.DeleteData
 	f, err := prepare()
 	if err != nil {
 		return err
 	}
+	if deleteData != nil {
+		if err := deleteData.approve(foldersWith(f.data, "")); err != nil {
+			return err
+		}
+	} else if _, err := os.Stat(f.updaterUnit()); err == nil {
+		if _, err := checkUpdaterUninstall(f.data, filepath.Join(f.data, "updater")); err != nil {
+			return err
+		}
+	}
 	// First, because an update that's going on would start the server again.
-	if err := removeUpdater(f); err != nil {
+	hadUpdater, err := disableUpdater(f)
+	if err != nil {
 		return err
 	}
 	if _, err := os.Stat(f.unit); err == nil {
 		if err := systemctl("disable", "--now", unit); err != nil {
+			return err
+		}
+	}
+	// Before the program is gone, so that this can be tried again.
+	if deleteData != nil {
+		if err := deleteData.delete(foldersWith(f.data, "")); err != nil {
+			return err
+		}
+	} else if hadUpdater {
+		if err := o.removeUpdaterFiles(f.data, filepath.Join(f.data, "updater")); err != nil {
+			return err
+		}
+	}
+	if hadUpdater {
+		if err := os.Remove(f.updaterUnit()); err != nil {
 			return err
 		}
 	}
@@ -116,8 +143,22 @@ func Uninstall() error {
 	if err := systemctl("daemon-reload"); err != nil {
 		return err
 	}
-	printUninstalled(f.data)
+	if deleteData == nil {
+		printUninstalled(f.data)
+		return nil
+	}
+	printDeleted(f.data)
+	printLeftOnSystem()
 	return nil
+}
+
+func printLeftOnSystem() {
+	if self, err := os.Executable(); err == nil && isPackaged(self) {
+		fmt.Printf("To remove its desktop app too, run: sudo apt purge %s\n", edition.Current.Command)
+	}
+	if staysOnAfterSignOut() {
+		fmt.Println("Your programs can still run while you're signed out. If nothing else needs that, run: loginctl disable-linger")
+	}
 }
 
 func prepare() (files, error) {
@@ -133,17 +174,20 @@ func prepare() (files, error) {
 
 // stayOnAfterSignOut also makes the person's services start with the computer.
 func stayOnAfterSignOut() error {
-	user := strconv.Itoa(os.Getuid())
 	// Turning it on again can be refused even when an administrator already did it.
-	if out, err := exec.Command("loginctl", "show-user", user, "--property=Linger", "--value").Output(); err == nil &&
-		strings.TrimSpace(string(out)) == "yes" {
+	if staysOnAfterSignOut() {
 		return nil
 	}
 	if err := command("loginctl", "enable-linger"); err != nil {
 		return fmt.Errorf("this computer doesn't let you keep programs running after you sign out; "+
-			"run this, then install again:\n  sudo loginctl enable-linger %s\n%w", user, err)
+			"run this, then install again:\n  sudo loginctl enable-linger %d\n%w", os.Getuid(), err)
 	}
 	return nil
+}
+
+func staysOnAfterSignOut() bool {
+	out, err := exec.Command("loginctl", "show-user", strconv.Itoa(os.Getuid()), "--property=Linger", "--value").Output()
+	return err == nil && strings.TrimSpace(string(out)) == "yes"
 }
 
 // Linux lets a running program be replaced.
@@ -160,8 +204,8 @@ func putProgram(f files, address string) (programInUnit string, err error) {
 	if err := checkFree(address); err != nil {
 		return "", err
 	}
-	// Terminals would find an older copy in the home folder first.
-	if err := os.Remove(f.program); err != nil && !os.IsNotExist(err) {
+	// The package uses a different updater, but both servers use the same inbox.
+	if err := retireUserInstall(f); err != nil {
 		return "", err
 	}
 	return self, nil

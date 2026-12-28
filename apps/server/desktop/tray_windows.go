@@ -22,6 +22,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/background"
 	"github.com/ty2huang/moneymap/apps/server/internal/control"
 	"github.com/ty2huang/moneymap/apps/server/internal/edition"
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 )
 
@@ -240,10 +241,10 @@ func (t *tray) show() error {
 	return nil
 }
 
-// hiddenNote is a file that's there while this person doesn't want the icon.
+// An empty file means hidden. Saving an explicit "shown" prevents a stale roaming preference from overriding it.
 func hiddenNote() (string, error) {
-	settings, err := os.UserConfigDir()
-	return filepath.Join(settings, folderName, "tray-hidden"), err
+	cache, err := os.UserCacheDir()
+	return filepath.Join(cache, folderName, "tray-hidden"), err
 }
 
 func isTrayHidden() bool {
@@ -251,8 +252,42 @@ func isTrayHidden() bool {
 	if err != nil {
 		return false
 	}
-	_, err = os.Stat(note)
-	return err == nil
+	if data, err := os.ReadFile(note); err == nil {
+		return string(data) != "shown"
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return false
+	}
+	if old := roamingNote(note); old != "" {
+		if info, err := os.Lstat(old); err == nil && info.Mode().IsRegular() {
+			if err := setTrayHidden(true); err != nil {
+				slog.Warn("moving the hidden icon setting", "error", err)
+			} else if err := os.Remove(old); err == nil {
+				_ = os.Remove(filepath.Dir(old))
+			} else if !errors.Is(err, fs.ErrNotExist) {
+				slog.Warn("removing the old icon setting", "error", err)
+			}
+			return true
+		}
+	}
+	return false
+}
+
+// Only this person can locate their own redirected roaming folder.
+func roamingNote(local string) string {
+	settings, err := os.UserConfigDir()
+	if err != nil {
+		return ""
+	}
+	old := filepath.Join(settings, folderName, "tray-hidden")
+	if pathKey(old) == pathKey(local) {
+		return ""
+	}
+	a, errA := os.Stat(filepath.Dir(old))
+	b, errB := os.Stat(filepath.Dir(local))
+	if errA == nil && errB == nil && os.SameFile(a, b) {
+		return ""
+	}
+	return old
 }
 
 func setTrayHidden(isHidden bool) error {
@@ -260,16 +295,13 @@ func setTrayHidden(isHidden bool) error {
 	if err != nil {
 		return err
 	}
-	if !isHidden {
-		if err := os.Remove(note); !errors.Is(err, fs.ErrNotExist) {
-			return err
-		}
-		return nil
-	}
 	if err := os.MkdirAll(filepath.Dir(note), 0o700); err != nil {
 		return err
 	}
-	return os.WriteFile(note, nil, 0o600)
+	if isHidden {
+		return fileswap.Write(context.Background(), note, nil)
+	}
+	return fileswap.Write(context.Background(), note, []byte("shown"))
 }
 
 const endLimit = 10 * time.Second

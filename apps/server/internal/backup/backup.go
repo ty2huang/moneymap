@@ -127,7 +127,7 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 			return nil, err
 		}
 	}
-	if b.keys, err = loadKeys(ctx, filepath.Join(dir, "recovery-keys.txt")); err != nil {
+	if b.keys, err = loadKeys(ctx, b.keysPath()); err != nil {
 		return nil, err
 	}
 	if err := b.readSettings(&b.settings); err != nil && !errors.Is(err, fs.ErrNotExist) {
@@ -148,6 +148,7 @@ func (b *Backups) readSettings(into *settings) error {
 }
 
 func (b *Backups) settingsPath() string   { return filepath.Join(b.dir, "backup-settings.json") }
+func (b *Backups) keysPath() string       { return filepath.Join(b.dir, "recovery-keys.txt") }
 func (b *Backups) standardFolder() string { return filepath.Join(b.dir, "backups") }
 
 // workFolder is for unencrypted copies, which are deleted right after use.

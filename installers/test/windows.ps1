@@ -150,6 +150,22 @@ Step 'Install again, with the records that were kept'
 if ((Install $New) -ne 0) { Fail "it didn't install again" }
 Assert-Version $NewVersion
 if ((Get-FileHash $key).Hash -ne $before) { Fail 'installing again replaced the records' }
-& $program uninstall
+
+Step 'Uninstall and delete everything'
+function Assert-NothingChanged {
+  Assert-Version $NewVersion
+  if ((Get-FileHash $key).Hash -ne $before) { Fail 'it deleted something' }
+}
+& $program uninstall --delete-data --dry-run
+if ($LASTEXITCODE -ne 0) { Fail "it didn't say what it would delete" }
+Assert-NothingChanged
+'no' | & $program uninstall --delete-data
+if ($LASTEXITCODE -eq 0) { Fail 'it uninstalled without a yes' }
+Assert-NothingChanged
+'delete' | & $program uninstall --delete-data
 if ($LASTEXITCODE -ne 0) { Fail "it didn't uninstall" }
+if (Test-Path $data) { Fail "$data still has $(Get-ChildItem $data)" }
+if (Test-Path "$env:ProgramFiles\MoneyMap") { Fail 'the program is still there' }
+if (Get-Service MoneyMap -ErrorAction SilentlyContinue) { Fail 'the service is still there' }
+if (-not (Get-Content (Join-Path $backups 'About these MoneyMap backups.txt'))) { Fail 'it deleted the chosen backup folder' }
 Write-Host 'Everything passed.'

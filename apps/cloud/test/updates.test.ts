@@ -37,6 +37,18 @@ async function afterMinutes<T>(minutes: number, check: () => Promise<T>): Promis
   }
 }
 
+// Without this, a computer counts as gone 75 seconds after it was last heard, and slow tests use up some of those.
+async function staysConnected(computer: HomeComputer, minutes: number) {
+  await runInDurableObject(exports.HomeServer.getByName(computer.id), (_, state) => {
+    for (const socket of state.getWebSockets()) {
+      socket.serializeAttachment({
+        ...socket.deserializeAttachment(),
+        provedAt: Date.now() + minutes * MINUTE,
+      });
+    }
+  });
+}
+
 async function reconnect(computer: HomeComputer, options: object) {
   await computer.connect(options);
   await computer.next("assignment");
@@ -78,24 +90,18 @@ test("a failed update can be tried again", async () => {
 test("a server that doesn't answer or come back isn't updating anymore", async () => {
   const { computer, update, server, report } = await household();
   await update();
+  await staysConnected(computer, 1);
   expect(await afterMinutes(1, server)).toMatchObject({ state: ServerState.ONLINE });
   await report(UpdateState.RESTARTING, { state: ServerState.UPDATING });
   computer.disconnect();
-  expect(await afterMinutes(14, server)).toMatchObject({ state: ServerState.UPDATING });
-  expect(await afterMinutes(16, server)).toMatchObject({ state: ServerState.OFFLINE });
+  expect(await afterMinutes(15, server)).toMatchObject({ state: ServerState.UPDATING });
+  expect(await afterMinutes(17, server)).toMatchObject({ state: ServerState.OFFLINE });
 });
 
 test("a server that updates for long can still be gone for a moment", async () => {
   const { computer, server, report } = await household();
   await report(UpdateState.RESTARTING, { state: ServerState.UPDATING });
-  await runInDurableObject(exports.HomeServer.getByName(computer.id), (_, state) => {
-    for (const socket of state.getWebSockets()) {
-      socket.serializeAttachment({
-        ...socket.deserializeAttachment(),
-        provedAt: Date.now() + 20 * MINUTE,
-      });
-    }
-  });
+  await staysConnected(computer, 20);
   computer.disconnect();
   expect(await afterMinutes(30, server)).toMatchObject({ state: ServerState.UPDATING });
   expect(await afterMinutes(36, server)).toMatchObject({ state: ServerState.OFFLINE });

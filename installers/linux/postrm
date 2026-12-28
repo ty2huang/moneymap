@@ -4,6 +4,10 @@ set -e
 if [ "$1" = remove ] && [ -d /run/systemd/system ]; then
   systemctl daemon-reload
 fi
+if [ "$1" = remove ]; then
+  # postinst had this made.
+  rm -f /var/cache/apparmor/*/@COMMAND@-desktop
+fi
 if [ "$1" = purge ]; then
   rm -rf /var/lib/@COMMAND@-updater
 fi

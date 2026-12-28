@@ -2,6 +2,7 @@ package update
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -116,11 +117,37 @@ func (f *fake) expectState(t *testing.T, want State) Status {
 
 func (f *fake) requestID(t *testing.T) string {
 	t.Helper()
-	data, err := os.ReadFile(filepath.Join(f.options.Inbox, "request.json"))
+	data, err := os.ReadFile(filepath.Join(f.options.Inbox, ".moneymap-download", "request.json"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	return string(data[len(`{"id":"`) : len(data)-len(`"}`)])
+}
+
+func TestCleaningTheInboxPreservesChosenBackups(t *testing.T) {
+	f := newFake(t)
+	folder := filepath.Join(f.options.Inbox, updater.NewFolder, "mine")
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	settings, err := json.Marshal(map[string]string{"folder": folder})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.options.Dir, "backup-settings.json"), settings, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.cleanInbox(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(f.options.Dir, "backup-settings.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.run(t)
+	f.expectStart(t, true)
+	if _, err := os.Stat(folder); err != nil {
+		t.Error(err)
+	}
 }
 
 func TestUpdatingByItself(t *testing.T) {
@@ -131,7 +158,7 @@ func TestUpdatingByItself(t *testing.T) {
 		t.Fatalf("got %+v", status)
 	}
 	for file, want := range map[string]string{"new": "new", "old": "old"} {
-		if got, err := os.ReadFile(filepath.Join(f.options.Inbox, file, testPackage)); string(got) != want {
+		if got, err := os.ReadFile(filepath.Join(f.options.Inbox, ".moneymap-download", file, testPackage)); string(got) != want {
 			t.Errorf("the package in %s is %q, %v", file, got, err)
 		}
 	}

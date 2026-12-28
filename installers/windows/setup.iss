@@ -43,6 +43,10 @@ ArchitecturesInstallIn64BitMode=x64compatible
 WizardStyle=modern
 OutputBaseFilename={#SetupName}
 
+[Messages]
+; The title of the uninstaller's windows, which otherwise don't all say what they uninstall.
+UninstallAppTitle=Uninstall {#Name}
+
 [Dirs]
 ; The server makes it first, and Setup only removes folders that it made itself, unless told to.
 Name: "{app}"; Flags: uninsalwaysuninstall
@@ -73,16 +77,29 @@ const
   // Microsoft's small installer: https://learn.microsoft.com/microsoft-edge/webview2/concepts/distribution
   WebViewInstaller = 'https://go.microsoft.com/fwlink/p/?LinkId=2124703';
 
-function RunServer(Exe, Command: String): String;
+// Returns why it failed, or nothing. Note is what it says about something smaller that didn't work.
+function AskServer(Exe, Command: String; var Answer, Note: String): String;
 var
   Code: Integer;
   Output: TExecOutput;
 begin
   Result := '';
+  Note := '';
   if not ExecAndCaptureOutput(Exe, Command, '', SW_SHOWNORMAL, ewWaitUntilTerminated, Code, Output) then
     Result := SysErrorMessage(Code)
-  else if Code <> 0 then
+  else if Code <> 0 then begin
     Result := StringJoin(#13#10, Output.StdErr);
+    if Result = '' then Result := 'It ended with code ' + IntToStr(Code) + '.';
+  end else
+    Note := StringJoin(#13#10, Output.StdErr);
+  Answer := StringJoin(#13#10, Output.StdOut);
+end;
+
+function RunServer(Exe, Command: String): String;
+var
+  Answer, Note: String;
+begin
+  Result := AskServer(Exe, Command, Answer, Note);
 end;
 
 function HasWebView: Boolean;
@@ -166,18 +183,60 @@ begin
     Log('The old desktop app couldn''t be put back.');
 end;
 
+var
+  DeletesRecords: Boolean;
+  PlanNumber: Integer;
+
+// Where the server saves what the person was shown, so that it deletes nothing else.
+function Plan: String;
+begin
+  Result := ' --plan "' + ExpandConstant('{tmp}\plan-') + IntToStr(PlanNumber) + '.json"';
+end;
+
+// Only when a person uninstalls it by hand. Otherwise the records stay.
+// No line may start with a bracket, because Inno Setup would take it for a new section.
+procedure AskAboutRecords(Server: String);
+var
+  Problem, Warning, Note: String;
+begin
+  while True do begin
+    case SuppressibleTaskDialogMsgBox('What should happen to your records?', '', mbConfirmation, MB_YESNOCANCEL, [
+      '&Keep them on this computer'#10'They''ll be there if you install {#Name} again.',
+      '&Delete them too'#10'You''ll see what''s deleted first.'], 0, IDYES) of
+      IDYES: exit;
+      IDNO: ;
+    else
+      Abort;
+    end;
+    PlanNumber := PlanNumber + 1;
+    Problem := AskServer(Server, 'uninstall --delete-data --dry-run' + Plan, Warning, Note);
+    if Problem <> '' then
+      SuppressibleMsgBox('The records can''t be deleted:' #13#10 + Problem, mbError, MB_OK, IDOK)
+    else if SuppressibleTaskDialogMsgBox('Delete your records for good?', Warning, mbError, MB_YESNO, [
+      '&Go back', '&Uninstall and delete everything'], 0, IDYES) = IDNO then begin
+      DeletesRecords := True;
+      exit;
+    end;
+  end;
+end;
+
 procedure CurUninstallStepChanged(Step: TUninstallStep);
 var
-  Server, Problem: String;
+  Server, Command, Problem, Answer, Note: String;
 begin
+  Server := ExpandConstant('{app}\{#ServerExe}');
+  // The first step, right after the person confirmed that they want to uninstall it.
+  if (Step = usAppMutexCheck) and not UninstallSilent and FileExists(Server) then AskAboutRecords(Server);
   if Step <> usUninstall then exit;
   // Windows won't delete the desktop app while it's open.
   CloseDesktop;
-  Server := ExpandConstant('{app}\{#ServerExe}');
   if not FileExists(Server) then exit;
-  Problem := RunServer(Server, 'uninstall');
+  Command := 'uninstall';
+  if DeletesRecords then Command := 'uninstall --delete-data --yes' + Plan;
+  Problem := AskServer(Server, Command, Answer, Note);
   if Problem <> '' then begin
     SuppressibleMsgBox('The server couldn''t be uninstalled:' #13#10 + Problem, mbError, MB_OK, IDOK);
     Abort;
   end;
+  if not UninstallSilent and (Note <> '') then SuppressibleMsgBox(Note, mbInformation, MB_OK, IDOK);
 end;

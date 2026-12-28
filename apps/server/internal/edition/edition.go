@@ -5,7 +5,7 @@ package edition
 import "fmt"
 
 type Edition struct {
-	// Title is what people see.
+	// Title is what people see. The desktop app's folders on Windows are named after it too.
 	Title string
 	// Folder is the name of its folders in Program Files and ProgramData.
 	Folder string
@@ -18,7 +18,7 @@ type Edition struct {
 	Command string
 	// Address is where the installed server listens. Only this computer can reach it.
 	Address string
-	// AppID is how the system tells its desktop app from other programs.
+	// AppID is how the system tells its desktop app from other programs. On Linux, the app's folders are named after it.
 	AppID string
 	// SetupFile is the name of its setup program for Windows, and DesktopFile of the desktop app that this installs.
 	// installers/windows/setup.iss has them too.

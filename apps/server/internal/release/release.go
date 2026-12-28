@@ -171,10 +171,10 @@ func IsVersion(version string) bool {
 // IsNewer needs both to be versions.
 func IsNewer(version, than string) bool { return semver.Compare("v"+version, "v"+than) > 0 }
 
-// CopyTo writes the file to path from a source that may not be the right one, in which case it fails with ErrDamaged and
+// CopyTo creates a new file at path from a source that may not be the right one, in which case it fails with ErrDamaged and
 // leaves nothing.
 func (f File) CopyTo(path string, from io.Reader) (err error) {
-	to, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_TRUNC, 0o600)
+	to, err := os.OpenFile(path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return err
 	}

@@ -177,7 +177,7 @@ func putUpdater(f folders) error {
 	return giveRights(service.Handle, "(A;;RP;;;"+server.String()+")")
 }
 
-func removeUpdater(f folders) error {
+func removeUpdaterService() error {
 	manager, err := mgr.Connect()
 	if err != nil {
 		return err
@@ -190,5 +190,5 @@ func removeUpdater(f folders) error {
 	if err != nil && !errors.Is(err, windows.ERROR_SERVICE_DOES_NOT_EXIST) {
 		return fmt.Errorf("removing the updater: %w", err)
 	}
-	return fileswap.RemoveAll(context.Background(), f.updater())
+	return nil
 }
