@@ -5,9 +5,9 @@ import { ComputerRules } from "../ui/ComputerRules";
 import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
 import { Command } from "./Command";
-import { type System, SystemLogo } from "./SystemLogo";
-import { INSTALL_GUIDE, REPOSITORY, SERVER } from "./server";
-import { visitorSystem } from "./visitorSystem";
+import { SystemLogo } from "./SystemLogo";
+import { ANDROID_APP, INSTALL_GUIDE, REPOSITORY, SERVER } from "./server";
+import { type VisitorSystem, visitorSystem } from "./visitorSystem";
 
 const { name: NAME, guide, windowsApp, linuxApps, commands } = SERVER;
 
@@ -25,10 +25,7 @@ export const DownloadPage = () => (
         <a href="/">Open MoneyMap</a>
       </div>
       <div className="download-intro">
-        <h1>Download {NAME}</h1>
-        <p>Keeps your household’s records on your own computer.</p>
-        <ComputerRules />
-        <MainDownload system={visitorSystem(navigator.userAgent)} />
+        <Intro system={visitorSystem(navigator.userAgent)} />
       </div>
     </header>
     <main className="download-main">
@@ -57,6 +54,18 @@ export const DownloadPage = () => (
           <Command label="Linux" text={commands.linux} />
         </div>
       </section>
+      {ANDROID_APP && (
+        <section aria-labelledby="phone-app">
+          <h2 id="phone-app">Phone app</h2>
+          <div className="card">
+            <SystemRow system="android" name="Android" versions="Phones from about 2017 on">
+              <FileLink href={ANDROID_APP.file} label="Download for Android">
+                Download
+              </FileLink>
+            </SystemRow>
+          </div>
+        </section>
+      )}
       <footer className="download-links">
         <a href={guide}>Setup guide</a>
         <a href={`${REPOSITORY}/releases`}>All releases</a>
@@ -65,7 +74,34 @@ export const DownloadPage = () => (
   </>
 );
 
-function MainDownload({ system }: { system: System | undefined }) {
+function Intro({ system }: { system: VisitorSystem | undefined }) {
+  if (system === "android" && ANDROID_APP)
+    return (
+      <>
+        <h1>Download {ANDROID_APP.name}</h1>
+        <p>Opens your household’s records on your phone.</p>
+        <a className="btn btn-light btn-lg" href={ANDROID_APP.file}>
+          <Icon name="phone" size={18} /> Download for Android
+        </a>
+        <p className="download-note">
+          Open the file to install the app. If Android asks, allow your browser to install apps.
+        </p>
+        <p className="download-note">
+          To install {NAME}, open this page on a Windows or Linux computer.
+        </p>
+      </>
+    );
+  return (
+    <>
+      <h1>Download {NAME}</h1>
+      <p>Keeps your household’s records on your own computer.</p>
+      <ComputerRules />
+      <MainDownload system={system} />
+    </>
+  );
+}
+
+function MainDownload({ system }: { system: VisitorSystem | undefined }) {
   if (system === "windows")
     return (
       <>
@@ -93,7 +129,7 @@ function MainDownload({ system }: { system: System | undefined }) {
 }
 
 interface SystemRowProps {
-  system: System;
+  system: VisitorSystem;
   name: string;
   versions: string;
   children: ReactNode;
@@ -101,7 +137,11 @@ interface SystemRowProps {
 
 const SystemRow = ({ system, name, versions, children }: SystemRowProps) => (
   <div className="download-row">
-    <SystemLogo system={system} size={24} />
+    {system === "android" ? (
+      <Icon name="phone" size={24} />
+    ) : (
+      <SystemLogo system={system} size={24} />
+    )}
     <div className="download-system">
       <h3>{name}</h3>
       <p>{versions}</p>

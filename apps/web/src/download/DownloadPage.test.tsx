@@ -52,33 +52,46 @@ test.each([
   expect(screen.getByRole("link", { name }).getAttribute("href")).toBe(`${LATEST}/${file}`);
 });
 
-test("only offers the staging server on staging", async () => {
+async function renderStagingIn(userAgent: string) {
   vi.resetModules();
   vi.stubEnv("VITE_STAGING", "true");
   const { DownloadPage: StagingPage } = await import("./DownloadPage");
-  renderIn(LINUX, undefined, StagingPage);
+  renderIn(userAgent, undefined, StagingPage);
+}
+
+const STAGING = "https://github.com/ty2huang/moneymap/releases/download/staging";
+
+test("only offers the staging server and app on staging", async () => {
+  await renderStagingIn(LINUX);
   screen.getByRole("heading", { name: "Download MoneyMap Server (Staging)" });
   const files = screen
     .getAllByRole("link", { name: /^Download/ })
     .map((link) => link.getAttribute("href"));
-  const newest = "https://github.com/ty2huang/moneymap/releases/download/staging";
   expect(files).toEqual([
-    `${newest}/moneymap-server-staging-linux-amd64.deb`,
-    `${newest}/MoneyMap-Server-Staging-Setup.exe`,
-    `${newest}/moneymap-server-staging-linux-amd64.deb`,
-    `${newest}/moneymap-server-staging-linux-arm64.deb`,
+    `${STAGING}/moneymap-server-staging-linux-amd64.deb`,
+    `${STAGING}/MoneyMap-Server-Staging-Setup.exe`,
+    `${STAGING}/moneymap-server-staging-linux-amd64.deb`,
+    `${STAGING}/moneymap-server-staging-linux-arm64.deb`,
+    `${STAGING}/MoneyMap-Staging.apk`,
   ]);
-  screen.getByText(`irm ${newest}/install.ps1 | iex`);
-  screen.getByText(`curl -fsSL ${newest}/install.sh | sh`);
+  screen.getByText(`irm ${STAGING}/install.ps1 | iex`);
+  screen.getByText(`curl -fsSL ${STAGING}/install.sh | sh`);
   expect(screen.getByRole("link", { name: "Setup guide" }).getAttribute("href")).toMatch(
     /#the-staging-server$/,
   );
 });
 
-test("sends people on a phone to a computer", () => {
+test("offers the staging app first on an Android phone", async () => {
+  await renderStagingIn(PHONE);
+  screen.getByRole("heading", { name: "Download MoneyMap Staging" });
+  expect(mainDownload()).toBe(`${STAGING}/MoneyMap-Staging.apk`);
+});
+
+test("sends people on a phone to a computer, because the real app can’t be installed yet", () => {
   renderIn(PHONE);
   expect(mainDownload()).toBeUndefined();
   screen.getByText("Open this page on a Windows or Linux computer.");
+  expect(screen.queryByText(/Android/)).toBeNull();
 });
 
 test.each([
