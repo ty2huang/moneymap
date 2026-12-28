@@ -72,7 +72,8 @@ type app struct {
 
 func connect(t *testing.T, url string) *app {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	// Saving 200 edits one by one took more than 20 seconds on a slow Windows runner.
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
 	conn, _, err := websocket.Dial(ctx, url, nil)
 	if err != nil {
