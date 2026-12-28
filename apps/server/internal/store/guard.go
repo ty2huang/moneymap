@@ -5,12 +5,20 @@ import (
 	"database/sql"
 	"errors"
 	"io/fs"
+	"log/slog"
 	"os"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 )
 
 func copyBeforeUpdate(path string) string { return path + ".before-update" }
+
+type guardFiles struct {
+	rename func(context.Context, string, string) error
+	sync   func(context.Context, string) error
+}
+
+var localFiles = guardFiles{rename: fileswap.RenameLocal, sync: fileswap.SyncLocal}
 
 // Guard is for a server that starts, before it opens the database at path. If this version is going to change the tables,
 // Guard first keeps a copy of the database and returns true. The server calls EndGuard once it works.
@@ -19,22 +27,34 @@ func copyBeforeUpdate(path string) string { return path + ".before-update" }
 // replaced by this one, so Guard first puts the copy back, and what was saved since is lost. So don't let apps in while
 // there's a copy.
 func Guard(ctx context.Context, path string) (isGuarding bool, err error) {
+	return localFiles.start(ctx, path)
+}
+
+func (f guardFiles) start(ctx context.Context, path string) (bool, error) {
 	kept := copyBeforeUpdate(path)
-	if _, err := os.Stat(kept); err == nil {
-		// SQLite would add what these have to the database that is put back.
-		if err := errors.Join(fileswap.Remove(ctx, path+"-wal"), fileswap.Remove(ctx, path+"-shm")); err != nil {
+	sidecars := []string{path + "-wal", path + "-shm"}
+	// A previous process may have stopped between a rename and its flush. Confirm the name
+	// before discarding the live database's log or letting apps write to a restored database.
+	for _, name := range append(sidecars, kept) {
+		if err := f.sync(ctx, name+".discarded"); err == nil {
+			removeDiscarded(ctx, name)
+		} else if !errors.Is(err, fs.ErrNotExist) {
 			return false, err
 		}
-		if err := fileswap.Rename(ctx, kept, path); err != nil {
+	}
+	if err := f.sync(ctx, kept); err == nil {
+		if err := f.restore(ctx, kept, path, sidecars); err != nil {
 			return false, err
 		}
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return false, err
+	} else if err := f.sync(ctx, path); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
 	}
 
-	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
-		return false, nil
-	}
 	unfinished := kept + ".new"
 	if err := fileswap.Remove(ctx, unfinished); err != nil {
 		return false, err
@@ -42,7 +62,25 @@ func Guard(ctx context.Context, path string) (isGuarding bool, err error) {
 	if copied, err := copyIfOld(ctx, path, unfinished); err != nil || !copied {
 		return false, err
 	}
-	return true, fileswap.Rename(ctx, unfinished, kept)
+	if err := f.rename(ctx, unfinished, kept); err != nil {
+		return false, err
+	}
+	return true, nil
+}
+
+func (f guardFiles) restore(ctx context.Context, kept, path string, sidecars []string) error {
+	// SQLite would add what these have to the database that is put back.
+	for _, sidecar := range sidecars {
+		if _, err := os.Stat(sidecar); errors.Is(err, fs.ErrNotExist) {
+			continue
+		} else if err != nil {
+			return err
+		}
+		if err := f.discard(ctx, sidecar); err != nil {
+			return err
+		}
+	}
+	return f.rename(ctx, kept, path)
 }
 
 func copyIfOld(ctx context.Context, path, to string) (copied bool, err error) {
@@ -73,7 +111,22 @@ func copyIfOld(ctx context.Context, path, to string) (copied bool, err error) {
 	return true, errors.Join(file.Sync(), file.Close())
 }
 
-// EndGuard deletes the copy that Guard kept, so that the database stays the way it is now.
+// EndGuard retires the copy that Guard kept. Don't let apps in if it fails.
 func EndGuard(ctx context.Context, path string) error {
-	return fileswap.Remove(ctx, copyBeforeUpdate(path))
+	return localFiles.discard(ctx, copyBeforeUpdate(path))
+}
+
+func (f guardFiles) discard(ctx context.Context, path string) error {
+	if err := f.rename(ctx, path, path+".discarded"); err != nil {
+		return err
+	}
+	removeDiscarded(ctx, path)
+	return nil
+}
+
+func removeDiscarded(ctx context.Context, path string) {
+	// A power cut can bring this name back, but neither Guard nor SQLite uses it.
+	if err := fileswap.Remove(ctx, path+".discarded"); err != nil {
+		slog.Warn("deleting a discarded database file", "error", err)
+	}
 }

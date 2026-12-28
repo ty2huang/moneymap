@@ -27,12 +27,21 @@ func Rename(ctx context.Context, from, to string) error {
 // before deleting the only other copy. After ErrNotDurable the file has its new name. After another error it can have
 // either, because Windows doesn't tell a failed flush apart.
 func RenameDurably(ctx context.Context, from, to string) error {
-	return renameDurably(ctx, from, to)
+	return renameDurably(ctx, from, to, false)
+}
+
+// RenameLocal is like RenameDurably for files in the same local folder. On Unix it fails even if the
+// filesystem doesn't support syncing the folder, which RenameDurably tolerates for network backups.
+func RenameLocal(ctx context.Context, from, to string) error {
+	return renameDurably(ctx, from, to, true)
 }
 
 // Sync makes a file that's there already, and its name, survive a power cut, as far as the drive allows.
 // It fails with fs.ErrPermission if the server can't write to the file.
-func Sync(ctx context.Context, path string) error { return syncFile(ctx, path) }
+func Sync(ctx context.Context, path string) error { return syncFile(ctx, path, false) }
+
+// SyncLocal is like Sync with the same folder sync requirement as RenameLocal.
+func SyncLocal(ctx context.Context, path string) error { return syncFile(ctx, path, true) }
 
 // Write replaces a file with data, and only the server's own account can read it. After a power cut there is the whole
 // new one, or the old one if this hadn't returned yet, as far as the drive allows. After ErrNotDurable the
