@@ -1,7 +1,7 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
 import { realpathSync } from "node:fs";
-import { connect } from "node:net";
+import { connect, type Socket } from "node:net";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -37,17 +37,54 @@ export function simulate(app: string, maestro: string): Simulated {
     output.on("data", (chunk) => {
       log += chunk;
     });
-  return { name: nameOf(running), log: () => log, stop: () => stop(running) };
+  const awake = keepAwake();
+  return {
+    name: nameOf(running),
+    log: () => log.replaceAll(/^\[apksim\] control \S+ ping\n/gm, ""),
+    stop: async () => {
+      awake.stop();
+      await stop(running);
+    },
+  };
+}
+
+// apksim answers what Maestro asks once a frame, and Maestro asks for each part of the screen on its own: half a second
+// for every look. It also wakes up to answer a command, so with one always waiting, a look takes a third of that.
+function keepAwake() {
+  let socket: Socket | undefined;
+  let again: NodeJS.Timeout | undefined;
+  let stopped = false;
+  const ask = () => {
+    const asked = connect(CONTROL_PORT, "127.0.0.1", () => asked.write("ping\n"));
+    socket = asked;
+    asked.on("data", () => asked.write("ping\n"));
+    asked.on("error", () => {});
+    // There's nothing to wake until the app starts, and after it ends.
+    asked.on("close", () => {
+      if (!stopped) again = setTimeout(ask, 200);
+    });
+  };
+  ask();
+  return {
+    stop() {
+      stopped = true;
+      clearTimeout(again);
+      socket?.destroy();
+    },
+  };
 }
 
 function nameOf(running: ChildProcess): Promise<string> {
   return new Promise((resolve, reject) => {
     let said = "";
-    running.stdout?.on("data", (chunk) => {
+    const listen = (chunk: Buffer) => {
       said += chunk;
       const name = /^phone: (\S+)\n/m.exec(said)?.[1];
-      if (name) resolve(name);
-    });
+      if (!name) return;
+      resolve(name);
+      running.stdout?.off("data", listen);
+    };
+    running.stdout?.on("data", listen);
     running.on("error", reject);
     running.on("exit", (code) => reject(new Error(`apksim ended with ${code}`)));
   });

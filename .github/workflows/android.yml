@@ -1,8 +1,29 @@
 name: Android app
 
 on:
+  # What the app is made from, and what tests it. The web app, the cloud and the server that it's tested with rarely break
+  # it and have tests of their own, so a change to those only runs this on main.
   pull_request:
-    paths: &paths
+    paths:
+      - .github/actions/android-app/**
+      - .github/actions/apksim/**
+      - .github/actions/maestro/**
+      - .github/workflows/android.yml
+      - .node-version
+      - apps/mobile/**
+      - e2e/**
+      - "!e2e/*.spec.ts"
+      - package.json
+      - packages/client/**
+      - packages/contract/**
+      - pnpm-lock.yaml
+      - pnpm-workspace.yaml
+      - tsconfig.base.json
+      - turbo.json
+  # A pull request can use what was built on main, but not what another pull request built.
+  push:
+    branches: [main]
+    paths:
       - .github/actions/android-app/**
       - .github/actions/apksim/**
       - .github/actions/maestro/**
@@ -19,10 +40,6 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - turbo.json
-  # A pull request can use what was compiled on main, but not what another pull request compiled.
-  push:
-    branches: [main]
-    paths: *paths
 
 permissions:
   contents: read
