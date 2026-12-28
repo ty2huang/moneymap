@@ -11,6 +11,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 )
 
 var (
@@ -63,7 +64,7 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 	if err != nil {
 		return Description{}, err
 	}
-	zone, err := time.LoadLocation(row.TimeZone)
+	zone, err := timezone.Load(row.TimeZone)
 	version := row.Epoch + "/" + last
 	people, peopleErr := s.peopleVersion(ctx)
 	if people != "" {

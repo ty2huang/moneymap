@@ -8,6 +8,8 @@ test("names time zones", () => {
   expect(zoneText("America/Kentucky/Louisville")).toBe("Louisville, Kentucky");
   expect(zoneText("UTC")).toBe("UTC");
   expect(zoneText("Etc/GMT+5")).toBe("UTC−5, without daylight saving");
+  expect(zoneText("-03:30")).toBe("UTC−3:30, without daylight saving");
+  expect(zoneText("+10:30")).toBe("UTC+10:30, without daylight saving");
   expect(zoneText("Etc/GMT-10")).toBe("UTC+10, without daylight saving");
 });
 

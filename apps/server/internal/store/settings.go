@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"reflect"
 	"regexp"
 	"slices"
@@ -13,6 +12,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
@@ -76,8 +76,8 @@ func (e *edit) applyHouseholdSettings(ctx context.Context, change *homev1.Change
 // SetTimeZone goes in the history as a change that nobody made. The apps have to be disconnected, because that's what gets
 // them to ask for it.
 func (s *Store) SetTimeZone(ctx context.Context, zone string) error {
-	if !isTimeZone(zone) {
-		return fmt.Errorf("%q isn't a time zone, such as America/Toronto", zone)
+	if _, err := timezone.Load(zone); err != nil {
+		return err
 	}
 	return s.inTx(ctx, func(tx *sql.Tx) error {
 		q := db.New(tx)

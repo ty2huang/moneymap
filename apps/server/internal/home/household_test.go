@@ -151,7 +151,9 @@ func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
 		t.Fatal(err)
 	}
 	path = filepath.Join(t.TempDir(), "new.db")
+	zone = "America/Vancouver"
 	h = open()
+	zone = ""
 	restore(inTokyo)
-	check(h, "after restoring a backup on a new computer", "Asia/Tokyo")
+	check(h, "after restoring a backup before anyone saved a record", "America/Vancouver")
 }

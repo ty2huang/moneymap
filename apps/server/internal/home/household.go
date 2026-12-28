@@ -34,8 +34,8 @@ type HouseholdOptions struct {
 	Version string
 	// Recovery is nil in local mode, where nobody can lose their devices.
 	Recovery *recovery.Recovery
-	// TimeZone gives the IANA name of the zone that the household's dates are in, or "" to keep the last one, which it
-	// gets. It's asked again every minute. Nil always keeps the last one.
+	// TimeZone gives the zone that the household's dates are in, as timezone.Load takes it, or "" to keep the last one,
+	// which it gets. It's asked again every minute. Nil always keeps the last one.
 	TimeZone func(last string) string
 	// OnPeople is called after a change to what KnownPeople gives, and has to return right away.
 	OnPeople func()
@@ -329,15 +329,11 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 	}
 	// Stopping halfway would leave nothing open.
 	ctx = context.WithoutCancel(ctx)
-	// The restored records can be from a computer in another time zone. They still say more than new ones do.
-	running, err := h.records.Describe(ctx)
+	// The restored records can be from a computer in another time zone.
+	last, err := h.records.TimeZone(ctx)
 	if err != nil {
 		h.letAppsIn()
 		return err
-	}
-	last := ""
-	if !running.IsUntouched {
-		last = running.TimeZone.String()
 	}
 	if err := h.close(); err != nil {
 		return errors.Join(err, h.open(ctx, last))

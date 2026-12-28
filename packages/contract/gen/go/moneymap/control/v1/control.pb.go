@@ -490,7 +490,7 @@ type BackupStatus struct {
 	// place. False if the server knows that it does, but it can't tell for every app that syncs.
 	OnSameDrive bool            `protobuf:"varint,3,opt,name=on_same_drive,json=onSameDrive,proto3" json:"on_same_drive,omitempty"`
 	Schedule    *BackupSchedule `protobuf:"bytes,4,opt,name=schedule,proto3" json:"schedule,omitempty"`
-	// The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
+	// The time zone of the schedule, like home.v1.HouseholdSettings.time_zone. Empty until the server is paired.
 	TimeZone string `protobuf:"bytes,5,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// When the records were last backed up to this folder, or turned out to be the same as in its newest backup. Missing if it
 	// has none.

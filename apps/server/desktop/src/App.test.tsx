@@ -669,8 +669,10 @@ test("says why an update didn’t work", async () => {
 
 test("times are in the household’s time zone", () => {
   const now = Date.parse("2026-12-23T04:30:00Z"); // still December 22 in Toronto
-  const at = (text: string) => moment(timestampFromMs(Date.parse(text)), "America/Toronto", now);
+  const at = (text: string, zone = "America/Toronto") =>
+    moment(timestampFromMs(Date.parse(text)), zone, now);
   expect(at("2026-12-23T08:00:00Z")).toBe("tomorrow at 3:00 AM");
   expect(at("2026-12-22T08:00:00Z")).toBe("today at 3:00 AM");
   expect(at("2026-12-01T08:00:00Z")).toBe("December 1, 2026 at 3:00 AM");
+  expect(at("2026-12-23T03:29:00Z", "-03:30")).toBe("yesterday at 11:59 PM");
 });

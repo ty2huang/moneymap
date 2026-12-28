@@ -41,8 +41,8 @@ enum Currency {
 message HouseholdSettings {
   // Fixed when the household is created.
   Currency currency = 1;
-  // The server's own, as an IANA name such as "America/Toronto". Decides what "today" is for everyone. Can't be changed
-  // by a commit.
+  // The server's own, as an IANA name such as "America/Toronto", or as an offset such as "-03:30" for a server that stays
+  // at one that has no such name. Decides what "today" is for everyone. Can't be changed by a commit.
   string time_zone = 2;
   // "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
   optional string start_from = 3;

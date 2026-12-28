@@ -886,8 +886,8 @@ type HouseholdSettings struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Fixed when the household is created.
 	Currency Currency `protobuf:"varint,1,opt,name=currency,proto3,enum=moneymap.home.v1.Currency" json:"currency,omitempty"`
-	// The server's own, as an IANA name such as "America/Toronto". Decides what "today" is for everyone. Can't be changed
-	// by a commit.
+	// The server's own, as an IANA name such as "America/Toronto", or as an offset such as "-03:30" for a server that stays
+	// at one that has no such name. Decides what "today" is for everyone. Can't be changed by a commit.
 	TimeZone string `protobuf:"bytes,2,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
 	StartFrom *string `protobuf:"bytes,3,opt,name=start_from,json=startFrom,proto3,oneof" json:"start_from,omitempty"`

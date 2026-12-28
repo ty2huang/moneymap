@@ -72,6 +72,7 @@ async function open(options: Options = {}) {
 const titles = () => screen.queryAllByRole("heading", { level: 3 }).map((h) => h.textContent);
 const stepOf = (title: string) =>
   within(screen.getByRole("heading", { name: title }).closest("li") as HTMLElement);
+const FOLDS = "moneymap.getting-started.v1";
 const fold = () => screen.getByRole("button", { name: "Getting started" });
 
 test("only owners who can invite people are asked to, and viewers see nothing", async () => {
@@ -172,4 +173,19 @@ test("stays folded for someone who folded it", async () => {
   cleanup();
   await open({ id: "h_2" });
   expect(titles()).toHaveLength(6);
+});
+
+test("keeps what another tab saved", async () => {
+  await open();
+  fireEvent.click(fold());
+  const saved = localStorage.getItem(FOLDS) ?? "";
+  cleanup();
+  forgetFolds();
+  await open({ id: "h_2" });
+  localStorage.setItem(FOLDS, saved);
+  fireEvent.click(fold());
+  expect(titles()).toHaveLength(0);
+  cleanup();
+  await open();
+  expect(titles()).toHaveLength(0);
 });

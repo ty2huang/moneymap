@@ -135,8 +135,8 @@ export type HouseholdSettings = Message<"moneymap.home.v1.HouseholdSettings"> & 
   currency: Currency;
 
   /**
-   * The server's own, as an IANA name such as "America/Toronto". Decides what "today" is for everyone. Can't be changed
-   * by a commit.
+   * The server's own, as an IANA name such as "America/Toronto", or as an offset such as "-03:30" for a server that stays
+   * at one that has no such name. Decides what "today" is for everyone. Can't be changed by a commit.
    *
    * @generated from field: string time_zone = 2;
    */

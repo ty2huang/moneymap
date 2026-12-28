@@ -28,6 +28,7 @@ func TestTheNamesOfWindowsZones(t *testing.T) {
 func TestTheNameForWhatWindowsIsSetTo(t *testing.T) {
 	eastern := zoneSetting{zone: "Eastern Standard Time"}
 	fixed := zoneSetting{zone: "Eastern Standard Time", isFixed: true, offset: -5 * 3600}
+	newfoundland := zoneSetting{zone: "Newfoundland Standard Time", isFixed: true, offset: -3.5 * 3600}
 	for _, test := range []struct {
 		setting    zoneSetting
 		last, want string
@@ -38,6 +39,8 @@ func TestTheNameForWhatWindowsIsSetTo(t *testing.T) {
 		{eastern, "Etc/GMT+5", "America/Toronto"},
 		{fixed, "America/New_York", "Etc/GMT+5"},
 		{fixed, "Etc/GMT+5", "Etc/GMT+5"},
+		{newfoundland, "", "-03:30"},
+		{newfoundland, "-03:30", "-03:30"},
 		{zoneSetting{}, "America/Toronto", ""},
 	} {
 		if got := test.setting.name(test.last, "CA"); got != test.want {

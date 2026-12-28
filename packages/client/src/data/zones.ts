@@ -18,9 +18,12 @@ const NAMED: Record<string, string> = {
 
 // Those without a name of their own are like "Louisville, Kentucky".
 export function zoneText(zone: string): string {
-  // Such as Etc/GMT+5, which is 5 hours behind UTC.
-  const [, sign, hours] = /^Etc\/GMT([+-])(\d+)$/.exec(zone) ?? [];
-  if (hours) return `UTC${sign === "+" ? "−" : "+"}${hours}, without daylight saving`;
+  // Such as Etc/GMT+5, which is 5 hours behind UTC, or -03:30.
+  const [, name, sign, offset] = /^(Etc\/GMT)?([+-])0?([\d:]+)$/.exec(zone) ?? [];
+  if (offset) {
+    const isBehind = (sign === "-") !== Boolean(name);
+    return `UTC${isBehind ? "−" : "+"}${offset}, without daylight saving`;
+  }
   const [area = "", ...place] = zone.replace(/_/g, " ").split("/");
   return NAMED[zone] ?? (place.reverse().join(", ") || area);
 }

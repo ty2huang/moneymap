@@ -19,6 +19,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 )
 
 //go:generate go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
@@ -113,8 +114,8 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 		row, err := q.GetHousehold(ctx)
 		isNew := errors.Is(err, sql.ErrNoRows)
 		if isNew {
-			if !isTimeZone(household.TimeZone) {
-				return fmt.Errorf("%q isn't a time zone, such as America/Toronto", household.TimeZone)
+			if _, err := timezone.Load(household.TimeZone); err != nil {
+				return err
 			}
 			if err := q.InsertHousehold(ctx, db.InsertHouseholdParams{
 				HouseholdID: household.ID, Currency: household.Currency, TimeZone: household.TimeZone, Epoch: newID(),
@@ -184,17 +185,11 @@ func (s *Store) TimeZone(ctx context.Context) (string, error) {
 }
 
 func (s *Store) today(household db.Household) (string, error) {
-	location, err := time.LoadLocation(household.TimeZone)
+	location, err := timezone.Load(household.TimeZone)
 	if err != nil {
 		return "", err
 	}
 	return s.now().In(location).Format(time.DateOnly), nil
-}
-
-// isTimeZone refuses the two names that Go accepts but that aren't IANA names: "" for UTC, and "Local".
-func isTimeZone(name string) bool {
-	_, err := time.LoadLocation(name)
-	return err == nil && name != "" && name != "Local"
 }
 
 func newID() string { return uuid.Must(uuid.NewV7()).String() }

@@ -19,6 +19,15 @@ export function toLocalDate(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
+// What to format, and in which time zone, to show a time in a household's zone. That can be an offset such as "-03:30",
+// which not every phone can format in.
+export function inZone(at: Date, zone: string | undefined): { at: Date; timeZone?: string } {
+  const [, sign, hours, minutes] = /^([+-])(\d\d):(\d\d)$/.exec(zone ?? "") ?? [];
+  if (!sign) return { at, timeZone: zone || undefined };
+  const ms = (Number(hours) * 60 + Number(minutes)) * 60_000;
+  return { at: new Date(at.getTime() + (sign === "-" ? -ms : ms)), timeZone: "UTC" };
+}
+
 const formatIn = (timeZone: string | undefined) =>
   new Intl.DateTimeFormat("en-US", {
     timeZone,
@@ -39,7 +48,7 @@ export function setTimeZone(timeZone: string) {
   if (timeZone === zone.getState().timeZone) return;
   let format: Intl.DateTimeFormat;
   try {
-    format = formatIn(timeZone || undefined);
+    format = formatIn(inZone(new Date(), timeZone).timeZone);
   } catch {
     return;
   }
@@ -47,8 +56,9 @@ export function setTimeZone(timeZone: string) {
 }
 
 export function todayISO(now = new Date()): string {
-  const { format } = zone.getState();
-  const part = Object.fromEntries(format.formatToParts(now).map((x) => [x.type, x.value]));
+  const { format, timeZone } = zone.getState();
+  const parts = format.formatToParts(inZone(now, timeZone).at);
+  const part = Object.fromEntries(parts.map((x) => [x.type, x.value]));
   return `${part.year}-${part.month}-${part.day}`;
 }
 
@@ -114,12 +124,14 @@ export function ago(then: Date, now = new Date()): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-export const fmtMoment = (then: Date) =>
-  new Intl.DateTimeFormat("en-US", {
-    timeZone: zone.getState().timeZone,
+export function fmtMoment(then: Date): string {
+  const { at, timeZone } = inZone(then, zone.getState().timeZone);
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone,
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(then);
+  }).format(at);
+}
 
 export const WEEKDAYS = [
   "Sunday",

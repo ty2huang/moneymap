@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { setTimeZone } from "./dates";
+import { fmtMoment, setTimeZone, todayISO } from "./dates";
 import { dayStore } from "./today";
 
 beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 0, 31, 23, 59) }));
@@ -36,4 +36,11 @@ test("changes at midnight in the household's new time zone", () => {
   vi.advanceTimersByTime(3 * 3_600_000);
   expect(day.getState().today).toBe("2026-02-01");
   stop();
+});
+
+test("knows the day in a time zone that is only an offset", () => {
+  setTimeZone("-03:30");
+  expect(todayISO(new Date("2026-07-02T03:29:00Z"))).toBe("2026-07-01");
+  expect(todayISO(new Date("2026-07-02T03:30:00Z"))).toBe("2026-07-02");
+  expect(fmtMoment(new Date("2026-07-02T03:29:00Z"))).toMatch(/^Jul 1, 2026, 11:59\sPM$/);
 });

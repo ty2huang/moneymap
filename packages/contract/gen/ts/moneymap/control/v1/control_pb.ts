@@ -323,7 +323,7 @@ export type BackupStatus = Message<"moneymap.control.v1.BackupStatus"> & {
   schedule?: BackupSchedule | undefined;
 
   /**
-   * The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
+   * The time zone of the schedule, like home.v1.HouseholdSettings.time_zone. Empty until the server is paired.
    *
    * @generated from field: string time_zone = 5;
    */
