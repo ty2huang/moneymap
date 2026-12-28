@@ -1,0 +1,12 @@
+# Starts signing in, which opens Google's page in the browser.
+# The long wait is for GitHub's Macs, where a simulator is slow at first.
+appId: io.github.ty2huang.moneymap.staging
+---
+- launchApp:
+    clearState: true
+    clearKeychain: true
+- extendedWaitUntil:
+    visible: Continue with Google
+    timeout: 180000
+- takeScreenshot: 1-sign-in
+- tapOn: Continue with Google

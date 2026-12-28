@@ -28,6 +28,27 @@ async function nextServer(page: Page) {
   return lastPort;
 }
 
+// Chooses who signs in on the page in place of Google's, see ../frontDoor.ts, and gives the link that goes back to the app.
+async function choose(address: string, name: string): Promise<string> {
+  const page = await fetch(address);
+  const href = new RegExp(`href="([^"]+)">Continue as ${name}<`).exec(await page.text())?.[1];
+  if (!href) throw new Error(`Nobody on ${page.url} is called ${name}`);
+  const answer = await fetch(new URL(href, page.url), { redirect: "manual" });
+  const link = answer.headers.get("location");
+  if (!link) throw new Error("The page didn't go back to the app");
+  return link;
+}
+
+// Also after a test that took too long, which doesn't get to its own end.
+test.afterEach(async ({ browserName: _ }, testInfo) => {
+  const phone = phoneFor(testInfo.project.name);
+  if (testInfo.status !== testInfo.expectedStatus) {
+    const body = await phone.problems().catch(String);
+    await testInfo.attach("phone.log", { body, contentType: "text/plain" });
+  }
+  await phone.stop?.();
+});
+
 test("a phone signs in and shares the household's records", async ({
   context,
   stack,
@@ -47,9 +68,17 @@ test("a phone signs in and shares the household's records", async ({
 
   await phone.install(app);
   await phone.share([portOf(ORIGIN), await connected]);
-  await play(phone, "sign-in", folder);
-  await phone.endInBack?.(APP);
-  await play(phone, "choose", folder);
+  if (phone.withoutBrowser) {
+    await play(phone, "open-google", folder);
+    const page = await phone.withoutBrowser.pageOpened();
+    await phone.endInBack?.(APP);
+    await phone.withoutBrowser.openLink(await choose(page, "Jordan Lee"));
+    await play(phone, "signed-in", folder);
+  } else {
+    await play(phone, "sign-in", folder);
+    await phone.endInBack?.(APP);
+    await play(phone, "choose", folder);
+  }
   await approve(computer, await codeOnPhone(phone));
   await play(phone, "add", folder);
   await expect(computer.getByText("Corner Coffee", { exact: true })).toBeVisible();

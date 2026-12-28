@@ -1,0 +1,22 @@
+name: Install apksim
+description: Installs apksim (https://github.com/aglose/apksim), which runs Android apps without an emulator. It needs Maestro.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        file=apksim-$APKSIM_VERSION-linux-x64.tar.gz
+        curl -fsSL --retry 5 -o "$RUNNER_TEMP/$file" "https://github.com/aglose/apksim/releases/download/v$APKSIM_VERSION/$file"
+        echo "$SHA256  $RUNNER_TEMP/$file" | sha256sum --check
+        tar -xzf "$RUNNER_TEMP/$file" -C "$RUNNER_TEMP"
+        rm "$RUNNER_TEMP/$file"
+        # How it talks to Maestro.
+        sudo apt-get update
+        sudo apt-get install -y python3-grpcio
+        {
+          echo "$RUNNER_TEMP/apksim-$APKSIM_VERSION-linux-x64"
+          echo "$ANDROID_HOME/platform-tools"
+        } >>"$GITHUB_PATH"
+      env:
+        APKSIM_VERSION: 0.109.0
+        SHA256: 02850b5e4cd6fd86388a66aab6a3d261ae487cc4137f594ecbfeb8441324dfb5

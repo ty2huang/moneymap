@@ -2,6 +2,7 @@ import { execFile } from "node:child_process";
 import { setTimeout } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
+import { pageOpened, type Simulated, simulate } from "./apksim.ts";
 
 // The cloud's front door runs in this process, so nothing here can wait for a program without letting it go on.
 async function run(command: string, args: string[], cwd?: string) {
@@ -23,15 +24,30 @@ const adb = (...args: string[]) => run("adb", args);
 
 interface Phone {
   install: (app: string) => Promise<unknown>;
+  // Which phone Maestro uses, if there could be more than one.
+  name?: () => string;
   // Has the phone find these ports of this computer at its own "localhost".
   share: (ports: readonly number[]) => Promise<void>;
   // Has the phone end the app while another one is on screen, as it does when it needs the memory. Left out where the
   // browser for signing in is a part of the app.
-  endInBack?: (app: string) => Promise<void>;
+  endInBack?: (app: string) => Promise<unknown>;
+  // For a phone that has no browser to sign in with: gives the page that the app opened, and opens a link in the app.
+  withoutBrowser?: {
+    pageOpened: () => Promise<string>;
+    openLink: (link: string) => Promise<unknown>;
+  };
+  // Ends what install started.
+  stop?: () => Promise<unknown>;
   maestroOptions: string[];
   // What it logged about apps that crashed or stopped answering.
   problems: () => Promise<string>;
 }
+
+let simulated: Simulated | undefined;
+const nameInApksim = () => {
+  if (!simulated) throw new Error("The app isn't installed yet");
+  return simulated.name;
+};
 
 const PHONES: Record<string, Phone> = {
   android: {
@@ -64,6 +80,26 @@ const PHONES: Record<string, Phone> = {
     problems: () =>
       adb("logcat", "-d", "-s", "ActivityManager:E", "AndroidRuntime:E", "ReactNativeJS:V"),
   },
+  apksim: {
+    async install(app) {
+      simulated = await simulate(app, (await run("which", ["maestro"])).trim());
+    },
+    name: nameInApksim,
+    // The app uses this computer's network.
+    share: async () => {},
+    endInBack: (app) => adb("-s", nameInApksim(), "shell", "am", "kill", app),
+    withoutBrowser: {
+      pageOpened,
+      openLink: (link) =>
+        adb(
+          ...["-s", nameInApksim(), "shell"],
+          `am start -a android.intent.action.VIEW -d '${link}'`,
+        ),
+    },
+    stop: async () => simulated?.stop(),
+    maestroOptions: [],
+    problems: async () => simulated?.log() ?? "",
+  },
   ios: {
     install: (app) => run("xcrun", ["simctl", "install", "booted", app]),
     // A simulator already uses this computer's network.
@@ -87,7 +123,10 @@ export function phoneFor(project: string): Phone {
   return phone;
 }
 
-const onScreen = (phone: Phone) => maestro(["hierarchy", "--compact", ...phone.maestroOptions]);
+const deviceOption = (phone: Phone) => (phone.name ? ["--device", phone.name()] : []);
+
+const onScreen = (phone: Phone) =>
+  maestro([...deviceOption(phone), "hierarchy", "--compact", ...phone.maestroOptions]);
 
 /** While the phone waits to be approved. */
 export async function codeOnPhone(phone: Phone): Promise<string> {
@@ -108,7 +147,7 @@ export async function play(
   try {
     const env = Object.entries(values).flatMap(([name, value]) => ["-e", `${name}=${value}`]);
     const options = [...phone.maestroOptions, "--test-output-dir", folder, ...env];
-    await maestro(["test", ...options, file], folder);
+    await maestro([...deviceOption(phone), "test", ...options, file], folder);
   } catch (error) {
     const seen = await onScreen(phone).catch(String);
     const problems = await phone.problems().catch(String);

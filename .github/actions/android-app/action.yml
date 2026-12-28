@@ -1,0 +1,57 @@
+name: Build the Android app for its test
+description: >
+  Installs what the app and its test need, and builds the app for x86_64 with the test's cloud, which the job gives in
+  MONEYMAP_CLOUD.
+outputs:
+  apk:
+    description: Where the app is.
+    value: ${{ github.workspace }}/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: apps/server/go.mod
+        cache-dependency-path: "**/go.sum"
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+    # Otherwise a pull request starts from what main built last, and builds its own changes again each time.
+    - uses: gradle/actions/setup-gradle@v5
+      with:
+        cache-read-only: false
+    # Gradle's cache leaves out C++, which takes most of the build and only changes with the packages.
+    - id: compiled
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ccache
+        key: ccache-android-x86_64-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: ccache-android-x86_64-
+    - shell: bash
+      run: sudo apt-get update && sudo apt-get install -y ccache
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - shell: bash
+      run: ccache --zero-stats && pnpm --filter @moneymap/mobile build:android && ccache --show-stats
+      env:
+        CMAKE_C_COMPILER_LAUNCHER: ccache
+        CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        # The compiler is downloaded each time, so its date says nothing.
+        CCACHE_COMPILERCHECK: content
+        CCACHE_MAXSIZE: 1G
+        # Without these it skips code that uses precompiled headers.
+        # https://ccache.dev/manual/latest.html#_precompiled_headers
+        CCACHE_SLOPPINESS: pch_defines,time_macros
+        ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+        GRADLE_OPTS: -Dorg.gradle.caching=true
+    - if: steps.compiled.outputs.cache-hit != 'true'
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ccache
+        key: ${{ steps.compiled.outputs.cache-primary-key }}
