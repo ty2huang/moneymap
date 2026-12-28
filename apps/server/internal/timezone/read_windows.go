@@ -1,6 +1,8 @@
 package timezone
 
 import (
+	"errors"
+	"runtime"
 	"unsafe"
 
 	"golang.org/x/sys/windows"
@@ -8,9 +10,31 @@ import (
 
 var (
 	kernel = windows.NewLazySystemDLL("kernel32.dll")
-	// Windows' copy of https://icu.unicode.org, which knows which IANA zones are in each of Windows' own.
-	icu = windows.NewLazySystemDLL("icu.dll")
+	// Windows' copy of https://icu.unicode.org, which knows which IANA zones are in each of Windows' own. Windows 10 has the
+	// first since version 1903, and the second since 1703.
+	icu      = windows.NewLazySystemDLL("icu.dll")
+	olderICU = windows.NewLazySystemDLL("icuin.dll")
 )
+
+// inICU does nothing if Windows doesn't have that function.
+func inICU(name string, call func(*windows.LazyProc)) {
+	if found := icu.NewProc(name); found.Find() == nil {
+		call(found)
+		return
+	}
+	found := olderICU.NewProc(name)
+	if found.Find() != nil {
+		return
+	}
+	// The older one needs COM, which is started for a thread. See
+	// https://learn.microsoft.com/windows/win32/intl/international-components-for-unicode--icu-
+	runtime.LockOSThread()
+	defer runtime.UnlockOSThread()
+	if err := windows.CoInitializeEx(0, windows.COINIT_MULTITHREADED); err == nil || errors.Is(err, windows.Errno(windows.S_FALSE)) {
+		defer windows.CoUninitialize()
+	}
+	call(found)
+}
 
 // ICU can also read the setting itself, but on Windows 10 it only does that once.
 func read(last string) string { return setting().name(last, country()) }
@@ -62,14 +86,15 @@ func country() string {
 // inWindows is the zone of Windows that an IANA one is in, or "" if there's none.
 func inWindows(iana string) string {
 	name, err := windows.UTF16FromString(iana)
-	lookUp := icu.NewProc("ucal_getWindowsTimeZoneID")
-	if err != nil || lookUp.Find() != nil {
+	if err != nil {
 		return ""
 	}
 	var zone [128]uint16
 	var status int32
-	_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)-1),
-		uintptr(unsafe.Pointer(&zone[0])), uintptr(len(zone)), uintptr(unsafe.Pointer(&status)))
+	inICU("ucal_getWindowsTimeZoneID", func(lookUp *windows.LazyProc) {
+		_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)-1),
+			uintptr(unsafe.Pointer(&zone[0])), uintptr(len(zone)), uintptr(unsafe.Pointer(&status)))
+	})
 	return answer(zone[:], status)
 }
 
@@ -77,14 +102,15 @@ func inWindows(iana string) string {
 func inIANA(zone, country string) string {
 	name, err := windows.UTF16FromString(zone)
 	code, codeErr := windows.ByteSliceFromString(country)
-	lookUp := icu.NewProc("ucal_getTimeZoneIDForWindowsID")
-	if err != nil || codeErr != nil || lookUp.Find() != nil {
+	if err != nil || codeErr != nil {
 		return ""
 	}
 	var iana [128]uint16
 	var status int32
-	_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)-1), uintptr(unsafe.Pointer(&code[0])),
-		uintptr(unsafe.Pointer(&iana[0])), uintptr(len(iana)), uintptr(unsafe.Pointer(&status)))
+	inICU("ucal_getTimeZoneIDForWindowsID", func(lookUp *windows.LazyProc) {
+		_, _, _ = lookUp.Call(uintptr(unsafe.Pointer(&name[0])), uintptr(len(name)-1), uintptr(unsafe.Pointer(&code[0])),
+			uintptr(unsafe.Pointer(&iana[0])), uintptr(len(iana)), uintptr(unsafe.Pointer(&status)))
+	})
 	return answer(iana[:], status)
 }
 

@@ -21,17 +21,16 @@ export function BackupResult() {
 }
 
 function Restored({ backup, status }: { backup: Backup; status: ServerStatus }) {
-  const { timeZone, backupTask } = status;
+  const { backupTask } = status;
   const replaced = backupTask?.replaced;
   const reason = replaced && reasonText(replaced);
   return (
     <>
-      Everyone’s records are back to how they were at{" "}
-      <BackupTime backup={backup} timeZone={timeZone} />.
+      Everyone’s records are back to how they were at <BackupTime backup={backup} />.
       {replaced && replaced.id !== backup.id && (
         <>
           {" "}
-          To undo this, restore the backup from <BackupTime backup={replaced} timeZone={timeZone} />
+          To undo this, restore the backup from <BackupTime backup={replaced} />
           {reason && ` that says “${reason}”`}.
         </>
       )}

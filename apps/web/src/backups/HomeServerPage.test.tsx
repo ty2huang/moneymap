@@ -3,6 +3,8 @@ import { runBackupTask } from "@moneymap/client/backups/backupTask";
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Role } from "@moneymap/client/data/model";
 import { Whereabouts } from "@moneymap/client/data/presence";
+import { setHouseholdClock } from "@moneymap/client/lib/dates";
+import { TORONTO } from "@moneymap/client/lib/testClock";
 import {
   BackupTask_Problem,
   BackupTask_State,
@@ -15,7 +17,7 @@ import {
 import { QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
 import { newQueryClient } from "../app/queries";
@@ -23,6 +25,7 @@ import { BackupAlert } from "./BackupAlert";
 import { BackupResult } from "./BackupResult";
 import { HomeServerPage } from "./HomeServerPage";
 
+beforeEach(() => setHouseholdClock(TORONTO));
 afterEach(cleanup);
 
 function Page() {

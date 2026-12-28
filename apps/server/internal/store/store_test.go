@@ -13,6 +13,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
@@ -370,10 +371,20 @@ func TestEveryRequestChecksTheMember(t *testing.T) {
 	}
 }
 
+func offsetAt(clock []timezone.Span, at time.Time) int {
+	offset := 0
+	for _, span := range clock {
+		if !span.Since.After(at) {
+			offset = span.Offset
+		}
+	}
+	return offset
+}
+
 func TestTodayFollowsTheHouseholdsTimeZone(t *testing.T) {
 	f := setUp(t)
 	f.now = func() time.Time { return time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC) }
-	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-22" || state.UTCOffset != "-05:00" {
+	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-22" || offsetAt(state.Clock, f.now()) != -5*3600 {
 		t.Errorf("got %v (%v), want 2026-12-22 at -05:00", state, err)
 	}
 	f.add(expense, 1, 0)
@@ -386,7 +397,7 @@ func TestTodayFollowsTheHouseholdsTimeZone(t *testing.T) {
 	if err := f.SetTimeZone(t.Context(), "Europe/London"); err != nil {
 		t.Fatal(err)
 	}
-	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || state.UTCOffset != "+00:00" || state.Epoch != before.Epoch {
+	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" || offsetAt(state.Clock, f.now()) != 0 || state.Epoch != before.Epoch {
 		t.Errorf("after moving to London: %v (%v), before: %v", state, err, before)
 	}
 	loaded, err := f.Load(t.Context(), owner, before.Epoch, before.Seq)
@@ -480,7 +491,7 @@ func TestRecordsSurviveReopening(t *testing.T) {
 	if err != nil || len(after.Records) != len(before.Records) || len(after.Records) < 300 {
 		t.Errorf("got %d records (%v), had %d", len(after.Records), err, len(before.Records))
 	}
-	if state, _ := s.State(ctx, owner); state != stateBefore {
+	if state, _ := s.State(ctx, owner); state.Epoch != stateBefore.Epoch || state.Seq != stateBefore.Seq {
 		t.Errorf("state = %v, was %v", state, stateBefore)
 	}
 }
@@ -605,7 +616,7 @@ func TestAnEditOfTooManyLargeRecordsSavesNothing(t *testing.T) {
 	if got := f.transaction(updates[0].GetRecord().GetId()).GetPayee(); got != "" {
 		t.Errorf("payee = %q, want it unchanged", got)
 	}
-	if after, err := f.State(t.Context(), owner); err != nil || after != before {
+	if after, err := f.State(t.Context(), owner); err != nil || after.Epoch != before.Epoch || after.Seq != before.Seq {
 		t.Errorf("state = %v (%v), was %v", after, err, before)
 	}
 	f.save(updates[:rows/2]...)

@@ -12,12 +12,11 @@ import { madeAt } from "./BackupResult";
 import { useBackupList } from "./useBackups";
 
 interface Props {
-  timeZone: string;
   onRestore: (backup: Backup) => void;
   onClose: () => void;
 }
 
-export function RestoreSheet({ timeZone, onRestore, onClose }: Props) {
+export function RestoreSheet({ onRestore, onClose }: Props) {
   const { data: list, isError } = useBackupList();
   const [chosen, setChosen] = useState<Backup>();
   const [showsAll, setShowsAll] = useState(false);
@@ -48,7 +47,7 @@ export function RestoreSheet({ timeZone, onRestore, onClose }: Props) {
                 key={one.id}
                 option={{
                   key: one.id,
-                  label: momentText(madeAt(one), timeZone),
+                  label: momentText(madeAt(one)),
                   text: [i === 0 && "Latest", reasonText(one), ago(madeAt(one))]
                     .filter(Boolean)
                     .join(" · "),

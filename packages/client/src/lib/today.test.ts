@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { fmtMoment, setTimeZone, todayISO } from "./dates";
+import { fmtMoment, setHouseholdClock, todayISO } from "./dates";
+import { TORONTO } from "./testClock";
 import { dayStore } from "./today";
 
 beforeEach(() => void vi.useFakeTimers({ now: new Date(2026, 0, 31, 23, 59) }));
@@ -27,30 +28,27 @@ test("changes at midnight and when the app is in front again", () => {
 });
 
 test("changes at midnight in the household's new time zone", () => {
-  setTimeZone("UTC");
+  setHouseholdClock([{ utcOffsetSeconds: 0 }]);
   vi.setSystemTime(Date.UTC(2026, 0, 31, 12));
   const day = dayStore(() => () => {});
   const stop = day.subscribe(() => {});
-  setTimeZone("Asia/Tokyo");
+  setHouseholdClock([{ utcOffsetSeconds: 9 * 3600 }]);
   expect(day.getState().today).toBe("2026-01-31");
   vi.advanceTimersByTime(3 * 3_600_000);
   expect(day.getState().today).toBe("2026-02-01");
   stop();
 });
 
-test("knows the day in a time zone that this device doesn't know", () => {
-  setTimeZone("America/New_Town", "-05:00");
-  expect(todayISO(new Date("2026-07-02T04:59:00Z"))).toBe("2026-07-01");
-  setTimeZone("America/New_Town", "-04:00");
-  expect(todayISO(new Date("2026-07-02T04:59:00Z"))).toBe("2026-07-02");
-  expect(fmtMoment(new Date("2026-01-02T04:59:00Z"))).toMatch(/^Jan 2, 2026, 4:59\sAM UTC$/);
-  setTimeZone("America/Toronto", "-05:00");
-  expect(todayISO(new Date("2026-07-02T04:59:00Z"))).toBe("2026-07-02");
-});
-
-test("knows the day in a time zone that is only an offset", () => {
-  setTimeZone("-03:30");
-  expect(todayISO(new Date("2026-07-02T03:29:00Z"))).toBe("2026-07-01");
-  expect(todayISO(new Date("2026-07-02T03:30:00Z"))).toBe("2026-07-02");
+test("goes by the household's clock at that moment", () => {
+  setHouseholdClock(TORONTO);
+  const days = ["2020-01-02T04:59:00Z", "2026-07-02T03:59:00Z", "2026-07-02T04:00:00Z"];
+  expect(days.map((day) => todayISO(new Date(day)))).toEqual([
+    "2020-01-01",
+    "2026-07-01",
+    "2026-07-02",
+  ]);
+  expect(fmtMoment(new Date("2026-01-02T04:59:00Z"))).toMatch(/^Jan 1, 2026, 11:59\sPM$/);
+  expect(fmtMoment(new Date("2026-07-02T04:59:00Z"))).toMatch(/^Jul 2, 2026, 12:59\sAM$/);
+  setHouseholdClock([{ utcOffsetSeconds: -3.5 * 3600 }]);
   expect(fmtMoment(new Date("2026-07-02T03:29:00Z"))).toMatch(/^Jul 1, 2026, 11:59\sPM$/);
 });

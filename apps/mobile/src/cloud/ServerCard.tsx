@@ -230,9 +230,7 @@ function Backups({ isOwner, computer }: { isOwner: boolean; computer: string }) 
       {open === "schedule" && schedule && (
         <ScheduleSheet schedule={schedule} onSave={save.mutate} onClose={close} />
       )}
-      {open === "restore" && (
-        <RestoreSheet timeZone={status.timeZone} onRestore={task.mutate} onClose={close} />
-      )}
+      {open === "restore" && <RestoreSheet onRestore={task.mutate} onClose={close} />}
     </>
   );
 }

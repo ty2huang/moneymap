@@ -212,7 +212,7 @@ const BackupFolder = ({ status, computer }: BackupProps) => (
 );
 
 function LastBackup({ status, computer }: BackupProps) {
-  const { lastBackupAt, backupSchedule, backupFailing, timeZone } = status;
+  const { lastBackupAt, backupSchedule, backupFailing } = status;
   const last = lastBackupAt && timestampDate(lastBackupAt);
   const isLate = !!last && !!backupSchedule && isOverdue(last, backupSchedule);
   const isRecent = last && daysSince(todayISO(last)) < 30;
@@ -221,7 +221,7 @@ function LastBackup({ status, computer }: BackupProps) {
       icon="clock"
       title="Last backup"
       isLate={isLate || backupFailing}
-      actions={status.canManageBackups && <BackupActions timeZone={timeZone} />}
+      actions={status.canManageBackups && <BackupActions />}
     >
       <div>
         {last ? (
@@ -232,9 +232,7 @@ function LastBackup({ status, computer }: BackupProps) {
                 {" · "}
               </>
             )}
-            <span className={isLate && !isRecent ? "is-late" : undefined}>
-              {momentText(last, timeZone)}
-            </span>
+            <span className={isLate && !isRecent ? "is-late" : undefined}>{momentText(last)}</span>
           </>
         ) : (
           "None yet"

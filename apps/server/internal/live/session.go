@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
@@ -225,10 +226,13 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	if err != nil {
 		return nil, err
 	}
-	return &homev1.ServerMessage{Message: &homev1.ServerMessage_Welcome{Welcome: &homev1.Welcome{
+	welcome := &homev1.Welcome{
 		ServerVersion: s.hub.version, Protocol: protocol, Role: m.Role, Epoch: state.Epoch, Seq: state.Seq, Today: state.Today,
-		UtcOffset: state.UTCOffset,
-	}}}, nil
+	}
+	for _, span := range state.Clock {
+		welcome.Clock = append(welcome.Clock, &homev1.ClockSpan{Since: timestamppb.New(span.Since), UtcOffsetSeconds: int32(span.Offset)})
+	}
+	return &homev1.ServerMessage{Message: &homev1.ServerMessage_Welcome{Welcome: welcome}}, nil
 }
 
 func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientMessage) Access {

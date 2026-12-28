@@ -9,13 +9,10 @@ import (
 
 const offsetLayout = "-07:00"
 
-// Offset is at's from UTC, such as -03:30.
-func Offset(at time.Time) string { return at.Format(offsetLayout) }
-
-// Load takes an IANA name, such as America/Toronto, or an Offset.
+// Load takes an IANA name, such as America/Toronto, or how far a zone always is from UTC, such as -03:30.
 func Load(zone string) (*time.Location, error) {
 	// Parse also takes 24 hours and 60 minutes.
-	if at, err := time.Parse(offsetLayout, zone); err == nil && Offset(at) == zone && zone[1:] < "24:00" {
+	if at, err := time.Parse(offsetLayout, zone); err == nil && at.Format(offsetLayout) == zone && zone[1:] < "24:00" {
 		_, offset := at.Zone()
 		return time.FixedZone(zone, offset), nil
 	}
@@ -25,6 +22,29 @@ func Load(zone string) (*time.Location, error) {
 		return nil, fmt.Errorf("%q isn't a time zone, such as America/Toronto", zone)
 	}
 	return location, nil
+}
+
+// A Span is a time in which a zone's clocks don't change.
+type Span struct {
+	Since  time.Time
+	Offset int // seconds east of UTC
+}
+
+// Spans gives the zone's from years ago until years ahead, for clients whose own rules for it can be old or missing.
+func Spans(zone *time.Location, now time.Time) []Span {
+	const years = 10
+	since, last := time.Date(now.Year()-years, 1, 1, 0, 0, 0, 0, zone), now.AddDate(years, 0, 0)
+	var spans []Span
+	for {
+		// Go also ends its bounds at some new years, when the offset stays the same.
+		if _, offset := since.Zone(); len(spans) == 0 || spans[len(spans)-1].Offset != offset {
+			spans = append(spans, Span{since, offset})
+		}
+		_, since = since.ZoneBounds()
+		if since.IsZero() || since.After(last) {
+			return spans
+		}
+	}
 }
 
 // OfComputer looks again every time, because someone can change the setting while the server runs. It returns what Load
@@ -42,7 +62,7 @@ func OfComputer(last string) string {
 // zone.
 func withoutDaylightSaving(name string, offset int) string {
 	now := time.Now()
-	if zone, err := time.LoadLocation(name); err == nil {
+	if zone, err := Load(name); err == nil {
 		_, current := now.In(zone).Zone()
 		if _, nextChange := now.In(zone).ZoneBounds(); current == offset && nextChange.IsZero() {
 			return name
@@ -52,7 +72,7 @@ func withoutDaylightSaving(name string, offset int) string {
 	case offset == 0:
 		return "UTC"
 	case offset%3600 != 0:
-		return Offset(now.In(time.FixedZone("", offset)))
+		return now.In(time.FixedZone("", offset)).Format(offsetLayout)
 	}
 	// These names have the sign the other way around: Etc/GMT+5 is UTC−5. See https://data.iana.org/time-zones/tzdb/etcetera
 	return fmt.Sprintf("Etc/GMT%+d", -offset/3600)

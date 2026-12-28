@@ -36,6 +36,7 @@ func TestAComputerWithoutDaylightSaving(t *testing.T) {
 		{"Australia/Lord_Howe", 10.5 * hour, "+10:30"},
 		{"Africa/Casablanca", hour, "Etc/GMT-1"}, // Its clocks change for Ramadan.
 		{"", -5 * hour, "Etc/GMT+5"},
+		{"", 0, "UTC"},
 	} {
 		got := withoutDaylightSaving(test.name, test.offset)
 		if got != test.want {
@@ -49,6 +50,33 @@ func TestAComputerWithoutDaylightSaving(t *testing.T) {
 			day := time.Now().AddDate(0, month, 0).In(zone)
 			if _, offset := day.Zone(); offset != test.offset {
 				t.Errorf("%s is %d on %s, not %d", got, offset, day.Format(time.DateOnly), test.offset)
+			}
+		}
+	}
+}
+
+func TestWhenTheClocksChange(t *testing.T) {
+	now := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
+	for zone, atLeast := range map[string]int{"America/Toronto": 40, "America/Asuncion": 1, "-03:30": 1, "UTC": 1} {
+		location, err := Load(zone)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spans := Spans(location, now)
+		if len(spans) < atLeast {
+			t.Errorf("%s has %d spans", zone, len(spans))
+		}
+		for i, span := range spans[1:] {
+			if span.Offset == spans[i].Offset {
+				t.Errorf("%s changes nothing at %s", zone, span.Since)
+			}
+		}
+		for day := now.AddDate(-10, 0, 0); day.Before(now.AddDate(10, 0, 0)); day = day.Add(6 * time.Hour) {
+			for len(spans) > 1 && !spans[1].Since.After(day) {
+				spans = spans[1:]
+			}
+			if _, want := day.In(location).Zone(); spans[0].Offset != want || spans[0].Since.After(day) {
+				t.Fatalf("in %s it's %v at %s, not %d", zone, spans[0], day, want)
 			}
 		}
 	}

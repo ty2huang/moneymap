@@ -1,3 +1,4 @@
+import { type Timestamp, timestampMs } from "@bufbuild/protobuf/wkt";
 import { createStore } from "zustand/vanilla";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -19,69 +20,38 @@ export function toLocalDate(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
-// What to format, and in which time zone, for a zone that can be an offset such as "-03:30". Not every phone can format in
-// those.
-function shifted(at: Date, zone: string | undefined): { at: Date; timeZone?: string } {
-  const [, sign, hours, minutes] = /^([+-])(\d\d):(\d\d)$/.exec(zone ?? "") ?? [];
-  if (!sign) return { at, timeZone: zone || undefined };
-  const ms = (Number(hours) * 60 + Number(minutes)) * 60_000;
-  return { at: new Date(at.getTime() + (sign === "-" ? -ms : ms)), timeZone: "UTC" };
+// What a time zone's clocks show from `since` on.
+interface ClockSpan {
+  since?: Timestamp;
+  utcOffsetSeconds: number;
 }
 
-const formatIn = (timeZone: string | undefined) =>
-  new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+// Oldest first, as the server sends it. Empty for this device's own time zone.
+export type Clock = readonly ClockSpan[];
 
-// A server can know newer ones than this device does.
-function isTimeZone(zone: string): boolean {
-  try {
-    formatIn(shifted(new Date(), zone).timeZone);
-    return true;
-  } catch {
-    return false;
-  }
+// What the clock shows then. It's in the UTC fields of the result, so format that in UTC.
+export function clockTime(at: Date, clock: Clock): Date {
+  const before = clock.filter(({ since }) => since && timestampMs(since) <= at.getTime());
+  const span = before.at(-1) ?? clock[0];
+  const minutes = span ? span.utcOffsetSeconds / 60 : -at.getTimezoneOffset();
+  return new Date(at.getTime() + minutes * 60_000);
 }
 
-// What to format, and in which time zone, to show a time in a household's zone. It's UTC, with a suffix that says so, if
-// this device doesn't know the zone.
-export function inZone(at: Date, zone: string | undefined) {
-  return !zone || isTimeZone(zone)
-    ? { ...shifted(at, zone), suffix: "" }
-    : { at, timeZone: "UTC", suffix: " UTC" };
-}
+// The date on the clock then.
+export const clockDate = (at: Date, clock: Clock) =>
+  clockTime(at, clock).toISOString().slice(0, 10);
 
-interface Zone {
-  name?: string;
-  utcOffset?: string;
-  // The name, or the offset if this device doesn't know the zone.
-  timeZone?: string;
-  format: Intl.DateTimeFormat;
-}
+const household = createStore<{ clock: Clock }>(() => ({ clock: [] }));
 
-const zone = createStore<Zone>(() => ({ format: formatIn(undefined) }));
-
-export const onTimeZoneChange = (listener: () => void) => zone.subscribe(listener);
+export const onClockChange = (listener: () => void) => household.subscribe(listener);
 
 // Today is the household's date, not the browser's, so it's the same for every member wherever
-// they are. utcOffset is what the zone's is now, such as "-05:00", for if this device doesn't know the zone.
-export function setTimeZone(name: string, utcOffset = "") {
-  const last = zone.getState();
-  if (name === last.name && utcOffset === last.utcOffset) return;
-  const timeZone = isTimeZone(name) ? name : utcOffset;
-  const format = formatIn(shifted(new Date(), timeZone).timeZone);
-  zone.setState({ name, utcOffset, timeZone, format });
-}
+// they are.
+export const setHouseholdClock = (clock: Clock) => household.setState({ clock });
 
-export function todayISO(now = new Date()): string {
-  const { format, timeZone } = zone.getState();
-  const parts = format.formatToParts(shifted(now, timeZone).at);
-  const part = Object.fromEntries(parts.map((x) => [x.type, x.value]));
-  return `${part.year}-${part.month}-${part.day}`;
-}
+export const householdTime = (at: Date) => clockTime(at, household.getState().clock);
+
+export const todayISO = (now = new Date()) => clockDate(now, household.getState().clock);
 
 const HOUR_MS = 3_600_000;
 
@@ -146,13 +116,11 @@ export function ago(then: Date, now = new Date()): string {
 }
 
 export function fmtMoment(then: Date): string {
-  const { at, timeZone, suffix } = inZone(then, zone.getState().name);
-  const text = new Intl.DateTimeFormat("en-US", {
-    timeZone,
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(at);
-  return text + suffix;
+  }).format(householdTime(then));
 }
 
 export const WEEKDAYS = [

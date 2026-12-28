@@ -15,7 +15,7 @@ class FakeServer {
   isUp = true;
   isLosingAnswers = false;
   protocol = PROTOCOL;
-  utcOffset = "";
+  clock: { utcOffsetSeconds: number }[] = [];
   readonly refusedTokens = new Set<string>();
   isForgetful = false;
   renewed: string[] = [];
@@ -105,15 +105,15 @@ class FakeSocket {
           this.receive(requestId, { case: "refused", value });
           return;
         }
-        const { protocol, utcOffset } = this.server;
+        const { protocol, clock } = this.server;
         const role = pb.Role.EDITOR;
-        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, utcOffset });
+        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "renewToken") {
         this.server.renewed.push(message.value.accessToken);
-        const { protocol, utcOffset } = this.server;
+        const { protocol, clock } = this.server;
         const role = pb.Role.VIEWER;
-        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, utcOffset });
+        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "load") {
         const { log, rows } = this.server;
@@ -410,16 +410,12 @@ test("the token is renewed without reconnecting, and the role can change with it
   expect(client.store.getState()).toMatchObject({ role: "viewer", status: "live" });
 });
 
-test("today is the server's, also in a time zone that this device doesn't know", async () => {
+test("today is the server's, also after the household moved to another time zone", async () => {
   vi.setSystemTime(new Date("2026-07-02T04:58:00Z"));
-  const settings = create(pb.HouseholdSettingsSchema, { timeZone: "America/New_Town" });
-  const kind = { case: "householdSettings" as const, value: settings };
-  server.rows.set("household", create(pb.RecordSchema, { id: "household", kind }));
-  server.utcOffset = "-05:00";
+  server.clock = [{ utcOffsetSeconds: -5 * 3600 }];
   await join("jordan", { renewEveryMs: 60_000 });
   expect(todayISO()).toBe("2026-07-01");
-  // As when the clocks change.
-  server.utcOffset = "-04:00";
+  server.clock = [{ utcOffsetSeconds: -4 * 3600 }];
   await vi.advanceTimersByTimeAsync(61_000);
   expect(todayISO()).toBe("2026-07-02");
 });

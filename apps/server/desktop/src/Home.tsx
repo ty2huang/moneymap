@@ -160,8 +160,8 @@ interface BackupsRowProps {
 }
 
 function BackupsRow({ status, isFocused, onOpen }: BackupsRowProps) {
-  const { lastBackupAt, onSameDrive, problem, timeZone } = status;
-  const last = lastBackupAt ? moment(lastBackupAt, timeZone) : "Nothing backed up yet";
+  const { lastBackupAt, onSameDrive, problem, clock } = status;
+  const last = lastBackupAt ? moment(lastBackupAt, clock) : "Nothing backed up yet";
   return (
     <Row
       icon="drive"

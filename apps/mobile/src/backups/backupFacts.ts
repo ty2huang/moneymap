@@ -16,11 +16,11 @@ export const scheduleFact = (schedule: Schedule, timeZone: string): Fact => ({
 });
 
 export function lastBackupFact(status: ServerStatus, computer: string): Fact {
-  const { lastBackupAt, backupSchedule, backupFailing, timeZone } = status;
+  const { lastBackupAt, backupSchedule, backupFailing } = status;
   const last = lastBackupAt && timestampDate(lastBackupAt);
   const isLate = Boolean(last && backupSchedule && isOverdue(last, backupSchedule));
   const isRecent = last && daysSince(todayISO(last)) < 30;
-  const at = last && momentText(last, timeZone);
+  const at = last && momentText(last);
   return {
     label: "Last backup",
     text: !last || !at ? "None yet" : isRecent ? capitalized(ago(last)) : at,

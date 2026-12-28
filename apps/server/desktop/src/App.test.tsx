@@ -1,6 +1,7 @@
 import { create } from "@bufbuild/protobuf";
 import { timestampFromMs } from "@bufbuild/protobuf/wkt";
 import { Code, ConnectError } from "@connectrpc/connect";
+import { TORONTO } from "@moneymap/client/lib/testClock";
 import {
   type BackupStatus,
   BackupStatusSchema,
@@ -83,7 +84,7 @@ beforeEach(() => {
     folder: "/data/backups",
     isStandardFolder: true,
     onSameDrive: true,
-    timeZone: "America/Toronto",
+    clock: [...TORONTO],
     schedule: { hour: 3 },
   });
   stub.getStatus?.mockImplementation(async () => paired());
@@ -668,12 +669,10 @@ test("says why an update didn’t work", async () => {
 });
 
 test("times are in the household’s time zone", () => {
-  const now = Date.parse("2026-12-23T04:30:00Z"); // still December 22 in Toronto
-  const at = (text: string, zone = "America/Toronto") =>
-    moment(timestampFromMs(Date.parse(text)), zone, now);
+  const now = new Date("2026-12-23T04:30:00Z"); // still December 22 in Toronto
+  const at = (text: string) => moment(timestampFromMs(Date.parse(text)), TORONTO, now);
   expect(at("2026-12-23T08:00:00Z")).toBe("tomorrow at 3:00 AM");
   expect(at("2026-12-22T08:00:00Z")).toBe("today at 3:00 AM");
   expect(at("2026-12-01T08:00:00Z")).toBe("December 1, 2026 at 3:00 AM");
-  expect(at("2026-12-23T03:29:00Z", "-03:30")).toBe("yesterday at 11:59 PM");
-  expect(at("2026-12-23T03:29:00Z", "America/New_Town")).toBe("today at 3:29 AM UTC");
+  expect(at("2026-07-02T03:59:00Z")).toBe("July 1, 2026 at 11:59 PM");
 });

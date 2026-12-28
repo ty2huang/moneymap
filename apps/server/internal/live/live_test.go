@@ -440,14 +440,15 @@ func TestOnlyNewAppsHaveToSayWhoOwnsATFSA(t *testing.T) {
 	}
 }
 
-func TestAppsAreToldHowFarTheTimeZoneIsFromUTC(t *testing.T) {
+func TestAppsAreToldWhatTheHouseholdsClockShows(t *testing.T) {
 	url := startServer(t, func(h *Hub) {
 		if err := h.store.SetTimeZone(t.Context(), "-03:30"); err != nil {
 			t.Fatal(err)
 		}
 	})
-	if got := connect(t, url).hello("local:sam").GetWelcome(); got.GetUtcOffset() != "-03:30" {
-		t.Errorf("got %v", got)
+	clock := connect(t, url).hello("local:sam").GetWelcome().GetClock()
+	if len(clock) != 1 || clock[0].GetUtcOffsetSeconds() != -3.5*3600 || !clock[0].GetSince().AsTime().Before(time.Now()) {
+		t.Errorf("got %v", clock)
 	}
 }
 

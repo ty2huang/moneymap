@@ -31,10 +31,10 @@ export function BackupResult() {
   );
 }
 
-function restoredText(backup: Backup, { timeZone, backupTask }: ServerStatus): string {
-  const text = `Everyone’s records are back to how they were at ${momentText(madeAt(backup), timeZone)}.`;
+function restoredText(backup: Backup, { backupTask }: ServerStatus): string {
+  const text = `Everyone’s records are back to how they were at ${momentText(madeAt(backup))}.`;
   const replaced = backupTask?.replaced;
   if (!replaced || replaced.id === backup.id) return text;
   const reason = reasonText(replaced);
-  return `${text} To undo this, restore the backup from ${momentText(madeAt(replaced), timeZone)}${reason ? ` that says “${reason}”` : ""}.`;
+  return `${text} To undo this, restore the backup from ${momentText(madeAt(replaced))}${reason ? ` that says “${reason}”` : ""}.`;
 }

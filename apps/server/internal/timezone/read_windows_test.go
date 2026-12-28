@@ -1,6 +1,10 @@
 package timezone
 
-import "testing"
+import (
+	"testing"
+
+	"golang.org/x/sys/windows"
+)
 
 func TestTheNamesOfWindowsZones(t *testing.T) {
 	for _, test := range []struct{ zone, country, want string }{
@@ -22,6 +26,18 @@ func TestTheNamesOfWindowsZones(t *testing.T) {
 		if got := inWindows(iana); got != want {
 			t.Errorf("%q is in %q, not %q", iana, got, want)
 		}
+	}
+}
+
+func TestOlderWindowsKnowsTheZonesToo(t *testing.T) {
+	newer := icu
+	t.Cleanup(func() { icu = newer })
+	icu = windows.NewLazySystemDLL("no-such-icu.dll")
+	if got := inIANA("Eastern Standard Time", "CA"); got != "America/Toronto" {
+		t.Errorf("got %q", got)
+	}
+	if got := inWindows("America/Toronto"); got != "Eastern Standard Time" {
+		t.Errorf("got %q", got)
 	}
 }
 

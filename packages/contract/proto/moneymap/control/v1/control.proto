@@ -161,6 +161,14 @@ message BackupStatus {
   bool recovery_key_confirmed = 10;
   // When the newest backup in this folder was made. It's before last_backup_at if nothing had changed by then.
   google.protobuf.Timestamp last_file_at = 11;
+  // The clock in time_zone, like home.v1.Welcome.clock.
+  repeated ClockSpan clock = 12;
+}
+
+// Like home.v1.ClockSpan.
+message ClockSpan {
+  google.protobuf.Timestamp since = 1;
+  sint32 utc_offset_seconds = 2;
 }
 
 // In the household's time zone.
