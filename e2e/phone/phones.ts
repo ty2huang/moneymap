@@ -25,7 +25,7 @@ const adb = (...args: string[]) => run("adb", args);
 interface Phone {
   install: (app: string) => Promise<unknown>;
   // Which phone Maestro uses, if there could be more than one.
-  name?: () => string;
+  name?: () => Promise<string>;
   // Has the phone find these ports of this computer at its own "localhost".
   share: (ports: readonly number[]) => Promise<void>;
   // Has the phone end the app while another one is on screen, as it does when it needs the memory. Left out where the
@@ -44,10 +44,10 @@ interface Phone {
 }
 
 let simulated: Simulated | undefined;
-const nameInApksim = () => {
+async function nameInApksim() {
   if (!simulated) throw new Error("The app isn't installed yet");
   return simulated.name;
-};
+}
 
 const PHONES: Record<string, Phone> = {
   android: {
@@ -82,17 +82,18 @@ const PHONES: Record<string, Phone> = {
   },
   apksim: {
     async install(app) {
-      simulated = await simulate(app, (await run("which", ["maestro"])).trim());
+      simulated = simulate(app, (await run("which", ["maestro"])).trim());
+      await simulated.name;
     },
     name: nameInApksim,
     // The app uses this computer's network.
     share: async () => {},
-    endInBack: (app) => adb("-s", nameInApksim(), "shell", "am", "kill", app),
+    endInBack: async (app) => adb("-s", await nameInApksim(), "shell", "am", "kill", app),
     withoutBrowser: {
       pageOpened,
-      openLink: (link) =>
+      openLink: async (link) =>
         adb(
-          ...["-s", nameInApksim(), "shell"],
+          ...["-s", await nameInApksim(), "shell"],
           `am start -a android.intent.action.VIEW -d '${link}'`,
         ),
     },
@@ -123,10 +124,10 @@ export function phoneFor(project: string): Phone {
   return phone;
 }
 
-const deviceOption = (phone: Phone) => (phone.name ? ["--device", phone.name()] : []);
+const deviceOption = async (phone: Phone) => (phone.name ? ["--device", await phone.name()] : []);
 
-const onScreen = (phone: Phone) =>
-  maestro([...deviceOption(phone), "hierarchy", "--compact", ...phone.maestroOptions]);
+const onScreen = async (phone: Phone) =>
+  maestro([...(await deviceOption(phone)), "hierarchy", "--compact", ...phone.maestroOptions]);
 
 /** While the phone waits to be approved. */
 export async function codeOnPhone(phone: Phone): Promise<string> {
@@ -147,7 +148,7 @@ export async function play(
   try {
     const env = Object.entries(values).flatMap(([name, value]) => ["-e", `${name}=${value}`]);
     const options = [...phone.maestroOptions, "--test-output-dir", folder, ...env];
-    await maestro([...deviceOption(phone), "test", ...options, file], folder);
+    await maestro([...(await deviceOption(phone)), "test", ...options, file], folder);
   } catch (error) {
     const seen = await onScreen(phone).catch(String);
     const problems = await phone.problems().catch(String);

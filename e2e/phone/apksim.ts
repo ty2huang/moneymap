@@ -1,6 +1,6 @@
 import { type ChildProcess, spawn } from "node:child_process";
 import { once } from "node:events";
-import { realpath } from "node:fs/promises";
+import { realpathSync } from "node:fs";
 import { connect } from "node:net";
 import { delimiter, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,17 +10,17 @@ const CONTROL_PORT = 47830;
 
 /** A phone in apksim, which runs an app without an emulator: https://github.com/aglose/apksim */
 export interface Simulated {
-  // For adb and Maestro.
-  name: string;
+  // For adb and Maestro, once it's up.
+  name: Promise<string>;
   // What it and the app logged.
   log: () => string;
   stop: () => Promise<void>;
 }
 
-export async function simulate(app: string, maestro: string): Promise<Simulated> {
+export function simulate(app: string, maestro: string): Simulated {
   const inItsPlace = fileURLToPath(new URL("apksim", import.meta.url));
   const flows = fileURLToPath(new URL("flows", import.meta.url));
-  const client = join(await realpath(maestro), "../../lib/maestro-client.jar");
+  const client = join(realpathSync(maestro), "../../lib/maestro-client.jar");
   const running = spawn("apksim", ["maestro", "--client", client, app, flows], {
     stdio: ["ignore", "pipe", "pipe"],
     env: {
@@ -37,12 +37,7 @@ export async function simulate(app: string, maestro: string): Promise<Simulated>
     output.on("data", (chunk) => {
       log += chunk;
     });
-  try {
-    return { name: await nameOf(running), log: () => log, stop: () => stop(running) };
-  } catch (error) {
-    await stop(running);
-    throw new Error(`apksim didn't start\n${log}`, { cause: error });
-  }
+  return { name: nameOf(running), log: () => log, stop: () => stop(running) };
 }
 
 function nameOf(running: ChildProcess): Promise<string> {
@@ -50,11 +45,11 @@ function nameOf(running: ChildProcess): Promise<string> {
     let said = "";
     running.stdout?.on("data", (chunk) => {
       said += chunk;
-      const name = /^phone: (\S+)$/m.exec(said)?.[1];
+      const name = /^phone: (\S+)\n/m.exec(said)?.[1];
       if (name) resolve(name);
     });
     running.on("error", reject);
-    running.on("exit", (code) => reject(new Error(`It ended with ${code}`)));
+    running.on("exit", (code) => reject(new Error(`apksim ended with ${code}`)));
   });
 }
 
