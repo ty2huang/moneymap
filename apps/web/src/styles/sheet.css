@@ -499,7 +499,7 @@ body:has(.sheet-status) #toast-root {
   border-color: #e5b45c;
 }
 .pill.is-done {
-  background: #ecfdf3;
+  background: var(--success-soft);
   color: var(--success);
 }
 .pill.is-done:hover {

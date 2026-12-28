@@ -138,7 +138,7 @@ function readCurrency(currency: string) {
 }
 
 function readTimeZone(timeZone: string): string {
-  // It would also accept offsets such as "+05:00", which the home server can't use.
+  // It would also accept offsets such as "+05:00", which older home servers can't use.
   const isName = /^[A-Za-z]/.test(timeZone);
   try {
     // Its answer has the usual capitals, which the home server needs.

@@ -185,6 +185,9 @@ func (s service) backupStatus(ctx context.Context) (*controlv1.BackupStatus, err
 		LastBackupAt: timestamp(b.LatestAt), LastFileAt: timestamp(b.FileAt), NextBackupAt: timestamp(b.NextAt), Busy: b.Busy,
 		RecoveryKeyConfirmed: b.KeyConfirmed,
 	}
+	for _, span := range b.Clock {
+		status.Clock = append(status.Clock, &controlv1.ClockSpan{Since: timestamppb.New(span.Since), UtcOffsetSeconds: int32(span.Offset)})
+	}
 	if b.Problem != nil {
 		status.Problem = &controlv1.Problem{Kind: backup.ProblemOf(b.Problem)}
 	}

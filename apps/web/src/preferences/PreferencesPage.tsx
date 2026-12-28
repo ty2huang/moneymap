@@ -1,7 +1,5 @@
 import type { HouseholdSettings } from "@moneymap/client/data/model";
 import { startText } from "@moneymap/client/data/startDate";
-import { COUNTRIES, regionOf, zonesByRegion, zoneText } from "@moneymap/client/data/zones";
-import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
 import {
   DATED_PAGES,
   kindOf,
@@ -13,7 +11,6 @@ import {
   startOf,
   startYears,
 } from "@moneymap/client/preferences/startDate";
-import { useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState, useSettings } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { Icon } from "../ui/Icon";
@@ -36,7 +33,6 @@ export function PreferencesPage() {
       />
       <div className="stack">
         <StartDate settings={settings} canEdit={canEdit} onSave={save} />
-        <TimeZone settings={settings} canEdit={canEdit} onSave={save} />
       </div>
     </div>
   );
@@ -133,67 +129,6 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
           </label>
         ))}
       </fieldset>
-    </section>
-  );
-}
-
-function TimeZone({ settings, canEdit, onSave }: CardProps) {
-  const { timeZone } = settings;
-  // Choosing one only lists its zones. Nothing changes until one of those is chosen.
-  const [chosenRegion, setRegion] = useState<string | null>(null);
-  const regions = zonesByRegion(timeZone);
-  const region = chosenRegion ?? regionOf(timeZone);
-  const zones = regions.get(region) ?? [];
-  const others = [...regions.keys()].filter((name) => !COUNTRIES.includes(name));
-
-  async function choose(zone: string) {
-    if (!(await onSave({ timeZone: zone }))) return;
-    setRegion(null);
-    toast(`Time zone saved. Today is ${fmtDate(todayISO())}.`);
-  }
-  return (
-    <section className="card" aria-labelledby="zone-title">
-      <header className="card-header">
-        <div>
-          <h2 id="zone-title">Time zone</h2>
-          <p>Decides what day it is for everyone, wherever they are.</p>
-        </div>
-      </header>
-      <div className="card-body start-from zone-pick">
-        <select
-          className="select"
-          aria-label="Region"
-          disabled={!canEdit}
-          value={region}
-          onChange={(e) => setRegion(e.target.value)}
-        >
-          {COUNTRIES.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-          <hr />
-          {others.map((name) => (
-            <option key={name}>{name}</option>
-          ))}
-        </select>
-        <select
-          className="select"
-          aria-label="Time zone"
-          disabled={!canEdit}
-          value={zones.includes(timeZone) ? timeZone : ""}
-          onChange={(e) => void choose(e.target.value)}
-        >
-          {!zones.includes(timeZone) && (
-            <option value="" disabled>
-              Choose…
-            </option>
-          )}
-          {zones.map((zone) => (
-            <option key={zone} value={zone}>
-              {zoneText(zone)}
-            </option>
-          ))}
-        </select>
-      </div>
     </section>
   );
 }

@@ -106,7 +106,7 @@ message AssignedHousehold {
   string id = 1;
   // "CAD" or "USD".
   string currency = 2;
-  // For new records. After that, the household's own setting is the one to use.
+  // For new records, if the server can't tell its own computer's. Records that exist keep theirs then.
   string time_zone = 3;
 }
 

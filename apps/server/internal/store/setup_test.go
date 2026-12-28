@@ -2,6 +2,7 @@ package store
 
 import (
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -146,6 +147,8 @@ func TestRulesForAccounts(t *testing.T) {
 		"limit on a bank account": {accountChange(update, f.cad, &homev1.Account{CreditLimitCents: proto.Int64(1)}, "credit_limit_cents"), invalid, "credit_limit_cents"},
 		"disabled tomorrow":       {set(&homev1.Account{DisabledOn: proto.String("2026-12-23")}, "disabled_on"), invalid, "disabled_on"},
 		"owner without an id":     {set(&homev1.Account{OwnerUserId: proto.String("")}, "owner_user_id"), invalid, "owner_user_id"},
+		"nobody's TFSA":           {with(func(a *homev1.Account) { a.Type, a.CreditLimitCents, a.InterestRateE3 = tfsa, nil, nil }), required, "owner_user_id"},
+		"card to nobody's RRSP":   {set(&homev1.Account{Type: rrsp}, "type"), required, "owner_user_id"},
 		"deleted while active":    {accountChange(remove, id, &homev1.Account{}), homev1.Error_CODE_ACCOUNT_ACTIVE, "id"},
 		"missing":                 {accountChange(update, newID(), &homev1.Account{}, "name"), homev1.Error_CODE_NOT_FOUND, "id"},
 	} {
@@ -164,6 +167,24 @@ func TestRulesForAccounts(t *testing.T) {
 	if got := f.account(id); got.CreditLimitCents != nil || got.InterestRateE3 != nil {
 		t.Errorf("a chequing account kept its limit or rate: %v", got)
 	}
+}
+
+func TestAPlanNeedsAnOwner(t *testing.T) {
+	path := databaseAt(t, 4)
+	run(t, path, `INSERT INTO accounts (id, name, type, currency, start_on, start_balance_cents, version)
+		VALUES ('joint', 'Joint TFSA', 'tfsa', 'CAD', '2026-01-01', 0, 1)`)
+	s, err := Open(t.Context(), path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	f := &fixture{Store: s, t: t}
+
+	f.save(accountChange(update, "joint", &homev1.Account{Name: "TFSA"}, "name"))
+	f.refuse(accountChange(update, "joint", &homev1.Account{Type: fhsa}, "type"), homev1.Error_CODE_REQUIRED, "owner_user_id")
+	f.save(accountChange(update, "joint", &homev1.Account{OwnerUserId: proto.String("u_1")}, "owner_user_id"))
+	f.refuse(accountChange(update, "joint", &homev1.Account{}, "owner_user_id"), homev1.Error_CODE_REQUIRED, "owner_user_id")
+	f.save(accountChange(update, "joint", &homev1.Account{Type: homev1.AccountType_ACCOUNT_TYPE_SAVINGS}, "type", "owner_user_id"))
 }
 
 func TestBalancesCountFromTheStartUntilToday(t *testing.T) {
@@ -348,22 +369,16 @@ func TestRulesForSettings(t *testing.T) {
 	f := setUp(t)
 	invalid := homev1.Error_CODE_INVALID
 	f.refuse(householdChange(&homev1.HouseholdSettings{Currency: homev1.Currency_CURRENCY_USD}, "currency"), homev1.Error_CODE_READ_ONLY, "currency")
-	for _, zone := range []string{"", "Local", "Mars/Base"} {
-		f.refuse(householdChange(&homev1.HouseholdSettings{TimeZone: zone}, "time_zone"), invalid, "time_zone")
-	}
+	f.refuse(householdChange(&homev1.HouseholdSettings{TimeZone: "Europe/London"}, "time_zone"), homev1.Error_CODE_READ_ONLY, "time_zone")
 	f.refuse(householdChange(&homev1.HouseholdSettings{StartFrom: proto.String("2026-13")}, "start_from"), invalid, "start_from")
 	f.refuse(householdChange(&homev1.HouseholdSettings{StartSkips: []homev1.Page{99}}, "start_skips"), invalid, "start_skips")
 	f.refuse(memberChange(editor.UserID, &homev1.MemberSettings{}, "category_sort"), homev1.Error_CODE_NOT_ALLOWED, "id")
-
-	f.now = func() time.Time { return time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC) }
-	f.save(householdChange(&homev1.HouseholdSettings{TimeZone: "Europe/London", StartFrom: proto.String("this-year")}, "time_zone", "start_from"))
-	if state, err := f.State(t.Context(), owner); err != nil || state.Today != "2026-12-23" {
-		t.Errorf("today = %q (%v), want the new time zone's", state.Today, err)
-	}
+	f.save(householdChange(&homev1.HouseholdSettings{TimeZone: home.TimeZone, StartFrom: proto.String("this-year")}, "time_zone", "start_from"))
 }
 
 func TestViewersCanOnlyChangeTheirOwnSettings(t *testing.T) {
 	f := setUp(t)
+	accounts, invite := homev1.SetupStep_SETUP_STEP_ACCOUNTS, homev1.SetupStep_SETUP_STEP_INVITE
 	byName := &homev1.MemberSettings{
 		CategorySort:            homev1.CategorySort_CATEGORY_SORT_NAME,
 		ReportHiddenCategoryIds: []string{"travel", "gone"},
@@ -371,6 +386,17 @@ func TestViewersCanOnlyChangeTheirOwnSettings(t *testing.T) {
 	res := f.commit(viewer, memberChange(viewer.UserID, byName, "category_sort", "report_hidden_category_ids"))
 	got := res.GetChangeSet().GetChanges()[0]
 	if hidden := got.GetRecord().GetMemberSettings().GetReportHiddenCategoryIds(); got.GetOperation() != create || len(hidden) != 1 || hidden[0] != "travel" {
+		t.Errorf("got %v", got)
+	}
+	marked := &homev1.MemberSettings{SetupStepsDone: []homev1.SetupStep{invite, accounts, invite}}
+	res = f.commit(viewer, memberChange(viewer.UserID, marked, "setup_steps_done"))
+	settings := res.GetChangeSet().GetChanges()[0].GetRecord().GetMemberSettings()
+	if got := settings.GetSetupStepsDone(); !slices.Equal(got, []homev1.SetupStep{accounts, invite}) || len(settings.GetReportHiddenCategoryIds()) != 1 {
+		t.Errorf("got %v", settings)
+	}
+	unknown := &homev1.MemberSettings{SetupStepsDone: []homev1.SetupStep{99}}
+	res = f.commit(viewer, memberChange(viewer.UserID, unknown, "setup_steps_done"))
+	if got := res.GetResults()[0].GetErrors(); len(got) != 1 || got[0].GetCode() != homev1.Error_CODE_INVALID {
 		t.Errorf("got %v", got)
 	}
 	req := &homev1.CommitRequest{CommitId: newID(), Changes: []*homev1.Change{
@@ -399,6 +425,7 @@ func TestCatchingUpRepeatsSetupChanges(t *testing.T) {
 		f.save(categoryChange(update, food, &homev1.Category{CustomPosition: proto.Int32(2), Hidden: true}, "custom_position", "hidden")),
 		f.save(sortBy(homev1.CategorySort_CATEGORY_SORT_NAME)),
 		f.save(sortBy(homev1.CategorySort_CATEGORY_SORT_CUSTOM)),
+		f.save(memberChange(owner.UserID, &homev1.MemberSettings{SetupStepsDone: []homev1.SetupStep{homev1.SetupStep_SETUP_STEP_TRANSFERS}}, "setup_steps_done")),
 		f.save(householdChange(&homev1.HouseholdSettings{StartFrom: proto.String("2026"), StartSkips: []homev1.Page{homev1.Page_PAGE_NET_WORTH}}, "start_from", "start_skips")),
 		f.save(householdChange(&homev1.HouseholdSettings{}, "start_from")),
 		f.save(change(create, newID(), &homev1.Transaction{HappenedOn: "2026-12-05", Type: expense, AccountId: account, CategoryId: &food})),
@@ -417,13 +444,4 @@ func TestCatchingUpRepeatsSetupChanges(t *testing.T) {
 			}
 		}
 	}
-}
-
-func TestDatesFollowATimeZoneSetInTheSameCommit(t *testing.T) {
-	f := setUpOn(t, "2026-12-22")
-	f.now = func() time.Time { return time.Date(2026, 12, 23, 3, 0, 0, 0, time.UTC) }
-	started := card()
-	started.StartOn = "2026-12-23"
-	f.refuse(accountChange(create, newID(), started), homev1.Error_CODE_INVALID, "start_on")
-	f.save(householdChange(&homev1.HouseholdSettings{TimeZone: "Europe/London"}, "time_zone"), accountChange(create, newID(), started))
 }

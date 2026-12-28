@@ -22,7 +22,7 @@ go run ./cmd/moneymap-server run -local -sample
 | `-addr`      | Where to listen. `127.0.0.1:47821` unless you change it; `:47821` lets the rest of the network connect |
 | `-web`       | A folder with the built web app, such as `../web/dist-local`, to serve it from the same address        |
 | `-data`      | The folder for the records: `data` unless you change it. Delete it to start over                       |
-| `-time-zone` | The time zone for a new household                                                                      |
+| `-time-zone` | The household's time zone, instead of this computer's; only with `-local`                              |
 
 Without `-sample`, a new household starts with the built-in categories and nothing else, so that you can set up your own accounts. Give it its own folder if `data` already has the made-up records. Git ignores everything in `data`:
 
@@ -124,7 +124,7 @@ The server backs up every night at 3 AM in the household's time zone, unless som
 
 The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else.
 
-Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any that the newest one there doesn't have, and replaces them. The apps then load the restored ones. A backup from a newer version is refused. One from another household, such as a deleted one, takes the recovery key it was made with, even if the server has it. Its records then become this household's, which keeps its own members, roles and recovery key, but gets the main currency and time zone that the records were made with. The backup of the replaced records has `before-restore` in its name, and restoring it undoes the restore.
+Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any that the newest one there doesn't have, and replaces them. The apps then load the restored ones. A backup from a newer version is refused. One from another household, such as a deleted one, takes the recovery key it was made with, even if the server has it. Its records then become this household's, which keeps its own members, roles and recovery key, but gets the main currency that the records were made with. The backup of the replaced records has `before-restore` in its name, and restoring it undoes the restore.
 
 Owners can also back up and restore from the web app, over the same encrypted connection as everything else. There they can only choose from the backups that the server finds in its folders, and the recovery key never leaves the computer: a backup made with a key that the server doesn't have can only be restored on the computer itself.
 

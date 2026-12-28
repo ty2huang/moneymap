@@ -3,6 +3,7 @@ import { ago } from "@moneymap/client/lib/dates";
 import type { Backup } from "@moneymap/contract/home";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useHouseholdClock } from "../household/household";
 import { Button, ButtonRow, TextLink } from "../ui/Button";
 import { Rows } from "../ui/Card";
 import { OptionRow, Sheet, SheetBody } from "../ui/Sheet";
@@ -12,13 +13,13 @@ import { madeAt } from "./BackupResult";
 import { useBackupList } from "./useBackups";
 
 interface Props {
-  timeZone: string;
   onRestore: (backup: Backup) => void;
   onClose: () => void;
 }
 
-export function RestoreSheet({ timeZone, onRestore, onClose }: Props) {
+export function RestoreSheet({ onRestore, onClose }: Props) {
   const { data: list, isError } = useBackupList();
+  const { clock } = useHouseholdClock();
   const [chosen, setChosen] = useState<Backup>();
   const [showsAll, setShowsAll] = useState(false);
   const backups = list?.backups ?? [];
@@ -48,7 +49,7 @@ export function RestoreSheet({ timeZone, onRestore, onClose }: Props) {
                 key={one.id}
                 option={{
                   key: one.id,
-                  label: momentText(madeAt(one), timeZone),
+                  label: momentText(madeAt(one), clock),
                   text: [i === 0 && "Latest", reasonText(one), ago(madeAt(one))]
                     .filter(Boolean)
                     .join(" · "),

@@ -1131,7 +1131,7 @@ type CreateHouseholdRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Currency string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	// From the app. The household's records use it to decide what "today" is.
+	// From the app. The household uses it only if the server can't tell its own computer's.
 	TimeZone      string `protobuf:"bytes,3,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	PairingCode   string `protobuf:"bytes,4,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
 	ServerLabel   string `protobuf:"bytes,5,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`

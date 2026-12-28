@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import type { Account } from "../data/model";
 import type { Rooms } from "../data/reports";
 import { owedBack, toSort } from "./toSort";
 
@@ -31,4 +32,17 @@ test("says who is over a limit, also with the same name or after leaving", () =>
     "Former member is over the TFSA limit",
   ]);
   expect(new Set(items.map(({ key }) => key)).size).toBe(3);
+});
+
+test("asks for the owner of a registered account that has none", () => {
+  const accounts = [
+    { id: "a", name: "Joint TFSA", type: "tfsa", ownerId: null, disabledOn: null },
+    { id: "b", name: "Old RRSP", type: "rrsp", ownerId: null, disabledOn: "2026-01-01" },
+    { id: "c", name: "Retirement", type: "rrsp", ownerId: "u_1", disabledOn: null },
+    { id: "d", name: "Chequing", type: "chequing", ownerId: null, disabledOn: null },
+  ].map((a) => [a.id, a as Account] as const);
+  const items = toSort({ transaction: new Map(), account: new Map(accounts) }, [], [], undefined);
+  expect(items).toEqual([
+    { key: "a", page: "accounts", text: "Joint TFSA needs an owner. TFSAs can’t be joint." },
+  ]);
 });

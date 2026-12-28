@@ -2,7 +2,9 @@ import {
   type AccountFields,
   type AccountProblems,
   fieldsOf,
+  ownerHint,
   readAccount,
+  withOnlyOwner,
 } from "@moneymap/client/accounts/accountFields";
 import { ACCOUNT_TYPES, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { changesTo } from "@moneymap/client/data/changes";
@@ -63,18 +65,20 @@ function Form({ account, type }: FormProps) {
   const trades = useHouseholdState((s) => s.records.trade);
   const assets = useHouseholdState((s) => s.records.asset);
   const today = todayISO();
-  const [fields, setFields] = useState(() => ({
+  const [chosen, setChosen] = useState(() => ({
     ...fieldsOf(account, home, today),
     ...(type && { type }),
   }));
+  const fields = withOnlyOwner(chosen, account, people);
   const [problems, setProblems] = useState<AccountProblems>({});
   const change = (patch: Partial<AccountFields>) => {
-    setFields((now) => ({ ...now, ...patch }));
+    setChosen((now) => ({ ...now, ...patch }));
     setProblems({});
   };
   const close = () => router.back();
   const group = groupOf(fields);
   const owed = isOwed(group);
+  const needsOwner = ownerHint(fields);
 
   function submit() {
     const read = readAccount(fields, today, account, {
@@ -161,7 +165,11 @@ function Form({ account, type }: FormProps) {
       <Fields>
         <SelectField
           label="Owner"
-          options={ownerOptions(people, account?.ownerId ?? null)}
+          hint={needsOwner ?? undefined}
+          error={problems.ownerId}
+          options={ownerOptions(people, account?.ownerId ?? null, needsOwner === null)}
+          text={needsOwner && !fields.ownerId ? "Choose a person" : undefined}
+          isChosen={needsOwner === null || fields.ownerId !== ""}
           value={fields.ownerId}
           onChange={(ownerId) => change({ ownerId })}
         />

@@ -1,6 +1,13 @@
 import { describe, expect, test } from "vitest";
 import type { Account } from "../data/model";
-import { type AccountFields, type AccountUses, fieldsOf, readAccount } from "./accountFields";
+import {
+  type AccountFields,
+  type AccountUses,
+  fieldsOf,
+  ownerHint,
+  readAccount,
+  withOnlyOwner,
+} from "./accountFields";
 
 const TODAY = "2026-12-22";
 const unused = { hasTrades: false, hasAsset: false };
@@ -54,7 +61,13 @@ describe("an account’s form", () => {
 
   test("keeps a type that its trades or an asset need", () => {
     const problemFor = (type: Account["type"], uses: Partial<AccountUses>) => {
-      const fields = { ...fieldsOf(null, "CAD", TODAY), name: "A", startBalance: "0", type };
+      const fields = {
+        ...fieldsOf(null, "CAD", TODAY),
+        name: "A",
+        startBalance: "0",
+        type,
+        ownerId: "u",
+      };
       const answer = readAccount(fields, TODAY, null, { ...unused, ...uses });
       return "problems" in answer ? answer.problems : null;
     };
@@ -62,6 +75,29 @@ describe("an account’s form", () => {
     expect(problemFor("rrsp", { hasTrades: true })).toBeNull();
     expect(problemFor("creditCard", { hasAsset: true })).toHaveProperty("type");
     expect(problemFor("autoLoan", { hasAsset: true })).toBeNull();
+  });
+
+  test("needs one person as the owner of a registered account", () => {
+    expect(read({ type: "tfsa" })).toMatchObject({ problems: { ownerId: expect.any(String) } });
+    expect(read({ type: "tfsa", ownerId: "u" })).toMatchObject({ values: { ownerId: "u" } });
+    expect(read({ type: "nonRegistered" })).toMatchObject({ values: { ownerId: null } });
+    expect(ownerHint({ type: "rrsp" })).toContain("RRSPs can’t be joint");
+    expect(ownerHint({ type: "savings" })).toBeNull();
+
+    const choose = (patch: Partial<AccountFields>) => ({
+      ...fieldsOf(null, "CAD", TODAY),
+      ...patch,
+    });
+    const me = { userId: "u", name: "Jordan", role: "owner" } as const;
+    const left = { userId: "x", name: "Alex", role: "editor", hasLeft: true } as const;
+    const sam = { userId: "v", name: "Sam", role: "editor" } as const;
+    expect(withOnlyOwner(choose({ type: "fhsa" }), null, [me, left]).ownerId).toBe("u");
+    expect(withOnlyOwner(choose({ type: "fhsa" }), null, [me, sam]).ownerId).toBe("");
+    expect(withOnlyOwner(choose({ type: "savings" }), null, [me]).ownerId).toBe("");
+    expect(withOnlyOwner(choose({ type: "rrsp", ownerId: "v" }), null, [me]).ownerId).toBe("v");
+    const joint = { type: "tfsa" } as Account;
+    expect(withOnlyOwner(choose({ type: "tfsa" }), joint, [me]).ownerId).toBe("");
+    expect(withOnlyOwner(choose({ type: "rrsp" }), joint, [me]).ownerId).toBe("u");
   });
 
   test("leaves out what doesn’t apply to the type", () => {

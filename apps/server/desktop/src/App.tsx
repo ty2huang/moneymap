@@ -79,7 +79,7 @@ function FolderResult({ folder }: { folder: BackupFolder }) {
 
 function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => void }) {
   const { data, error } = backUp;
-  const { lastFileAt, folder, timeZone = "" } = data?.backup ?? {};
+  const backup = data?.backup;
   const dialog = {
     size: "sm" as const,
     cancelLabel: "OK",
@@ -103,14 +103,14 @@ function BackUpResult({ backUp, onClose }: { backUp: BackUpNow; onClose: () => v
       <Dialog title="Already backed up" {...dialog}>
         <p>
           Nothing has changed since the last backup, from{" "}
-          {lastFileAt && moment(lastFileAt, timeZone)}, so there’s no new one.
+          {backup?.lastFileAt && moment(backup.lastFileAt, backup)}, so there’s no new one.
         </p>
       </Dialog>
     );
   }
   return (
     <Dialog title="Backup successful" {...dialog}>
-      <p className="path">Your records are backed up to {folder}</p>
+      <p className="path">Your records are backed up to {backup?.folder}</p>
     </Dialog>
   );
 }

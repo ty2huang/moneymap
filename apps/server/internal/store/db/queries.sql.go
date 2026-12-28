@@ -184,20 +184,18 @@ func (q *Queries) DeleteTransfer(ctx context.Context, id string) error {
 }
 
 const describeRecords = `-- name: DescribeRecords :one
-SELECT CAST(ifnull((SELECT max(saved_at) FROM change_sets), '') AS TEXT) AS last_change_at,
-  (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions
+SELECT (SELECT count(*) FROM accounts) AS accounts, (SELECT count(*) FROM transactions) AS transactions
 `
 
 type DescribeRecordsRow struct {
-	LastChangeAt string `json:"last_change_at"`
-	Accounts     int64  `json:"accounts"`
-	Transactions int64  `json:"transactions"`
+	Accounts     int64 `json:"accounts"`
+	Transactions int64 `json:"transactions"`
 }
 
 func (q *Queries) DescribeRecords(ctx context.Context) (DescribeRecordsRow, error) {
 	row := q.db.QueryRowContext(ctx, describeRecords)
 	var i DescribeRecordsRow
-	err := row.Scan(&i.LastChangeAt, &i.Accounts, &i.Transactions)
+	err := row.Scan(&i.Accounts, &i.Transactions)
 	return i, err
 }
 
@@ -402,6 +400,20 @@ func (q *Queries) GetInvite(ctx context.Context, key []byte) (Invite, error) {
 	return i, err
 }
 
+const getLastChangeByPerson = `-- name: GetLastChangeByPerson :one
+SELECT CAST(ifnull((
+  SELECT change_sets.saved_at FROM change_sets JOIN commits ON commits.commit_id = change_sets.commit_id
+  WHERE commits.user_id != '' ORDER BY change_sets.seq DESC LIMIT 1
+), '') AS TEXT) AS saved_at
+`
+
+func (q *Queries) GetLastChangeByPerson(ctx context.Context) (string, error) {
+	row := q.db.QueryRowContext(ctx, getLastChangeByPerson)
+	var saved_at string
+	err := row.Scan(&saved_at)
+	return saved_at, err
+}
+
 const getLastCommitID = `-- name: GetLastCommitID :one
 SELECT CAST(ifnull((SELECT commit_id FROM change_sets ORDER BY seq DESC LIMIT 1), '') AS TEXT) AS commit_id
 `
@@ -445,7 +457,7 @@ func (q *Queries) GetLatestRateOn(ctx context.Context, currency string) (string,
 }
 
 const getMemberSettings = `-- name: GetMemberSettings :one
-SELECT user_id, category_sort, report_hidden, version FROM member_settings WHERE user_id = ?
+SELECT user_id, category_sort, report_hidden, version, setup_steps_done FROM member_settings WHERE user_id = ?
 `
 
 func (q *Queries) GetMemberSettings(ctx context.Context, userID string) (MemberSetting, error) {
@@ -456,6 +468,7 @@ func (q *Queries) GetMemberSettings(ctx context.Context, userID string) (MemberS
 		&i.CategorySort,
 		&i.ReportHidden,
 		&i.Version,
+		&i.SetupStepsDone,
 	)
 	return i, err
 }
@@ -2248,16 +2261,17 @@ func (q *Queries) PutInvite(ctx context.Context, arg PutInviteParams) error {
 }
 
 const putMemberSettings = `-- name: PutMemberSettings :exec
-INSERT INTO member_settings (user_id, category_sort, report_hidden, version) VALUES (?, ?, ?, ?)
+INSERT INTO member_settings (user_id, category_sort, report_hidden, version, setup_steps_done) VALUES (?, ?, ?, ?, ?)
 ON CONFLICT (user_id) DO UPDATE SET category_sort = excluded.category_sort, report_hidden = excluded.report_hidden,
-  version = excluded.version
+  version = excluded.version, setup_steps_done = excluded.setup_steps_done
 `
 
 type PutMemberSettingsParams struct {
-	UserID       string  `json:"user_id"`
-	CategorySort *string `json:"category_sort"`
-	ReportHidden string  `json:"report_hidden"`
-	Version      int64   `json:"version"`
+	UserID         string  `json:"user_id"`
+	CategorySort   *string `json:"category_sort"`
+	ReportHidden   string  `json:"report_hidden"`
+	Version        int64   `json:"version"`
+	SetupStepsDone string  `json:"setup_steps_done"`
 }
 
 func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsParams) error {
@@ -2266,6 +2280,7 @@ func (q *Queries) PutMemberSettings(ctx context.Context, arg PutMemberSettingsPa
 		arg.CategorySort,
 		arg.ReportHidden,
 		arg.Version,
+		arg.SetupStepsDone,
 	)
 	return err
 }
@@ -2390,6 +2405,20 @@ UPDATE household SET last_seq = ? WHERE only_row = 1
 
 func (q *Queries) SetLastSeq(ctx context.Context, lastSeq int64) error {
 	_, err := q.db.ExecContext(ctx, setLastSeq, lastSeq)
+	return err
+}
+
+const setTimeZone = `-- name: SetTimeZone :exec
+UPDATE household SET time_zone = ?, version = ? WHERE only_row = 1
+`
+
+type SetTimeZoneParams struct {
+	TimeZone string `json:"time_zone"`
+	Version  int64  `json:"version"`
+}
+
+func (q *Queries) SetTimeZone(ctx context.Context, arg SetTimeZoneParams) error {
+	_, err := q.db.ExecContext(ctx, setTimeZone, arg.TimeZone, arg.Version)
 	return err
 }
 
@@ -2518,23 +2547,17 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 }
 
 const updateHouseholdSettings = `-- name: UpdateHouseholdSettings :exec
-UPDATE household SET time_zone = ?, start_from = ?, start_skips = ?, version = ? WHERE only_row = 1
+UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1
 `
 
 type UpdateHouseholdSettingsParams struct {
-	TimeZone   string  `json:"time_zone"`
 	StartFrom  *string `json:"start_from"`
 	StartSkips string  `json:"start_skips"`
 	Version    int64   `json:"version"`
 }
 
 func (q *Queries) UpdateHouseholdSettings(ctx context.Context, arg UpdateHouseholdSettingsParams) error {
-	_, err := q.db.ExecContext(ctx, updateHouseholdSettings,
-		arg.TimeZone,
-		arg.StartFrom,
-		arg.StartSkips,
-		arg.Version,
-	)
+	_, err := q.db.ExecContext(ctx, updateHouseholdSettings, arg.StartFrom, arg.StartSkips, arg.Version)
 	return err
 }
 

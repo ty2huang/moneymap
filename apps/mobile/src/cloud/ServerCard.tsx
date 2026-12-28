@@ -8,6 +8,7 @@ import {
   needsUpdate,
   versionNote,
 } from "@moneymap/client/cloud/serverStates";
+import { zoneText } from "@moneymap/client/data/zones";
 import { ago } from "@moneymap/client/lib/dates";
 import { type HomeServer, MoveState, ServerState } from "@moneymap/contract/cloud";
 import { Fragment, use, useState } from "react";
@@ -21,7 +22,7 @@ import {
   useScheduleChange,
   useServerStatus,
 } from "../backups/useBackups";
-import { HouseholdContext, useHouseholdState } from "../household/household";
+import { HouseholdContext, useHouseholdClock, useHouseholdState } from "../household/household";
 import { Button, ButtonRow } from "../ui/Button";
 import { Card, Divider, Part } from "../ui/Card";
 import { type Fact, FactRow } from "../ui/Fact";
@@ -162,6 +163,8 @@ function Backups({ isOwner, computer }: { isOwner: boolean; computer: string }) 
   const save = useScheduleChange();
   const task = useBackupTask();
   const { latest } = useLatestTask();
+  // Not the status's time zone, which can be from before the clock changed.
+  const { clock, timeZone } = useHouseholdClock();
   const [open, setOpen] = useState<"schedule" | "restore" | null>(null);
   const close = () => setOpen(null);
   if (!status) {
@@ -176,16 +179,22 @@ function Backups({ isOwner, computer }: { isOwner: boolean; computer: string }) 
   const isBusy = !isLive || latest?.isPending === true;
   return (
     <>
+      <FactRow
+        label="Time zone"
+        text={zoneText(timeZone)}
+        note="Always the same as the server’s. It’s the reference time for everyone in the household."
+      />
+      <Divider inset={16} />
       {schedule && (
         <>
           <FactRow
-            {...scheduleFact(schedule, status.timeZone)}
+            {...scheduleFact(schedule, timeZone)}
             onPress={isOwner && isLive ? () => setOpen("schedule") : undefined}
           />
           <Divider inset={16} />
         </>
       )}
-      <FactRow {...lastBackupFact(status, computer)} />
+      <FactRow {...lastBackupFact(status, computer, clock)} />
       {status.backupFolder !== "" && (
         <>
           <Divider inset={16} />
@@ -219,9 +228,7 @@ function Backups({ isOwner, computer }: { isOwner: boolean; computer: string }) 
       {open === "schedule" && schedule && (
         <ScheduleSheet schedule={schedule} onSave={save.mutate} onClose={close} />
       )}
-      {open === "restore" && (
-        <RestoreSheet timeZone={status.timeZone} onRestore={task.mutate} onClose={close} />
-      )}
+      {open === "restore" && <RestoreSheet onRestore={task.mutate} onClose={close} />}
     </>
   );
 }

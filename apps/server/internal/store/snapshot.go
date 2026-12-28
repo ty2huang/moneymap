@@ -11,6 +11,7 @@ import (
 	"github.com/pressly/goose/v3"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 )
 
 var (
@@ -44,7 +45,7 @@ type Description struct {
 	// those as soon as an owner opens it, and an empty backup would be newer than the one that they came to restore.
 	IsUntouched bool
 	// Version is different after every change that someone saves, and after a restore. Prices and exchange rates that the
-	// server downloads don't change it. It's also different after a change to people, devices or invites.
+	// server downloads don't change it. It's also different after a change to people, devices, invites or the time zone.
 	Version string
 }
 
@@ -59,17 +60,21 @@ func (s *Store) Describe(ctx context.Context) (Description, error) {
 	if err != nil {
 		return Description{}, err
 	}
-	zone, err := time.LoadLocation(row.TimeZone)
+	lastChange, err := q.GetLastChangeByPerson(ctx)
+	if err != nil {
+		return Description{}, err
+	}
+	zone, err := timezone.Load(row.TimeZone)
 	version := row.Epoch + "/" + last
 	people, peopleErr := s.peopleVersion(ctx)
 	if people != "" {
 		version += "/" + people
 	}
-	return Description{TimeZone: zone, IsUntouched: row.LastSeq == 0, Version: version}, errors.Join(err, peopleErr)
+	return Description{TimeZone: zone, IsUntouched: lastChange == "", Version: version}, errors.Join(err, peopleErr)
 }
 
 type Contents struct {
-	LastChange             time.Time // zero if nothing was ever changed
+	LastChange             time.Time // zero if nobody ever changed anything
 	Accounts, Transactions int64
 	WasOtherHousehold      bool
 	Currency               string // the household's main one
@@ -112,15 +117,19 @@ func PrepareRestored(ctx context.Context, path string, household Household, mayA
 	contents = Contents{
 		Accounts: row.Accounts, Transactions: row.Transactions, WasOtherHousehold: isOther, Currency: settings.Currency,
 	}
-	if row.LastChangeAt != "" {
-		if contents.LastChange, err = time.Parse(time.RFC3339Nano, row.LastChangeAt); err != nil {
+	lastChange, err := q.GetLastChangeByPerson(ctx)
+	if err != nil {
+		return contents, err
+	}
+	if lastChange != "" {
+		if contents.LastChange, err = time.Parse(time.RFC3339Nano, lastChange); err != nil {
 			return contents, err
 		}
 	}
 	return contents, s.finishFile(ctx)
 }
 
-// adopt keeps the currency and time zone that the records were made with, because amounts and dates depend on them.
+// adopt keeps the currency that the records were made with, because amounts depend on it.
 func adopt(ctx context.Context, path, householdID string) (err error) {
 	conn, err := connect(path)
 	if err != nil {

@@ -1,3 +1,4 @@
+import { type Timestamp, timestampMs } from "@bufbuild/protobuf/wkt";
 import { createStore } from "zustand/vanilla";
 
 const pad = (n: number) => String(n).padStart(2, "0");
@@ -19,38 +20,45 @@ export function toLocalDate(date: string): Date {
   return new Date(y, m - 1, d);
 }
 
-const formatIn = (timeZone: string | undefined) =>
-  new Intl.DateTimeFormat("en-US", {
-    timeZone,
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  });
+// What a time zone's clocks show from `since` on.
+interface ClockSpan {
+  since?: Timestamp;
+  utcOffsetSeconds: number;
+}
 
-const zone = createStore<{ timeZone?: string; format: Intl.DateTimeFormat }>(() => ({
-  format: formatIn(undefined),
+// Oldest first, as the server sends it. Empty for this device's own time zone.
+export type Clock = readonly ClockSpan[];
+
+// What the clock shows then. It's in the UTC fields of the result, so format that in UTC.
+export function clockTime(at: Date, clock: Clock): Date {
+  const before = clock.filter(({ since }) => since && timestampMs(since) <= at.getTime());
+  const span = before.at(-1) ?? clock[0];
+  const minutes = span ? span.utcOffsetSeconds / 60 : -at.getTimezoneOffset();
+  return new Date(at.getTime() + minutes * 60_000);
+}
+
+// The date on the clock then.
+export const clockDate = (at: Date, clock: Clock) =>
+  clockTime(at, clock).toISOString().slice(0, 10);
+
+const household = createStore<{ clock: Clock; timeZone: string }>(() => ({
+  clock: [],
+  timeZone: "",
 }));
 
-export const onTimeZoneChange = (listener: () => void) => zone.subscribe(listener);
+// The clock, and the time zone that it's for, change together.
+export const householdClock = {
+  getState: household.getState,
+  getInitialState: household.getInitialState,
+  subscribe: household.subscribe,
+};
 
 // Today is the household's date, not the browser's, so it's the same for every member wherever
 // they are.
-export function setTimeZone(timeZone: string) {
-  if (timeZone === zone.getState().timeZone) return;
-  let format: Intl.DateTimeFormat;
-  try {
-    format = formatIn(timeZone || undefined);
-  } catch {
-    return;
-  }
-  zone.setState({ timeZone, format });
-}
+export const setHouseholdClock = (clock: Clock, timeZone: string) =>
+  household.setState({ clock, timeZone });
 
-export function todayISO(now = new Date()): string {
-  const { format } = zone.getState();
-  const part = Object.fromEntries(format.formatToParts(now).map((x) => [x.type, x.value]));
-  return `${part.year}-${part.month}-${part.day}`;
-}
+export const todayISO = (now = new Date()) => clockDate(now, household.getState().clock);
 
 const HOUR_MS = 3_600_000;
 
@@ -114,12 +122,13 @@ export function ago(then: Date, now = new Date()): string {
   return days === 1 ? "yesterday" : `${days} days ago`;
 }
 
-export const fmtMoment = (then: Date) =>
-  new Intl.DateTimeFormat("en-US", {
-    timeZone: zone.getState().timeZone,
+export function fmtMoment(then: Date, clock: Clock): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "UTC",
     dateStyle: "medium",
     timeStyle: "short",
-  }).format(then);
+  }).format(clockTime(then, clock));
+}
 
 export const WEEKDAYS = [
   "Sunday",

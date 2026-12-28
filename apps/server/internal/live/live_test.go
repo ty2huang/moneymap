@@ -72,7 +72,8 @@ type app struct {
 
 func connect(t *testing.T, url string) *app {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	// Saving 200 edits one by one took more than 20 seconds on a slow Windows runner.
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
 	t.Cleanup(cancel)
 	conn, _, err := websocket.Dial(ctx, url, nil)
 	if err != nil {
@@ -112,7 +113,12 @@ func (a *app) next() *homev1.ServerMessage {
 
 func (a *app) hello(token string) *homev1.ServerMessage {
 	a.t.Helper()
-	a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{AccessToken: token, Protocol: 1}}})
+	return a.helloWith(token, 1)
+}
+
+func (a *app) helloWith(token string, protocol uint32) *homev1.ServerMessage {
+	a.t.Helper()
+	a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Hello{Hello: &homev1.Hello{AccessToken: token, Protocol: protocol}}})
 	return a.next()
 }
 
@@ -411,6 +417,40 @@ func TestViewersCanSeeEveryReport(t *testing.T) {
 		if msg := a.next(); msg.GetRequestId() != id || test.size(msg) == 0 {
 			t.Errorf("%s: got %v", name, msg)
 		}
+	}
+}
+
+func TestOnlyNewAppsHaveToSayWhoOwnsATFSA(t *testing.T) {
+	url := startServer(t)
+	for protocol, want := range map[uint32]int{ownerProtocol - 1: 0, ownerProtocol: 1} {
+		a := connect(t, url)
+		a.helloWith("local:jordan", protocol)
+		a.load()
+		a.send(&homev1.ClientMessage{Message: &homev1.ClientMessage_Commit{Commit: &homev1.CommitRequest{
+			CommitId: uuid.NewString(),
+			Changes: []*homev1.Change{{Operation: homev1.Operation_OPERATION_CREATE, Record: &homev1.Record{
+				Id: uuid.NewString(), Kind: &homev1.Record_Account{Account: &homev1.Account{
+					Name: "TFSA", Type: homev1.AccountType_ACCOUNT_TYPE_TFSA, Currency: homev1.Currency_CURRENCY_CAD, StartOn: "2026-01-01",
+				}},
+			}}},
+		}}})
+		answer := a.next().GetCommit()
+		if errs := answer.GetResults()[0].GetErrors(); len(errs) != want {
+			t.Errorf("with protocol %d, got %v", protocol, errs)
+		}
+	}
+}
+
+func TestAppsAreToldWhatTheHouseholdsClockShows(t *testing.T) {
+	url := startServer(t, func(h *Hub) {
+		if err := h.store.SetTimeZone(t.Context(), "-03:30"); err != nil {
+			t.Fatal(err)
+		}
+	})
+	welcome := connect(t, url).hello("local:sam").GetWelcome()
+	clock := welcome.GetClock()
+	if welcome.GetTimeZone() != "-03:30" || len(clock) != 1 || clock[0].GetUtcOffsetSeconds() != -3.5*3600 || !clock[0].GetSince().AsTime().Before(time.Now()) {
+		t.Errorf("got %q, %v", welcome.GetTimeZone(), clock)
 	}
 }
 

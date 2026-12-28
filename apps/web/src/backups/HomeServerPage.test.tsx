@@ -3,6 +3,8 @@ import { runBackupTask } from "@moneymap/client/backups/backupTask";
 import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Role } from "@moneymap/client/data/model";
 import { Whereabouts } from "@moneymap/client/data/presence";
+import { setHouseholdClock } from "@moneymap/client/lib/dates";
+import { TORONTO } from "@moneymap/client/lib/testClock";
 import {
   BackupTask_Problem,
   BackupTask_State,
@@ -13,9 +15,9 @@ import {
   SetBackupScheduleRequestSchema,
 } from "@moneymap/contract/home";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
 import { newQueryClient } from "../app/queries";
@@ -23,6 +25,7 @@ import { BackupAlert } from "./BackupAlert";
 import { BackupResult } from "./BackupResult";
 import { HomeServerPage } from "./HomeServerPage";
 
+beforeEach(() => setHouseholdClock(TORONTO, "America/Toronto"));
 afterEach(cleanup);
 
 function Page() {
@@ -92,6 +95,18 @@ test("owners can change the schedule", async () => {
     }),
   );
   expect(await screen.findByText("Every Friday at 3:00am")).toBeDefined();
+});
+
+test("says which time zone it’s in, and that it follows the server", async () => {
+  renderPage("viewer", {});
+  const help = await screen.findByRole("button", { name: "About the time zone" });
+  expect(help.closest(".server-row")?.textContent).toContain("Eastern — Toronto");
+  // Tooltips only open for focus from the keyboard.
+  fireEvent.keyDown(document.body, { key: "Tab" });
+  act(() => help.focus());
+  expect((await screen.findByRole("tooltip")).textContent).toContain(
+    "always the same as the server’s",
+  );
 });
 
 test("others can only see it", async () => {
@@ -241,6 +256,18 @@ test.each(["before", "after"])("a restore cuts the connection %s it’s answered
     "To undo this, restore the backup from 4:00pm on Dec 24, 2026 that says “Before a restore”.",
   );
   expect(started).toMatchObject([{ case: "startRestore", value: { backupId: "new" } }]);
+});
+
+test("times and the time zone change together, also in a dialog that’s open", async () => {
+  serve({ state: BackupTask_State.DONE });
+  await press("Restore a backup");
+  const dialog = await screen.findByRole("dialog");
+  await screen.findAllByRole("radio");
+  expect(dialog.textContent).toContain("3:00am on Dec 24, 2026");
+  act(() => setHouseholdClock([{ utcOffsetSeconds: 0 }], "Europe/London"));
+  expect(dialog.textContent).toContain("8:00am on Dec 24, 2026");
+  expect(screen.queryByText("Eastern — Toronto")).toBeNull();
+  expect(screen.getByText("London")).toBeDefined();
 });
 
 test.each([

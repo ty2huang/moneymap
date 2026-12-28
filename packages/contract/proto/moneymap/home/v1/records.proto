@@ -41,7 +41,8 @@ enum Currency {
 message HouseholdSettings {
   // Fixed when the household is created.
   Currency currency = 1;
-  // IANA name, such as "America/Toronto". Decides what "today" is.
+  // The server's own, as an IANA name such as "America/Toronto", or as an offset such as "-03:30" for a server that stays
+  // at one that has no such name. Decides what "today" is for everyone. Can't be changed by a commit.
   string time_zone = 2;
   // "2026", "2026-05", "this-year" or "last-12". Missing means all dates.
   optional string start_from = 3;
@@ -74,6 +75,18 @@ message MemberSettings {
   CategorySort category_sort = 1;
   // Ids of categories that don't exist are dropped.
   repeated string report_hidden_category_ids = 2;
+  // The steps in Getting Started that they marked as done themselves. Repeats are dropped. From protocol 4.
+  repeated SetupStep setup_steps_done = 3;
+}
+
+enum SetupStep {
+  SETUP_STEP_UNSPECIFIED = 0;
+  SETUP_STEP_CATEGORIES = 1;
+  SETUP_STEP_ACCOUNTS = 2;
+  SETUP_STEP_TRANSACTIONS = 3;
+  SETUP_STEP_TRANSFERS = 4;
+  SETUP_STEP_INVESTMENTS = 5;
+  SETUP_STEP_INVITE = 6;
 }
 
 enum CategorySort {
@@ -95,7 +108,8 @@ message Account {
   string institution = 4;
   // Four digits, or empty.
   string last4 = 5;
-  // Missing means joint.
+  // Missing means joint. A TFSA, RRSP or FHSA needs one, but those from before protocol 4, and from apps that don't have it
+  // yet, can be without it until their type or owner changes.
   optional string owner_user_id = 6;
   // Today or earlier. Records from before it don't change today's balance, only what it was on the days before them.
   string start_on = 7;

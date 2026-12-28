@@ -206,6 +206,9 @@ func (e *edit) checkAccount(before, next *db.Account, names []string) []*homev1.
 	add(utf8.RuneCountInString(next.Institution) > maxName, invalid, "institution")
 	add(!last4Digits.MatchString(next.Last4), invalid, "last4")
 	add(next.OwnerUserID != nil && (*next.OwnerUserID == "" || len(*next.OwnerUserID) > maxUserID), invalid, "owner_user_id")
+	// Joint ones from before this was checked can still be renamed, disabled and so on.
+	isJointPlan := plans[next.Type] != homev1.Plan_PLAN_UNSPECIFIED && next.OwnerUserID == nil
+	add(isJointPlan && !e.allowsJointPlans && (isGiven("type") || isGiven("owner_user_id")), homev1.Error_CODE_REQUIRED, "owner_user_id")
 
 	// Only a date that's being set has to be in the past, because moving the household west can put today before one
 	// that was fine.

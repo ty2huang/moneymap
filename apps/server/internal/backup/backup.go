@@ -21,6 +21,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 )
 
 const (
@@ -213,7 +214,9 @@ type Status struct {
 	// OnSameDrive is false for a folder that's known to sync to another place.
 	OnSameDrive bool
 	Schedule    Schedule
-	TimeZone    string // empty while the server isn't paired
+	// TimeZone is empty while the server isn't paired, and so is Clock, which is that zone's.
+	TimeZone string
+	Clock    []timezone.Span
 	// LatestAt is when the records were last backed up, or found to be the same as in the newest backup.
 	LatestAt time.Time
 	// FileAt is when the newest backup was made.
@@ -241,7 +244,7 @@ func (b *Backups) Status(ctx context.Context) (Status, error) {
 // when it closes or replaces them.
 func (b *Backups) StatusFor(householdID string, records store.Description) Status {
 	status := b.statusNow()
-	status.TimeZone = records.TimeZone.String()
+	status.TimeZone, status.Clock = records.TimeZone.String(), timezone.Spans(records.TimeZone, b.now())
 	status.NextAt = status.Schedule.next(b.now().In(records.TimeZone))
 	b.mu.Lock()
 	defer b.mu.Unlock()

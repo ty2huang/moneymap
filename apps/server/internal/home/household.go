@@ -1,12 +1,15 @@
 package home
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"sync"
+	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
@@ -16,6 +19,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/rates"
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 )
 
@@ -32,6 +36,9 @@ type HouseholdOptions struct {
 	Version string
 	// Recovery is nil in local mode, where nobody can lose their devices.
 	Recovery *recovery.Recovery
+	// TimeZone gives the zone that the household's dates are in, as timezone.Load takes it, or "" to keep the last one,
+	// which it gets. It's asked again every minute. Nil always keeps the last one.
+	TimeZone func(last string) string
 	// OnPeople is called after a change to what KnownPeople gives, and has to return right away.
 	OnPeople func()
 	// Origins are the web apps that may connect, besides one that this server serves itself.
@@ -49,6 +56,13 @@ type Household struct {
 	// While the records move to another computer, no app may change them.
 	movingOut string // the move's id, or ""
 
+	// clock is what the connected apps go by, worked out at clockAt.
+	clock   []timezone.Span
+	clockAt time.Time
+
+	// stopFollowing ends the checks of the time zone.
+	stopFollowing context.CancelFunc
+
 	// stopDownloads waits for the downloads of exchange rates and share prices to end. It's set whenever hub is.
 	stopDownloads func()
 }
@@ -59,11 +73,106 @@ var (
 )
 
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
-	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices)}
-	return h, h.open(ctx)
+	following, stop := context.WithCancel(context.Background())
+	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices), stopFollowing: stop}
+	if err := h.open(ctx, ""); err != nil {
+		stop()
+		return h, err
+	}
+	if options.TimeZone != nil {
+		go h.keepInTimeZone(following)
+	}
+	return h, nil
 }
 
-func (h *Household) open(ctx context.Context) error {
+func (h *Household) keepInTimeZone(ctx context.Context) {
+	every := time.NewTicker(time.Minute)
+	defer every.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-every.C:
+			if err := h.followTimeZone(ctx); err != nil && ctx.Err() == nil {
+				slog.Warn("changing the household's time zone", "error", err)
+			}
+		}
+	}
+}
+
+// followTimeZone disconnects the apps if the time zone changed, or the computer learned new rules for it. They get the new
+// clock when they connect again.
+func (h *Household) followTimeZone(ctx context.Context) error {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	// While a backup is being restored there's no hub, and Replace checks the zone itself. After a move, the other
+	// computer's zone counts.
+	if h.hub == nil || h.movingOut != "" {
+		return nil
+	}
+	zone, err := h.newTimeZone(ctx, "")
+	if err != nil {
+		return err
+	}
+	if zone == "" {
+		// Ends as many years ahead as the apps' own, so that only the rules can make a difference.
+		clock, err := h.clockFrom(ctx, h.clockAt)
+		if err != nil || slices.EqualFunc(clock, h.clock, timezone.Span.Equal) {
+			return err
+		}
+	}
+	h.disconnectApps()
+	defer h.letAppsIn()
+	if zone != "" {
+		if err := h.records.SetTimeZone(ctx, zone); err != nil {
+			return err
+		}
+	}
+	return h.noteClock(ctx)
+}
+
+func (h *Household) clockFrom(ctx context.Context, now time.Time) ([]timezone.Span, error) {
+	name, err := h.records.TimeZone(ctx)
+	if err != nil {
+		return nil, err
+	}
+	zone, err := timezone.Load(name)
+	if err != nil {
+		return nil, err
+	}
+	return timezone.Spans(zone, now), nil
+}
+
+func (h *Household) noteClock(ctx context.Context) error {
+	now := time.Now()
+	clock, err := h.clockFrom(ctx, now)
+	if err != nil {
+		return err
+	}
+	h.clock, h.clockAt = clock, now
+	return nil
+}
+
+// newTimeZone is "" if the records are in the right one. last is the one that this household was in, or "" for the
+// records' own.
+func (h *Household) newTimeZone(ctx context.Context, last string) (string, error) {
+	own, err := h.records.TimeZone(ctx)
+	if err != nil {
+		return "", err
+	}
+	last = cmp.Or(last, own)
+	zone := last
+	if h.options.TimeZone != nil {
+		zone = cmp.Or(h.options.TimeZone(last), last)
+	}
+	if zone == own {
+		return "", nil
+	}
+	return zone, nil
+}
+
+// open puts the records in newTimeZone's zone.
+func (h *Household) open(ctx context.Context, last string) error {
 	records, err := store.Open(ctx, h.options.Path, h.options.Household)
 	if err != nil {
 		return err
@@ -73,6 +182,16 @@ func (h *Household) open(ctx context.Context) error {
 		records.OnPeople()
 	}
 	h.records = records
+	if zone, err := h.newTimeZone(ctx, last); err != nil {
+		return errors.Join(err, h.close())
+	} else if zone != "" {
+		if err := records.SetTimeZone(ctx, zone); err != nil {
+			return errors.Join(err, h.close())
+		}
+	}
+	if err := h.noteClock(ctx); err != nil {
+		return errors.Join(err, h.close())
+	}
 	h.letAppsIn()
 	return nil
 }
@@ -138,6 +257,7 @@ func (h *Household) close() error {
 }
 
 func (h *Household) Close() error {
+	h.stopFollowing()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.close()
@@ -254,25 +374,31 @@ func (h *Household) Replace(ctx context.Context, path string, keep func() error)
 	}
 	// Stopping halfway would leave nothing open.
 	ctx = context.WithoutCancel(ctx)
+	// The restored records can be from a computer in another time zone.
+	last, err := h.records.TimeZone(ctx)
+	if err != nil {
+		h.letAppsIn()
+		return err
+	}
 	if err := h.close(); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	// A second name for the old database, so that a power cut never leaves the server without one.
 	old := h.options.Path + ".replaced"
 	if err := fileswap.Remove(ctx, old); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	if err := os.Link(h.options.Path, old); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	if err := fileswap.Rename(ctx, path, h.options.Path); err != nil {
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
-	if err := h.open(ctx); err != nil {
+	if err := h.open(ctx, last); err != nil {
 		if undo := fileswap.Rename(ctx, old, h.options.Path); undo != nil {
 			return errors.Join(err, undo)
 		}
-		return errors.Join(err, h.open(ctx))
+		return errors.Join(err, h.open(ctx, last))
 	}
 	// The next Replace tries again, and the new records are already in use.
 	if err := fileswap.Remove(ctx, old); err != nil {

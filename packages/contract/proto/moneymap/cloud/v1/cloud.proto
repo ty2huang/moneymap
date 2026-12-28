@@ -212,7 +212,7 @@ message CheckPairingCodeResponse {
 message CreateHouseholdRequest {
   string name = 1;
   string currency = 2;
-  // From the app. The household's records use it to decide what "today" is.
+  // From the app. The household uses it only if the server can't tell its own computer's.
   string time_zone = 3;
   string pairing_code = 4;
   string server_label = 5;

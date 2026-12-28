@@ -2,7 +2,7 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
 import * as pb from "@moneymap/contract/home";
 import { createStore } from "zustand/vanilla";
 import { type Connection, connect } from "../channel/connection";
-import { setTimeZone } from "../lib/dates";
+import { setHouseholdClock } from "../lib/dates";
 import { uuidv7 } from "../lib/uuid";
 import { whileUsed } from "../lib/whileUsed";
 import { readChangeSet, readRecord, writeEdit } from "./codec";
@@ -31,10 +31,10 @@ import {
 import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
 
-export const PROTOCOL = 3;
+export const PROTOCOL = 4;
 // The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
 // that knows a newer one, and give people a few days to get it, before releasing an app that needs it.
-const OLDEST_SERVER_PROTOCOL = 3;
+const OLDEST_SERVER_PROTOCOL = 4;
 // Servers from before there were numbers say 0.
 export const isTooOld = (protocol: number) => Math.max(protocol, 1) < OLDEST_SERVER_PROTOCOL;
 const RETRY_MS = [500, 1000, 2000, 4000, 8000];
@@ -498,13 +498,14 @@ export class HouseholdClient {
     }
   }
 
-  #welcome({ role, epoch }: pb.Welcome) {
+  #welcome({ role, epoch, clock, timeZone }: pb.Welcome) {
     if (epoch !== this.#epoch) {
       // The epoch changes when the database is another one, or was restored from a backup.
       this.#epoch = epoch;
       this.#seq = 0;
     }
     this.#isTokenNew = false;
+    setHouseholdClock(clock, timeZone);
     this.#store.setState({
       role: role === pb.Role.OWNER ? "owner" : role === pb.Role.EDITOR ? "editor" : "viewer",
     });
@@ -677,7 +678,12 @@ export class HouseholdClient {
         else if (record) record = { ...record, ...edit.patch };
         // Members have no settings until they first change one.
         else if (kind === "memberSettings") {
-          const none: MemberSettings = { id, categorySort: null, reportHiddenIds: [] };
+          const none: MemberSettings = {
+            id,
+            categorySort: null,
+            reportHiddenIds: [],
+            setupStepsDone: [],
+          };
           record = { ...none, ...edit.patch };
         }
       }
@@ -712,9 +718,6 @@ export class HouseholdClient {
   }
 
   #publish(records?: Records) {
-    const { householdSettings } = records ?? this.#store.getState().records;
-    const [settings] = householdSettings.values();
-    if (settings) setTimeZone(settings.timeZone);
     this.#store.setState({
       ...(records && { records }),
       unsaved: this.#pending.length,

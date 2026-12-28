@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
@@ -22,6 +23,10 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		return false, err
 	}
 	lastDay, err := time.Parse(time.DateOnly, state.Today)
+	if err != nil {
+		return false, err
+	}
+	fastFood, err := s.fastFood(ctx)
 	if err != nil {
 		return false, err
 	}
@@ -65,7 +70,7 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		{3, visa, "Tunestream", "entertainment.streaming-and-subscriptions", "Family plan", 20_99, 0},
 		{4, visa, "Greenleaf Market", "food-and-drink.groceries", "", 112_40, 60_00},
 		{5, chequing, "City Hydro", "utilities.electricity", "", 84_10, 45_00},
-		{7, visa, "Corner Coffee", "food-and-drink.coffee-shops", "", 6_45, 4_00},
+		{7, visa, "Burger Stop", fastFood, "", 6_45, 4_00},
 		{9, visa, "Northway Fuel", "transportation.fuel", "", 48_20, 25_00},
 		{11, visa, "Greenleaf Market", "food-and-drink.groceries", "", 96_15, 70_00},
 		{12, visa, "Lakeside Internet", "utilities.internet", "", 79_66, 0},
@@ -138,7 +143,7 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		if err != nil || len(accounts) > 0 {
 			return err
 		}
-		response, err := s.commit(ctx, tx, m, &homev1.CommitRequest{CommitId: newID(), Changes: changes, AllOrNothing: true})
+		response, err := s.commit(ctx, tx, m, &homev1.CommitRequest{CommitId: newID(), Changes: changes, AllOrNothing: true}, false)
 		if err != nil {
 			return err
 		}
@@ -151,4 +156,18 @@ func (s *Store) AddSample(ctx context.Context, m member.Member) (bool, error) {
 		return nil
 	})
 	return added && err == nil, err
+}
+
+// fastFood is the household's own category instead of the built-in one if it had one before that existed.
+func (s *Store) fastFood(ctx context.Context) (string, error) {
+	categories, err := db.New(s.sql).ListCategories(ctx)
+	if err != nil {
+		return "", err
+	}
+	for _, c := range categories {
+		if c.ParentID != nil && *c.ParentID == "food-and-drink" && strings.EqualFold(c.Name, "Fast food") {
+			return c.ID, nil
+		}
+	}
+	return "", nil
 }

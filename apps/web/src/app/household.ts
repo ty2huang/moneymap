@@ -2,7 +2,7 @@ import type { HouseholdClient, HouseholdState } from "@moneymap/client/data/clie
 import type { SheetName } from "@moneymap/client/data/history";
 import type { Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
 import { refusedText } from "@moneymap/client/data/refusals";
-import { todayISO } from "@moneymap/client/lib/dates";
+import { householdClock, todayISO } from "@moneymap/client/lib/dates";
 import type { Currency } from "@moneymap/client/lib/money";
 import { dayStore } from "@moneymap/client/lib/today";
 import { createContext, useContext } from "react";
@@ -14,7 +14,8 @@ export interface Household {
   client: HouseholdClient;
   me: Member;
   people: Member[];
-  // Missing in local mode, where a household has no name.
+  // Both missing in local mode.
+  id?: string;
   name?: string;
 }
 
@@ -45,6 +46,9 @@ export function useToday(): string {
   // Not the store's, because that can be from before anything watched it.
   return todayISO();
 }
+
+// Shows the page again if the household moves to another time zone, or if its zone gets other rules.
+export const useHouseholdClock = () => useStore(householdClock);
 
 // The edits show before this resolves. If the server refuses any, they're taken back with a
 // message.

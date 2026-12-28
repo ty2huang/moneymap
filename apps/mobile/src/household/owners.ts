@@ -12,11 +12,15 @@ export function ownerText(ownerId: string | null, people: readonly Member[]): st
 }
 
 // Everyone who's in the household, and whoever owns it now.
-export function ownerOptions(people: readonly Member[], ownerId: string | null): Option[] {
+export function ownerOptions(
+  people: readonly Member[],
+  ownerId: string | null,
+  canBeJoint = true,
+): Option[] {
   const owners = people.filter((p) => !p.hasLeft || p.userId === ownerId);
   const isGone = ownerId && !owners.some((p) => p.userId === ownerId);
   return [
-    { key: JOINT, label: "Joint (shared)" },
+    ...(canBeJoint ? [{ key: JOINT, label: "Joint (shared)" }] : []),
     ...owners.map(({ userId, name }) => ({ key: userId, label: name })),
     ...(isGone ? [{ key: ownerId, label: "Former member" }] : []),
   ];

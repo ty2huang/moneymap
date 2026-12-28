@@ -124,6 +124,7 @@ message Hello {
   //   1  Up to MoneyMap Server 0.2.0
   //   2  Saves every kind of record, and answers every report
   //   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
+  //   4  Saves MemberSettings.setup_steps_done, and sends Welcome.clock and time_zone
   uint32 protocol = 3;
   // Without it, the server only lets apps in while it doesn't know anyone's identity yet.
   DeviceProof device = 4;
@@ -155,6 +156,18 @@ message Welcome {
   uint64 seq = 5;
   // Today in the household's time zone.
   string today = 6;
+  // The clock in the household's time zone, from 2026 until years ahead, oldest first. Apps go by it and not by
+  // their device, which may not know the zone or its newest rules.
+  repeated ClockSpan clock = 7;
+  // The zone that clock is for, like HouseholdSettings.time_zone.
+  string time_zone = 8;
+}
+
+// A time in which a time zone's clocks don't change.
+message ClockSpan {
+  google.protobuf.Timestamp since = 1;
+  // How far the zone is east of UTC.
+  sint32 utc_offset_seconds = 2;
 }
 
 message Refused {
@@ -207,6 +220,7 @@ message LoadPage {
 message ChangeSet {
   uint64 seq = 1;
   string commit_id = 2;
+  // Empty if the home server made the change by itself, such as to its time zone.
   string user_id = 3;
   google.protobuf.Timestamp saved_at = 4;
   repeated RecordChange changes = 5;
@@ -334,7 +348,7 @@ message GetServerStatusRequest {}
 
 message ServerStatus {
   string version = 1;
-  // The household's, which the backup schedule uses.
+  // HouseholdSettings.time_zone, which the backup schedule uses.
   string time_zone = 2;
   BackupSchedule backup_schedule = 3;
   // When the records were last backed up, or turned out to be the same as in the newest backup.

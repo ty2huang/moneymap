@@ -1,20 +1,16 @@
-import { expect, test } from "vitest";
+import { expect, test, vi } from "vitest";
 import { roomDay } from "./plans";
 import { startText } from "./startDate";
-import { regionOf, zonesByRegion, zoneText } from "./zones";
+import { isDeviceZone, zoneText } from "./zones";
 
 test("names time zones", () => {
   expect(zoneText("America/Toronto")).toBe("Eastern — Toronto");
   expect(zoneText("America/Kentucky/Louisville")).toBe("Louisville, Kentucky");
   expect(zoneText("UTC")).toBe("UTC");
-});
-
-test("lists time zones by region, with the current one even if the browser doesn’t know it", () => {
-  const regions = zonesByRegion("Mars/Olympus_Mons");
-  expect([...regions.keys()].slice(0, 2)).toEqual(["Canada", "United States"]);
-  expect(regions.get("Mars")).toEqual(["Mars/Olympus_Mons"]);
-  expect(regionOf("America/Toronto")).toBe("Canada");
-  expect(regionOf("Etc/GMT+5")).toBe("Other");
+  expect(zoneText("Etc/GMT+5")).toBe("UTC−5, without daylight saving");
+  expect(zoneText("-03:30")).toBe("UTC−3:30, without daylight saving");
+  expect(zoneText("+10:30")).toBe("UTC+10:30, without daylight saving");
+  expect(zoneText("Etc/GMT-10")).toBe("UTC+10, without daylight saving");
 });
 
 test("says what a start date is", () => {
@@ -32,4 +28,11 @@ test("RRSP room counts from the 61st day of the year once the notices have come,
   expect(roomDay("rrsp", "2026-12-23")).toBe("2026-03-02");
   expect(roomDay("rrsp", "2026-05-31")).toBe("2025-03-02");
   expect(roomDay("rrsp", "2026-06-01")).toBe("2026-03-02");
+});
+
+test("knows the device's time zone by its other names", () => {
+  vi.stubEnv("TZ", "Asia/Kolkata");
+  expect(["Asia/Kolkata", "Asia/Calcutta"].map(isDeviceZone)).toEqual([true, true]);
+  expect(["Asia/Tokyo", "Nowhere/Land"].map(isDeviceZone)).toEqual([false, false]);
+  vi.unstubAllEnvs();
 });

@@ -7,11 +7,10 @@ import { BackupTime, madeAt } from "./BackupTime";
 import { useBackupList, useBackupTask } from "./useBackups";
 
 interface Props {
-  timeZone: string;
   onClose: () => void;
 }
 
-export function RestoreDialog({ timeZone, onClose }: Props) {
+export function RestoreDialog({ onClose }: Props) {
   const { data: list, isError } = useBackupList();
   const [chosen, setChosen] = useState<Backup>();
   const restore = useBackupTask();
@@ -34,12 +33,12 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
     >
       {list ? (
         <fieldset className="plain-fieldset form-stack" disabled={restore.isPending}>
-          <Choices list={list} chosen={backup} timeZone={timeZone} onChoose={setChosen} />
+          <Choices list={list} chosen={backup} onChoose={setChosen} />
           {backup && (
             <p className="confirm-text">
-              Everyone’s records go back to how they were at{" "}
-              <BackupTime backup={backup} timeZone={timeZone} />. Anything added, changed or deleted
-              since is undone. The current records are backed up first.
+              Everyone’s records go back to how they were at <BackupTime backup={backup} />.
+              Anything added, changed or deleted since is undone. The current records are backed up
+              first.
             </p>
           )}
         </fieldset>
@@ -55,11 +54,10 @@ export function RestoreDialog({ timeZone, onClose }: Props) {
 interface ChoicesProps {
   list: ListBackupsResponse;
   chosen: Backup | undefined;
-  timeZone: string;
   onChoose: (backup: Backup) => void;
 }
 
-function Choices({ list: { backups, folderMissing }, chosen, timeZone, onChoose }: ChoicesProps) {
+function Choices({ list: { backups, folderMissing }, chosen, onChoose }: ChoicesProps) {
   const [showsAll, setShowsAll] = useState(false);
   const name = useId();
   const shown = showsAll ? backups : backups.slice(0, 1);
@@ -84,7 +82,7 @@ function Choices({ list: { backups, folderMissing }, chosen, timeZone, onChoose 
                 onChange={() => onChoose(backup)}
               />
               <span>
-                <BackupTime backup={backup} timeZone={timeZone} />
+                <BackupTime backup={backup} />
                 <small>
                   {[i === 0 && "Latest", reasonText(backup), ago(madeAt(backup))]
                     .filter(Boolean)

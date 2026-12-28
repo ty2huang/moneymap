@@ -167,7 +167,11 @@ func (h *Hub) commit(ctx context.Context, s *session, access Access, requestID u
 	if err != nil {
 		return err
 	}
-	response, err := h.store.Commit(ctx, m, req)
+	commit := h.store.Commit
+	if s.protocol < ownerProtocol {
+		commit = h.store.CommitWithJointPlans
+	}
+	response, err := commit(ctx, m, req)
 	if err != nil {
 		return err
 	}

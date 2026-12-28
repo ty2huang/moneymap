@@ -11,6 +11,7 @@ import (
 	"github.com/coder/websocket"
 	"github.com/google/uuid"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
@@ -21,11 +22,13 @@ import (
 
 const (
 	// Protocol is the newest version of the contract that this server knows. session.proto lists them.
-	Protocol = 3
+	Protocol = 4
 	// Every server works with the apps of all earlier versions, because people get new servers first.
 	oldestProtocol = 1
 	// The first one whose apps show which device they're on.
 	deviceProtocol = 3
+	// Older apps don't ask who owns a registered account.
+	ownerProtocol = 4
 
 	helloTimeout = 10 * time.Second
 	writeTimeout = 30 * time.Second
@@ -39,10 +42,11 @@ const (
 )
 
 type session struct {
-	id      string // new for each connection, and shown to other members
-	hub     *Hub
-	socket  *websocket.Conn
-	channel channel.Conn // over socket, and nil until it's open
+	id       string // new for each connection, and shown to other members
+	hub      *Hub
+	socket   *websocket.Conn
+	channel  channel.Conn // over socket, and nil until it's open
+	protocol uint32       // the app's
 
 	mu      sync.Mutex
 	out     []outgoing
@@ -183,6 +187,7 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 		slog.Error("checking a device", "error", err)
 		return refuse(homev1.Refused_REASON_BUSY)
 	}
+	s.protocol = hello.GetProtocol()
 	welcome, err := s.welcome(ctx, access.Member, min(hello.GetProtocol(), Protocol))
 	if errors.Is(err, store.ErrWrongHousehold) {
 		return refuse(homev1.Refused_REASON_NO_ACCESS)
@@ -221,9 +226,14 @@ func (s *session) welcome(ctx context.Context, m member.Member, protocol uint32)
 	if err != nil {
 		return nil, err
 	}
-	return &homev1.ServerMessage{Message: &homev1.ServerMessage_Welcome{Welcome: &homev1.Welcome{
+	welcome := &homev1.Welcome{
 		ServerVersion: s.hub.version, Protocol: protocol, Role: m.Role, Epoch: state.Epoch, Seq: state.Seq, Today: state.Today,
-	}}}, nil
+		TimeZone: state.TimeZone,
+	}
+	for _, span := range state.Clock {
+		welcome.Clock = append(welcome.Clock, &homev1.ClockSpan{Since: timestamppb.New(span.Since), UtcOffsetSeconds: int32(span.Offset)})
+	}
+	return &homev1.ServerMessage{Message: &homev1.ServerMessage_Welcome{Welcome: welcome}}, nil
 }
 
 func (s *session) handle(ctx context.Context, access Access, msg *homev1.ClientMessage) Access {

@@ -1,73 +1,39 @@
-type Zone = [id: string, name: string, city: string];
-
-// From west to east.
-const NAMED: Record<string, Zone[]> = {
-  Canada: [
-    ["America/Vancouver", "Pacific", "Vancouver"],
-    ["America/Whitehorse", "Yukon", "Whitehorse"],
-    ["America/Edmonton", "Mountain", "Edmonton"],
-    ["America/Regina", "Saskatchewan", "Regina"],
-    ["America/Winnipeg", "Central", "Winnipeg"],
-    ["America/Toronto", "Eastern", "Toronto"],
-    ["America/Halifax", "Atlantic", "Halifax"],
-    ["America/St_Johns", "Newfoundland", "St. John’s"],
-  ],
-  "United States": [
-    ["Pacific/Honolulu", "Hawaii", "Honolulu"],
-    ["America/Anchorage", "Alaska", "Anchorage"],
-    ["America/Los_Angeles", "Pacific", "Los Angeles"],
-    ["America/Phoenix", "Arizona", "Phoenix"],
-    ["America/Denver", "Mountain", "Denver"],
-    ["America/Chicago", "Central", "Chicago"],
-    ["America/New_York", "Eastern", "New York"],
-  ],
+const NAMED: Record<string, string> = {
+  "America/Vancouver": "Pacific — Vancouver",
+  "America/Whitehorse": "Yukon — Whitehorse",
+  "America/Edmonton": "Mountain — Edmonton",
+  "America/Regina": "Saskatchewan — Regina",
+  "America/Winnipeg": "Central — Winnipeg",
+  "America/Toronto": "Eastern — Toronto",
+  "America/Halifax": "Atlantic — Halifax",
+  "America/St_Johns": "Newfoundland — St. John’s",
+  "Pacific/Honolulu": "Hawaii — Honolulu",
+  "America/Anchorage": "Alaska — Anchorage",
+  "America/Los_Angeles": "Pacific — Los Angeles",
+  "America/Phoenix": "Arizona — Phoenix",
+  "America/Denver": "Mountain — Denver",
+  "America/Chicago": "Central — Chicago",
+  "America/New_York": "Eastern — New York",
 };
-export const COUNTRIES = Object.keys(NAMED);
-const OTHER = "Other";
-const REGIONS: Record<string, string> = {
-  America: "Rest of the Americas",
-  Atlantic: "Atlantic Ocean",
-  Indian: "Indian Ocean",
-  Pacific: "Pacific Ocean",
-};
-const named = new Map(
-  Object.entries(NAMED).flatMap(([country, zones]) =>
-    zones.map(([id, name, city]) => [id, { country, name, city }] as const),
-  ),
-);
 
-export function regionOf(zone: string): string {
-  const country = named.get(zone)?.country;
-  if (country) return country;
-  const [area = "", place] = zone.split("/");
-  return !place || area === "Etc" ? OTHER : (REGIONS[area] ?? area);
-}
-
-// Such as "Eastern — Toronto". Those without a name of their own are like "Louisville, Kentucky".
-export function zoneText(zone: string): string {
-  const own = named.get(zone);
-  if (own) return `${own.name} — ${own.city}`;
-  const [area = "", ...place] = zone.replace(/_/g, " ").split("/");
-  return place.reverse().join(", ") || area;
-}
-
-// The countries come first and "Other" comes last. `current` is in there even if the browser
-// doesn't know it.
-export function zonesByRegion(current: string): Map<string, string[]> {
-  const regions = new Map(
-    Object.entries(NAMED).map(([country, zones]) => [country, zones.map(([id]) => id)]),
-  );
-  const others = [...new Set([...Intl.supportedValuesOf("timeZone"), current])]
-    .filter((zone) => zone && !named.has(zone))
-    .sort((a, b) => zoneText(a).localeCompare(zoneText(b)));
-  const names = [...new Set(others.map(regionOf))].sort(
-    (a, b) => Number(a === OTHER) - Number(b === OTHER) || a.localeCompare(b),
-  );
-  for (const name of names) {
-    regions.set(
-      name,
-      others.filter((zone) => regionOf(zone) === name),
-    );
+// Browsers can use another name for the same zone, such as Asia/Calcutta for the server's Asia/Kolkata.
+export function isDeviceZone(zone: string): boolean {
+  const own = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  try {
+    return Intl.DateTimeFormat("en", { timeZone: zone }).resolvedOptions().timeZone === own;
+  } catch {
+    return false;
   }
-  return regions;
+}
+
+// Those without a name of their own are like "Louisville, Kentucky".
+export function zoneText(zone: string): string {
+  // Such as Etc/GMT+5, which is 5 hours behind UTC, or -03:30.
+  const [, name, sign, offset] = /^(Etc\/GMT)?([+-])0?([\d:]+)$/.exec(zone) ?? [];
+  if (offset) {
+    const isBehind = (sign === "-") !== Boolean(name);
+    return `UTC${isBehind ? "−" : "+"}${offset}, without daylight saving`;
+  }
+  const [area = "", ...place] = zone.replace(/_/g, " ").split("/");
+  return NAMED[zone] ?? (place.reverse().join(", ") || area);
 }

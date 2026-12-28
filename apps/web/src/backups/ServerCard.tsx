@@ -1,10 +1,11 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { isOverdue, momentText, scheduleText } from "@moneymap/client/backups/times";
+import { isDeviceZone, zoneText } from "@moneymap/client/data/zones";
 import { ago, daysSince, todayISO } from "@moneymap/client/lib/dates";
 import type { IconName } from "@moneymap/client/look/icons";
 import type { ServerStatus } from "@moneymap/contract/home";
 import { Fragment, type ReactNode, use, useId, useState } from "react";
-import { HouseholdContext, useHouseholdState } from "../app/household";
+import { HouseholdContext, useHouseholdClock, useHouseholdState } from "../app/household";
 import { SERVER } from "../download/server";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
@@ -82,6 +83,8 @@ function BackupRows({ computer, isOwner }: Pick<Props, "computer" | "isOwner">) 
   const { data: status, isError } = useServerStatus();
   const isLive = useHouseholdState((s) => s.status === "live");
   const isTooOld = useHouseholdState((s) => s.refusal === "server-too-old");
+  // Not the status's, which can be from before the clock changed.
+  const { timeZone } = useHouseholdClock();
   if (!status) {
     return (
       <NoBackupRows>
@@ -97,6 +100,7 @@ function BackupRows({ computer, isOwner }: Pick<Props, "computer" | "isOwner">) 
   }
   return (
     <>
+      <TimeZone timeZone={timeZone} computer={computer} />
       <LastBackup status={status} computer={computer} />
       <BackupSchedule status={status} isOwner={isOwner} />
       {isOwner && status.backupFolder && <BackupFolder status={status} computer={computer} />}
@@ -104,11 +108,32 @@ function BackupRows({ computer, isOwner }: Pick<Props, "computer" | "isOwner">) 
   );
 }
 
-const isInZone = (zone: string) => Intl.DateTimeFormat().resolvedOptions().timeZone === zone;
+const TimeZone = ({ timeZone, computer }: { timeZone: string; computer: ReactNode }) => (
+  <ServerRow
+    icon="globe"
+    title={
+      <>
+        Time zone
+        <Tip label="About the time zone" className="help-btn" iconSize={16}>
+          <span className="tip-row">
+            It’s the reference time for everyone in the household, wherever they are. It decides
+            what day it is.
+          </span>
+          <span className="tip-row">
+            It’s always the same as the server’s. To change it, change the time zone of {computer}.
+          </span>
+        </Tip>
+      </>
+    }
+  >
+    {zoneText(timeZone)}
+  </ServerRow>
+);
 
 function BackupSchedule({ status, isOwner }: { status: ServerStatus; isOwner: boolean }) {
   const isOnline = useHouseholdState((s) => s.status === "live");
   const [isEditing, setIsEditing] = useState(false);
+  const { timeZone } = useHouseholdClock();
   const save = useScheduleChange();
   const schedule = save.isPending ? save.variables : status.backupSchedule;
   if (!schedule) return null;
@@ -134,9 +159,7 @@ function BackupSchedule({ status, isOwner }: { status: ServerStatus; isOwner: bo
         }
       >
         <div>{text.charAt(0).toUpperCase() + text.slice(1)}</div>
-        {status.timeZone && !isInZone(status.timeZone) && (
-          <div>Backup times are in the household’s time zone.</div>
-        )}
+        {!isDeviceZone(timeZone) && <div>Backup times are in the household’s time zone.</div>}
       </ServerRow>
       {isEditing && (
         <ScheduleDialog
@@ -188,7 +211,8 @@ const BackupFolder = ({ status, computer }: BackupProps) => (
 );
 
 function LastBackup({ status, computer }: BackupProps) {
-  const { lastBackupAt, backupSchedule, backupFailing, timeZone } = status;
+  const { lastBackupAt, backupSchedule, backupFailing } = status;
+  const { clock } = useHouseholdClock();
   const last = lastBackupAt && timestampDate(lastBackupAt);
   const isLate = !!last && !!backupSchedule && isOverdue(last, backupSchedule);
   const isRecent = last && daysSince(todayISO(last)) < 30;
@@ -197,7 +221,7 @@ function LastBackup({ status, computer }: BackupProps) {
       icon="clock"
       title="Last backup"
       isLate={isLate || backupFailing}
-      actions={status.canManageBackups && <BackupActions timeZone={timeZone} />}
+      actions={status.canManageBackups && <BackupActions />}
     >
       <div>
         {last ? (
@@ -209,7 +233,7 @@ function LastBackup({ status, computer }: BackupProps) {
               </>
             )}
             <span className={isLate && !isRecent ? "is-late" : undefined}>
-              {momentText(last, timeZone)}
+              {momentText(last, clock)}
             </span>
           </>
         ) : (

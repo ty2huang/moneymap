@@ -19,6 +19,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 )
 
 //go:generate go run github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1 generate
@@ -34,7 +35,7 @@ var (
 type Household struct {
 	ID       string
 	Currency string
-	TimeZone string
+	TimeZone string // for a new database
 }
 
 type Store struct {
@@ -113,8 +114,8 @@ func (s *Store) prepare(ctx context.Context, household Household) error {
 		row, err := q.GetHousehold(ctx)
 		isNew := errors.Is(err, sql.ErrNoRows)
 		if isNew {
-			if !isTimeZone(household.TimeZone) {
-				return fmt.Errorf("%q isn't a time zone, such as America/Toronto", household.TimeZone)
+			if _, err := timezone.Load(household.TimeZone); err != nil {
+				return err
 			}
 			if err := q.InsertHousehold(ctx, db.InsertHouseholdParams{
 				HouseholdID: household.ID, Currency: household.Currency, TimeZone: household.TimeZone, Epoch: newID(),
@@ -164,6 +165,9 @@ type State struct {
 	Epoch string
 	Seq   uint64
 	Today string
+	// Clock is TimeZone's, which is the household's.
+	Clock    []timezone.Span
+	TimeZone string
 }
 
 func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
@@ -174,22 +178,29 @@ func (s *Store) State(ctx context.Context, m member.Member) (State, error) {
 	if err != nil {
 		return State{}, err
 	}
-	today, err := s.today(row)
-	return State{Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: today}, err
+	now, err := s.householdTime(row)
+	return State{
+		Epoch: row.Epoch, Seq: uint64(row.LastSeq), Today: now.Format(time.DateOnly), Clock: timezone.Spans(now.Location(), now),
+		TimeZone: row.TimeZone,
+	}, err
+}
+
+func (s *Store) TimeZone(ctx context.Context) (string, error) {
+	row, err := db.New(s.sql).GetHousehold(ctx)
+	return row.TimeZone, err
 }
 
 func (s *Store) today(household db.Household) (string, error) {
-	location, err := time.LoadLocation(household.TimeZone)
-	if err != nil {
-		return "", err
-	}
-	return s.now().In(location).Format(time.DateOnly), nil
+	now, err := s.householdTime(household)
+	return now.Format(time.DateOnly), err
 }
 
-// isTimeZone refuses the two names that Go accepts but that aren't IANA names: "" for UTC, and "Local".
-func isTimeZone(name string) bool {
-	_, err := time.LoadLocation(name)
-	return err == nil && name != "" && name != "Local"
+func (s *Store) householdTime(household db.Household) (time.Time, error) {
+	location, err := timezone.Load(household.TimeZone)
+	if err != nil {
+		return time.Time{}, err
+	}
+	return s.now().In(location), nil
 }
 
 func newID() string { return uuid.Must(uuid.NewV7()).String() }

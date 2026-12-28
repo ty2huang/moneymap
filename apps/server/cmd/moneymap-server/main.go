@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"flag"
@@ -33,6 +34,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/setup"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/timezone"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	"github.com/ty2huang/moneymap/apps/server/internal/update"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
@@ -133,7 +135,7 @@ func parse(args []string) (config, error) {
 	flags.BoolVar(&c.local, "local", false, "don't use a cloud, and let anyone who can reach the server in as a made-up member; never use it with real records")
 	flags.BoolVar(&c.sample, "sample", false, "fill an empty household with made-up records; needs -local")
 	flags.StringVar(&c.webDir, "web", "", "folder with the built web app, to serve it too; needs -local")
-	flags.StringVar(&c.timeZone, "time-zone", "America/Toronto", "time zone for a new household; needs -local")
+	flags.StringVar(&c.timeZone, "time-zone", "", "time zone of the household, such as America/Toronto, instead of this computer's; needs -local")
 	if err := flags.Parse(args); err != nil {
 		return config{}, err
 	}
@@ -147,8 +149,8 @@ func (c config) check() error {
 	if c.local {
 		return nil
 	}
-	if c.sample || c.webDir != "" {
-		return errors.New("-sample and -web need -local")
+	if c.sample || c.webDir != "" || c.timeZone != "" {
+		return errors.New("-sample, -web and -time-zone need -local")
 	}
 	if c.cloud == "" {
 		return errors.New("say where people sign in with -cloud https://example.com, or use -local")
@@ -185,7 +187,11 @@ func run(ctx context.Context, c config, stop func() error) error {
 }
 
 func runLocal(ctx context.Context, c config, listener, controls net.Listener, stop func() error) (err error) {
-	household.TimeZone = c.timeZone
+	timeZone := timezone.OfComputer
+	if c.timeZone != "" {
+		timeZone = func(string) string { return c.timeZone }
+	}
+	household.TimeZone = cmp.Or(timeZone(""), "UTC")
 	backups, err := backup.New(ctx, c.dataDir)
 	if err != nil {
 		return err
@@ -200,7 +206,7 @@ func runLocal(ctx context.Context, c config, listener, controls net.Listener, st
 	served, err := home.OpenHousehold(ctx, home.HouseholdOptions{
 		Path: path, Household: household, SignIn: live.LocalSignIn{HouseholdID: household.ID, Members: localMembers},
 		Channel: channel.Unencrypted, Backups: backups, Rates: rates.BankOfCanada, Prices: market.YahooFinance,
-		Version: httpapi.Version,
+		TimeZone: timeZone, Version: httpapi.Version,
 	})
 	if err != nil {
 		return err
@@ -250,6 +256,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 	served, err := home.Open(ctx, home.Options{
 		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
 		Rates: rates.BankOfCanada, Prices: market.YahooFinance, Recovery: ownerRecovery,
+		TimeZone: timezone.OfComputer,
 	})
 	if err != nil {
 		return err

@@ -1,4 +1,4 @@
-import { WEEKDAYS } from "../lib/dates";
+import { type Clock, clockTime, WEEKDAYS } from "../lib/dates";
 
 export interface Schedule {
   weekly: boolean;
@@ -15,10 +15,12 @@ export const hourText = (hour: number) =>
   short(new Date(2000, 0, 1, hour).toLocaleTimeString("en-US", { timeStyle: "short" }));
 
 // Such as "3:00am on Dec 1, 2026".
-export function momentText(at: Date, zone: string): string {
-  const timeZone = zone || undefined;
-  const time = at.toLocaleTimeString("en-US", { timeStyle: "short", timeZone });
-  return `${short(time)} on ${at.toLocaleDateString("en-US", { dateStyle: "medium", timeZone })}`;
+export function momentText(moment: Date, clock: Clock): string {
+  const at = clockTime(moment, clock);
+  const timeZone = "UTC";
+  const time = short(at.toLocaleTimeString("en-US", { timeStyle: "short", timeZone }));
+  const date = at.toLocaleDateString("en-US", { dateStyle: "medium", timeZone });
+  return `${time} on ${date}`;
 }
 
 export const scheduleText = ({ weekly, weekday, hour }: Schedule) =>

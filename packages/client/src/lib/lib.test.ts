@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
-import { ago, msUntilTomorrow, parseDate, setTimeZone } from "./dates";
+import { ago, msUntilTomorrow, parseDate, setHouseholdClock } from "./dates";
 import { compactMoney, money, parseMoney, sumText, sumTexts } from "./money";
+import { TORONTO } from "./testClock";
 import { uuidv7 } from "./uuid";
 
 describe("parseDate", () => {
@@ -22,7 +23,7 @@ describe("parseDate", () => {
 });
 
 test("tomorrow comes sooner on the day the clocks go forward", () => {
-  setTimeZone("America/Toronto");
+  setHouseholdClock(TORONTO, "America/Toronto");
   const hours = (at: string) => msUntilTomorrow(new Date(at)) / 3_600_000;
   expect(hours("2026-12-22T17:00:00Z")).toBe(12);
   expect(hours("2026-03-08T05:00:00Z")).toBe(23);
@@ -30,7 +31,7 @@ test("tomorrow comes sooner on the day the clocks go forward", () => {
 });
 
 test("says how long ago", () => {
-  setTimeZone("America/Toronto");
+  setHouseholdClock(TORONTO, "America/Toronto");
   const now = new Date("2026-12-23T12:00:00Z");
   const minutesAgo = (minutes: number) => ago(new Date(now.getTime() - minutes * 60_000), now);
   const day = 24 * 60;

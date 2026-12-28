@@ -1,5 +1,6 @@
 import { groupOf, isOwed } from "../data/accounts";
-import type { Account, AccountType } from "../data/model";
+import type { Account, AccountType, Member } from "../data/model";
+import { PLANS, planOf } from "../data/plans";
 import { type Currency, centsText, parseMoney } from "../lib/money";
 
 // What's typed in the form.
@@ -7,6 +8,7 @@ export interface AccountFields {
   name: string;
   type: AccountType;
   institution: string;
+  // Empty if it's joint, or if nobody was chosen yet for one that can't be.
   ownerId: string;
   last4: string;
   startOn: string;
@@ -41,6 +43,24 @@ export function fieldsOf(account: Account | null, home: Currency, today: string)
   };
 }
 
+// Someone who's alone doesn't have to choose who owns a registered account, unless it's one that was joint until now. The
+// form keeps what was chosen, because the owner has to go again with the type.
+export function withOnlyOwner(
+  chosen: AccountFields,
+  opened: Account | null,
+  people: readonly Member[],
+): AccountFields {
+  const [first, ...others] = people.filter((p) => !p.hasLeft);
+  const isUpToThem = !planOf(chosen) || chosen.type === opened?.type || !first || others.length > 0;
+  return chosen.ownerId || isUpToThem ? chosen : { ...chosen, ownerId: first.userId };
+}
+
+// Null if it can be joint.
+export function ownerHint(fields: Pick<AccountFields, "type">): string | null {
+  const plan = planOf(fields);
+  return plan && `The person whose name it’s in. ${PLANS[plan].label}s can’t be joint.`;
+}
+
 function parsePercent(text: string): number | null {
   const percent = /^(\d+\.?\d*|\.\d+)\s*%?$/.exec(text.trim().replace(",", "."))?.[1];
   // Not × 1000, which would turn 1.0005 into 1000.4999.
@@ -65,6 +85,7 @@ export function readAccount(
   } else if (hasAsset && group !== "loan") {
     problems.type = "It’s the loan on an asset, so it has to stay a loan.";
   }
+  if (planOf(fields) && !fields.ownerId) problems.ownerId = "Choose whose account this is.";
   if (last4 && !/^\d{4}$/.test(last4)) problems.last4 = "Enter exactly 4 digits.";
   if (!fields.startOn) problems.startOn = "Pick a date.";
   else if (fields.startOn > today && fields.startOn !== opened?.startOn) {

@@ -147,7 +147,7 @@ message BackupStatus {
   // place. False if the server knows that it does, but it can't tell for every app that syncs.
   bool on_same_drive = 3;
   BackupSchedule schedule = 4;
-  // The time zone of the schedule, such as "America/Toronto". Empty until the server is paired.
+  // The time zone of the schedule, like home.v1.HouseholdSettings.time_zone. Empty until the server is paired.
   string time_zone = 5;
   // When the records were last backed up to this folder, or turned out to be the same as in its newest backup. Missing if it
   // has none.
@@ -161,6 +161,14 @@ message BackupStatus {
   bool recovery_key_confirmed = 10;
   // When the newest backup in this folder was made. It's before last_backup_at if nothing had changed by then.
   google.protobuf.Timestamp last_file_at = 11;
+  // The clock in time_zone, like home.v1.Welcome.clock.
+  repeated ClockSpan clock = 12;
+}
+
+// Like home.v1.ClockSpan.
+message ClockSpan {
+  google.protobuf.Timestamp since = 1;
+  sint32 utc_offset_seconds = 2;
 }
 
 // In the household's time zone.
@@ -238,7 +246,7 @@ message InspectBackupResponse {
   uint64 accounts = 2;
   uint64 transactions = 3;
   // They were another household's. Restoring them gives them to this one, which keeps its members, roles and recovery key,
-  // but takes over their main currency and time zone.
+  // but takes over their main currency.
   bool other_household = 4;
   // The main currency, such as "CAD".
   string currency = 5;

@@ -3,7 +3,7 @@ import { useHouseholdState } from "../app/household";
 import { RestoreDialog } from "./RestoreDialog";
 import { useBackupTask, useLatestTask } from "./useBackups";
 
-export function BackupActions({ timeZone }: { timeZone: string }) {
+export function BackupActions() {
   const isOnline = useHouseholdState((s) => s.status === "live");
   const [isRestoring, setIsRestoring] = useState(false);
   const task = useBackupTask();
@@ -26,7 +26,7 @@ export function BackupActions({ timeZone }: { timeZone: string }) {
       <button {...button} onClick={() => task.mutate(null)}>
         {latest?.isPending && !latest.restored ? "Backing up…" : "Back up now"}
       </button>
-      {isRestoring && <RestoreDialog timeZone={timeZone} onClose={() => setIsRestoring(false)} />}
+      {isRestoring && <RestoreDialog onClose={() => setIsRestoring(false)} />}
     </>
   );
 }

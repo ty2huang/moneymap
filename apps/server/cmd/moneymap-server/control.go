@@ -506,7 +506,7 @@ func (t terminal) restore(ctx context.Context, file string) error {
 		fmt.Printf("The last change in it is from %s.\n", moment(found.GetLastChangeAt()))
 	}
 	if found.GetOtherHousehold() {
-		fmt.Printf("They're another household's. Yours keeps its members, roles and recovery key, but gets the backup's time zone and main currency (%s).\n", found.GetCurrency())
+		fmt.Printf("They're another household's. Yours keeps its members, roles and recovery key, but gets the backup's main currency (%s).\n", found.GetCurrency())
 	}
 	sure, err := t.confirm("Replace the household's records with these? The server first backs up any that it has now.")
 	if err != nil || !sure {
