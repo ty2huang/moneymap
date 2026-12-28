@@ -239,8 +239,14 @@ func backupFile(path string, deleted []string) (bool, error) {
 	if !filepath.IsAbs(direct) {
 		direct = filepath.Join(filepath.Dir(path), direct)
 	}
-	if relative, err := filepath.Rel(direct, target); err != nil || relative != "." {
-		return false, fmt.Errorf("can't verify all the links from %s to %s", path, target)
+	for part := direct; part != filepath.Dir(part); part = filepath.Dir(part) {
+		entry, err := os.Lstat(part)
+		if err != nil {
+			return false, err
+		}
+		if entry.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return false, fmt.Errorf("can't verify all the links from %s to %s", path, target)
+		}
 	}
 	info, err = os.Stat(target)
 	if err != nil || !info.Mode().IsRegular() {
