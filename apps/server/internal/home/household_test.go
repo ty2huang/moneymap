@@ -149,7 +149,7 @@ func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
 	if added, err := h.records.AddSample(t.Context(), jordan); err != nil || !added {
 		t.Fatalf("the sample was added: %v (%v)", added, err)
 	}
-	old := backup()
+	old, copied := backup(), backup()
 	zone = "Asia/Tokyo"
 	if err := h.followTimeZone(t.Context()); err != nil {
 		t.Fatal(err)
@@ -157,6 +157,9 @@ func TestTheHouseholdKeepsTheComputersTimeZone(t *testing.T) {
 	zone = ""
 	restore(old)
 	check(h, "after restoring a backup from another time zone", "Asia/Tokyo")
+	h.options.TimeZone = nil
+	restore(copied)
+	check(h, "after restoring it without asking for the computer's time zone", "Asia/Tokyo")
 
 	inTokyo := backup()
 	if err := h.Close(); err != nil {

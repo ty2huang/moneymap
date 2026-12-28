@@ -156,18 +156,19 @@ func (h *Household) noteClock(ctx context.Context) error {
 // newTimeZone is "" if the records are in the right one. last is the one that this household was in, or "" for the
 // records' own.
 func (h *Household) newTimeZone(ctx context.Context, last string) (string, error) {
-	if h.options.TimeZone == nil {
-		return "", nil
-	}
 	own, err := h.records.TimeZone(ctx)
 	if err != nil {
 		return "", err
 	}
 	last = cmp.Or(last, own)
-	if zone := cmp.Or(h.options.TimeZone(last), last); zone != own {
-		return zone, nil
+	zone := last
+	if h.options.TimeZone != nil {
+		zone = cmp.Or(h.options.TimeZone(last), last)
 	}
-	return "", nil
+	if zone == own {
+		return "", nil
+	}
+	return zone, nil
 }
 
 // open puts the records in newTimeZone's zone.
