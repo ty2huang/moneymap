@@ -36,10 +36,12 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 `pnpm e2e:phone`, at the root, taps through the app in an emulator or simulator while the web app, the cloud and a home server run on the same computer. It needs [Maestro](https://maestro.dev), and `MONEYMAP_APP` has to be the path of an `.apk` or `.app` that was built with `MONEYMAP_CLOUD=http://localhost:5175`.
 
-On GitHub, the label `phones` on a pull request starts it for [Android](../../.github/workflows/android.yml), and `iphone` for the [iPhone](../../.github/workflows/iphone.yml). They keep the screenshots. To start one again, remove its label and add it again. Android's also runs after each merge that could change the app. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
+With `MONEYMAP_PHONE=apksim`, an `.apk` for x86_64 runs in [apksim](https://github.com/aglose/apksim) instead of an emulator. That takes far less time and memory, but isn't quite Android: it has no Chrome, so the test follows the sign-in link itself. It needs `apksim` and `adb` on the `PATH`, and Python with `grpcio`.
+
+On GitHub, every pull request that changes the app [tests it in apksim](../../.github/workflows/android.yml), and so does every merge that changes the app, the web app, the cloud or the server. If a pull request only changes the app's TypeScript, the new code [goes into an app that was built before](../../.github/actions/android-app/reuse.sh), which is faster and makes the same app. The label `phones` on a pull request also starts the test in an [Android emulator](../../.github/workflows/android-emulator.yml), and `iphone` in an [iPhone simulator](../../.github/workflows/iphone.yml). To start one of these again, remove its label and add it again. All of them keep the screenshots. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
 
 ## Try it on staging
 
-Every merge into `main` that gets to staging puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for Android phones from about 2017 on. Opening it on the phone installs or updates the app. It only connects to staging.
+Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for Android phones from about 2017 on. Opening it on the phone installs or updates the app. It only connects to staging.
 
 **It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app needs a key of its own. Until it has one, builds with `MONEYMAP_EDITION=release` aren't signed, and phones refuse them.

@@ -1,0 +1,12 @@
+# Back from Google, the phone shows a code to approve it with.
+appId: io.github.ty2huang.moneymap.staging
+---
+- extendedWaitUntil:
+    visible: Approve this phone
+    timeout: 180000
+- extendedWaitUntil:
+    visible:
+      id: code
+      text: "Code \\d.*"
+    timeout: 20000
+- takeScreenshot: 2-code

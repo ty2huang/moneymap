@@ -1,0 +1,57 @@
+name: Android app in an emulator
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}-${{ github.event.label.name }}
+  cancel-in-progress: true
+
+env:
+  # Where the test's cloud is, see e2e/start.ts.
+  MONEYMAP_CLOUD: http://localhost:5175
+  EXPO_NO_TELEMETRY: 1
+
+jobs:
+  emulator:
+    name: Android app in an emulator
+    if: github.event.label.name == 'phones'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - id: app
+        uses: ./.github/actions/android-app
+      - uses: ./.github/actions/maestro
+      - name: Let the emulator use the processor's virtualization
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 36
+          # Has Chrome, which people sign in with.
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          cores: 4
+          ram-size: 4096M
+          script: pnpm e2e:phone
+        env:
+          MONEYMAP_APP: ${{ steps.app.outputs.apk }}
+      - name: Show what the web app had on screen
+        if: failure()
+        run: find e2e/test-results/phone -name error-context.md -exec cat {} +
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: android-app-in-an-emulator
+          path: e2e/test-results/phone
+          retention-days: 7

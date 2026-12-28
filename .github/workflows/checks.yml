@@ -22,6 +22,9 @@ jobs:
       deployments: read
     outputs:
       tests: ${{ steps.needed.outputs.tests }}
+      only: ${{ steps.needed.outputs.only }}
+      windows: ${{ steps.needed.outputs.windows }}
+      e2e: ${{ steps.needed.outputs.e2e }}
       desktop: ${{ steps.needed.outputs.desktop }}
     steps:
       - uses: actions/checkout@v7
@@ -73,13 +76,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(needs.tidy.outputs.windows == 'true' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: 2
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
@@ -90,12 +94,15 @@ jobs:
           go-version-file: apps/server/go.mod
           cache-dependency-path: "**/go.sum"
       - run: pnpm install --frozen-lockfile
-      - run: pnpm check
+      # What `pnpm check` runs, except for Biome, which is part of `pnpm format` above.
+      - run: pnpm exec turbo run lint typecheck test build ${{ needs.tidy.outputs.only }}
+        env:
+          TURBO_SCM_BASE: HEAD^
 
   e2e:
     name: Web app, cloud and server together
     needs: tidy
-    if: ${{ !cancelled() && needs.tidy.outputs.tests == 'true' }}
+    if: ${{ !cancelled() && needs.tidy.outputs.e2e == 'true' }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:

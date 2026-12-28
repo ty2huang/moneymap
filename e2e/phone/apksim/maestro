@@ -1,0 +1,5 @@
+#!/bin/sh
+# apksim starts a phone for one run of `maestro --device NAME test ...`, and ends it after that. Run in Maestro's place,
+# this tells the phone's name and keeps the phone, so that all of a test's flows can use it.
+echo "phone: $2"
+exec tail -f /dev/null

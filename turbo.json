@@ -26,6 +26,7 @@
       "passThroughEnv": [
         "CI",
         "MONEYMAP_APP",
+        "MONEYMAP_PHONE",
         "MONEYMAP_SERVER",
         "MONEYMAP_MIGRATIONS",
         "ANDROID_*",

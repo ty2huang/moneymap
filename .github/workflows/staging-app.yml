@@ -12,7 +12,7 @@ permissions:
 
 jobs:
   online:
-    name: Check that it's online
+    name: Check that it's online and changed the app
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
@@ -20,19 +20,43 @@ jobs:
       deployments: read
     outputs:
       commit: ${{ steps.online.outputs.commit }}
+      changed: ${{ steps.app.outputs.changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
+          fetch-depth: 0
       - id: online
         uses: ./.github/actions/newest-staged
+      # Compared with the published app, because a build after an earlier merge could have failed or been left out.
+      - id: app
+        run: |
+          uses=(
+            apps/mobile packages/{client,contract} package.json pnpm-{lock,workspace}.yaml tsconfig.base.json .node-version
+            apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts .github/workflows/staging-app.yml
+            ':!*.md' ':!*.test.ts' ':!*.test.tsx'
+          )
+          published=$(gh api "repos/$GH_REPO/releases/tags/staging" --jq \
+            '.assets[] | select(.name == "MoneyMap-Staging.apk").label // "" | capture(" from (?<commit>[0-9a-f]+)$").commit')
+          if [[ -n $published ]] && git diff --quiet "$published" "$COMMIT" -- "${uses[@]}"; then
+            echo "The app is the same as the published one, from $published"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
 
   build:
     name: Build it
     needs: online
     # The app could need something that isn't on staging yet. The rest of that workflow can fail without keeping its commit
     # off staging, so its result doesn't say enough.
-    if: needs.online.outputs.commit == github.event.workflow_run.head_sha
+    # Starting Staging by hand always builds the app, for example for a new address.
+    if: >-
+      needs.online.outputs.commit == github.event.workflow_run.head_sha &&
+      (needs.online.outputs.changed == 'true' || github.event.workflow_run.event == 'workflow_dispatch')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     # If more commits come while one is built, only the newest of them is next.
@@ -92,8 +116,10 @@ jobs:
         with:
           name: staging-app
       # Phones refuse an older build over a newer one, so once a newer commit is online this is left to the run for that.
+      # What's after the # is its label, which the next run compares with.
       - if: steps.online.outputs.commit == github.event.workflow_run.head_sha
-        run: gh release upload staging MoneyMap-Staging.apk --clobber
+        run: gh release upload staging "MoneyMap-Staging.apk#MoneyMap-Staging.apk from $COMMIT" --clobber
         env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}

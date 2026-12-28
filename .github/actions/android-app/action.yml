@@ -1,0 +1,92 @@
+name: Build the Android app for its test
+description: >
+  Installs what the app and its test need, and builds the app for x86_64 with the test's cloud, which the job gives in
+  MONEYMAP_CLOUD. In a pull request that only changes the app's TypeScript, an app that was built before gets the new
+  TypeScript, which makes the same app in less time.
+outputs:
+  apk:
+    description: Where the app is.
+    value: ${{ github.workspace }}/apps/mobile/android/app/build/outputs/apk/release/app-release.apk
+runs:
+  using: composite
+  steps:
+    - uses: pnpm/action-setup@v6
+    - uses: actions/setup-node@v7
+      with:
+        node-version-file: .node-version
+        cache: pnpm
+    - uses: actions/setup-go@v7
+      with:
+        go-version-file: apps/server/go.mod
+        cache-dependency-path: "**/go.sum"
+    - uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: 17
+    - shell: bash
+      run: pnpm install --frozen-lockfile
+    - id: parts
+      shell: bash
+      run: |
+        key=$(.github/actions/android-app/reuse.sh key)
+        echo "key=android-app-x86_64-$key-" >>"$GITHUB_OUTPUT"
+    # Not on main, so that every change also has a full build.
+    - id: kept
+      if: github.event_name == 'pull_request'
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/android-app
+        # The newest one, because only the end of its key tells which images it has.
+        key: ${{ steps.parts.outputs.key }}
+        restore-keys: ${{ steps.parts.outputs.key }}
+    - id: renew
+      if: steps.kept.outputs.cache-matched-key
+      shell: bash
+      run: .github/actions/android-app/reuse.sh renew ~/.cache/android-app
+    # Otherwise a pull request starts from what main built last, and builds its own changes again each time.
+    - if: "!steps.renew.outputs.app"
+      uses: gradle/actions/setup-gradle@v5
+      with:
+        cache-read-only: false
+    # Gradle's cache leaves out C++, which takes most of the build and only changes with the packages.
+    - id: compiled
+      if: "!steps.renew.outputs.app"
+      uses: actions/cache/restore@v6
+      with:
+        path: ~/.cache/ccache
+        key: ccache-android-x86_64-${{ hashFiles('pnpm-lock.yaml') }}
+        restore-keys: ccache-android-x86_64-
+    - if: "!steps.renew.outputs.app"
+      shell: bash
+      run: sudo apt-get update && sudo apt-get install -y ccache
+    - if: "!steps.renew.outputs.app"
+      shell: bash
+      run: ccache --zero-stats && pnpm --filter @moneymap/mobile build:android && ccache --show-stats
+      env:
+        CMAKE_C_COMPILER_LAUNCHER: ccache
+        CMAKE_CXX_COMPILER_LAUNCHER: ccache
+        # The compiler is downloaded each time, so its date says nothing.
+        CCACHE_COMPILERCHECK: content
+        CCACHE_MAXSIZE: 1G
+        # Without these it skips code that uses precompiled headers.
+        # https://ccache.dev/manual/latest.html#_precompiled_headers
+        CCACHE_SLOPPINESS: pch_defines,time_macros
+        ORG_GRADLE_PROJECT_reactNativeArchitectures: x86_64
+        GRADLE_OPTS: -Dorg.gradle.caching=true
+    - if: "!steps.renew.outputs.app && steps.compiled.outputs.cache-hit != 'true'"
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/ccache
+        key: ${{ steps.compiled.outputs.cache-primary-key }}
+    - id: keep
+      if: "!steps.renew.outputs.app"
+      shell: bash
+      run: |
+        .github/actions/android-app/reuse.sh keep ~/.cache/android-app
+        images=$(sha256sum ~/.cache/android-app/images | cut -d ' ' -f 1)
+        echo "images=$images" >>"$GITHUB_OUTPUT"
+    - if: "!steps.renew.outputs.app"
+      uses: actions/cache/save@v6
+      with:
+        path: ~/.cache/android-app
+        key: ${{ steps.parts.outputs.key }}${{ steps.keep.outputs.images }}

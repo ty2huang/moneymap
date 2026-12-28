@@ -1,4 +1,4 @@
-# Chooses who signs in. The phone then shows a code to approve it with.
+# Chooses who signs in.
 appId: io.github.ty2huang.moneymap.staging
 ---
 - tapOn: Continue as Jordan Lee
@@ -9,12 +9,4 @@ appId: io.github.ty2huang.moneymap.staging
       visible: Continue
     commands:
       - tapOn: Continue
-- extendedWaitUntil:
-    visible: Approve this phone
-    timeout: 180000
-- extendedWaitUntil:
-    visible:
-      id: code
-      text: "Code \\d.*"
-    timeout: 20000
-- takeScreenshot: 2-code
+- runFlow: signed-in.yaml
