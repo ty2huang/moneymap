@@ -27,10 +27,10 @@ export function NetWorthPage() {
     "netWorth",
     all.map(({ date }) => date),
   );
-  const points = pointsIn(all, timeline.chosen);
+  // With only today there's no timeline, so months chosen before don't count.
+  const points = all.length > 1 ? pointsIn(all, timeline.chosen) : all;
   const [first, last] = [points[0], points.at(-1)];
   const hasChange = points.length > 1;
-  const today = all.at(-1);
 
   return (
     <>
@@ -41,9 +41,9 @@ export function NetWorthPage() {
           Adding it up…
         </p>
       )}
-      {all.length === 1 && today && (
+      {all.length === 1 && last && (
         <div className="stats nw-stats">
-          <Figures from={null} to={today} home={home} />
+          <Figures from={null} to={last} home={home} />
         </div>
       )}
       {report && all.length < 2 && (

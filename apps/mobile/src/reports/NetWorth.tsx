@@ -65,7 +65,8 @@ export function NetWorth() {
   }
   const all = report.points;
   const period = periodOf(periodStill(chosen, startFrom), startFrom);
-  const daily = pointsShown(all, period, startFrom, today);
+  // With only today there are no dates to choose, so those chosen before don't count.
+  const daily = all.length > 1 ? pointsShown(all, period, startFrom, today) : all;
   const yearly = yearEnds(daily);
   const canBeYearly = yearly.length > 2;
   const points = canBeYearly && unit === "years" ? yearly : daily;
