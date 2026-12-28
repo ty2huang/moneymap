@@ -271,6 +271,9 @@ func needsKeyWarning(left backup.Leftover) bool {
 }
 
 func linkedBackupsText(households []home.StoredHousehold, left backup.Leftover) string {
+	if left.LinkedFolder == left.DeletedFolder {
+		return fmt.Sprintf("The backup location linked from %s can't be checked now. Backups on a disconnected drive stay.", left.LinkedFolder)
+	}
 	if left.Linked.Err != nil {
 		return fmt.Sprintf("Backups in %s stay, but they can't be checked now.", left.LinkedFolder)
 	}

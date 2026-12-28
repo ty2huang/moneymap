@@ -217,6 +217,11 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 			stored: one, left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{At: made}, Deleted: backup.Newest{At: older}, KeyConfirmed: true},
 			want: []string{"December 26, 2026", "Backups in /usb stay.", "still have your copy"}, lack: []string{"haven't saved", "Backups in /data", "Newer"},
 		},
+		"standard backups linked to a disconnected drive": {
+			stored: one, left: backup.Leftover{DeletedFolder: "/data/backups", LinkedFolder: "/data/backups", Linked: backup.Newest{Err: os.ErrNotExist}},
+			want: []string{"can't be checked now", "disconnected drive stay", "haven't saved yet"},
+			lack: []string{"There's no backup", "Backups are deleted too"},
+		},
 		"standard backups linked elsewhere": {
 			stored: one, left: backup.Leftover{LinkedFolder: "/elsewhere", Linked: backup.Newest{At: made}, Folder: "/usb", Kept: backup.Newest{At: older}},
 			want: []string{"Backups in /elsewhere stay.", "December 26, 2026", "Backups in /usb stay.", "haven't saved yet"},

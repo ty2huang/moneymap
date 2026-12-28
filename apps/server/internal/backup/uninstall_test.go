@@ -59,6 +59,13 @@ func TestLinkedStandardBackupsSurviveOnlyOutsideDeletedFolders(t *testing.T) {
 	if err != nil || left.LinkedFolder != "" || len(left.Deleted.At) != 1 {
 		t.Fatalf("target also being deleted: %+v, %v", left, err)
 	}
+	if err := os.Rename(target, filepath.Join(t.TempDir(), "offline")); err != nil {
+		t.Fatal(err)
+	}
+	left, err = AfterDeleting(t.Context(), dir, []string{dir}, []string{household.ID})
+	if err != nil || left.LinkedFolder != link || left.Linked.Err == nil || len(left.Deleted.At) != 0 {
+		t.Fatalf("disconnected drive: %+v, %v", left, err)
+	}
 }
 
 func TestFutureDatedBackupDoesNotHideALoss(t *testing.T) {

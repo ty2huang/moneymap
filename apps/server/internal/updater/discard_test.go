@@ -15,10 +15,10 @@ func TestDiscardPreventsResumingAnOldInstaller(t *testing.T) {
 			if err := os.Mkdir(inbox, 0o700); err != nil {
 				t.Fatal(err)
 			}
-			if err := Ask(t.Context(), inbox, "old"); err != nil {
+			if err := Ask(t.Context(), inbox, firstRequest); err != nil {
 				t.Fatal(err)
 			}
-			if err := (State{RequestID: "old", Phase: phase}).save(t.Context(), u.Dir); err != nil {
+			if err := (State{RequestID: firstRequest, Phase: phase}).save(t.Context(), u.Dir); err != nil {
 				t.Fatal(err)
 			}
 			if pending, err := u.HasWork(); err != nil || !pending {

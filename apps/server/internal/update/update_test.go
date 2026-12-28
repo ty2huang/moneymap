@@ -158,7 +158,7 @@ func TestUpdatingByItself(t *testing.T) {
 		t.Fatalf("got %+v", status)
 	}
 	for file, want := range map[string]string{"new": "new", "old": "old"} {
-		if got, err := os.ReadFile(filepath.Join(f.options.Inbox, file, testPackage)); string(got) != want {
+		if got, err := os.ReadFile(filepath.Join(f.options.Inbox, ".moneymap-download", file, testPackage)); string(got) != want {
 			t.Errorf("the package in %s is %q, %v", file, got, err)
 		}
 	}

@@ -16,10 +16,13 @@ func TestKeepingBackupsCancelsThePendingUpdate(t *testing.T) {
 	}
 	state, request := filepath.Join(folder, "state.json"), filepath.Join(UpdateInbox(data), "request.json")
 	backup := filepath.Join(folder, "backup")
-	for _, file := range []string{state, request, backup} {
+	for _, file := range []string{state, backup} {
 		if err := os.WriteFile(file, nil, 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if err := os.WriteFile(request, []byte(`{"id":"20d9b470-5178-42fa-a796-1c07e1a3aa56"}`), 0o600); err != nil {
+		t.Fatal(err)
 	}
 	o := UninstallOptions{CheckUpdater: func(context.Context, string, string) error { return errors.New("chosen folder") }}
 	if err := o.removeUpdaterFiles(data, folder); err != nil {

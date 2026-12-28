@@ -86,7 +86,7 @@ func (s Source) read(ctx context.Context, folder string) (Release, error) {
 	return Release{Manifest: m, signed: signed, folder: folder}, err
 }
 
-// Download replaces only the manifest and the requested file in dir.
+// Download creates the manifest and the requested file in dir. Neither may already exist.
 func (r Release) Download(ctx context.Context, name, dir string) error {
 	file, err := r.File(name)
 	if err != nil {
@@ -103,15 +103,10 @@ func (r Release) Download(ctx context.Context, name, dir string) error {
 	}
 	defer func() { _ = body.Close() }()
 	path := filepath.Join(dir, name)
-	if info, err := os.Lstat(path); err == nil && info.Mode().IsRegular() {
-		if err := fileswap.Remove(ctx, path); err != nil {
-			return err
-		}
-	}
 	if err := file.CopyTo(path, body); err != nil {
 		return err
 	}
-	return fileswap.Write(ctx, filepath.Join(dir, ManifestName), r.signed)
+	return fileswap.Create(filepath.Join(dir, ManifestName), r.signed)
 }
 
 func get(ctx context.Context, url string) (io.ReadCloser, error) {

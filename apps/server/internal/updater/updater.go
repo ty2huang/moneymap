@@ -169,14 +169,18 @@ func (u *Updater) isUntouched(ctx context.Context, version string) bool {
 
 // take copies the packages out of the inbox, and checks the copies, which the server can't change anymore.
 func (u *Updater) take(ctx context.Context) (version string, err error) {
-	newer, err := u.takeRelease(ctx, NewFolder)
+	downloads, err := u.Inbox.downloads()
+	if err != nil {
+		return "", err
+	}
+	newer, err := u.takeRelease(ctx, downloads, NewFolder)
 	if err != nil {
 		return "", err
 	}
 	if !release.IsNewer(newer.Version, u.Version) {
 		return newer.Version, fmt.Errorf("version %s isn't newer than %s", newer.Version, u.Version)
 	}
-	old, err := u.takeRelease(ctx, OldFolder)
+	old, err := u.takeRelease(ctx, downloads, OldFolder)
 	if err != nil {
 		return newer.Version, err
 	}
@@ -186,8 +190,8 @@ func (u *Updater) take(ctx context.Context) (version string, err error) {
 	return newer.Version, nil
 }
 
-func (u *Updater) takeRelease(ctx context.Context, folder string) (release.Manifest, error) {
-	signed, err := u.Inbox.read(filepath.Join(folder, release.ManifestName))
+func (u *Updater) takeRelease(ctx context.Context, downloads Inbox, folder string) (release.Manifest, error) {
+	signed, err := downloads.read(filepath.Join(folder, release.ManifestName))
 	if err != nil {
 		return release.Manifest{}, err
 	}
@@ -203,7 +207,7 @@ func (u *Updater) takeRelease(ctx context.Context, folder string) (release.Manif
 	if err := errors.Join(fileswap.RemoveAll(ctx, to), os.MkdirAll(to, 0o755)); err != nil {
 		return m, err
 	}
-	from, err := u.Inbox.open(filepath.Join(folder, u.Package))
+	from, err := downloads.open(filepath.Join(folder, u.Package))
 	if err != nil {
 		return m, err
 	}

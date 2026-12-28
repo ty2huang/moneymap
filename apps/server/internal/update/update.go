@@ -47,7 +47,7 @@ type Options struct {
 	// the server before it has installed everything that this depends on.
 	Package func() (string, error)
 	Source  release.Source
-	// Dir is the server's data folder, and Inbox a folder in it that's only used for updates.
+	// Dir is the server's data folder, and Inbox is where it sends requests to the updater.
 	Dir, Inbox string
 
 	// BackUp backs up the household's records, if there are any.
@@ -423,11 +423,7 @@ func (u *Updates) cleanInbox(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	file, err := u.options.Package()
-	if err != nil {
-		return err
-	}
-	return updater.Clean(ctx, u.options.Inbox, file, last)
+	return updater.Clean(ctx, u.options.Inbox, last)
 }
 
 // prepare fills the inbox.
@@ -444,11 +440,12 @@ func (u *Updates) prepare(ctx context.Context) (id string, err error) {
 	if err != nil {
 		return "", err
 	}
-	if err := updater.Clear(ctx, u.options.Inbox, file); err != nil {
+	dir, err := updater.Downloads(ctx, u.options.Inbox, file)
+	if err != nil {
 		return "", err
 	}
 	for folder, r := range map[string]release.Release{updater.NewFolder: u.latest, updater.OldFolder: current} {
-		if err := r.Download(ctx, file, filepath.Join(u.options.Inbox, folder)); err != nil {
+		if err := r.Download(ctx, file, filepath.Join(dir, folder)); err != nil {
 			return "", err
 		}
 	}

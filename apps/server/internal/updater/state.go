@@ -48,6 +48,14 @@ func statePath(dir string) string { return filepath.Join(dir, "state.json") }
 // Discard cancels a stopped updater's work when switching installers. Forget the request first so it can't be
 // mistaken for a new one after the state is gone. Neither directory is exclusively ours to delete.
 func Discard(dir, inbox string) error {
+	if _, err := requestID(inbox); err != nil {
+		return err
+	}
+	if last, err := ReadState(dir); err == nil && last.RequestID != "" {
+		if err := Clean(context.Background(), inbox, last); err != nil {
+			return err
+		}
+	}
 	for _, path := range []string{filepath.Join(inbox, requestName), statePath(dir)} {
 		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {

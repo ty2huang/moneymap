@@ -22,7 +22,8 @@ type Leftover struct {
 	// makes the ones before an update or restore there.
 	DeletedFolder string
 	Deleted       Newest
-	// LinkedFolder is the surviving target of a link in place of the standard folder.
+	// LinkedFolder is the surviving target of a link in place of the standard folder, or the link itself
+	// if the drive didn't answer and the target couldn't be checked.
 	LinkedFolder string
 	Linked       Newest
 	checkedAt    time.Time
@@ -106,28 +107,17 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 	}
 	// Windows reports directory junctions as irregular files.
 	if info, err := os.Lstat(left.DeletedFolder); err == nil && info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
-		target, err := filepath.EvalSymlinks(left.DeletedFolder)
-		if err != nil {
-			return Leftover{}, fmt.Errorf("checking where %s leads: %w", left.DeletedFolder, err)
-		}
-		info, err := os.Stat(target)
-		if err != nil {
+		left.LinkedFolder, err = linkedBackupFolder(ctx, left.DeletedFolder, deleted)
+		if errors.Is(err, fs.ErrNotExist) || errors.Is(err, context.DeadlineExceeded) {
+			left.LinkedFolder, left.Linked.Err = left.DeletedFolder, err
+		} else if err != nil {
 			return Leftover{}, err
-		}
-		left.LinkedFolder = target
-		for _, dir := range deleted {
-			inside, err := contains(dir, info)
-			if err != nil {
-				return Leftover{}, err
-			}
-			if inside {
-				left.LinkedFolder = ""
-				break
-			}
 		}
 	}
 	if left.LinkedFolder != "" {
-		left.Linked = newestSoon(left.LinkedFolder)
+		if left.Linked.Err == nil {
+			left.Linked = newestSoon(left.LinkedFolder)
+		}
 	} else {
 		left.Deleted = newestSoon(left.DeletedFolder)
 		if errors.Is(left.Deleted.Err, fs.ErrNotExist) {
@@ -147,6 +137,33 @@ func AfterDeleting(ctx context.Context, dataDir string, deleted, householdIDs []
 	}
 	left.Kept = newestSoon(left.Folder)
 	return left, nil
+}
+
+func linkedBackupFolder(ctx context.Context, link string, deleted []string) (string, error) {
+	type destination struct {
+		path string
+		info fs.FileInfo
+	}
+	ctx, cancel := context.WithTimeout(ctx, listTimeout)
+	defer cancel()
+	target, err := soon(ctx, &singleflight.Group{}, "target", func() (destination, error) {
+		path, err := filepath.EvalSymlinks(link)
+		if err != nil {
+			return destination{}, err
+		}
+		info, err := os.Stat(path)
+		return destination{path, info}, err
+	})
+	if err != nil {
+		return "", fmt.Errorf("checking where %s leads: %w", link, err)
+	}
+	for _, dir := range deleted {
+		inside, err := contains(dir, target.info)
+		if err != nil || inside {
+			return "", err
+		}
+	}
+	return target.path, nil
 }
 
 // NewestLost returns the most recent backup lost by a household without an equally recent copy elsewhere.
