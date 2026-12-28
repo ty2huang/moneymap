@@ -3,7 +3,13 @@ import { startFor } from "@moneymap/client/data/startDate";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { amountText } from "@moneymap/client/overview/summary";
-import { FIGURES, isToday, type Point } from "@moneymap/client/reports/netWorth";
+import {
+  areDaily,
+  FIGURES,
+  isToday,
+  leftOutOf,
+  type Point,
+} from "@moneymap/client/reports/netWorth";
 import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
@@ -29,10 +35,11 @@ import { Changes } from "./Changes";
 import { LineChart } from "./LineChart";
 import { pointsShown, yearEnds } from "./view";
 
-const UNITS = [
-  { key: "months", label: "By month" },
-  { key: "years", label: "By year" },
-] as const;
+const unitsFor = (isDaily: boolean) =>
+  [
+    { key: "days", label: isDaily ? "By day" : "By month" },
+    { key: "years", label: "By year" },
+  ] as const;
 
 const [NET_WORTH, ...PARTS] = FIGURES;
 const TILE_LABELS: Record<string, string> = {
@@ -58,10 +65,11 @@ export function NetWorth() {
   }
   const all = report.points;
   const period = periodOf(periodStill(chosen, startFrom), startFrom);
-  const monthly = pointsShown(all, period, startFrom, today);
-  const yearly = yearEnds(monthly);
+  // With only today there are no dates to choose, so those chosen before don't count.
+  const daily = all.length > 1 ? pointsShown(all, period, startFrom, today) : all;
+  const yearly = yearEnds(daily);
   const canBeYearly = yearly.length > 2;
-  const points = canBeYearly && unit === "years" ? yearly : monthly;
+  const points = canBeYearly && unit === "years" ? yearly : daily;
   return (
     <ListPage>
       {all.length > 1 && (
@@ -76,7 +84,7 @@ export function NetWorth() {
           {canBeYearly && (
             <ChooserChip
               what="Points in the chart"
-              options={UNITS}
+              options={unitsFor(areDaily(all))}
               chosen={unit}
               isOn={unit === "years"}
               onChoose={(unit) => views.netWorth.setState({ unit })}
@@ -84,7 +92,7 @@ export function NetWorth() {
           )}
         </Chips>
       )}
-      <LeftOut currencies={report.leftOut} what="Accounts" />
+      <LeftOut currencies={leftOutOf(points)} what="Accounts" />
       {points.length > 0 && <Worth key={`${period} ${unit}`} points={points} />}
       {all.length > 1 && !points.length && (
         <NothingFound what="amounts" onClear={() => views.netWorth.setState({ dates: ALL })} />
@@ -93,7 +101,7 @@ export function NetWorth() {
         <Empty
           icon="lineChart"
           title="Nothing to chart yet"
-          text="Net worth is charted here month by month, from next month on."
+          text="Net worth is charted here once there’s more than today to show."
         />
       )}
     </ListPage>

@@ -114,11 +114,11 @@ func addSampleInvesting(owner string, days sampleDays, chequing, savings, visa s
 		return proto.String(days.start.AddDate(0, -monthsBefore, 13).Format(time.DateOnly))
 	}
 	add(&homev1.Record{Id: cottage, Kind: &homev1.Record_Asset{Asset: &homev1.Asset{
-		Name: "Lakeside Cottage", Type: homev1.AssetType_ASSET_TYPE_REAL_ESTATE, PurchasedOn: bought(0),
+		Name: "Lakeside Cottage", Type: homev1.AssetType_ASSET_TYPE_REAL_ESTATE, PurchasedOn: bought(5),
 		PurchasePriceCents: proto.Int64(248_000_00), LinkedAccountId: &mortgage,
 	}}})
 	add(&homev1.Record{Id: car, Kind: &homev1.Record_Asset{Asset: &homev1.Asset{
-		Name: "Family Car", Type: homev1.AssetType_ASSET_TYPE_VEHICLE, OwnerUserId: &owner, PurchasedOn: bought(0),
+		Name: "Family Car", Type: homev1.AssetType_ASSET_TYPE_VEHICLE, OwnerUserId: &owner, PurchasedOn: bought(2),
 		PurchasePriceCents: proto.Int64(21_500_00),
 	}}})
 	for _, value := range []struct {

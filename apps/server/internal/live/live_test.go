@@ -383,6 +383,11 @@ func TestViewersCanSeeEveryReport(t *testing.T) {
 			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetNetWorth{GetNetWorth: &homev1.GetNetWorthRequest{}}},
 			func(m *homev1.ServerMessage) int { return len(m.GetNetWorth().GetPoints()) },
 		},
+		"net worth by day": {
+			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetNetWorth{GetNetWorth: &homev1.GetNetWorthRequest{Daily: true}}},
+			// The sample has far fewer month ends than this.
+			func(m *homev1.ServerMessage) int { return max(len(m.GetNetWorth().GetPoints())-100, 0) },
+		},
 		"holdings": {
 			&homev1.ClientMessage{Message: &homev1.ClientMessage_GetHoldings{GetHoldings: &homev1.GetHoldingsRequest{}}},
 			func(m *homev1.ServerMessage) int { return len(m.GetHoldings().GetHoldings()) },

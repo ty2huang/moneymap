@@ -2,7 +2,7 @@ import type { Flow } from "@moneymap/client/data/model";
 import type { ReportMode } from "@moneymap/client/data/reports";
 import { BLANK } from "@moneymap/client/lib/filters";
 import { type Months, monthsOf } from "@moneymap/client/lib/months";
-import { type BarUnit, barsOf } from "@moneymap/client/reports/breakdown";
+import { barsOf } from "@moneymap/client/reports/breakdown";
 import { spentIn } from "@moneymap/client/reports/flows";
 import { type Point, pointsIn } from "@moneymap/client/reports/netWorth";
 import { amountIn, type Period, type Pivot, type PivotRow } from "@moneymap/client/reports/pivot";
@@ -17,10 +17,10 @@ export interface IncomeExpensesView {
 export const startIncomeExpenses: IncomeExpensesView = { mode: "net", dates: null };
 
 export interface NetWorthView {
-  unit: BarUnit;
+  unit: "days" | "years";
   dates: Dates;
 }
-export const startNetWorth: NetWorthView = { unit: "months", dates: null };
+export const startNetWorth: NetWorthView = { unit: "days", dates: null };
 
 export const monthsShown = (
   dates: readonly string[],

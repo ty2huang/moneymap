@@ -3,7 +3,7 @@ import * as pb from "@moneymap/contract/home";
 import { expect, test } from "vitest";
 import type { HouseholdClient } from "./client";
 import { noRecords } from "./model";
-import { fetchRecordHistory, fetchRooms } from "./reports";
+import { fetchNetWorth, fetchRecordHistory, fetchRooms } from "./reports";
 import { account, byId } from "./testRecords";
 
 const answering = (answer: Awaited<ReturnType<HouseholdClient["ask"]>>) =>
@@ -60,4 +60,20 @@ test("a record's history comes with the accounts that were deleted since", async
   expect(entries).toHaveLength(1);
   expect(asked).toEqual(["coffee", "old"]);
   expect([...deletedAccounts.values()]).toMatchObject([{ name: "Old", currency: "USD" }]);
+});
+
+test("net worth says which points leave out a currency, or that any may on older servers", async () => {
+  const leftOutOn = async (first: pb.Currency[]) => {
+    const value = create(pb.GetNetWorthResponseSchema, {
+      points: [
+        { on: "2026-01-31", totals: {}, leftOut: first },
+        { on: "2026-02-01", totals: {} },
+      ],
+      leftOut: [pb.Currency.USD],
+    });
+    const { points } = await fetchNetWorth(answering({ case: "netWorth", value }));
+    return points.map(({ leftOut }) => leftOut);
+  };
+  expect(await leftOutOn([pb.Currency.USD])).toEqual([["USD"], []]);
+  expect(await leftOutOn([])).toEqual([["USD"], ["USD"]]);
 });

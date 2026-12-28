@@ -3,7 +3,10 @@ import {
   type AssetValues,
   fieldsOf,
   type NewValue,
+  neededOf,
   readAsset,
+  STARTS,
+  type StartsWith,
 } from "@moneymap/client/assets/form";
 import { ASSET_TYPES, worthOf } from "@moneymap/client/data/assets";
 import type { Asset, AssetType } from "@moneymap/client/data/model";
@@ -15,8 +18,14 @@ import { DateInput } from "../ui/DateInput";
 import { Dialog, Field, focusFirstError } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
+import { Segmented } from "../ui/Segmented";
 import { LoanSelect } from "./loan";
 import { MethodSelect } from "./ValueDialog";
+
+const STARTING = (Object.keys(STARTS) as StartsWith[]).map((value) => ({
+  value,
+  label: STARTS[value],
+}));
 
 interface Props {
   // Null to add one.
@@ -35,11 +44,12 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   const [fields, setFields] = useState(() => fieldsOf(asset, today));
   const [problems, setProblems] = useState<AssetProblems>({});
   const change = (patch: Partial<typeof fields>) => setFields((now) => ({ ...now, ...patch }));
+  const needed = neededOf(asset, fields.startsWith, records);
   const owners = people.filter((p) => !p.hasLeft || p.userId === asset?.ownerId);
   const isFormerOwner = fields.ownerId && !owners.some((p) => p.userId === fields.ownerId);
 
   function submit() {
-    const read = readAsset(fields, asset, today);
+    const read = readAsset(fields, asset, needed, today);
     if ("problems" in read) {
       setProblems(read.problems);
       focusFirstError();
@@ -138,6 +148,17 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
             </span>
           </div>
         ) : (
+          <div className="span-2">
+            <Segmented
+              label="What to enter"
+              name="startsWith"
+              options={STARTING}
+              value={fields.startsWith}
+              onChange={(startsWith) => change({ startsWith })}
+            />
+          </div>
+        )}
+        {!asset && fields.startsWith === "value" ? (
           <>
             {amountField("Current value", "value")}
             <Field label="Valued on" error={problems.valuedOn}>
@@ -160,24 +181,22 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
               )}
             </Field>
           </>
+        ) : (
+          <>
+            {amountField("Purchase price", "purchasePrice", !needed.price)}
+            <Field label="Purchase date" isOptional={!needed.date} error={problems.purchasedOn}>
+              {(field) => (
+                <DateInput
+                  field={field}
+                  max={today}
+                  value={fields.purchasedOn}
+                  canClear={!needed.date}
+                  onChange={(purchasedOn) => change({ purchasedOn })}
+                />
+              )}
+            </Field>
+          </>
         )}
-        {amountField("Purchase price", "purchasePrice", true)}
-        <Field
-          label="Purchase date"
-          isOptional
-          error={problems.purchasedOn}
-          hint="It counts in your net worth from this day on."
-        >
-          {(field) => (
-            <DateInput
-              field={field}
-              max={today}
-              value={fields.purchasedOn}
-              canClear
-              onChange={(purchasedOn) => change({ purchasedOn })}
-            />
-          )}
-        </Field>
         <Field
           label="Linked loan"
           isOptional

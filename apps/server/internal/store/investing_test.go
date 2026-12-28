@@ -333,7 +333,7 @@ func TestNetWorthByMonth(t *testing.T) {
 			AssetId: house, ValuedOn: "2026-03-10", ValueCents: 550_00, Method: homev1.ValuationMethod_VALUATION_METHOD_APPRAISAL,
 		}),
 	)
-	report, err := f.NetWorth(t.Context(), viewer)
+	report, err := f.NetWorth(t.Context(), viewer, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -347,7 +347,7 @@ func TestNetWorthByMonth(t *testing.T) {
 		got = append(got, point{p.GetOn(), totals.GetCashCents(), totals.GetInvestmentsCents(), totals.GetLoansCents(), totals.GetNetWorthCents()})
 	}
 	want := []point{
-		{"2026-01-31", -100_00, 100_00, 0, 0},
+		{"2026-01-31", -100_00, 100_00, 300_00, -300_00},
 		{"2026-02-28", -100_00, 128_00, 300_00, 228_00},
 		{"2026-03-31", -100_00, 159_00, 300_00, 309_00},
 		{"2026-04-10", -100_00, 169_00, 300_00, 319_00},
@@ -357,9 +357,172 @@ func TestNetWorthByMonth(t *testing.T) {
 	}
 
 	f.save(assetChange(update, house, &homev1.Asset{SoldOn: proto.String("2026-04-01"), SoldPriceCents: proto.Int64(600_00)}, "sold_on", "sold_price_cents"))
-	if report, err = f.NetWorth(t.Context(), viewer); err != nil || len(report.GetPoints()[3].GetTotals().GetAssets()) != 0 {
+	if report, err = f.NetWorth(t.Context(), viewer, false); err != nil || len(report.GetPoints()[3].GetTotals().GetAssets()) != 0 {
 		t.Errorf("got %v, %v", report, err)
 	}
+}
+
+func (f *fixture) daily() []*homev1.NetWorthPoint {
+	f.t.Helper()
+	report, err := f.NetWorth(f.t.Context(), viewer, true)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return report.GetPoints()
+}
+
+func totalsFor(points []*homev1.NetWorthPoint, on string) *homev1.Totals {
+	i := slices.IndexFunc(points, func(p *homev1.NetWorthPoint) bool { return p.GetOn() == on })
+	if i < 0 {
+		return nil
+	}
+	return points[i].GetTotals()
+}
+
+func TestNetWorthGoesBackFromTheStartBalances(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	f.rate("2026-03-01", 1_25_000_000)
+	f.rate("2026-03-05", 1_50_000_000)
+	start := func(id string, cents int64) {
+		f.save(accountChange(update, id, &homev1.Account{StartOn: "2026-04-01", StartBalanceCents: cents}, "start_on", "start_balance_cents"))
+	}
+	start(f.cad, 1000_00)
+	start(f.usd, 200_00)
+	account := f.open(taxable, cadCurrency, "2026-04-01", 500_00, "")
+	loan := f.open(mortgage, cadCurrency, "2026-04-01", 5000_00, "")
+	spend := func(on, account string, cents int64) {
+		f.save(change(create, newID(), &homev1.Transaction{
+			HappenedOn: on, Type: expense, AccountId: account, AmountCents: &cents,
+		}))
+	}
+	spend("2026-03-03", f.cad, 40_00)
+	spend("2026-04-01", f.cad, 10_00)
+	spend("2026-04-05", f.cad, 5_00)
+	spend("2026-03-04", f.usd, 20_00)
+	f.move("2026-03-10", f.cad, loan, 300_00, 250_00)
+	f.move("2026-03-20", f.cad, account, 100_00, -1)
+	f.trade("2026-03-02", buy, account, 10, 10, 1_00)
+	f.price("2026-03-31", 20)
+	f.price("2026-04-10", 30)
+
+	points := f.daily()
+	if first, last := points[0].GetOn(), points[len(points)-1].GetOn(); first != "2026-03-02" || last != "2026-04-10" || len(points) != 40 {
+		t.Errorf("got %d days from %s to %s", len(points), first, last)
+	}
+	for _, want := range []struct {
+		on                       string
+		cash, investments, loans int64
+	}{
+		// 1000 + 40 + 300 + 100 in Canadian dollars, and 220 US dollars at 1.25.
+		{"2026-03-02", 1440_00 + 275_00, 300_00, 5250_00},
+		{"2026-03-03", 1400_00 + 275_00, 300_00 + 10_00*10/29, 5250_00},
+		{"2026-03-04", 1400_00 + 250_00, 300_00 + 20_00*10/29, 5250_00},
+		{"2026-03-05", 1400_00 + 300_00, 300_00 + 30_00*10/29, 5250_00},
+		{"2026-03-31", 1000_00 + 300_00, 500_00, 5000_00},
+		{"2026-04-01", 990_00 + 300_00, 510_00, 5000_00},
+		{"2026-04-10", 985_00 + 300_00, 600_00, 5000_00},
+	} {
+		got := totalsFor(points, want.on)
+		if got.GetCashCents() != want.cash || got.GetLoansCents() != want.loans || abs(got.GetInvestmentsCents()-want.investments) > 1_00 {
+			t.Errorf("on %s: got %v, want %v", want.on, got, want)
+		}
+	}
+}
+
+// Whichever day an account's balance was last entered on, its history is the same.
+func TestTheStartDateChangesNoNetWorth(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	for _, id := range []string{f.cad, f.usd} {
+		if err := db.New(f.sql).DeleteAccount(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.rate("2025-01-01", 1_30_000_000)
+	f.rate("2026-05-01", 1_40_000_000)
+	if added, err := f.AddSample(t.Context(), owner); err != nil || !added {
+		t.Fatal(added, err)
+	}
+	before := f.daily()
+	for _, startOn := range []string{"2026-06-15", "2026-12-22", "2025-09-02"} {
+		l, err := f.ledger(t.Context(), viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var changes []*homev1.Change
+		for _, account := range l.accounts {
+			balance, _ := l.balanceOn(account, dayBefore(startOn))
+			changes = append(changes, accountChange(update, account.ID, &homev1.Account{StartOn: startOn, StartBalanceCents: balance}, "start_on", "start_balance_cents"))
+		}
+		f.save(changes...)
+		after := f.daily()
+		if len(after) < 400 {
+			t.Fatalf("got only %d days", len(after))
+		}
+		for _, point := range after {
+			if want := totalsFor(before, point.GetOn()); !proto.Equal(point.GetTotals(), want) {
+				t.Fatalf("starting on %s: on %s, got %v, want %v", startOn, point.GetOn(), point.GetTotals(), want)
+			}
+		}
+	}
+}
+
+func TestNetWorthSaysWhichTransfersItLeavesOut(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	f.save(accountChange(update, f.cad, &homev1.Account{StartOn: "2026-04-01"}, "start_on"))
+	leftOutOn := func(on string) []string {
+		t.Helper()
+		l, err := f.ledger(t.Context(), viewer)
+		if err != nil {
+			t.Fatal(err)
+		}
+		// The account in US dollars is left out on every day itself.
+		l.accounts = slices.DeleteFunc(slices.Clone(l.accounts), func(a db.Account) bool { return a.ID == f.usd })
+		_, leftOut := l.totalsOn(on)
+		return leftOut
+	}
+	f.move("2026-03-10", f.usd, f.cad, 100_00, -1)
+	for on, want := range map[string]int{"2026-03-09": 1, "2026-03-10": 0, "2026-04-10": 0} {
+		if got := leftOutOn(on); len(got) != want {
+			t.Errorf("on %s: got %v", on, got)
+		}
+	}
+}
+
+func TestNetWorthSaysWhichPointsLeaveOutWhat(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	f.save(accountChange(update, f.usd, &homev1.Account{
+		StartOn: "2026-01-01", DisabledOn: proto.String("2026-01-20"),
+	}, "start_on", "disabled_on"))
+	for isDaily, want := range map[bool][]homev1.Currency{true: {usdCurrency}, false: nil} {
+		report, err := f.NetWorth(t.Context(), viewer, isDaily)
+		if err != nil || !slices.Equal(report.GetLeftOut(), want) {
+			t.Errorf("daily %t: got %v, %v", isDaily, report.GetLeftOut(), err)
+		}
+		for _, point := range report.GetPoints() {
+			if got := point.GetLeftOut(); (len(got) > 0) != (point.GetOn() < "2026-01-20") {
+				t.Errorf("daily %t, on %s: got %v", isDaily, point.GetOn(), got)
+			}
+		}
+	}
+}
+
+func TestNetWorthStartsWithTheFirstActivity(t *testing.T) {
+	f := setUpOn(t, "2026-04-10")
+	account := f.open(taxable, cadCurrency, "2026-02-15", 0, "")
+	check := func(want string) {
+		t.Helper()
+		if points := f.daily(); points[0].GetOn() != want {
+			t.Errorf("got %s, want %s", points[0].GetOn(), want)
+		}
+	}
+	check("2026-01-01")
+	f.trade("2025-12-20", buy, account, 1, 10, 0)
+	check("2025-12-20")
+	f.move("2025-12-10", f.cad, account, 1_00, -1)
+	check("2025-12-10")
+	cents := int64(5_00)
+	f.save(change(create, newID(), &homev1.Transaction{HappenedOn: "2025-11-30", Type: expense, AccountId: f.cad, AmountCents: &cents}))
+	check("2025-11-30")
 }
 
 func TestNetWorthStartsWithTheFirstAccount(t *testing.T) {
@@ -370,7 +533,7 @@ func TestNetWorthStartsWithTheFirstAccount(t *testing.T) {
 		Name: "House", Type: homev1.AssetType_ASSET_TYPE_REAL_ESTATE, PurchasedOn: proto.String("1998-06-01"),
 		PurchasePriceCents: proto.Int64(500_00),
 	}))
-	report, err := f.NetWorth(t.Context(), viewer)
+	report, err := f.NetWorth(t.Context(), viewer, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -393,7 +556,7 @@ func TestNetWorthWithoutAccountsStartsWithTheFirstAsset(t *testing.T) {
 			AssetId: painting, ValuedOn: "2026-01-20", ValueCents: 80_00, Method: homev1.ValuationMethod_VALUATION_METHOD_ESTIMATE,
 		}),
 	)
-	report, err := f.NetWorth(t.Context(), viewer)
+	report, err := f.NetWorth(t.Context(), viewer, false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -414,7 +577,7 @@ func TestAnAssetWithoutAnyDayCountsInNetWorth(t *testing.T) {
 	}))
 	worth := func() (cents []int64) {
 		t.Helper()
-		report, err := f.NetWorth(t.Context(), viewer)
+		report, err := f.NetWorth(t.Context(), viewer, false)
 		if err != nil {
 			t.Fatal(err)
 		}

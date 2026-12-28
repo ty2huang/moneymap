@@ -70,20 +70,32 @@ export async function fetchBalances(client: HouseholdClient): Promise<Balances> 
 }
 
 export interface NetWorth {
-  // The end of each month, then today.
-  points: { date: string; totals: Totals }[];
-  // Accounts in these currencies are missing, because there's no exchange rate.
+  // Each day up to today. Only the end of each month and today from servers that don't know of days.
+  // Accounts in the currencies left out are missing, because there's no exchange rate.
+  points: { date: string; totals: Totals; leftOut: Currency[] }[];
+  // Those of any point.
   leftOut: Currency[];
 }
 
 export async function fetchNetWorth(client: HouseholdClient): Promise<NetWorth> {
-  const value = create(pb.GetNetWorthRequestSchema);
-  const { points, leftOut } = await answerTo(client, { case: "getNetWorth", value }, "netWorth");
+  const value = create(pb.GetNetWorthRequestSchema, { daily: true });
+  const answer = await answerTo(client, { case: "getNetWorth", value }, "netWorth");
+  const leftOut = answer.leftOut.map(readCurrency);
+  // Older servers don't say which points they mean, so it may be any of them.
+  const saysWhich = answer.points.some((point) => point.leftOut.length);
   return {
-    points: points.flatMap(({ on, totals }) =>
-      totals ? [{ date: on, totals: readTotals(totals) }] : [],
+    points: answer.points.flatMap(({ on, totals, leftOut: here }) =>
+      totals
+        ? [
+            {
+              date: on,
+              totals: readTotals(totals),
+              leftOut: saysWhich ? here.map(readCurrency) : leftOut,
+            },
+          ]
+        : [],
     ),
-    leftOut: leftOut.map(readCurrency),
+    leftOut,
   };
 }
 

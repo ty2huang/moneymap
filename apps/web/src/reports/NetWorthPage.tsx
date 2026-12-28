@@ -1,6 +1,12 @@
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { type Currency, money } from "@moneymap/client/lib/money";
-import { FIGURES, type Point, pointsIn } from "@moneymap/client/reports/netWorth";
+import {
+  areDaily,
+  FIGURES,
+  leftOutOf,
+  type Point,
+  pointsIn,
+} from "@moneymap/client/reports/netWorth";
 import type { ReactNode } from "react";
 import { useHomeCurrency } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
@@ -21,27 +27,23 @@ export function NetWorthPage() {
     "netWorth",
     all.map(({ date }) => date),
   );
-  const points = pointsIn(all, timeline.chosen);
+  // With only today there's no timeline, so months chosen before don't count.
+  const points = all.length > 1 ? pointsIn(all, timeline.chosen) : all;
   const [first, last] = [points[0], points.at(-1)];
   const hasChange = points.length > 1;
-  const today = all.at(-1);
 
   return (
     <>
-      <PageHeader
-        title="Net worth"
-        subtitle="What you own and owe, at the end of each month."
-        canEdit
-      />
-      {report && <LeftOut currencies={report.leftOut} what="Accounts" />}
+      <PageHeader title="Net worth" subtitle="What you own and owe over time." canEdit />
+      <LeftOut currencies={leftOutOf(points)} what="Accounts" />
       {!report && (
         <p className="card empty-inline" role="status">
           Adding it up…
         </p>
       )}
-      {all.length === 1 && today && (
+      {all.length === 1 && last && (
         <div className="stats nw-stats">
-          <Figures from={null} to={today} home={home} />
+          <Figures from={null} to={last} home={home} />
         </div>
       )}
       {report && all.length < 2 && (
@@ -50,7 +52,7 @@ export function NetWorthPage() {
             <Icon name="lineChart" size={22} />
           </div>
           <h2>Nothing to chart yet</h2>
-          <p>Net worth is charted here month by month, from next month on.</p>
+          <p>Net worth is charted here once there’s more than today to show.</p>
         </div>
       )}
       {all.length > 1 && (
@@ -65,7 +67,9 @@ export function NetWorthPage() {
           )}
           <Chart
             title="Net worth, investments & cash"
-            subtitle="At the end of each month, and today"
+            subtitle={
+              areDaily(all) ? "At the end of each day" : "At the end of each month, and today"
+            }
           >
             {hasChange ? <TrendChart points={points} home={home} /> : <TooFew />}
           </Chart>
@@ -119,4 +123,4 @@ const Chart = (props: { title: string; subtitle: string; children: ReactNode }) 
   </section>
 );
 
-const TooFew = () => <p className="nw-few">Choose more than one month to see how it changed.</p>;
+const TooFew = () => <p className="nw-few">Choose more months to see how it changed.</p>;

@@ -26,6 +26,30 @@ export function pointsIn(points: readonly Point[], chosen: Months | null): Point
   return points.filter(({ date }, i) => i === first - 1 || includesMonth(chosen, date.slice(0, 7)));
 }
 
+// The currencies missing from any of them.
+export const leftOutOf = (points: readonly Point[]): Currency[] => [
+  ...new Set(points.flatMap(({ leftOut }) => leftOut)),
+];
+
+// Older servers only send the ends of months.
+export const areDaily = (points: readonly Point[]): boolean =>
+  points.every((point, i) => {
+    const before = points[i - 1];
+    return !before || dayOf(point) - dayOf(before) === 1;
+  });
+
+// The places of the last point of each month, which is today's in this month.
+export const monthEndsIn = (points: readonly Point[]): number[] =>
+  points.flatMap(({ date }, i) =>
+    points[i + 1]?.date.slice(0, 7) === date.slice(0, 7) ? [] : [i],
+  );
+
+// The places to step through without a pointer, where day by day would take too long: the first
+// point and the month ends.
+export const stopsIn = (points: readonly Point[]): number[] => [
+  ...new Set([0, ...monthEndsIn(points)]),
+];
+
 export interface Step {
   part: Part;
   isOwed: boolean;

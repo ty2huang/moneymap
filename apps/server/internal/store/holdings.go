@@ -294,14 +294,8 @@ func (h *holding) valueOn(on string) int64 {
 	return worth(h.stepOn(on).sharesE8, price)
 }
 
-// growth is what prices have added since the start of a day, up to the end of another.
-func (h *holding) growth(from, to string) int64 {
-	if to < from {
-		return 0
-	}
-	eve := dayBefore(from)
-	return h.valueOn(to) - h.valueOn(eve) - (h.stepOn(to).costCents - h.stepOn(eve).costCents)
-}
+// growthBy is what prices have added up to the end of a day.
+func (h *holding) growthBy(on string) int64 { return h.valueOn(on) - h.stepOn(on).costCents }
 
 // held has what's held now.
 func (l *ledger) held() *homev1.GetHoldingsResponse {

@@ -33,12 +33,14 @@ type ledger struct {
 	quotes   map[share][]quote
 	holdings map[string][]*holding // by account id, those sold off included
 	flows    map[string][]flow     // by account id, oldest first
+	eves     map[string]movement   // by account id, up to the day before its start date
 	// Transfers that aren't in flows on the side they arrived, because there's no exchange rate.
 	unconverted []db.Transfer
 
 	// Each is worked out when it's first asked for, and then shared, so callers must not change the answers.
 	balancesReport func() *homev1.GetBalancesResponse
 	netWorthReport func() *homev1.GetNetWorthResponse
+	monthsReport   func() *homev1.GetNetWorthResponse
 	holdingsReport func() *homev1.GetHoldingsResponse
 	roomReport     func() *homev1.GetContributionRoomResponse
 	netReport      func() *homev1.GetIncomeExpensesResponse
@@ -50,6 +52,12 @@ type flow struct {
 	on    string
 	cents int64
 	total int64 // of this and every earlier flow
+}
+
+// movement is what has changed an account's balance up to the end of a day, counted from its first record.
+type movement struct {
+	cents  int64 // growth included
+	growth int64 // what share prices added
 }
 
 type ledgerKey struct {
@@ -142,8 +150,13 @@ func loadLedger(ctx context.Context, q *db.Queries, home, today string, m *marke
 	l.quotes = quotesOf(l.accountByID, l.trades, prices, m, today)
 	l.holdings = holdingsOf(l.accountByID, l.trades, l.quotes)
 	l.flows = l.flowsOf()
+	l.eves = map[string]movement{}
+	for _, account := range l.accounts {
+		l.eves[account.ID] = l.movedBy(account.ID, dayBefore(account.StartOn))
+	}
 	l.balancesReport = sync.OnceValue(l.balances)
-	l.netWorthReport = sync.OnceValue(l.netWorth)
+	l.netWorthReport = sync.OnceValue(func() *homev1.GetNetWorthResponse { return l.netWorth(true) })
+	l.monthsReport = sync.OnceValue(func() *homev1.GetNetWorthResponse { return l.netWorth(false) })
 	l.holdingsReport = sync.OnceValue(l.held)
 	l.roomReport = sync.OnceValue(l.contributionRoom)
 	l.netReport = sync.OnceValue(l.net)
@@ -154,7 +167,7 @@ func loadLedger(ctx context.Context, q *db.Queries, home, today string, m *marke
 func (l *ledger) flowsOf() map[string][]flow {
 	flows := map[string][]flow{}
 	add := func(accountID *string, on string, cents int64) {
-		if accountID != nil && on >= l.accountByID[*accountID].StartOn {
+		if accountID != nil {
 			flows[*accountID] = append(flows[*accountID], flow{on: on, cents: cents})
 		}
 	}
@@ -217,21 +230,36 @@ func (l *ledger) unrated(t db.Transfer) string {
 	return from.Currency
 }
 
-// balanceOn is what an account has at the end of a day, from its start date on. On cards and loans, it's what's owed.
+func (l *ledger) movedBy(accountID, on string) movement {
+	var moved movement
+	for _, h := range l.holdings[accountID] {
+		moved.growth += h.growthBy(on)
+	}
+	moved.cents = moved.growth
+	flows := l.flows[accountID]
+	if later := sort.Search(len(flows), func(i int) bool { return flows[i].on > on }); later > 0 {
+		moved.cents += flows[later-1].total
+	}
+	return moved
+}
+
+// balanceOn is what an account has at the end of a day. On cards and loans, it's what's owed. The start balance is what the
+// household last checked, not when the account was opened, so for earlier days it's worked out backwards from there.
 func (l *ledger) balanceOn(account db.Account, on string) (balance, growth int64) {
-	for _, h := range l.holdings[account.ID] {
-		growth += h.growth(account.StartOn, on)
-	}
-	flows := l.flows[account.ID]
-	before := sort.Search(len(flows), func(i int) bool { return flows[i].on > on })
-	change := growth
-	if before > 0 {
-		change += flows[before-1].total
-	}
+	eve, moved := l.eves[account.ID], l.movedBy(account.ID, on)
+	change := moved.cents - eve.cents
 	if isOwed(account.Type) {
 		change = -change
 	}
-	return account.StartBalanceCents + change, growth
+	return account.StartBalanceCents + change, moved.growth - eve.growth
+}
+
+// isBetween says whether a day is one that balanceOn counts to get from the start balance to the end of another day.
+func isBetween(day, startOn, on string) bool {
+	if on < startOn {
+		return on < day && day < startOn
+	}
+	return startOn <= day && day <= on
 }
 
 // totalsOn adds up the accounts that are active and the assets that are owned at the end of a day, in the household's
@@ -239,11 +267,11 @@ func (l *ledger) balanceOn(account db.Account, on string) (balance, growth int64
 func (l *ledger) totalsOn(on string) (totals *homev1.Totals, leftOut []string) {
 	totals = &homev1.Totals{}
 	for _, account := range l.accounts {
-		if account.StartOn > on || (account.DisabledOn != nil && *account.DisabledOn <= on) {
+		if account.DisabledOn != nil && *account.DisabledOn <= on {
 			continue
 		}
 		for _, t := range l.unconverted {
-			if *t.ToAccountID == account.ID && account.StartOn <= t.ReceivedOn && t.ReceivedOn <= on {
+			if *t.ToAccountID == account.ID && isBetween(t.ReceivedOn, account.StartOn, on) {
 				leftOut = append(leftOut, l.unrated(t))
 			}
 		}

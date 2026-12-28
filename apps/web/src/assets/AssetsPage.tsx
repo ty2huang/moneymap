@@ -148,8 +148,8 @@ export function AssetsPage() {
           </div>
           <h2>No assets yet</h2>
           <p>
-            Add your home, vehicles or anything else of value, with what it’s worth today. Your net
-            worth will include them.
+            Add your home, vehicles or anything else of value, with what you paid or what it’s worth
+            today. Your net worth will include them.
           </p>
           {canEdit && addButton("Add your first asset")}
         </div>
