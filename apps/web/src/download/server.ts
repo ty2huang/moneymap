@@ -53,4 +53,9 @@ export const SERVER: Server = isStaging
       },
     };
 
+// The real app can't be installed yet, see apps/mobile/README.md.
+export const ANDROID_APP = isStaging
+  ? { name: "MoneyMap Staging", file: stagingUrl("MoneyMap-Staging.apk") }
+  : undefined;
+
 export const DOWNLOAD_PAGE = "/download";
