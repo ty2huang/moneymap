@@ -57,6 +57,18 @@ func (f Folders) check() error {
 	if err := checkNotLink(f.Data); err != nil {
 		return err
 	}
+	for _, path := range f.App {
+		info, err := os.Lstat(path)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return err
+		}
+		if info.Mode()&(os.ModeSymlink|os.ModeIrregular) != 0 {
+			return fmt.Errorf("%s is a link. Move the linked desktop data back here before trying again", path)
+		}
+	}
 	for _, folder := range f.All() {
 		if err := checkNoMounts(folder); err != nil {
 			return err

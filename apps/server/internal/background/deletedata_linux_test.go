@@ -30,6 +30,32 @@ func TestDeletingTheDataStaysInItsFolder(t *testing.T) {
 	}
 }
 
+func TestRefusesLinkedDesktopDataBeforeDeletingRecords(t *testing.T) {
+	cache, data := t.TempDir(), t.TempDir()
+	t.Setenv("XDG_CACHE_HOME", cache)
+	t.Setenv("XDG_DATA_HOME", data)
+	for _, parent := range []string{cache, data} {
+		link := filepath.Join(parent, edition.Current.AppID)
+		if err := os.Symlink(t.TempDir(), link); err != nil {
+			t.Fatal(err)
+		}
+		records := t.TempDir()
+		folders := foldersWith(records, "")
+		if err := unchanged.delete(folders); err == nil {
+			t.Fatal("a linked desktop folder was accepted")
+		}
+		if _, err := os.Stat(records); err != nil {
+			t.Fatal(err)
+		}
+		if err := deleteAppFolder(link); err == nil {
+			t.Fatal("removing a link was reported as deleting the desktop data")
+		}
+		if err := os.Remove(link); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
 func TestDeletesOnlyThisEditionsAppFolders(t *testing.T) {
 	cache, data := t.TempDir(), t.TempDir()
 	t.Setenv("XDG_CACHE_HOME", cache)

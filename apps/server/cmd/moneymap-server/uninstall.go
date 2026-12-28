@@ -108,10 +108,11 @@ type plan struct {
 type backupStatus struct {
 	At                    map[string]time.Time
 	HasOthers, Unreadable bool
+	Unchecked             []string
 }
 
 func statusOf(newest backup.Newest) backupStatus {
-	return backupStatus{newest.At, newest.HasOthers, newest.Err != nil}
+	return backupStatus{newest.At, newest.HasOthers, newest.Err != nil, newest.Unchecked}
 }
 
 func look(folders background.Folders) ([]byte, string, error) {
@@ -227,9 +228,7 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 		if left.Deleted.HasOthers {
 			parts = append(parts, otherDeletedText(left))
 		}
-		if needsKeyWarning(left) {
-			parts = append(parts, keyText(left))
-		}
+		parts = appendBackupWarnings(parts, left)
 		return strings.Join(parts, "\n\n")
 	}
 	records := "your household's records"
@@ -257,14 +256,31 @@ func deletionText(folders background.Folders, stored home.Stored, left backup.Le
 	if left.Deleted.HasOthers {
 		parts = append(parts, otherDeletedText(left))
 	}
-	if needsKeyWarning(left) {
-		parts = append(parts, keyText(left))
-	}
+	parts = appendBackupWarnings(parts, left)
 	parts = append(parts, "The household itself stays in the web app until an owner deletes it there.")
 	return strings.Join(parts, "\n\n")
 }
 
+func appendBackupWarnings(parts []string, left backup.Leftover) []string {
+	if len(left.Deleted.Unchecked) > 0 {
+		parts = append(parts, fmt.Sprintf("Some files in %s couldn't be checked. They're deleted too, so copy anything you need first.", left.DeletedFolder))
+	}
+	if len(left.Kept.Unchecked) > 0 {
+		parts = append(parts, fmt.Sprintf("Some files in %s couldn't be checked. Make sure your backups there will still open.", left.Folder))
+	}
+	if len(left.Linked.Unchecked) > 0 {
+		parts = append(parts, fmt.Sprintf("Some files in %s couldn't be checked. Make sure your backups there will still open.", left.LinkedFolder))
+	}
+	if needsKeyWarning(left) {
+		parts = append(parts, keyText(left))
+	}
+	return parts
+}
+
 func needsKeyWarning(left backup.Leftover) bool {
+	if len(left.Deleted.Unchecked)+len(left.Kept.Unchecked)+len(left.Linked.Unchecked) > 0 {
+		return true
+	}
 	return left.Linked.Err != nil || left.Linked.HasOthers || len(left.Linked.At) > 0 ||
 		left.Deleted.HasOthers || left.Deleted.Err != nil || left.Kept.HasOthers || left.Kept.Err != nil ||
 		len(left.Kept.At) > 0 || len(left.Deleted.At) > 0 && (left.Folder != "" || left.KeysFile != "")
@@ -280,9 +296,12 @@ func linkedBackupsText(households []home.StoredHousehold, left backup.Leftover) 
 	text := fmt.Sprintf("Backups in %s stay.", left.LinkedFolder)
 	if len(households) > 0 {
 		if len(left.Linked.At) == 0 {
+			if len(left.Linked.Unchecked) > 0 {
+				return text
+			}
 			return text + " There are none for the households here."
 		}
-		text += "\n" + lastBackupsText(households, left.Linked.At)
+		text += "\n" + lastBackupsText(households, left.Linked)
 	}
 	return text
 }
@@ -291,10 +310,12 @@ func deletedBackupsText(households []home.StoredHousehold, left backup.Leftover)
 	switch {
 	case left.Deleted.Err != nil:
 		return "The backups in it couldn't be looked at."
+	case len(left.Deleted.At) == 0 && len(left.Deleted.Unchecked) > 0:
+		return "No backup could be confirmed."
 	case len(left.Deleted.At) == 0:
 		return "There's no backup, so you couldn't get them back."
 	}
-	return lastBackupsText(households, left.Deleted.At) +
+	return lastBackupsText(households, left.Deleted) +
 		"\nBackups are deleted too, because they're in the same folder. To keep them, choose another backup folder first."
 }
 
@@ -302,12 +323,14 @@ func keptBackupsText(households []home.StoredHousehold, left backup.Leftover) st
 	switch {
 	case left.Kept.Err != nil:
 		return fmt.Sprintf("Your backups in %s stay, but they can't be checked now. Is its drive connected?", left.Folder)
+	case len(left.Kept.At) == 0 && len(left.Kept.Unchecked) > 0:
+		return fmt.Sprintf("No backup could be confirmed in %s.", left.Folder)
 	case len(left.Kept.At) == 0 && left.Kept.HasOthers:
 		return fmt.Sprintf("Backups in %s stay, but none are for the households here.", left.Folder)
 	case len(left.Kept.At) == 0:
 		return fmt.Sprintf("There's no backup in %s.", left.Folder)
 	}
-	return lastBackupsText(households, left.Kept.At) + fmt.Sprintf("\nBackups in %s stay.", left.Folder)
+	return lastBackupsText(households, left.Kept) + fmt.Sprintf("\nBackups in %s stay.", left.Folder)
 }
 
 // newerDeletedText is empty unless a household loses its newest backup.
@@ -331,14 +354,18 @@ func otherDeletedText(left backup.Leftover) string {
 	return fmt.Sprintf("%s also has backups of a household whose records aren't here. They're deleted, so copy them somewhere else first if you need them.", left.DeletedFolder)
 }
 
-func lastBackupsText(households []home.StoredHousehold, newest map[string]time.Time) string {
-	if len(households) == 1 {
-		return fmt.Sprintf("The last backup is from %s.", momentAt(newest[households[0].ID]))
+func lastBackupsText(households []home.StoredHousehold, newest backup.Newest) string {
+	checked := ""
+	if len(newest.Unchecked) > 0 {
+		checked = " confirmed"
 	}
-	text := "Their last backups:"
+	if len(households) == 1 {
+		return fmt.Sprintf("The last%s backup is from %s.", checked, momentAt(newest.At[households[0].ID]))
+	}
+	text := "Their last" + checked + " backups:"
 	for _, household := range households {
 		last := "none"
-		if at, ok := newest[household.ID]; ok {
+		if at, ok := newest.At[household.ID]; ok {
 			last = momentAt(at)
 		}
 		text += fmt.Sprintf("\n- Household last used on %s: %s", household.LastUsed.Local().Format("January 2, 2006"), last)

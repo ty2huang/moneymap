@@ -209,6 +209,15 @@ func TestSaysWhatDeletingLoses(t *testing.T) {
 			want: []string{"Backups in /usb stay", "copy /data/keys"}, lack: []string{"There's no backup in /usb"},
 		},
 		"no backup": {stored: one, want: []string{"can't be undone", "There's no backup, so"}, lack: []string{"stay."}},
+		"one broken link beside a local backup": {
+			stored: one, left: backup.Leftover{DeletedFolder: "/data/backups", Deleted: backup.Newest{At: made, Unchecked: []string{"broken"}}},
+			want: []string{"December 26, 2026", "Some files in /data/backups couldn't be checked", "copy anything you need first"},
+			lack: []string{"There's no backup"},
+		},
+		"one broken link beside an older surviving backup": {
+			stored: one, left: backup.Leftover{Folder: "/usb", Kept: backup.Newest{At: older, Unchecked: []string{"broken"}}, DeletedFolder: "/data/backups", Deleted: backup.Newest{At: made}},
+			want: []string{"December 25, 2026", "December 26, 2026", "Some files in /usb couldn't be checked"},
+		},
 		"backups beside the records": {
 			stored: one, left: backup.Leftover{Deleted: backup.Newest{At: made}},
 			want: []string{"December 26, 2026", "Backups are deleted too"}, lack: []string{"stay.", "only open"},

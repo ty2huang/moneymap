@@ -167,8 +167,17 @@ func TestOnlySurvivingBackupFilesCountAsKept(t *testing.T) {
 	if err := os.Symlink(filepath.Join(alias, filepath.Base(target)), filepath.Join(dir, fileName(household.ID, local.MadeAt.Add(2*time.Minute), BeforeUpdate))); err != nil {
 		t.Fatal(err)
 	}
-	if left := f.afterDeleting(); left.Kept.Err == nil || !left.NewestLost().Equal(local.MadeAt) {
+	if left := f.afterDeleting(); left.Kept.Err != nil || len(left.Kept.Unchecked) != 1 ||
+		!left.Kept.At[household.ID].Equal(local.MadeAt.Add(-time.Hour)) || !left.NewestLost().Equal(local.MadeAt) {
 		t.Errorf("an intermediate link would be removed: %+v", left)
+	}
+	broken := fileName(household.ID, local.MadeAt.Add(time.Hour), BeforeUpdate)
+	if err := os.Symlink(filepath.Join(dir, "missing"), filepath.Join(f.dataDir, "backups", broken)); err != nil {
+		t.Fatal(err)
+	}
+	if left := f.afterDeleting(); left.Deleted.Err != nil || len(left.Deleted.Unchecked) != 1 ||
+		left.Deleted.Unchecked[0] != broken || !left.NewestLost().Equal(local.MadeAt) {
+		t.Errorf("an unchecked link hid a local backup: %+v", left)
 	}
 }
 

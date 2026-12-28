@@ -61,6 +61,16 @@ func deleteAppFolder(folder string) error {
 		}
 		return nil
 	}
+	info, err := root.Lstat(appFolder)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if !info.IsDir() {
+		return fmt.Errorf("unexpected desktop app folder %q", folder)
+	}
 	return fileswap.RemoveAllIn(context.Background(), root, appFolder)
 }
 

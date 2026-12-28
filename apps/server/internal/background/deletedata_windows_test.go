@@ -58,6 +58,20 @@ func TestDeletesOnlyThisEditionsAppFolder(t *testing.T) {
 	}
 }
 
+func TestRefusesLinkedDesktopDataBeforeDeletingRecords(t *testing.T) {
+	link := filepath.Join(t.TempDir(), appFolder)
+	if err := os.MkdirAll(filepath.Dir(link), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	makeLink(t, link, t.TempDir())
+	if err := (Folders{Data: t.TempDir(), App: []string{link}}).check(); err == nil {
+		t.Fatal("a linked desktop folder was accepted")
+	}
+	if err := deleteAppFolder(link); err == nil {
+		t.Fatal("removing a junction was reported as deleting the desktop data")
+	}
+}
+
 func TestDeletesOnlyTheOldTrayMarker(t *testing.T) {
 	note := filepath.Join(t.TempDir(), oldTrayNote)
 	other := filepath.Join(filepath.Dir(note), "keep")

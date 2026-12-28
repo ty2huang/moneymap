@@ -28,6 +28,9 @@ func appFolders() ([]string, error) {
 }
 
 func deleteAppFolder(folder string) error {
+	if err := checkNotLink(folder); err != nil {
+		return err
+	}
 	if err := checkNoMounts(folder); err != nil {
 		return err
 	}

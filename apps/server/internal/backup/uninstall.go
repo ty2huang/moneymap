@@ -36,6 +36,8 @@ type Newest struct {
 	At map[string]time.Time
 	// HasOthers is whether the folder also has backups of households that weren't asked about.
 	HasOthers bool
+	// Unchecked are backup filenames that couldn't be verified in an otherwise readable folder.
+	Unchecked []string
 	// Err is why the folder couldn't be looked into. Its drive may not be connected.
 	Err error
 }
@@ -195,11 +197,9 @@ func newestIn(folder string, householdIDs []string, now time.Time, deleted []str
 			continue
 		}
 		usable, err := backupFile(filepath.Join(folder, entry.Name()), deleted)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
 		if err != nil {
-			return Newest{}, err
+			newest.Unchecked = append(newest.Unchecked, entry.Name())
+			continue
 		}
 		if !usable {
 			continue
