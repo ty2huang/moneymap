@@ -87,14 +87,10 @@ func TestANewRecoveryKeyNeedsANewBackup(t *testing.T) {
 	f, other := setUp(t), setUp(t)
 	f.addSample()
 	f.wantNew(true, "the first")
-	typed, err := parseKey(other.RecoveryKey())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := f.keys.add(t.Context(), typed); err != nil {
-		t.Fatal(err)
-	}
+	first := f.list()[0]
+	f.addOlderServerKey(other.RecoveryKey())
 	f.wantNew(true, "with another key")
+	f.inspect(first.Path, "")
 }
 
 func TestAnUnchangedBackupIsntDueAgainThatDay(t *testing.T) {

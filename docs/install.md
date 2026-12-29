@@ -30,6 +30,14 @@ curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install
 4. **Set up backups.** Your records are only on that computer, so choose a folder on another drive in the desktop app, or run `moneymap-server backup folder "FOLDER"`. By default the server checks at 3 AM in that computer's time zone and backs up changed records. To make the first copy after saving records, run `moneymap-server backup now`.
 5. **Save your recovery key** somewhere other than that computer. It's in the desktop app, or run `moneymap-server backup key`. Without it, nobody can open your backups, not even you.
 
+## Move to another computer
+
+Install MoneyMap Server on the new computer. On the Household page, choose **Move to another computer** and enter the new computer's pairing code. Leave both computers on until the move finishes.
+
+MoneyMap copies your current records and makes a verified backup in the new computer's local `backups` folder. Your backup history stays behind. Save the new computer's recovery key and choose where to keep scheduled backups. To restore an older backup later, keep its file and original key.
+
+If the old computer is lost, move without its records, then restore a backup on the new computer.
+
 ## Restore a backup
 
 Restoring replaces the household's current records. Run these commands on the paired computer while MoneyMap Server is running. On Windows, sign in with a local administrator account. On Linux, use the account running the service. Household ownership alone doesn't give you access to these commands.
@@ -37,7 +45,7 @@ Restoring replaces the household's current records. Run these commands on the pa
 1. Run `moneymap-server backup list` to find backups for the current household. Backups from a deleted household won't appear. If a file is missing, check both the backup folder you chose and the `backups` folder inside the old server's data folder. The server puts copies it makes before updates and restores in that second folder, even if you chose another one for scheduled backups.
 2. Run `moneymap-server backup restore "FILE"` with the backup's original full path in quotes. The server opens the file. On Windows, if access is denied, the command tries to grant the service account read access and retries if that succeeds.
 3. If the server still can't read the file, copy it to an available folder the service account can read, such as `backups` in the current server's data folder. Run the restore command again with the copy's full path.
-4. If prompted, enter the recovery key used to make that backup. You need it whenever the file belongs to another household. Check the account and transaction counts before confirming the restore.
+4. If prompted, enter the recovery key used to make that backup. You need it whenever the file belongs to another household. Check the account and transaction counts before confirming the restore. The key you enter only opens that file. Save this computer's recovery key for future backups.
 
 If you run either command as root on Linux, append `-data "FOLDER"` with the service account's data folder. See [how the server handles backups](../apps/server/README.md#backups).
 

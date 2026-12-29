@@ -258,6 +258,7 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 	if err := removeDatabase(ctx, path); err != nil {
 		return err
 	}
+	h.options.Backups.BackUpArrival(ctx, householdID, arrival)
 	return fileswap.Rename(ctx, arrival, path)
 }
 

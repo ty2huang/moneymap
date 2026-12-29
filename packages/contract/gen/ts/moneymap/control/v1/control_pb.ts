@@ -775,8 +775,7 @@ export const InspectBackupResponseSchema: GenMessage<InspectBackupResponse> = /*
  */
 export type RestoreBackupRequest = Message<"moneymap.control.v1.RestoreBackupRequest"> & {
   /**
-   * These are the same as in InspectBackupRequest. If the recovery key was needed for a backup of this household, the server
-   * makes its own backups with it from then on, so that there's one key to keep.
+   * As in InspectBackupRequest. The key only opens this file. Restoring keeps this computer's recovery key.
    *
    * @generated from field: string path = 1;
    */

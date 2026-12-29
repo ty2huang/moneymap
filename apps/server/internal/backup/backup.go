@@ -86,7 +86,7 @@ type settings struct {
 	// HadBackupsOf is the id of the household whose backups were in the folder when it was chosen, even if none of them
 	// opened.
 	HadBackupsOf string `json:"hadBackupsOf,omitempty"`
-	// LatestHere is the newest one that BackUpBeforeUpdate made while backups went to another folder.
+	// LatestHere is the newest local backup while scheduled backups go to another folder.
 	LatestHere *latest `json:"latestHere,omitempty"`
 	// StartedFor is a household's id.
 	StartedFor string `json:"startedFor,omitempty"`
@@ -395,9 +395,7 @@ func (b *Backups) latestIn(ctx context.Context, folder string, all []known) (fou
 	if err != nil {
 		slog.Warn("looking for earlier backups", "error", err)
 	}
-	b.mu.Lock()
 	keys := b.keys.identities()
-	b.mu.Unlock()
 	if len(backups) > 0 {
 		ofHousehold = household.ID
 	}
@@ -431,8 +429,6 @@ func (b *Backups) SetSchedule(ctx context.Context, schedule Schedule) error {
 }
 
 func (b *Backups) RecoveryKey() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
 	return b.keys.current().String()
 }
 
@@ -644,10 +640,7 @@ func (b *Backups) isNewestAndWhole(ctx context.Context, folder string, last *lat
 	if err != nil || len(backups) == 0 || !last.isAt(backups[0].Path) || last.At.After(now) {
 		return false
 	}
-	b.mu.Lock()
-	key := b.keys.current()
-	b.mu.Unlock()
-	sum, err := sumOf(ctx, backups[0].Path, key)
+	sum, err := sumOf(ctx, backups[0].Path, b.keys.current())
 	if err != nil {
 		slog.Warn("checking the newest backup", "error", err)
 		return false
@@ -689,6 +682,45 @@ func (b *Backups) BackUpBeforeUpdate(ctx context.Context) error {
 	return err
 }
 
+// BackUpArrival saves the finished snapshot of an incoming household in the standard folder before it goes live.
+// The cloud has already switched servers. On failure, let the household open and retry like a scheduled backup.
+func (b *Backups) BackUpArrival(ctx context.Context, householdID, path string) {
+	if err := b.backUpArrival(ctx, householdID, path); err != nil {
+		slog.Error("backing up the incoming records", "error", err)
+		b.setResult(ctx, failure{householdID, err})
+		b.checkSoon()
+	}
+}
+
+func (b *Backups) backUpArrival(ctx context.Context, householdID, path string) error {
+	// The caller holds the household lock. Neither wait for a backup nor ask Records for the snapshot.
+	if !b.Hold() {
+		return ErrBusy
+	}
+	defer b.Release()
+	records, err := store.DescribeSnapshot(ctx, path)
+	if err != nil || records.IsUntouched {
+		return err
+	}
+	b.mu.Lock()
+	last := *b.settings.latestFor("")
+	b.mu.Unlock()
+	// The previous attempt may have saved the backup but failed to put the database in place.
+	if last != nil && last.HouseholdID == householdID && last.Records == records.Version &&
+		b.isNewestAndWhole(ctx, b.standardFolder(), last) {
+		return nil
+	}
+	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
+		return err
+	}
+	at := b.now().UTC().Truncate(time.Microsecond)
+	made, err := b.saveSnapshot(ctx, householdID, records.Version, path, b.standardFolder(), "", at)
+	if err != nil {
+		return err
+	}
+	return b.remember(ctx, "", made)
+}
+
 func (b *Backups) backUpTo(ctx context.Context, household store.Household, chosen string, reason Reason) error {
 	if chosen == "" {
 		if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
@@ -699,6 +731,10 @@ func (b *Backups) backUpTo(ctx context.Context, household store.Household, chose
 	if err != nil {
 		return err
 	}
+	return b.remember(ctx, chosen, made)
+}
+
+func (b *Backups) remember(ctx context.Context, chosen string, made *latest) error {
 	remember := func(s *settings) { *s.latestFor(chosen) = made }
 	if err := b.change(ctx, remember); err != nil {
 		// Without this, each new try would make another file.
@@ -728,9 +764,6 @@ func (b *Backups) write(ctx context.Context, household store.Household, folder s
 		return nil, err
 	}
 	defer done()
-	b.mu.Lock()
-	key := b.keys.current()
-	b.mu.Unlock()
 
 	// Before the copy, so that a change in between counts as one since this backup.
 	records, err := b.records.Describe(ctx)
@@ -744,13 +777,17 @@ func (b *Backups) write(ctx context.Context, household store.Household, folder s
 	if current, paired := b.records.Household(); !paired || current.ID != household.ID {
 		return nil, errors.New("the server got another household during the backup")
 	}
-	path := filepath.Join(folder, fileName(household.ID, at, reason))
-	sum, err := seal(ctx, work, path, key)
+	return b.saveSnapshot(ctx, household.ID, records.Version, work, folder, reason, at)
+}
+
+func (b *Backups) saveSnapshot(ctx context.Context, householdID, version, work, folder string, reason Reason, at time.Time) (*latest, error) {
+	path := filepath.Join(folder, fileName(householdID, at, reason))
+	sum, err := seal(ctx, work, path, b.keys.current())
 	if err != nil {
 		return nil, folderError(err)
 	}
 	return &latest{
-		HouseholdID: household.ID, At: at, File: filepath.Base(path), Records: records.Version, Sum: sum,
+		HouseholdID: householdID, At: at, File: filepath.Base(path), Records: version, Sum: sum,
 	}, nil
 }
 
@@ -831,8 +868,7 @@ func (b *Backups) Inspect(ctx context.Context, path, key string) (store.Contents
 		return store.Contents{}, err
 	}
 	defer done()
-	contents, _, err := b.prepare(ctx, path, key, work)
-	return contents, err
+	return b.prepare(ctx, path, key, work)
 }
 
 // Restore replaces the household's records with the ones in a backup. The records it replaces go into a backup in the
@@ -854,20 +890,8 @@ func (b *Backups) restore(ctx context.Context, path, key string) (replaced *Back
 		return nil, err
 	}
 	defer done()
-	_, typed, err := b.prepare(ctx, path, key, work)
-	if err != nil {
+	if _, err := b.prepare(ctx, path, key, work); err != nil {
 		return nil, err
-	}
-	if typed != nil {
-		b.mu.Lock()
-		err := b.keys.add(ctx, typed)
-		b.mu.Unlock()
-		if err != nil {
-			return nil, err
-		}
-		if err := b.ConfirmKey(ctx); err != nil {
-			return nil, err
-		}
 	}
 	if err := b.records.Replace(ctx, work, func() error {
 		household, paired := b.records.Household()
@@ -899,43 +923,34 @@ func (b *Backups) restore(ctx context.Context, path, key string) (replaced *Back
 	return replaced, nil
 }
 
-// prepare returns the typed key if it's one of this household's that the server didn't have. Another household's isn't kept:
-// people who know it shouldn't be able to open this one's backups.
-func (b *Backups) prepare(ctx context.Context, path, key, work string) (store.Contents, *age.HybridIdentity, error) {
+func (b *Backups) prepare(ctx context.Context, path, key, work string) (store.Contents, error) {
 	household, paired := b.records.Household()
 	if !paired {
-		return store.Contents{}, nil, errNotPaired
+		return store.Contents{}, errNotPaired
 	}
 	if !filepath.IsAbs(path) {
-		return store.Contents{}, nil, &Error{BackupMissing, fmt.Errorf("%q isn't a full path", path)}
+		return store.Contents{}, &Error{BackupMissing, fmt.Errorf("%q isn't a full path", path)}
 	}
-	b.mu.Lock()
-	own := b.keys.identities()
-	b.mu.Unlock()
-
-	err := Open(ctx, path, work, own...)
+	err := Open(ctx, path, work, b.keys.identities()...)
 	var contents store.Contents
 	if err == nil {
 		contents, err = store.PrepareRestored(ctx, work, household, false)
 		err = contentsError(err)
 	}
 	if problem := ProblemOf(err); key == "" || problem != WrongKey && problem != OtherHousehold {
-		return contents, nil, folderError(err)
+		return contents, folderError(err)
 	}
 
 	typed, err := parseKey(key)
 	if err != nil {
-		return store.Contents{}, nil, err
+		return store.Contents{}, err
 	}
 	if err := os.Remove(work); err != nil {
-		return store.Contents{}, nil, err
+		return store.Contents{}, err
 	}
 	if err := Open(ctx, path, work, typed); err != nil {
-		return store.Contents{}, nil, folderError(err)
+		return store.Contents{}, folderError(err)
 	}
 	contents, err = store.PrepareRestored(ctx, work, household, true)
-	if contents.WasOtherHousehold {
-		typed = nil
-	}
-	return contents, typed, contentsError(err)
+	return contents, contentsError(err)
 }

@@ -126,7 +126,9 @@ The server backs up every night at 3 AM in the household's time zone, which is t
 - **What's in one:** a copy of the household's database, compressed and encrypted with the recovery key. It doesn't have the server's own keys, so a computer that restores one still has to be paired with the household.
 - **On Windows** the service has its own account. When someone chooses a folder it can't use, the app or command gives that account access to it, as that person. The account can't sign in to a network folder that needs a password.
 
-The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else.
+The recovery key is made when the server first starts, and is in `recovery-keys.txt` in the data folder. If the computer is lost, nothing else opens the backups, so keep a copy somewhere else. Entering a key to restore a file leaves this computer's key and its saved status unchanged.
+
+Moving a household copies the current records. The receiving server backs up the incoming database in its local `backups` folder with its own key before opening it. If that fails it reports the problem and retries through the backup schedule. Save the receiving computer's key. Earlier backups stay where they were and still need their original keys.
 
 Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any that the newest one there doesn't have, and replaces them. The apps then load the restored ones. A backup from a newer version is refused. One from another household, such as a deleted one, takes the recovery key it was made with, even if the server has it. Its records then become this household's, which keeps its own members, roles and recovery key, but gets the main currency that the records were made with. The backup of the replaced records has `before-restore` in its name, and restoring it undoes the restore.
 
