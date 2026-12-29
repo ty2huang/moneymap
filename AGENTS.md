@@ -5,13 +5,13 @@
 
 ## Compatibility
 
-The home server is released first, and the web app and cloud follow days later, once people's servers have updated. Merging puts a change on staging only, except that merging a new `apps/server/VERSION` or `apps/web/VERSION` also starts a release, so a pull request that changes one can't change anything else.
+The home server is released first, and the web app, the cloud and the Android app follow together days later, once people's servers have updated. Merging puts a change on staging only, except that merging a new `apps/server/VERSION` or `apps/web/VERSION` also starts a release, so a pull request that changes one can't change anything else.
 
 - A new server has to work with the web app and cloud that are online. If it needs something new from them, it also has to work without that.
 - When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in `packages/client/src/data/client.ts`. Release a server with it before the web app.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
 - `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
-- Pull requests that change the Android app test it in apksim, which stands in for an emulator but has no Chrome. Before merging a change to how the phone signs in, or releasing the app, test it in a real emulator too: add the label `phones` after the last push, and wait for the test. If more is pushed, remove it and add it again. See [apps/mobile](apps/mobile/README.md#test-it).
+- Pull requests that change the Android app test it in apksim, which stands in for an emulator but has no Chrome. A release's pull request also tests the app in a real emulator. Before merging a change to how the phone signs in, do that too: add the label `phones` after the last push, and wait for the test. If more is pushed, remove it and add it again. See [apps/mobile](apps/mobile/README.md#test-it).
 - iPhones aren't supported for now, but may be later. Keep `apps/mobile` one app for both: don't remove what's there for iOS, and prefer packages that work on both. Changes don't have to be tested on an iPhone.
 
 ## Comments

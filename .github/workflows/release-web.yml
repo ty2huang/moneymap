@@ -1,6 +1,7 @@
-name: Release the web app
+name: Release the web app and the Android app
 
-# With the cloud, because one Worker has both.
+# With the cloud, because one Worker has it and the web app. Renaming this file would start the run numbers again, and
+# phones refuse builds with a lower one.
 on:
   push:
     branches: [main]
@@ -118,10 +119,92 @@ jobs:
           server: ${{ runner.temp }}/moneymap-server
           migrations: ${{ steps.tables.outputs.migrations }}
 
+  app:
+    name: Check if the Android app changed
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      changed: ${{ steps.app.outputs.changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: app
+        uses: ./.github/actions/published-app
+        with:
+          release: android
+          file: MoneyMap.apk
+          commit: HEAD
+
+  # Apart from the tests, so that they also run without it.
+  app-key:
+    name: Check that there's a key to sign the Android app
+    needs: app
+    if: github.event_name == 'pull_request' && needs.app.outputs.changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pull requests can't see the key itself.
+      - run: |
+          if [[ -z $ANDROID_CERTIFICATE ]]; then
+            echo "::error::The app can't be signed yet. See \"The signing key\" in apps/mobile/README.md."
+            exit 1
+          fi
+        env:
+          ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
+
+  build-app:
+    name: Build the Android app
+    needs: app
+    if: needs.app.outputs.changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # An empty name means no environment.
+    environment: ${{ github.event_name == 'push' && 'production' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/phone-app
+        with:
+          edition: release
+          build: ${{ github.run_number }}
+          file: unsigned.apk
+          cloudflare-token: ${{ github.event_name == 'push' && secrets.CLOUDFLARE_API_TOKEN || '' }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: unsigned-app
+          path: unsigned.apk
+          retention-days: 35
+      - name: Sign it with a key that's only for this test
+        if: github.event_name == 'pull_request'
+        run: |
+          openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj /CN=Test -keyout key.pem -out key.pem
+          ANDROID_SIGNING_KEY=$(<key.pem) ANDROID_CERTIFICATE=$(openssl x509 -in key.pem -noout -fingerprint -sha256) \
+            apps/mobile/scripts/sign.sh unsigned.apk MoneyMap.apk
+      - if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-app
+          path: MoneyMap.apk
+          retention-days: 7
+
+  # Not again after the merge, because an emulator takes a lot, and nothing else is merged since.
+  test-app:
+    name: Test the Android app
+    needs: build-app
+    if: github.event_name == 'pull_request'
+    uses: ./.github/workflows/android-emulator.yml
+    with:
+      release: true
+
   release:
     name: Release it
-    needs: test
-    if: github.event_name != 'pull_request'
+    needs: [test, app, build-app]
+    # The app is left out if it didn't change, or when going back.
+    if: ${{ !cancelled() && !failure() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Waits here for approval.
@@ -150,6 +233,23 @@ jobs:
           TESTED_SERVER: ${{ needs.test.outputs.server }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+      # Before anything is online, so that a wrong key doesn't leave the app behind.
+      - if: needs.app.outputs.changed
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: unsigned-app
+      - name: Sign the Android app
+        if: needs.app.outputs.changed
+        run: apps/mobile/scripts/sign.sh unsigned.apk MoneyMap.apk
+        env:
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
+      - if: needs.app.outputs.changed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: signed-app
+          path: MoneyMap.apk
+          overwrite: true
       # Before they're updated, because the update stays even if the deploy fails.
       - name: Record whose tables the database gets
         uses: ./.github/actions/record
@@ -173,3 +273,45 @@ jobs:
         working-directory: apps/cloud
         env:
           ADDRESS: ${{ steps.deploy.outputs.address }}
+
+  # A job of its own, so that it can be started again without the rest.
+  publish-app:
+    name: Publish the Android app
+    needs: [app, release]
+    if: needs.app.outputs.changed
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: app
+        uses: ./.github/actions/published-app
+        with:
+          release: android
+          file: MoneyMap.apk
+          commit: HEAD
+      - name: Check that a newer one isn't published
+        if: steps.app.outputs.commit != ''
+        run: |
+          if [[ $PUBLISHED != "$GITHUB_SHA" ]] && git merge-base --is-ancestor HEAD "$PUBLISHED"; then
+            echo "::error::A newer app is published, and phones refuse an older one."
+            exit 1
+          fi
+        env:
+          PUBLISHED: ${{ steps.app.outputs.commit }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: signed-app
+      # The newest release on GitHub is always a server, because servers and the download page look for it there.
+      - run: |
+          version=$(<apps/web/VERSION)
+          gh release view android >/dev/null || gh release create android --latest=false --title "MoneyMap for Android" \
+            --notes "The newest MoneyMap for Android phones, always at the same address. The download page links to it."
+          gh release upload android "MoneyMap.apk#MoneyMap $version for Android, from $GITHUB_SHA" --clobber
+        env:
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

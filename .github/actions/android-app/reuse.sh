@@ -36,7 +36,7 @@ case "$1" in
   key)
     # Names what is only for the TypeScript, not the rest, so that something new means a full build.
     {
-      git ls-files --stage -- ':(glob)*' .github/actions/android-app apps/mobile patches \
+      git ls-files --stage -- ':(glob)*' .github/actions/android-app apps/mobile apps/web/VERSION patches \
         ':!apps/mobile/src' ':!apps/mobile/index.ts' ':(exclude,glob)**/*.md'
       env | sed -n /^MONEYMAP_/p | sort
     } | sha256sum | cut -d ' ' -f 1

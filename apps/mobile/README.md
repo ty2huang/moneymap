@@ -44,4 +44,39 @@ On GitHub, every pull request that changes the app [tests it in apksim](../../.g
 
 Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for Android phones from about 2017 on. Opening it on the phone installs or updates the app. It only connects to staging. Staging's download page links to it, and offers it first on an Android phone.
 
-**It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app needs a key of its own. Until it has one, builds with `MONEYMAP_EDITION=release` aren't signed, and phones refuse them.
+**It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app has [a key of its own](#the-signing-key).
+
+## Release it
+
+The app is released with the web app and the cloud, and has their version, `apps/web/VERSION`. [One pull request and one approval](../cloud/README.md#put-it-online) release all three, so the app never needs something from the cloud that isn't online yet. If nothing that goes into the app changed since the last one, that's left out.
+
+- **The pull request** builds the app, signs it with a key that's only for the test, and tests it in an Android emulator with the newest released server. It fails until the real key is stored.
+- **After the approval**, the app is signed first, so that a wrong key stops everything before it's online. Then the web app and the cloud go online, and the app is published last.
+- **If only publishing the app fails**, the web app and the cloud are online and stay so. Re-run the failed job.
+
+Phones get it from the download page, which links to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open the download page on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
+
+### The signing key
+
+Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does.
+
+1. Make the file `moneymap-android.pem`, which has the key and its certificate:
+
+   ```
+   MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/CN=MoneyMap" -keyout moneymap-android.pem -out moneymap-android.pem
+   ```
+
+2. Show its fingerprint, which isn't secret:
+
+   ```
+   openssl x509 -in moneymap-android.pem -noout -fingerprint -sha256
+   ```
+
+3. Save the file in two safe places, such as a password manager and a USB drive that's kept somewhere else.
+4. On GitHub, under Settings > Environments > `web-release`, add the secret `ANDROID_SIGNING_KEY` with everything in the file.
+5. Under Settings > Secrets and variables > Actions > Variables, add the repository variable `ANDROID_CERTIFICATE` with the line from step 2.
+6. Delete the file from the computer.
+
+**If the key is lost**, nobody can update the app. Everyone has to uninstall it, install one that's signed with a new key, sign in again and have the phone approved again. The records are safe on the home computer, but edits that a phone hasn't sent yet are gone. GitHub never shows a secret again, so only the copies from step 3 can bring it back.
+
+**If someone else gets it**, they can make an "update" that phones accept. Make a new key then, which means the same for everyone as losing it.
