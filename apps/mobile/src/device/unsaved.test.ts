@@ -153,6 +153,38 @@ test("says so if the phone can't keep an edit, and leaves the ones from before",
   expect(idsIn(start().read())).toEqual(["one", "two"]);
 });
 
+test("a failed removal keeps both held copies even when storage recovers", () => {
+  const file = start();
+  const both = [commit("one"), commit("two")];
+  file.write(both);
+  phone.isFull = true;
+  expect(file.write([commit("two")], "one")).toBe(false);
+  expect(onProblem).toHaveBeenCalledExactlyOnceWith("not-removed");
+  phone.isFull = false;
+  file.atRisk();
+  expect(start().read()).toEqual(both);
+  expect(file.write([commit("two")], "one")).toBe(true);
+  expect(start().read()).toEqual([commit("two")]);
+});
+
+test("blocks reconnect until a retryable copy is safely held on disk", () => {
+  const held = commit("one");
+  const pending = { ...held, epoch: "original" };
+  start().write([pending]);
+  const file = start();
+  expect(file.read()).toEqual([pending]);
+  phone.isFull = true;
+  expect(file.write([held])).toBe(false);
+  expect(file.write([held])).toBe(false);
+  expect(onProblem).toHaveBeenCalledExactlyOnceWith("retry-blocked");
+  expect(start().read()).toEqual([pending]);
+  phone.isFull = false;
+  expect(file.write([held])).toBe(true);
+  phone.isFull = true;
+  expect(file.write([held])).toBe(true);
+  expect(start().read()).toEqual([held]);
+});
+
 test("has every edit once if the app ends while it replaces a file", () => {
   const first = start();
   first.write([commit("one")]);

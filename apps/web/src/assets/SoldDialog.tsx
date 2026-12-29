@@ -4,7 +4,7 @@ import { todayISO } from "@moneymap/client/lib/dates";
 import { type Currency, centsText } from "@moneymap/client/lib/money";
 import { useState } from "react";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 
@@ -36,7 +36,7 @@ export function SoldDialog({ asset, worth, loan, home, onSave, ...dialog }: Prop
   }
 
   return (
-    <Dialog
+    <RecordDialog
       title={`Mark ${asset.name} as sold`}
       description="Sold assets drop out of your totals but stay on record."
       size="sm"
@@ -83,6 +83,6 @@ export function SoldDialog({ asset, worth, loan, home, onSave, ...dialog }: Prop
           </span>
         </div>
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

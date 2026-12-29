@@ -8,8 +8,9 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHousehold, useHouseholdState } from "../household/household";
 import { Button, ButtonRow, IconButton } from "./Button";
-import { confirm } from "./confirm";
+import { confirmEdit } from "./confirm";
 import { FormContext, revealer } from "./form";
 import { Txt } from "./Txt";
 import { colors, GAP } from "./theme";
@@ -32,6 +33,12 @@ interface Props {
 
 export function FormPage(props: Props) {
   const { title, submitLabel, onSubmit, onClose, deletion, summary, children } = props;
+  const { client } = useHousehold();
+  const epoch = useHouseholdState((s) => s.epoch);
+  const [opened] = useState(epoch);
+  const stale = opened !== epoch;
+  const canSubmit = () => client.epoch === opened && client.store.getState().status === "live";
+  const isLive = useHouseholdState((s) => s.status === "live");
   const { top, bottom } = useSafeAreaInsets();
   const footerSpace = Math.max(bottom, FOOTER_SPACE);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -41,7 +48,7 @@ export function FormPage(props: Props) {
   // The page is still there for a moment after it's closed, when a second tap would save again or close the page below.
   const isClosed = useRef(false);
   const submit = () => {
-    if (isClosed.current || !onSubmit) return;
+    if (isClosed.current || !onSubmit || !canSubmit()) return;
     setAttempt((n) => n + 1);
     isClosed.current = onSubmit();
   };
@@ -65,15 +72,19 @@ export function FormPage(props: Props) {
       </View>
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled">
         <View ref={content} style={styles.content}>
-          <FormContext value={{ attempt, reveal }}>{children}</FormContext>
-          {deletion && (
+          {stale ? (
+            <Txt>The database changed. Close and reopen this form to use the latest records.</Txt>
+          ) : (
+            <FormContext value={{ attempt, reveal }}>{children}</FormContext>
+          )}
+          {isLive && !stale && deletion && (
             <ButtonRow>
               <Button
                 label="Delete"
                 look="danger"
                 icon="trash"
                 onPress={() =>
-                  confirm({
+                  confirmEdit(client, {
                     ...deletion,
                     action: "Delete",
                     isDanger: true,
@@ -85,11 +96,16 @@ export function FormPage(props: Props) {
           )}
         </View>
       </ScrollView>
-      {submitLabel && (
+      {submitLabel && !stale && (
         <View style={[styles.footer, { paddingBottom: footerSpace }]}>
           {summary}
           <ButtonRow>
-            <Button testID="submit" label={submitLabel} onPress={submit} />
+            <Button
+              testID="submit"
+              label={isLive ? submitLabel : "Reconnecting…"}
+              isDisabled={!isLive}
+              onPress={submit}
+            />
           </ButtonRow>
         </View>
       )}

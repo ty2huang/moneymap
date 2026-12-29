@@ -33,6 +33,7 @@ import { Button, ButtonRow } from "../ui/Button";
 import { IsCovered } from "../ui/LightStatusBar";
 import { Outside } from "../ui/Outside";
 import { newBooks, newViews } from "./books";
+import { LocalReviews } from "./Connection";
 import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
 import { leave } from "./leave";
 import { pageOnScreen } from "./page";
@@ -75,9 +76,17 @@ function connect(
     },
   });
   // The app ended before it could look up the exchanges of these trades.
-  const edits = kept.flatMap((commit) => commit.edits);
-  const trades = edits.filter(({ kind }) => kind === "trade");
-  if (trades.length) lookupsOf(client).finder.find(trades.map(({ id }) => id));
+  if (kept.length) {
+    const stop = client.onLive(() => {
+      stop();
+      const edits = kept.flatMap((commit) =>
+        commit.epoch && commit.epoch === client.epoch ? commit.edits : [],
+      );
+      const trades = edits.filter(({ kind }) => kind === "trade");
+      if (trades.length) lookupsOf(client).finder.find(trades.map(({ id }) => id));
+      kept = [];
+    });
+  }
   const unsaved = () => ({ count: client.store.getState().unsaved, atRisk: file.atRisk() });
   const leaving = {
     signOut: () => leave(unsaved(), name, "Sign out", signOut),
@@ -137,53 +146,55 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
   const closePage = () => setPage(null);
   const details = query.data;
   const me = details?.people.find((person) => person.userId === user.id);
-  if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />;
-
-  const { server } = details.household ?? {};
-  const opened: Household | null = isOpen
-    ? {
-        id,
-        name,
-        client,
-        ...leaving,
-        user,
-        me,
-        people: details.people,
-        computer: server?.label || "your home computer",
-        others,
-        books,
-        views,
-      }
-    : null;
+  const opened: Household | null =
+    isOpen && details && me
+      ? {
+          id,
+          name,
+          client,
+          ...leaving,
+          user,
+          me,
+          people: details.people,
+          computer: details.household?.server?.label || "your home computer",
+          others,
+          books,
+          views,
+        }
+      : null;
   return (
     <HouseholdContext value={opened}>
-      <IsCovered value={page !== null}>
-        {opened ? (
-          <>
-            {children}
-            <BackupResult />
-          </>
-        ) : (
-          <Closed
-            id={id}
-            name={name}
-            details={details}
-            me={me}
-            client={client}
-            access={access}
-            footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
-          />
-        )}
-      </IsCovered>
-      {page && (
-        <PageOver onBack={closePage}>
-          {page === "devices" ? (
-            <DevicesPage onBack={closePage} />
+      <LocalReviews client={client} people={details?.people ?? []}>
+        <IsCovered value={page !== null}>
+          {!details || !me ? (
+            <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />
+          ) : opened ? (
+            <>
+              {children}
+              <BackupResult />
+            </>
           ) : (
-            <ManageHousehold id={id} client={client} onBack={closePage} />
+            <Closed
+              id={id}
+              name={name}
+              details={details}
+              me={me}
+              client={client}
+              access={access}
+              footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
+            />
           )}
-        </PageOver>
-      )}
+        </IsCovered>
+        {page && (
+          <PageOver onBack={closePage}>
+            {page === "devices" ? (
+              <DevicesPage onBack={closePage} />
+            ) : (
+              <ManageHousehold id={id} client={client} onBack={closePage} />
+            )}
+          </PageOver>
+        )}
+      </LocalReviews>
     </HouseholdContext>
   );
 }

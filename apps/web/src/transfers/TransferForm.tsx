@@ -22,7 +22,7 @@ import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import type { SheetContext } from "./columns";
 
 interface Props {
@@ -91,7 +91,7 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
     </Field>
   );
   return (
-    <Dialog
+    <RecordDialog
       title={isNew ? "Add transfer" : canEdit ? "Edit transfer" : "Transfer"}
       size="sm"
       submitLabel={canEdit ? (isNew ? "Add transfer" : "Save") : undefined}
@@ -178,6 +178,6 @@ export function TransferForm({ row, context, onSave, onRemove, onClose }: Props)
           </div>
         )}
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

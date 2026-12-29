@@ -11,7 +11,12 @@ import { currencySymbol } from "@moneymap/client/lib/money";
 import { priceText } from "@moneymap/client/lib/shares";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
-import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../household/household";
+import {
+  saveEdits,
+  useHasEditAccess,
+  useHousehold,
+  useHouseholdState,
+} from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField } from "../ui/Field";
@@ -23,7 +28,7 @@ import { usePositionsAnswer } from "./usePositions";
 export function PriceForm() {
   // Its shareKey. Left out for every one without a price that comes by itself.
   const { share } = useLocalSearchParams<{ share?: string }>();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   const isLive = useHouseholdState((s) => s.status === "live");
   const { positions, isError } = usePositionsAnswer();
   // As they were when the form opened, because working them out again can fail while someone types.

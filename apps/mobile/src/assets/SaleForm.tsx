@@ -7,7 +7,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHomeCurrency,
   useHousehold,
   useHouseholdState,
@@ -22,7 +22,7 @@ import { toast } from "../ui/toast";
 export function SaleForm() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const asset = useHouseholdState((s) => s.records.asset.get(id));
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   if (!canEdit || !asset) return <CantEdit what="asset" id={id} needs="" />;
   return <Form asset={asset} />;
 }

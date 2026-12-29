@@ -23,7 +23,7 @@ interface Props<R extends SheetRow, P extends object> {
 
 export function Grid<R extends SheetRow, P extends object>({ label, model }: Props<R, P>) {
   const [controller] = useState(() => new GridController(model));
-  const { data, rows, view, popup, selected, editing, isFilling } = useStore(model.store);
+  const { data, rows, view, popup, selected, editing, fillStart } = useStore(model.store);
   const { columns, canEdit } = data;
   const { cur } = selected;
   const others = groupBy(useOthers(), (other) => other.recordId);
@@ -77,7 +77,7 @@ export function Grid<R extends SheetRow, P extends object>({ label, model }: Pro
           isMany={isMany}
           others={others.get(row.id)}
           activeColumn={r === cur.r ? cur.c : -1}
-          handleColumn={hasHandle && r === g.r2 && (r > g.r1 || !isFilling) ? g.c2 : -1}
+          handleColumn={hasHandle && r === g.r2 && (r > g.r1 || !fillStart) ? g.c2 : -1}
           editor={
             editing && editingColumn && r === editingRow ? (
               <CellEditor

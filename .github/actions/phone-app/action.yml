@@ -11,7 +11,7 @@ inputs:
     description: Where to put it.
     required: true
   cloudflare-token:
-    description: Finds the cloud's address. Without it the app gets a made-up one.
+    description: Finds the cloud's address. Only pull requests can do without, and their app gets a made-up address.
     default: ""
 runs:
   using: composite
@@ -28,7 +28,7 @@ runs:
         java-version: 17
     - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
     - id: find
-      if: inputs.cloudflare-token != ''
+      if: github.event_name != 'pull_request'
       shell: bash
       run: node apps/cloud/scripts/findAddress.ts "$DEPLOYMENT"
       env:

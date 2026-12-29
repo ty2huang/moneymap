@@ -8,7 +8,12 @@ import { NEW_ROW } from "@moneymap/client/transactions/rows";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../household/household";
+import {
+  saveEdits,
+  useHasEditAccess,
+  useHousehold,
+  useHouseholdState,
+} from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { Card, Tile } from "../ui/Card";
 import { Field, InputField } from "../ui/Field";
@@ -26,7 +31,7 @@ const TYPES: { key: Flow; label: string }[] = [
 
 export function CategoryForm() {
   const { id, ...params } = useLocalSearchParams<{ id: string; type?: Flow; parentId?: string }>();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   const item = useHouseholdState((s) => s.records.category.get(id));
   const parent = useHouseholdState((s) =>
     s.records.category.get(item?.parentId ?? params.parentId ?? ""),

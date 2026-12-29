@@ -6,6 +6,7 @@ import {
   roomsByPlan,
   type Whose,
 } from "@moneymap/client/contributions/rooms";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Plan, RoomEntry } from "@moneymap/client/data/model";
 import { cad, PLANS } from "@moneymap/client/data/plans";
 import { fetchRooms, type Room, type Rooms } from "@moneymap/client/data/reports";
@@ -27,7 +28,7 @@ import { RoomForm } from "./RoomForm";
 export function ContributionLimitsPage() {
   const { client, people } = useHousehold();
   const records = useHouseholdState((s) => s.records);
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   const rooms = useReport(["rooms"], fetchRooms);
   // Null whose is for anyone and any plan.
   const [form, setForm] = useState<{ whose: Whose | null } | null>(null);
