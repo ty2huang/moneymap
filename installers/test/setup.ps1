@@ -117,29 +117,41 @@ function Save-Screen($name) {
   New-Item -ItemType Directory -Force screenshots | Out-Null
   $picture.Save("$PWD\screenshots\$name.png")
 }
-function Get-Cover($button) {
+function Get-Window($element) {
   $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
-  $window = $button
-  while (($parent = $walker.GetParent($window)) -ne [Windows.Automation.AutomationElement]::RootElement) { $window = $parent }
-  $area = $window.Current.BoundingRectangle
+  while (($parent = $walker.GetParent($element)) -and $parent -ne [Windows.Automation.AutomationElement]::RootElement) { $element = $parent }
+  return $element
+}
+function Get-Cover($button) {
+  $area = (Get-Window $button).Current.BoundingRectangle
   $processes = (Get-Uninstaller).Id
   # The edges are left out, because Windows counts the shadow as part of the window.
   foreach ($x in 0.1, 0.5, 0.9) {
     foreach ($y in 0.1, 0.5, 0.9) {
       $point = [Windows.Point]::new($area.X + $x * $area.Width, $area.Y + $y * $area.Height)
-      $top = [Windows.Automation.AutomationElement]::FromPoint($point).Current
-      if ($top.ProcessId -notin $processes) { return "$((Get-Process -Id $top.ProcessId -ErrorAction SilentlyContinue).ProcessName) with '$($top.Name)'" }
+      $top = [Windows.Automation.AutomationElement]::FromPoint($point)
+      if ($top.Current.ProcessId -notin $processes) { return $top }
     }
   }
 }
+function Get-Program($element) { (Get-Process -Id $element.Current.ProcessId -ErrorAction SilentlyContinue).ProcessName }
 # With the mouse, because Windows decides by that which window may come to the front.
 function Push-Button($name, $picture) {
   $button = Wait-Button $name
   Start-Sleep 1
   if ($picture) { Save-Screen $picture }
-  if ($cover = Get-Cover $button) {
+  $cover = Get-Cover $button
+  # GitHub's Windows 11 for ARM asks in a terminal to update WSL, some time after its setup screen was closed.
+  # https://github.com/actions/runner-images/issues/14264
+  if ($cover -and (Get-Program $cover) -eq 'WindowsTerminal') {
+    $pattern = (Get-Window $cover).GetCurrentPattern([Windows.Automation.WindowPattern]::Pattern)
+    $pattern.SetWindowVisualState([Windows.Automation.WindowVisualState]::Minimized)
+    Start-Sleep 1
+    $cover = Get-Cover $button
+  }
+  if ($cover) {
     Save-Screen 'covered'
-    Fail "$cover covers the question with the button $name"
+    Fail "$(Get-Program $cover) with '$($cover.Current.Name)' covers the question with the button $name"
   }
   $point = $button.GetClickablePoint()
   [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($point.X, $point.Y)
