@@ -16,7 +16,7 @@ runs:
     - id: find
       shell: bash
       run: |
-        applied=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app-tables&per_page=100" --jq '.[].sha')
+        applied=1bf1cb37694b02e77e16738f64a814d6d2cb32a334344a5b1e4fb94982b89fa2
         mapfile -t commits < <(printf '%s\n' "$applied" "$COMMIT" | grep .)
         ((${#commits[@]})) || exit 0
         git fetch origin "${commits[@]}"

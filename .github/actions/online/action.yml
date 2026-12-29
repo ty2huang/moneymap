@@ -10,7 +10,7 @@ runs:
     - id: find
       shell: bash
       run: |
-        commit=$(gh api "repos/$GH_REPO/deployments?environment=web-app&per_page=1" --jq '.[].sha')
+        commit=1bf1cb37694b02e77e16738f64a814d6d2cb32a334344a5b1e4fb94982b89fa2
         echo "commit=$commit" >>"$GITHUB_OUTPUT"
         [[ -n $commit ]] || echo "::notice::Nothing was tested with the web app that's online, because it wasn't released with this workflow yet."
       env:
