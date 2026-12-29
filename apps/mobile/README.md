@@ -2,7 +2,7 @@
 
 An [Expo](https://docs.expo.dev) app. It signs people in and opens the household's records straight from the home computer, with the same code as the web app, from `packages/client`.
 
-It does what the web app does, except for creating a household, undoing changes, searching accounts and categories, the net of all accounts without assets, and sorting categories in a way that's then kept.
+It does most of what the web app does. The main things it doesn't have are creating a household, the Getting started list, pasting rows from a bank's export, undoing changes, seeing where others are working, charting categories over time, searching accounts and categories, the net of all accounts without assets, and saving how categories are sorted as the household's order.
 
 It's built and tested for iPhones too, but they aren't supported for now, so nothing waits for them. Putting it on a real iPhone still needs an Apple developer account, a way to publish it, and a test with a real Google account. iPhones also show only one sheet at a time over a page, so the question about a new device, which can come up anywhere, has to be tried while other sheets and pages are open.
 
@@ -42,6 +42,6 @@ On GitHub, every pull request that changes the app [tests it in apksim](../../.g
 
 ## Try it on staging
 
-Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for Android phones from about 2017 on. Opening it on the phone installs or updates the app. It only connects to staging. Staging's download page links to it, and offers it first on an Android phone.
+Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for phones with Android 7 or later. Opening it on the phone installs or updates the app. It only connects to staging. Staging's download page links to it, and offers it first on an Android phone.
 
 **It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app needs a key of its own. Until it has one, builds with `MONEYMAP_EDITION=release` aren't signed, and phones refuse them.

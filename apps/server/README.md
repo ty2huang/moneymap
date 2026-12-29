@@ -56,7 +56,7 @@ go run ./cmd/moneymap-server run -cloud https://example.com
 
 The data folder then has `server-key.pem`, which is how the cloud recognises this server, `channel-key.pem`, which apps encrypt to, and `assignment.json`, the household it was given. All are secret. The records are in `household-<id>.db`.
 
-To move a household to another computer, an owner chooses "Move to another computer" on the web app's Household page and types the new computer's pairing code. The new computer copies the records straight from the old one, encrypted like everything else, and the old one keeps its copy. If the new computer already had records of that household, they stay beside the copied ones, in a file whose name ends in `.before-move`. If the old computer is lost, the owner can move without its records, and restore a backup on the new computer afterwards.
+To move a household to another computer, an owner chooses "Move to another computer" on the Household page of the web or phone app and types the new computer's pairing code. The new computer copies the records straight from the old one, encrypted like everything else, and the old one keeps its copy. If the new computer already had records of that household, they stay beside the copied ones, in a file whose name ends in `.before-move`. If the old computer is lost, the owner can move without its records, and restore a backup on the new computer afterwards.
 
 ## Who can connect
 
@@ -119,7 +119,7 @@ It can't be stopped during a backup, a restore or an update.
 
 ## Backups
 
-The server backs up every night at 3 AM in the household's time zone, unless someone changes the schedule. If the computer was off, it backs up once it's on. If nothing has changed since the newest backup, it doesn't make another, and until someone has saved something it makes none. Choosing a folder or a schedule doesn't make one either. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
+The server backs up every night at 3 AM in the household's time zone, which is this computer's, unless someone changes the schedule. If the computer was off, it backs up once it's on. If nothing has changed since the newest backup, it doesn't make another, and until someone has saved something it makes none. Choosing a folder or a schedule doesn't make one either. A failed backup is tried again after 5 minutes, then less and less often, up to every hour.
 
 - **Where:** any folder that the server can write to. Until someone chooses one it's `backups` in the data folder, which doesn't help if the drive fails, so the apps say so. They also say it about other folders on the records' drive, except ones that the server knows are synced: on Windows, those of apps that tell Windows, such as OneDrive and Dropbox, and on Linux, Dropbox's. The server leaves a note in the folder, and doesn't write there if the note is gone: the drive may not be plugged in.
 - **What's kept:** the household's newest 10 in each folder. Choosing another folder moves them there, and the limit applies again at the next backup. Just before it updates itself, the server also makes one in the data folder's `backups`, with `before-update` in its name, unless the newest there has the same records.
@@ -130,7 +130,7 @@ The recovery key is made when the server first starts, and is in `recovery-keys.
 
 Restoring disconnects the apps, backs up the household's records in the data folder's `backups` if there are any that the newest one there doesn't have, and replaces them. The apps then load the restored ones. A backup from a newer version is refused. One from another household, such as a deleted one, takes the recovery key it was made with, even if the server has it. Its records then become this household's, which keeps its own members, roles and recovery key, but gets the main currency that the records were made with. The backup of the replaced records has `before-restore` in its name, and restoring it undoes the restore.
 
-Owners can also back up and restore from the web app, over the same encrypted connection as everything else. There they can only choose from the backups that the server finds in its folders, and the recovery key never leaves the computer: a backup made with a key that the server doesn't have can only be restored on the computer itself.
+Owners can also back up and restore from the web or phone app, over the same encrypted connection as everything else. There they can only choose from the backups that the server finds in its folders, and the recovery key never leaves the computer: a backup made with a key that the server doesn't have can only be restored on the computer itself.
 
 A backup can be opened without MoneyMap too, with [age](https://github.com/FiloSottile/age) and a file that has the recovery key in it:
 
@@ -140,7 +140,7 @@ age --decrypt -i key.txt moneymap-….db.gz.age | gunzip > household.db
 
 ## Updates
 
-A server that was installed from a release keeps itself up to date. It looks for a newer one a few times a day, and installs it once nobody has been connected for 10 minutes, or after a day. Owners can also start an update from the web app, and anyone who can use the desktop app or the command line can do it there.
+A server that was installed from a release keeps itself up to date. It looks for a newer one a few times a day, and installs it once nobody has been connected for 10 minutes, or after a day. Owners can also start an update from the web or phone app, and anyone who can use the desktop app or the command line can do it there.
 
 1. The server backs up the records, and downloads the new version and its own version.
 2. The updater checks both and installs the new one.
@@ -193,6 +193,7 @@ The tests use a stand-in for `cloudflared`. To try the real one, set `MONEYMAP_T
 | `internal/update`     | When to update, and preparing for it                                            |
 | `internal/updater`    | Installing an update, and going back if it doesn't work                         |
 | `internal/edition`    | What differs between this server and the staging one that can be beside it      |
+| `internal/timezone`   | Which time zone this computer is set to, and when its clocks change             |
 | `internal/keyfile`    | Private keys on disk                                                            |
 | `internal/fileswap`   | Replacing and deleting files that Windows may still have open                   |
 
