@@ -11,8 +11,8 @@ case $part in
     paths=(
       apps/server packages/contract packages/client/{package.json,src/backups,src/lib,src/look}
       ':(glob)installers/*.'{sh,ps1} installers/{linux,windows}
-      apps/web/src/{styles,ui} apps/web/package.json pnpm-{lock,workspace}.yaml tsconfig.base.json .node-version
-      apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts
+      apps/web/src/{styles,ui} apps/web/package.json package.json pnpm-{lock,workspace}.yaml tsconfig.base.json
+      .node-version apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts
     )
     ;;
   web)

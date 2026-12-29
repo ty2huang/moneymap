@@ -31,7 +31,7 @@ jobs:
     steps:
       - if: github.ref != 'refs/heads/main'
         run: |
-          echo "::error::Start this on main. It only takes the version from the commit."
+          echo "::error::Start this on main, and type the commit to go back to."
           exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:

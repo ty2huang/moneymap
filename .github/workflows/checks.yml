@@ -36,6 +36,7 @@ jobs:
         uses: ./.github/actions/needed
         with:
           before: ${{ github.event.before }}
+      - run: git ls-files -z '*.sh' installers/linux/p* | xargs -0 shellcheck
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:
