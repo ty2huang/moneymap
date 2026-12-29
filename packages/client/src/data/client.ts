@@ -30,7 +30,7 @@ import {
 } from "./model";
 import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
-import { reviewDetails } from "./review";
+import { recordsForReview, reviewDetails } from "./review";
 
 export const PROTOCOL = 4;
 // The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
@@ -99,10 +99,6 @@ export interface HouseholdState {
 
 export const canEditRecords = ({ role, status }: HouseholdState) =>
   status === "live" && role !== "viewer";
-
-// Only compare against the server once the local overlay is gone.
-export const recordsForReview = (s: HouseholdState) =>
-  s.status === "live" && !s.syncing && s.unsaved === s.review.length ? s.records : null;
 
 export interface RefusedEdit {
   edit: Edit;
@@ -262,15 +258,19 @@ export class HouseholdClient {
     this.presence = new Whereabouts(options.device.isInFront);
     const { unsaved } = options;
     if (!unsaved) return;
-    this.#pending = unsaved.read().map((commit) => ({
-      ...commit,
-      landed: false,
-      answer: null,
-      resolve: ({ refused }) => {
-        if (refused.length && refused[0]?.reason !== "review") unsaved.onRefused(refused);
-      },
-    }));
-    this.#store.setState({ unsaved: this.#pending.length });
+    const kept = unsaved.read();
+    this.#review = kept.filter((commit) => !commit.epoch);
+    this.#pending = kept
+      .filter((commit) => commit.epoch)
+      .map((commit) => ({
+        ...commit,
+        landed: false,
+        answer: null,
+        resolve: ({ refused }) => {
+          if (refused.length && refused[0]?.reason !== "review") unsaved.onRefused(refused);
+        },
+      }));
+    this.#publish();
   }
 
   // Which home server this is connected to, or was last. Renewing the token can name another one before then. Null in
@@ -550,6 +550,8 @@ export class HouseholdClient {
       this.#checkingEpoch = false;
       this.#review = [...this.#review, ...held.map(keepCommit)];
       this.#setPending(this.#pending.filter((p) => !needsReview(p)));
+      if (held.length)
+        this.#show(held.flatMap(({ shown }) => shown.map(({ kind, id }) => [kind, id])));
       for (const pending of held) pending.resolve(refuse(pending.edits, "review"));
     }
     this.#isTokenNew = false;
@@ -839,9 +841,9 @@ export class HouseholdClient {
     return this.#removeReviewed(commitId);
   }
 
-  // Only for a tab with no persistent copy, after the user confirms losing it without a comparison.
+  // Only after the user confirms losing the local copy without a server comparison.
   abandonReviewed(commitId: string) {
-    if (this.#options.unsaved || this.#store.getState().status === "live") return false;
+    if (this.#stopped || this.#store.getState().status === "live") return false;
     return this.#removeReviewed(commitId);
   }
 

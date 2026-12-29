@@ -1,7 +1,11 @@
 import { centsText } from "../lib/money";
 import { e8Text } from "../lib/shares";
-import type { UnsavedCommit } from "./client";
+import type { HouseholdState, UnsavedCommit } from "./client";
 import type { Edit, Member, Records } from "./model";
+
+// Only compare against the server once the local overlay is gone.
+export const recordsForReview = (s: HouseholdState) =>
+  s.status === "live" && !s.syncing && s.unsaved === s.review.length ? s.records : null;
 
 export const reviewHelp =
   "MoneyMap couldn’t confirm this save against the current records. Check what’s there and enter any missing changes yourself. Removing this copy won’t change the household’s records.";

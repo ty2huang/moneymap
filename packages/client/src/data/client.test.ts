@@ -16,6 +16,7 @@ class FakeServer {
   isUp = true;
   epoch = "one";
   isLosingAnswers = false;
+  isLosingLoads = false;
   protocol = PROTOCOL;
   clock: { utcOffsetSeconds: number }[] = [];
   timeZone = "UTC";
@@ -131,6 +132,7 @@ class FakeSocket {
         });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "load") {
+        if (this.server.isLosingLoads) return;
         const { log, rows } = this.server;
         const since = Number(message.value.sinceSeq);
         const isFull = !since || this.server.isForgetful;
@@ -460,6 +462,32 @@ test("an offline reimbursement update identifies both original transactions", ()
   );
   expect(details.originalLabels?.[0]).toContain("expense · 2026-12-01 · Coffee");
   expect(details.originalLabels?.[0]).toContain("deposit · 2026-12-02 · Jordan");
+});
+
+test("a phone can review and explicitly discard a held save before the first load finishes", async () => {
+  const unsaved = memory();
+  const client = await join("jordan", { unsaved });
+  void add(client);
+  client.stop();
+  server.epoch = "restored";
+  server.isLosingLoads = true;
+  const paused = await join("jordan", { unsaved });
+  expect(paused.store.getState()).toMatchObject({
+    status: "connecting",
+    loaded: false,
+    unsaved: 1,
+  });
+  const [held] = paused.store.getState().review;
+  if (!held) throw new Error("The held copy should be visible before loading finishes");
+  expect(describeCommit(held, null)).toContain("Coffee");
+  paused.stop();
+  server.isUp = false;
+  const reopened = await join("jordan", { unsaved });
+  expect(reopened.store.getState().review.map((c) => c.commitId)).toEqual([held.commitId]);
+  expect(reopened.discardReviewed(held.commitId)).toBe(false);
+  expect(reopened.abandonReviewed(held.commitId)).toBe(true);
+  expect(unsaved.read()).toEqual([]);
+  expect(server.log).toHaveLength(0);
 });
 
 test("only explicit abandonment can remove a tab's held copy during an outage", async () => {

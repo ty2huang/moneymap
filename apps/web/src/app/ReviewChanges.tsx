@@ -1,5 +1,9 @@
-import { recordsForReview } from "@moneymap/client/data/client";
-import { describeCommit, reviewHelp, waitingForReview } from "@moneymap/client/data/review";
+import {
+  describeCommit,
+  recordsForReview,
+  reviewHelp,
+  waitingForReview,
+} from "@moneymap/client/data/review";
 import { useRef, useState } from "react";
 import { Dialog } from "../ui/Dialog";
 import { focusIfLost } from "../ui/focus";

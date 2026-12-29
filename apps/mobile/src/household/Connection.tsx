@@ -1,9 +1,14 @@
-import { recordsForReview } from "@moneymap/client/data/client";
-import { describeCommit, reviewHelp, waitingForReview } from "@moneymap/client/data/review";
+import {
+  describeCommit,
+  recordsForReview,
+  reviewHelp,
+  waitingForReview,
+} from "@moneymap/client/data/review";
 import { use, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
 import { Button, ButtonRow, TextLink } from "../ui/Button";
+import { confirm } from "../ui/confirm";
 import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
@@ -12,10 +17,10 @@ import { type Household, HouseholdContext } from "./household";
 // Says so while the home server can't be reached.
 export function Connection() {
   const household = use(HouseholdContext);
-  return household && <Bar client={household.client} people={household.people} />;
+  return household && <ConnectionBar client={household.client} people={household.people} />;
 }
 
-function Bar({ client, people }: Pick<Household, "client" | "people">) {
+export function ConnectionBar({ client, people }: Pick<Household, "client" | "people">) {
   const isDown = useStore(client.store, (s) => s.status !== "live");
   const unsaved = useStore(client.store, (s) => s.unsaved - s.review.length);
   const review = useStore(client.store, (s) => s.review);
@@ -55,16 +60,25 @@ function Bar({ client, people }: Pick<Household, "client" | "people">) {
                 />
               </ButtonRow>
             )}
-            <Txt selectable>
-              {records ? describeCommit(commit, records, people) : waitingForReview}
-            </Txt>
+            {!records && <Txt>{waitingForReview}</Txt>}
+            <Txt selectable>{describeCommit(commit, records ?? null, people)}</Txt>
             <Button label="Keep for later" onPress={() => show(-1)} />
             <Button
-              label="Remove this local copy"
-              isDisabled={!records}
+              label={isDown ? "Discard without comparing…" : "Remove this local copy"}
+              isDisabled={!isDown && !records}
               look="danger"
               onPress={() => {
-                if (client.discardReviewed(commit.commitId)) show(-1);
+                if (isDown) {
+                  confirm({
+                    title: "Discard without checking the server?",
+                    text: "The server may never have received this save. Permanently removing this phone’s copy won’t change any server records.",
+                    action: "Discard permanently",
+                    isDanger: true,
+                    onConfirm: () => {
+                      if (client.abandonReviewed(commit.commitId)) show(-1);
+                    },
+                  });
+                } else if (client.discardReviewed(commit.commitId)) show(-1);
               }}
             />
           </SheetBody>

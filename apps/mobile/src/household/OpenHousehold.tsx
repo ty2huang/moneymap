@@ -33,6 +33,7 @@ import { Button, ButtonRow } from "../ui/Button";
 import { IsCovered } from "../ui/LightStatusBar";
 import { Outside } from "../ui/Outside";
 import { newBooks, newViews } from "./books";
+import { ConnectionBar } from "./Connection";
 import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
 import { leave } from "./leave";
 import { pageOnScreen } from "./page";
@@ -220,6 +221,7 @@ interface ClosedProps {
 // In place of the household while it can't be opened.
 function Closed({ id, name, details, me, client, access, footer }: ClosedProps) {
   const refusal = useStore(client.store, (s) => s.refusal);
+  const hasReview = useStore(client.store, (s) => s.review.length > 0);
   const unsaved = useStore(client.store, (s) => s.unsaved);
   const isOutageLong = useStore(client.store, (s) => s.outage === "long");
   const { server, move } = details.household ?? {};
@@ -270,7 +272,12 @@ function Closed({ id, name, details, me, client, access, footer }: ClosedProps) 
       unsaved={unsaved}
       isLate={isOutageLong || hasGoneOffline}
       onRetry={retry}
-      footer={footer}
+      footer={
+        <>
+          {!refusal && hasReview && <ConnectionBar client={client} people={details.people} />}
+          {footer}
+        </>
+      }
     />
   );
 }
