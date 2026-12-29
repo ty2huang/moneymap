@@ -1,0 +1,8 @@
+# Checks that the release edition starts.
+appId: io.github.ty2huang.moneymap
+---
+- launchApp
+- extendedWaitUntil:
+    visible: Continue with Google
+    timeout: 180000
+- takeScreenshot: release

@@ -26,9 +26,9 @@ There are two of everything online, a Worker and a database: staging and product
 
 **Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, install [MoneyMap Server (Staging)](../../installers/README.md#the-staging-server), or start one with `moneymap-server run -cloud <staging's address> -addr 127.0.0.1:47824` and a data folder of its own. Other installed servers only connect to production.
 
-**Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far, with the workflow [Release the web app](../../.github/workflows/release-web.yml). The pull request already lists what changes, and tests the new version with the newest released server, so only merge it once that passes, and nothing else was merged since. Once the commit has been on staging, the workflow does it again. If the test fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it.
+**Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far for the web app and the cloud, with the workflow [Release the web app and the Android app](../../.github/workflows/release-web.yml). The pull request already lists what changes, and tests the new version with the newest released server, so only merge it once that passes, and nothing else was merged since. Once the commit has been on staging, the workflow does it again. If the test fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it. The same pull request can also release the [Android app](../mobile/README.md#release-it).
 
-To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too, and first waits for any other release that isn't approved or rejected yet.
+To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too, and first waits for any other release that isn't approved or rejected yet. Phones keep the Android app they have then, because they refuse an older one.
 
 Don't put a database back to an earlier point in time. Changes that people made to their lists of devices since then would be gone, and devices that saw a newer list refuse the older one. Those people could only start again on a new device, as if they'd lost all of theirs.
 
@@ -38,13 +38,13 @@ Both workflows update the database's tables, deploy, and check that the new web 
 
 These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`.
 
-| Environment      | What it's for                                                                                         |
-| ---------------- | ----------------------------------------------------------------------------------------------------- |
-| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                        |
-| `web-release`    | Its secret `DATABASE_URL` is the address of production's. Has required reviewers                      |
-| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers                |
-| `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server). No reviewers |
-| `production`     | Looks up production's address for the server's build. No reviewers, because that's before the tests   |
+| Environment      | What it's for                                                                                                                                                               |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                                                                                              |
+| `web-release`    | Its secret `DATABASE_URL` is the address of production's, and `ANDROID_SIGNING_KEY` is the [Android app's key](../mobile/README.md#the-signing-key). Has required reviewers |
+| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers                                                                                      |
+| `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server). No reviewers                                                                       |
+| `production`     | Looks up production's address for the builds of the server and the Android app. No reviewers, because that's before the tests                                               |
 
 The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
 

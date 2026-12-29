@@ -54,18 +54,16 @@ export const DownloadPage = () => (
           <Command label="Linux" text={commands.linux} />
         </div>
       </section>
-      {ANDROID_APP && (
-        <section aria-labelledby="phone-app">
-          <h2 id="phone-app">Phone app</h2>
-          <div className="card">
-            <SystemRow system="android" name="Android" versions="Version 7 or later">
-              <FileLink href={ANDROID_APP.file} label="Download for Android">
-                Download
-              </FileLink>
-            </SystemRow>
-          </div>
-        </section>
-      )}
+      <section aria-labelledby="phone-app">
+        <h2 id="phone-app">Phone app</h2>
+        <div className="card">
+          <SystemRow system="android" name="Android" versions="Version 7 or later">
+            <FileLink href={ANDROID_APP.file} label="Download for Android">
+              Download
+            </FileLink>
+          </SystemRow>
+        </div>
+      </section>
       <footer className="download-links">
         <a href={guide}>Setup guide</a>
         <a href={`${REPOSITORY}/releases`}>All releases</a>
@@ -75,7 +73,7 @@ export const DownloadPage = () => (
 );
 
 function Intro({ system }: { system: VisitorSystem | undefined }) {
-  if (system === "android" && ANDROID_APP)
+  if (system === "android")
     return (
       <>
         <h1>Download {ANDROID_APP.name}</h1>

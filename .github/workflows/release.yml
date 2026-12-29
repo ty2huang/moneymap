@@ -40,7 +40,7 @@ jobs:
       contents: read
       deployments: read
     outputs:
-      version: ${{ steps.new.outputs.version || '0.0.2' }}
+      version: ${{ steps.new.outputs.server || '0.0.2' }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -52,10 +52,10 @@ jobs:
         with:
           before: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
           file: ${{ github.event_name == 'push' && 'apps/server/VERSION' || '' }}
-      - if: steps.new.outputs.version
+      - if: steps.new.outputs.server
         uses: ./.github/actions/newer
         with:
-          version: ${{ steps.new.outputs.version }}
+          version: ${{ steps.new.outputs.server }}
       - if: github.event_name == 'push'
         uses: ./.github/actions/staged
         with:

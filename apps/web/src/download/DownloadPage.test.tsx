@@ -87,11 +87,12 @@ test("offers the staging app first on an Android phone", async () => {
   expect(mainDownload()).toBe(`${STAGING}/MoneyMap-Staging.apk`);
 });
 
-test("sends people on a phone to a computer, because the real app can’t be installed yet", () => {
+test("offers the app first on an Android phone", () => {
   renderIn(PHONE);
-  expect(mainDownload()).toBeUndefined();
-  screen.getByText("Open this page on a Windows or Linux computer.");
-  expect(screen.queryByText(/Android/)).toBeNull();
+  screen.getByRole("heading", { name: "Download MoneyMap" });
+  expect(mainDownload()).toBe(
+    "https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk",
+  );
 });
 
 test.each([
