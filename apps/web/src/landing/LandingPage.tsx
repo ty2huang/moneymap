@@ -125,10 +125,10 @@ export function LandingPage() {
               icon="globe"
               title="What MoneyMap online knows"
               items={[
-                "Your household’s name and currency, and its members’ names, emails and roles",
+                "Your household’s name and currency, and its members’ names, emails, Google pictures and roles",
                 "The devices each person has approved",
                 "Your home computer’s name, version and time zone, when it’s online, and when it’s backed up",
-                "Internet addresses, and when and how much is sent, but not what",
+                "Internet addresses and browser versions, and when and how much is sent, but not what",
               ]}
             />
           </div>

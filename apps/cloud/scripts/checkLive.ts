@@ -54,15 +54,20 @@ const servesTheLandingPage = () => servesPage("/");
 const servesTheApp = () => servesPage("/app/");
 
 async function followsRedirects() {
-  const [app, inside, old] = await Promise.all([
+  const [app, inside, ...old] = await Promise.all([
     request("/app/").then((page) => page.text()),
     request("/app/transactions").then((page) => page.text()),
     request("/download", { redirect: "manual" }),
+    request("/download/", { redirect: "manual" }),
   ]);
   expect(inside === app, "a page inside the app isn't the app");
-  const { status, headers } = old;
-  const leadsTo = headers.get("Location");
-  expect(status === 302 && leadsTo === "/#downloads", `/download leads to ${leadsTo} (${status})`);
+  for (const { status, headers } of old) {
+    const leadsTo = headers.get("Location");
+    expect(
+      status === 302 && leadsTo === "/#downloads",
+      `/download leads to ${leadsTo} (${status})`,
+    );
+  }
 }
 
 async function keepsStrangersOut() {

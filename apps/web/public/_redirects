@@ -14,8 +14,10 @@
 /net-worth /app/net-worth 302
 /categories /app/categories 302
 /household /app/household 302
+/home-server /app/household 302
 /preferences /app/preferences 302
 /devices /app/devices 302
 
 /join/* /app/join 302
+/download/* /#downloads 302
 /app/* /app/ 200

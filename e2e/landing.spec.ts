@@ -12,8 +12,10 @@ test("the landing page leads into the app, and older addresses still work", asyn
   await top.getByRole("link", { name: "Start free" }).click();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 
-  await page.goto("/download");
-  await expect(page.getByRole("link", { name: "Download for Windows" })).toBeInViewport();
+  for (const address of ["/download", "/download/"]) {
+    await page.goto(address);
+    await expect(page.getByRole("link", { name: "Download for Windows" })).toBeInViewport();
+  }
 
   await signIn(stack, context, "Robin Shah");
   await page.goto("/");
