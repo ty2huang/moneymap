@@ -49,9 +49,10 @@ func start(t *testing.T, isPaired, checksDevices bool, stop func() error) (dataD
 		t.Fatal(err)
 	}
 	server := &http.Server{ConnContext: control.ConnContext, Handler: control.CheckCallers(NewHandler(Options{
-		Backups: backups, Recovery: &recovery.Recovery{}, ChecksDevices: func() bool { return checksDevices }, Version: "test", ComputerName: "PC", WebOrigin: "https://app.example",
+		Backups: backups, Recovery: &recovery.Recovery{}, ChecksDevices: func() bool { return checksDevices }, Version: "test", ComputerName: "PC",
 		IsPaired:     func() bool { return isPaired },
 		IsMovingIn:   func() bool { return false },
+		WebOrigin:    func() string { return "https://app.example" },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
 		IsConnected:  func() bool { return true },
 		Stop:         stop,

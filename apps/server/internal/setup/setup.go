@@ -16,7 +16,7 @@ var files embed.FS
 type Options struct {
 	ServerName string
 	// WebOrigin is where people open MoneyMap, such as "https://example.com".
-	WebOrigin    string
+	WebOrigin    func() string
 	ComputerName string
 	// SecurityCode is what apps show too, so that people can check they're connected to this computer.
 	SecurityCode string
@@ -46,7 +46,7 @@ func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, _ *http.Request) {
-		s := status{ServerName: o.ServerName, WebOrigin: o.WebOrigin, ComputerName: o.ComputerName, Paired: o.IsPaired(), MovingIn: o.IsMovingIn(), SecurityCode: o.SecurityCode}
+		s := status{ServerName: o.ServerName, WebOrigin: o.WebOrigin(), ComputerName: o.ComputerName, Paired: o.IsPaired(), MovingIn: o.IsMovingIn(), SecurityCode: o.SecurityCode}
 		link := o.WatchPairing()
 		s.Connected = link.Connected
 		if !s.Paired {
