@@ -4,6 +4,9 @@ inputs:
   edition:
     description: staging or release. The release edition isn't signed.
     required: true
+  version:
+    description: What people see as its version. Empty on staging.
+    default: ""
   build:
     description: A number that's higher than that of the edition's builds before.
     required: true
@@ -37,12 +40,12 @@ runs:
     - shell: bash
       run: |
         pnpm install --frozen-lockfile
-        # The first release adds the file.
-        MONEYMAP_VERSION=$(cat apps/mobile/VERSION || true) pnpm --filter @moneymap/mobile build:android
+        pnpm --filter @moneymap/mobile build:android
         mv apps/mobile/android/app/build/outputs/apk/release/*.apk "$FILE"
       env:
         FILE: ${{ inputs.file }}
         MONEYMAP_EDITION: ${{ inputs.edition }}
+        MONEYMAP_VERSION: ${{ inputs.version }}
         MONEYMAP_CLOUD: ${{ steps.find.outputs.address || 'https://moneymap.example' }}
         MONEYMAP_BUILD: ${{ inputs.build }}
         EXPO_NO_TELEMETRY: 1

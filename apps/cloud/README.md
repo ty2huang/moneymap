@@ -26,29 +26,31 @@ There are two of everything online, a Worker and a database: staging and product
 
 **Staging** gets every merge into `main`, once the GitHub checks pass (`.github/workflows/staging.yml`). To use it with a home server, install [MoneyMap Server (Staging)](../../installers/README.md#the-staging-server), or start one with `moneymap-server run -cloud <staging's address> -addr 127.0.0.1:47824` and a data folder of its own. Other installed servers only connect to production.
 
-**Production** only changes when a pull request that only changes `apps/web/VERSION`, to a version such as `1.2.3`, is merged and the release is approved. That releases everything merged so far for the web app and the cloud, with the workflow [Release the web app and the Android app](../../.github/workflows/release-web.yml). The pull request already lists what changes, and tests the new version with the newest released server, so only merge it once that passes, and nothing else was merged since. Once the commit has been on staging, the workflow does it again. If the test fails because the web app needs a newer server, [release that first](../../installers/README.md#release-a-new-version), and then re-run it. The same pull request can also release the [Android app](../mobile/README.md#release-it).
+**Production** only changes with a [release](../../README.md#release). The web app and the cloud are one Worker, so they're always released together.
 
-To undo a release, revert what's wrong and release that as a new version. To go back sooner, start the workflow by hand on `main` with an earlier commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It has to be approved too, and first waits for any other release that isn't approved or rejected yet. Phones keep the Android app they have then, because they refuse an older one.
+### Go back
+
+To put an earlier web app and cloud online sooner than a release takes, start [Go back to an earlier web app](https://github.com/ty2huang/moneymap/actions/workflows/go-back.yml) on `main` with a commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It tests that version with the newest released server first, and waits for a release that's still going on. Home servers and phones keep what they have. The next release publishes the web app and the cloud again if they changed since that commit, so revert what's wrong before it.
 
 Don't put a database back to an earlier point in time. Changes that people made to their lists of devices since then would be gone, and devices that saw a newer list refuse the older one. Those people could only start again on a new device, as if they'd lost all of theirs.
 
-Both workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
+All of these workflows update the database's tables, deploy, and check that the new web app is being served and that signing in starts. They keep the Worker's secrets, and stop if one is missing. The version that was online keeps running on the new tables until the deploy is done, and after going back to it, so migrations only add things.
 
 ### What GitHub needs
 
-These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`.
+These are under Settings > Environments and Settings > Secrets and variables > Actions. Limit each environment to `main`. None needs required reviewers, because starting a release is the approval.
 
-| Environment      | What it's for                                                                                                                                                               |
-| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                                                                                              |
-| `web-release`    | Its secret `DATABASE_URL` is the address of production's, and `ANDROID_SIGNING_KEY` is the [Android app's key](../mobile/README.md#the-signing-key). Has required reviewers |
-| `server-release` | Publishes [releases of the server](../../installers/README.md). Has required reviewers                                                                                      |
-| `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server). No reviewers                                                                       |
-| `production`     | Looks up production's address for the builds of the server and the Android app. No reviewers, because that's before the tests                                               |
+| Environment      | What it's for                                                                                                                                       |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `staging`        | Its secret `DATABASE_URL` is the address of staging's database                                                                                      |
+| `web-release`    | Its secret `DATABASE_URL` is the address of production's, and `ANDROID_SIGNING_KEY` is the [Android app's key](../mobile/README.md#the-signing-key) |
+| `server-release` | Publishes [releases of the server](../../installers/README.md#releases)                                                                             |
+| `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server)                                                             |
+| `production`     | Looks up production's address for the builds of the server and the Android app                                                                      |
 
 The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
 
-`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release workflow makes two more environments, and only keeps lists in them: `web-app` has what was online, and `web-app-tables` whose migrations were applied.
+`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release makes two more environments, and only keeps lists in them: `web-app` has what was online, and `web-app-tables` whose migrations were applied.
 
 ### The first time
 
@@ -73,13 +75,13 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 
 ### Move to a domain
 
-This moves a Worker from its `workers.dev` address without cutting anyone off. The domain has to be active in the same Cloudflare account.
+This moves a Worker from its `workers.dev` address. The domain has to be active in the same Cloudflare account.
 
 1. In Cloudflare's dashboard, open the Worker's Domains tab and add the domain with Add Domain. Deploys leave it there, and the `workers.dev` address stays online.
 2. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
-3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update within about a day. From here on, pull requests that release the web app fail until step 4, and the workflow shouldn't be started by hand for a version with the domain, because that isn't checked.
-4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and a server that hasn't updated can't connect again until it has. Sign in there yourself, because no check asks Google.
-5. Release the web app soon after. It leads whoever still opens the old address to the domain. Update a pull request for it that was open before, so that it checks the domain.
+3. Put the domain in `deployments.ts`, and merge that. Releases fail from here on until step 4.
+4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and home servers can't connect again until they have the version from step 5. Sign in there yourself, because no check asks Google.
+5. Start a [release](../../README.md#release) right after. Its web app leads whoever still opens the old address to the domain. Installed servers update within about a day, or at once from their desktop app.
 
 People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before step 5. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
 

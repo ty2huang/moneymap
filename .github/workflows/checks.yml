@@ -13,7 +13,7 @@ concurrency:
 
 jobs:
   tidy:
-    name: Formatting, generated code and versions
+    name: Formatting and generated code
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -36,16 +36,6 @@ jobs:
         uses: ./.github/actions/needed
         with:
           before: ${{ github.event.before }}
-      # The first parent is what the pull request merges into. Releases check their own push.
-      - id: new
-        if: github.event_name == 'pull_request'
-        uses: ./.github/actions/only-version
-        with:
-          before: HEAD^
-      - if: steps.new.outputs.server
-        uses: ./.github/actions/newer
-        with:
-          version: ${{ steps.new.outputs.server }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

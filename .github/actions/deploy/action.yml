@@ -4,6 +4,9 @@ inputs:
   to:
     description: staging or production
     required: true
+  version:
+    description: Its version. Empty on staging.
+    default: ""
   cloudflare-token:
     description: What it needs is in apps/cloud/README.md.
     required: true
@@ -37,6 +40,7 @@ runs:
       env:
         TO: ${{ inputs.to }}
         VITE_STAGING: ${{ inputs.to == 'staging' }}
+        VITE_VERSION: ${{ inputs.version }}
         # Only production has a former address, which then leads people here.
         VITE_ADDRESS: ${{ inputs.to == 'production' && steps.find.outputs.address || '' }}
     # Before the deploy, so the version that's still online has to work with the new tables for a moment.

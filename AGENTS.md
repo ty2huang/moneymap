@@ -5,14 +5,14 @@
 
 ## Compatibility
 
-The home server is released first, and the web app, the cloud and the Android app follow days later, once people's servers have updated. Merging puts a change on staging only, except that merging a new `VERSION` also starts a release, so a pull request that changes one can't change anything else. `apps/server/VERSION` is for the server, `apps/web/VERSION` for the web app and the cloud, and `apps/mobile/VERSION` for the Android app. One pull request can change the last two together.
+Merging only puts a change on staging. The maintainer [releases](README.md#release) all parts together, with one version: first the server, then the web app and the cloud, then the Android app. The web app and the cloud are new for everyone at once, but home servers take a day or longer to update, and people update the Android app themselves. So every part meets older versions of the others.
 
-- A new server has to work with the web app and cloud that are online. If it needs something new from them, it also has to work without that.
-- When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in `packages/client/src/data/client.ts`. Release a server with it before the web app.
-- People update the Android app themselves, and it can be released without the web app and the cloud, or they without it. So keep the cloud and the server working with the apps that people have.
+- The web app and the Android app have to work with the newest released server, not only with the one in the same pull request. Hide what that can't do yet. For that, raise `Protocol` in `apps/server/internal/live` and `PROTOCOL` in `packages/client/src/data/client.ts` with the change, and compare with the `protocol` in the server's `Welcome`.
+- `OLDEST_SERVER_PROTOCOL` in `client.ts` is the oldest server that the apps open. Only raise it to one that has been released, because the apps ask people with an older server to update it before they can do anything.
+- The server and the cloud have to work with older apps: the web app that's online now, and the Android apps that people have. If they need something new from an app, they also have to work without that.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
-- `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
-- Don't add the label `phones` to most pull requests, even ones that change the Android app. It tests the app in a real emulator, and GitHub already tests those in apksim, which takes far less time and memory. Only a change to how the phone signs in needs it before it's merged, because apksim has no Chrome. For that, add it after the last push, and wait for the test. If more is pushed, remove it and add it again. A pull request that releases the app does this test by itself. See [apps/mobile](apps/mobile/README.md#test-it).
+- `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how pull requests and releases check that versions work together. Then `MONEYMAP_SERVER` is set, to a server that can be older. A test of something that it may not have yet stops there, if the app hides it.
+- Don't add the label `phones` to most pull requests, even ones that change the Android app. It tests the app in a real emulator, and GitHub already tests those in apksim, which takes far less time and memory. Only a change to how the phone signs in needs it before it's merged, because apksim has no Chrome. For that, add it after the last push, and wait for the test. If more is pushed, remove it and add it again. A release does this test by itself, before it publishes anything. See [apps/mobile](apps/mobile/README.md#test-it).
 - iPhones aren't supported for now, but may be later. Keep `apps/mobile` one app for both: don't remove what's there for iOS, and prefer packages that work on both. Changes don't have to be tested on an iPhone.
 
 ## Comments

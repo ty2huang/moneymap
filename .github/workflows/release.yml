@@ -1,25 +1,33 @@
-name: Release the server
+name: Release MoneyMap
 
-# Merging a new version publishes a release. Its pull request already runs the tests. Merging repeats them, because main can
-# have moved on, and the build then has the cloud's real address.
+# Starting it by hand on main releases the server, the web app, the cloud and the Android app with one version. What has the
+# same code as in production is left out. A pull request only runs the tests of the parts that it changes, so that a release
+# never is the first to run them.
+#
+# The run's number is the Android app's build number. Renaming this file would start it again, and phones refuse an app
+# with a lower one.
 on:
-  push:
-    branches: [main]
-    paths: [apps/server/VERSION]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, such as 1.2.3
+        required: true
+      everything:
+        description: Also publish what hasn't changed, for example for a new signing key
+        type: boolean
+        default: false
   pull_request:
-    paths:
-      - .github/workflows/release.yml
-      - apps/server/VERSION
-      - installers/**
-      - "!**/*.md"
+    paths-ignore:
+      - "**/*.md"
+      - docs/**
 
 permissions:
   contents: read
 
 concurrency:
-  # Web app releases use the same group, because each is tested with what the other has released.
-  group: ${{ github.event_name == 'push' && 'release' || format('release-{0}', github.ref) }}
-  queue: ${{ github.event_name == 'push' && 'max' || 'single' }}
+  # Shared with going back to an earlier web app, because everything is tested with what's in production.
+  group: ${{ github.event_name == 'workflow_dispatch' && 'release' || format('release-{0}', github.ref) }}
+  queue: ${{ github.event_name == 'workflow_dispatch' && 'max' || 'single' }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -30,8 +38,8 @@ env:
 
 # Actions are pinned to commits, because a changed one could swap what people install as administrator.
 jobs:
-  version:
-    name: Check the version
+  plan:
+    name: Find what to release
     runs-on: ubuntu-latest
     # It waits for staging, which can have earlier commits to do first.
     timeout-minutes: 60
@@ -40,36 +48,66 @@ jobs:
       contents: read
       deployments: read
     outputs:
-      version: ${{ steps.new.outputs.server || '0.0.2' }}
+      version: ${{ steps.plan.outputs.version || '0.0.2' }}
+      previous: ${{ steps.plan.outputs.previous }}
+      published: ${{ steps.plan.outputs.published }}
+      server: ${{ steps.plan.outputs.server || steps.changed.outputs.server }}
+      web: ${{ steps.plan.outputs.web || steps.changed.outputs.web }}
+      app: ${{ steps.plan.outputs.app || steps.changed.outputs.app }}
     steps:
+      - if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are only made from main."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      # In a pull request, the first parent is what it merges into.
-      - id: new
-        uses: ./.github/actions/only-version
+      # The first parent is what the pull request merges into. The other paths are what only tests use.
+      - id: changed
+        if: github.event_name == 'pull_request'
+        run: |
+          changed() {
+            local result
+            result=$(.github/release/changed.sh "$1" HEAD^ HEAD .github/release .github/workflows/release.yml "${@:2}")
+            echo "$1=$result" >>"$GITHUB_OUTPUT"
+          }
+          changed server installers/test
+          changed web .github/actions/{e2e,online,released-server,tables,test-web} e2e ':!e2e/phone'
+          changed app
+      - id: plan
+        if: github.event_name == 'workflow_dispatch'
+        run: .github/release/plan.sh
+        env:
+          VERSION: ${{ inputs.version }}
+          EVERYTHING: ${{ inputs.everything }}
+          ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - if: github.event_name == 'workflow_dispatch'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          before: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
-          file: ${{ github.event_name == 'push' && 'apps/server/VERSION' || '' }}
-      - if: steps.new.outputs.server
-        uses: ./.github/actions/newer
-        with:
-          version: ${{ steps.new.outputs.server }}
-      - if: github.event_name == 'push'
+          node-version-file: .node-version
+          package-manager-cache: false
+      # It's built into every part.
+      - name: Check that production's address leads to it
+        if: github.event_name == 'workflow_dispatch'
+        run: node apps/cloud/scripts/checkLive.ts --address-only production
+      - if: github.event_name == 'workflow_dispatch'
         uses: ./.github/actions/staged
         with:
           commit: ${{ github.sha }}
 
   server:
     name: Build the server
-    needs: version
+    needs: plan
+    if: needs.plan.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     # The token can be kept in production, which pull requests can't use. An empty name means no environment.
-    environment: ${{ github.event_name == 'push' && 'production' || '' }}
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -85,7 +123,7 @@ jobs:
       - run: shellcheck installers/*.sh installers/*/*.sh installers/linux/p*
       - name: Find the cloud's address
         id: live
-        if: github.event_name == 'push'
+        if: github.event_name == 'workflow_dispatch'
         run: node apps/cloud/scripts/findAddress.ts production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -127,7 +165,7 @@ jobs:
 
   desktop:
     name: Build the desktop app for ${{ matrix.name }}
-    needs: [version, server]
+    needs: [plan, server]
     strategy:
       fail-fast: false
       matrix:
@@ -139,7 +177,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
     defaults:
       run:
         shell: bash
@@ -197,7 +235,7 @@ jobs:
 
   test-server:
     name: Test the server on ${{ matrix.os }}
-    needs: [version, server]
+    needs: [plan, server]
     strategy:
       fail-fast: false
       matrix:
@@ -207,7 +245,7 @@ jobs:
     # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
     timeout-minutes: 35
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
       UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -239,7 +277,7 @@ jobs:
 
   test-desktop:
     name: Test the desktop app on ${{ matrix.os }}
-    needs: [version, desktop]
+    needs: [plan, desktop]
     strategy:
       fail-fast: false
       matrix:
@@ -251,7 +289,7 @@ jobs:
       # Windows 11 on ARM runs the same program.
       PACKAGE: >-
         ${{ startsWith(matrix.os, 'windows') && 'windows-amd64' || endsWith(matrix.os, '-arm') && 'linux-arm64' || 'linux-amd64' }}
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
       UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -303,8 +341,6 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    outputs:
-      online: ${{ steps.online.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -364,21 +400,86 @@ jobs:
           path: release
           retention-days: 3
 
-  publish:
-    name: Publish
-    needs: [version, test-server, test-desktop, test-online, collect]
-    if: github.event_name == 'push'
+  test-web:
+    name: Test the web app and the cloud with the released server
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/test-web
+        with:
+          commit: ${{ github.sha }}
+
+  build-app:
+    name: Build the Android app
+    needs: plan
+    if: needs.plan.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    # An empty name means no environment.
+    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/phone-app
+        with:
+          edition: release
+          version: ${{ needs.plan.outputs.version }}
+          build: ${{ github.run_number }}
+          file: unsigned.apk
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: unsigned.apk
+          retention-days: 3
+      # Only the last job before publishing can use the real one.
+      - name: Sign it with a key that's only for the test
+        run: |
+          openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj /CN=Test -keyout key.pem -out key.pem
+          ANDROID_SIGNING_KEY=$(<key.pem) ANDROID_CERTIFICATE=$(openssl x509 -in key.pem -noout -fingerprint -sha256) \
+            apps/mobile/scripts/sign.sh unsigned.apk MoneyMap.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-signed-app
+          path: MoneyMap.apk
+          retention-days: 3
+
+  # Not in pull requests, because an emulator takes a lot. Those test the app in apksim, see android.yml, and can start an
+  # emulator with a label.
+  test-app:
+    name: Test the Android app
+    needs: build-app
+    if: github.event_name == 'workflow_dispatch'
+    uses: ./.github/workflows/android-emulator.yml
+    with:
+      release: true
+
+  ready:
+    name: Get ready to publish
+    needs: [plan, server, desktop, test-server, test-desktop, test-online, collect, test-web, build-app, test-app]
+    # What isn't in the release was skipped. A job that took too long counts as cancelled, not as failed.
+    if: >-
+      !cancelled() && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # It has the key that updates are signed with, and waits for someone to approve each run.
-    environment: server-release
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
+    # For the Android app's key.
+    environment:
+      name: web-release
+      deployment: false
     permissions:
-      contents: write
+      contents: read
       deployments: read
-      id-token: write
-      attestations: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -386,22 +487,54 @@ jobs:
       - uses: ./.github/actions/taggable
         with:
           commit: ${{ github.sha }}
-      # Starting only failed jobs again doesn't repeat the first check, and a newer server can be out by then.
-      - uses: ./.github/actions/newer
+      # Before anything is published, so that a wrong key doesn't leave the app behind.
+      - if: needs.plan.outputs.app == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          version: ${{ needs.version.outputs.version }}
-      - id: online
-        uses: ./.github/actions/online
-      # Starting only this job again doesn't repeat the tests.
-      - name: Check that no web app was released since the tests
-        run: |
-          if [[ $ONLINE != "$TESTED" ]]; then
-            echo "::error::A web app was released since the tests. Re-run all jobs."
-            exit 1
-          fi
+          name: unsigned-app
+      - name: Sign the Android app
+        if: needs.plan.outputs.app == 'true'
+        run: apps/mobile/scripts/sign.sh unsigned.apk MoneyMap.apk
         env:
-          ONLINE: ${{ steps.online.outputs.commit }}
-          TESTED: ${{ needs.test-online.outputs.online }}
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
+      - if: needs.plan.outputs.app == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-app
+          path: MoneyMap.apk
+          retention-days: 35
+          overwrite: true
+
+  # The parts are published in this order, and each is a job of its own, so that the ones that failed can be re-run.
+  publish-server:
+    name: Publish the server
+    needs: [plan, ready]
+    if: "!cancelled() && needs.ready.result == 'success' && needs.plan.outputs.server == 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # It has the key that updates are signed with.
+    environment: server-release
+    permissions:
+      contents: write
+      deployments: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/taggable
+        with:
+          commit: ${{ github.sha }}
+      - run: .github/release/check-unchanged.sh
+        env:
+          PUBLISHED: ${{ needs.plan.outputs.published }}
+          COMMIT: ${{ github.sha }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/server/go.mod
@@ -419,11 +552,89 @@ jobs:
         working-directory: apps/server
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      # Servers and the download page look for the version's tag and for GitHub's latest release, so this can't wait for the
+      # other parts.
       - run: |
-          # Otherwise GitHub could list only what's new since a staging build.
-          previous=$(gh release view --json tagName --jq .tagName)
-          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap Server $VERSION" \
-            --generate-notes --notes-start-tag "$previous"
+          if [[ $(gh release view --json tagName --jq .tagName) == "v$VERSION" ]]; then
+            echo "An earlier attempt published it"
+            exit
+          fi
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap $VERSION" --latest \
+            --generate-notes --notes-start-tag "$PREVIOUS"
         env:
-          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+
+  publish-web:
+    name: Publish the web app and the cloud
+    needs: [plan, ready, publish-server]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' && needs.plan.outputs.web == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/publish-web.yml
+    with:
+      commit: ${{ github.sha }}
+      version: ${{ needs.plan.outputs.version }}
+      published: ${{ needs.plan.outputs.published }}
+    secrets: inherit
+
+  publish-app:
+    name: Publish the Android app
+    needs: [plan, ready, publish-server, publish-web]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' && needs.plan.outputs.app == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      deployments: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/release/check-unchanged.sh
+        env:
+          PUBLISHED: ${{ needs.plan.outputs.published }}
+          COMMIT: ${{ github.sha }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-app
+      # What's after the # is its label, which published.sh reads.
+      - run: |
+          gh release view android >/dev/null || gh release create android --latest=false --title "MoneyMap for Android" \
+            --notes "The newest MoneyMap for Android phones, always at the same address. The download page links to it."
+          gh release upload android "MoneyMap.apk#MoneyMap $VERSION for Android, from $GITHUB_SHA" --clobber
+
+  tag:
+    name: Tag the version
+    needs: [plan, ready, publish-server, publish-web, publish-app]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # A new server's release already has the tag. This one can't be GitHub's latest, because it has no server.
+      - run: |
+          if gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" --silent; then exit; fi
+          server=$(gh release view --json tagName --jq .tagName)
+          if ! gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MoneyMap $VERSION" --latest=false \
+            --notes "The server stays at [$server](https://github.com/$GH_REPO/releases/tag/$server)." \
+            --generate-notes --notes-start-tag "$PREVIOUS"; then
+            echo "::error::Everything is published, and only the tag is missing. If the workflows on main changed in the meantime, GitHub doesn't let this add it. Then run: git tag v$VERSION $GITHUB_SHA && git push origin v$VERSION"
+            exit 1
+          fi
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
           GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

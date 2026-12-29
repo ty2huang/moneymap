@@ -39,7 +39,7 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 With `MONEYMAP_PHONE=apksim`, an `.apk` for x86_64 runs in [apksim](https://github.com/aglose/apksim) instead of an emulator. That takes far less time and memory, but isn't quite Android: it has no Chrome, so the test follows the sign-in link itself. It needs `apksim` and `adb` on the `PATH`, and Python with `grpcio`.
 
-On GitHub, every pull request that changes the app [tests it in apksim](../../.github/workflows/android.yml), and so does every merge that changes the app, the web app, the cloud or the server. If a pull request only changes the app's TypeScript, the new code [goes into an app that was built before](../../.github/actions/android-app/reuse.sh), which is faster and makes the same app. The label `phones` on a pull request also starts the test in an [Android emulator](../../.github/workflows/android-emulator.yml), and `iphone` in an [iPhone simulator](../../.github/workflows/iphone.yml). To start one of these again, remove its label and add it again. All of them keep the screenshots. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
+On GitHub, every pull request that changes the app [tests it in apksim](../../.github/workflows/android.yml) with the newest released server. So does every merge that changes the app, the web app, the cloud or the server, with the server from `main`. If a pull request only changes the app's TypeScript, the new code [goes into an app that was built before](../../.github/actions/android-app/reuse.sh), which is faster and makes the same app. The label `phones` on a pull request also starts the test in an [Android emulator](../../.github/workflows/android-emulator.yml), and `iphone` in an [iPhone simulator](../../.github/workflows/iphone.yml). To start one of these again, remove its label and add it again. All of them keep the screenshots. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
 
 ## Try it on staging
 
@@ -49,13 +49,10 @@ Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`]
 
 ## Release it
 
-To release the app, merge a pull request that only changes `apps/mobile/VERSION`, to a version such as `1.2.3`, and approve the release. That releases everything merged so far for the app. The first one adds the file.
+The app is released [together with everything else](../../README.md#release), if anything that goes into it changed. The web app and the cloud go first, because the app can need something new from them.
 
-If the pull request also changes `apps/web/VERSION`, one approval [releases the web app and the cloud](../cloud/README.md#put-it-online) too, and they go first. Do that if the app needs something new from them. The versions don't have to be the same.
-
-- **The pull request** tests the app in an Android emulator with the newest released server, like the label `phones` does. For the app alone, that's with the web app and the cloud that are online. It also builds the real app, signs it with a key that's only for the test, and checks that it starts. It fails until `ANDROID_CERTIFICATE` is stored, but can't see if the key itself is. Only merge it once it passes, and nothing was merged or released since.
-- **After the approval**, the app is signed first, so that a wrong key stops everything before it's online, and published last.
-- **If only publishing the app fails**, the web app and the cloud stay online. Re-run the failed job.
+- **Pull requests** that change the app build the real app and sign it with a key that's only for the test. The test in apksim uses the newest released server, because that's what people have.
+- **The release** tests the app in an Android emulator, like the label `phones` does, but with the newest released server. It also checks there that the real app starts. Then it signs the app before it publishes anything, so that a wrong key stops the whole release.
 
 Phones get it from the download page, which links to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open the download page on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
 
@@ -84,4 +81,4 @@ Phones only install an update that's signed with the same key as the app they ha
 
 **If someone else gets it**, they can make an "update" that phones accept. Make a new key then, which means the same for everyone as losing it.
 
-After changing the key, or the cloud's address, release the app again.
+After changing the key, or the cloud's address, start a release that publishes everything.

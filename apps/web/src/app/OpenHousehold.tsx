@@ -12,7 +12,6 @@ import {
 } from "@tanstack/react-router";
 import { type ComponentType, createContext, type ReactNode, use, useMemo, useState } from "react";
 import { useStore } from "zustand";
-import version from "../../VERSION?raw";
 import { AccountsPage } from "../accounts/AccountsPage";
 import { AssetsPage } from "../assets/AssetsPage";
 import { HomeServerPage } from "../backups/HomeServerPage";
@@ -27,6 +26,7 @@ import { NetWorthPage } from "../reports/NetWorthPage";
 import { TransactionsPage } from "../transactions/TransactionsPage";
 import { TransfersPage } from "../transfers/TransfersPage";
 import { Icon } from "../ui/Icon";
+import { APP_VERSION } from "../version";
 import { Brand } from "./Brand";
 import { browser } from "./browser";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
@@ -231,7 +231,7 @@ export function OpenHousehold(props: Props) {
     new HouseholdClient({
       device: browser,
       getAccess,
-      appVersion: version.trim(),
+      appVersion: APP_VERSION,
       page: {
         read: () => pageAt(router.history.location.pathname),
         subscribe: (onChange) => router.history.subscribe(onChange),

@@ -1,6 +1,6 @@
 name: Get the tables that production has
 description: >
-  Gets the newest migrations that a web app release has applied. Migrations are never undone, so these can be newer than
+  Gets the newest migrations that a release has applied. Migrations are never undone, so these can be newer than
   the ones of the version that's online. The job needs the permission "deployments" and all of the git history.
 inputs:
   commit:
@@ -10,6 +10,9 @@ outputs:
   migrations:
     description: Their folder. Empty if nothing was released yet and there's no commit.
     value: ${{ steps.find.outputs.migrations }}
+  new:
+    description: Whether the commit adds some that production doesn't have yet.
+    value: ${{ steps.find.outputs.new }}
 runs:
   using: composite
   steps:
@@ -24,6 +27,10 @@ runs:
         folder=$(mktemp -d)
         git worktree add --detach "$folder" "$newest"
         echo "migrations=$folder/apps/cloud/migrations" >>"$GITHUB_OUTPUT"
+        for commit in $applied; do
+          if git diff --quiet "$commit" "$newest" -- apps/cloud/migrations; then exit; fi
+        done
+        echo "new=true" >>"$GITHUB_OUTPUT"
       env:
         COMMIT: ${{ inputs.commit }}
         GH_REPO: ${{ github.repository }}

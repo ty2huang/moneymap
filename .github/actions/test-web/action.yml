@@ -1,0 +1,35 @@
+name: Test a web app with the released server
+description: >
+  Tests that a version of the web app and the cloud works with the server and the database that people have, because
+  servers update later. The checked out commit needs all of the git history, and the job the permission "deployments".
+inputs:
+  commit:
+    description: The full id of the version's commit.
+    required: true
+runs:
+  using: composite
+  steps:
+    - id: online
+      uses: ./.github/actions/online
+    - id: tables
+      uses: ./.github/actions/tables
+      with:
+        commit: ${{ inputs.commit }}
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version-file: .node-version
+    - uses: ./.github/actions/released-server
+    - name: Test the new version
+      uses: ./.github/actions/e2e
+      with:
+        web: ${{ inputs.commit }}
+        server: ${{ env.MONEYMAP_SERVER }}
+        migrations: ${{ steps.tables.outputs.migrations }}
+    - name: Test the version that's online with the new tables
+      if: steps.online.outputs.commit != '' && steps.tables.outputs.new == 'true'
+      uses: ./.github/actions/e2e
+      with:
+        web: ${{ steps.online.outputs.commit }}
+        server: ${{ env.MONEYMAP_SERVER }}
+        migrations: ${{ steps.tables.outputs.migrations }}

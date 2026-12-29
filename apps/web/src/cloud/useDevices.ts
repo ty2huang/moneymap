@@ -12,8 +12,8 @@ import { tellHomeComputers } from "@moneymap/client/cloud/tellHomeComputers";
 import type { GetMeResponse, Household, User } from "@moneymap/contract/cloud";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { createContext, type ReactNode, use } from "react";
-import version from "../../VERSION?raw";
 import { toast } from "../ui/toast";
+import { APP_VERSION } from "../version";
 import { accessTokens, devices } from "./api";
 import { deviceStore } from "./deviceStore";
 import { knownServers } from "./knownServers";
@@ -130,12 +130,11 @@ export function useRemoveDevice() {
           void queries.invalidateQueries({ queryKey: ["me"] });
           return;
         }
-        const appVersion = version.trim();
         void tellHomeComputers(households, {
           device,
           accessTokens,
           servers: knownServers,
-          appVersion,
+          appVersion: APP_VERSION,
         });
       },
       done,

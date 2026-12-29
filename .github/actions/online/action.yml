@@ -1,5 +1,5 @@
 name: Find the web app that's online
-description: Finds what "Release the web app and the Android app" put online last. The job needs the permission "deployments".
+description: Finds which web app and cloud were put online in production last. The job needs the permission "deployments".
 outputs:
   commit:
     description: Its commit. Empty if nothing was released yet.
@@ -12,7 +12,7 @@ runs:
       run: |
         commit=$(gh api "repos/$GH_REPO/deployments?environment=web-app&per_page=1" --jq '.[].sha')
         echo "commit=$commit" >>"$GITHUB_OUTPUT"
-        [[ -n $commit ]] || echo "::notice::Nothing was tested with the web app that's online, because it wasn't released with this workflow yet."
+        [[ -n $commit ]] || echo "::notice::Nothing was tested with the web app that's online, because GitHub has no record of one yet."
       env:
         GH_REPO: ${{ github.repository }}
         GH_TOKEN: ${{ github.token }}
