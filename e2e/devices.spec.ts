@@ -13,6 +13,8 @@ async function newDevice(browser: Browser, stack: Stack, name: string): Promise<
 }
 
 const overview = (page: Page) => page.getByRole("heading", { name: /, (Jordan|Sam)$/ });
+// Someone who asked to be let in only looks for the answer every 15 seconds.
+const ONCE_LET_IN = { timeout: 30_000 };
 
 test("people approve their own devices, and owners only let in people", async ({
   browser,
@@ -50,7 +52,7 @@ test("people approve their own devices, and owners only let in people", async ({
     await sams.goto(await linkOn(computer, "Invite link"));
     await sams.getByRole("button", { name: "Ask to join" }).click();
     await computer.getByRole("button", { name: "Admit Sam Park" }).click();
-    await expect(overview(sams)).toBeVisible();
+    await expect(overview(sams)).toBeVisible(ONCE_LET_IN);
   });
 
   await test.step("an owner lets them back in after they lost their devices", async () => {
@@ -63,7 +65,7 @@ test("people approve their own devices, and owners only let in people", async ({
     await computer.keyboard.press("Escape");
     await next.getByRole("button", { name: "Ask to rejoin" }).click();
     await computer.getByRole("button", { name: "Let Sam Park back in" }).click();
-    await expect(overview(next)).toBeVisible();
+    await expect(overview(next)).toBeVisible(ONCE_LET_IN);
     await expect(overview(sams)).toBeHidden();
   });
 

@@ -33,7 +33,7 @@ const FONTS = Object.entries({ 400: "Regular", 500: "Medium", 600: "SemiBold", 7
 const config: ExpoConfig = {
   name: isStaging ? "MoneyMap Staging" : "MoneyMap",
   slug: "moneymap",
-  version: "0.1.0",
+  version: process.env.MONEYMAP_VERSION || "0.0.0",
   scheme: id,
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -100,7 +100,7 @@ const withAccentColor: ConfigPlugin = (app) =>
   });
 
 // Expo signs every build with Android's debug key, which everyone has. That's fine for staging, but anyone could make an
-// "update" to the real app, so that one isn't signed and phones refuse it until it is, with a key of its own.
+// "update" to the real app, so scripts/sign.sh signs that one with a key of its own.
 const withoutDebugKey: ConfigPlugin = (app) =>
   withAppBuildGradle(app, (built) => {
     const signed = /(\n {8}release \{[^}]*?)\n\s*signingConfig signingConfigs\.debug/;

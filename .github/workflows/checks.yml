@@ -42,10 +42,10 @@ jobs:
         uses: ./.github/actions/only-version
         with:
           before: HEAD^
-      - if: steps.new.outputs.file == 'apps/server/VERSION'
+      - if: steps.new.outputs.server
         uses: ./.github/actions/newer
         with:
-          version: ${{ steps.new.outputs.version }}
+          version: ${{ steps.new.outputs.server }}
       - uses: pnpm/action-setup@v6
       - uses: actions/setup-node@v7
         with:

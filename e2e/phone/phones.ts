@@ -59,6 +59,9 @@ const PHONES: Record<string, Phone> = {
       await adb("shell", "am", "set-debug-app", "--persistent", "com.android.chrome");
       // An emulator that has just started can be so slow that Android puts "System UI isn't responding" over the app.
       await adb("shell", "settings", "put", "global", "hide_error_dialogs", "1");
+      // That leaves one that's already there.
+      const close = "android.intent.action.CLOSE_SYSTEM_DIALOGS";
+      await adb("shell", "am", "broadcast", "-a", close);
     },
     async share(ports) {
       for (const port of ports) await adb("reverse", `tcp:${port}`, `tcp:${port}`);
