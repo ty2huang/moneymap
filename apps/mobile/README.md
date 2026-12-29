@@ -49,11 +49,11 @@ Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`]
 
 ## Release it
 
-To release the app, merge a pull request that only changes `apps/mobile/VERSION`, to a version such as `1.2.3`, and approve the release. That releases everything merged so far for the app. The first one adds the file.
+To release the app, merge a pull request that only changes `apps/mobile/VERSION`, to a version such as `1.2.3`, and approve the release. That releases everything merged so far for the app. The first one adds the file, and has to release the web app and the cloud too, because the app can't sign in with the ones before.
 
 If the pull request also changes `apps/web/VERSION`, one approval [releases the web app and the cloud](../cloud/README.md#put-it-online) too, and they go first. Do that if the app needs something new from them. The versions don't have to be the same.
 
-- **The pull request** tests the app in an Android emulator with the newest released server, like the label `phones` does. For the app alone, that's with the web app and the cloud that are online. It also builds the real app, signs it with a key that's only for the test, and checks that it starts. It fails until `ANDROID_CERTIFICATE` is stored, but can't see if the key itself is.
+- **The pull request** tests the app in an Android emulator with the newest released server, like the label `phones` does. For the app alone, that's with the web app and the cloud that are online. It also builds the real app, signs it with a key that's only for the test, and checks that it starts. It fails until `ANDROID_CERTIFICATE` is stored, but can't see if the key itself is. Only merge it once it passes, and nothing was merged or released since.
 - **After the approval**, the app is signed first, so that a wrong key stops everything before it's online, and published last.
 - **If only publishing the app fails**, the web app and the cloud stay online. Re-run the failed job.
 
