@@ -117,16 +117,18 @@ jobs:
         run: node apps/cloud/scripts/findAddress.ts production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - run: installers/build.sh "$VERSION" "$CLOUD" new
+      - run: |
+          installers/build.sh "$VERSION" "$CLOUD" new
+          mkdir for-tests
+          echo "${FORMER_CLOUD#https://}" >for-tests/former-host
         env:
           CLOUD: ${{ steps.live.outputs.address || 'https://moneymap.example' }}
           FORMER_CLOUD: ${{ steps.live.outputs.former || 'https://former.moneymap.example' }}
       - name: Build what the tests update from, and a server that doesn't start
         run: |
           # Only these two trust this key.
-          mkdir key
-          openssl genpkey -algorithm ed25519 -out key/key.pem
-          UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
+          openssl genpkey -algorithm ed25519 -out for-tests/key.pem
+          UPDATE_KEYS=$(openssl pkey -in for-tests/key.pem -pubout -outform DER | tail -c 32 | base64)
           export UPDATE_KEYS
           installers/build.sh "$OLD_VERSION" https://moneymap.example old
           installers/build.sh "$BROKEN_VERSION" not-an-address broken
@@ -149,8 +151,8 @@ jobs:
           retention-days: 3
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: update-test-key
-          path: key
+          name: for-tests
+          path: for-tests
           retention-days: 3
 
   desktop:
@@ -236,7 +238,7 @@ jobs:
     timeout-minutes: 35
     env:
       VERSION: ${{ needs.plan.outputs.version }}
-      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
+      UPDATE_KEY_FILE: ${{ github.workspace }}/for-tests/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -250,8 +252,12 @@ jobs:
           pattern: server-*
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: update-test-key
-          path: key
+          name: for-tests
+          path: for-tests
+      # The server's log can have it, and a test that fails shows that.
+      - name: Hide production's former address
+        run: echo "::add-mask::$(<for-tests/former-host)"
+        shell: bash
       - if: runner.os == 'Linux'
         run: installers/test/linux.sh server-old "$OLD_VERSION" server-new "$VERSION"
       - if: runner.os == 'Windows'
@@ -280,7 +286,7 @@ jobs:
       PACKAGE: >-
         ${{ startsWith(matrix.os, 'windows') && 'windows-amd64' || endsWith(matrix.os, '-arm') && 'linux-arm64' || 'linux-amd64' }}
       VERSION: ${{ needs.plan.outputs.version }}
-      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
+      UPDATE_KEY_FILE: ${{ github.workspace }}/for-tests/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -294,8 +300,12 @@ jobs:
           pattern: desktop-*-${{ env.PACKAGE }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: update-test-key
-          path: key
+          name: for-tests
+          path: for-tests
+      # The server's log can have it, and a test that fails shows that.
+      - name: Hide production's former address
+        run: echo "::add-mask::$(<for-tests/former-host)"
+        shell: bash
       - if: runner.os == 'Linux'
         run: installers/test/deb.sh "desktop-old-$PACKAGE/$FILE" "$OLD_VERSION" "desktop-new-$PACKAGE/$FILE" "$VERSION"
         env:
