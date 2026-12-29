@@ -1,5 +1,6 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
+import { goToOwnAddress } from "../cloud/address";
 import { Toasts } from "../ui/toast";
 import { DownloadPage } from "./DownloadPage";
 import { SERVER } from "./server";
@@ -10,9 +11,11 @@ if (!root) throw new Error("index.html has no #root");
 
 document.title = `Download ${SERVER.name}`;
 
-createRoot(root).render(
-  <StrictMode>
-    <DownloadPage />
-    <Toasts />
-  </StrictMode>,
-);
+if (!goToOwnAddress()) {
+  createRoot(root).render(
+    <StrictMode>
+      <DownloadPage />
+      <Toasts />
+    </StrictMode>,
+  );
+}

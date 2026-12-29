@@ -10,6 +10,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -151,8 +152,9 @@ func TestCheckAccess(t *testing.T) {
 
 // fakeCloud accepts one server at a time, checks its proof and hands over the connection.
 type fakeCloud struct {
-	origin string
-	conns  chan *cloudConn
+	origin  string
+	conns   chan *cloudConn
+	refuses atomic.Bool
 }
 
 type cloudConn struct {
@@ -188,6 +190,10 @@ func startCloud(t *testing.T) *fakeCloud {
 		_, data, err := conn.Read(r.Context())
 		first := &cloudv1.FromServer{}
 		if err != nil || proto.Unmarshal(data, first) != nil {
+			return
+		}
+		if cloud.refuses.Load() {
+			_ = conn.Close(websocket.StatusPolicyViolation, "prove who you are first")
 			return
 		}
 		c.proof = first.GetProof()
@@ -249,7 +255,7 @@ func startLink(t *testing.T, cloud *fakeCloud, onAssignment func(*cloudv1.Assign
 		t.Fatal(err)
 	}
 	options := Options{
-		Origin: cloud.origin, Identity: identity, ComputerName: "Den PC", Version: "test", ChannelKey: []byte("the public key that apps encrypt")[:32],
+		Origins: []string{cloud.origin}, Identity: identity, ComputerName: "Den PC", Version: "test", ChannelKey: []byte("the public key that apps encrypt")[:32],
 		OnAssignment: func(_ context.Context, a *cloudv1.Assignment) error { return onAssignment(a) },
 	}
 	for _, do := range change {
@@ -298,6 +304,32 @@ func TestTheAddressIsReportedOnEachConnection(t *testing.T) {
 	second.assign(&cloudv1.Assignment{})
 	if got := next(t, second.inbox).GetAddress().GetUrl(); got != "https://two.example" {
 		t.Errorf("got %q", got)
+	}
+}
+
+func TestTheCloudCanMoveToItsFirstAddress(t *testing.T) {
+	first, second := startCloud(t), startCloud(t)
+	first.refuses.Store(true)
+	link, _ := startLink(t, first, func(*cloudv1.Assignment) error { return nil }, func(o *Options) {
+		o.Origins = []string{first.origin, second.origin}
+	})
+	if got := link.Origin(); got != first.origin {
+		t.Errorf("got %q before connecting, want %q", got, first.origin)
+	}
+	before := next(t, second.conns)
+	before.assign(&cloudv1.Assignment{})
+	next(t, before.inbox) // the address
+	if got := link.Origin(); got != second.origin {
+		t.Errorf("got %q, want %q", got, second.origin)
+	}
+
+	first.refuses.Store(false)
+	_ = before.conn.CloseNow()
+	after := next(t, first.conns)
+	after.assign(&cloudv1.Assignment{})
+	next(t, after.inbox) // the address
+	if got := link.Origin(); got != first.origin {
+		t.Errorf("got %q after the cloud moved, want %q", got, first.origin)
 	}
 }
 

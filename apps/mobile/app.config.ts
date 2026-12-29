@@ -9,8 +9,8 @@ import {
 // Each edition has an id of its own, so that both can be on one phone. The cloud only signs in apps with these ids, see
 // apps/cloud/src/phoneSignIn.ts.
 const isStaging = process.env.MONEYMAP_EDITION !== "release";
-// Where the web app and the cloud are, such as "https://moneymap.example.com". It isn't in the repository, because the
-// address names a person.
+// Where the web app and the cloud are, such as "https://moneymap.example.com". Staging's isn't in the repository, because
+// the address names a person.
 const cloud = process.env.MONEYMAP_CLOUD ?? (isStaging ? "http://localhost:5173" : "");
 if (!isStaging && !cloud.startsWith("https://")) {
   throw new Error("The real app needs MONEYMAP_CLOUD, with HTTPS");

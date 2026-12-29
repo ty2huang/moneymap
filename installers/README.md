@@ -36,7 +36,7 @@ Don't merge changes to the workflows before a release is approved. GitHub would 
 
 Release a server a few days before the web app that needs it, so that people's servers have time to update. How to release the web app is in [apps/cloud](../apps/cloud/README.md#put-it-online).
 
-It looks up the cloud's address the way the web app's release does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so they have to update before it can change.
+It looks up the cloud's address the way the web app's release does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so they have to update before it can change. That's why they also get production's former address. [How to move the cloud](../apps/cloud/README.md#move-to-a-domain) has the order.
 
 On pull requests that change this folder, the workflow or the version, it only builds and tests, on the same computers but with a made-up address. Most other changes are first tested with the installers in the next release's pull request, so only merge that once it passes, and nothing else was merged since.
 

@@ -3,6 +3,7 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { LocalApp } from "./app/LocalApp";
 import { newQueryClient } from "./app/queries";
+import { goToOwnAddress } from "./cloud/address";
 import { CloudApp } from "./cloud/CloudApp";
 import { watchForInvites } from "./cloud/invite";
 import "./styles/index.css";
@@ -14,12 +15,13 @@ const queryClient = newQueryClient();
 // Builds only include the one they use.
 const App = import.meta.env.MODE === "home" ? LocalApp : CloudApp;
 
-watchForInvites();
-
-createRoot(root).render(
-  <StrictMode>
-    <QueryClientProvider client={queryClient}>
-      <App />
-    </QueryClientProvider>
-  </StrictMode>,
-);
+if (!goToOwnAddress()) {
+  watchForInvites();
+  createRoot(root).render(
+    <StrictMode>
+      <QueryClientProvider client={queryClient}>
+        <App />
+      </QueryClientProvider>
+    </StrictMode>,
+  );
+}

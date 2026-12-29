@@ -2,6 +2,8 @@
 export const DEPLOYMENTS = {
   production: {
     worker: "moneymap",
+    // The Worker's own domain. Staging has none, so scripts/findAddress.ts looks up its workers.dev address.
+    address: "https://usemoneymap.ca",
     hyperdrive: "c81efd90501342adb44dc92abd60e636",
     // Workers of one account that use the same numbers would count towards each other's limits.
     rateLimits: { pairing: "1", connections: "2", devices: "3" },

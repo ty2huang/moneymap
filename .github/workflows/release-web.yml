@@ -157,6 +157,24 @@ jobs:
           server: ${{ runner.temp }}/moneymap-server
           migrations: ${{ steps.tables.outputs.migrations }}
 
+  # Apart from the tests, so that it's also checked in a pull request that only releases the app, which is built with it.
+  address:
+    name: Check that production's address leads to it
+    needs: versions
+    # Going back has to work while what's online is broken.
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - run: node apps/cloud/scripts/checkLive.ts --address-only production
+
   # Apart from the tests, so that they also run without it.
   app-key:
     name: Check that there's a key to sign the Android app
@@ -226,10 +244,11 @@ jobs:
 
   release:
     name: Release it
-    needs: [versions, test, build-app]
+    needs: [versions, address, test, build-app]
     # The results are named, because a job that took too long counts as cancelled, not as failed.
     if: >-
       !cancelled() && github.event_name != 'pull_request' && needs.test.result == 'success' &&
+      (needs.address.result == 'success' || github.event_name == 'workflow_dispatch') &&
       (needs.build-app.result == 'success' || !needs.versions.outputs.mobile)
     runs-on: ubuntu-latest
     timeout-minutes: 15
