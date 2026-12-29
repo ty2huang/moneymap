@@ -59,6 +59,8 @@ Source: "{#Desktop}"; DestName: "{#DesktopExe}"; DestDir: "{app}"; Flags: ignore
 [UninstallDelete]
 ; See MoveDesktopAway.
 Type: files; Name: "{app}\{#DesktopExe}.old*"
+; What Setup was still writing if it was cut off, such as by a power cut.
+Type: files; Name: "{app}\is-*.tmp"
 
 [Icons]
 Name: "{autoprograms}\{#Name}"; Filename: "{app}\{#DesktopExe}"
