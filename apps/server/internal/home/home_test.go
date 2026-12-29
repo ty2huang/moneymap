@@ -527,6 +527,18 @@ func TestNoAppGetsInUntilAnUpdateHasSettled(t *testing.T) {
 	if got := connect(); got != http.StatusServiceUnavailable {
 		t.Fatalf("got %d", got)
 	}
+	if err := os.Rename(kept, kept+".missing"); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.Settle(t.Context()); err == nil {
+		t.Fatal("settled without retiring the copy")
+	}
+	if got := connect(); got != http.StatusServiceUnavailable {
+		t.Fatalf("got %d after settlement failed", got)
+	}
+	if err := os.Rename(kept+".missing", kept); err != nil {
+		t.Fatal(err)
+	}
 	if err := h.Settle(t.Context()); err != nil {
 		t.Fatal(err)
 	}

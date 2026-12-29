@@ -4,16 +4,18 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
+	"strings"
 
 	"golang.org/x/sys/windows"
 )
 
-func renameDurably(ctx context.Context, from, to string) error {
-	source, err := windows.UTF16PtrFromString(from)
+func renameDurably(ctx context.Context, from, to string, _ bool) error {
+	source, err := moveName(from)
 	if err != nil {
 		return err
 	}
-	target, err := windows.UTF16PtrFromString(to)
+	target, err := moveName(to)
 	if err != nil {
 		return err
 	}
@@ -26,7 +28,31 @@ func renameDurably(ctx context.Context, from, to string) error {
 	})
 }
 
-func syncFile(ctx context.Context, path string) error {
+// MoveFileEx bypasses Go's handling of paths beyond MAX_PATH.
+// https://learn.microsoft.com/windows/win32/api/winbase/nf-winbase-movefileexw
+func moveName(path string) (*uint16, error) {
+	path = filepath.FromSlash(path)
+	if path == "" || strings.HasPrefix(path, `\\?\`) || strings.HasPrefix(path, `\\.\`) || strings.HasPrefix(path, `\??\`) {
+		return windows.UTF16PtrFromString(path)
+	}
+	absolute, err := filepath.Abs(path)
+	if err != nil {
+		return nil, err
+	}
+	if len(absolute) < windows.MAX_PATH {
+		return windows.UTF16PtrFromString(path)
+	}
+	return windows.UTF16PtrFromString(extendedPath(absolute))
+}
+
+func extendedPath(absolute string) string {
+	if share, ok := strings.CutPrefix(absolute, `\\`); ok {
+		return `\\?\UNC\` + share
+	}
+	return `\\?\` + absolute
+}
+
+func syncFile(ctx context.Context, path string, _ bool) error {
 	// Windows only syncs a file that's open for writing. That writes its metadata too, and there's no documented way to sync
 	// the folder: https://learn.microsoft.com/windows-hardware/drivers/ddi/ntifs/nf-ntifs-ntflushbuffersfileex
 	var file *os.File

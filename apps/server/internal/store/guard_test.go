@@ -8,6 +8,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
 )
 
@@ -122,6 +123,119 @@ func TestACopyThatWasCutOffIsNotUsed(t *testing.T) {
 	guard(t, path, true)
 	if got := ask(t, path, "SELECT household_id FROM household"); got != home.ID {
 		t.Fatalf("the database is of household %q", got)
+	}
+}
+
+func TestADiscardedCopyCannotUndoALaterSave(t *testing.T) {
+	path := oldDatabase(t)
+	guard(t, path, true)
+	kept := copyBeforeUpdate(path)
+	before, err := os.ReadFile(kept)
+	if err != nil {
+		t.Fatal(err)
+	}
+	s, err := Open(t.Context(), path, home)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := EndGuard(t.Context(), path); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.sql.ExecContext(t.Context(), "UPDATE household SET epoch = 'saved'"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(kept+".discarded", before, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	guard(t, path, false)
+	if got := ask(t, path, "SELECT epoch FROM household"); got != "saved" {
+		t.Fatalf("the discarded copy undid a save, got %q", got)
+	}
+	if _, err := os.Stat(kept + ".discarded"); !errors.Is(err, fs.ErrNotExist) {
+		t.Fatalf("discarded copy wasn't cleaned up: %v", err)
+	}
+}
+
+func TestGuardWaitsForRenamesToSurviveAPowerCut(t *testing.T) {
+	for _, test := range []struct {
+		name, destination string
+		publish, settle   bool
+	}{
+		{name: "publish", destination: ".before-update", publish: true},
+		{name: "remove WAL", destination: "-wal.discarded"},
+		{name: "remove shared memory", destination: "-shm.discarded"},
+		{name: "restore"},
+		{name: "settle", destination: ".before-update.discarded", settle: true},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			ctx := t.Context()
+			path := oldDatabase(t)
+			setEpoch(t, path, "before")
+			if !test.publish {
+				guard(t, path, true)
+				s, err := Open(ctx, path, home)
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := s.Close(); err != nil {
+					t.Fatal(err)
+				}
+				setEpoch(t, path, "after")
+				if !test.settle {
+					for _, suffix := range []string{"-wal", "-shm"} {
+						if err := os.WriteFile(path+suffix, []byte("stale"), 0o600); err != nil {
+							t.Fatal(err)
+						}
+					}
+				}
+			}
+
+			destination := path + test.destination
+			files := localFiles
+			files.rename = func(ctx context.Context, from, to string) error {
+				if to != destination {
+					return localFiles.rename(ctx, from, to)
+				}
+				if err := os.Rename(from, to); err != nil {
+					t.Fatal(err)
+				}
+				return fileswap.ErrNotDurable
+			}
+			var err error
+			if test.settle {
+				err = files.discard(ctx, copyBeforeUpdate(path))
+			} else {
+				_, err = files.start(ctx, path)
+			}
+			if !errors.Is(err, fileswap.ErrNotDurable) {
+				t.Fatalf("failed flush returned %v", err)
+			}
+			if _, err := os.Stat(destination); err != nil {
+				t.Fatalf("lost the renamed file before its flush succeeded: %v", err)
+			}
+
+			restart := localFiles
+			restart.sync = func(ctx context.Context, name string) error {
+				if name == destination {
+					return fileswap.ErrNotDurable
+				}
+				return localFiles.sync(ctx, name)
+			}
+			if _, err := restart.start(ctx, path); !errors.Is(err, fileswap.ErrNotDurable) {
+				t.Fatalf("restart with the flush still failing returned %v", err)
+			}
+			guard(t, path, !test.settle)
+			want := "before"
+			if test.settle {
+				want = "after"
+			}
+			if got := ask(t, path, "SELECT epoch FROM household"); got != want {
+				t.Fatalf("got %q, want %q", got, want)
+			}
+		})
 	}
 }
 
