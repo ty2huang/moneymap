@@ -169,6 +169,36 @@ func TestRulesForAccounts(t *testing.T) {
 	}
 }
 
+func TestAccountNamesBelongToOneAccountEvenWhenDisabled(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	id := newID()
+	a := card()
+	a.Name = "Épargne"
+	f.save(accountChange(create, id, a))
+	f.save(accountChange(update, id, &homev1.Account{Name: "ÉPARGNE"}, "name"))
+	a.Name = " épargne "
+	const duplicate = homev1.Error_CODE_DUPLICATE_NAME
+	if got := f.refuse(accountChange(create, newID(), a), duplicate, "name"); got.GetRelatedId() != id {
+		t.Fatalf("duplicate refers to %q, want %q", got.GetRelatedId(), id)
+	}
+	f.save(accountChange(update, id, &homev1.Account{DisabledOn: proto.String("2026-12-01")}, "disabled_on"))
+	f.refuse(accountChange(update, f.cad, a, "name"), duplicate, "name")
+	f.refuse(accountChange(create, newID(), a), duplicate, "name")
+}
+
+func TestExistingDuplicateAccountsKeepTheirTransactions(t *testing.T) {
+	f := setUp(t)
+	if _, err := f.sql.ExecContext(t.Context(), "UPDATE accounts SET name = 'cad' WHERE id = ?", f.usd); err != nil {
+		t.Fatal(err)
+	}
+	id := f.spend(f.usd, "2026-02-01", "", expense, 123)
+	f.save(accountChange(update, f.usd, &homev1.Account{Institution: "Bank"}, "institution"))
+	f.save(accountChange(update, f.usd, &homev1.Account{Name: "Travel"}, "name"))
+	if f.account(f.cad).Name != "CAD" || f.account(f.usd).Name != "Travel" || f.transaction(id).AccountId != f.usd {
+		t.Fatal("renaming a duplicate changed the other account or moved its transaction")
+	}
+}
+
 func TestAPlanNeedsAnOwner(t *testing.T) {
 	path := databaseAt(t, 4)
 	run(t, path, `INSERT INTO accounts (id, name, type, currency, start_on, start_balance_cents, version)
@@ -191,6 +221,7 @@ func TestBalancesCountFromTheStartUntilToday(t *testing.T) {
 	f := setUpOn(t, "2026-12-22")
 	bank, owed := newID(), newID()
 	chequing := card()
+	chequing.Name = "Chequing"
 	chequing.Type, chequing.CreditLimitCents, chequing.InterestRateE3 = homev1.AccountType_ACCOUNT_TYPE_CHEQUING, nil, nil
 	f.save(accountChange(create, bank, chequing), accountChange(create, owed, card()))
 	for _, id := range []string{bank, owed} {

@@ -1025,7 +1025,7 @@ func (x *MemberSettings) GetSetupStepsDone() []SetupStep {
 // in the same ChangeSet. It has to be disabled first.
 type Account struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Spaces around it are removed.
+	// Trimmed. New and renamed accounts need a unique name in the household, ignoring case, including disabled accounts.
 	Name string `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	// An account with trades has to stay an investment account, and one linked to an asset has to stay a loan.
 	Type AccountType `protobuf:"varint,2,opt,name=type,proto3,enum=moneymap.home.v1.AccountType" json:"type,omitempty"`

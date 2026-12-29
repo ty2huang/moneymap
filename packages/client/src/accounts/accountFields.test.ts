@@ -1,8 +1,9 @@
 import { describe, expect, test } from "vitest";
 import type { Account } from "../data/model";
+import { account } from "../data/testRecords";
 import {
+  type AccountContext,
   type AccountFields,
-  type AccountUses,
   fieldsOf,
   ownerHint,
   readAccount,
@@ -10,7 +11,7 @@ import {
 } from "./accountFields";
 
 const TODAY = "2026-12-22";
-const unused = { hasTrades: false, hasAsset: false };
+const unused = { accounts: [], hasTrades: false, hasAsset: false };
 const read = (patch: Partial<AccountFields>) =>
   readAccount(
     { ...fieldsOf(null, "CAD", TODAY), name: "Card", startBalance: "10", ...patch },
@@ -20,6 +21,21 @@ const read = (patch: Partial<AccountFields>) =>
   );
 
 describe("an account’s form", () => {
+  test("checks new names against every other account, even disabled ones", () => {
+    const card = account("a", { name: "Visa" });
+    const old = account("b", { name: "Épargne", disabledOn: TODAY });
+    const context = { ...unused, accounts: [card, old, account("Σ (A+B)"), account("a}")] };
+    const check = (name: string, opened: Account | null) =>
+      readAccount({ ...fieldsOf(card, "CAD", TODAY), name }, TODAY, opened, context);
+    expect(check(" visa ", null)).toHaveProperty("problems.name");
+    expect(check(" ÉPARGNE ", card)).toHaveProperty("problems.name");
+    expect(check("ς (a+b)", null)).toHaveProperty("problems.name");
+    expect(check("A}", null)).toHaveProperty("problems.name");
+    expect(check(".*", null)).toHaveProperty("values");
+    expect(check("VISA", card)).toHaveProperty("values");
+    expect(check("Travel", card)).toHaveProperty("values");
+  });
+
   test("reads amounts as cents and rates as thousandths of a percent", () => {
     const filled = {
       type: "creditCard",
@@ -64,7 +80,7 @@ describe("an account’s form", () => {
   });
 
   test("keeps a type that its trades or an asset need", () => {
-    const problemFor = (type: Account["type"], uses: Partial<AccountUses>) => {
+    const problemFor = (type: Account["type"], uses: Partial<AccountContext>) => {
       const fields = {
         ...fieldsOf(null, "CAD", TODAY),
         name: "A",
