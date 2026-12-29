@@ -70,14 +70,14 @@ test("works when the browser allows no storage", async () => {
 });
 
 // A pull request that changes only this page isn't checked against the files of a release.
-test("links to the newest release for each computer", () => {
+test("links to the newest release for each computer, and to the phone app", () => {
   renderPage();
   expect(downloads()).toEqual([
     `${LATEST}/MoneyMap-Server-Setup.exe`,
     `${LATEST}/moneymap-server-linux-amd64.deb`,
     `${LATEST}/moneymap-server-linux-arm64.deb`,
+    "https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk",
   ]);
-  expect(screen.queryByText(/Android/)).toBeNull();
 });
 
 test("only offers the staging server and app on staging", async () => {

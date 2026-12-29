@@ -31,3 +31,13 @@ export const isOwed = (group: AccountGroup) => group === "credit" || group === "
 
 export const sortedAccounts = (account: Records["account"]): Account[] =>
   [...account.values()].sort((a, b) => a.name.localeCompare(b.name));
+
+// Unicode simple case folding matches the server's strings.EqualFold, including σ and ς.
+export function sameAccountName(name: string, text: string): boolean {
+  const trimmed = name.trim();
+  const input = text.trim();
+  if (trimmed === input) return true;
+  if (trimmed.length !== input.length) return false;
+  const literal = trimmed.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+  return new RegExp(`^${literal}$`, "iu").test(input);
+}

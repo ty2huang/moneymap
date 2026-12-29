@@ -1,6 +1,9 @@
 package main
 
-import "testing"
+import (
+	"slices"
+	"testing"
+)
 
 func TestInstalledServicesStartTheServerWithoutACommand(t *testing.T) {
 	want, err := parse([]string{"run", "-local", "-data", "records"})
@@ -12,6 +15,19 @@ func TestInstalledServicesStartTheServerWithoutACommand(t *testing.T) {
 	}
 	if got, err := parse([]string{"-local", "-data", "records"}); err != nil || got != want {
 		t.Errorf("got %+v, %v; want %+v", got, err, want)
+	}
+}
+
+func TestOnlyTheDefaultCloudHasAFormerAddress(t *testing.T) {
+	defaultCloud, formerCloud = "https://new.example", "https://former.example"
+	t.Cleanup(func() { defaultCloud, formerCloud = "", "" })
+	for _, test := range []struct{ args, want []string }{
+		{[]string{"run"}, []string{"https://new.example", "https://former.example"}},
+		{[]string{"run", "-cloud", "https://staging.example"}, []string{"https://staging.example"}},
+	} {
+		if c, err := parse(test.args); err != nil || !slices.Equal(c.origins(), test.want) {
+			t.Errorf("%q: got %q, %v; want %q", test.args, c.origins(), err, test.want)
+		}
 	}
 }
 

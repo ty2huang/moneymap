@@ -51,21 +51,17 @@ export const Downloads = () => (
           <Command label="Windows PowerShell, as administrator" text={commands.windows} />
           <Command label="Linux" text={commands.linux} />
         </details>
-        {ANDROID_APP && (
-          <>
-            <h3>{ANDROID_APP.name}, for your phone</h3>
-            <Row
-              logo={<Icon name="phone" size={24} />}
-              system="Android"
-              versions="Version 7 or later"
-              note="Open the file to install the app. If Android asks, allow your browser to install apps."
-            >
-              <FileLink href={ANDROID_APP.file} label="Download for Android">
-                Download
-              </FileLink>
-            </Row>
-          </>
-        )}
+        <h3>{ANDROID_APP.name}, for your phone</h3>
+        <Row
+          logo={<Icon name="phone" size={24} />}
+          system="Android"
+          versions="Version 7 or later"
+          note="Open the file to install the app. If Android asks, allow your browser to install apps."
+        >
+          <FileLink href={ANDROID_APP.file} label="Download for Android">
+            Download
+          </FileLink>
+        </Row>
       </div>
     </div>
   </section>

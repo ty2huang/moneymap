@@ -1,7 +1,6 @@
-import { ACCOUNT_GROUPS, groupOf } from "@moneymap/client/data/accounts";
+import { ACCOUNT_GROUPS, groupOf, sameAccountName } from "@moneymap/client/data/accounts";
 import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
-import { same } from "@moneymap/client/lib/words";
 import type { Column, Option, Parsed, SheetRow } from "./types";
 
 export const Ghost = ({ text }: { text: string }) => <span className="ghost">{text}</span>;
@@ -40,7 +39,7 @@ export const accountOptions = <P,>(
       .map((a) => ({
         label: a.name,
         group: label,
-        meta: a.institution,
+        meta: [a.institution, a.last4 && `••${a.last4}`].filter(Boolean).join(" · "),
         patch: patchOf(a.id),
         isCurrent: a.id === currentId,
       })),
@@ -49,10 +48,17 @@ export const accountOptions = <P,>(
 export function parseAccount<P>(
   accounts: Account[],
   text: string,
+  currentId: string | null,
   patchOf: (accountId: string) => P,
 ): Parsed<P> {
-  const account = accounts.find((a) => same(a.name, text) || (a.last4 && a.last4 === text));
+  const matches = accounts.filter((a) => sameAccountName(a.name, text));
+  const [account] = matches;
   if (!account) return { error: `There’s no account called “${text}”.` };
-  if (account.disabledOn) return { error: `${account.name} is disabled.` };
+  if (matches.length > 1) {
+    return { error: `More than one account is called “${text}”. Give each a different name.` };
+  }
+  if (account.disabledOn && account.id !== currentId) {
+    return { error: `${account.name} is disabled.` };
+  }
   return { patch: patchOf(account.id) };
 }

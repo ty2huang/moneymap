@@ -73,6 +73,8 @@ export interface Column<R, P> {
   isFree?: boolean;
   none?: string;
   isDate?: boolean;
+  // Typed names must match exactly. A failed account lookup invalidates the whole pasted row.
+  isAccount?: boolean;
   cents?: (row: R) => { cents: number; currency: Currency } | null;
   filter?: FilterSpec<R>;
   sortBy: (row: R) => string | number | null;

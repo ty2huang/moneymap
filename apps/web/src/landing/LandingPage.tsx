@@ -2,7 +2,7 @@ import type { Hill } from "@moneymap/client/look/contours";
 import type { IconName } from "@moneymap/client/look/icons";
 import { APP_ROOT } from "../app/address";
 import { Brand } from "../app/Brand";
-import { ANDROID_APP, REPOSITORY, SERVER } from "../download/server";
+import { REPOSITORY, SERVER } from "../download/server";
 import { Contours } from "../ui/Contours";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
@@ -68,7 +68,7 @@ export function LandingPage() {
               </a>
             </div>
           </div>
-          <HomeTrails phoneLabel={ANDROID_APP ? "Android app" : "Your phone"} />
+          <HomeTrails />
         </div>
       </div>
       <main>

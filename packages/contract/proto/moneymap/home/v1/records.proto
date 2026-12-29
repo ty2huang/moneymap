@@ -99,7 +99,7 @@ enum CategorySort {
 // Deleting one deletes its transactions, their reimbursements, its transfers and its trades too, and unlinks its assets,
 // in the same ChangeSet. It has to be disabled first.
 message Account {
-  // Spaces around it are removed.
+  // Trimmed. New and renamed accounts need a unique name in the household, ignoring case, including disabled accounts.
   string name = 1;
   // An account with trades has to stay an investment account, and one linked to an asset has to stay a loan.
   AccountType type = 2;

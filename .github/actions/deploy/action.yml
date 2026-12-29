@@ -12,7 +12,7 @@ inputs:
     required: true
 outputs:
   address:
-    description: Where it's online. Logs hide it.
+    description: Where it's online. Logs hide staging's.
     value: ${{ steps.find.outputs.address }}
 runs:
   using: composite
@@ -22,6 +22,13 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
       with:
         node-version-file: .node-version
+    - id: find
+      shell: bash
+      working-directory: apps/cloud
+      run: node scripts/findAddress.ts "$TO"
+      env:
+        TO: ${{ inputs.to }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
     - shell: bash
       run: |
         pnpm install --frozen-lockfile
@@ -30,23 +37,19 @@ runs:
       env:
         TO: ${{ inputs.to }}
         VITE_STAGING: ${{ inputs.to == 'staging' }}
-    - id: find
-      shell: bash
-      working-directory: apps/cloud
-      run: node scripts/findAddress.ts "$TO"
-      env:
-        TO: ${{ inputs.to }}
-        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
+        # Only production has a former address, which then leads people here.
+        VITE_ADDRESS: ${{ inputs.to == 'production' && steps.find.outputs.address || '' }}
     # Before the deploy, so the version that's still online has to work with the new tables for a moment.
     - shell: bash
       working-directory: apps/cloud
       run: pnpm run migrate
       env:
         DATABASE_URL: ${{ inputs.database-url }}
-    # Keeps the Worker's secrets, and fails if one is missing.
+    # Keeps the Worker's secrets, and fails if one is missing. --force because after a change in Cloudflare's dashboard,
+    # such as to a secret, it would otherwise refuse to replace settings that differ from the config.
     - shell: bash
       working-directory: apps/cloud
-      run: pnpm exec cf deploy --prebuilt --no-provision
+      run: pnpm exec cf deploy --prebuilt --no-provision --force
       env:
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
         CLOUDFLARE_ACCOUNT_ID: ${{ steps.find.outputs.account }}

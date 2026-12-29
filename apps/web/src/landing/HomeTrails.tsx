@@ -1,8 +1,4 @@
-interface Props {
-  phoneLabel: string;
-}
-
-export const HomeTrails = ({ phoneLabel }: Props) => (
+export const HomeTrails = () => (
   <div className="trails">
     <svg viewBox="0 0 600 500" fill="none" aria-hidden="true">
       <g stroke="var(--gold)" strokeWidth="5" strokeLinecap="round" strokeDasharray=".1 13">
@@ -53,6 +49,6 @@ export const HomeTrails = ({ phoneLabel }: Props) => (
     </svg>
     <span className="trails-home">Your home computer</span>
     <span className="trails-laptop">Any browser</span>
-    <span className="trails-phone">{phoneLabel}</span>
+    <span className="trails-phone">Android app</span>
   </div>
 );

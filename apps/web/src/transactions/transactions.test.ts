@@ -1,19 +1,29 @@
 import { makeBook } from "@moneymap/client/categories/book";
-import type { TransactionPatch, TransactionRow } from "@moneymap/client/transactions/rows";
+import { account } from "@moneymap/client/data/testRecords";
+import {
+  blankTransaction,
+  type TransactionPatch,
+  type TransactionRow,
+} from "@moneymap/client/transactions/rows";
 import { records, row, rows } from "@moneymap/client/transactions/testTransactions";
 import { describe, expect, test } from "vitest";
+import { filledBlock, pastedBlock, readBlock } from "../sheet/blocks";
+import { listedOptions, moveOption, openDraft, readDraft } from "../sheet/draft";
+import { skippedText } from "../sheet/messages";
 import type { Column, Option } from "../sheet/types";
 import { categoryIdFilter, transactionColumns } from "./columns";
 
 describe("columns", () => {
-  const columns = transactionColumns({
-    book: makeBook(records.category, "default"),
-    accounts: [...records.account.values()],
-    accountName: (id) => id,
-    getRows: () => rows,
-    canEdit: true,
-    openLinks: () => {},
-  });
+  const columnsFor = (accounts = [...records.account.values()]) =>
+    transactionColumns({
+      book: makeBook(records.category, "default"),
+      accounts,
+      accountName: (id) => id,
+      getRows: () => rows,
+      canEdit: true,
+      openLinks: () => {},
+    });
+  const columns = columnsFor();
   const column = (key: string): Column<TransactionRow, TransactionPatch> => {
     const found = columns.find((x) => x.key === key);
     if (!found) throw new Error(`No ${key}`);
@@ -21,6 +31,93 @@ describe("columns", () => {
   };
   const read = (key: string, text: string, from = "taxi", context = {}) =>
     column(key).parse(text, row(from), { signed: false, given: [], ...context });
+
+  const blank = blankTransaction("2026-12-01", "chequing", "CAD");
+  const paste = (text: string, target = blank, into = columns) => {
+    const cell = { r: 0, id: target.id, c: into.findIndex((x) => x.key === "amount") };
+    const block = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, [target]);
+    return readBlock(block, into, blank);
+  };
+
+  test("skips bad accounts without losing the other pasted rows", () => {
+    const result = paste("85\t1234\n16\t DOLLARS \n15\tTypo");
+    expect(result.changes).toEqual([{ row: blank, patch: { amount: 1600, accountId: "dollars" } }]);
+    expect(result.skippedRows.map((x) => x.row)).toEqual([1, 3]);
+    expect(skippedText("paste", result.skippedRows, result.problems)).toContain("rows 1, 3");
+    expect(paste("85").changes).toEqual([{ row: blank, patch: { amount: 8500 } }]);
+    expect(paste("85\n16\tdollars").skippedRows.map((x) => x.row)).toEqual([1]);
+  });
+
+  test("a pasted line that ends early leaves the rest of a saved row alone", () => {
+    const inOld = { ...row("taxi"), accountId: "old", description: "To the airport" };
+    const result = paste("85\n16\tdollars\tTaxi", inOld);
+    expect(result.changes).toEqual([
+      { row: inOld, patch: { amount: 8500 } },
+      { row: blank, patch: { amount: 1600, accountId: "dollars", description: "Taxi" } },
+    ]);
+    expect(result.skippedRows).toEqual([]);
+  });
+
+  test("rejects a supplied blank, unknown, disabled or ambiguous account on new and existing rows", () => {
+    const into = columnsFor([
+      account("chequing", { last4: "1234" }),
+      account("old", { disabledOn: "2026-01-01" }),
+      account("one", { name: "Visa" }),
+      account("two", { name: "VISA" }),
+    ]);
+    for (const target of [blank, row("taxi")]) {
+      for (const name of ["", "Typo", "old", "Visa", "1234"]) {
+        const result = paste(`85\t${name}\tNew description`, target, into);
+        expect(result.changes).toEqual([]);
+        expect(result.skippedRows).toHaveLength(1);
+      }
+    }
+    expect(
+      paste("85\t1234", blank, columnsFor([account("1234")])).changes[0]?.patch.accountId,
+    ).toBe("1234");
+  });
+
+  test("a row can stay in its disabled account, but no other row can move there", () => {
+    const into = columnsFor([account("chequing"), account("old", { disabledOn: "2026-01-01" })]);
+    const inOld = { ...row("taxi"), accountId: "old" };
+    expect(paste("85\told", inOld, into).changes[0]?.patch).toMatchObject({ amount: 8500 });
+    const c = into.findIndex((x) => x.key === "account");
+    const filled = (source: TransactionRow, target: TransactionRow) => {
+      const block = filledBlock({ r1: 0, r2: 0, c1: c, c2: c }, 1, [source, target], into);
+      return readBlock(block, into, blank);
+    };
+    expect(filled(inOld, { ...inOld, id: "next" }).skippedRows).toEqual([]);
+    expect(filled(inOld, row("taxi")).skippedRows).toHaveLength(1);
+  });
+
+  test("a blank line in a paste adds nothing and isn’t reported", () => {
+    const result = paste("85\tdollars\n\t\n16\tdollars");
+    expect(result.changes.map((x) => x.patch.amount)).toEqual([8500, 1600]);
+    expect(result.skippedRows).toEqual([]);
+  });
+
+  test("an empty cell pasted over a saved one empties it", () => {
+    expect(paste("", row("taxi")).changes[0]?.patch).toEqual({ amount: null });
+  });
+
+  test("the picker recognizes the same case variants as the server", () => {
+    const col = columnsFor([account("Σ (A+B)")]).find((x) => x.isAccount);
+    if (!col) throw new Error("No account column");
+    const draft = openDraft(col, blank, "ς (a+b)");
+    expect(listedOptions(col, draft)).toHaveLength(1);
+    expect(readDraft(col, blank, draft)).toEqual({ patch: { accountId: "Σ (A+B)" } });
+  });
+
+  test("typing requires an exact name unless a suggestion is explicitly selected", () => {
+    const col = column("account");
+    const typed = openDraft(col, blank, "dol");
+    expect(readDraft(col, blank, typed)).toHaveProperty("error");
+    expect(readDraft(col, blank, openDraft(col, blank, "1234"))).toHaveProperty("error");
+    const expected = { patch: { accountId: "dollars" } };
+    expect(readDraft(col, blank, moveOption(col, typed, 1))).toEqual(expected);
+    expect(moveOption(col, { ...typed, error: "No such account" }, 1).error).toBeNull();
+    expect(readDraft(col, blank, openDraft(col, blank, "Dollars"))).toEqual(expected);
+  });
 
   test("a sign on an amount sets the type", () => {
     expect(read("amount", "25")).toEqual({ patch: { amount: 2500 } });

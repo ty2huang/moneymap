@@ -236,7 +236,7 @@ const (
 	Error_CODE_REQUIRED    Error_Code = 2
 	Error_CODE_NOT_FOUND   Error_Code = 3
 	Error_CODE_NOT_ALLOWED Error_Code = 4
-	// The name is already used. related_id is the other category.
+	// The name is already used. related_id is the other account or category.
 	Error_CODE_DUPLICATE_NAME Error_Code = 5
 	Error_CODE_CHANGED_SINCE  Error_Code = 6
 	// Built-in categories, or a field that can't change.

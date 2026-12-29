@@ -50,7 +50,7 @@ func openWithBackups(t *testing.T, dir string) (*Home, *backup.Backups) {
 		t.Fatal(err)
 	}
 	h, err := Open(t.Context(), Options{
-		Dir: dir, ServerID: "server", ChannelKey: key, Version: "test", WebOrigin: "https://app.example", Backups: backups,
+		Dir: dir, ServerID: "server", ChannelKey: key, Version: "test", WebOrigins: []string{"https://app.example"}, Backups: backups,
 		Recovery: &recovery.Recovery{},
 	})
 	if err != nil {

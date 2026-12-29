@@ -3,8 +3,10 @@ import { rangeOf, type Selected } from "./selection";
 import type { Change, Column, SheetRow } from "./types";
 
 export interface Block<R> {
+  kind: "paste" | "fill" | "clear";
   targets: (R | null)[];
-  texts: string[][];
+  // Undefined where a pasted line is shorter than the others.
+  texts: (string | undefined)[][];
   c1: number;
 }
 
@@ -35,9 +37,9 @@ export function pastedBlock<R extends SheetRow>(
     return row && !row.isNew ? row : null;
   });
   const texts = targets.map((_, i) =>
-    Array.from({ length: w }, (__, j) => cells[i % cells.length]?.[j % width] ?? ""),
+    Array.from({ length: w }, (__, j) => cells[i % cells.length]?.[j % width]),
   );
-  return { targets, texts, c1 };
+  return { kind: "paste", targets, texts, c1 };
 }
 
 export function filledBlock<R extends SheetRow, P>(
@@ -56,7 +58,7 @@ export function filledBlock<R extends SheetRow, P>(
     targets.push(target);
     texts.push(covered.map((col) => (col.editText ?? col.text)(source)));
   }
-  return { targets, texts, c1 };
+  return { kind: "fill", targets, texts, c1 };
 }
 
 export function clearedBlock<R extends SheetRow>(
@@ -64,30 +66,44 @@ export function clearedBlock<R extends SheetRow>(
   targets: R[],
 ): Block<R> {
   const empty = Array<string>(c2 - c1 + 1).fill("");
-  return { targets, texts: targets.map(() => empty), c1 };
+  return { kind: "clear", targets, texts: targets.map(() => empty), c1 };
+}
+
+export interface SkippedRow {
+  // One-based within the paste or fill.
+  row: number;
+  reason: string;
 }
 
 export function readBlock<R extends SheetRow, P extends object>(
-  { targets, texts, c1 }: Block<R>,
+  { kind, targets, texts, c1 }: Block<R>,
   columns: Column<R, P>[],
   blank: R,
-): { changes: Change<R, P>[]; problems: string[] } {
+): { changes: Change<R, P>[]; problems: string[]; skippedRows: SkippedRow[] } {
   const width = texts[0]?.length ?? 0;
   const signed = Array.from({ length: width }, (_, j) =>
     texts.some((line) => /^\s*[-+−(]/.test(line[j] ?? "")),
   );
   const covered = columns.slice(c1, c1 + width);
   const problems: string[] = [];
+  const skippedRows: SkippedRow[] = [];
   const changes: Change<R, P>[] = [];
   targets.forEach((target, i) => {
     const row = target ?? blank;
     const textAt = (j: number) => (texts[i]?.[j] ?? "").trim();
     const given = covered.filter((_, j) => textAt(j)).map((col) => col.key);
+    if (!target && !given.length) return;
     let draft: R = row;
     let patch = {} as P;
-    covered.forEach((column, j) => {
+    const cellProblems: string[] = [];
+    for (const [j, column] of covered.entries()) {
       const text = textAt(j);
-      if (!text && !target) return;
+      const isMissing = texts[i]?.[j] === undefined;
+      if (target && isMissing) continue;
+      // An empty account cell in a new row doesn't mean the default account. Neither does a missing
+      // one where an account is required.
+      const isGiven = column.isAccount && (column.required || !isMissing);
+      if (!text && !target && !isGiven) continue;
       const context = { signed: signed[j] ?? false, given };
       let change: P | null = null;
       let problem: string | undefined;
@@ -102,9 +118,16 @@ export function readBlock<R extends SheetRow, P extends object>(
       if (change) {
         draft = { ...draft, ...change };
         patch = { ...patch, ...change };
-      } else if (problem) problems.push(problem);
-    });
+      } else if (problem) {
+        if (column.isAccount && kind !== "clear") {
+          skippedRows.push({ row: i + 1, reason: problem });
+          return;
+        }
+        cellProblems.push(problem);
+      }
+    }
+    problems.push(...cellProblems);
     if (Object.keys(patch).length) changes.push({ row, patch });
   });
-  return { changes, problems };
+  return { changes, problems, skippedRows };
 }

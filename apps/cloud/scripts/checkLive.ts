@@ -1,16 +1,24 @@
 import { readFile } from "node:fs/promises";
 import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { DEPLOYMENTS } from "../deployments.ts";
 
-// Checks that the version online is the one that was just built, and that it can sign people in.
+// Checks that the version online is the one that was just built, and that it can sign people in. Before a release, with
+// --address-only, it checks that the address leads to the version that's still online, and that people can sign in there.
 
 const TRY_FOR_MS = 120_000;
 const TRY_EVERY_MS = 5_000;
 const ANSWER_WITHIN_MS = 10_000;
 
-const [address] = parseArgs({ allowPositionals: true }).positionals;
-if (!address) throw new Error("Usage: node scripts/checkLive.ts <address>");
-const { origin } = new URL(address);
+const { positionals, values } = parseArgs({
+  allowPositionals: true,
+  options: { "address-only": { type: "boolean" } },
+});
+const [address] = positionals;
+if (!address) {
+  throw new Error("Usage: node scripts/checkLive.ts [--address-only] <address or production>");
+}
+const { origin } = new URL(address === "production" ? DEPLOYMENTS.production.address : address);
 
 function expect(isTrue: unknown, problem: string): asserts isTrue {
   if (!isTrue) throw new Error(problem);
@@ -91,11 +99,8 @@ async function eventually(check: () => Promise<void>) {
   }
 }
 
-const checks = [
-  servesTheLandingPage,
-  servesTheApp,
-  followsRedirects,
-  keepsStrangersOut,
-  startsSignIn,
-];
+const addressChecks = [keepsStrangersOut, startsSignIn];
+const checks = values["address-only"]
+  ? addressChecks
+  : [servesTheLandingPage, servesTheApp, followsRedirects, ...addressChecks];
 for (const check of checks) await eventually(check);
