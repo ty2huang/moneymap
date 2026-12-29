@@ -1,3 +1,4 @@
+param([string] $way)
 $ErrorActionPreference = 'Continue'
 Add-Type -AssemblyName UIAutomationClient, UIAutomationTypes, System.Windows.Forms, System.Drawing
 Add-Type -Namespace Native -Name Win -MemberDefinition @'
@@ -58,6 +59,13 @@ $invoke = { param($b, $p) $b.GetCurrentPattern([Windows.Automation.InvokePattern
 Say "mouse present $([Native.Win]::GetSystemMetrics(19)) buttons $([Native.Win]::GetSystemMetrics(43)) swapped $([Native.Win]::GetSystemMetrics(23)) dpi $([Native.Win]::GetDpiForSystem()) $([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
 Windows | ForEach-Object { Say "  $_" }
 Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep 60
-Say 'a minute later'; Windows | ForEach-Object { Say "  $_" }
-foreach ($n in 1..4) { Try-Box "mouse as in the test $n" $mouse }
+function Click($x, $y) { [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($x, $y); [Native.Win]::mouse_event(2, 0, 0, 0, [UIntPtr]::Zero); [Native.Win]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero) }
+function Watch($seconds) { $last = ''; for ($n = 0; $n -lt $seconds * 2; $n++) { $now = Front; if ($now -ne $last) { Say "  front: $now"; $last = $now }; Start-Sleep -Milliseconds 500 } }
+Say "way: $way"
+if ($way -eq 'explorer') { Get-Process explorer | Stop-Process -Force; Watch 40 }
+if ($way -eq 'click') { Watch 5; Click 1000 20; Watch 35 }
+if ($way -eq 'late click') { Watch 35; Click 1000 20; Watch 10 }
+if ($way -eq 'escape') { Watch 5; [Windows.Forms.SendKeys]::SendWait('{ESC}'); Watch 35 }
+if ($way -eq 'nothing') { Watch 40 }
+Say 'now'; Windows | ForEach-Object { Say "  $_" }
+foreach ($n in 1..3) { Try-Box "mouse as in the test $n" $mouse }
