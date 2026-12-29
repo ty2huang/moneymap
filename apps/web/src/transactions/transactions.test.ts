@@ -85,6 +85,10 @@ describe("columns", () => {
     expect(result.skippedRows).toEqual([]);
   });
 
+  test("an empty cell pasted over a saved one empties it", () => {
+    expect(paste("", row("taxi")).changes[0]?.patch).toEqual({ amount: null });
+  });
+
   test("the picker recognizes the same case variants as the server", () => {
     const col = columnsFor([account("Σ (A+B)")]).find((x) => x.isAccount);
     if (!col) throw new Error("No account column");

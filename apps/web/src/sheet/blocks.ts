@@ -97,7 +97,8 @@ export function readBlock<R extends SheetRow, P extends object>(
     const cellProblems: string[] = [];
     for (const [j, column] of covered.entries()) {
       const text = textAt(j);
-      if (!text && !target && !(column.isAccount && column.required)) continue;
+      // An empty account cell in a new row doesn't mean the default account.
+      if (!text && !target && !column.isAccount) continue;
       const context = { signed: signed[j] ?? false, given };
       let change: P | null = null;
       let problem: string | undefined;

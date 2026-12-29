@@ -42,6 +42,17 @@ test("empty optional account cells don't create a transfer", () => {
   expect(readBlock(block, columns, blank).changes).toEqual([]);
 });
 
+test("an empty From in a new row means Elsewhere, not the default account", () => {
+  const accounts = [...recordsWith(transfer()).account.values()];
+  const columns = transferColumns({ accounts, home: "CAD", canEdit: true });
+  const blank = { ...rowOf(transfer({ toId: null, sent: null })), isNew: true };
+  const cell = { r: 0, id: blank.id, c: columns.findIndex((x) => x.key === "from") };
+  const block = pastedBlock("\tsavings\t25", { cur: cell, end: cell, isWhole: false }, [blank]);
+  expect(readBlock(block, columns, blank).changes).toEqual([
+    { row: blank, patch: { fromId: null, toId: "savings", sent: 2500 } },
+  ]);
+});
+
 test("a bad account on either side skips the transfer, and Elsewhere must be unambiguous", () => {
   const saved = rowOf(transfer());
   const accounts = [...recordsWith(transfer()).account.values()];
