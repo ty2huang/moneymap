@@ -11,6 +11,7 @@ on:
       - .github/workflows/android.yml
       - .node-version
       - apps/mobile/**
+      - "!apps/mobile/VERSION"
       - e2e/**
       - "!e2e/*.spec.ts"
       - package.json
@@ -20,6 +21,7 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - turbo.json
+      - "!**/*.md"
   # A pull request can use what was built on main, but not what another pull request built.
   push:
     branches: [main]
@@ -40,6 +42,7 @@ on:
       - pnpm-workspace.yaml
       - tsconfig.base.json
       - turbo.json
+      - "!**/*.md"
 
 permissions:
   contents: read

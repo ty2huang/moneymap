@@ -9,8 +9,8 @@ import {
 // Each edition has an id of its own, so that both can be on one phone. The cloud only signs in apps with these ids, see
 // apps/cloud/src/phoneSignIn.ts.
 const isStaging = process.env.MONEYMAP_EDITION !== "release";
-// Where the web app and the cloud are, such as "https://moneymap.example.com". It isn't in the repository, because the
-// address names a person.
+// Where the web app and the cloud are, such as "https://moneymap.example.com". Staging's isn't in the repository, because
+// the address names a person.
 const cloud = process.env.MONEYMAP_CLOUD ?? (isStaging ? "http://localhost:5173" : "");
 if (!isStaging && !cloud.startsWith("https://")) {
   throw new Error("The real app needs MONEYMAP_CLOUD, with HTTPS");
@@ -33,7 +33,7 @@ const FONTS = Object.entries({ 400: "Regular", 500: "Medium", 600: "SemiBold", 7
 const config: ExpoConfig = {
   name: isStaging ? "MoneyMap Staging" : "MoneyMap",
   slug: "moneymap",
-  version: "0.1.0",
+  version: process.env.MONEYMAP_VERSION || "0.0.0",
   scheme: id,
   orientation: "portrait",
   userInterfaceStyle: "light",
@@ -100,7 +100,7 @@ const withAccentColor: ConfigPlugin = (app) =>
   });
 
 // Expo signs every build with Android's debug key, which everyone has. That's fine for staging, but anyone could make an
-// "update" to the real app, so that one isn't signed and phones refuse it until it is, with a key of its own.
+// "update" to the real app, so scripts/sign.sh signs that one with a key of its own.
 const withoutDebugKey: ConfigPlugin = (app) =>
   withAppBuildGradle(app, (built) => {
     const signed = /(\n {8}release \{[^}]*?)\n\s*signingConfig signingConfigs\.debug/;
