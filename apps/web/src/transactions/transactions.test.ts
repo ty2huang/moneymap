@@ -45,6 +45,7 @@ describe("columns", () => {
     expect(result.skippedRows.map((x) => x.row)).toEqual([1, 3]);
     expect(skippedText("paste", result.skippedRows, result.problems)).toContain("rows 1, 3");
     expect(paste("85").changes).toEqual([{ row: blank, patch: { amount: 8500 } }]);
+    expect(paste("85\n16\tdollars").skippedRows.map((x) => x.row)).toEqual([1]);
   });
 
   test("rejects a supplied blank, unknown, disabled or ambiguous account on new and existing rows", () => {

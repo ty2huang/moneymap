@@ -5,7 +5,8 @@ import type { Change, Column, SheetRow } from "./types";
 export interface Block<R> {
   kind: "paste" | "fill" | "clear";
   targets: (R | null)[];
-  texts: string[][];
+  // Undefined where a pasted line is shorter than the others.
+  texts: (string | undefined)[][];
   c1: number;
 }
 
@@ -36,7 +37,7 @@ export function pastedBlock<R extends SheetRow>(
     return row && !row.isNew ? row : null;
   });
   const texts = targets.map((_, i) =>
-    Array.from({ length: w }, (__, j) => cells[i % cells.length]?.[j % width] ?? ""),
+    Array.from({ length: w }, (__, j) => cells[i % cells.length]?.[j % width]),
   );
   return { kind: "paste", targets, texts, c1 };
 }
@@ -97,8 +98,10 @@ export function readBlock<R extends SheetRow, P extends object>(
     const cellProblems: string[] = [];
     for (const [j, column] of covered.entries()) {
       const text = textAt(j);
-      // An empty account cell in a new row doesn't mean the default account.
-      if (!text && !target && !column.isAccount) continue;
+      // An empty account cell in a new row doesn't mean the default account. Where an account is required, neither
+      // does a missing one.
+      const isGiven = column.isAccount && (column.required || texts[i]?.[j] !== undefined);
+      if (!text && !target && !isGiven) continue;
       const context = { signed: signed[j] ?? false, given };
       let change: P | null = null;
       let problem: string | undefined;
