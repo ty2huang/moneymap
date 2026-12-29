@@ -77,7 +77,7 @@ This moves a Worker from its `workers.dev` address without cutting anyone off. T
 
 1. In Cloudflare's dashboard, open the Worker's Domains tab and add the domain with Add Domain. Deploys leave it there, and the `workers.dev` address stays online.
 2. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
-3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update within about a day. From here on, pull requests that release the web app fail until step 4, and the workflow shouldn't be started by hand for a version with the domain, because that isn't checked.
+3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update within about a day. From here on, pull requests that release the web app or the Android app fail until step 4, and the workflow shouldn't be started by hand for a version with the domain, because that isn't checked.
 4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and a server that hasn't updated can't connect again until it has. Sign in there yourself, because no check asks Google.
 5. Release the web app soon after. It leads whoever still opens the old address to the domain. Update a pull request for it that was open before, so that it checks the domain.
 
