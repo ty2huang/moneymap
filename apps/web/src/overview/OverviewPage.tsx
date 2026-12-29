@@ -1,3 +1,4 @@
+import { canEditRecords } from "@moneymap/client/data/client";
 import { fetchNetWorth } from "@moneymap/client/data/reports";
 import { greeting, totalsNow } from "@moneymap/client/overview/summary";
 import { useState } from "react";
@@ -17,7 +18,7 @@ import { ToSort } from "./ToSort";
 
 export function OverviewPage() {
   const { me } = useHousehold();
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   const home = useHomeCurrency();
   // Asked first, because if the server gets stuck on net worth, it answers nothing after it.
   const balances = useBalances();

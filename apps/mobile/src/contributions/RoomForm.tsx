@@ -7,6 +7,7 @@ import {
   withPlan,
 } from "@moneymap/client/contributions/form";
 import { entriesOf, entryText, roomKey } from "@moneymap/client/contributions/rooms";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Plan } from "@moneymap/client/data/model";
 import { cad, PLAN_KEYS, PLANS } from "@moneymap/client/data/plans";
 import { fetchRooms } from "@moneymap/client/data/reports";
@@ -16,14 +17,14 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHousehold,
   useHouseholdState,
   useReport,
 } from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { BigAmount } from "../ui/BigAmount";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { DatedAmounts } from "../ui/DatedAmounts";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField, SelectField } from "../ui/Field";
@@ -39,7 +40,7 @@ type Params = { plan?: Plan; userId?: string };
 
 export function RoomForm() {
   const { plan, userId } = useLocalSearchParams<Params>();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   if (!canEdit) return <CantEdit what="room" id="" needs="" />;
   return <Form whose={plan && userId ? { plan, userId } : null} />;
 }
@@ -48,6 +49,7 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
   const router = useRouter();
   const { client, people, me } = useHousehold();
   const records = useHouseholdState((s) => s.records);
+  const canEdit = useHouseholdState(canEditRecords);
   const rooms = useReport(["rooms"], fetchRooms);
   const today = todayISO();
   const [fields, setFields] = useState(() =>
@@ -78,14 +80,15 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
     return true;
   }
 
-  const remove = (id: string, date: string) =>
-    confirm({
+  function remove(id: string, date: string) {
+    confirmEdit(client, {
       title: "Delete this room?",
       text: `It’s the one entered for ${fmtDate(date)}.`,
       action: "Delete",
       isDanger: true,
       onConfirm: () => void saveEdits(client, [{ op: "delete", kind: "roomEntry", id }]),
     });
+  }
   return (
     <FormPage
       title={
@@ -157,7 +160,7 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
             id: entry.id,
             date: entry.asOf,
             text: entryText(entry),
-            onDelete: () => remove(entry.id, entry.asOf),
+            onDelete: canEdit ? () => remove(entry.id, entry.asOf) : undefined,
           }))}
         />
       )}

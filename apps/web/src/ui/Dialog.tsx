@@ -1,5 +1,6 @@
-import { type ReactNode, type SubmitEvent, useId } from "react";
+import { createContext, type ReactNode, type SubmitEvent, useId } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { useHousehold, useHouseholdState } from "../app/household";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -21,6 +22,33 @@ interface Props {
   // For when that button does more than close it. It's then apart from the others.
   onCancel?: () => void;
   children: ReactNode;
+}
+
+// Popovers outside the fieldset don't inherit its disabled state.
+export const RecordFieldsDisabled = createContext(false);
+
+export function RecordDialog(props: Props) {
+  const { client } = useHousehold();
+  const live = useHouseholdState((s) => s.status === "live");
+  const epoch = useHouseholdState((s) => s.epoch);
+  return (
+    <Dialog
+      {...props}
+      isWaiting={!live || !!props.isWaiting}
+      onSubmit={() => {
+        if (client.store.getState().status === "live" && client.epoch === epoch) props.onSubmit?.();
+      }}
+    >
+      {!live && (
+        <p className="callout callout-neutral" role="status">
+          Reconnecting… You can save when your home server is back.
+        </p>
+      )}
+      <fieldset disabled={!live} className="record-fields">
+        <RecordFieldsDisabled value={!live}>{props.children}</RecordFieldsDisabled>
+      </fieldset>
+    </Dialog>
+  );
 }
 
 export function Dialog({

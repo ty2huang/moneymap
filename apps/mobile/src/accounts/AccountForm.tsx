@@ -16,7 +16,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHomeCurrency,
   useHousehold,
   useHouseholdState,
@@ -47,7 +47,7 @@ export function AccountForm() {
   const found = useHouseholdState((s) => s.records.account.get(id));
   // As it was when the form opened, because someone else can change it meanwhile.
   const [account] = useState(found);
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   if (!canEdit || (id !== NEW && !account)) return <CantEdit what="account" id={id} needs="" />;
   return <Form account={account ?? null} type={type} />;
 }

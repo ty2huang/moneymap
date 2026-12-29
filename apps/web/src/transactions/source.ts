@@ -1,5 +1,6 @@
 import { makeBook, sortInUse } from "@moneymap/client/categories/book";
 import { sortedAccounts } from "@moneymap/client/data/accounts";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Records, Transaction } from "@moneymap/client/data/model";
 import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
@@ -91,10 +92,11 @@ export function transactionSource(
   );
 
   function read(): TransactionData {
-    const { records, role } = client.store.getState();
+    const state = client.store.getState();
+    const { records } = state;
     const { transaction, reimbursement, account, category } = records;
     const { home, startFrom } = sheetSettings(records, "transactions");
-    const canEdit = role !== "viewer";
+    const canEdit = canEditRecords(state);
     const accounts = accountsOf(account);
     return dataOf(
       rowsOf(transaction, reimbursement, account),

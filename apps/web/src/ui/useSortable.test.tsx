@@ -6,9 +6,9 @@ import { useSortable } from "./useSortable";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function List({ ids, onDrop }: { ids: string[]; onDrop: () => void }) {
-  const { order, onPointerDown } = useSortable({ ids, hasGrips: false, onDrop });
+  const { order, bindings } = useSortable({ ids, hasGrips: false, onDrop });
   return (
-    <ul onPointerDown={onPointerDown}>
+    <ul {...bindings}>
       {order.map((id) => (
         <li key={id} data-item={id} />
       ))}
@@ -20,6 +20,29 @@ function pointer(type: string, target: EventTarget, x: number) {
   const event = new MouseEvent(type, { bubbles: true, clientX: x });
   target.dispatchEvent(Object.assign(event, { pointerId: 1, pointerType: "mouse" }));
 }
+
+test("Escape suppresses only the click from releasing the dragged item", async () => {
+  HTMLElement.prototype.setPointerCapture = () => {};
+  const onDrop = vi.fn();
+  const page = document.body.appendChild(document.createElement("div"));
+  const root = createRoot(page);
+  await act(async () => root.render(<List ids={["a", "b"]} onDrop={onDrop} />));
+  const item = page.querySelector("[data-item=a]") as HTMLElement;
+  const click = vi.fn();
+  item.addEventListener("click", click);
+  await act(async () => {
+    pointer("pointerdown", item, 0);
+    pointer("pointermove", item, 50);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+  });
+  item.click();
+  expect(click).toHaveBeenCalledOnce();
+  pointer("pointerup", item, 50);
+  item.dispatchEvent(new MouseEvent("click", { bubbles: true, detail: 1 }));
+  expect(click).toHaveBeenCalledOnce();
+  expect(onDrop).not.toHaveBeenCalled();
+  await act(async () => root.unmount());
+});
 
 test.each([
   ["its page closes", null],

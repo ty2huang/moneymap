@@ -7,7 +7,7 @@ import { priceText } from "@moneymap/client/lib/shares";
 import { useState } from "react";
 import { useHousehold } from "../app/household";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 
 export interface PricedShare extends Share {
   price: number | null;
@@ -39,7 +39,7 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
   }
 
   return (
-    <Dialog
+    <RecordDialog
       title={only ? `Update the price of ${only.symbol}` : "Update prices"}
       {...(!only && {
         description: "Leave out any that haven’t changed. They keep their latest price.",
@@ -82,6 +82,6 @@ export function PricesDialog({ shares, onSave, ...dialog }: Props) {
           </Field>
         ))}
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }
