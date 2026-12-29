@@ -1,0 +1,16 @@
+name: Temporary experiment with clicks on Windows for ARM
+on:
+  push:
+    branches: [windows-arm-click-experiment]
+permissions:
+  contents: read
+jobs:
+  click:
+    runs-on: windows-11-arm
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: tmp-experiment/click.ps1
+        shell: pwsh
