@@ -95,9 +95,9 @@ jobs:
           ram-size: 4096M
           # Each line runs in a shell of its own. The release edition is for ARM, which this Android translates.
           script: |
-            cd ${{ env.WEB }} && pnpm e2e:phone
+            cd "$WEB" && pnpm e2e:phone
             ${{ inputs.release && 'adb install MoneyMap.apk' || '' }}
-            ${{ inputs.release && 'maestro test --test-output-dir ${{ env.WEB }}/e2e/test-results/phone/release e2e/phone/flows/release.yaml' || '' }}
+            ${{ inputs.release && 'maestro test --test-output-dir "$WEB/e2e/test-results/phone/release" e2e/phone/flows/release.yaml' || '' }}
         env:
           MONEYMAP_APP: ${{ steps.app.outputs.apk }}
       - name: Show what the web app had on screen
