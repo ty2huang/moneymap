@@ -77,13 +77,13 @@ This moves a Worker from its `workers.dev` address without cutting anyone off. T
 
 1. In Cloudflare's dashboard, open the Worker's Domains tab and add the domain with Add Domain. Deploys leave it there, and the `workers.dev` address stays online.
 2. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
-3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update within about a day. From here on, pull requests that release the web app or the Android app fail until step 4, and the workflow shouldn't be started by hand for a version with the domain, because that isn't checked.
-4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and a server that hasn't updated can't connect again until it has. Sign in there yourself, because no check asks Google.
-5. Release the web app soon after. It leads whoever still opens the old address to the domain. Update a pull request for it that was open before, so that it checks the domain.
+3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update by themselves, most within about a day, but one that's off or whose update fails takes longer. `moneymap-server status` and the web app's Household page show a server's version. From here on, pull requests that release the web app or the Android app fail until step 4, and the workflow shouldn't be started by hand for a version with the domain, because that isn't checked.
+4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and a server that hasn't updated can't connect again until it has. It doesn't need the cloud for that. Sign in there yourself, because no check asks Google.
+5. Release the web app right after, from a pull request that's ready before step 4 and up to date, so that it checks the domain. It leads whoever still opens the old address to the domain. Until it's online, nobody can sign in at the old address, and servers that are still connected there keep sending people to it.
 
 People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before step 5. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
 
-Going back to a version from before step 5 puts it online, but the workflow then fails, because it looks for the old address.
+Going back to a version from before step 5 puts it online, but the workflow then fails, because it looks for the old address. That version works at the domain, but no longer leads there from the old address, so old links and bookmarks stop working. To go back to the old address too, first change `APP_ORIGIN` back. The servers from step 3 work there as well.
 
 ## What's here
 
