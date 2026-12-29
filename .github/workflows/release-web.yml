@@ -5,6 +5,11 @@ on:
   push:
     branches: [main]
     paths: [apps/web/VERSION]
+  # Only tests, so that nothing fails for the first time on main.
+  pull_request:
+    paths:
+      - .github/workflows/release-web.yml # TEMPORARY, to try this in its own pull request
+      - apps/web/VERSION
   workflow_dispatch:
     inputs:
       commit:
@@ -16,8 +21,9 @@ permissions:
 
 # Shared with server releases, because each is tested with what the other has released.
 concurrency:
-  group: release
-  queue: max
+  group: ${{ github.event_name == 'pull_request' && format('release-web-{0}', github.ref) || 'release' }}
+  queue: ${{ github.event_name == 'pull_request' && 'single' || 'max' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   test:
@@ -44,6 +50,7 @@ jobs:
           before: ${{ github.event.before }}
           file: apps/web/VERSION
       - id: staged
+        if: github.event_name != 'pull_request'
         uses: ./.github/actions/staged
         with:
           commit: ${{ inputs.commit || github.sha }}
@@ -73,12 +80,12 @@ jobs:
             git log --format='- %s' "$ONLINE..$COMMIT"
           fi >>"$GITHUB_STEP_SUMMARY"
         env:
-          COMMIT: ${{ steps.staged.outputs.commit }}
+          COMMIT: ${{ steps.staged.outputs.commit || github.sha }}
           ONLINE: ${{ steps.online.outputs.commit }}
       - id: tables
         uses: ./.github/actions/tables
         with:
-          commit: ${{ steps.staged.outputs.commit }}
+          commit: ${{ steps.staged.outputs.commit || github.sha }}
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
@@ -100,7 +107,7 @@ jobs:
       - name: Test the new version
         uses: ./.github/actions/e2e
         with:
-          web: ${{ steps.staged.outputs.commit }}
+          web: ${{ steps.staged.outputs.commit || github.sha }}
           server: ${{ runner.temp }}/moneymap-server
           migrations: ${{ steps.tables.outputs.migrations }}
       - name: Test the version that's online with the new tables
@@ -114,6 +121,7 @@ jobs:
   release:
     name: Release it
     needs: test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Waits here for approval.

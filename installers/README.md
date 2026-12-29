@@ -38,7 +38,7 @@ Release a server a few days before the web app that needs it, so that people's s
 
 It looks up the cloud's address the way the web app's release does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so they have to update before it can change.
 
-On pull requests that change this folder or the workflow, it only builds and tests, on the same computers but with a made-up address. Other changes, such as to the server, are first tested with the installers when a release starts. A failure there publishes nothing.
+On pull requests that change this folder, the workflow or the version, it only builds and tests, on the same computers but with a made-up address. Other changes, such as to the server, are first tested with the installers in the next release's pull request, so only merge that once it passes.
 
 ## The staging server
 

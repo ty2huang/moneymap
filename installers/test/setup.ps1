@@ -40,11 +40,6 @@ function Open-DesktopApp([string[]] $options = @()) {
   return $app
 }
 
-# GitHub's Windows 11 for ARM starts with a setup screen that takes every click, even on windows in front of it. When it
-# closes, Windows opens a welcome page, which is there long before the first click below.
-# https://github.com/actions/runner-images/issues/14069
-Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
-
 Step 'Install'
 Invoke-Silently $Old
 Assert-Installed $OldVersion
@@ -133,7 +128,7 @@ function Get-Cover($button) {
     foreach ($y in 0.1, 0.5, 0.9) {
       $point = [Windows.Point]::new($area.X + $x * $area.Width, $area.Y + $y * $area.Height)
       $top = [Windows.Automation.AutomationElement]::FromPoint($point).Current
-      if ($top.ProcessId -notin $processes) { return "$((Get-Process -Id $top.ProcessId).ProcessName) with '$($top.Name)'" }
+      if ($top.ProcessId -notin $processes) { return "$((Get-Process -Id $top.ProcessId -ErrorAction SilentlyContinue).ProcessName) with '$($top.Name)'" }
     }
   }
 }
@@ -165,6 +160,15 @@ function Wait-Closed {
   }
   Save-Screen 'open'
   Fail 'the uninstaller is still open'
+}
+
+# GitHub's Windows 11 for ARM starts with a setup screen that takes every click, even on windows in front of it. Once
+# that's closed, Windows opens its search, which takes the first one.
+# https://github.com/actions/runner-images/issues/14069
+if ($setup = Get-Process WWAHost -ErrorAction SilentlyContinue) {
+  Stop-Process $setup -Force
+  Start-Sleep 10
+  [Windows.Forms.SendKeys]::SendWait('{ESC}')
 }
 
 Step 'Uninstall by hand, but cancel'

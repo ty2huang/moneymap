@@ -1,7 +1,8 @@
 name: Release the server
 
-# Merging a new version publishes a release. It first builds and tests everything again, because pull requests that change
-# only the server, the desktop app or the download page don't run this.
+# Merging a new version publishes a release. Its pull request runs all of this but the publishing, so that nothing fails
+# for the first time on main. Merging builds and tests it again, because main can have moved on, and only then does it get
+# the cloud's real address.
 on:
   push:
     branches: [main]
@@ -9,6 +10,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - apps/server/VERSION
       - installers/**
 
 permissions:
@@ -44,13 +46,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # In a pull request, the first parent is what it merges into.
       - id: new
-        if: github.event_name == 'push'
         uses: ./.github/actions/only-version
         with:
-          before: ${{ github.event.before }}
-          file: apps/server/VERSION
-      - if: github.event_name == 'push'
+          before: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
+          file: ${{ github.event_name == 'push' && 'apps/server/VERSION' || '' }}
+      - if: steps.new.outputs.version
         uses: ./.github/actions/newer
         with:
           version: ${{ steps.new.outputs.version }}
