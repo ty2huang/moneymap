@@ -43,6 +43,7 @@ async function open(options: Options = {}) {
   const me: Member = { userId: "u_1", name: "Jordan Lee", role };
   const store = createStore(() => ({
     role,
+    status: "live",
     records: { ...Object.fromEntries(KINDS.map((kind) => [kind, new Map()])), ...records },
   }));
   const save = vi.fn(async ([edit]: Edit[]) => {

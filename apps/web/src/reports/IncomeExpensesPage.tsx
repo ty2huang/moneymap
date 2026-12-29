@@ -36,11 +36,15 @@ const MODE_TEXT: Record<ReportMode, { subtitle: string; total: string }> = {
 export function IncomeExpensesPage() {
   const { client, me } = useHousehold();
   const navigate = useNavigate();
+  const isLive = useHouseholdState((s) => s.status === "live");
   const records = useHouseholdState((s) => s.records);
   const home = useHomeCurrency();
   const [mode, setMode] = useKeptState<ReportMode>("report.mode", "net");
   const [folds, setFolds] = useKeptState<Folds>("report.folds", NO_FOLDS);
-  const { report, sections, hidden, shownMode } = useSections(mode);
+  const { report, sections, hidden: savedHidden, shownMode } = useSections(mode);
+  const [showAllOffline, setShowAllOffline] = useState(false);
+  if (isLive && showAllOffline) setShowAllOffline(false);
+  const hidden = showAllOffline && !isLive ? [] : savedHidden;
 
   const dates = (report?.cells ?? []).map(({ month }) => month);
   const timeline = useTimeline("incomeExpenses", dates);
@@ -69,7 +73,7 @@ export function IncomeExpensesPage() {
   const header = (
     // Everyone can choose what they see here.
     <PageHeader title="Income & expenses" subtitle={MODE_TEXT[mode].subtitle} canEdit stackActions>
-      {dates.length > 0 && (
+      {isLive && dates.length > 0 && (
         <CategoryChoice choices={choices} hiddenIds={hiddenIds} onChange={chooseCategories} />
       )}
       {hasModes && (
@@ -161,7 +165,8 @@ export function IncomeExpensesPage() {
                   className="link"
                   onClick={() => {
                     timeline.onChoose(null);
-                    if (hidden.length) saveHidden([]);
+                    if (!isLive) setShowAllOffline(true);
+                    else if (hidden.length) saveHidden([]);
                   }}
                 >
                   Clear filters

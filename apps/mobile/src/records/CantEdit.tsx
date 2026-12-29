@@ -1,6 +1,6 @@
 import { NEW_ROW } from "@moneymap/client/transactions/rows";
 import { useRouter } from "expo-router";
-import { useCanEdit } from "../household/household";
+import { useHasEditAccess } from "../household/household";
 import { NothingToEdit } from "../ui/FormPage";
 
 interface Props {
@@ -14,7 +14,7 @@ interface Props {
 // In place of a form that can't be used.
 export function CantEdit({ what, id, needs }: Props) {
   const router = useRouter();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   return (
     <NothingToEdit
       title={`${id === NEW_ROW ? "Add" : "Edit"} ${what}`}

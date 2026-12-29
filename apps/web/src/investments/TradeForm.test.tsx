@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
+import { HouseholdContext } from "../app/household";
 import { newQueryClient } from "../app/queries";
 import type { SheetContext } from "./columns";
 import { TradeForm } from "./TradeForm";
@@ -43,15 +44,18 @@ function openForm(rows = [held]) {
   };
   const row = { ...held, id: "new", isNew: true, symbol: "", exchange: "" };
   const nothing = vi.fn();
+  const me = { userId: "u", name: "Sam", role: "owner" } as const;
   render(
     <QueryClientProvider client={newQueryClient()}>
-      <TradeForm
-        row={row}
-        context={context}
-        onSave={nothing}
-        onRemove={nothing}
-        onClose={nothing}
-      />
+      <HouseholdContext value={{ client, me, people: [me] }}>
+        <TradeForm
+          row={row}
+          context={context}
+          onSave={nothing}
+          onRemove={nothing}
+          onClose={nothing}
+        />
+      </HouseholdContext>
     </QueryClientProvider>,
   );
   const symbol = screen.getByLabelText<HTMLInputElement>("Symbol");

@@ -19,7 +19,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHomeCurrency,
   useHousehold,
   useHouseholdState,
@@ -52,7 +52,7 @@ export function AssetForm() {
   const found = useHouseholdState((s) => s.records.asset.get(id));
   // As it was when the form opened, because someone else can change it meanwhile.
   const [asset] = useState(found);
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   if (!canEdit || (id !== NEW && !asset)) return <CantEdit what="asset" id={id} needs="" />;
   return <Form asset={asset ?? null} />;
 }
