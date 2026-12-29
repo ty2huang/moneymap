@@ -48,6 +48,16 @@ describe("columns", () => {
     expect(paste("85\n16\tdollars").skippedRows.map((x) => x.row)).toEqual([1]);
   });
 
+  test("a pasted line without an account cell leaves a saved row's account alone", () => {
+    const inOld = { ...row("taxi"), accountId: "old" };
+    const result = paste("85\n16\tdollars", inOld);
+    expect(result.changes).toEqual([
+      { row: inOld, patch: { amount: 8500 } },
+      { row: blank, patch: { amount: 1600, accountId: "dollars" } },
+    ]);
+    expect(result.skippedRows).toEqual([]);
+  });
+
   test("rejects a supplied blank, unknown, disabled or ambiguous account on new and existing rows", () => {
     const into = columnsFor([
       account("chequing", { last4: "1234" }),

@@ -53,7 +53,7 @@ test("an empty From in a new row means Elsewhere, not the default account", () =
   ]);
 });
 
-test("a pasted line without account cells keeps the default account", () => {
+test("a pasted line without account cells keeps the default or saved accounts", () => {
   const accounts = [...recordsWith(transfer()).account.values()];
   const columns = transferColumns({ accounts, home: "CAD", canEdit: true });
   const blank = { ...rowOf(transfer({ toId: null, sent: null })), isNew: true };
@@ -64,6 +64,11 @@ test("a pasted line without account cells keeps the default account", () => {
     { receivedOn: "2026-12-04" },
     { receivedOn: "2026-12-05", fromId: "savings", toId: "chequing", sent: 2500 },
   ]);
+  const saved = rowOf(transfer());
+  const over = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, [saved]);
+  const [first] = readBlock(over, columns, blank).changes;
+  expect(first?.patch).not.toHaveProperty("fromId");
+  expect(first?.patch).not.toHaveProperty("toId");
 });
 
 test("a bad account on either side skips the transfer, and Elsewhere must be unambiguous", () => {

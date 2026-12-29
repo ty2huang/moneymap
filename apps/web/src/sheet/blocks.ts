@@ -98,10 +98,11 @@ export function readBlock<R extends SheetRow, P extends object>(
     const cellProblems: string[] = [];
     for (const [j, column] of covered.entries()) {
       const text = textAt(j);
-      // An empty account cell in a new row doesn't mean the default account. Where an account is required, neither
-      // does a missing one.
-      const isGiven = column.isAccount && (column.required || texts[i]?.[j] !== undefined);
-      if (!text && !target && !isGiven) continue;
+      const isMissing = texts[i]?.[j] === undefined;
+      // A new row that needs an account is skipped instead, as the default could be the wrong one.
+      if (column.isAccount && isMissing && (target || !column.required)) continue;
+      // An empty account cell in a new row doesn't mean the default account.
+      if (!text && !target && !column.isAccount) continue;
       const context = { signed: signed[j] ?? false, given };
       let change: P | null = null;
       let problem: string | undefined;
