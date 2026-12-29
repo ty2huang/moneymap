@@ -49,7 +49,7 @@ Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`]
 
 ## Release it
 
-To release the app, merge a pull request that only changes `apps/mobile/VERSION`, to a version such as `1.2.3`, and approve the release. That releases everything merged so far for the app. The first one adds the file, and has to release the web app and the cloud too, because the app can't sign in with the ones before.
+To release the app, merge a pull request that only changes `apps/mobile/VERSION`, to a version such as `1.2.3`, and approve the release. That releases everything merged so far for the app. The first one adds the file.
 
 If the pull request also changes `apps/web/VERSION`, one approval [releases the web app and the cloud](../cloud/README.md#put-it-online) too, and they go first. Do that if the app needs something new from them. The versions don't have to be the same.
 
