@@ -125,16 +125,16 @@ export function LandingPage() {
               icon="globe"
               title="What MoneyMap online knows"
               items={[
-                "Your household’s name, and its members’ names, emails and roles",
+                "Your household’s name and currency, and its members’ names, emails and roles",
                 "The devices each person has approved",
-                "When your home computer is online",
+                "Your home computer’s name, version and time zone, when it’s online, and when it’s backed up",
                 "Internet addresses, and when and how much is sent, but not what",
               ]}
             />
           </div>
           <p>
-            A new phone or browser needs a six-digit code from one you already use. Backups are
-            encrypted, and only your household’s recovery key opens them.
+            A new phone or browser shows a six-digit code, which you type on one you already use.
+            Backups are encrypted, and only your household’s recovery key opens them.
           </p>
         </section>
         <Downloads />

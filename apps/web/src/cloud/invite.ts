@@ -16,7 +16,8 @@ export function openedInvite(): string | null {
   return sessionStorage.getItem(KEPT) ?? "";
 }
 
-// Someone can open another link in this tab, which changes nothing but the part after "#", so the page stays as it is.
+// Someone can paste the address of another opened invite in this tab. If only the part after "#" differs, the browser
+// doesn't load the page again.
 export const watchForInvites = () =>
   window.addEventListener("hashchange", () => {
     if (openedInvite() !== null) window.location.reload();

@@ -101,7 +101,7 @@ test.each([
   ["someone is signed out but the answer got lost", { "sign-out": isDown, GetMe: signedOut }],
 ])("leaves the page once %s, and loads it again if the person comes back", async (_, answers) => {
   const page = await signsOut(answers);
-  await waitFor(() => expect(page.assign).toHaveBeenCalledWith("/"));
+  await waitFor(() => expect(page.assign).toHaveBeenCalledWith("/app/"));
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
   expect(page.reload).toHaveBeenCalled();
 });

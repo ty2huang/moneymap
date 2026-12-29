@@ -83,7 +83,7 @@
 .landing-hero > :not(.contours) {
   position: relative;
 }
-.landing-hero :focus-visible {
+.landing :is(.landing-hero, .command-line) :focus-visible {
   outline-color: var(--gold);
 }
 .landing-hero p {

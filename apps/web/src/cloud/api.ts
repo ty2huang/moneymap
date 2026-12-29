@@ -1,6 +1,7 @@
 import { createConnectTransport } from "@connectrpc/connect-web";
 import { ANSWERS_WITHIN_MS, connectCloud, fetchMe } from "@moneymap/client/cloud/calls";
 import { sleep } from "@moneymap/client/lib/sleep";
+import { APP_ROOT } from "../app/address";
 
 export const { accessTokens, devices, households, users } = connectCloud(
   createConnectTransport({ baseUrl: "/api", defaultTimeoutMs: ANSWERS_WITHIN_MS }),
@@ -44,5 +45,5 @@ export async function signOut() {
   window.addEventListener("pageshow", ({ persisted }) => {
     if (persisted) window.location.reload();
   });
-  window.location.assign("/");
+  window.location.assign(APP_ROOT);
 }

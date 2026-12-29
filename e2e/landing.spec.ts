@@ -15,7 +15,7 @@ test("the landing page leads into the app, and older addresses still work", asyn
   await page.goto("/download");
   await expect(page.getByRole("link", { name: "Download for Windows" })).toBeInViewport();
 
-  await signIn(stack, context, "Jordan Lee");
+  await signIn(stack, context, "Robin Shah");
   await page.goto("/");
   await top.getByRole("link", { name: "Dashboard" }).click();
   await expect(page.getByRole("button", { name: "Create a household" })).toBeVisible();
