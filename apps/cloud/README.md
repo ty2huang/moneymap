@@ -48,7 +48,7 @@ These are under Settings > Environments and Settings > Secrets and variables > A
 | `server-staging` | Publishes [staging builds of the server](../../installers/README.md#the-staging-server)                                                             |
 | `production`     | Looks up production's address for the builds of the server and the Android app                                                                      |
 
-The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account.
+The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account. Its Zone > Workers Routes > Edit attaches [production's domain](#move-to-a-domain), so include that domain under the zones.
 
 `DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release makes two more environments, and only keeps lists in them: `web-app` has what was online, and `web-app-tables` whose migrations were applied.
 
@@ -58,14 +58,14 @@ Do this for staging and for production. Both fit Cloudflare's and Neon's free pl
 
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `deployments.ts`, and the database's region under `placement` in `cloudflare.config.ts`.
-3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. That can be the Worker's `workers.dev` address. For a domain, put it in `deployments.ts` too, and [add it to the Worker](#move-to-a-domain) after the next step.
+3. Make another `.env`, outside the repository, with the Worker's `workers.dev` address as `APP_ORIGIN`, such as `https://moneymap.example.workers.dev`. To use a domain that's active in the same Cloudflare account, put its address in `deployments.ts` instead, and remove `APP_ORIGIN` from the `.env`. Add the address's `/api/auth/callback/google` to the Google client's redirect URIs.
 4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`, and for a Worker with a domain with `VITE_ADDRESS=<its address>`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 
 | Secret                                     | What it is                                                                                                       |
 | ------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
-| `APP_ORIGIN`                               | Where people open MoneyMap, without a slash at the end. To change it, see [below](#move-to-a-domain)             |
+| `APP_ORIGIN`                               | Where people open MoneyMap, without a slash at the end. Only for a Worker without an address in `deployments.ts` |
 | `AUTH_SECRET`                              | Signs the cookies. Changing it signs everyone out                                                                |
 | `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | The Google client                                                                                                |
 | `ACCESS_TOKEN_KEYS`                        | Signs the tokens that let people into home servers. `src/accessTokens.ts` says how to replace a key              |
@@ -77,15 +77,16 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 
 This moves a Worker from its `workers.dev` address. The domain has to be active in the same Cloudflare account.
 
-1. In Cloudflare's dashboard, open the Worker's Domains tab and add the domain with Add Domain. Deploys leave it there, and the `workers.dev` address stays online.
-2. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
-3. Put the domain in `deployments.ts`, and merge that. Releases fail from here on until step 4.
-4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and home servers can't connect again until they have the version from step 5. Sign in there yourself, because no check asks Google.
-5. Start a [release](../../README.md#release) right after. Its web app leads whoever still opens the old address to the domain. Installed servers update within about a day, or at once from their desktop app.
+1. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
+2. Give the token in `CLOUDFLARE_API_TOKEN` the permission Zone > Workers Routes > Edit for the domain. A release checks that it can use Workers there before it publishes anything, but can't tell Edit from Read.
+3. Put the domain in `deployments.ts`, merge that, and start a [release](../../README.md#release). It attaches the domain to the Worker, replacing whatever the domain led to before, and changes `APP_ORIGIN` to it.
+4. Sign in at the domain yourself, because no check asks Google.
 
-People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before step 5. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
+The `workers.dev` address stays online, and leads whoever still opens it to the domain. Home servers can't connect again until they have the release's version. They update within about a day, or at once from their desktop app.
 
-Going back to a version from before step 5 puts it online, but the workflow then fails, because it looks for the old address.
+People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before the release. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
+
+[Going back](#go-back) to a version from before the domain fails, and leaves what's online as it is. That version needs `APP_ORIGIN` as a secret, which the release replaced.
 
 ## What's here
 

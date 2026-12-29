@@ -85,15 +85,6 @@ jobs:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
       - if: github.event_name == 'workflow_dispatch'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      # It's built into every part.
-      - name: Check that production's address leads to it
-        if: github.event_name == 'workflow_dispatch'
-        run: node apps/cloud/scripts/checkLive.ts --address-only production
-      - if: github.event_name == 'workflow_dispatch'
         uses: ./.github/actions/staged
         with:
           commit: ${{ github.sha }}
@@ -484,7 +475,7 @@ jobs:
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10
-    # For the Android app's key.
+    # For the Android app's key, and the token that the deploy uses.
     environment:
       name: web-release
       deployment: false
@@ -498,7 +489,17 @@ jobs:
       - uses: ./.github/actions/taggable
         with:
           commit: ${{ github.sha }}
-      # Before anything is published, so that a wrong key doesn't leave the app behind.
+      # The rest is checked before anything is published too, so that a wrong token or key doesn't leave a part behind.
+      - if: needs.plan.outputs.web == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - name: Check that the domain can be attached
+        if: needs.plan.outputs.web == 'true'
+        run: node apps/cloud/scripts/checkDomain.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - if: needs.plan.outputs.app == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

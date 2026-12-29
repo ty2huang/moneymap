@@ -25,7 +25,7 @@ jobs:
   publish:
     name: Put it online
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: web-release
     steps:
       # An earlier commit may not have what this checks with.

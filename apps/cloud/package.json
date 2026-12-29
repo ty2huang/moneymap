@@ -8,7 +8,7 @@
   "scripts": {
     "dev:cloud": "vite",
     "dev:database": "node scripts/devDatabase.ts",
-    "build": "cf build",
+    "build": "cf build --mode e2e",
     "deploy": "cf deploy",
     "typecheck": "cf workers types && tsc",
     "test": "vitest run",

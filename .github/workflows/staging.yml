@@ -28,7 +28,7 @@ jobs:
     name: Put it on staging
     needs: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: staging
     steps:
       - name: Check that main hasn't moved on since the first attempt
