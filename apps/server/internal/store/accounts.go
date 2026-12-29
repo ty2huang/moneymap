@@ -7,6 +7,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store/db"
@@ -49,8 +50,8 @@ func (e *edit) applyAccount(ctx context.Context, change *homev1.Change) ([]*home
 			return problem(homev1.Error_CODE_INVALID, "id"), nil
 		}
 		next := accountRow(id, wanted)
-		if problems := e.checkAccount(nil, &next, nil); len(problems) > 0 {
-			return problems, nil
+		if problems, err := e.checkAccount(ctx, nil, &next, nil); len(problems) > 0 || err != nil {
+			return problems, err
 		}
 		next.Version = e.seq
 		if err := e.q.InsertAccount(ctx, db.InsertAccountParams(next)); err != nil {
@@ -68,8 +69,8 @@ func (e *edit) applyAccount(ctx context.Context, change *homev1.Change) ([]*home
 			return problems, nil
 		}
 		next := accountRow(id, merged)
-		if problems := e.checkAccount(&row, &next, change.GetFields().GetPaths()); len(problems) > 0 {
-			return problems, nil
+		if problems, err := e.checkAccount(ctx, &row, &next, change.GetFields().GetPaths()); len(problems) > 0 || err != nil {
+			return problems, err
 		}
 		if problems, err := e.checkAccountUses(ctx, row, next); len(problems) > 0 || err != nil {
 			return problems, err
@@ -179,7 +180,7 @@ func (e *edit) checkAccountUses(ctx context.Context, before, next db.Account) ([
 	return nil, nil
 }
 
-func (e *edit) checkAccount(before, next *db.Account, names []string) []*homev1.Error {
+func (e *edit) checkAccount(ctx context.Context, before, next *db.Account, names []string) ([]*homev1.Error, error) {
 	isGiven := func(name string) bool { return before == nil || slices.Contains(names, name) }
 	var problems []*homev1.Error
 	add := func(bad bool, code homev1.Error_Code, field string) {
@@ -190,7 +191,7 @@ func (e *edit) checkAccount(before, next *db.Account, names []string) []*homev1.
 	invalid := homev1.Error_CODE_INVALID
 
 	if next.Type == "" {
-		return problem(homev1.Error_CODE_REQUIRED, "type")
+		return problem(homev1.Error_CODE_REQUIRED, "type"), nil
 	}
 	if next.Type != creditCard && !isGiven("credit_limit_cents") {
 		next.CreditLimitCents = nil
@@ -232,5 +233,19 @@ func (e *edit) checkAccount(before, next *db.Account, names []string) []*homev1.
 	if rate := next.InterestRateE3; rate != nil {
 		add(!isOwed(next.Type) || *rate < 0 || *rate > maxInterestE3, invalid, "interest_rate_e3")
 	}
-	return problems
+
+	// Older households can have duplicate names. Keep unrelated edits possible until someone renames them.
+	if len(problems) > 0 || (before != nil && before.Name == next.Name) {
+		return problems, nil
+	}
+	accounts, err := e.q.ListAccounts(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, other := range accounts {
+		if other.ID != next.ID && strings.EqualFold(strings.TrimSpace(other.Name), next.Name) {
+			return []*homev1.Error{{Code: homev1.Error_CODE_DUPLICATE_NAME, Field: "name", RelatedId: other.ID}}, nil
+		}
+	}
+	return nil, nil
 }

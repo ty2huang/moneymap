@@ -47,6 +47,7 @@ interface Props {
 export function AccountForm({ account, onSave, ...dialog }: Props) {
   const { people } = useHousehold();
   const home = useHomeCurrency();
+  const accounts = useHouseholdState((s) => s.records.account);
   const trades = useHouseholdState((s) => s.records.trade);
   const assets = useHouseholdState((s) => s.records.asset);
   const today = todayISO();
@@ -64,6 +65,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
 
   function submit() {
     const read = readAccount(fields, today, account, {
+      accounts: accounts.values(),
       hasTrades: account !== null && [...trades.values()].some((t) => t.accountId === account.id),
       hasAsset: account !== null && [...assets.values()].some((a) => a.loanId === account.id),
     });

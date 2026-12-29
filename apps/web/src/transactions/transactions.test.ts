@@ -1,19 +1,29 @@
 import { makeBook } from "@moneymap/client/categories/book";
-import type { TransactionPatch, TransactionRow } from "@moneymap/client/transactions/rows";
+import { account } from "@moneymap/client/data/testRecords";
+import {
+  blankTransaction,
+  type TransactionPatch,
+  type TransactionRow,
+} from "@moneymap/client/transactions/rows";
 import { records, row, rows } from "@moneymap/client/transactions/testTransactions";
 import { describe, expect, test } from "vitest";
+import { pastedBlock, readBlock } from "../sheet/blocks";
+import { moveOption, openDraft, readDraft } from "../sheet/draft";
+import { skippedText } from "../sheet/messages";
 import type { Column, Option } from "../sheet/types";
 import { categoryIdFilter, transactionColumns } from "./columns";
 
 describe("columns", () => {
-  const columns = transactionColumns({
-    book: makeBook(records.category, "default"),
-    accounts: [...records.account.values()],
-    accountName: (id) => id,
-    getRows: () => rows,
-    canEdit: true,
-    openLinks: () => {},
-  });
+  const columnsFor = (accounts = [...records.account.values()]) =>
+    transactionColumns({
+      book: makeBook(records.category, "default"),
+      accounts,
+      accountName: (id) => id,
+      getRows: () => rows,
+      canEdit: true,
+      openLinks: () => {},
+    });
+  const columns = columnsFor();
   const column = (key: string): Column<TransactionRow, TransactionPatch> => {
     const found = columns.find((x) => x.key === key);
     if (!found) throw new Error(`No ${key}`);
@@ -21,6 +31,50 @@ describe("columns", () => {
   };
   const read = (key: string, text: string, from = "taxi", context = {}) =>
     column(key).parse(text, row(from), { signed: false, given: [], ...context });
+
+  const blank = blankTransaction("2026-12-01", "chequing", "CAD");
+  const paste = (text: string, target = blank, into = columns) => {
+    const cell = { r: 0, id: target.id, c: into.findIndex((x) => x.key === "amount") };
+    const block = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, [target]);
+    return readBlock(block, into, blank);
+  };
+
+  test("skips bad accounts without losing the other pasted rows", () => {
+    const result = paste("85\t1234\n16\t DOLLARS \n15\tTypo");
+    expect(result.changes).toEqual([{ row: blank, patch: { amount: 1600, accountId: "dollars" } }]);
+    expect(result.skippedRows.map((x) => x.row)).toEqual([1, 3]);
+    expect(skippedText("paste", result.skippedRows, result.problems)).toContain("rows 1, 3");
+    expect(paste("85").changes).toEqual([{ row: blank, patch: { amount: 8500 } }]);
+  });
+
+  test("rejects a supplied blank, unknown, disabled or ambiguous account on new and existing rows", () => {
+    const into = columnsFor([
+      account("chequing", { last4: "1234" }),
+      account("old", { disabledOn: "2026-01-01" }),
+      account("one", { name: "Visa" }),
+      account("two", { name: "VISA" }),
+    ]);
+    for (const target of [blank, row("taxi")]) {
+      for (const name of ["", "Typo", "old", "Visa", "1234"]) {
+        const result = paste(`85\t${name}\tNew description`, target, into);
+        expect(result.changes).toEqual([]);
+        expect(result.skippedRows).toHaveLength(1);
+      }
+    }
+    expect(
+      paste("85\t1234", blank, columnsFor([account("1234")])).changes[0]?.patch.accountId,
+    ).toBe("1234");
+  });
+
+  test("typing requires an exact name unless a suggestion is explicitly selected", () => {
+    const col = column("account");
+    const typed = openDraft(col, blank, "dol");
+    expect(readDraft(col, blank, typed)).toHaveProperty("error");
+    expect(readDraft(col, blank, openDraft(col, blank, "1234"))).toHaveProperty("error");
+    const expected = { patch: { accountId: "dollars" } };
+    expect(readDraft(col, blank, moveOption(col, typed, 1))).toEqual(expected);
+    expect(readDraft(col, blank, openDraft(col, blank, "Dollars"))).toEqual(expected);
+  });
 
   test("a sign on an amount sets the type", () => {
     expect(read("amount", "25")).toEqual({ patch: { amount: 2500 } });

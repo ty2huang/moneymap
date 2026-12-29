@@ -208,7 +208,7 @@ export const MemberSettingsSchema: GenMessage<MemberSettings> = /*@__PURE__*/
  */
 export type Account = Message<"moneymap.home.v1.Account"> & {
   /**
-   * Spaces around it are removed.
+   * Trimmed. New and renamed accounts need a unique name in the household, ignoring case, including disabled accounts.
    *
    * @generated from field: string name = 1;
    */

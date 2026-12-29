@@ -122,12 +122,13 @@ func (f *fixture) addSample() {
 // edit saves a new account.
 func (f *fixture) edit() {
 	f.t.Helper()
+	id := uuid.NewString()
 	answer, err := f.records.Commit(f.t.Context(), owner, &homev1.CommitRequest{
 		CommitId: uuid.NewString(),
 		Changes: []*homev1.Change{{
 			Operation: homev1.Operation_OPERATION_CREATE,
-			Record: &homev1.Record{Id: uuid.NewString(), Kind: &homev1.Record_Account{Account: &homev1.Account{
-				Name: "Chequing", Type: homev1.AccountType_ACCOUNT_TYPE_CHEQUING,
+			Record: &homev1.Record{Id: id, Kind: &homev1.Record_Account{Account: &homev1.Account{
+				Name: "Chequing " + id, Type: homev1.AccountType_ACCOUNT_TYPE_CHEQUING,
 				Currency: homev1.Currency_CURRENCY_CAD, StartOn: "2026-01-01",
 			}}},
 		}},

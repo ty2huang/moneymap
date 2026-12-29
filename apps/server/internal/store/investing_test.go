@@ -27,7 +27,7 @@ const (
 func (f *fixture) open(kind homev1.AccountType, currency homev1.Currency, startOn string, startCents int64, owner string) string {
 	f.t.Helper()
 	id := newID()
-	a := &homev1.Account{Name: "Account", Type: kind, Currency: currency, StartOn: startOn, StartBalanceCents: startCents}
+	a := &homev1.Account{Name: "Account " + id, Type: kind, Currency: currency, StartOn: startOn, StartBalanceCents: startCents}
 	if owner != "" {
 		a.OwnerUserId = &owner
 	}

@@ -87,7 +87,7 @@ export function activeOption<R, P>(
   listed: Option<P>[],
 ): number {
   if (draft.picked !== null) return draft.picked;
-  if (column.isFree) return -1;
+  if (column.isFree || (column.isAccount && draft.isDirty)) return -1;
   if (queryOf(draft)) return listed.length ? 0 : -1;
   return draft.isDirty ? -1 : listed.findIndex((x) => x.isCurrent);
 }

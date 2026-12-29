@@ -1,3 +1,4 @@
+import { accountsNamed } from "@moneymap/client/data/accounts";
 import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
@@ -46,6 +47,7 @@ function sideColumn(
   const nameOf = (row: TransferRow) => row[side]?.name ?? ELSEWHERE;
   return {
     key: side,
+    isAccount: true,
     label,
     width: 182,
     render(row) {
@@ -70,8 +72,13 @@ function sideColumn(
         isCurrent: !row.isNew && !row[side],
       },
     ],
-    parse: (text): Parsed<TransferPatch> =>
-      same(text, ELSEWHERE) ? { patch: patchOf(null) } : parseAccount(accounts, text, patchOf),
+    parse(text): Parsed<TransferPatch> {
+      if (!same(text, ELSEWHERE)) return parseAccount(accounts, text, patchOf);
+      if (accountsNamed(accounts, ELSEWHERE).length) {
+        return { error: `“${ELSEWHERE}” also means outside MoneyMap. Choose from the list.` };
+      }
+      return { patch: patchOf(null) };
+    },
     clear: () => patchOf(null),
     filter: {
       item: (row) => ({ key: row[side]?.id ?? ELSEWHERE, label: nameOf(row) }),

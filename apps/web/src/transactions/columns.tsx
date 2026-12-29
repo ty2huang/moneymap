@@ -233,6 +233,7 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
     },
     {
       key: "account",
+      isAccount: true,
       label: "Account",
       width: 144,
       none: "Add an account first.",

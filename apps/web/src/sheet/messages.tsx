@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { Block, SkippedRow } from "./blocks";
 
 export const MOD = /Mac|iPhone|iPad/.test(navigator.platform) ? "⌘" : "Ctrl+";
 
@@ -12,7 +13,25 @@ export function deletedText(count: number, noun: string, isPhone: boolean): Reac
   );
 }
 
-export function skippedText(problems: string[]): string {
-  const skipped = problems.length === 1 ? "Skipped a cell" : `Skipped ${problems.length} cells`;
-  return `${skipped}. ${problems[0]}`;
+export function skippedText(
+  kind: Block<unknown>["kind"],
+  rows: SkippedRow[],
+  problems: string[],
+): string {
+  const messages: string[] = [];
+  const [first] = rows;
+  if (first) {
+    const numbers = rows
+      .slice(0, 5)
+      .map(({ row }) => row)
+      .join(", ");
+    const more = rows.length > 5 ? ` and ${rows.length - 5} more` : "";
+    const which = rows.length === 1 ? "row" : "rows";
+    messages.push(`Skipped ${which} ${numbers}${more} in the ${kind}. ${first.reason}`);
+  }
+  if (problems.length) {
+    const count = kind === "clear" ? new Set(problems).size : problems.length;
+    messages.push(`Skipped ${count === 1 ? "a cell" : `${count} cells`}. ${problems[0]}`);
+  }
+  return messages.join(" ");
 }

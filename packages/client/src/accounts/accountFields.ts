@@ -1,4 +1,4 @@
-import { groupOf, isOwed } from "../data/accounts";
+import { accountsNamed, groupOf, isOwed } from "../data/accounts";
 import type { Account, AccountType, Member } from "../data/model";
 import { PLANS, planOf } from "../data/plans";
 import { type Currency, centsText, parseMoney } from "../lib/money";
@@ -18,7 +18,8 @@ export interface AccountFields {
   creditLimit: string;
   interestRate: string;
 }
-export interface AccountUses {
+export interface AccountContext {
+  accounts: Iterable<Account>;
   hasTrades: boolean;
   // As the loan on it.
   hasAsset: boolean;
@@ -74,13 +75,21 @@ export function readAccount(
   today: string,
   // The account as it was when the form opened. Null for a new one.
   opened: Account | null,
-  { hasTrades, hasAsset }: AccountUses,
+  { accounts, hasTrades, hasAsset }: AccountContext,
 ): { values: Omit<Account, "id" | "disabledOn"> } | { problems: AccountProblems } {
   const problems: AccountProblems = {};
   const group = groupOf(fields);
   const name = fields.name.trim();
   const last4 = fields.last4.trim();
   if (!name) problems.name = "Give this account a name.";
+  else if (name !== opened?.name) {
+    const other = accountsNamed(accounts, name).find((a) => a.id !== opened?.id);
+    if (other) {
+      problems.name = other.disabledOn
+        ? "A disabled account already has this name. Choose another name."
+        : "Another account already has this name. Choose another name.";
+    }
+  }
   if (hasTrades && group !== "investment") {
     problems.type = "It has trades, so it has to stay an investment account.";
   } else if (hasAsset && group !== "loan") {

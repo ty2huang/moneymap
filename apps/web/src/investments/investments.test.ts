@@ -16,14 +16,17 @@ function pasteAtShares(text: string) {
   if (!row) throw new Error("There's no row");
   const accounts = [...records.account.values()];
   const securities = new SecurityList(clientThatFinds({}));
-  const columns = tradeColumns({
+  const columns = tradeColumns(
+    {
+      accounts,
+      accountName: (id) => id,
+      getRows: () => rows,
+      securities,
+      home: "CAD",
+      canEdit: true,
+    },
     accounts,
-    accountName: (id) => id,
-    getRows: () => rows,
-    securities,
-    home: "CAD",
-    canEdit: true,
-  });
+  );
   const cell = { r: 0, id: row.id, c: columns.findIndex((x) => x.key === "shares") };
   const block = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, rows);
   return readBlock(block, columns, row);
@@ -31,7 +34,11 @@ function pasteAtShares(text: string) {
 
 test("pasting shares and prices with commas requires a decimal point", () => {
   const error = expect.stringContaining("period");
-  expect(pasteAtShares("1,125\t1,1250")).toEqual({ changes: [], problems: [error, error] });
+  expect(pasteAtShares("1,125\t1,1250")).toEqual({
+    changes: [],
+    problems: [error, error],
+    skippedRows: [],
+  });
   expect(pasteAtShares("1,125.00\t1.125").changes[0]?.patch).toEqual({
     shares: 1125 * E8,
     price: 112_500_000,
@@ -86,6 +93,25 @@ test("a symbol that’s typed without its exchange gets it afterwards, once the 
     patch: { symbol: "NEW", accountId: trade.accountId, exchange: "TSXV" },
     expected: { symbol: "NEW", accountId: trade.accountId, exchange: "" },
   });
+});
+
+test("a trade needs a name unique across the whole household", () => {
+  const client = clientThatFinds(LISTINGS);
+  const accounts = [
+    account("tfsa", { type: "tfsa", name: "Travel" }),
+    account("bank", { name: "TRAVEL" }),
+    account("chequing"),
+  ];
+  client.store.setState({ records: { ...records, account: byId(accounts) } });
+  const { columns, makeBlank } = sourceWith(client).source.read();
+  const blank = makeBlank("2026-12-23", "tfsa");
+  const at = { r: 0, id: blank.id, c: columns.findIndex((x) => x.key === "account") };
+  const block = pastedBlock("Travel\tBuy\nchequing\tSell", { cur: at, end: at, isWhole: false }, [
+    blank,
+  ]);
+  const result = readBlock(block, columns, blank);
+  expect(result.changes).toEqual([]);
+  expect(result.skippedRows).toHaveLength(2);
 });
 
 test("a copied trade stays the same stock in an account with another currency", async () => {
