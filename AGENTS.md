@@ -11,7 +11,7 @@ The home server is released first, and the web app, the cloud and the Android ap
 - When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in `packages/client/src/data/client.ts`. Release a server with it before the web app.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
 - `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
-- Pull requests that change the Android app test it in apksim, which stands in for an emulator but has no Chrome. A release's pull request also tests the app in a real emulator. Before merging a change to how the phone signs in, do that too: add the label `phones` after the last push, and wait for the test. If more is pushed, remove it and add it again. See [apps/mobile](apps/mobile/README.md#test-it).
+- Don't add the label `phones` to most pull requests, even ones that change the Android app. It tests the app in a real emulator, and GitHub already tests those in apksim, which takes far less time and memory. Only a change to how the phone signs in needs it before it's merged, because apksim has no Chrome. For that, add it after the last push, and wait for the test. If more is pushed, remove it and add it again. A release's pull request does this test by itself. See [apps/mobile](apps/mobile/README.md#test-it).
 - iPhones aren't supported for now, but may be later. Keep `apps/mobile` one app for both: don't remove what's there for iOS, and prefer packages that work on both. Changes don't have to be tested on an iPhone.
 
 ## Comments

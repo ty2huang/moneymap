@@ -1,4 +1,3 @@
-import { readFileSync } from "node:fs";
 import type { ExpoConfig } from "expo/config";
 import {
   AndroidConfig,
@@ -34,8 +33,7 @@ const FONTS = Object.entries({ 400: "Regular", 500: "Medium", 600: "SemiBold", 7
 const config: ExpoConfig = {
   name: isStaging ? "MoneyMap Staging" : "MoneyMap",
   slug: "moneymap",
-  // The web app, the cloud and this app are released together.
-  version: readFileSync(`${__dirname}/../web/VERSION`, "utf8").trim(),
+  version: process.env.MONEYMAP_VERSION ?? "0.0.0",
   scheme: id,
   orientation: "portrait",
   userInterfaceStyle: "light",

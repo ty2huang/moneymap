@@ -11,9 +11,6 @@ inputs:
     description: The one to compare with.
     required: true
 outputs:
-  commit:
-    description: The published app's. Empty if there's none.
-    value: ${{ steps.compare.outputs.commit }}
   changed:
     description: Whether the app is different, or there's none. Otherwise empty.
     value: ${{ steps.compare.outputs.changed }}
@@ -32,7 +29,6 @@ runs:
         published=$(gh api --paginate "repos/$GH_REPO/releases?per_page=100" --jq \
           '.[] | select(.tag_name == env.RELEASE).assets[] | select(.name == env.FILE).label // ""
             | capture(" from (?<commit>[0-9a-f]+)$").commit')
-        echo "commit=$published" >>"$GITHUB_OUTPUT"
         if [[ -n $published ]] && git diff --quiet "$published" "$COMMIT" -- "${uses[@]}"; then
           echo "The app is the same as the published one, from $published"
         else

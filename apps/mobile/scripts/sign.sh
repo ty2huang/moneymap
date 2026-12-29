@@ -15,6 +15,10 @@ if ! expected=$(fingerprint <<<"$ANDROID_CERTIFICATE"); then
   echo "::error::ANDROID_CERTIFICATE has no SHA-256 fingerprint"
   exit 1
 fi
+if [[ -z $ANDROID_SIGNING_KEY ]]; then
+  echo "::error::The secret ANDROID_SIGNING_KEY isn't stored"
+  exit 1
+fi
 
 openssl pkcs8 -topk8 -nocrypt -outform DER -out "$work/key.pk8" <<<"$ANDROID_SIGNING_KEY"
 openssl x509 -out "$work/certificate.pem" <<<"$ANDROID_SIGNING_KEY"
