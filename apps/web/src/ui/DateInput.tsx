@@ -1,8 +1,8 @@
-import { type KeyboardEvent, useRef, useState } from "react";
+import { type KeyboardEvent, use, useRef, useState } from "react";
 import { Popover } from "react-aria-components";
 import { Calendar } from "./Calendar";
 import { type CalendarState, type CalendarStep, calendarKey, openCalendar } from "./calendarState";
-import type { ControlProps } from "./Dialog";
+import { type ControlProps, RecordFieldsDisabled } from "./Dialog";
 import { Icon } from "./Icon";
 import { hasMouse } from "./media";
 
@@ -23,9 +23,14 @@ const isOpener = ({ key, altKey }: KeyboardEvent) =>
 export function DateInput({ field, value, max, canClear, onChange }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [calendar, setCalendar] = useState<CalendarState | null>(null);
-  const open = () => setCalendar(openCalendar(value, max));
+  const disabled = use(RecordFieldsDisabled);
+  if (disabled && calendar) setCalendar(null);
+  const open = () => {
+    if (!disabled) setCalendar(openCalendar(value, max));
+  };
 
   function step(next: CalendarStep) {
+    if (disabled || input.current?.matches(":disabled")) return;
     if (next !== "closed" && "state" in next) {
       setCalendar(next.state);
       return;

@@ -10,7 +10,7 @@ import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
 import { type ReactNode, useState } from "react";
 import { DateInput } from "../ui/DateInput";
-import { type ControlProps, Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { type ControlProps, Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 
 interface Props {
@@ -39,7 +39,7 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
   }
 
   return (
-    <Dialog
+    <RecordDialog
       title="Update value"
       description={asset.name}
       submitLabel="Save value"
@@ -94,7 +94,7 @@ export function ValueDialog({ asset, worth, home, onSave, children, ...dialog }:
         </Field>
       </div>
       {children}
-    </Dialog>
+    </RecordDialog>
   );
 }
 

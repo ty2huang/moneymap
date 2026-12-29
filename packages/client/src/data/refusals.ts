@@ -28,6 +28,10 @@ export const refusalText = (error: ErrorMessage | undefined) =>
 
 // With allOrNothing, the edits that nothing was wrong with are refused too, without an error.
 export function refusedText(refused: readonly RefusedEdit[]): string {
+  if (refused[0]?.reason === "offline")
+    return "Couldn’t save. Try again when your home server reconnects.";
+  if (refused[0]?.reason === "review")
+    return "The records changed. Review your unconfirmed changes.";
   const [error] = refused.flatMap(({ errors }) => errors);
   const count = refused.length === 1 ? "A change" : `${refused.length} changes`;
   return `${count} couldn’t be saved. ${refusalText(error)}`;

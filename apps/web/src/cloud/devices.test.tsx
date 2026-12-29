@@ -235,7 +235,7 @@ test("keeps edits that aren’t saved yet when this device would be removed", as
   await press("Remove Chrome on Linux");
   await press("Remove device");
   expect(
-    await screen.findByText("You can remove this device once your changes are saved."),
+    await screen.findByText("You can remove this device once your changes are saved or reviewed."),
   ).toBeDefined();
   expect(changed).not.toHaveBeenCalled();
   unsaved = 0;

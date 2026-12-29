@@ -14,7 +14,7 @@ import { currencySymbol } from "@moneymap/client/lib/money";
 import { useId, useState } from "react";
 import { useHomeCurrency, useHousehold, useHouseholdState } from "../app/household";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 
 const INSTITUTIONS = [
@@ -74,7 +74,7 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
   }
 
   return (
-    <Dialog
+    <RecordDialog
       title={account ? "Edit account" : "Add an account"}
       size="lg"
       submitLabel={account ? "Save changes" : "Add account"}
@@ -257,6 +257,6 @@ export function AccountForm({ account, onSave, ...dialog }: Props) {
           </Field>
         )}
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

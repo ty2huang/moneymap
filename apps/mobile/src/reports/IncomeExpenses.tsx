@@ -50,10 +50,14 @@ export function IncomeExpenses() {
   const { client, me, views } = useHousehold();
   const router = useRouter();
   const today = useToday();
+  const isLive = useHouseholdState((s) => s.status === "live");
   const records = useHouseholdState((s) => s.records);
   const startFrom = startFor(useSettings(), "incomeExpenses");
   const { mode, dates: chosen } = useStore(views.incomeExpenses);
-  const { report, sections, hidden, shownMode } = useSections(mode);
+  const { report, sections, hidden: savedHidden, shownMode } = useSections(mode);
+  const [showAllOffline, setShowAllOffline] = useState(false);
+  if (isLive && showAllOffline) setShowAllOffline(false);
+  const hidden = showAllOffline && !isLive ? [] : savedHidden;
 
   const cells = report?.cells;
   const period = periodOf(periodStill(chosen, startFrom), startFrom);
@@ -89,7 +93,7 @@ export function IncomeExpenses() {
               today={today}
               onChoose={chooseDates}
             />
-            {choices.length > 0 && (
+            {isLive && choices.length > 0 && (
               <CategoryChip
                 choices={choices}
                 hidden={hidden}
@@ -121,7 +125,8 @@ export function IncomeExpenses() {
           what="amounts"
           onClear={() => {
             chooseDates(ALL);
-            if (hidden.length) saveHidden([]);
+            if (!isLive) setShowAllOffline(true);
+            else if (hidden.length) saveHidden([]);
           }}
         />
       )}

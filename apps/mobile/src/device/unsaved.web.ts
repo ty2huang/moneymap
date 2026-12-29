@@ -10,6 +10,7 @@ export function unsavedFile() {
     read: (): UnsavedCommit[] => [],
     write(commits: UnsavedCommit[]) {
       count = commits.length;
+      return true;
     },
     atRisk: () => count,
   };

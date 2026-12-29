@@ -54,7 +54,7 @@ function OpenLocal(props: { me: Member; people: Member[]; onSwitch: (p: Member) 
   function switchTo(person: Member, client: HouseholdClient) {
     if (person === me) return;
     if (client.store.getState().unsaved) {
-      toast("You can switch once your changes are saved.", "info");
+      toast("You can switch once your changes are saved or reviewed.", "info");
     } else onSwitch(person);
   }
 
