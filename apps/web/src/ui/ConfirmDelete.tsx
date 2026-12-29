@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Dialog } from "./Dialog";
+import { RecordDialog } from "./Dialog";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -11,9 +11,16 @@ interface Props {
 }
 
 export const ConfirmDelete = ({ title, onDelete, children, ...dialog }: Props) => (
-  <Dialog title={title} size="sm" submitLabel="Delete" isDanger onSubmit={onDelete} {...dialog}>
+  <RecordDialog
+    title={title}
+    size="sm"
+    submitLabel="Delete"
+    isDanger
+    onSubmit={onDelete}
+    {...dialog}
+  >
     <p className="confirm-text">{children}</p>
-  </Dialog>
+  </RecordDialog>
 );
 
 export const DeleteButton = ({ onClick }: { onClick: () => void }) => (

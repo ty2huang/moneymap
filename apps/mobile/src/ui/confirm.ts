@@ -1,4 +1,6 @@
+import { canEditRecords, type HouseholdClient } from "@moneymap/client/data/client";
 import { Alert, Platform } from "react-native";
+import { toast } from "./toast";
 
 interface Question {
   title: string;
@@ -24,4 +26,18 @@ export function confirm({ title, text, action, isDanger = false, onConfirm }: Qu
     ],
     { cancelable: true },
   );
+}
+
+export function confirmEdit(client: HouseholdClient, question: Question) {
+  const { epoch } = client.store.getState();
+  confirm({
+    ...question,
+    onConfirm() {
+      if (client.epoch !== epoch || !canEditRecords(client.store.getState())) {
+        toast("Couldn’t make this change. Check the latest records and try again.", "bad");
+        return;
+      }
+      question.onConfirm();
+    },
+  });
 }

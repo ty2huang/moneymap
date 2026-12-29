@@ -117,7 +117,7 @@ function Save-Screen($name) {
   New-Item -ItemType Directory -Force screenshots | Out-Null
   $picture.Save("$PWD\screenshots\$name.png")
 }
-function Test-InFront($button) {
+function Get-Cover($button) {
   $walker = [Windows.Automation.TreeWalker]::ControlViewWalker
   $window = $button
   while (($parent = $walker.GetParent($window)) -ne [Windows.Automation.AutomationElement]::RootElement) { $window = $parent }
@@ -127,19 +127,19 @@ function Test-InFront($button) {
   foreach ($x in 0.1, 0.5, 0.9) {
     foreach ($y in 0.1, 0.5, 0.9) {
       $point = [Windows.Point]::new($area.X + $x * $area.Width, $area.Y + $y * $area.Height)
-      if ([Windows.Automation.AutomationElement]::FromPoint($point).Current.ProcessId -notin $processes) { return $false }
+      $top = [Windows.Automation.AutomationElement]::FromPoint($point).Current
+      if ($top.ProcessId -notin $processes) { return "$((Get-Process -Id $top.ProcessId -ErrorAction SilentlyContinue).ProcessName) with '$($top.Name)'" }
     }
   }
-  return $true
 }
 # With the mouse, because Windows decides by that which window may come to the front.
 function Push-Button($name, $picture) {
   $button = Wait-Button $name
   Start-Sleep 1
   if ($picture) { Save-Screen $picture }
-  if (-not (Test-InFront $button)) {
+  if ($cover = Get-Cover $button) {
     Save-Screen 'covered'
-    Fail "another window covers the question with the button $name"
+    Fail "$cover covers the question with the button $name"
   }
   $point = $button.GetClickablePoint()
   [Windows.Forms.Cursor]::Position = [Drawing.Point]::new($point.X, $point.Y)
@@ -160,6 +160,15 @@ function Wait-Closed {
   }
   Save-Screen 'open'
   Fail 'the uninstaller is still open'
+}
+
+# GitHub's Windows 11 for ARM starts with a setup screen that takes every click, even on windows in front of it. Once
+# that's closed, Windows opens its search, which takes the first one.
+# https://github.com/actions/runner-images/issues/14069
+if ($setup = Get-Process WWAHost -ErrorAction SilentlyContinue) {
+  Stop-Process $setup -Force
+  Start-Sleep 10
+  [Windows.Forms.SendKeys]::SendWait('{ESC}')
 }
 
 Step 'Uninstall by hand, but cancel'

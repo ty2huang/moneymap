@@ -76,15 +76,17 @@ test("a symbol that’s typed without its exchange gets it afterwards, once the 
   const client = clientThatFinds({ NEW: [["TSXV", "NEW", "New Mines Ltd."]] });
   const answer = client.ask;
   client.ask = () => Promise.reject(new Error("offline"));
-  client.store.setState({ status: "connecting" });
   const { source, saved } = sourceWith(client);
   const [row] = source.read().rows;
   if (!row) throw new Error("There's no row");
   source.edit([{ row, patch: { symbol: "NEW", exchange: "" } }]);
   await new Promise((resolve) => setTimeout(resolve));
+  client.store.setState({ status: "connecting" });
+  expect(source.read().canEdit).toBe(false);
   expect(saved).toHaveLength(1);
   client.ask = answer;
   client.store.setState({ status: "live" });
+  expect(source.read().canEdit).toBe(true);
   await expect.poll(() => saved.length).toBe(2);
   expect(saved[1]).toEqual({
     op: "update",
@@ -112,6 +114,23 @@ test("a trade needs a name unique across the whole household", () => {
   const result = readBlock(block, columns, blank);
   expect(result.changes).toEqual([]);
   expect(result.skippedRows).toHaveLength(2);
+});
+
+test("a pending exchange lookup cannot edit a restored trade", async () => {
+  const client = clientThatFinds({ NEW: [["TSXV", "NEW", "New Mines Ltd."]] });
+  const answer = client.ask;
+  client.ask = () => Promise.reject(new Error("offline"));
+  const { source, saved } = sourceWith(client);
+  const [row] = source.read().rows;
+  if (!row) throw new Error("There's no row");
+  source.edit([{ row, patch: { symbol: "NEW", exchange: "" } }]);
+  await new Promise((resolve) => setTimeout(resolve));
+  client.store.setState({ status: "connecting" });
+  Object.assign(client, { epoch: "restored" });
+  client.ask = answer;
+  client.store.setState({ status: "live" });
+  await new Promise((resolve) => setTimeout(resolve));
+  expect(saved).toHaveLength(1);
 });
 
 test("a copied trade stays the same stock in an account with another currency", async () => {

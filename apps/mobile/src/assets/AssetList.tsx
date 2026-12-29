@@ -15,7 +15,7 @@ import {
 } from "../household/household";
 import { Button, TextLink } from "../ui/Button";
 import { Card, Empty } from "../ui/Card";
-import { confirm } from "../ui/confirm";
+import { confirm, confirmEdit } from "../ui/confirm";
 import { Fab } from "../ui/Fab";
 import { ListPage } from "../ui/Page";
 import { type Action, Actions, Chooser, Sheet, SheetBody } from "../ui/Sheet";
@@ -215,7 +215,7 @@ function Menu({ asset: a, onOpen, onLinkLoan, onUpdate, onClose }: MenuProps) {
     icon: "trash",
     isDanger: true,
     onPress: () =>
-      confirm({
+      confirmEdit(client, {
         title: `Delete ${a.name}?`,
         text: "This permanently removes the asset and its values, also from your past net worth. If you sold it, “Mark as sold” keeps the record instead.",
         action: "Delete",

@@ -99,6 +99,8 @@ try {
   if (-not $updater) { Fail "the updater isn't running" }
   taskkill.exe /F /T /PID $updater.Id | Out-Host
   Stop-Process $asking -ErrorAction SilentlyContinue
+  # Setup only leaves such a file if it was cut off while writing.
+  if ($hasSetup) { New-Item "$folder\is-0123456789.tmp" | Out-Null }
   # The way it starts with the computer. Not with Start-Service, which fails if the service has already ended.
   sc.exe start MoneyMapUpdater | Out-Host
   if ($LASTEXITCODE -ne 0) { Fail "the updater didn't start" }

@@ -29,7 +29,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { accountOptions } from "../accounts/options";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHousehold,
   useHouseholdState,
   useTrades,
@@ -60,7 +60,7 @@ export function TradeForm() {
   const params = useLocalSearchParams<Params>();
   const { trades: view } = useHousehold().views;
   const data = useTrades();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   const records = useHouseholdState((s) => s.records.account);
   // As it was when the form opened, because someone else can change it meanwhile.
   const [row] = useState(() => {

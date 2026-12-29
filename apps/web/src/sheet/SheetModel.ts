@@ -53,7 +53,7 @@ interface Inputs<R, P> {
 interface Extras<R, P> {
   selected: Selected;
   editing: Editing<P> | null;
-  isFilling: boolean;
+  fillStart: Selected | null;
   popup: Popup<R> | null;
   dayLimit: number;
 }
@@ -86,7 +86,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const extras: Extras<R, P> = {
       selected: nothing,
       editing: null,
-      isFilling: false,
+      fillStart: null,
       popup: null,
       dayLimit: DAY_LIST_STEP,
     };
@@ -110,7 +110,9 @@ export class SheetModel<R extends SheetRow, P extends object> {
     // existing row, which typing would change.
     if (isOnBlank && !this.state.popup) screen.focus();
     return () => {
-      if (this.#screen === screen) this.#screen = this.#days;
+      if (this.#screen !== screen) return;
+      this.#screen = this.#days;
+      this.cancelFill();
     };
   }
 
@@ -144,12 +146,28 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const data = this.source.read();
     if (this.#isEditing || data === this.state.data) return;
     const { editing } = this.state;
+    if (!data.canEdit && this.state.data.canEdit) {
+      this.#draw(this.#after({ data, editing: null, ...this.#withoutFill() }));
+      if (editing) {
+        toast("Editing stopped. The unfinished cell wasn’t saved.", "info");
+        this.#screen.focus();
+      }
+      return;
+    }
     const next = this.#after({ data });
     const isGone = editing !== null && !next.rows.some((row) => row.id === editing.id);
     this.#draw(isGone ? { ...next, editing: null } : next);
     if (!isGone) return;
     toast("Someone deleted the row you were editing.", "info");
     this.#screen.focus();
+  }
+
+  #withoutFill() {
+    return { selected: this.state.fillStart ?? this.state.selected, fillStart: null };
+  }
+
+  cancelFill() {
+    if (this.state.fillStart) this.set(this.#withoutFill());
   }
 
   set(patch: Partial<Inputs<R, P> & Extras<R, P>>) {
@@ -170,11 +188,22 @@ export class SheetModel<R extends SheetRow, P extends object> {
   #derive(
     was: SheetState<R, P> | null,
     { data, isPhone, view, added }: Inputs<R, P>,
-    { selected, editing, isFilling, popup, dayLimit }: Extras<R, P>,
+    { selected, editing, fillStart, popup, dayLimit }: Extras<R, P>,
   ): SheetState<R, P> {
     const isSame =
       was?.data === data && was.isPhone === isPhone && was.view === view && was.added === added;
     const listed = isSame ? was : this.#list(was, { data, isPhone, view, added });
+    // Following just the endpoints of a fill could include a row another device inserted between them.
+    if (
+      fillStart &&
+      was &&
+      listed.arrangement !== was.arrangement &&
+      (listed.arrangement.length !== was.arrangement.length ||
+        listed.arrangement.some((id, index) => id !== was.arrangement[index]))
+    ) {
+      selected = fillStart;
+      fillStart = null;
+    }
     return {
       data,
       isPhone,
@@ -186,7 +215,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
       rows: listed.rows,
       selected: followRows(selected, listed.rows),
       editing,
-      isFilling,
+      fillStart: fillStart && followRows(fillStart, listed.rows),
       popup,
       dayLimit,
     };
@@ -300,6 +329,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   }
 
   edit(changes: Change<R, P>[]): Edited {
+    if (!this.state.data.canEdit) return { added: [], errors: ["You can’t edit right now."] };
     // The source reports the change before it returns the new rows' ids. Following it at once
     // would sort those rows by date instead of putting them last.
     this.#isEditing = true;
@@ -318,6 +348,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   }
 
   remove(rows: R[]) {
+    if (!this.state.data.canEdit) return;
     this.source.remove(rows);
     toast(deletedText(rows.length, this.source.noun, this.state.isPhone), "info");
     this.#screen.focus();
