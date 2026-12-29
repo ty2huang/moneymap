@@ -29,7 +29,7 @@ export function leave(
   confirm({
     title: isKept ? `${how} before your changes are saved?` : `${how} and lose your changes?`,
     text: isKept
-      ? `This phone keeps your last ${changes}, encrypted, and saves ${them} the next time you open ${household} here.`
+      ? `This phone keeps your last ${changes} encrypted. When you open ${household} here again, MoneyMap will retry ${them} or ask you to review ${them}.`
       : `Your last ${changes} didn’t reach the computer that keeps ${household}, and this phone couldn’t keep ${them}.`,
     action: how,
     isDanger: !isKept,

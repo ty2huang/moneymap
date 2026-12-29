@@ -37,7 +37,7 @@ import { Button, ButtonRow } from "../ui/Button";
 import { Card, Empty, Part, Rows } from "../ui/Card";
 import { Chips } from "../ui/Chip";
 import { changeColor, changeText } from "../ui/change";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { DatedAmounts } from "../ui/DatedAmounts";
 import { ListPage } from "../ui/Page";
 import { Pill } from "../ui/Pill";
@@ -262,7 +262,7 @@ function Prices({ stock, onClose }: { stock: HeldStock; onClose: () => void }) {
   const records = useHouseholdState((s) => s.records);
   const canEdit = useCanEdit();
   const remove = (id: string, date: string) =>
-    confirm({
+    confirmEdit(client, {
       title: "Delete this price?",
       text: `It’s the one typed in for ${fmtDate(date)}.`,
       action: "Delete",

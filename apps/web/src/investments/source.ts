@@ -1,4 +1,5 @@
 import { sortedAccounts } from "@moneymap/client/data/accounts";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Records } from "@moneymap/client/data/model";
 import { blankTrade } from "@moneymap/client/investments/form";
 import { lookupsOf, withExchange } from "@moneymap/client/investments/lookups";
@@ -60,10 +61,11 @@ export function tradeSource(household: Household): TradeSource {
   );
 
   function read(): TradeData {
-    const { records, role } = client.store.getState();
+    const state = client.store.getState();
+    const { records } = state;
     const { home, startFrom } = sheetSettings(records, "investments");
     const rows = rowsOf(records.trade, records.account, securities.names.getState());
-    return dataOf(rows, sheetOf(records.account, home, role !== "viewer"), startFrom);
+    return dataOf(rows, sheetOf(records.account, home, canEditRecords(state)), startFrom);
   }
 
   const sheet = recordSheet<TradeRow, TradePatch, TradeData>(
@@ -75,8 +77,10 @@ export function tradeSource(household: Household): TradeSource {
   );
   // It can bring back a symbol whose exchange was never found.
   async function takeStep(step: () => Promise<void>) {
+    const epoch = client.epoch;
     const before = client.store.getState().records.trade;
     await step();
+    if (client.epoch !== epoch) return;
     const changed = [...client.store.getState().records.trade.values()].filter(
       (x) => before.get(x.id) !== x,
     );

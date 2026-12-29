@@ -21,7 +21,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { accountOptions } from "../accounts/options";
-import { saveEdits, useCanEdit, useHousehold, useTransactions } from "../household/household";
+import { saveEdits, useHasEditAccess, useHousehold, useTransactions } from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { DescriptionField } from "../records/DescriptionField";
 import { BigAmount } from "../ui/BigAmount";
@@ -51,7 +51,7 @@ export function TransactionForm() {
   const params = useLocalSearchParams<Params>();
   const { transactions: view } = useHousehold().views;
   const data = useTransactions();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   // As it was when the form opened, because someone else can change it meanwhile.
   const [row] = useState(() => rowFor(params, data, view.getState().accountId));
   if (canEdit && row) return <Form row={row} data={data} isTypeGiven={Boolean(params.type)} />;

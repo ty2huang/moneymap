@@ -1,3 +1,4 @@
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { HouseholdSettings } from "@moneymap/client/data/model";
 import { startText } from "@moneymap/client/data/startDate";
 import {
@@ -19,7 +20,7 @@ import { toast } from "../ui/toast";
 export function PreferencesPage() {
   const { client } = useHousehold();
   const settings = useSettings();
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   if (!settings) return null;
 
   const save = (patch: Partial<HouseholdSettings>) =>

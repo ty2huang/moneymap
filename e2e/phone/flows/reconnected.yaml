@@ -1,0 +1,19 @@
+# Edit controls return after the phone has synchronized.
+appId: io.github.ty2huang.moneymap.staging
+---
+- extendedWaitUntil:
+    visible: Add transaction
+    timeout: 60000
+- tapOn: Add transaction
+- tapOn:
+    id: Amount
+- inputText: "3.35"
+- assertVisible:
+    id: Amount
+    text: "3[.]35"
+- tapOn:
+    id: Payee
+- inputText: Bus fare
+- tapOn:
+    id: submit
+- assertVisible: ".*Bus fare.*"

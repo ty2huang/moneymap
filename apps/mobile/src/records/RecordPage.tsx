@@ -1,11 +1,11 @@
 import type { ReactNode } from "react";
 import { StyleSheet, View } from "react-native";
 import { History } from "../history/History";
-import { useCanEdit } from "../household/household";
+import { useCanEdit, useHousehold } from "../household/household";
 import { longDate } from "../lists/days";
 import { IconButton } from "../ui/Button";
 import { Part, Rows } from "../ui/Card";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { type Fact, FactRow } from "../ui/Fact";
 import { Page } from "../ui/Page";
 import { Txt } from "../ui/Txt";
@@ -33,6 +33,7 @@ interface Props {
 export function RecordPage(props: Props) {
   const { title, id, image, name, amount, amountColor, date, facts, children } = props;
   const { deleting, onEdit, onDelete, onBack } = props;
+  const { client } = useHousehold();
   const canEdit = useCanEdit();
   return (
     <Page
@@ -45,7 +46,7 @@ export function RecordPage(props: Props) {
               icon="trash"
               label="Delete"
               onPress={() =>
-                confirm({
+                confirmEdit(client, {
                   title: `Delete this ${title.toLowerCase()}?`,
                   text: deleting,
                   action: "Delete",
