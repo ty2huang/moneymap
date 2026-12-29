@@ -2,6 +2,7 @@ import type { Edit, Records, SharePrice } from "../data/model";
 import { priceEdit, pricesOf, type Share, shareKey } from "../data/prices";
 import type { Holding } from "../data/reports";
 import { e8Text, parseE8, priceText } from "../lib/shares";
+import { numberError } from "../lib/typedNumber";
 
 export interface PricePoint {
   id: string;
@@ -87,7 +88,9 @@ export function readPrices(
     if (price?.size && !price.isNegative) {
       return priceEdit(share, typed.date, price.size, records) ?? [];
     }
-    problems.prices[shareKey(share)] = text ? "Enter a price above 0." : "Enter a price.";
+    problems.prices[shareKey(share)] = text
+      ? numberError(text, "Enter a price above 0.")
+      : "Enter a price.";
     return [];
   });
   const isFine = !problems.date && !Object.keys(problems.prices).length;

@@ -93,7 +93,7 @@ test("what didn’t arrive is a fee, or interest on a loan", () => {
 test("the form says what the part that didn’t arrive is", () => {
   const { account } = recordsWith(transfer());
   const row = blankTransfer(account, "2026-12-01", "chequing", "mortgage");
-  const typed = { ...fieldsOf(row), sent: "1,000", received: "400" };
+  const typed = { ...fieldsOf(row), sent: "1,000.00", received: "400" };
   const saying = (patch: Partial<typeof typed>) => {
     const { label, hint } = receivingOf({ ...typed, ...patch }, row, [...account.values()], "CAD");
     return [label, hint];

@@ -1,6 +1,7 @@
 import type { CategoryBook } from "../categories/book";
 import { fmtDate } from "../lib/dates";
 import { centsText, money, parseMoney } from "../lib/money";
+import { numberError } from "../lib/typedNumber";
 import type { LinkChange, LinkOption } from "./links";
 import type { TransactionRow } from "./rows";
 
@@ -155,7 +156,7 @@ export function readPicked(
   const fail = (id: string, message: string) => ({ problem: { id, message } });
   for (const [id, text] of picked) {
     const free = options.find((x) => x.id === id)?.free ?? 0;
-    if (!amountOf(text)) return fail(id, "Enter how much, or untick it.");
+    if (!amountOf(text)) return fail(id, numberError(text, "Enter how much, or untick it."));
     if (amountOf(text) > free) {
       const isLeft = isExpense ? "of this deposit is available" : "of this can still be paid back";
       return fail(id, `Only ${m(free)} ${isLeft}.`);

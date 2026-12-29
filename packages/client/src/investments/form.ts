@@ -2,6 +2,7 @@ import type { Records } from "../data/model";
 import type { Security } from "../data/securities";
 import { type Currency, centsText, parseMoney } from "../lib/money";
 import { e8Text, parseE8 } from "../lib/shares";
+import { numberError } from "../lib/typedNumber";
 import { currencyOf } from "./lookups";
 import { cashChange, NEW_ROW, type Stock, stockKey, type TradePatch, type TradeRow } from "./rows";
 import type { SecurityList } from "./SecurityList";
@@ -134,13 +135,16 @@ export function suggestedStocks(
 const feeOf = ({ fee }: TradeFields) => (fee.trim() ? parseMoney(fee) : { cents: 0 });
 
 // Null until there's enough to work it out.
-export const totalOf = (fields: TradeFields) =>
-  cashChange({
+export function totalOf(fields: TradeFields) {
+  const fee = feeOf(fields);
+  if (!fee) return null;
+  return cashChange({
     side: fields.side,
     shares: parseE8(fields.shares)?.size ?? null,
     price: parseE8(fields.price)?.size ?? null,
-    fee: Math.abs(feeOf(fields)?.cents ?? 0),
+    fee: Math.abs(fee.cents),
   });
+}
 
 export function readTrade(
   fields: TradeFields,
@@ -153,11 +157,13 @@ export function readTrade(
   const stock = readStockFields(fields, context);
   if (!stock) return fail("symbol", notASymbol(fields.symbol.trim()));
   const shares = parseE8(fields.shares);
-  if (!shares?.size) return fail("shares", "Enter how many shares.");
+  if (!shares?.size) return fail("shares", numberError(fields.shares, "Enter how many shares."));
   const price = parseE8(fields.price);
-  if (!price || price.isNegative) return fail("price", "Enter a price. Use 0 for a split.");
+  if (!price || price.isNegative) {
+    return fail("price", numberError(fields.price, "Enter a price. Use 0 for a split."));
+  }
   const fee = feeOf(fields);
-  if (!fee) return fail("fee", "Enter an amount, or leave it empty.");
+  if (!fee) return fail("fee", numberError(fields.fee, "Enter an amount, or leave it empty."));
   if (!fields.date) return fail("date", "Choose a date.");
   return {
     patch: {

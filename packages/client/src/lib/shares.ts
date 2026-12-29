@@ -14,8 +14,8 @@ export function parseE8(text: string): { size: number; isNegative: boolean } | n
     .replace(/\$|CA(?=\$)|US(?=\$)/g, "")
     .trim();
   const [, sign = "", rest = ""] = /^([+-]?)(.*)$/.exec(plain) ?? [];
-  const digits = plainDigits(rest, PLACES);
-  if (!digits || !/^(\d+\.?\d*|\.\d+)$/.test(digits)) return null;
+  const digits = plainDigits(rest);
+  if (!digits) return null;
   const size = Math.round(Number(`${digits}e${PLACES}`));
   return size > MOST ? null : { size, isNegative: sign === "-" && size > 0 };
 }

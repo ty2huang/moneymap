@@ -2,6 +2,7 @@ import { groupOf, isOwed } from "../data/accounts";
 import type { Account, AccountType, Member } from "../data/model";
 import { PLANS, planOf } from "../data/plans";
 import { type Currency, centsText, parseMoney } from "../lib/money";
+import { numberError } from "../lib/typedNumber";
 
 // What's typed in the form.
 export interface AccountFields {
@@ -62,7 +63,7 @@ export function ownerHint(fields: Pick<AccountFields, "type">): string | null {
 }
 
 function parsePercent(text: string): number | null {
-  const percent = /^(\d+\.?\d*|\.\d+)\s*%?$/.exec(text.trim().replace(",", "."))?.[1];
+  const percent = /^(\d+(?:\.\d*)?|\.\d+)\s*%?$/.exec(text.trim())?.[1];
   // Not × 1000, which would turn 1.0005 into 1000.4999.
   const thousandths = percent === undefined ? Number.NaN : Math.round(Number(`${percent}e3`));
   return thousandths <= 100_000 ? thousandths : null;
@@ -95,7 +96,10 @@ export function readAccount(
 
   const startBalance = parseMoney(fields.startBalance)?.cents;
   if (startBalance === undefined) {
-    problems.startBalance = "Enter a balance. Use 0 if it was empty.";
+    problems.startBalance = numberError(
+      fields.startBalance,
+      "Enter a balance. Use 0 if it was empty.",
+    );
   } else if (isOwed(group) && startBalance < 0) {
     problems.startBalance = "Enter the amount owed as a positive number.";
   }
@@ -103,12 +107,16 @@ export function readAccount(
   let creditLimit: number | null = null;
   if (group === "credit" && fields.creditLimit.trim()) {
     creditLimit = parseMoney(fields.creditLimit)?.cents ?? null;
-    if (creditLimit === null || creditLimit < 0) problems.creditLimit = "Enter a positive amount.";
+    if (creditLimit === null || creditLimit < 0) {
+      problems.creditLimit = numberError(fields.creditLimit, "Enter a positive amount.");
+    }
   }
   let interestRate: number | null = null;
   if (isOwed(group) && fields.interestRate.trim()) {
     interestRate = parsePercent(fields.interestRate);
-    if (interestRate === null) problems.interestRate = "Enter a rate between 0 and 100.";
+    if (interestRate === null) {
+      problems.interestRate = numberError(fields.interestRate, "Enter a rate between 0 and 100.");
+    }
   }
 
   if (startBalance === undefined || Object.keys(problems).length) return { problems };

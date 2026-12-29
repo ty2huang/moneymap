@@ -21,7 +21,11 @@ const read = (patch: Partial<AccountFields>) =>
 
 describe("an account’s form", () => {
   test("reads amounts as cents and rates as thousandths of a percent", () => {
-    const filled = { type: "creditCard", creditLimit: "$5,000", interestRate: "19.995%" } as const;
+    const filled = {
+      type: "creditCard",
+      creditLimit: "$5,000.00",
+      interestRate: "19.995%",
+    } as const;
     expect(read({ ...filled, startBalance: "1,250.40" })).toMatchObject({
       values: { startBalance: 125040, creditLimit: 500000, interestRate: 19995, ownerId: null },
     });
@@ -115,6 +119,7 @@ describe("an account’s form", () => {
     ["startBalance", { type: "mortgage", startBalance: "-5" }],
     ["creditLimit", { type: "creditCard", creditLimit: "-1" }],
     ["interestRate", { type: "mortgage", interestRate: "101" }],
+    ["interestRate", { type: "mortgage", interestRate: "4,125%" }],
   ])("explains what’s wrong with the %s", (field, patch) => {
     const result = read(patch);
     expect("problems" in result && Object.keys(result.problems)).toEqual([field]);
