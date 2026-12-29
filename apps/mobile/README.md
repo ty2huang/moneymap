@@ -30,6 +30,7 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 | ----------------------- | ------------------------------------------------------------------------------------------------ |
 | `MONEYMAP_CLOUD`        | Where the web app and the cloud are                                                              |
 | `MONEYMAP_EDITION`      | `release` for the real app. Otherwise it's MoneyMap Staging, which has its own id, icon and data |
+| `MONEYMAP_VERSION`      | The version that people see                                                                      |
 | `MONEYMAP_BUILD`        | A number that has to go up with every build that people install                                  |
 
 ## Test it
@@ -48,11 +49,11 @@ Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`]
 
 ## Release it
 
-The app is released with the web app and the cloud, and has their version, `apps/web/VERSION`. [One pull request and one approval](../cloud/README.md#put-it-online) release all three, so the app never needs something from the cloud that isn't online yet. If nothing that goes into the app changed since the last one, that's left out.
+The app is released with the web app and the cloud, and has their version, `apps/web/VERSION`. [One pull request and one approval](../cloud/README.md#put-it-online) release all three, so the app isn't out before the cloud that it needs. If nothing that goes into the app changed since the last one, that's left out.
 
-- **The pull request** builds the app, signs it with a key that's only for the test, and tests it in an Android emulator with the newest released server. It fails until the real key is stored.
+- **The pull request** tests the app in an Android emulator with the newest released server, like the label `phones` does. It also builds the real app, signs it with a key that's only for the test, and checks that it starts. It fails until `ANDROID_CERTIFICATE` is stored, but can't see if the key itself is.
 - **After the approval**, the app is signed first, so that a wrong key stops everything before it's online. Then the web app and the cloud go online, and the app is published last.
-- **If only publishing the app fails**, the web app and the cloud are online and stay so. Re-run the failed job.
+- **If only publishing the app fails**, the web app and the cloud are online and stay so. Re-run the failed job soon, because the download page already links to the app.
 
 Phones get it from the download page, which links to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open the download page on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
 
@@ -80,3 +81,5 @@ Phones only install an update that's signed with the same key as the app they ha
 **If the key is lost**, nobody can update the app. Everyone has to uninstall it, install one that's signed with a new key, sign in again and have the phone approved again. The records are safe on the home computer, but edits that a phone hasn't sent yet are gone. GitHub never shows a secret again, so only the copies from step 3 can bring it back.
 
 **If someone else gets it**, they can make an "update" that phones accept. Make a new key then, which means the same for everyone as losing it.
+
+After changing the key, or the cloud's address, delete `MoneyMap.apk` from the release `android`. The next release then includes the app even if nothing else in it changed.

@@ -148,8 +148,8 @@ jobs:
     steps:
       # Pull requests can't see the key itself.
       - run: |
-          if [[ -z $ANDROID_CERTIFICATE ]]; then
-            echo "::error::The app can't be signed yet. See \"The signing key\" in apps/mobile/README.md."
+          if ! grep --quiet --ignore-case --extended-regexp '([0-9a-f]{2}:){31}[0-9a-f]{2}' <<<"$ANDROID_CERTIFICATE"; then
+            echo "::error::The variable ANDROID_CERTIFICATE has no SHA-256 fingerprint. See \"The signing key\" in apps/mobile/README.md."
             exit 1
           fi
         env:
@@ -203,8 +203,12 @@ jobs:
   release:
     name: Release it
     needs: [test, app, build-app]
-    # The app is left out if it didn't change, or when going back.
-    if: ${{ !cancelled() && !failure() && github.event_name != 'pull_request' }}
+    # The app is left out if it didn't change, or when going back. The results are named, because a job that took too long
+    # counts as cancelled, not as failed.
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && needs.test.result == 'success' &&
+      (needs.build-app.result == 'success' || github.event_name == 'workflow_dispatch' ||
+      needs.app.result == 'success' && !needs.app.outputs.changed)
     runs-on: ubuntu-latest
     timeout-minutes: 15
     # Waits here for approval.
@@ -223,11 +227,12 @@ jobs:
       - name: Check that nothing was released since the tests
         run: |
           server=$(gh release view --json tagName --jq .tagName)
-          if [[ $ONLINE != "$TESTED_ONLINE" || $server != "$TESTED_SERVER" ]]; then
+          if [[ ($ONLINE != "$TESTED_ONLINE" && $ONLINE != "$COMMIT") || $server != "$TESTED_SERVER" ]]; then
             echo "::error::Something was released since the tests. Re-run all jobs."
             exit 1
           fi
         env:
+          COMMIT: ${{ needs.test.outputs.commit }}
           ONLINE: ${{ steps.online.outputs.commit }}
           TESTED_ONLINE: ${{ needs.test.outputs.online }}
           TESTED_SERVER: ${{ needs.test.outputs.server }}
@@ -283,26 +288,21 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: write
+      deployments: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-          fetch-depth: 0
-      - id: app
-        uses: ./.github/actions/published-app
-        with:
-          release: android
-          file: MoneyMap.apk
-          commit: HEAD
-      - name: Check that a newer one isn't published
-        if: steps.app.outputs.commit != ''
+      - id: online
+        uses: ./.github/actions/online
+      - name: Check that the cloud it was made for is still online
         run: |
-          if [[ $PUBLISHED != "$GITHUB_SHA" ]] && git merge-base --is-ancestor HEAD "$PUBLISHED"; then
-            echo "::error::A newer app is published, and phones refuse an older one."
+          if [[ $ONLINE != "$GITHUB_SHA" ]]; then
+            echo "::error::Something was released since. The next release includes the app."
             exit 1
           fi
         env:
-          PUBLISHED: ${{ steps.app.outputs.commit }}
+          ONLINE: ${{ steps.online.outputs.commit }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: signed-app
