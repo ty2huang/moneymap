@@ -22,14 +22,14 @@ const moneyFields = new Set([
 
 const words = (name: string) => name.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`);
 
-function display(field: string, value: unknown, records: Records): string {
+function display(field: string, value: unknown, records: Records | null): string {
   if (value == null || value === "") return "blank";
   if (typeof value === "number") {
     if (moneyFields.has(field)) return centsText(value);
     if (field === "shares" || field === "price") return e8Text(value);
     if (field === "interestRate") return `${value / 1000}%`;
   }
-  if (typeof value === "string" && field.endsWith("Id")) {
+  if (records && typeof value === "string" && field.endsWith("Id")) {
     const linked =
       records.account.get(value) ?? records.category.get(value) ?? records.asset.get(value);
     if (linked) return linked.name;
@@ -42,17 +42,17 @@ function display(field: string, value: unknown, records: Records): string {
 export const waitingForReview =
   "Waiting for the home server to confirm the latest records before comparing these changes.";
 
-export function describeCommit(commit: UnsavedCommit, records: Records): string {
+export function describeCommit(commit: UnsavedCommit, records: Records | null): string {
   return commit.edits
     .map((edit, index) => describeEdit(edit, records, commit.deleted?.[index]))
     .join("\n\n");
 }
 
-function describeEdit(edit: Edit, records: Records, deleted: object | undefined): string {
-  const current = records[edit.kind].get(edit.id);
+function describeEdit(edit: Edit, records: Records | null, deleted: object | undefined): string {
+  const current = records?.[edit.kind].get(edit.id);
   const action = { create: "Add", update: "Edit", delete: "Delete" }[edit.op];
   const lines = [`${action} ${words(edit.kind)}`];
-  if (edit.op !== "create") {
+  if (records && edit.op !== "create") {
     if (!current) lines.push("No matching record");
     else {
       const label = [
@@ -78,9 +78,11 @@ function describeEdit(edit: Edit, records: Records, deleted: object | undefined)
       : edit.op === "update"
         ? edit.patch
         : (edit.expected ?? deleted);
+  if (edit.op === "delete" && fields)
+    lines.push(current ? "Current → original when deleted" : "Original when deleted");
   for (const [field, value] of Object.entries(fields ?? {})) {
     if (field === "id") continue;
-    const before = edit.op !== "delete" && current ? Reflect.get(current, field) : undefined;
+    const before = current ? Reflect.get(current, field) : undefined;
     const from = before === undefined ? "" : `${display(field, before, records)} → `;
     lines.push(`${words(field)}  ${from}${display(field, value, records)}`);
   }

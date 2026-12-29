@@ -13,6 +13,50 @@ interface Options {
 const FAR_ENOUGH = 5;
 const EDGE = 80;
 
+// Escape can cancel a drag long before the pointer is released.
+function suppressDragClick(list: HTMLElement, pointerId: number, released: boolean) {
+  const guard = new AbortController();
+  const options = { capture: true, signal: guard.signal };
+  const stop = () => guard.abort();
+  const afterRelease = () => setTimeout(stop);
+  if (released) afterRelease();
+  else {
+    window.addEventListener(
+      "pointerup",
+      (e) => {
+        if (e.pointerId === pointerId) afterRelease();
+      },
+      options,
+    );
+    window.addEventListener(
+      "pointercancel",
+      (e) => {
+        if (e.pointerId === pointerId) stop();
+      },
+      options,
+    );
+  }
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerId === pointerId) stop();
+    },
+    options,
+  );
+  window.addEventListener("blur", stop, { signal: guard.signal });
+  window.addEventListener(
+    "click",
+    (e) => {
+      if (e.detail === 0 || !(e.target instanceof Node) || !list.contains(e.target)) return;
+      if ("pointerId" in e && e.pointerId !== pointerId) return;
+      e.stopPropagation();
+      e.preventDefault();
+      stop();
+    },
+    options,
+  );
+}
+
 const itemsIn = (list: Element) =>
   [...list.children].filter(
     (x): x is HTMLElement => x instanceof HTMLElement && "item" in x.dataset,
@@ -35,7 +79,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
 
     const { pointerId, clientX: startX, clientY: startY } = e;
     cancel.current?.();
-    cancel.current = () => finish(false);
+    cancel.current = () => finish("cancel");
     const listening = new AbortController();
     let x = startX;
     let y = startY;
@@ -73,7 +117,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
     function scrollNearEdge() {
       // Leaving the page or someone else deleting the item removes it without a pointer event.
       if (!item?.isConnected) {
-        finish(false);
+        finish("cancel");
         return;
       }
       const over = y < EDGE ? y - EDGE : Math.max(0, y - (window.innerHeight - EDGE));
@@ -83,7 +127,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       }
       frame = requestAnimationFrame(scrollNearEdge);
     }
-    function finish(isDropped: boolean) {
+    function finish(reason: "drop" | "cancel" | "pointercancel") {
       cancel.current = null;
       listening.abort();
       if (!ghost || !id) return;
@@ -92,14 +136,9 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       if (list.hasPointerCapture?.(pointerId)) list.releasePointerCapture(pointerId);
       document.body.classList.remove("is-dragging");
       setDrag(null);
-      if (!isDropped) return;
-      // The click that follows a drag mustn't also open the item's menu.
-      const swallow = (click: Event) => {
-        click.stopPropagation();
-        click.preventDefault();
-      };
-      window.addEventListener("click", swallow, { capture: true });
-      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      if (list.isConnected && reason !== "pointercancel")
+        suppressDragClick(list, pointerId, reason === "drop");
+      if (reason !== "drop") return;
 
       const index = order.indexOf(id);
       if (!item?.isConnected || index === ids.indexOf(id)) return;
@@ -116,7 +155,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       (move) => {
         if (!isThisOne(move)) return;
         if (!item.isConnected) {
-          finish(false);
+          finish("cancel");
           return;
         }
         x = move.clientX;
@@ -129,14 +168,16 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       },
       { signal },
     );
-    document.addEventListener("pointerup", (up) => isThisOne(up) && finish(true), { signal });
-    document.addEventListener("pointercancel", (e) => isThisOne(e) && finish(false), { signal });
+    document.addEventListener("pointerup", (up) => isThisOne(up) && finish("drop"), { signal });
+    document.addEventListener("pointercancel", (e) => isThisOne(e) && finish("pointercancel"), {
+      signal,
+    });
     document.addEventListener(
       "keydown",
       (key) => {
         if (key.key !== "Escape" || !ghost) return;
         key.stopPropagation();
-        finish(false);
+        finish("cancel");
       },
       { signal, capture: true },
     );

@@ -36,7 +36,8 @@ test("reviewing a later save keeps earlier changes and compares with the latest 
     records: { ...records, account: new Map([[row.id, row]]) },
   }));
   const discardReviewed = vi.fn(() => true);
-  const client = { store, discardReviewed } as unknown as HouseholdClient;
+  const abandonReviewed = vi.fn(() => true);
+  const client = { store, discardReviewed, abandonReviewed } as unknown as HouseholdClient;
   render(
     <HouseholdContext value={{ me, people: [me], client }}>
       <ReviewChanges />
@@ -62,4 +63,14 @@ test("reviewing a later save keeps earlier changes and compares with the latest 
   expect(discardReviewed).not.toHaveBeenCalled();
   click("Remove this local copy");
   expect(discardReviewed).toHaveBeenCalledExactlyOnceWith("second");
+  act(() => store.setState({ status: "connecting" }));
+  click("Review unconfirmed changes (2)");
+  expect(await screen.findByText(/Waiting for the home server/)).toBeDefined();
+  expect(screen.queryByText(/already exists/)).toBeNull();
+  click("Discard without comparing…");
+  click("Go back");
+  expect(abandonReviewed).not.toHaveBeenCalled();
+  click("Discard without comparing…");
+  click("Discard permanently");
+  expect(abandonReviewed).toHaveBeenCalledExactlyOnceWith("first");
 });

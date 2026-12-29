@@ -259,7 +259,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
             </>
           ) : (
             // A restore invalidates every open record draft, including ones behind a history or delete dialog.
-            <Outlet key={NO_RECORDS.includes(path) ? "settings" : epoch} />
+            <Outlet key={NO_RECORDS.includes(path) || path === "/devices" ? "settings" : epoch} />
           )}
         </main>
       </div>

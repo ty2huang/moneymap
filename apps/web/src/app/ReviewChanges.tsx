@@ -8,10 +8,33 @@ export function ReviewChanges() {
   const { client } = useHousehold();
   const review = useHouseholdState((s) => s.review);
   const [position, show] = useState(-1);
+  const offline = useHouseholdState((s) => s.status !== "live");
+  const [abandon, setAbandon] = useState<string | null>(null);
   const commit = review[position];
   const records = useHouseholdState((s) => commit && recordsForReview(s));
+  if (abandon && (!offline || abandon !== commit?.commitId)) setAbandon(null);
   if (!review.length) return null;
   const close = () => show(-1);
+  if (commit && offline && abandon === commit.commitId) {
+    return (
+      <Dialog
+        key={`abandon-${commit.commitId}`}
+        title="Discard without checking the server?"
+        description="This tab has the only local copy. The server may never have received this save. Discarding it is permanent and won’t change any server records."
+        submitLabel="Discard permanently"
+        cancelLabel="Go back"
+        isDanger
+        onSubmit={() => {
+          if (client.abandonReviewed(commit.commitId)) close();
+        }}
+        onClose={() => setAbandon(null)}
+      >
+        <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+          {describeCommit(commit, null)}
+        </p>
+      </Dialog>
+    );
+  }
   return (
     <div className="callout callout-neutral" role="status">
       <button type="button" className="link" onClick={() => show(0)}>
@@ -22,7 +45,7 @@ export function ReviewChanges() {
           key={commit.commitId}
           title="Unconfirmed changes"
           description={`${reviewHelp} This copy is lost if you close or reload this tab.`}
-          submitLabel="Remove this local copy"
+          submitLabel={offline ? undefined : "Remove this local copy"}
           isWaiting={!records}
           cancelLabel="Keep in this tab"
           isDanger
@@ -55,7 +78,13 @@ export function ReviewChanges() {
                 </button>
               </div>
             )}
-            <p>{records ? describeCommit(commit, records) : waitingForReview}</p>
+            {!records && <p role="status">{waitingForReview}</p>}
+            <p>{describeCommit(commit, records ?? null)}</p>
+            {offline && (
+              <button className="link" type="button" onClick={() => setAbandon(commit.commitId)}>
+                Discard without comparing…
+              </button>
+            )}
           </div>
         </Dialog>
       )}

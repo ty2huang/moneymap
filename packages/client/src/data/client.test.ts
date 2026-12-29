@@ -369,6 +369,12 @@ test("an interrupted delete identifies the missing record and stays visible if r
   const text = describeCommit(held, after.store.getState().records);
   expect(text).toContain("No matching record");
   expect(text).toContain("Coffee");
+  const restored = {
+    ...after.store.getState().records,
+    transaction: new Map([[ID, { ...coffee, amount: 700 }]]),
+  };
+  expect(describeCommit(held, restored)).toContain("7.00 → 5.00");
+  expect(describeCommit(held, null)).not.toContain("No matching record");
   expect(after.discardReviewed(held.commitId)).toBe(false);
   expect(after.store.getState().review).toEqual([held]);
 });
@@ -430,6 +436,22 @@ test("waits for a durable pause before checking the epoch and stays held if late
   const reopened = await join("jordan", { unsaved });
   expect(reopened.store.getState().review).toHaveLength(1);
   expect(commit).not.toHaveBeenCalled();
+});
+
+test("only explicit abandonment can remove a tab's held copy during an outage", async () => {
+  const client = await join("jordan");
+  server.isLosingAnswers = true;
+  void add(client);
+  for (const socket of [...server.sockets]) socket.drop();
+  server.epoch = "restored";
+  await vi.advanceTimersByTimeAsync(5000);
+  const [held] = client.store.getState().review;
+  if (!held) throw new Error("Expected a held copy");
+  expect(client.abandonReviewed(held.commitId)).toBe(false);
+  for (const socket of [...server.sockets]) socket.drop();
+  expect(client.discardReviewed(held.commitId)).toBe(false);
+  expect(client.abandonReviewed(held.commitId)).toBe(true);
+  expect(client.store.getState().unsaved).toBe(0);
 });
 
 test("a restore holds an unconfirmed edit without changing the restored records", async () => {

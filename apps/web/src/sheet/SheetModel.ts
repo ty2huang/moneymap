@@ -110,7 +110,9 @@ export class SheetModel<R extends SheetRow, P extends object> {
     // existing row, which typing would change.
     if (isOnBlank && !this.state.popup) screen.focus();
     return () => {
-      if (this.#screen === screen) this.#screen = this.#days;
+      if (this.#screen !== screen) return;
+      this.#screen = this.#days;
+      if (this.state.isFilling) this.#store.setState({ isFilling: false });
     };
   }
 

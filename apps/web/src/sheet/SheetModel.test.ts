@@ -184,6 +184,16 @@ describe("a sheet", () => {
     },
   );
 
+  test("detaching the grid cancels a fill without writing", () => {
+    const { model, screen } = openSheet(ROWS);
+    const detach = model.show(screen);
+    const before = idsIn(model);
+    model.set({ isFilling: true });
+    detach();
+    expect(model.state.isFilling).toBe(false);
+    expect(idsIn(model)).toEqual(before);
+  });
+
   test("a disconnect with no cell open leaves focus alone", () => {
     const { screen, change } = openSheet(ROWS);
     vi.mocked(screen.focus).mockClear();

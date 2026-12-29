@@ -839,6 +839,16 @@ export class HouseholdClient {
   // Removes only the local copy. Nothing in the household changes.
   discardReviewed(commitId: string) {
     if (!recordsForReview(this.#store.getState())) return false;
+    return this.#removeReviewed(commitId);
+  }
+
+  // Only for a tab with no persistent copy, after the user confirms losing it without a comparison.
+  abandonReviewed(commitId: string) {
+    if (this.#options.unsaved || this.#store.getState().status === "live") return false;
+    return this.#removeReviewed(commitId);
+  }
+
+  #removeReviewed(commitId: string) {
     const remaining = this.#review.filter((commit) => commit.commitId !== commitId);
     if (remaining.length === this.#review.length || !this.#persist(remaining, commitId))
       return false;
