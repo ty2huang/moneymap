@@ -1,7 +1,7 @@
 import type { HouseholdClient, UnsavedCommit } from "@moneymap/client/data/client";
 import { noRecords } from "@moneymap/client/data/model";
 import { account } from "@moneymap/client/data/testRecords";
-import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "./household";
@@ -36,11 +36,18 @@ test("reviewing a later save keeps earlier changes and compares with the latest 
     records: { ...records, account: new Map([[row.id, row]]) },
   }));
   const discardReviewed = vi.fn(() => true);
-  const abandonReviewed = vi.fn(() => true);
+  const abandonReviewed = vi.fn((id: string) => {
+    store.setState((s) => ({
+      review: s.review.filter((c) => c.commitId !== id),
+      unsaved: s.unsaved - 1,
+    }));
+    return true;
+  });
   const client = { store, discardReviewed, abandonReviewed } as unknown as HouseholdClient;
   render(
     <HouseholdContext value={{ me, people: [me], client }}>
       <ReviewChanges />
+      <main id="main" tabIndex={-1} />
     </HouseholdContext>,
   );
   const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
@@ -73,4 +80,13 @@ test("reviewing a later save keeps earlier changes and compares with the latest 
   click("Discard without comparing…");
   click("Discard permanently");
   expect(abandonReviewed).toHaveBeenCalledExactlyOnceWith("first");
+  await waitFor(() =>
+    expect(document.activeElement).toBe(
+      screen.getByRole("button", { name: "Review unconfirmed changes (1)" }),
+    ),
+  );
+  click("Review unconfirmed changes (1)");
+  click("Discard without comparing…");
+  click("Discard permanently");
+  await waitFor(() => expect(document.activeElement).toBe(screen.getByRole("main")));
 });

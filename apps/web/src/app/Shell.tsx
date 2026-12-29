@@ -251,7 +251,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
           <Brand />
         </header>
         <ReviewChanges />
-        <main className="main" id="main">
+        <main className="main" id="main" tabIndex={-1}>
           {insteadOfRecords && title && !NO_RECORDS.includes(path) ? (
             <>
               <PageHeader title={title} canEdit />

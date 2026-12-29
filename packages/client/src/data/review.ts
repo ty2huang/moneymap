@@ -30,6 +30,10 @@ function display(field: string, value: unknown, records: Records | null): string
     if (field === "interestRate") return `${value / 1000}%`;
   }
   if (records && typeof value === "string" && field.endsWith("Id")) {
+    if (field === "expenseId" || field === "depositId") {
+      const transaction = records.transaction.get(value);
+      if (transaction) return `${words(field.slice(0, -2))} · ${recordLabel(transaction, records)}`;
+    }
     const linked =
       records.account.get(value) ?? records.category.get(value) ?? records.asset.get(value);
     if (linked) return linked.name;
@@ -42,34 +46,73 @@ function display(field: string, value: unknown, records: Records | null): string
 export const waitingForReview =
   "Waiting for the home server to confirm the latest records before comparing these changes.";
 
+// Display only. Sending snapshots as expected values would change which edits the server accepts.
+export function reviewDetails(edits: readonly Edit[], records: Records) {
+  const deleted: Record<number, { id: string }> = {};
+  const originalLabels: Record<number, string> = {};
+  edits.forEach(({ op, kind, id }, index) => {
+    if (op === "create") return;
+    const record = records[kind].get(id);
+    if (!record) return;
+    if (op === "delete") deleted[index] = record;
+    else originalLabels[index] = recordLabel(record, records);
+  });
+  return {
+    ...(Object.keys(deleted).length && { deleted }),
+    ...(Object.keys(originalLabels).length && { originalLabels }),
+  };
+}
+
+function recordLabel(record: object, records: Records): string {
+  return [
+    "date",
+    "asOf",
+    "name",
+    "payee",
+    "symbol",
+    "description",
+    "amount",
+    "accountId",
+    "assetId",
+    "fromId",
+    "toId",
+    "expenseId",
+    "depositId",
+    "plan",
+  ]
+    .flatMap((field) => {
+      const value = Reflect.get(record, field);
+      return value == null || value === "" ? [] : [display(field, value, records)];
+    })
+    .join(" · ");
+}
+
 export function describeCommit(commit: UnsavedCommit, records: Records | null): string {
   return commit.edits
-    .map((edit, index) => describeEdit(edit, records, commit.deleted?.[index]))
+    .map((edit, index) =>
+      describeEdit(edit, records, commit.deleted?.[index], commit.originalLabels?.[index]),
+    )
     .join("\n\n");
 }
 
-function describeEdit(edit: Edit, records: Records | null, deleted: object | undefined): string {
+function describeEdit(
+  edit: Edit,
+  records: Records | null,
+  deleted: object | undefined,
+  originalLabel?: string,
+): string {
   const current = records?.[edit.kind].get(edit.id);
   const action = { create: "Add", update: "Edit", delete: "Delete" }[edit.op];
   const lines = [`${action} ${words(edit.kind)}`];
   if (records && edit.op !== "create") {
     if (!current) lines.push("No matching record");
     else {
-      const label = [
-        "date",
-        "name",
-        "payee",
-        "symbol",
-        "description",
-        "amount",
-        "accountId",
-      ].flatMap((field) => {
-        const value = Reflect.get(current, field);
-        return value == null || value === "" ? [] : [display(field, value, records)];
-      });
-      if (label.length) lines.push(label.join(" · "));
+      const label = recordLabel(current, records);
+      if (label) lines.push(label);
     }
   }
+  if (edit.op === "update" && !current && originalLabel)
+    lines.push(`Original record · ${originalLabel}`, "Attempted changes");
   if (edit.op === "create" && current)
     lines.push("This record already exists. Check it before adding another.");
   const fields =

@@ -30,6 +30,7 @@ import {
 } from "./model";
 import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
+import { reviewDetails } from "./review";
 
 export const PROTOCOL = 4;
 // The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
@@ -128,6 +129,7 @@ interface Pending {
   edits: Edit[];
   shown: Edit[];
   deleted?: Record<number, AnyRecord>;
+  originalLabels?: Record<number, string>;
   allOrNothing: boolean;
   origin: Origin;
   // Its change set has been applied, so it no longer goes on top of the confirmed records.
@@ -792,18 +794,12 @@ export class HouseholdClient {
       return Promise.resolve(refuse(edits, "offline"));
     return new Promise((resolve) => {
       const records = this.#store.getState().records;
-      // Display only. Sending these as expected values would change which deletes the server accepts.
-      const deleted: Record<number, AnyRecord> = {};
-      edits.forEach(({ op, kind, id }, index) => {
-        const record = op === "delete" && records[kind].get(id);
-        if (record) deleted[index] = record;
-      });
       const pending: Pending = {
         epoch: this.#epoch,
         commitId: uuidv7(),
         edits,
         shown: [...edits, ...consequencesOf(edits, records)],
-        ...(Object.keys(deleted).length && { deleted }),
+        ...reviewDetails(edits, records),
         allOrNothing,
         origin,
         landed: false,

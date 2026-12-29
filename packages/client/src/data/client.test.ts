@@ -3,9 +3,9 @@ import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { householdClock, todayISO } from "../lib/dates";
 import { AccessRefused, HouseholdClient, PROTOCOL, type UnsavedCommit } from "./client";
-import type { Account, Page, Transaction } from "./model";
+import { type Account, noRecords, type Page, type Transaction } from "./model";
 import { fetchBalances } from "./reports";
-import { describeCommit } from "./review";
+import { describeCommit, reviewDetails } from "./review";
 import { TestDevice } from "./testDevice";
 
 class FakeServer {
@@ -438,6 +438,30 @@ test("waits for a durable pause before checking the epoch and stays held if late
   expect(commit).not.toHaveBeenCalled();
 });
 
+test("an offline reimbursement update identifies both original transactions", () => {
+  const deposit = {
+    ...coffee,
+    id: "refund",
+    date: "2026-12-02",
+    payee: "Jordan",
+    type: "income" as const,
+  };
+  const link = { id: "link", expenseId: coffee.id, depositId: deposit.id, amount: 250 };
+  const details = reviewDetails(
+    [{ op: "update", kind: "reimbursement", id: link.id, patch: { amount: 300 } }],
+    {
+      ...noRecords(),
+      transaction: new Map([
+        [coffee.id, coffee],
+        [deposit.id, deposit],
+      ]),
+      reimbursement: new Map([[link.id, link]]),
+    },
+  );
+  expect(details.originalLabels?.[0]).toContain("expense · 2026-12-01 · Coffee");
+  expect(details.originalLabels?.[0]).toContain("deposit · 2026-12-02 · Jordan");
+});
+
 test("only explicit abandonment can remove a tab's held copy during an outage", async () => {
   const client = await join("jordan");
   server.isLosingAnswers = true;
@@ -490,6 +514,10 @@ test("a restore holds an unconfirmed edit without changing the restored records"
   expect(rowOf(reopened)).toEqual(coffee);
   const [held] = reopened.store.getState().review;
   if (!held) throw new Error("The edit should still be here");
+  const offline = describeCommit(held, null);
+  expect(offline).toContain("Original record · 2026-12-01 · Coffee · 5.00");
+  expect(offline).toContain("amount  9.00");
+  expect(offline).not.toContain("→");
   reopened.discardReviewed(held.commitId);
   expect(unsaved.read()).toEqual([]);
   expect(reopened.store.getState()).toMatchObject({ unsaved: 0, review: [] });

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SheetModel, type SheetScreen } from "./SheetModel";
-import { rangeOf } from "./selection";
+import { rangeOf, spotAt } from "./selection";
 import type { SheetRow, SheetSource } from "./types";
 
 interface Row extends SheetRow {
@@ -184,15 +184,27 @@ describe("a sheet", () => {
     },
   );
 
-  test("detaching the grid cancels a fill without writing", () => {
-    const { model, screen } = openSheet(ROWS);
-    const detach = model.show(screen);
-    const before = idsIn(model);
-    model.set({ isFilling: true });
-    detach();
-    expect(model.state.isFilling).toBe(false);
-    expect(idsIn(model)).toEqual(before);
-  });
+  test.each(["detach", "disconnect", "cancel"])(
+    "%s restores the selection before a fill",
+    (cause) => {
+      const { model, screen, change } = openSheet(ROWS);
+      const detach = model.show(screen);
+      const records = () => model.state.rows.filter((row) => !row.isNew);
+      const before = records();
+      const cur = spotAt(model.state.rows, 0, 1);
+      const original = { cur, end: cur, isWhole: false };
+      model.set({
+        fillStart: original,
+        selected: { ...original, end: spotAt(model.state.rows, 2, 1) },
+      });
+      if (cause === "detach") detach();
+      else if (cause === "disconnect") change(ROWS, false);
+      else model.cancelFill();
+      expect(model.state.fillStart).toBeNull();
+      expect(model.state.selected).toEqual(original);
+      expect(records()).toEqual(before);
+    },
+  );
 
   test("a disconnect with no cell open leaves focus alone", () => {
     const { screen, change } = openSheet(ROWS);

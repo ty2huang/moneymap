@@ -357,6 +357,11 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const { editing, rows, selected } = this.#state;
     if (editing || e.target !== this.#table || !rows.length) return;
     const { key } = e;
+    if (this.#state.fillStart && key === "Escape") {
+      e.preventDefault();
+      this.#model.cancelFill();
+      return;
+    }
     const isMod = e.ctrlKey || e.metaKey;
     const isExtending = e.shiftKey;
     const { cur, end, isWhole } = selected;
@@ -444,9 +449,9 @@ export class GridController<R extends SheetRow, P extends object> implements She
       },
       { once: true },
     );
-    if (this.#state.isFilling) {
+    if (this.#state.fillStart) {
       const unsubscribe = this.#model.store.subscribe((state) => {
-        if (!state.isFilling) drag.abort();
+        if (!state.fillStart) drag.abort();
       });
       signal.addEventListener("abort", unsubscribe, { once: true });
     }
@@ -474,7 +479,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
     document.addEventListener("pointerup", stop, { signal });
     const cancel = () => {
       drag.abort();
-      if (this.#state.isFilling) this.#model.set({ isFilling: false });
+      this.#model.cancelFill();
     };
     window.addEventListener("blur", cancel, { signal });
     document.addEventListener(
@@ -497,17 +502,18 @@ export class GridController<R extends SheetRow, P extends object> implements She
   }
 
   #dragFill(pointerId: number) {
-    const base = rangeOf(this.#state.selected);
-    this.#model.set({ isFilling: true });
+    this.#model.set({ fillStart: this.#state.selected });
     this.#drag(
       pointerId,
       (r) => {
-        if (this.#state.isFilling)
-          this.#select(this.#spot(base.r1, base.c1), this.#spot(Math.max(base.r2, r), base.c2));
+        if (!this.#state.fillStart) return;
+        const base = rangeOf(this.#state.fillStart);
+        this.#select(this.#spot(base.r1, base.c1), this.#spot(Math.max(base.r2, r), base.c2));
       },
       () => {
-        if (!this.#state.isFilling) return;
-        this.#model.set({ isFilling: false });
+        if (!this.#state.fillStart) return;
+        const base = rangeOf(this.#state.fillStart);
+        this.#model.set({ fillStart: null });
         const { rows, selected } = this.#state;
         const block = filledBlock(base, selected.end.r, rows, this.#columns);
         if (block.targets.length) this.#report(this.#write(block));

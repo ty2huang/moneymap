@@ -53,7 +53,7 @@ interface Inputs<R, P> {
 interface Extras<R, P> {
   selected: Selected;
   editing: Editing<P> | null;
-  isFilling: boolean;
+  fillStart: Selected | null;
   popup: Popup<R> | null;
   dayLimit: number;
 }
@@ -86,7 +86,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const extras: Extras<R, P> = {
       selected: nothing,
       editing: null,
-      isFilling: false,
+      fillStart: null,
       popup: null,
       dayLimit: DAY_LIST_STEP,
     };
@@ -112,7 +112,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     return () => {
       if (this.#screen !== screen) return;
       this.#screen = this.#days;
-      if (this.state.isFilling) this.#store.setState({ isFilling: false });
+      this.cancelFill();
     };
   }
 
@@ -147,7 +147,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     if (this.#isEditing || data === this.state.data) return;
     const { editing } = this.state;
     if (!data.canEdit && this.state.data.canEdit) {
-      this.#draw(this.#after({ data, editing: null, isFilling: false }));
+      this.#draw(this.#after({ data, editing: null, ...this.#withoutFill() }));
       if (editing) {
         toast("Editing stopped. The unfinished cell wasn’t saved.", "info");
         this.#screen.focus();
@@ -160,6 +160,14 @@ export class SheetModel<R extends SheetRow, P extends object> {
     if (!isGone) return;
     toast("Someone deleted the row you were editing.", "info");
     this.#screen.focus();
+  }
+
+  #withoutFill() {
+    return { selected: this.state.fillStart ?? this.state.selected, fillStart: null };
+  }
+
+  cancelFill() {
+    if (this.state.fillStart) this.set(this.#withoutFill());
   }
 
   set(patch: Partial<Inputs<R, P> & Extras<R, P>>) {
@@ -180,7 +188,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   #derive(
     was: SheetState<R, P> | null,
     { data, isPhone, view, added }: Inputs<R, P>,
-    { selected, editing, isFilling, popup, dayLimit }: Extras<R, P>,
+    { selected, editing, fillStart, popup, dayLimit }: Extras<R, P>,
   ): SheetState<R, P> {
     const isSame =
       was?.data === data && was.isPhone === isPhone && was.view === view && was.added === added;
@@ -196,7 +204,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
       rows: listed.rows,
       selected: followRows(selected, listed.rows),
       editing,
-      isFilling,
+      fillStart: fillStart && followRows(fillStart, listed.rows),
       popup,
       dayLimit,
     };
