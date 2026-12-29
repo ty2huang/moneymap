@@ -8,7 +8,6 @@ on:
   # Only tests, so that nothing fails for the first time on main.
   pull_request:
     paths:
-      - .github/workflows/release-web.yml # TEMPORARY, to try this in its own pull request
       - apps/web/VERSION
   workflow_dispatch:
     inputs:
