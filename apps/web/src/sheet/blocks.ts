@@ -91,6 +91,7 @@ export function readBlock<R extends SheetRow, P extends object>(
     const row = target ?? blank;
     const textAt = (j: number) => (texts[i]?.[j] ?? "").trim();
     const given = covered.filter((_, j) => textAt(j)).map((col) => col.key);
+    if (!target && !given.length) return;
     let draft: R = row;
     let patch = {} as P;
     const cellProblems: string[] = [];

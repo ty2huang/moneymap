@@ -71,8 +71,10 @@ function sideColumn(
         isCurrent: !row.isNew && !row[side],
       },
     ],
-    parse(text): Parsed<TransferPatch> {
-      if (!sameAccountName(ELSEWHERE, text)) return parseAccount(accounts, text, patchOf);
+    parse(text, row): Parsed<TransferPatch> {
+      if (!sameAccountName(ELSEWHERE, text)) {
+        return parseAccount(accounts, text, row[side]?.id ?? null, patchOf);
+      }
       if (accounts.some((a) => sameAccountName(a.name, ELSEWHERE))) {
         return { error: `“${ELSEWHERE}” also means outside MoneyMap. Choose from the list.` };
       }

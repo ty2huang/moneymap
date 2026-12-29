@@ -254,8 +254,8 @@ export function tradeColumns(context: SheetContext, householdAccounts: Account[]
       },
       text: (row) => accountName(row.accountId),
       options: (row) => accountOptions(accounts, row.accountId, inAccount),
-      parse(text) {
-        const result = parseAccount(householdAccounts, text, inAccount);
+      parse(text, row) {
+        const result = parseAccount(householdAccounts, text, row.accountId, inAccount);
         if ("patch" in result && !accounts.some((a) => a.id === result.patch.accountId)) {
           return { error: `“${text}” isn’t an investment account.` };
         }

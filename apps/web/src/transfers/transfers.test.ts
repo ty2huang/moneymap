@@ -43,9 +43,9 @@ test("empty optional account cells don't create a transfer", () => {
 });
 
 test("a bad account on either side skips the transfer, and Elsewhere must be unambiguous", () => {
-  const row = rowOf(transfer());
+  const saved = rowOf(transfer());
   const accounts = [...recordsWith(transfer()).account.values()];
-  const paste = (text: string) => {
+  const paste = (text: string, row = saved) => {
     const columns = transferColumns({ accounts, home: "CAD", canEdit: true });
     const cell = { r: 0, id: row.id, c: columns.findIndex((x) => x.key === "from") };
     const block = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, [row]);
@@ -53,6 +53,8 @@ test("a bad account on either side skips the transfer, and Elsewhere must be una
   };
   expect(paste("Typo\tsavings\t25").changes).toEqual([]);
   expect(paste("chequing\told\t25").changes).toEqual([]);
+  const inOld = rowOf(transfer({ toId: "old" }));
+  expect(paste("chequing\told\t25", inOld).changes).toHaveLength(1);
   expect(paste("chequing\tElsewhere\t25").changes[0]?.patch.toId).toBeNull();
   accounts.push(account("elsewhere"));
   expect(paste("chequing\tElsewhere\t25").changes).toEqual([]);

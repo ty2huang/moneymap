@@ -48,6 +48,7 @@ export const accountOptions = <P,>(
 export function parseAccount<P>(
   accounts: Account[],
   text: string,
+  currentId: string | null,
   patchOf: (accountId: string) => P,
 ): Parsed<P> {
   const matches = accounts.filter((a) => sameAccountName(a.name, text));
@@ -56,6 +57,8 @@ export function parseAccount<P>(
   if (matches.length > 1) {
     return { error: `More than one account is called “${text}”. Give each a different name.` };
   }
-  if (account.disabledOn) return { error: `${account.name} is disabled.` };
+  if (account.disabledOn && account.id !== currentId) {
+    return { error: `${account.name} is disabled.` };
+  }
   return { patch: patchOf(account.id) };
 }

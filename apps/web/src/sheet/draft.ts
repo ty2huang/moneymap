@@ -100,7 +100,7 @@ export function moveOption<R, P>(column: Column<R, P>, draft: Draft<P>, step: 1 
   const listed = listedOptions(column, draft);
   const at = activeOption(column, draft, listed);
   const next = at < 0 && step < 0 ? listed.length - 1 : at + step;
-  return { ...draft, picked: (next + listed.length) % listed.length };
+  return { ...draft, picked: (next + listed.length) % listed.length, error: null };
 }
 
 export function readDraft<R extends SheetRow, P>(

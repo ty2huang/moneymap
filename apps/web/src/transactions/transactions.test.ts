@@ -7,7 +7,7 @@ import {
 } from "@moneymap/client/transactions/rows";
 import { records, row, rows } from "@moneymap/client/transactions/testTransactions";
 import { describe, expect, test } from "vitest";
-import { pastedBlock, readBlock } from "../sheet/blocks";
+import { filledBlock, pastedBlock, readBlock } from "../sheet/blocks";
 import { listedOptions, moveOption, openDraft, readDraft } from "../sheet/draft";
 import { skippedText } from "../sheet/messages";
 import type { Column, Option } from "../sheet/types";
@@ -66,6 +66,25 @@ describe("columns", () => {
     ).toBe("1234");
   });
 
+  test("a row can stay in its disabled account, but no other row can move there", () => {
+    const into = columnsFor([account("chequing"), account("old", { disabledOn: "2026-01-01" })]);
+    const inOld = { ...row("taxi"), accountId: "old" };
+    expect(paste("85\told", inOld, into).changes[0]?.patch).toMatchObject({ amount: 8500 });
+    const c = into.findIndex((x) => x.key === "account");
+    const filled = (source: TransactionRow, target: TransactionRow) => {
+      const block = filledBlock({ r1: 0, r2: 0, c1: c, c2: c }, 1, [source, target], into);
+      return readBlock(block, into, blank);
+    };
+    expect(filled(inOld, { ...inOld, id: "next" }).skippedRows).toEqual([]);
+    expect(filled(inOld, row("taxi")).skippedRows).toHaveLength(1);
+  });
+
+  test("a blank line in a paste adds nothing and isn’t reported", () => {
+    const result = paste("85\tdollars\n\t\n16\tdollars");
+    expect(result.changes.map((x) => x.patch.amount)).toEqual([8500, 1600]);
+    expect(result.skippedRows).toEqual([]);
+  });
+
   test("the picker recognizes the same case variants as the server", () => {
     const col = columnsFor([account("Σ (A+B)")]).find((x) => x.isAccount);
     if (!col) throw new Error("No account column");
@@ -81,6 +100,7 @@ describe("columns", () => {
     expect(readDraft(col, blank, openDraft(col, blank, "1234"))).toHaveProperty("error");
     const expected = { patch: { accountId: "dollars" } };
     expect(readDraft(col, blank, moveOption(col, typed, 1))).toEqual(expected);
+    expect(moveOption(col, { ...typed, error: "No such account" }, 1).error).toBeNull();
     expect(readDraft(col, blank, openDraft(col, blank, "Dollars"))).toEqual(expected);
   });
 

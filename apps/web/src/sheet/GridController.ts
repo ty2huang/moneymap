@@ -297,11 +297,11 @@ export class GridController<R extends SheetRow, P extends object> implements She
       this.focus();
     } else if (e.key === "Enter") this.#commitAndMove("stay");
     else if (e.key === "Tab") this.#commitAndMove(e.shiftKey ? "previous" : "next");
-    else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !draft.error) {
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const isDown = e.key === "ArrowDown";
       if (listedOptions(column, draft).length) {
         this.#setDraft(moveOption(column, draft, isDown ? 1 : -1));
-      } else if (draft.isTypedOver) this.#commitAndMove(isDown ? "down" : "up");
+      } else if (draft.isTypedOver && !draft.error) this.#commitAndMove(isDown ? "down" : "up");
       else return;
     } else return;
     e.preventDefault();
