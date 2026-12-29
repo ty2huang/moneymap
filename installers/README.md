@@ -38,7 +38,7 @@ Release a server a few days before the web app that needs it, so that people's s
 
 It looks up the cloud's address the way the web app's release does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so they have to update before it can change.
 
-On pull requests that change this folder, the workflow or the version, it only builds and tests, on the same computers but with a made-up address. Other changes, such as to the server, are first tested with the installers in the next release's pull request, so only merge that once it passes, and nothing else was merged since.
+On pull requests that change this folder, the workflow or the version, it only builds and tests, on the same computers but with a made-up address. Most other changes are first tested with the installers in the next release's pull request, so only merge that once it passes, and nothing else was merged since.
 
 ## The staging server
 
@@ -56,7 +56,7 @@ From then on it looks for a new build every few minutes, and installs it within 
 - **When there's a build:** the workflow [Staging](../.github/workflows/staging.yml) publishes one once the checks pass, if anything that goes into the server changed since the last. `staging/next-version.sh` has the list. The staging web app doesn't wait for it, so for some minutes that can need a newer server than there is.
 - **Its version** is the one after the newest release, and a number that goes up with every build: `0.3.1-staging.4`, and after 0.4.0 is released, `0.4.1-staging.5`.
 - **Apart from releases:** the builds are pre-releases on GitHub, which production's download page and real servers never look at. They're signed with a key of their own, the secret `UPDATE_SIGNING_KEY` of the environment `server-staging`, and neither server takes a version that the other's key signed. If it's lost, make a new one, put its public half in `internal/edition`, and install the next build by hand.
-- **The pre-release `staging`** has a copy of the newest build. The servers look for its manifest there, and the staging web app links to its other files. Each run of the workflow puts it right if it isn't.
+- **The pre-release `staging`** has a copy of the newest build. The servers look for its manifest there, and the staging web app links to its other files. Each run of the workflow puts it right if it isn't. It also has the [Android app](../apps/mobile/README.md#try-it-on-staging).
 - **Old builds** are deleted after 30 days, except the newest 20. A server that was off for so long that its own build is gone has to be installed again. That keeps its records.
 
 To try it, move a household to it from another server on staging, or create a new one.
