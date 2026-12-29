@@ -43,10 +43,11 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      - if: github.event_name == 'push'
+      # In a pull request, the first parent is what it merges into.
+      - if: github.event_name != 'workflow_dispatch'
         uses: ./.github/actions/only-version
         with:
-          before: ${{ github.event.before }}
+          before: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
           file: apps/web/VERSION
       - id: staged
         if: github.event_name != 'pull_request'
