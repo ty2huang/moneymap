@@ -246,7 +246,7 @@ jobs:
         os: >-
           ${{ fromJSON(github.event_name == 'push'
           && '["ubuntu-24.04", "ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm"]'
-          || '["ubuntu-24.04", "windows-latest"]') }}
+          || '["ubuntu-24.04", "windows-latest", "windows-11-arm"]') }}
     runs-on: ${{ matrix.os }}
     # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
     timeout-minutes: 35
