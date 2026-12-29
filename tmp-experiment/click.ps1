@@ -57,21 +57,7 @@ $absolute = { param($b, $p)
 $invoke = { param($b, $p) $b.GetCurrentPattern([Windows.Automation.InvokePattern]::Pattern).Invoke() }
 Say "mouse present $([Native.Win]::GetSystemMetrics(19)) buttons $([Native.Win]::GetSystemMetrics(43)) swapped $([Native.Win]::GetSystemMetrics(23)) dpi $([Native.Win]::GetDpiForSystem()) $([Runtime.InteropServices.RuntimeInformation]::ProcessArchitecture)"
 Windows | ForEach-Object { Say "  $_" }
-Try-Box 'mouse as in the test' $mouse
-Try-Box 'mouse, slower' $slow
-Try-Box 'mouse, absolute' $absolute
-Try-Box 'invoke' $invoke
-Say '== close the Windows setup window'
 Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
-for ($n = 0; $n -lt 4; $n++) { Start-Sleep 3; Say 'windows now'; Windows | ForEach-Object { Say "  $_" } }
-Try-Box 'mouse as in the test' $mouse
-Try-Box 'mouse, slower' $slow
-Try-Box 'mouse, absolute' $absolute
-Say '== close the others'
-Get-Process SystemPropertiesPerformance, wsl -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep 3
-Windows | ForEach-Object { Say "  $_" }
-Try-Box 'mouse as in the test' $mouse
-Try-Box 'mouse, slower' $slow
-Start-Sleep 15
-Say 'windows at the end'; Windows | ForEach-Object { Say "  $_" }
+Start-Sleep 60
+Say 'a minute later'; Windows | ForEach-Object { Say "  $_" }
+foreach ($n in 1..4) { Try-Box "mouse as in the test $n" $mouse }

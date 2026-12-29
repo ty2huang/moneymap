@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   click:
+    strategy: { fail-fast: false, matrix: { n: [1, 2, 3, 4] } }
     runs-on: windows-11-arm
     timeout-minutes: 10
     steps:
