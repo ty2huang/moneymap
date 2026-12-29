@@ -1,7 +1,7 @@
 name: Release the server
 
-# Merging a new version publishes a release. It first builds and tests everything again, because pull requests that change
-# only the server, the desktop app or the download page don't run this.
+# Merging a new version publishes a release. Its pull request already runs the tests. Merging repeats them, because main can
+# have moved on, and the build then has the cloud's real address.
 on:
   push:
     branches: [main]
@@ -9,7 +9,9 @@ on:
   pull_request:
     paths:
       - .github/workflows/release.yml
+      - apps/server/VERSION
       - installers/**
+      - "!**/*.md"
 
 permissions:
   contents: read
@@ -44,13 +46,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      # In a pull request, the first parent is what it merges into.
       - id: new
-        if: github.event_name == 'push'
         uses: ./.github/actions/only-version
         with:
-          before: ${{ github.event.before }}
-          file: apps/server/VERSION
-      - if: github.event_name == 'push'
+          before: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
+          file: ${{ github.event_name == 'push' && 'apps/server/VERSION' || '' }}
+      - if: steps.new.outputs.version
         uses: ./.github/actions/newer
         with:
           version: ${{ steps.new.outputs.version }}
@@ -198,11 +200,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Pull requests only test one of each system. The last is Windows 11, and also checks that ARM computers can run it.
-        os: >-
-          ${{ fromJSON(github.event_name == 'push'
-          && '["ubuntu-22.04", "ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm"]'
-          || '["ubuntu-latest", "windows-latest"]') }}
+        # The last is Windows 11, and also checks that ARM computers can run it.
+        os: [ubuntu-22.04, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
     timeout-minutes: 35
@@ -243,10 +242,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: >-
-          ${{ fromJSON(github.event_name == 'push'
-          && '["ubuntu-24.04", "ubuntu-latest", "ubuntu-24.04-arm", "windows-latest", "windows-11-arm"]'
-          || '["ubuntu-24.04", "windows-latest"]') }}
+        os: [ubuntu-24.04, ubuntu-latest, ubuntu-24.04-arm, windows-latest, windows-11-arm]
     runs-on: ${{ matrix.os }}
     # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
     timeout-minutes: 35

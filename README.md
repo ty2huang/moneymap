@@ -45,8 +45,8 @@ This picks who you are from a list instead of signing in. To try signing in and 
 
 ## GitHub checks
 
-- **Pull requests** test what they change and what uses it ([needed](.github/actions/needed/action.yml) decides): the phone app alone for a change to it, everything for the contract, and only formatting for docs. Tests on Windows are for the server and its desktop app. The phone app [has a test of its own too](apps/mobile/README.md#test-it). Changes to the [installers](installers/README.md) also try them, on one Ubuntu and one Windows.
+- **Pull requests** test what they change and what uses it ([needed](.github/actions/needed/action.yml) decides): the phone app alone for a change to it, everything for the contract, and only formatting for docs. Tests on Windows are for the server and its desktop app. The phone app [has a test of its own too](apps/mobile/README.md#test-it). Changes to the [installers](installers/README.md) also try them, on the same computers as a release.
 - **Merges** don't repeat the checks if the pull request's passed with exactly the same code. If `main` had moved on in between, or production got a new web app, they all run.
-- **Releases** test the installers on all the systems they support.
+- **Releases** test the installers on all the systems they support, before and after their pull request is merged.
 
 This repository is public. Never commit real financial records, not even as sample data or in a screenshot.
