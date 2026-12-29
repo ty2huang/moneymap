@@ -1,4 +1,4 @@
-import { accountsNamed, groupOf, isOwed } from "../data/accounts";
+import { groupOf, isOwed, sameAccountName } from "../data/accounts";
 import type { Account, AccountType, Member } from "../data/model";
 import { PLANS, planOf } from "../data/plans";
 import { type Currency, centsText, parseMoney } from "../lib/money";
@@ -83,7 +83,7 @@ export function readAccount(
   const last4 = fields.last4.trim();
   if (!name) problems.name = "Give this account a name.";
   else if (name !== opened?.name) {
-    const other = accountsNamed(accounts, name).find((a) => a.id !== opened?.id);
+    const other = [...accounts].find((a) => a.id !== opened?.id && sameAccountName(a.name, name));
     if (other) {
       problems.name = other.disabledOn
         ? "A disabled account already has this name. Choose another name."

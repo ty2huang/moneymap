@@ -8,7 +8,7 @@ import {
 import { records, row, rows } from "@moneymap/client/transactions/testTransactions";
 import { describe, expect, test } from "vitest";
 import { pastedBlock, readBlock } from "../sheet/blocks";
-import { moveOption, openDraft, readDraft } from "../sheet/draft";
+import { listedOptions, moveOption, openDraft, readDraft } from "../sheet/draft";
 import { skippedText } from "../sheet/messages";
 import type { Column, Option } from "../sheet/types";
 import { categoryIdFilter, transactionColumns } from "./columns";
@@ -64,6 +64,14 @@ describe("columns", () => {
     expect(
       paste("85\t1234", blank, columnsFor([account("1234")])).changes[0]?.patch.accountId,
     ).toBe("1234");
+  });
+
+  test("the picker recognizes the same case variants as the server", () => {
+    const col = columnsFor([account("Σ (A+B)")]).find((x) => x.isAccount);
+    if (!col) throw new Error("No account column");
+    const draft = openDraft(col, blank, "ς (a+b)");
+    expect(listedOptions(col, draft)).toHaveLength(1);
+    expect(readDraft(col, blank, draft)).toEqual({ patch: { accountId: "Σ (A+B)" } });
   });
 
   test("typing requires an exact name unless a suggestion is explicitly selected", () => {

@@ -1,4 +1,4 @@
-import { ACCOUNT_GROUPS, accountsNamed, groupOf } from "@moneymap/client/data/accounts";
+import { ACCOUNT_GROUPS, groupOf, sameAccountName } from "@moneymap/client/data/accounts";
 import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
 import type { Column, Option, Parsed, SheetRow } from "./types";
@@ -50,7 +50,7 @@ export function parseAccount<P>(
   text: string,
   patchOf: (accountId: string) => P,
 ): Parsed<P> {
-  const matches = accountsNamed(accounts, text);
+  const matches = accounts.filter((a) => sameAccountName(a.name, text));
   const [account] = matches;
   if (!account) return { error: `There’s no account called “${text}”.` };
   if (matches.length > 1) {

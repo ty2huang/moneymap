@@ -1,3 +1,4 @@
+import { sameAccountName } from "@moneymap/client/data/accounts";
 import { parseDate } from "@moneymap/client/lib/dates";
 import { type CalendarState, openCalendar } from "../ui/calendarState";
 import type { Column, Option, SheetRow } from "./types";
@@ -71,7 +72,10 @@ export function listedOptions<R, P>(column: Column<R, P>, draft: Draft<P>): Opti
   const q = queryOf(draft);
   const listed = q
     ? [
-        ...draft.options.map((option) => ({ option, rank: rank(option, q) })),
+        ...draft.options.map((option) => ({
+          option,
+          rank: column.isAccount && sameAccountName(option.label, draft.text) ? 0 : rank(option, q),
+        })),
         ...draft.found.map((option) => ({ option, rank: rankFound(option, q) })),
       ]
         .filter((x) => x.rank >= 0)

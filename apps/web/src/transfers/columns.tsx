@@ -1,9 +1,8 @@
-import { accountsNamed } from "@moneymap/client/data/accounts";
+import { sameAccountName } from "@moneymap/client/data/accounts";
 import type { Account } from "@moneymap/client/data/model";
 import { fmtDate, parseDate } from "@moneymap/client/lib/dates";
 import { type Currency, centsText, money, parseMoney } from "@moneymap/client/lib/money";
 import { numberError } from "@moneymap/client/lib/typedNumber";
-import { same } from "@moneymap/client/lib/words";
 import {
   costOf,
   ELSEWHERE,
@@ -73,8 +72,8 @@ function sideColumn(
       },
     ],
     parse(text): Parsed<TransferPatch> {
-      if (!same(text, ELSEWHERE)) return parseAccount(accounts, text, patchOf);
-      if (accountsNamed(accounts, ELSEWHERE).length) {
+      if (!sameAccountName(ELSEWHERE, text)) return parseAccount(accounts, text, patchOf);
+      if (accounts.some((a) => sameAccountName(a.name, ELSEWHERE))) {
         return { error: `“${ELSEWHERE}” also means outside MoneyMap. Choose from the list.` };
       }
       return { patch: patchOf(null) };

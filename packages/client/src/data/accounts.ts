@@ -33,11 +33,11 @@ export const sortedAccounts = (account: Records["account"]): Account[] =>
   [...account.values()].sort((a, b) => a.name.localeCompare(b.name));
 
 // Unicode simple case folding matches the server's strings.EqualFold, including σ and ς.
-export function accountsNamed(accounts: Iterable<Account>, name: string): Account[] {
+export function sameAccountName(name: string, text: string): boolean {
   const trimmed = name.trim();
-  const candidates = [...accounts].filter((a) => a.name.trim().length === trimmed.length);
-  if (!candidates.length) return [];
+  const input = text.trim();
+  if (trimmed === input) return true;
+  if (trimmed.length !== input.length) return false;
   const literal = trimmed.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-  const match = new RegExp(`^${literal}$`, "iu");
-  return candidates.filter((a) => match.test(a.name.trim()));
+  return new RegExp(`^${literal}$`, "iu").test(input);
 }
