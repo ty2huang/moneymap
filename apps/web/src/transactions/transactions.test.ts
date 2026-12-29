@@ -48,12 +48,12 @@ describe("columns", () => {
     expect(paste("85\n16\tdollars").skippedRows.map((x) => x.row)).toEqual([1]);
   });
 
-  test("a pasted line without an account cell leaves a saved row's account alone", () => {
-    const inOld = { ...row("taxi"), accountId: "old" };
-    const result = paste("85\n16\tdollars", inOld);
+  test("a pasted line that ends early leaves the rest of a saved row alone", () => {
+    const inOld = { ...row("taxi"), accountId: "old", description: "To the airport" };
+    const result = paste("85\n16\tdollars\tTaxi", inOld);
     expect(result.changes).toEqual([
       { row: inOld, patch: { amount: 8500 } },
-      { row: blank, patch: { amount: 1600, accountId: "dollars" } },
+      { row: blank, patch: { amount: 1600, accountId: "dollars", description: "Taxi" } },
     ]);
     expect(result.skippedRows).toEqual([]);
   });
