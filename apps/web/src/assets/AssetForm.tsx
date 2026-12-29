@@ -15,7 +15,7 @@ import { type Currency, money } from "@moneymap/client/lib/money";
 import { useState } from "react";
 import { useHousehold, useHouseholdState } from "../app/household";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { Segmented } from "../ui/Segmented";
@@ -75,7 +75,7 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
   );
 
   return (
-    <Dialog
+    <RecordDialog
       title={asset ? "Edit asset" : "Add an asset"}
       description={asset ? asset.name : "Something you own that holds value."}
       size="lg"
@@ -225,6 +225,6 @@ export function AssetForm({ asset, home, onSave, ...dialog }: Props) {
           )}
         </Field>
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

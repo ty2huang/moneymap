@@ -12,7 +12,7 @@ import { fmtDate, todayISO } from "@moneymap/client/lib/dates";
 import { type ReactNode, useState } from "react";
 import { useHousehold } from "../app/household";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 
 interface Props {
@@ -65,7 +65,7 @@ export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
   const name = people.find((p) => p.userId === userId)?.name ?? "Former member";
   const now = whose ? room?.now : null;
   return (
-    <Dialog
+    <RecordDialog
       title={whose ? `${name}’s ${PLANS[plan].label} room` : "Set contribution room"}
       submitLabel="Save room"
       onSubmit={submit}
@@ -140,6 +140,6 @@ export function RoomForm({ whose, room, onSave, children, ...dialog }: Props) {
       </div>
       <p className="field-hint room-hint">{PLANS[plan].source}</p>
       {children}
-    </Dialog>
+    </RecordDialog>
   );
 }

@@ -3,7 +3,7 @@ import type { Asset } from "@moneymap/client/data/model";
 import { useState } from "react";
 import { useHouseholdState } from "../app/household";
 import { AccountOptions } from "../ui/AccountOptions";
-import { type ControlProps, Dialog, Field } from "../ui/Dialog";
+import { type ControlProps, Dialog, Field, RecordDialog } from "../ui/Dialog";
 
 interface SelectProps {
   field: ControlProps;
@@ -36,8 +36,9 @@ export function LoanDialog({ asset, onSave, onAddLoan, onClose, returnFocus }: D
   const hasLoans = useHouseholdState((s) =>
     [...s.records.account.values()].some((a) => groupOf(a) === "loan" && !a.disabledOn),
   );
+  const LoanAction = hasLoans ? RecordDialog : Dialog;
   return (
-    <Dialog
+    <LoanAction
       title="Link a loan"
       description={asset.name}
       size="sm"
@@ -59,6 +60,6 @@ export function LoanDialog({ asset, onSave, onAddLoan, onClose, returnFocus }: D
           page first.
         </p>
       )}
-    </Dialog>
+    </LoanAction>
   );
 }

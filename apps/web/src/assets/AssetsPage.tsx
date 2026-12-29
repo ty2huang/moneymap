@@ -2,6 +2,7 @@ import type { AssetValues } from "@moneymap/client/assets/form";
 import { assetOrder, assetTotals, owedOn, valueHistory } from "@moneymap/client/assets/worth";
 import { valueEdit, worthOf } from "@moneymap/client/data/assets";
 import { changesTo } from "@moneymap/client/data/changes";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Asset, Edit } from "@moneymap/client/data/model";
 import { fmtDate } from "@moneymap/client/lib/dates";
 import { type Currency, money } from "@moneymap/client/lib/money";
@@ -38,7 +39,7 @@ export function AssetsPage() {
   const { client, people } = useHousehold();
   const navigate = useNavigate();
   const records = useHouseholdState((s) => s.records);
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   const home = useHomeCurrency();
   const balances = useBalances()?.accounts;
   const [isShowingSold, setIsShowingSold] = useState(false);
@@ -305,7 +306,7 @@ export function AssetsPage() {
 function History({ asset, home }: { asset: Asset; home: Currency }) {
   const { client } = useHousehold();
   const records = useHouseholdState((s) => s.records);
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   const items = valueHistory(asset, records, home).map(({ saved, ...point }) => ({
     ...point,
     ...(saved &&

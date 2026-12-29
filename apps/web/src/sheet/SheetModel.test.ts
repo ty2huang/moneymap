@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SheetModel, type SheetScreen } from "./SheetModel";
-import { rangeOf } from "./selection";
+import { rangeOf, spotAt } from "./selection";
 import type { SheetRow, SheetSource } from "./types";
 
 interface Row extends SheetRow {
@@ -45,9 +45,9 @@ function makeSource(first: Row[]) {
     makeBlank: (date: string): Row => ({ id: "new", date, name: "", isNew: true }),
   });
   let data = dataFrom();
-  const change = (next: Row[]) => {
+  const change = (next: Row[], canEdit = true) => {
     rows = next;
-    data = dataFrom();
+    data = { ...dataFrom(), canEdit };
     listener();
   };
   const look = vi.fn();
@@ -159,24 +159,74 @@ describe("a sheet", () => {
     expect(screen.redraw).toHaveBeenCalledTimes(1);
   });
 
-  test("closes the editor when someone deletes its row", () => {
-    const { model, screen, change } = openSheet(ROWS);
-    const draft = {
-      text: "",
-      isTypedOver: false,
-      isDirty: false,
-      options: [],
-      found: [],
-      picked: null,
-      error: null,
-      calendar: null,
-    };
-    model.set({ editing: { id: "b", c: 1, draft } });
-    change([...ROWS]);
-    expect(model.state.editing?.id).toBe("b");
-    change(ROWS.filter((x) => x.id !== "b"));
-    expect(model.state.editing).toBeNull();
-    expect(screen.focus).toHaveBeenCalled();
+  test.each(["deletion", "disconnect"])(
+    "closes the editor and focuses the grid after a %s",
+    (cause) => {
+      const { model, screen, change } = openSheet(ROWS);
+      const draft = {
+        text: "",
+        isTypedOver: false,
+        isDirty: false,
+        options: [],
+        found: [],
+        picked: null,
+        error: null,
+        calendar: null,
+      };
+      model.set({ editing: { id: "b", c: 1, draft } });
+      change([...ROWS]);
+      expect(model.state.editing?.id).toBe("b");
+      vi.mocked(screen.focus).mockClear();
+      if (cause === "deletion") change(ROWS.filter((x) => x.id !== "b"));
+      else change(ROWS, false);
+      expect(model.state.editing).toBeNull();
+      expect(screen.focus).toHaveBeenCalledOnce();
+    },
+  );
+
+  test.each(["detach", "disconnect", "cancel"])(
+    "%s restores the selection before a fill",
+    (cause) => {
+      const { model, screen, change } = openSheet(ROWS);
+      const detach = model.show(screen);
+      const records = () => model.state.rows.filter((row) => !row.isNew);
+      const before = records();
+      const cur = spotAt(model.state.rows, 0, 1);
+      const original = { cur, end: cur, isWhole: false };
+      model.set({
+        fillStart: original,
+        selected: { ...original, end: spotAt(model.state.rows, 2, 1) },
+      });
+      if (cause === "detach") detach();
+      else if (cause === "disconnect") change(ROWS, false);
+      else model.cancelFill();
+      expect(model.state.fillStart).toBeNull();
+      expect(model.state.selected).toEqual(original);
+      expect(records()).toEqual(before);
+    },
+  );
+
+  test("a fill cannot expand to a new row another device inserts between its endpoints", () => {
+    const rows = ["a", "b", "c", "d", "e"].map((id, i) => row(id, `2026-01-0${i + 2}`));
+    const { model, change } = openSheet(rows);
+    const cur = spotAt(model.state.rows, 3, 1);
+    const original = { cur, end: cur, isWhole: false };
+    model.set({
+      fillStart: original,
+      selected: { ...original, end: spotAt(model.state.rows, 4, 1) },
+    });
+    change([...rows, row("d2", "2026-01-05")]);
+    expect(idsIn(model).slice(3, 6)).toEqual(["d", "d2", "e"]);
+    expect(model.state.fillStart).toBeNull();
+    expect(model.state.selected.cur).toEqual({ id: "d", r: 3, c: 1 });
+    expect(model.state.selected.end).toEqual(model.state.selected.cur);
+  });
+
+  test("a disconnect with no cell open leaves focus alone", () => {
+    const { screen, change } = openSheet(ROWS);
+    vi.mocked(screen.focus).mockClear();
+    change(ROWS, false);
+    expect(screen.focus).not.toHaveBeenCalled();
   });
 
   test("keeps an added row that doesn’t fit the filter until the filter changes", () => {

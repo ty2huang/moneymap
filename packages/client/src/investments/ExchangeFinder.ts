@@ -11,6 +11,7 @@ export class ExchangeFinder {
   readonly #client: HouseholdClient;
   readonly #securities: SecurityList;
   readonly #waiting = new Set<string>();
+  #epoch: string;
   #isRunning = false;
   #retryMs = FIRST_RETRY_MS;
   #retry: ReturnType<typeof setTimeout> | undefined;
@@ -18,10 +19,18 @@ export class ExchangeFinder {
   constructor(client: HouseholdClient, securities: SecurityList) {
     this.#client = client;
     this.#securities = securities;
-    client.onLive(() => void this.#run());
+    this.#epoch = client.epoch;
+    client.onLive(() => {
+      if (client.epoch !== this.#epoch) {
+        this.#waiting.clear();
+        this.#epoch = client.epoch;
+      }
+      void this.#run();
+    });
   }
 
   find(ids: readonly string[]) {
+    if (this.#client.store.getState().status !== "live") return;
     for (const id of ids) this.#waiting.add(id);
     void this.#run();
   }
@@ -45,6 +54,7 @@ export class ExchangeFinder {
         break;
       }
       this.#retryMs = FIRST_RETRY_MS;
+      if (this.#client.store.getState().status !== "live") break;
       this.#add(symbol);
     }
     this.#isRunning = false;

@@ -50,9 +50,7 @@ function open(file: File): { file: File; kept?: Kept | null; error?: unknown } {
   }
 }
 
-// What can go wrong with a person's edits: the latest ones aren't kept, such as because the phone is full, so they're only
-// sent if the app keeps running. Or ones from before can never be read again.
-export type UnsavedProblem = "not-kept" | "lost";
+export type UnsavedProblem = "not-kept" | "lost" | "retry-blocked" | "not-removed";
 
 // Of the household that was opened last.
 let countAtRisk = () => 0;
@@ -78,8 +76,8 @@ export function unsavedFile(
   // What the next file replaces: the last one, and older ones that couldn't be deleted.
   let files: File[] = [];
   let notKept: UnsavedCommit[] | null = null;
-  // The ids of the edits in the files, which stay there if newer ones can't be kept.
-  let onPhone = new Set<string>();
+  let onPhone = new Map<string, string | undefined>();
+  let retryBlocked = false;
   let isKeySaved = false;
 
   // Always in a new file: Expo deletes a file before it moves another one over it, and the phone can end the app between
@@ -126,7 +124,7 @@ export function unsavedFile(
     });
 
   const rememberKept = (commits: readonly UnsavedCommit[]) => {
-    onPhone = new Set(commits.map(({ commitId }) => commitId));
+    onPhone = new Map(commits.map(({ commitId, epoch }) => [commitId, epoch]));
   };
 
   function tryWrite(commits: UnsavedCommit[]) {
@@ -146,6 +144,7 @@ export function unsavedFile(
       // With no edits left, it's enough if the old files are gone. The oldest go first, because the newest says that it
       // replaces them.
       while (!commits.length && files.length && !removeAll(files.slice(-1)).length) files.pop();
+      if (!files.length) onPhone.clear();
       notKept = commits.length || files.length ? commits : null;
     }
   }
@@ -159,9 +158,19 @@ export function unsavedFile(
   countAtRisk = atRisk;
 
   return {
-    write(commits: UnsavedCommit[]) {
+    write(commits: UnsavedCommit[], removeId?: string) {
+      const previous = notKept;
       tryWrite(commits);
-      if (onlyInMemory()) onProblem("not-kept");
+      if (removeId && onPhone.has(removeId)) {
+        notKept = previous;
+        onProblem("not-removed");
+        return false;
+      }
+      const blocked = commits.some(({ commitId, epoch }) => !epoch && onPhone.get(commitId));
+      if (blocked && !retryBlocked) onProblem("retry-blocked");
+      retryBlocked = blocked;
+      if (!blocked && onlyInMemory()) onProblem("not-kept");
+      return !blocked;
     },
     // How many edits are gone if the app ends now. Tries again if the last ones couldn't be kept.
     atRisk,

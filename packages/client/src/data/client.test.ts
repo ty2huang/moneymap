@@ -3,8 +3,9 @@ import * as pb from "@moneymap/contract/home";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { householdClock, todayISO } from "../lib/dates";
 import { AccessRefused, HouseholdClient, PROTOCOL, type UnsavedCommit } from "./client";
-import type { Account, Page, Transaction } from "./model";
+import { type Account, noRecords, type Page, type Transaction } from "./model";
 import { fetchBalances } from "./reports";
+import { describeCommit, reviewDetails } from "./review";
 import { TestDevice } from "./testDevice";
 
 class FakeServer {
@@ -13,7 +14,9 @@ class FakeServer {
   answers = new Map<string, pb.CommitResponse>();
   sockets = new Set<FakeSocket>();
   isUp = true;
+  epoch = "one";
   isLosingAnswers = false;
+  isLosingLoads = false;
   protocol = PROTOCOL;
   clock: { utcOffsetSeconds: number }[] = [];
   timeZone = "UTC";
@@ -108,15 +111,28 @@ class FakeSocket {
         }
         const { protocol, clock, timeZone } = this.server;
         const role = pb.Role.EDITOR;
-        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock, timeZone });
+        const value = create(pb.WelcomeSchema, {
+          role,
+          epoch: this.server.epoch,
+          protocol,
+          clock,
+          timeZone,
+        });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "renewToken") {
         this.server.renewed.push(message.value.accessToken);
         const { protocol, clock, timeZone } = this.server;
         const role = pb.Role.VIEWER;
-        const value = create(pb.WelcomeSchema, { role, epoch: "one", protocol, clock, timeZone });
+        const value = create(pb.WelcomeSchema, {
+          role,
+          epoch: this.server.epoch,
+          protocol,
+          clock,
+          timeZone,
+        });
         this.receive(requestId, { case: "welcome", value });
       } else if (message.case === "load") {
+        if (this.server.isLosingLoads) return;
         const { log, rows } = this.server;
         const since = Number(message.value.sinceSeq);
         const isFull = !since || this.server.isForgetful;
@@ -291,52 +307,269 @@ test("redo puts it back, until there’s a new edit", async () => {
   expect(jordan.store.getState().canRedo).toEqual([]);
 });
 
-test("edits made while it’s offline are saved once it’s back", async () => {
-  const [jordan, sam] = [await join("jordan"), await join("sam")];
-  void add(jordan);
-  await settle();
-  server.isUp = false;
+test("a disconnected household stays readable but rejects new edits and undo", async () => {
+  const unsaved = memory();
+  const jordan = await join("jordan", { unsaved });
+  await add(jordan);
   for (const socket of [...server.sockets]) socket.drop();
-  void change(jordan, { payee: "Offline" });
-  await settle();
-  expect(jordan.store.getState()).toMatchObject({ status: "connecting", unsaved: 1 });
-  expect(rowOf(jordan)?.payee).toBe("Offline");
-  server.isUp = true;
+  expect(await change(jordan, { payee: "Offline" })).toMatchObject({
+    saved: false,
+    refused: [{ reason: "offline" }],
+  });
+  expect(await jordan.undo("transactions")).toBeNull();
+  expect(jordan.store.getState()).toMatchObject({ status: "connecting", unsaved: 0 });
+  expect(rowOf(jordan)).toEqual(coffee);
+  expect(unsaved.read()).toEqual([]);
   await vi.advanceTimersByTimeAsync(10_000);
-  expect(jordan.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
-  expect(rowOf(sam)?.payee).toBe("Offline");
+  expect(server.log).toHaveLength(1);
+  await jordan.undo("transactions");
+  expect(rowOf(jordan)).toBeUndefined();
 });
 
-test("edits that weren’t saved before the app ended are sent when it’s back", async () => {
+function memory() {
   let kept = "[]";
-  const onRefused = vi.fn();
-  const unsaved = {
-    read: () => JSON.parse(kept),
+  return {
+    read: (): UnsavedCommit[] => JSON.parse(kept),
     write: (commits: UnsavedCommit[]) => {
       kept = JSON.stringify(commits);
+      return true;
     },
-    onRefused,
+    onRefused: vi.fn(),
   };
+}
+
+test("an offline undo cannot queue behind a disconnected undo", async () => {
+  const client = await join("jordan");
+  await add(client);
+  await change(client, { amount: 700 });
+  server.isLosingAnswers = true;
+  const first = client.undo("transactions");
+  await settle();
+  for (const socket of [...server.sockets]) socket.drop();
+  const second = client.undo("transactions");
+  server.isLosingAnswers = false;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await first).toMatchObject({ done: true });
+  expect(await second).toBeNull();
+  expect(rowOf(client)).toEqual(coffee);
+});
+
+test("an interrupted delete identifies the missing record and stays visible if removal fails", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  await add(before);
+  server.isLosingAnswers = true;
+  void before.save([{ op: "delete", kind: "transaction", id: ID }]);
+  await settle();
+  before.stop();
+  server.epoch = "restored";
+  const after = await join("jordan", {
+    unsaved: { ...unsaved, write: (commits, removeId) => !removeId && unsaved.write(commits) },
+  });
+  const [held] = after.store.getState().review;
+  if (!held) throw new Error("Missing delete");
+  const text = describeCommit(held, after.store.getState().records);
+  expect(text).toContain("No matching record");
+  expect(text).toContain("Coffee");
+  const restored = {
+    ...after.store.getState().records,
+    transaction: new Map([[ID, { ...coffee, amount: 700 }]]),
+  };
+  expect(describeCommit(held, restored)).toContain("7.00 → 5.00");
+  expect(describeCommit(held, null)).not.toContain("No matching record");
+  expect(after.discardReviewed(held.commitId)).toBe(false);
+  expect(after.store.getState().review).toEqual([held]);
+});
+
+test("an interrupted save survives restarting the app in the same epoch", async () => {
+  const unsaved = memory();
   const before = await join("jordan", { unsaved });
   server.isLosingAnswers = true;
   void add(before);
   await settle();
-  server.isUp = false;
-  for (const socket of [...server.sockets]) socket.drop();
-  void change(before, { payee: "Offline" });
+  void change(before, { payee: "Tea" });
   void before.save([{ op: "delete", kind: "transaction", id: "gone" }]);
   before.stop();
 
-  const after = await join("jordan", { unsaved });
-  expect(after.store.getState().unsaved).toBe(3);
-  server.isUp = true;
+  expect(unsaved.read().map((commit) => commit.epoch)).toEqual(["one", "one", "one"]);
   server.isLosingAnswers = false;
-  await vi.advanceTimersByTimeAsync(10_000);
+  const after = await join("jordan", { unsaved });
   expect(after.store.getState()).toMatchObject({ status: "live", unsaved: 0 });
-  expect(rowOf(after)?.payee).toBe("Offline");
+  expect(rowOf(after)?.payee).toBe("Tea");
   expect(server.log).toHaveLength(2);
-  expect(onRefused).toHaveBeenCalledTimes(1);
-  expect(JSON.parse(kept)).toEqual([]);
+  expect(unsaved.onRefused).toHaveBeenCalledTimes(1);
+  expect(unsaved.read()).toEqual([]);
+});
+
+test("closing before the epoch is confirmed leaves the save for review even on the original database", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  void add(before);
+  before.stop();
+  server.refusedTokens.add("jordan");
+  const checking = await join("jordan", { unsaved });
+  expect(checking.store.getState().status).toBe("refused");
+  checking.stop();
+  server.refusedTokens.clear();
+  const commit = vi.spyOn(server, "commit");
+  const after = await join("jordan", { unsaved });
+  expect(after.store.getState().review).toHaveLength(1);
+  expect(commit).not.toHaveBeenCalled();
+});
+
+test("waits for a durable pause before checking the epoch and stays held if later writes fail", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  server.isLosingAnswers = true;
+  void add(before);
+  before.stop();
+  const commit = vi.spyOn(server, "commit");
+  server.epoch = "restored";
+  const write = vi.fn<typeof unsaved.write>(() => false);
+  const after = await join("jordan", { unsaved: { ...unsaved, write } });
+  expect(after.store.getState().status).toBe("connecting");
+  expect(unsaved.read()[0]?.epoch).toBe("one");
+  write.mockImplementationOnce(unsaved.write);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(after.store.getState().review).toHaveLength(1);
+  expect(unsaved.read()[0]?.epoch).toBeUndefined();
+  after.stop();
+  server.epoch = "one";
+  const reopened = await join("jordan", { unsaved });
+  expect(reopened.store.getState().review).toHaveLength(1);
+  expect(commit).not.toHaveBeenCalled();
+});
+
+test("an offline reimbursement update identifies both original transactions", () => {
+  const deposit = {
+    ...coffee,
+    id: "refund",
+    date: "2026-12-02",
+    payee: "Jordan",
+    type: "income" as const,
+  };
+  const link = { id: "link", expenseId: coffee.id, depositId: deposit.id, amount: 250 };
+  const details = reviewDetails(
+    [{ op: "update", kind: "reimbursement", id: link.id, patch: { amount: 300 } }],
+    {
+      ...noRecords(),
+      transaction: new Map([
+        [coffee.id, coffee],
+        [deposit.id, deposit],
+      ]),
+      reimbursement: new Map([[link.id, link]]),
+    },
+  );
+  expect(details.originalLabels?.[0]).toContain("expense · 2026-12-01 · Coffee");
+  expect(details.originalLabels?.[0]).toContain("deposit · 2026-12-02 · Jordan");
+});
+
+test("a phone can review and explicitly discard a held save before the first load finishes", async () => {
+  const unsaved = memory();
+  const client = await join("jordan", { unsaved });
+  void add(client);
+  client.stop();
+  server.epoch = "restored";
+  server.isLosingLoads = true;
+  const paused = await join("jordan", { unsaved });
+  expect(paused.store.getState()).toMatchObject({
+    status: "connecting",
+    loaded: false,
+    unsaved: 1,
+  });
+  const [held] = paused.store.getState().review;
+  if (!held) throw new Error("The held copy should be visible before loading finishes");
+  expect(describeCommit(held, null)).toContain("Coffee");
+  paused.stop();
+  server.isUp = false;
+  const reopened = await join("jordan", { unsaved });
+  expect(reopened.store.getState().review.map((c) => c.commitId)).toEqual([held.commitId]);
+  expect(reopened.discardReviewed(held.commitId)).toBe(false);
+  expect(reopened.abandonReviewed(held.commitId)).toBe(true);
+  expect(unsaved.read()).toEqual([]);
+  expect(server.log).toHaveLength(0);
+});
+
+test("only explicit abandonment can remove a tab's held copy during an outage", async () => {
+  const client = await join("jordan");
+  server.isLosingAnswers = true;
+  void add(client);
+  for (const socket of [...server.sockets]) socket.drop();
+  server.epoch = "restored";
+  await vi.advanceTimersByTimeAsync(5000);
+  const [held] = client.store.getState().review;
+  if (!held) throw new Error("Expected a held copy");
+  expect(client.abandonReviewed(held.commitId)).toBe(false);
+  for (const socket of [...server.sockets]) socket.drop();
+  expect(client.discardReviewed(held.commitId)).toBe(false);
+  expect(client.abandonReviewed(held.commitId)).toBe(true);
+  expect(client.store.getState().unsaved).toBe(0);
+});
+
+test("a restore holds an unconfirmed edit without changing the restored records", async () => {
+  const unsaved = memory();
+  const jordan = await join("jordan", { unsaved });
+  await add(jordan);
+  const backup = new Map(server.rows);
+  server.isLosingAnswers = true;
+  const saving = change(jordan, { amount: 900 });
+  await settle();
+  expect(server.log).toHaveLength(2);
+  for (const socket of [...server.sockets]) socket.drop();
+  server.epoch = "restored";
+  server.rows = backup;
+  server.log.pop();
+  server.answers.clear();
+  server.isLosingAnswers = false;
+  const commit = vi.spyOn(server, "commit");
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await saving).toMatchObject({ saved: false, refused: [{ reason: "review" }] });
+  expect(commit).not.toHaveBeenCalled();
+  expect(rowOf(jordan)).toEqual(coffee);
+  expect(jordan.store.getState()).toMatchObject({
+    status: "live",
+    unsaved: 1,
+    canUndo: [],
+    review: [{ edits: [{ patch: { amount: 900 } }] }],
+  });
+  await change(jordan, { payee: "New" });
+  await jordan.undo("transactions");
+  expect(rowOf(jordan)).toEqual(coffee);
+  expect(unsaved.read()).toHaveLength(1);
+  jordan.stop();
+  server.epoch = "one";
+  const reopened = await join("jordan", { unsaved });
+  expect(rowOf(reopened)).toEqual(coffee);
+  const [held] = reopened.store.getState().review;
+  if (!held) throw new Error("The edit should still be here");
+  const offline = describeCommit(held, null);
+  expect(offline).toContain("Original record · 2026-12-01 · Coffee · 5.00");
+  expect(offline).toContain("amount  9.00");
+  expect(offline).not.toContain("→");
+  reopened.discardReviewed(held.commitId);
+  expect(unsaved.read()).toEqual([]);
+  expect(reopened.store.getState()).toMatchObject({ unsaved: 0, review: [] });
+  expect(unsaved.onRefused).not.toHaveBeenCalled();
+});
+
+test("a phone checks each saved epoch on first connection, including edits from older apps", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  void add(before);
+  before.stop();
+  const [pending] = unsaved.read();
+  if (!pending) throw new Error("No interrupted save");
+  const { epoch: _, ...legacy } = pending;
+  unsaved.write([
+    legacy,
+    { ...pending, commitId: "other" },
+    { ...pending, commitId: "current", epoch: "two" },
+  ]);
+  server.epoch = "two";
+  const after = await join("jordan", { unsaved });
+  expect(server.log.map((set) => set.commitId)).toEqual(["current"]);
+  expect(after.store.getState().review.map((c) => c.commitId)).toEqual([pending.commitId, "other"]);
+  expect(unsaved.read()).toHaveLength(2);
 });
 
 test("an edit whose answer got lost isn’t saved twice", async () => {
@@ -587,9 +820,8 @@ test("on a phone, unsaved edits keep it connected in the back until they’re sa
   expect(server.log).toHaveLength(1);
   expect(server.sockets.size).toBe(0);
 
-  void change(jordan, { payee: "Typed just before" });
-  await settle();
-  expect(server.log).toHaveLength(2);
+  expect((await change(jordan, { payee: "Too late" })).saved).toBe(false);
+  expect(server.log).toHaveLength(1);
   expect(server.sockets.size).toBe(0);
 });
 
@@ -597,9 +829,9 @@ test("on a phone, edits that got cut off in the back are saved once it’s in fr
   const device = new TestDevice();
   device.sleepsInBack = true;
   const jordan = await join("jordan", { device });
+  void add(jordan);
   server.isUp = false;
   for (const socket of [...server.sockets]) socket.drop();
-  void add(jordan);
   device.move("back");
   await vi.advanceTimersByTimeAsync(120_000);
   expect(jordan.store.getState()).toMatchObject({ unsaved: 1, outage: "long" });

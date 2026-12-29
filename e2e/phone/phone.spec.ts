@@ -99,7 +99,7 @@ test("a phone signs in and shares the household's records", async ({
   const backOnline = nextServer(computer);
   stack.startServer();
   await phone.share([await backOnline]);
-  // The app was closed before the server got it, so it sent what it had kept.
+  await play(phone, "reconnected", folder);
   await expect(computer.getByText("Bus fare", { exact: true })).toBeVisible({
     timeout: 2 * STARTS_WITHIN_MS,
   });

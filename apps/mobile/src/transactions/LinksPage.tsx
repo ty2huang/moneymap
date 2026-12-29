@@ -21,7 +21,7 @@ import type { TransactionRow } from "@moneymap/client/transactions/rows";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { Fragment, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
-import { saveEdits, useCanEdit, useHousehold, useTransactions } from "../household/household";
+import { saveEdits, useHasEditAccess, useHousehold, useTransactions } from "../household/household";
 import { Bar } from "../ui/Bar";
 import { Card, Divider } from "../ui/Card";
 import { InputField } from "../ui/Field";
@@ -48,7 +48,7 @@ const TONES = {
 export function LinksPage() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   const { rows } = useTransactions();
   // As it was when the page opened, because someone else can change it meanwhile.
   const [row] = useState(() => rows.find((r) => r.id === id));

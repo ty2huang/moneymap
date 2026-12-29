@@ -1,4 +1,5 @@
 import { sortedAccounts } from "@moneymap/client/data/accounts";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Records } from "@moneymap/client/data/model";
 import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
@@ -55,10 +56,11 @@ export function transferSource(household: Household): TransferSource {
   );
 
   function read(): TransferData {
-    const { records, role } = household.client.store.getState();
+    const state = household.client.store.getState();
+    const { records } = state;
     const { home, startFrom } = sheetSettings(records, "transfers");
     const rows = rowsOf(records.transfer, records.account);
-    return dataOf(rows, records.account, home, startFrom, role !== "viewer");
+    return dataOf(rows, records.account, home, startFrom, canEditRecords(state));
   }
 
   return {
