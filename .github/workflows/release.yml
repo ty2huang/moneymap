@@ -1,8 +1,7 @@
 name: Release the server
 
-# Merging a new version publishes a release. Its pull request runs all of this but the publishing, so that nothing fails
-# for the first time on main. Merging builds and tests it again, because main can have moved on, and only then does it get
-# the cloud's real address.
+# Merging a new version publishes a release. Its pull request already runs the tests. Merging repeats them, because main can
+# have moved on, and the build then has the cloud's real address.
 on:
   push:
     branches: [main]
@@ -12,6 +11,7 @@ on:
       - .github/workflows/release.yml
       - apps/server/VERSION
       - installers/**
+      - "!**/*.md"
 
 permissions:
   contents: read

@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths: [apps/web/VERSION]
-  # Only tests, so that nothing fails for the first time on main.
+  # Only tests.
   pull_request:
     paths:
       - apps/web/VERSION
