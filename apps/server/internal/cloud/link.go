@@ -26,8 +26,8 @@ const (
 )
 
 type Options struct {
-	// Origin is the cloud's address, such as "https://example.com".
-	Origin       string
+	// Origins are the cloud's addresses, such as "https://example.com". Each is only used while those before it don't work.
+	Origins      []string
 	Identity     Identity
 	ComputerName string
 	Version      string
@@ -50,6 +50,7 @@ type Link struct {
 
 	mu      sync.Mutex
 	conn    *websocket.Conn // nil unless the cloud has sent an assignment on it
+	origin  string
 	address string
 	update  *cloudv1.UpdateReport
 	people  *cloudv1.PeopleReport // nil until there's one to send
@@ -97,7 +98,7 @@ func CheckOrigin(origin string) error {
 }
 
 func NewLink(options Options) *Link {
-	return &Link{options: options, timing: defaultTiming, sources: make(chan *cloudv1.MoveSource, 1), update: &cloudv1.UpdateReport{}}
+	return &Link{options: options, timing: defaultTiming, origin: options.Origins[0], sources: make(chan *cloudv1.MoveSource, 1), update: &cloudv1.UpdateReport{}}
 }
 
 // Run connects, and reconnects when the connection is lost. It only ends when ctx does or OnAssignment fails.
@@ -105,7 +106,7 @@ func (l *Link) Run(ctx context.Context) error {
 	retry := l.timing.firstRetry
 	for {
 		started := time.Now()
-		err := l.connect(ctx)
+		err := l.connectToAny(ctx)
 		if ctx.Err() != nil {
 			return nil
 		}
@@ -131,26 +132,39 @@ type assignmentError struct{ err error }
 
 func (e *assignmentError) Error() string { return e.err.Error() }
 
-func (l *Link) connect(ctx context.Context) error {
+func (l *Link) connectToAny(ctx context.Context) error {
+	var problems []error
+	for _, origin := range l.options.Origins {
+		accepted, err := l.connect(ctx, origin)
+		if accepted || ctx.Err() != nil {
+			return err
+		}
+		problems = append(problems, err)
+	}
+	return errors.Join(problems...)
+}
+
+// connect returns once the connection has ended. accepted is whether the cloud at origin had accepted this server.
+func (l *Link) connect(ctx context.Context, origin string) (accepted bool, err error) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
-	conn, err := l.dial(ctx)
+	conn, err := l.dial(ctx, origin)
 	if err != nil {
-		return err
+		return false, err
 	}
 	defer func() { _ = conn.Close(websocket.StatusNormalClosure, "") }()
 	conn.SetReadLimit(maxMessage)
 
 	message, err := l.read(ctx, conn, l.timing.answer)
 	if err != nil {
-		return err
+		return false, err
 	}
 	challenge := message.GetChallenge()
 	if challenge == nil {
-		return errors.New("the cloud didn't send a challenge")
+		return false, errors.New("the cloud didn't send a challenge")
 	}
 	if err := l.write(ctx, conn, &cloudv1.FromServer{Message: &cloudv1.FromServer_Proof{Proof: &cloudv1.Proof{
-		Signature:    l.options.Identity.prove(l.options.Origin, challenge.GetNonce(), l.options.ChannelKey),
+		Signature:    l.options.Identity.prove(origin, challenge.GetNonce(), l.options.ChannelKey),
 		ComputerName: l.options.ComputerName,
 		Version:      l.options.Version,
 		ChannelKey:   l.options.ChannelKey,
@@ -158,7 +172,7 @@ func (l *Link) connect(ctx context.Context) error {
 		Protocol:     l.options.Protocol,
 		CanUpdate:    l.options.OnUpdateRequest != nil,
 	}}}); err != nil {
-		return err
+		return false, err
 	}
 
 	defer l.lost(conn)
@@ -166,18 +180,19 @@ func (l *Link) connect(ctx context.Context) error {
 	for {
 		message, err := l.read(ctx, conn, l.timing.silence)
 		if err != nil {
-			return err
+			return accepted, err
 		}
 		switch message := message.GetMessage().(type) {
 		case *cloudv1.ToServer_Assignment:
+			accepted = true
 			if err := l.options.OnAssignment(ctx, message.Assignment); err != nil {
 				if ctx.Err() != nil {
-					return err
+					return accepted, err
 				}
-				return &assignmentError{err}
+				return accepted, &assignmentError{err}
 			}
-			if err := l.assigned(ctx, conn, message.Assignment); err != nil {
-				return err
+			if err := l.assigned(ctx, conn, origin, message.Assignment); err != nil {
+				return accepted, err
 			}
 		case *cloudv1.ToServer_PairingCode:
 			l.mu.Lock()
@@ -197,10 +212,10 @@ func (l *Link) connect(ctx context.Context) error {
 	}
 }
 
-func (l *Link) dial(ctx context.Context) (*websocket.Conn, error) {
+func (l *Link) dial(ctx context.Context, origin string) (*websocket.Conn, error) {
 	ctx, cancel := context.WithTimeout(ctx, l.timing.answer)
 	defer cancel()
-	conn, response, err := websocket.Dial(ctx, l.options.Origin+"/api/home-servers/"+l.options.Identity.ID(), nil)
+	conn, response, err := websocket.Dial(ctx, origin+"/api/home-servers/"+l.options.Identity.ID(), nil)
 	if response != nil && response.StatusCode != http.StatusSwitchingProtocols {
 		return nil, fmt.Errorf("the cloud answered %s", response.Status)
 	}
@@ -208,10 +223,10 @@ func (l *Link) dial(ctx context.Context) (*websocket.Conn, error) {
 }
 
 // The cloud closes the connection if it hears anything but the proof before it has sent an assignment.
-func (l *Link) assigned(ctx context.Context, conn *websocket.Conn, assignment *cloudv1.Assignment) error {
+func (l *Link) assigned(ctx context.Context, conn *websocket.Conn, origin string, assignment *cloudv1.Assignment) error {
 	l.mu.Lock()
 	first := l.conn == nil
-	l.conn = conn
+	l.conn, l.origin = conn, origin
 	if assignment.GetHousehold() != nil {
 		l.code = ""
 	}
@@ -354,6 +369,13 @@ func (l *Link) IsConnected() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.conn != nil
+}
+
+// Origin is the cloud's address that this server connected to last, or the first one if it hasn't yet.
+func (l *Link) Origin() string {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	return l.origin
 }
 
 var errNotConnected = errors.New("not connected to the cloud")

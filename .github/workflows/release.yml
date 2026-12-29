@@ -92,6 +92,7 @@ jobs:
       - run: installers/build.sh "$VERSION" "$CLOUD" new
         env:
           CLOUD: ${{ steps.live.outputs.address || 'https://moneymap.example' }}
+          FORMER_CLOUD: ${{ steps.live.outputs.former || 'https://former.moneymap.example' }}
       - name: Build what the tests update from, and a server that doesn't start
         run: |
           # Only these two trust this key.

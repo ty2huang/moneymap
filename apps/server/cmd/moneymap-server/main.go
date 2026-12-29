@@ -53,6 +53,10 @@ var (
 // a server without it can't be installed.
 var defaultCloud string
 
+// Set the same way, to the address that the default cloud had before. The server also works with the cloud there, because
+// a new server is released before the cloud moves.
+var formerCloud string
+
 type config struct {
 	addr, dataDir, cloud    string
 	noTunnel, local, sample bool
@@ -150,6 +154,14 @@ func parse(args []string) (config, error) {
 	return c, c.check()
 }
 
+// origins are the addresses where the cloud can be, and the web app with it. The first is the one it's meant to be at.
+func (c config) origins() []string {
+	if c.cloud == defaultCloud && formerCloud != "" {
+		return []string{defaultCloud, formerCloud}
+	}
+	return []string{c.cloud}
+}
+
 func (c config) check() error {
 	if c.local {
 		return nil
@@ -167,7 +179,12 @@ func (c config) check() error {
 	if ip, _ := netip.ParseAddr(host); host != "localhost" && !ip.IsLoopback() {
 		return errors.New("-addr has to be an address that only this computer can reach, because the setup page shows the pairing code")
 	}
-	return cloud.CheckOrigin(c.cloud)
+	for _, origin := range c.origins() {
+		if err := cloud.CheckOrigin(origin); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func run(ctx context.Context, c config, stop func() error) error {
@@ -259,7 +276,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 	}
 	ownerRecovery := &recovery.Recovery{}
 	served, err := home.Open(ctx, home.Options{
-		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigin: c.cloud, Backups: backups,
+		Dir: c.dataDir, ServerID: identity.ID(), ChannelKey: key, Version: httpapi.Version, WebOrigins: c.origins(), Backups: backups,
 		Rates: rates.BankOfCanada, Prices: market.YahooFinance, Recovery: ownerRecovery,
 		TimeZone: timezone.OfComputer,
 	})
@@ -289,7 +306,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 		}
 	}
 	link = cloud.NewLink(cloud.Options{
-		Origin: c.cloud, Identity: identity, ComputerName: computer, Version: httpapi.Version,
+		Origins: c.origins(), Identity: identity, ComputerName: computer, Version: httpapi.Version,
 		ChannelKey: key.Public(), Protocol: live.Protocol, OnUpdateRequest: onUpdateRequest,
 		OnAssignment: func(ctx context.Context, assignment *cloudv1.Assignment) error {
 			if err := served.Assign(ctx, assignment); err != nil {
@@ -340,7 +357,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 	group.Go(func() error { return backups.Run(ctx) })
 	group.Go(func() error {
 		return serveControl(ctx, controls, service.Options{
-			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: c.cloud, SecurityCode: securityCode,
+			Backups: backups, Version: httpapi.Version, ComputerName: computer, WebOrigin: link.Origin, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing, IsConnected: link.IsConnected,
 			Updates: updates, Recovery: ownerRecovery, ChecksDevices: served.ChecksDevices, Stop: stop,
 		})
@@ -348,7 +365,7 @@ func runPaired(ctx context.Context, c config, listener, controls net.Listener, s
 	group.Go(func() error {
 		return serve(ctx, listener, httpapi.New(httpapi.Options{Setup: setup.New(setup.Options{
 			ServerName: edition.Current.Title,
-			WebOrigin:  c.cloud, ComputerName: computer, SecurityCode: securityCode,
+			WebOrigin:  link.Origin, ComputerName: computer, SecurityCode: securityCode,
 			IsPaired: served.IsPaired, IsMovingIn: served.IsMovingIn, WatchPairing: link.WatchPairing,
 		})}))
 	})
