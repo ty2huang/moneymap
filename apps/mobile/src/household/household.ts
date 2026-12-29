@@ -103,6 +103,8 @@ export const useBalances = () => useReport(["balances"], fetchBalances);
 export const tellRefused = (refused: RefusedEdit[]) => toast(refusedText(refused), "bad");
 
 const UNSAVED_PROBLEMS: Record<UnsavedProblem, string> = {
+  "retry-blocked":
+    "This phone couldn’t pause unsaved changes. Check available storage and keep MoneyMap open to reconnect.",
   "not-kept": "This phone couldn’t keep your changes. Leave MoneyMap open until they’re saved.",
   lost: "Some changes from before were damaged and couldn’t be saved. Check your latest ones.",
 };

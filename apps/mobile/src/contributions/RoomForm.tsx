@@ -7,6 +7,7 @@ import {
   withPlan,
 } from "@moneymap/client/contributions/form";
 import { entriesOf, entryText, roomKey } from "@moneymap/client/contributions/rooms";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Plan } from "@moneymap/client/data/model";
 import { cad, PLAN_KEYS, PLANS } from "@moneymap/client/data/plans";
 import { fetchRooms } from "@moneymap/client/data/reports";
@@ -48,6 +49,7 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
   const router = useRouter();
   const { client, people, me } = useHousehold();
   const records = useHouseholdState((s) => s.records);
+  const canEdit = useHouseholdState(canEditRecords);
   const rooms = useReport(["rooms"], fetchRooms);
   const today = todayISO();
   const [fields, setFields] = useState(() =>
@@ -78,14 +80,22 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
     return true;
   }
 
-  const remove = (id: string, date: string) =>
+  function remove(id: string, date: string) {
+    const epoch = client.epoch;
     confirm({
       title: "Delete this room?",
       text: `It’s the one entered for ${fmtDate(date)}.`,
       action: "Delete",
       isDanger: true,
-      onConfirm: () => void saveEdits(client, [{ op: "delete", kind: "roomEntry", id }]),
+      onConfirm: () => {
+        if (client.epoch !== epoch || !canEditRecords(client.store.getState())) {
+          toast("Couldn’t delete this entry. Check the history and try again.", "bad");
+          return;
+        }
+        void saveEdits(client, [{ op: "delete", kind: "roomEntry", id }]);
+      },
     });
+  }
   return (
     <FormPage
       title={
@@ -157,7 +167,7 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
             id: entry.id,
             date: entry.asOf,
             text: entryText(entry),
-            onDelete: () => remove(entry.id, entry.asOf),
+            onDelete: canEdit ? () => remove(entry.id, entry.asOf) : undefined,
           }))}
         />
       )}

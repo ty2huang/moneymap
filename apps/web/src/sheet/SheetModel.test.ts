@@ -45,9 +45,9 @@ function makeSource(first: Row[]) {
     makeBlank: (date: string): Row => ({ id: "new", date, name: "", isNew: true }),
   });
   let data = dataFrom();
-  const change = (next: Row[]) => {
+  const change = (next: Row[], canEdit = true) => {
     rows = next;
-    data = dataFrom();
+    data = { ...dataFrom(), canEdit };
     listener();
   };
   const look = vi.fn();
@@ -159,24 +159,36 @@ describe("a sheet", () => {
     expect(screen.redraw).toHaveBeenCalledTimes(1);
   });
 
-  test("closes the editor when someone deletes its row", () => {
-    const { model, screen, change } = openSheet(ROWS);
-    const draft = {
-      text: "",
-      isTypedOver: false,
-      isDirty: false,
-      options: [],
-      found: [],
-      picked: null,
-      error: null,
-      calendar: null,
-    };
-    model.set({ editing: { id: "b", c: 1, draft } });
-    change([...ROWS]);
-    expect(model.state.editing?.id).toBe("b");
-    change(ROWS.filter((x) => x.id !== "b"));
-    expect(model.state.editing).toBeNull();
-    expect(screen.focus).toHaveBeenCalled();
+  test.each(["deletion", "disconnect"])(
+    "closes the editor and focuses the grid after a %s",
+    (cause) => {
+      const { model, screen, change } = openSheet(ROWS);
+      const draft = {
+        text: "",
+        isTypedOver: false,
+        isDirty: false,
+        options: [],
+        found: [],
+        picked: null,
+        error: null,
+        calendar: null,
+      };
+      model.set({ editing: { id: "b", c: 1, draft } });
+      change([...ROWS]);
+      expect(model.state.editing?.id).toBe("b");
+      vi.mocked(screen.focus).mockClear();
+      if (cause === "deletion") change(ROWS.filter((x) => x.id !== "b"));
+      else change(ROWS, false);
+      expect(model.state.editing).toBeNull();
+      expect(screen.focus).toHaveBeenCalledOnce();
+    },
+  );
+
+  test("a disconnect with no cell open leaves focus alone", () => {
+    const { screen, change } = openSheet(ROWS);
+    vi.mocked(screen.focus).mockClear();
+    change(ROWS, false);
+    expect(screen.focus).not.toHaveBeenCalled();
   });
 
   test("keeps an added row that doesn’t fit the filter until the filter changes", () => {

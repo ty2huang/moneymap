@@ -146,7 +146,10 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const { editing } = this.state;
     if (!data.canEdit && this.state.data.canEdit) {
       this.#draw(this.#after({ data, editing: null, isFilling: false }));
-      if (editing) toast("Editing stopped. The unfinished cell wasn’t saved.", "info");
+      if (editing) {
+        toast("Editing stopped. The unfinished cell wasn’t saved.", "info");
+        this.#screen.focus();
+      }
       return;
     }
     const next = this.#after({ data });

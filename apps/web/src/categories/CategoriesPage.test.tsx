@@ -2,7 +2,7 @@ import type { HouseholdClient } from "@moneymap/client/data/client";
 import type { Category, Edit } from "@moneymap/client/data/model";
 import { Whereabouts } from "@moneymap/client/data/presence";
 import { sleep } from "@moneymap/client/lib/sleep";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { createStore } from "zustand/vanilla";
 import { HouseholdContext } from "../app/household";
@@ -62,7 +62,7 @@ function renderPage(categories = CATEGORIES) {
       <CategoriesPage />
     </HouseholdContext>,
   );
-  return save;
+  return { save, store };
 }
 
 const searchBox = () => screen.getByRole<HTMLInputElement>("searchbox");
@@ -86,7 +86,7 @@ async function drag(from: Element) {
 }
 
 test("a move steps over what’s hidden", () => {
-  const save = renderPage(CATEGORIES.map((x) => ({ ...x, hidden: x.id === "Restaurants" })));
+  const { save } = renderPage(CATEGORIES.map((x) => ({ ...x, hidden: x.id === "Restaurants" })));
   expect(screen.queryByRole("button", { name: /^Restaurants/ })).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: /^Pet snacks/ }));
   fireEvent.click(screen.getByRole("menuitem", { name: "Move right" }));
@@ -101,7 +101,7 @@ test("a move steps over what’s hidden", () => {
 
 test("the order can’t be changed during a search", async () => {
   Element.prototype.setPointerCapture = () => {};
-  const save = renderPage();
+  const { save } = renderPage();
   const petSnacks = () => screen.getByRole("button", { name: /^Pet snacks/ });
   searchFor("snacks");
   expect(grips()).toBe(0);
@@ -125,6 +125,25 @@ test("the list’s subcategories have no grips during a search either", () => {
   searchFor("snacks");
   expect(grips()).toBe(0);
 });
+
+test.each(["pills", "list"] as const)(
+  "keeps an unfinished first subcategory while reconnecting in %s",
+  (view) => {
+    setView(view);
+    const { store, save } = renderPage();
+    fireEvent.click(screen.getByRole("button", { name: "Add a subcategory to Travel" }));
+    const draft = () =>
+      screen.getByRole<HTMLInputElement>("textbox", { name: "New subcategory in Travel" });
+    fireEvent.change(draft(), { target: { value: "Trains" } });
+    act(() => store.setState({ status: "connecting" }));
+    expect(draft().disabled).toBe(true);
+    fireEvent.submit(draft().form as HTMLFormElement);
+    expect(save).not.toHaveBeenCalled();
+    act(() => store.setState({ status: "live" }));
+    expect(draft().value).toBe("Trains");
+    expect(draft().disabled).toBe(false);
+  },
+);
 
 test("a field left open doesn’t keep its category in a new search", () => {
   renderPage();

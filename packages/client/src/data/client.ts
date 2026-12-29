@@ -135,7 +135,8 @@ export type UnsavedCommit = Omit<Pending, "landed" | "answer" | "resolve">;
 export interface UnsavedEdits {
   // If this throws, so does making the client.
   read: () => UnsavedCommit[];
-  write: (commits: UnsavedCommit[]) => void;
+  // Return false if a previous copy could still retry an edit that now has no epoch.
+  write: (commits: UnsavedCommit[]) => boolean;
   // For those from before the app started, which nothing else waits for.
   onRefused: (refused: RefusedEdit[]) => void;
 }
@@ -233,6 +234,7 @@ export class HouseholdClient {
   #loading: { fresh: Records | null; waiting: ChangeSet[] } | null = null;
 
   #pending: Pending[] = [];
+  #checkingEpoch = false;
   #review: UnsavedCommit[] = [];
   #sent = new Map<number, Pending>();
   #asked = new Map<number, Asked>();
@@ -399,6 +401,14 @@ export class HouseholdClient {
       return;
     }
     if (connection !== this.#connection) return;
+    // A full phone may fail to record a hold after a restore. Pause retries on disk before learning the new epoch.
+    if (this.#options.unsaved && this.#pending.some((p) => p.epoch)) {
+      this.#checkingEpoch = true;
+      if (!this.#persist()) {
+        this.#lost();
+        return;
+      }
+    }
     this.#request({
       case: "hello",
       value: create(pb.HelloSchema, {
@@ -522,7 +532,8 @@ export class HouseholdClient {
     }
     const needsReview = (p: Pending) => !p.answer && (!epoch || p.epoch !== epoch);
     const held = this.#pending.filter(needsReview);
-    if (held.length) {
+    if (held.length || this.#checkingEpoch) {
+      this.#checkingEpoch = false;
       this.#review = [...this.#review, ...held.map(keepCommit)];
       this.#setPending(this.#pending.filter((p) => !needsReview(p)));
       for (const pending of held) pending.resolve(refuse(pending.edits, "review"));
@@ -781,10 +792,18 @@ export class HouseholdClient {
 
   #setPending(pending: Pending[]) {
     this.#pending = pending;
+    this.#persist();
+  }
+
+  #persist() {
+    const unsaved = this.#options.unsaved;
+    if (!unsaved) return true;
     // Once held, an edit stays held even if the original database comes back.
-    this.#options.unsaved?.write([
-      ...this.#review.map(({ epoch: _, ...commit }) => commit),
-      ...pending.map(keepCommit),
+    return unsaved.write([
+      ...this.#review.map(withoutEpoch),
+      ...this.#pending
+        .map(keepCommit)
+        .map((commit) => (this.#checkingEpoch ? withoutEpoch(commit) : commit)),
     ]);
   }
 
@@ -916,6 +935,7 @@ export class HouseholdClient {
 
 const keepCommit = ({ landed: _, answer: _a, resolve: _r, ...commit }: Pending): UnsavedCommit =>
   commit;
+const withoutEpoch = ({ epoch: _, ...commit }: UnsavedCommit): UnsavedCommit => commit;
 const refuse = (edits: Edit[], reason: "offline" | "review"): Outcome => ({
   saved: false,
   refused: edits.map((edit) => ({ edit, errors: [], reason })),

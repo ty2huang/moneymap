@@ -329,6 +329,7 @@ function memory() {
     read: (): UnsavedCommit[] => JSON.parse(kept),
     write: (commits: UnsavedCommit[]) => {
       kept = JSON.stringify(commits);
+      return true;
     },
     onRefused: vi.fn(),
   };
@@ -352,6 +353,45 @@ test("an interrupted save survives restarting the app in the same epoch", async 
   expect(server.log).toHaveLength(2);
   expect(unsaved.onRefused).toHaveBeenCalledTimes(1);
   expect(unsaved.read()).toEqual([]);
+});
+
+test("closing before the epoch is confirmed leaves the save for review even on the original database", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  void add(before);
+  before.stop();
+  server.refusedTokens.add("jordan");
+  const checking = await join("jordan", { unsaved });
+  expect(checking.store.getState().status).toBe("refused");
+  checking.stop();
+  server.refusedTokens.clear();
+  const commit = vi.spyOn(server, "commit");
+  const after = await join("jordan", { unsaved });
+  expect(after.store.getState().review).toHaveLength(1);
+  expect(commit).not.toHaveBeenCalled();
+});
+
+test("waits for a durable pause before checking the epoch and stays held if later writes fail", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  server.isLosingAnswers = true;
+  void add(before);
+  before.stop();
+  const commit = vi.spyOn(server, "commit");
+  server.epoch = "restored";
+  const write = vi.fn<typeof unsaved.write>(() => false);
+  const after = await join("jordan", { unsaved: { ...unsaved, write } });
+  expect(after.store.getState().status).toBe("connecting");
+  expect(unsaved.read()[0]?.epoch).toBe("one");
+  write.mockImplementationOnce(unsaved.write);
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(after.store.getState().review).toHaveLength(1);
+  expect(unsaved.read()[0]?.epoch).toBeUndefined();
+  after.stop();
+  server.epoch = "one";
+  const reopened = await join("jordan", { unsaved });
+  expect(reopened.store.getState().review).toHaveLength(1);
+  expect(commit).not.toHaveBeenCalled();
 });
 
 test("a restore holds an unconfirmed edit without changing the restored records", async () => {

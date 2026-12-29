@@ -98,7 +98,7 @@ function PillContents(props: ContentsProps) {
         <h3>{category.name}</h3>
         <Badges item={category} />
       </div>
-      {subs.length || canEdit ? (
+      {subs.length || canEdit || props.addingTo === category.id ? (
         <ul
           className="chips"
           aria-label={`Subcategories of ${category.name}`}
@@ -202,7 +202,9 @@ function ListContents(props: ContentsProps) {
               </li>
             );
           })}
-          {!subs.length && !canEdit && <li className="muted">No subcategories</li>}
+          {!subs.length && !canEdit && props.addingTo !== category.id && (
+            <li className="muted">No subcategories</li>
+          )}
           <LastControl {...props} label="Add subcategory" />
         </ul>
       )}
@@ -218,7 +220,8 @@ function LastControl({
   actions,
   label,
 }: ContentsProps & { label: string }): ReactNode {
-  if (!canEdit) return null;
+  const isAdding = addingTo === category.id;
+  if (!canEdit && (!isAdding || category.hidden)) return null;
   if (category.hidden) {
     return (
       <li>
@@ -238,7 +241,8 @@ function LastControl({
       category={category}
       book={book}
       label={label}
-      isOpen={addingTo === category.id}
+      isOpen={isAdding}
+      canEdit={canEdit}
       onOpenChange={(isOpen) => actions.onAddingChange(isOpen ? category.id : null)}
       onAdd={(name) => actions.onAddSub(category, name)}
     />
