@@ -33,7 +33,7 @@ import { Button, ButtonRow } from "../ui/Button";
 import { IsCovered } from "../ui/LightStatusBar";
 import { Outside } from "../ui/Outside";
 import { newBooks, newViews } from "./books";
-import { ConnectionBar } from "./Connection";
+import { LocalReviews } from "./Connection";
 import { type Household, HouseholdContext, tellRefused, tellUnsaved } from "./household";
 import { leave } from "./leave";
 import { pageOnScreen } from "./page";
@@ -146,44 +146,46 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
   const closePage = () => setPage(null);
   const details = query.data;
   const me = details?.people.find((person) => person.userId === user.id);
-  if (!details || !me) return <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />;
-
-  const { server } = details.household ?? {};
-  const opened: Household | null = isOpen
-    ? {
-        id,
-        name,
-        client,
-        ...leaving,
-        user,
-        me,
-        people: details.people,
-        computer: server?.label || "your home computer",
-        others,
-        books,
-        views,
-      }
-    : null;
+  const opened: Household | null =
+    isOpen && details && me
+      ? {
+          id,
+          name,
+          client,
+          ...leaving,
+          user,
+          me,
+          people: details.people,
+          computer: details.household?.server?.label || "your home computer",
+          others,
+          books,
+          views,
+        }
+      : null;
   return (
     <HouseholdContext value={opened}>
-      <IsCovered value={page !== null}>
-        {opened ? (
-          <>
-            {children}
-            <BackupResult />
-          </>
-        ) : (
-          <Closed
-            id={id}
-            name={name}
-            details={details}
-            me={me}
-            client={client}
-            access={access}
-            footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
-          />
-        )}
-      </IsCovered>
+      <LocalReviews client={client} people={details?.people ?? []}>
+        <IsCovered value={page !== null}>
+          {!details || !me ? (
+            <Opening isLate={isLate(query)} onSignOut={leaving.signOut} />
+          ) : opened ? (
+            <>
+              {children}
+              <BackupResult />
+            </>
+          ) : (
+            <Closed
+              id={id}
+              name={name}
+              details={details}
+              me={me}
+              client={client}
+              access={access}
+              footer={<Elsewhere others={others} onPage={setPage} {...leaving} />}
+            />
+          )}
+        </IsCovered>
+      </LocalReviews>
       {page && (
         <PageOver onBack={closePage}>
           {page === "devices" ? (
@@ -221,7 +223,6 @@ interface ClosedProps {
 // In place of the household while it can't be opened.
 function Closed({ id, name, details, me, client, access, footer }: ClosedProps) {
   const refusal = useStore(client.store, (s) => s.refusal);
-  const hasReview = useStore(client.store, (s) => s.review.length > 0);
   const unsaved = useStore(client.store, (s) => s.unsaved);
   const isOutageLong = useStore(client.store, (s) => s.outage === "long");
   const { server, move } = details.household ?? {};
@@ -272,12 +273,7 @@ function Closed({ id, name, details, me, client, access, footer }: ClosedProps) 
       unsaved={unsaved}
       isLate={isOutageLong || hasGoneOffline}
       onRetry={retry}
-      footer={
-        <>
-          {!refusal && hasReview && <ConnectionBar client={client} people={details.people} />}
-          {footer}
-        </>
-      }
+      footer={footer}
     />
   );
 }

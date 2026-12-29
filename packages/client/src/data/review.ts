@@ -61,8 +61,7 @@ export function reviewDetails(edits: readonly Edit[], records: Records) {
     if (!record) return;
     if ("userId" in record) roomMembers[index] = record.userId;
     if (op === "delete") deleted[index] = record;
-    if (op === "update" || kind === "reimbursement")
-      originalLabels[index] = recordLabel(record, records);
+    originalLabels[index] = recordLabel(record, records);
   });
   return {
     ...(Object.keys(deleted).length && { deleted }),
@@ -84,6 +83,9 @@ function recordLabel(record: object, records: Records): string {
     "amount",
     "accountId",
     "assetId",
+    "categoryId",
+    "loanId",
+    "parentId",
     "fromId",
     "toId",
     "expenseId",

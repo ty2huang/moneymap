@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import type { UnsavedCommit } from "./client";
 import { type Edit, noRecords, type Records, type Transaction } from "./model";
 import { describeCommit, reviewDetails } from "./review";
-import { byId } from "./testRecords";
+import { account, byId } from "./testRecords";
 
 function held(edits: Edit[], records: Records): UnsavedCommit {
   return {
@@ -54,6 +54,26 @@ test("offline review distinguishes prices by market and room by member", () => {
   expect(text).toContain("ABC · NYSE · USD");
   expect(text).toContain("Sam (u1)");
   expect(text).toContain("Alex (u2)");
+});
+
+test("a deleted transfer keeps both original account names even if neither account was restored", () => {
+  const transfer = {
+    id: "move",
+    date: "2026-11-01",
+    receivedOn: "2026-11-01",
+    fromId: "one",
+    toId: "two",
+    sent: 500,
+    received: 500,
+    description: "",
+  };
+  const commit = held([{ op: "delete", kind: "transfer", id: transfer.id }], {
+    ...noRecords(),
+    transfer: byId([transfer]),
+    account: byId([account("one", { name: "Chequing" }), account("two", { name: "Savings" })]),
+  });
+  expect(describeCommit(commit, null)).toContain("Chequing · Savings");
+  expect(describeCommit(commit, noRecords())).toContain("Chequing · Savings");
 });
 
 test("a deleted link never borrows the restored transaction's payee for its original values", () => {

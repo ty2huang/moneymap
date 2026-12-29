@@ -4,30 +4,31 @@ import {
   reviewHelp,
   waitingForReview,
 } from "@moneymap/client/data/review";
-import { use, useState } from "react";
+import { createContext, type ReactNode, use, useState } from "react";
 import { StyleSheet, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useStore } from "zustand";
 import { Button, ButtonRow, TextLink } from "../ui/Button";
 import { confirm } from "../ui/confirm";
 import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
+import { toast } from "../ui/toast";
 import { type Household, HouseholdContext } from "./household";
+
+const ReviewLink = createContext<ReactNode>(null);
 
 // Says so while the home server can't be reached.
 export function Connection() {
   const household = use(HouseholdContext);
-  return household && <ConnectionBar client={household.client} people={household.people} />;
+  return household && <ConnectionBar client={household.client} />;
 }
 
-export function ConnectionBar({ client, people }: Pick<Household, "client" | "people">) {
+function ConnectionBar({ client }: Pick<Household, "client">) {
+  const link = use(ReviewLink);
   const isDown = useStore(client.store, (s) => s.status !== "live");
   const unsaved = useStore(client.store, (s) => s.unsaved - s.review.length);
-  const review = useStore(client.store, (s) => s.review);
-  const [position, show] = useState(-1);
-  const commit = review[position];
-  const records = useStore(client.store, (s) => commit && recordsForReview(s));
-  if (!isDown && !review.length) return null;
+  if (!isDown && !link) return null;
   const changes = `${unsaved} change${unsaved === 1 ? "" : "s"}`;
   return (
     <View style={styles.bar}>
@@ -36,9 +37,31 @@ export function ConnectionBar({ client, people }: Pick<Household, "client" | "pe
           {unsaved ? `Reconnecting. ${changes} not confirmed yet` : "Reconnecting… View only"}
         </Txt>
       )}
-      {review.length > 0 && (
-        <TextLink label={`Review unconfirmed changes (${review.length})`} onPress={() => show(0)} />
-      )}
+      {link}
+    </View>
+  );
+}
+
+// A review can outlast the opening screen, an outage and even the first load of records.
+export function LocalReviews({
+  client,
+  people,
+  children,
+}: Pick<Household, "client" | "people"> & { children: ReactNode }) {
+  const opened = use(HouseholdContext);
+  const { bottom } = useSafeAreaInsets();
+  const isDown = useStore(client.store, (s) => s.status !== "live");
+  const review = useStore(client.store, (s) => s.review);
+  const [position, show] = useState(-1);
+  const commit = review[position];
+  const records = useStore(client.store, (s) => commit && recordsForReview(s));
+  const link = review.length ? (
+    <TextLink label={`Review unconfirmed changes (${review.length})`} onPress={() => show(0)} />
+  ) : null;
+  return (
+    <ReviewLink value={link}>
+      {children}
+      {!opened && link && <View style={[styles.bar, { paddingBottom: bottom + 6 }]}>{link}</View>}
       {commit && (
         <Sheet title="Unconfirmed changes" onClose={() => show(-1)}>
           <SheetBody key={commit.commitId}>
@@ -75,6 +98,10 @@ export function ConnectionBar({ client, people }: Pick<Household, "client" | "pe
                     action: "Discard permanently",
                     isDanger: true,
                     onConfirm: () => {
+                      if (client.store.getState().status === "live") {
+                        toast("The server is back. Your copy is still here so you can compare it.");
+                        return;
+                      }
                       if (client.abandonReviewed(commit.commitId)) show(-1);
                     },
                   });
@@ -84,7 +111,7 @@ export function ConnectionBar({ client, people }: Pick<Household, "client" | "pe
           </SheetBody>
         </Sheet>
       )}
-    </View>
+    </ReviewLink>
   );
 }
 
