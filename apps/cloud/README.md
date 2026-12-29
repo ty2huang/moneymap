@@ -57,7 +57,7 @@ Do this for staging and for production. Both fit Cloudflare's and Neon's free pl
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. Put its id in `deployments.ts`, and the database's region under `placement` in `cloudflare.config.ts`.
 3. Make another `.env`, outside the repository, with the real address as `APP_ORIGIN`, such as `https://example.com`. Add its `/api/auth/callback/google` to the Google client's redirect URIs. That can be the Worker's `workers.dev` address. For a domain, put it in `deployments.ts` too, and [add it to the Worker](#move-to-a-domain) after the next step.
-4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
+4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`, and for a Worker with a domain with `VITE_ADDRESS=<its address>`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 
@@ -77,11 +77,13 @@ This moves a Worker from its `workers.dev` address without cutting anyone off. T
 
 1. In Cloudflare's dashboard, open the Worker and add the domain under Settings > Domains & Routes, as a custom domain. Deploys leave it there, and the `workers.dev` address stays online.
 2. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
-3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update within about a day.
-4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and a server that hasn't updated can't connect until it has.
-5. Release the web app soon after. It leads whoever still opens the old address to the domain. Its pull request first checks that people can sign in at the domain, so update one that was open before.
+3. Put the domain in `deployments.ts`, and [release the server](../../installers/README.md#release-a-new-version). It works with the cloud at both addresses. Installed servers update within about a day. From here on, pull requests that release the web app fail until step 4, and the workflow shouldn't be started by hand for a version with the domain, because that isn't checked.
+4. Under Settings > Variables and Secrets, change `APP_ORIGIN`. From then on, people sign in at the domain, and a server that hasn't updated can't connect again until it has. Sign in there yourself, because no check asks Google.
+5. Release the web app soon after. It leads whoever still opens the old address to the domain. Update a pull request for it that was open before, so that it checks the domain.
 
-People have to sign in again. A browser counts as a new device at the new address, so those whose household checks devices need to [approve it](../../docs/encryption.md#approve-or-remove-a-device) from another one. A phone app only knows the address that it was built with.
+People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before step 5. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
+
+Going back to a version from before step 5 puts it online, but the workflow then fails, because it looks for the old address.
 
 ## What's here
 
