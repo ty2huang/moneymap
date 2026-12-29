@@ -1,4 +1,5 @@
-import { describeEdit, reviewHelp } from "@moneymap/client/data/review";
+import { recordsForReview } from "@moneymap/client/data/client";
+import { describeCommit, reviewHelp, waitingForReview } from "@moneymap/client/data/review";
 import { use, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
@@ -20,7 +21,7 @@ function Bar({ client }: Pick<Household, "client">) {
   const review = useStore(client.store, (s) => s.review);
   const [position, show] = useState(-1);
   const commit = review[position];
-  const records = useStore(client.store, (s) => commit && s.records);
+  const records = useStore(client.store, (s) => commit && recordsForReview(s));
   if (!isDown && !review.length) return null;
   const changes = `${unsaved} change${unsaved === 1 ? "" : "s"}`;
   return (
@@ -33,7 +34,7 @@ function Bar({ client }: Pick<Household, "client">) {
       {review.length > 0 && (
         <TextLink label={`Review unconfirmed changes (${review.length})`} onPress={() => show(0)} />
       )}
-      {commit && records && (
+      {commit && (
         <Sheet title="Unconfirmed changes" onClose={() => show(-1)}>
           <SheetBody key={commit.commitId}>
             <Txt>{reviewHelp}</Txt>
@@ -54,16 +55,14 @@ function Bar({ client }: Pick<Household, "client">) {
                 />
               </ButtonRow>
             )}
-            <Txt selectable>
-              {commit.edits.map((edit) => describeEdit(edit, records)).join("\n\n")}
-            </Txt>
+            <Txt selectable>{records ? describeCommit(commit, records) : waitingForReview}</Txt>
             <Button label="Keep for later" onPress={() => show(-1)} />
             <Button
               label="Remove this local copy"
+              isDisabled={!records}
               look="danger"
               onPress={() => {
-                client.discardReviewed(commit.commitId);
-                show(-1);
+                if (client.discardReviewed(commit.commitId)) show(-1);
               }}
             />
           </SheetBody>

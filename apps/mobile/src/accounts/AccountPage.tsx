@@ -35,7 +35,7 @@ import { TransactionLine } from "../transactions/TransactionLine";
 import { Bar } from "../ui/Bar";
 import { Button, ButtonRow, IconButton } from "../ui/Button";
 import { Card, Tile } from "../ui/Card";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { BLUE } from "../ui/hues";
 import { PageHeader } from "../ui/Page";
 import { Pill } from "../ui/Pill";
@@ -298,7 +298,7 @@ function Menu({ account: a, onDelete, onHistory, onClose }: MenuProps) {
           label: "Disable account",
           icon: "power",
           onPress: () =>
-            confirm({
+            confirmEdit(client, {
               title: `Disable ${a.name}?`,
               text: "It can’t be used for new transactions, and is left out of totals. You can enable it again at any time.",
               action: "Disable",
@@ -313,7 +313,7 @@ function Menu({ account: a, onDelete, onHistory, onClose }: MenuProps) {
       isDanger: true,
       onPress() {
         const gone = goesWith(a.id, client.store.getState().records);
-        confirm({
+        confirmEdit(client, {
           title: `Delete ${a.name}?`,
           text: `${gone && `This also deletes its ${gone}. `}This can’t be undone.`,
           action: "Delete",

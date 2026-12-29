@@ -15,7 +15,7 @@ import { saveEdits, useCanEdit, useHousehold, useHouseholdState } from "../house
 import { useShownAs } from "../household/page";
 import { IconButton, TextLink } from "../ui/Button";
 import { BESIDE_IMAGE, Card, Rows, Tile } from "../ui/Card";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { Fab } from "../ui/Fab";
 import { lookOf } from "../ui/hues";
 import { Icon } from "../ui/Icon";
@@ -50,6 +50,7 @@ export function CategoriesPage() {
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
   const [isShowingHidden, setIsShowingHidden] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
+  if (!isLive && open?.what === "sort") setOpen(null);
   const close = () => setOpen(null);
 
   const sort = sortInUse(records, me.userId);
@@ -75,7 +76,7 @@ export function CategoriesPage() {
     const go = () => void save(edits(), `Moved ${item.name}`);
     if (!hasCustomOrder(records.category) || !orderEdits(book, records.category).length)
       return go();
-    confirm({
+    confirmEdit(client, {
       title: "Replace your household’s order?",
       text: `Moving ${item.name} here makes the order you see now the one for everyone in your household. The current one will be lost.`,
       action: "Replace",
@@ -142,7 +143,7 @@ export function CategoriesPage() {
         icon: "trash",
         isDanger: true,
         onPress: () =>
-          confirm({
+          confirmEdit(client, {
             title: `Remove ${item.name}?`,
             text: removalText(item, book, countIn(item, book, records)),
             action: "Remove",
@@ -234,7 +235,10 @@ export function CategoriesPage() {
           title="Sort categories"
           options={SORTS.filter(({ key }) => key !== "custom" || hasCustomOrder(records.category))}
           chosen={sort}
-          onChoose={(key) => void saveEdits(client, [sortEdit(me.userId, key)])}
+          onChoose={(key) => {
+            if (client.store.getState().status === "live")
+              void saveEdits(client, [sortEdit(me.userId, key)]);
+          }}
           onClose={close}
         />
       )}

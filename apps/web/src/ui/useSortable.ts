@@ -1,4 +1,4 @@
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useCallback, useRef, useState } from "react";
 
 export type Place = { before: string } | { after: string };
 
@@ -22,6 +22,8 @@ const itemsIn = (list: Element) =>
 // another way, such as in a menu, for keyboards and touch.
 export function useSortable({ ids, hasGrips, onDrop }: Options) {
   const [drag, setDrag] = useState<{ id: string; order: string[] } | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
+  const attach = useCallback(() => () => cancel.current?.(), []);
 
   function onPointerDown(e: ReactPointerEvent<HTMLElement>) {
     const list = e.currentTarget;
@@ -32,6 +34,8 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
     if (hasGrips ? !target.closest(".grip") : e.pointerType === "touch") return;
 
     const { pointerId, clientX: startX, clientY: startY } = e;
+    cancel.current?.();
+    cancel.current = () => finish(false);
     const listening = new AbortController();
     let x = startX;
     let y = startY;
@@ -80,12 +84,15 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       frame = requestAnimationFrame(scrollNearEdge);
     }
     function finish(isDropped: boolean) {
+      cancel.current = null;
       listening.abort();
       if (!ghost || !id) return;
       cancelAnimationFrame(frame);
       ghost.remove();
+      if (list.hasPointerCapture?.(pointerId)) list.releasePointerCapture(pointerId);
       document.body.classList.remove("is-dragging");
       setDrag(null);
+      if (!isDropped) return;
       // The click that follows a drag mustn't also open the item's menu.
       const swallow = (click: Event) => {
         click.stopPropagation();
@@ -95,7 +102,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
 
       const index = order.indexOf(id);
-      if (!isDropped || !item?.isConnected || index === ids.indexOf(id)) return;
+      if (!item?.isConnected || index === ids.indexOf(id)) return;
       const next = order[index + 1];
       const previous = order[index - 1];
       if (next) onDrop(id, { before: next });
@@ -143,6 +150,6 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
     // The ids in the order to show them in, which changes while one is dragged.
     order: drag ? ids.toSorted((a, b) => place(a) - place(b)) : ids,
     draggedId: drag?.id,
-    onPointerDown,
+    bindings: { ref: attach, onPointerDown },
   };
 }

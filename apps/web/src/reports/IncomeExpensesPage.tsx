@@ -41,7 +41,10 @@ export function IncomeExpensesPage() {
   const home = useHomeCurrency();
   const [mode, setMode] = useKeptState<ReportMode>("report.mode", "net");
   const [folds, setFolds] = useKeptState<Folds>("report.folds", NO_FOLDS);
-  const { report, sections, hidden, shownMode } = useSections(mode);
+  const { report, sections, hidden: savedHidden, shownMode } = useSections(mode);
+  const [showAllOffline, setShowAllOffline] = useState(false);
+  if (isLive && showAllOffline) setShowAllOffline(false);
+  const hidden = showAllOffline && !isLive ? [] : savedHidden;
 
   const dates = (report?.cells ?? []).map(({ month }) => month);
   const timeline = useTimeline("incomeExpenses", dates);
@@ -162,7 +165,8 @@ export function IncomeExpensesPage() {
                   className="link"
                   onClick={() => {
                     timeline.onChoose(null);
-                    if (isLive && hidden.length) saveHidden([]);
+                    if (!isLive) setShowAllOffline(true);
+                    else if (hidden.length) saveHidden([]);
                   }}
                 >
                   Clear filters

@@ -1,5 +1,6 @@
 import { centsText } from "../lib/money";
 import { e8Text } from "../lib/shares";
+import type { UnsavedCommit } from "./client";
 import type { Edit, Records } from "./model";
 
 export const reviewHelp =
@@ -38,7 +39,16 @@ function display(field: string, value: unknown, records: Records): string {
   return String(value);
 }
 
-export function describeEdit(edit: Edit, records: Records): string {
+export const waitingForReview =
+  "Waiting for the home server to confirm the latest records before comparing these changes.";
+
+export function describeCommit(commit: UnsavedCommit, records: Records): string {
+  return commit.edits
+    .map((edit, index) => describeEdit(edit, records, commit.deleted?.[index]))
+    .join("\n\n");
+}
+
+function describeEdit(edit: Edit, records: Records, deleted: object | undefined): string {
   const current = records[edit.kind].get(edit.id);
   const action = { create: "Add", update: "Edit", delete: "Delete" }[edit.op];
   const lines = [`${action} ${words(edit.kind)}`];
@@ -63,10 +73,14 @@ export function describeEdit(edit: Edit, records: Records): string {
   if (edit.op === "create" && current)
     lines.push("This record already exists. Check it before adding another.");
   const fields =
-    edit.op === "create" ? edit.record : edit.op === "update" ? edit.patch : edit.expected;
+    edit.op === "create"
+      ? edit.record
+      : edit.op === "update"
+        ? edit.patch
+        : (edit.expected ?? deleted);
   for (const [field, value] of Object.entries(fields ?? {})) {
     if (field === "id") continue;
-    const before = edit.op === "update" && current ? Reflect.get(current, field) : undefined;
+    const before = edit.op !== "delete" && current ? Reflect.get(current, field) : undefined;
     const from = before === undefined ? "" : `${display(field, before, records)} → `;
     lines.push(`${words(field)}  ${from}${display(field, value, records)}`);
   }

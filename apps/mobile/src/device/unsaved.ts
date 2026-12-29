@@ -50,7 +50,7 @@ function open(file: File): { file: File; kept?: Kept | null; error?: unknown } {
   }
 }
 
-export type UnsavedProblem = "not-kept" | "lost" | "retry-blocked";
+export type UnsavedProblem = "not-kept" | "lost" | "retry-blocked" | "not-removed";
 
 // Of the household that was opened last.
 let countAtRisk = () => 0;
@@ -158,8 +158,14 @@ export function unsavedFile(
   countAtRisk = atRisk;
 
   return {
-    write(commits: UnsavedCommit[]) {
+    write(commits: UnsavedCommit[], removeId?: string) {
+      const previous = notKept;
       tryWrite(commits);
+      if (removeId && onPhone.has(removeId)) {
+        notKept = previous;
+        onProblem("not-removed");
+        return false;
+      }
       const blocked = commits.some(({ commitId, epoch }) => !epoch && onPhone.get(commitId));
       if (blocked && !retryBlocked) onProblem("retry-blocked");
       retryBlocked = blocked;

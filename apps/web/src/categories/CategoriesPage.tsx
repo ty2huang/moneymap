@@ -56,6 +56,7 @@ const NO_SEARCH = { q: "", collapsed: [] };
 
 export function CategoriesPage() {
   const { client, me } = useHousehold();
+  const epoch = useHouseholdState((s) => s.epoch);
   const records = useHouseholdState((s) => s.records);
   const isLive = useHouseholdState((s) => s.status === "live");
   const canEdit = useHouseholdState(canEditRecords);
@@ -92,6 +93,7 @@ export function CategoriesPage() {
   }
 
   function saveOrder(move: Move | null) {
+    if (epoch !== client.epoch || !canEditRecords(client.store.getState())) return;
     close();
     const edits = customOrderEdits(book, records, me.userId, move);
     if (!edits.length) return;
@@ -101,6 +103,7 @@ export function CategoriesPage() {
   }
   // Asks before the order on screen replaces a different custom order.
   function wantOrder(move: Move | null) {
+    if (epoch !== client.epoch || !canEditRecords(client.store.getState())) return;
     if (hasCustom && differs) setOpen({ what: "replaceOrder", move });
     else saveOrder(move);
   }

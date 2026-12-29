@@ -118,6 +118,20 @@ test("the order can’t be changed during a search", async () => {
   expect(save).toHaveBeenCalledOnce();
 });
 
+test("a drag stops when editing is disabled, even if the pointer is released after reconnect", () => {
+  Element.prototype.setPointerCapture = () => {};
+  const { save, store } = renderPage();
+  const item = screen.getByRole("button", { name: /^Pet snacks/ });
+  fireEvent.pointerDown(item, { button: 0, pointerType: "mouse", pointerId: 1 });
+  fireEvent.pointerMove(document, { pointerId: 1, clientX: 50, clientY: 150 });
+  expect(document.querySelector(".drag-ghost")).not.toBeNull();
+  act(() => store.setState({ status: "connecting" }));
+  expect(document.querySelector(".drag-ghost")).toBeNull();
+  act(() => store.setState({ status: "live" }));
+  fireEvent.pointerUp(document, { pointerId: 1 });
+  expect(save).not.toHaveBeenCalled();
+});
+
 test("the list’s subcategories have no grips during a search either", () => {
   renderPage();
   fireEvent.click(screen.getByRole("radio", { name: "List" }));

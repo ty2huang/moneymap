@@ -24,7 +24,7 @@ import {
 } from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { BigAmount } from "../ui/BigAmount";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { DatedAmounts } from "../ui/DatedAmounts";
 import { DateField } from "../ui/DateField";
 import { Fields, InputField, SelectField } from "../ui/Field";
@@ -81,19 +81,12 @@ function Form({ whose }: { whose: { plan: Plan; userId: string } | null }) {
   }
 
   function remove(id: string, date: string) {
-    const epoch = client.epoch;
-    confirm({
+    confirmEdit(client, {
       title: "Delete this room?",
       text: `It’s the one entered for ${fmtDate(date)}.`,
       action: "Delete",
       isDanger: true,
-      onConfirm: () => {
-        if (client.epoch !== epoch || !canEditRecords(client.store.getState())) {
-          toast("Couldn’t delete this entry. Check the history and try again.", "bad");
-          return;
-        }
-        void saveEdits(client, [{ op: "delete", kind: "roomEntry", id }]);
-      },
+      onConfirm: () => void saveEdits(client, [{ op: "delete", kind: "roomEntry", id }]),
     });
   }
   return (

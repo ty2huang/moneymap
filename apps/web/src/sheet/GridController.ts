@@ -59,6 +59,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const hide = this.#model.show(this);
     return () => {
       page.abort();
+      this.#dragging?.abort();
       hide();
       this.#box = null;
       this.#table = null;
@@ -430,9 +431,19 @@ export class GridController<R extends SheetRow, P extends object> implements She
     else this.#dragSelection(at.r, at.c, e.shiftKey);
   };
 
+  #dragging?: AbortController;
+
   #drag(onOver: (r: number, c: number) => void, onStop?: () => void) {
+    this.#dragging?.abort();
     const drag = new AbortController();
+    this.#dragging = drag;
     const { signal } = drag;
+    if (this.#state.isFilling) {
+      const unsubscribe = this.#model.store.subscribe((state) => {
+        if (!state.isFilling) drag.abort();
+      });
+      signal.addEventListener("abort", unsubscribe, { once: true });
+    }
     const onMove = (e: PointerEvent) => {
       const box = this.#box;
       if (!box) return;

@@ -1,6 +1,6 @@
 import { type ReactNode, type SubmitEvent, useId } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
-import { useHouseholdState } from "../app/household";
+import { useHousehold, useHouseholdState } from "../app/household";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -25,15 +25,25 @@ interface Props {
 }
 
 export function RecordDialog(props: Props) {
+  const { client } = useHousehold();
   const live = useHouseholdState((s) => s.status === "live");
+  const epoch = useHouseholdState((s) => s.epoch);
   return (
-    <Dialog {...props} isWaiting={!live || !!props.isWaiting}>
+    <Dialog
+      {...props}
+      isWaiting={!live || !!props.isWaiting}
+      onSubmit={() => {
+        if (client.store.getState().status === "live" && client.epoch === epoch) props.onSubmit?.();
+      }}
+    >
       {!live && (
         <p className="callout callout-neutral" role="status">
           Reconnecting… You can save when your home server is back.
         </p>
       )}
-      {props.children}
+      <fieldset disabled={!live} inert={!live} className="record-fields">
+        {props.children}
+      </fieldset>
     </Dialog>
   );
 }

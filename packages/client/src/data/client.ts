@@ -81,11 +81,14 @@ export interface HouseholdState {
   outage: "none" | "short" | "long";
   // Stays true while reconnecting, so the last records stay on screen.
   loaded: boolean;
+  // The database the displayed records came from. A draft is valid only in that database.
+  epoch: string;
   role: Role;
   records: Records;
   // Includes changes held for review, so closing a tab still warns about them.
   unsaved: number;
   review: readonly UnsavedCommit[];
+  syncing: boolean;
   // The sheets that have something to undo or redo.
   canUndo: readonly SheetName[];
   canRedo: readonly SheetName[];
@@ -95,6 +98,10 @@ export interface HouseholdState {
 
 export const canEditRecords = ({ role, status }: HouseholdState) =>
   status === "live" && role !== "viewer";
+
+// Only compare against the server once the local overlay is gone.
+export const recordsForReview = (s: HouseholdState) =>
+  s.status === "live" && !s.syncing && s.unsaved === s.review.length ? s.records : null;
 
 export interface RefusedEdit {
   edit: Edit;
@@ -120,6 +127,7 @@ interface Pending {
   commitId: string;
   edits: Edit[];
   shown: Edit[];
+  deleted?: Record<number, AnyRecord>;
   allOrNothing: boolean;
   origin: Origin;
   // Its change set has been applied, so it no longer goes on top of the confirmed records.
@@ -135,8 +143,9 @@ export type UnsavedCommit = Omit<Pending, "landed" | "answer" | "resolve">;
 export interface UnsavedEdits {
   // If this throws, so does making the client.
   read: () => UnsavedCommit[];
-  // Return false if a previous copy could still retry an edit that now has no epoch.
-  write: (commits: UnsavedCommit[]) => boolean;
+  // Return false if a previous copy could still retry a held edit, or a requested removal failed.
+  // A failed removal must leave the original list intact.
+  write: (commits: UnsavedCommit[], removeId?: string) => boolean;
   // For those from before the app started, which nothing else waits for.
   onRefused: (refused: RefusedEdit[]) => void;
 }
@@ -192,6 +201,8 @@ export class HouseholdClient {
     refusal: null,
     outage: "none",
     loaded: false,
+    epoch: "",
+    syncing: false,
     role: "viewer",
     records: noRecords(),
     unsaved: 0,
@@ -604,6 +615,7 @@ export class HouseholdClient {
 
   #load() {
     this.#loading = { fresh: null, waiting: [] };
+    this.#store.setState({ syncing: true });
     this.#request({
       case: "load",
       value: create(pb.LoadRequestSchema, { sinceSeq: BigInt(this.#seq), epoch: this.#epoch }),
@@ -640,7 +652,13 @@ export class HouseholdClient {
     }
 
     this.#attempt = 0;
-    this.#store.setState({ status: "live", refusal: null, loaded: true });
+    this.#store.setState({
+      status: "live",
+      refusal: null,
+      loaded: true,
+      syncing: false,
+      epoch: this.#epoch,
+    });
     this.#reportsChanged();
     this.#endOutage();
     this.presence.connected((value) => this.#tell({ case: "presence", value }));
@@ -773,11 +791,19 @@ export class HouseholdClient {
     if (this.#store.getState().status !== "live" || !this.#connection)
       return Promise.resolve(refuse(edits, "offline"));
     return new Promise((resolve) => {
+      const records = this.#store.getState().records;
+      // Display only. Sending these as expected values would change which deletes the server accepts.
+      const deleted: Record<number, AnyRecord> = {};
+      edits.forEach(({ op, kind, id }, index) => {
+        const record = op === "delete" && records[kind].get(id);
+        if (record) deleted[index] = record;
+      });
       const pending: Pending = {
         epoch: this.#epoch,
         commitId: uuidv7(),
         edits,
-        shown: [...edits, ...consequencesOf(edits, this.#store.getState().records)],
+        shown: [...edits, ...consequencesOf(edits, records)],
+        ...(Object.keys(deleted).length && { deleted }),
         allOrNothing,
         origin,
         landed: false,
@@ -795,23 +821,30 @@ export class HouseholdClient {
     this.#persist();
   }
 
-  #persist() {
+  #persist(review = this.#review, removeId?: string) {
     const unsaved = this.#options.unsaved;
     if (!unsaved) return true;
     // Once held, an edit stays held even if the original database comes back.
-    return unsaved.write([
-      ...this.#review.map(withoutEpoch),
-      ...this.#pending
-        .map(keepCommit)
-        .map((commit) => (this.#checkingEpoch ? withoutEpoch(commit) : commit)),
-    ]);
+    return unsaved.write(
+      [
+        ...review.map(withoutEpoch),
+        ...this.#pending
+          .map(keepCommit)
+          .map((commit) => (this.#checkingEpoch ? withoutEpoch(commit) : commit)),
+      ],
+      removeId,
+    );
   }
 
   // Removes only the local copy. Nothing in the household changes.
   discardReviewed(commitId: string) {
-    this.#review = this.#review.filter((commit) => commit.commitId !== commitId);
-    this.#setPending(this.#pending);
+    if (!recordsForReview(this.#store.getState())) return false;
+    const remaining = this.#review.filter((commit) => commit.commitId !== commitId);
+    if (remaining.length === this.#review.length || !this.#persist(remaining, commitId))
+      return false;
+    this.#review = remaining;
     this.#publish();
+    return true;
   }
 
   #send(pending: Pending) {
@@ -885,10 +918,12 @@ export class HouseholdClient {
   // Waits for earlier edits to be saved, because a step can only be taken back once the server has
   // confirmed it.
   #stepBack(origin: "undo" | "redo", sheet: SheetName): Promise<UndoResult | null> {
+    const connection = this.#connection;
+    const canStep = () => connection === this.#connection && canEditRecords(this.#store.getState());
+    if (!canStep()) return Promise.resolve(null);
     const run = async (): Promise<UndoResult | null> => {
-      if (this.#store.getState().status !== "live") return null;
-      while (this.#pending.length) await this.#whenSettled();
-      if (this.#store.getState().status !== "live") return null;
+      while (canStep() && this.#pending.length) await this.#whenSettled();
+      if (!canStep()) return null;
       const steps = origin === "undo" ? this.#undo : this.#redo;
       const at = steps.findLastIndex((step) => isOn(step, [sheet]));
       const [step] = at < 0 ? [] : steps.splice(at, 1);

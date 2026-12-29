@@ -6,9 +6,9 @@ import { useSortable } from "./useSortable";
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
 function List({ ids, onDrop }: { ids: string[]; onDrop: () => void }) {
-  const { order, onPointerDown } = useSortable({ ids, hasGrips: false, onDrop });
+  const { order, bindings } = useSortable({ ids, hasGrips: false, onDrop });
   return (
-    <ul onPointerDown={onPointerDown}>
+    <ul {...bindings}>
       {order.map((id) => (
         <li key={id} data-item={id} />
       ))}

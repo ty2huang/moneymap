@@ -1,4 +1,5 @@
-import { describeEdit, reviewHelp } from "@moneymap/client/data/review";
+import { recordsForReview } from "@moneymap/client/data/client";
+import { describeCommit, reviewHelp, waitingForReview } from "@moneymap/client/data/review";
 import { useState } from "react";
 import { Dialog } from "../ui/Dialog";
 import { useHousehold, useHouseholdState } from "./household";
@@ -8,7 +9,7 @@ export function ReviewChanges() {
   const review = useHouseholdState((s) => s.review);
   const [position, show] = useState(-1);
   const commit = review[position];
-  const records = useHouseholdState((s) => commit && s.records);
+  const records = useHouseholdState((s) => commit && recordsForReview(s));
   if (!review.length) return null;
   const close = () => show(-1);
   return (
@@ -16,17 +17,17 @@ export function ReviewChanges() {
       <button type="button" className="link" onClick={() => show(0)}>
         Review unconfirmed changes ({review.length})
       </button>
-      {commit && records && (
+      {commit && (
         <Dialog
           key={commit.commitId}
           title="Unconfirmed changes"
           description={`${reviewHelp} This copy is lost if you close or reload this tab.`}
           submitLabel="Remove this local copy"
+          isWaiting={!records}
           cancelLabel="Keep in this tab"
           isDanger
           onSubmit={() => {
-            client.discardReviewed(commit.commitId);
-            close();
+            if (client.discardReviewed(commit.commitId)) close();
           }}
           onClose={close}
         >
@@ -54,7 +55,7 @@ export function ReviewChanges() {
                 </button>
               </div>
             )}
-            <p>{commit.edits.map((edit) => describeEdit(edit, records)).join("\n\n")}</p>
+            <p>{records ? describeCommit(commit, records) : waitingForReview}</p>
           </div>
         </Dialog>
       )}

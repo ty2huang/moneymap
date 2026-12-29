@@ -102,6 +102,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
   const navigate = useNavigate();
   const { waitingDevices } = userMenu;
   const { me } = useHousehold();
+  const epoch = useHouseholdState((s) => s.epoch);
   const isOffline = useHouseholdState((s) => s.outage === "long");
   const issue = switcher?.issue ?? (isOffline ? "its server is offline" : null);
   const [isNavOpen, setIsNavOpen] = useState(false);
@@ -257,7 +258,8 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
               {insteadOfRecords}
             </>
           ) : (
-            <Outlet />
+            // A restore invalidates every open record draft, including ones behind a history or delete dialog.
+            <Outlet key={NO_RECORDS.includes(path) ? "settings" : epoch} />
           )}
         </main>
       </div>

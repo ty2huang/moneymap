@@ -110,10 +110,13 @@ test("a household pairs its home server and keeps its records there", async ({
 
   await addTransaction(phone, "12.34", "Added by mistake");
   await expect(phone.getByText("Added by mistake")).toBeVisible();
+  await phone.getByRole("button", { name: "Add transaction" }).click();
+  await draft.getByLabel("Paid to / from").fill("Before the restore");
 
   await computer.getByRole("button", { name: "Restore a backup" }).click();
   await computer.getByRole("button", { name: "Replace and restore" }).click();
   await expect(computer.getByRole("dialog", { name: "Backup restored" })).toBeVisible();
+  await expect(draft).toBeHidden();
   await expect(phone.getByText("Added by mistake")).toBeHidden();
   await expect(phone.getByText("Maple Grocer")).toBeVisible();
 });

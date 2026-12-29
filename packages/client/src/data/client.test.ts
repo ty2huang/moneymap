@@ -5,6 +5,7 @@ import { householdClock, todayISO } from "../lib/dates";
 import { AccessRefused, HouseholdClient, PROTOCOL, type UnsavedCommit } from "./client";
 import type { Account, Page, Transaction } from "./model";
 import { fetchBalances } from "./reports";
+import { describeCommit } from "./review";
 import { TestDevice } from "./testDevice";
 
 class FakeServer {
@@ -334,6 +335,43 @@ function memory() {
     onRefused: vi.fn(),
   };
 }
+
+test("an offline undo cannot queue behind a disconnected undo", async () => {
+  const client = await join("jordan");
+  await add(client);
+  await change(client, { amount: 700 });
+  server.isLosingAnswers = true;
+  const first = client.undo("transactions");
+  await settle();
+  for (const socket of [...server.sockets]) socket.drop();
+  const second = client.undo("transactions");
+  server.isLosingAnswers = false;
+  await vi.advanceTimersByTimeAsync(5000);
+  expect(await first).toMatchObject({ done: true });
+  expect(await second).toBeNull();
+  expect(rowOf(client)).toEqual(coffee);
+});
+
+test("an interrupted delete identifies the missing record and stays visible if removal fails", async () => {
+  const unsaved = memory();
+  const before = await join("jordan", { unsaved });
+  await add(before);
+  server.isLosingAnswers = true;
+  void before.save([{ op: "delete", kind: "transaction", id: ID }]);
+  await settle();
+  before.stop();
+  server.epoch = "restored";
+  const after = await join("jordan", {
+    unsaved: { ...unsaved, write: (commits, removeId) => !removeId && unsaved.write(commits) },
+  });
+  const [held] = after.store.getState().review;
+  if (!held) throw new Error("Missing delete");
+  const text = describeCommit(held, after.store.getState().records);
+  expect(text).toContain("No matching record");
+  expect(text).toContain("Coffee");
+  expect(after.discardReviewed(held.commitId)).toBe(false);
+  expect(after.store.getState().review).toEqual([held]);
+});
 
 test("an interrupted save survives restarting the app in the same epoch", async () => {
   const unsaved = memory();

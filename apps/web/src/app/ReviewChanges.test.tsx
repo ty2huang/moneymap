@@ -30,10 +30,12 @@ test("reviewing a later save keeps earlier changes and compares with the latest 
     },
   ];
   const store = createStore(() => ({
+    status: "live",
+    unsaved: 2,
     review: edits,
     records: { ...records, account: new Map([[row.id, row]]) },
   }));
-  const discardReviewed = vi.fn();
+  const discardReviewed = vi.fn(() => true);
   const client = { store, discardReviewed } as unknown as HouseholdClient;
   render(
     <HouseholdContext value={{ me, people: [me], client }}>
@@ -43,10 +45,16 @@ test("reviewing a later save keeps earlier changes and compares with the latest 
   const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
   click("Review unconfirmed changes (2)");
   expect(await screen.findByText(/already exists/)).toBeDefined();
+  expect(screen.getByText(/5\.00 → 5\.00/)).toBeDefined();
   click("Next");
   expect(await screen.findByText(/5\.00 → 9\.99/)).toBeDefined();
+  act(() => store.setState({ unsaved: 3 }));
+  expect(screen.getByText(/Waiting for the home server/)).toBeDefined();
+  click("Remove this local copy");
+  expect(discardReviewed).not.toHaveBeenCalled();
   act(() =>
     store.setState({
+      unsaved: 2,
       records: { ...records, account: new Map([[row.id, { ...row, startBalance: 600 }]]) },
     }),
   );

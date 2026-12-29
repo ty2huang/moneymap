@@ -82,11 +82,17 @@
   margin: 0;
   color: var(--text-2);
 }
-.modal-body > .confirm-text + .link {
+.record-fields {
+  display: contents;
+}
+.modal-body > .confirm-text + .link,
+.record-fields > .confirm-text + .link {
   margin-top: 12px;
 }
 .modal-body > .confirm-text + .field,
-.modal-body > .field + .confirm-text {
+.modal-body > .field + .confirm-text,
+.record-fields > .confirm-text + .field,
+.record-fields > .field + .confirm-text {
   margin-top: 16px;
 }
 
