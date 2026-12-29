@@ -78,7 +78,7 @@ export function LandingPage() {
               <img
                 src={overview}
                 width={2560}
-                height={1432}
+                height={1592}
                 alt="The overview in a browser, with a made-up household’s net worth, income and spending"
               />
               <PhonePreview />
