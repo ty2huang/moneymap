@@ -12,10 +12,10 @@ import { type Household, HouseholdContext } from "./household";
 // Says so while the home server can't be reached.
 export function Connection() {
   const household = use(HouseholdContext);
-  return household && <Bar client={household.client} />;
+  return household && <Bar client={household.client} people={household.people} />;
 }
 
-function Bar({ client }: Pick<Household, "client">) {
+function Bar({ client, people }: Pick<Household, "client" | "people">) {
   const isDown = useStore(client.store, (s) => s.status !== "live");
   const unsaved = useStore(client.store, (s) => s.unsaved - s.review.length);
   const review = useStore(client.store, (s) => s.review);
@@ -55,7 +55,9 @@ function Bar({ client }: Pick<Household, "client">) {
                 />
               </ButtonRow>
             )}
-            <Txt selectable>{records ? describeCommit(commit, records) : waitingForReview}</Txt>
+            <Txt selectable>
+              {records ? describeCommit(commit, records, people) : waitingForReview}
+            </Txt>
             <Button label="Keep for later" onPress={() => show(-1)} />
             <Button
               label="Remove this local copy"

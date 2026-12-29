@@ -193,6 +193,17 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const isSame =
       was?.data === data && was.isPhone === isPhone && was.view === view && was.added === added;
     const listed = isSame ? was : this.#list(was, { data, isPhone, view, added });
+    // Following just the endpoints of a fill could include a row another device inserted between them.
+    if (
+      fillStart &&
+      was &&
+      listed.arrangement !== was.arrangement &&
+      (listed.arrangement.length !== was.arrangement.length ||
+        listed.arrangement.some((id, index) => id !== was.arrangement[index]))
+    ) {
+      selected = fillStart;
+      fillStart = null;
+    }
     return {
       data,
       isPhone,

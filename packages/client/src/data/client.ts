@@ -130,6 +130,7 @@ interface Pending {
   shown: Edit[];
   deleted?: Record<number, AnyRecord>;
   originalLabels?: Record<number, string>;
+  roomMembers?: Record<number, string>;
   allOrNothing: boolean;
   origin: Origin;
   // Its change set has been applied, so it no longer goes on top of the confirmed records.

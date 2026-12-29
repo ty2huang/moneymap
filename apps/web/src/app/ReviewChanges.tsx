@@ -6,7 +6,7 @@ import { focusIfLost } from "../ui/focus";
 import { useHousehold, useHouseholdState } from "./household";
 
 export function ReviewChanges() {
-  const { client } = useHousehold();
+  const { client, people } = useHousehold();
   const opener = useRef<HTMLButtonElement>(null);
   const returnFocus = () => opener.current ?? document.getElementById("main");
   const review = useHouseholdState((s) => s.review);
@@ -44,7 +44,7 @@ export function ReviewChanges() {
             onClose={() => setAbandon(null)}
           >
             <p style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-              {describeCommit(commit, null)}
+              {describeCommit(commit, null, people)}
             </p>
           </Dialog>
         ) : (
@@ -90,7 +90,7 @@ export function ReviewChanges() {
                 </div>
               )}
               {!records && <p role="status">{waitingForReview}</p>}
-              <p>{describeCommit(commit, records ?? null)}</p>
+              <p>{describeCommit(commit, records ?? null, people)}</p>
               {offline && (
                 <button className="link" type="button" onClick={() => setAbandon(commit.commitId)}>
                   Discard without comparing…

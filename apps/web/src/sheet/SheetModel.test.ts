@@ -206,6 +206,22 @@ describe("a sheet", () => {
     },
   );
 
+  test("a fill cannot expand to a new row another device inserts between its endpoints", () => {
+    const rows = ["a", "b", "c", "d", "e"].map((id, i) => row(id, `2026-01-0${i + 2}`));
+    const { model, change } = openSheet(rows);
+    const cur = spotAt(model.state.rows, 3, 1);
+    const original = { cur, end: cur, isWhole: false };
+    model.set({
+      fillStart: original,
+      selected: { ...original, end: spotAt(model.state.rows, 4, 1) },
+    });
+    change([...rows, row("d2", "2026-01-05")]);
+    expect(idsIn(model).slice(3, 6)).toEqual(["d", "d2", "e"]);
+    expect(model.state.fillStart).toBeNull();
+    expect(model.state.selected.cur).toEqual({ id: "d", r: 3, c: 1 });
+    expect(model.state.selected.end).toEqual(model.state.selected.cur);
+  });
+
   test("a disconnect with no cell open leaves focus alone", () => {
     const { screen, change } = openSheet(ROWS);
     vi.mocked(screen.focus).mockClear();
