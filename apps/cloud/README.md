@@ -93,11 +93,11 @@ This moves a Worker from its `workers.dev` address. The domain has to be active 
 4. Remove `APP_ORIGIN` from the `.env` that you keep for production, or the next secret that you change with it brings the old address back.
 5. Sign in at the domain yourself, because no check asks Google.
 
-The `workers.dev` address stays online, and leads whoever still opens it to the domain. Home servers can't connect again until they have the release's version. They update within about a day, or at once from their desktop app.
+The `workers.dev` address stays online, and leads whoever still opens it to the domain. Home servers can't connect again until they have the release's version. Most update within about a day, or at once from their desktop app. One that's off or whose update fails takes longer, and doesn't need the cloud for it.
 
 People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before the release. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
 
-[Going back](#go-back) to a version from before the domain puts it online, at the domain, but the workflow then fails, because that version's check looks for the old address.
+[Going back](#go-back) to a version from before the domain puts it online, at the domain, but the workflow then fails, because that version's check looks for the old address. It also doesn't lead anyone there from the old address.
 
 ## What's here
 
