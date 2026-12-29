@@ -11,6 +11,7 @@ on:
       - .github/workflows/android.yml
       - .node-version
       - apps/mobile/**
+      - "!apps/mobile/VERSION"
       - e2e/**
       - "!e2e/*.spec.ts"
       - package.json

@@ -11,9 +11,14 @@ on:
           is in the artifact "signed-app".
         type: boolean
         required: true
+      online:
+        description: Tests with the web app and the cloud that are online instead of the ones here.
+        type: boolean
+        required: true
 
 permissions:
   contents: read
+  deployments: read
 
 concurrency:
   group: android-emulator-${{ github.ref }}-${{ github.workflow }}-${{ github.event.label.name }}
@@ -23,6 +28,8 @@ env:
   # Where the test's cloud is, see e2e/start.ts.
   MONEYMAP_CLOUD: http://localhost:5175
   EXPO_NO_TELEMETRY: 1
+  # Whose web app and cloud it's tested with.
+  WEB: .
 
 jobs:
   emulator:
@@ -34,6 +41,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+          fetch-depth: ${{ inputs.online && '0' || '1' }}
       - id: app
         uses: ./.github/actions/android-app
       - uses: ./.github/actions/maestro
@@ -47,6 +55,26 @@ jobs:
         env:
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
+      - id: online
+        if: inputs.online
+        uses: ./.github/actions/online
+      - id: tables
+        if: inputs.online
+        uses: ./.github/actions/tables
+      - name: Get the web app and the cloud that are online
+        if: inputs.online
+        run: |
+          web=$RUNNER_TEMP/web
+          git worktree add --detach "$web" "$ONLINE"
+          cd "$web"
+          # The app is from here, so what's done on the phone is too.
+          git rm -r --quiet --ignore-unmatch e2e/phone
+          git checkout "$GITHUB_SHA" -- e2e/phone
+          pnpm install --frozen-lockfile
+          printf '%s\n' "WEB=$web" "MONEYMAP_MIGRATIONS=$MIGRATIONS" >>"$GITHUB_ENV"
+        env:
+          MIGRATIONS: ${{ steps.tables.outputs.migrations }}
+          ONLINE: ${{ steps.online.outputs.commit }}
       - if: inputs.release
         uses: actions/download-artifact@v8
         with:
@@ -67,17 +95,17 @@ jobs:
           ram-size: 4096M
           # Each line runs in a shell of its own. The release edition is for ARM, which this Android translates.
           script: |
-            pnpm e2e:phone
+            cd ${{ env.WEB }} && pnpm e2e:phone
             ${{ inputs.release && 'adb install MoneyMap.apk' || '' }}
-            ${{ inputs.release && 'maestro test --test-output-dir e2e/test-results/phone/release e2e/phone/flows/release.yaml' || '' }}
+            ${{ inputs.release && 'maestro test --test-output-dir ${{ env.WEB }}/e2e/test-results/phone/release e2e/phone/flows/release.yaml' || '' }}
         env:
           MONEYMAP_APP: ${{ steps.app.outputs.apk }}
       - name: Show what the web app had on screen
         if: failure()
-        run: find e2e/test-results/phone -name error-context.md -exec cat {} +
+        run: find "$WEB/e2e/test-results/phone" -name error-context.md -exec cat {} +
       - if: always()
         uses: actions/upload-artifact@v7
         with:
           name: android-app-in-an-emulator
-          path: e2e/test-results/phone
+          path: ${{ env.WEB }}/e2e/test-results/phone
           retention-days: 7

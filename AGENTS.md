@@ -5,10 +5,11 @@
 
 ## Compatibility
 
-The home server is released first, and the web app, the cloud and the Android app follow together days later, once people's servers have updated. Merging puts a change on staging only, except that merging a new `apps/server/VERSION` or `apps/web/VERSION` also starts a release, so a pull request that changes one can't change anything else.
+The home server is released first, and the web app, the cloud and the Android app follow days later, once people's servers have updated. Merging puts a change on staging only, except that merging a new `VERSION` also starts a release, so a pull request that changes one can't change anything else. `apps/server/VERSION` is for the server, `apps/web/VERSION` for the web app and the cloud, and `apps/mobile/VERSION` for the Android app. One pull request can change the last two together.
 
 - A new server has to work with the web app and cloud that are online. If it needs something new from them, it also has to work without that.
 - When the web app starts to need something new from the server, raise `Protocol` in `apps/server/internal/live` and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in `packages/client/src/data/client.ts`. Release a server with it before the web app.
+- People update the Android app themselves, and it can be released without the web app and the cloud, or they without it. So keep the cloud and the server working with the apps that people have.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.
 - `pnpm e2e` tests the web app, cloud and server together. Keep it covering what people rely on: it's also how releases check that versions work together.
 - Don't add the label `phones` to most pull requests, even ones that change the Android app. It tests the app in a real emulator, and GitHub already tests those in apksim, which takes far less time and memory. Only a change to how the phone signs in needs it before it's merged, because apksim has no Chrome. For that, add it after the last push, and wait for the test. If more is pushed, remove it and add it again. A release's pull request does this test by itself. See [apps/mobile](apps/mobile/README.md#test-it).

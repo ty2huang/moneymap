@@ -37,7 +37,8 @@ runs:
     - shell: bash
       run: |
         pnpm install --frozen-lockfile
-        MONEYMAP_VERSION=$(<apps/web/VERSION) pnpm --filter @moneymap/mobile build:android
+        # The first release adds the file.
+        MONEYMAP_VERSION=$(cat apps/mobile/VERSION || true) pnpm --filter @moneymap/mobile build:android
         mv apps/mobile/android/app/build/outputs/apk/release/*.apk "$FILE"
       env:
         FILE: ${{ inputs.file }}

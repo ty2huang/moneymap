@@ -33,7 +33,7 @@ const FONTS = Object.entries({ 400: "Regular", 500: "Medium", 600: "SemiBold", 7
 const config: ExpoConfig = {
   name: isStaging ? "MoneyMap Staging" : "MoneyMap",
   slug: "moneymap",
-  version: process.env.MONEYMAP_VERSION ?? "0.0.0",
+  version: process.env.MONEYMAP_VERSION || "0.0.0",
   scheme: id,
   orientation: "portrait",
   userInterfaceStyle: "light",

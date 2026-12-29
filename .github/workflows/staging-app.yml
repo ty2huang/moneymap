@@ -30,11 +30,23 @@ jobs:
         uses: ./.github/actions/newest-staged
       # Compared with the published app, because a build after an earlier merge could have failed or been left out.
       - id: app
-        uses: ./.github/actions/published-app
-        with:
-          release: staging
-          file: MoneyMap-Staging.apk
-          commit: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          uses=(
+            apps/mobile packages/{client,contract} package.json pnpm-{lock,workspace}.yaml tsconfig.base.json .node-version
+            apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts .github/actions/phone-app .github/workflows/staging-app.yml
+            ':!apps/mobile/VERSION' ':!*.md' ':!*.test.ts' ':!*.test.tsx'
+          )
+          published=$(gh api "repos/$GH_REPO/releases/tags/staging" --jq \
+            '.assets[] | select(.name == "MoneyMap-Staging.apk").label // "" | capture(" from (?<commit>[0-9a-f]+)$").commit')
+          if [[ -n $published ]] && git diff --quiet "$published" "$COMMIT" -- "${uses[@]}"; then
+            echo "The app is the same as the published one, from $published"
+          else
+            echo "changed=true" >>"$GITHUB_OUTPUT"
+          fi
+        env:
+          COMMIT: ${{ github.event.workflow_run.head_sha }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
 
   build:
     name: Build it
