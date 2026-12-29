@@ -185,16 +185,16 @@ function Connected({ household, others, user, children, connected }: ConnectedPr
             />
           )}
         </IsCovered>
+        {page && (
+          <PageOver onBack={closePage}>
+            {page === "devices" ? (
+              <DevicesPage onBack={closePage} />
+            ) : (
+              <ManageHousehold id={id} client={client} onBack={closePage} />
+            )}
+          </PageOver>
+        )}
       </LocalReviews>
-      {page && (
-        <PageOver onBack={closePage}>
-          {page === "devices" ? (
-            <DevicesPage onBack={closePage} />
-          ) : (
-            <ManageHousehold id={id} client={client} onBack={closePage} />
-          )}
-        </PageOver>
-      )}
     </HouseholdContext>
   );
 }

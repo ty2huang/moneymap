@@ -21,11 +21,12 @@ const ReviewLink = createContext<ReactNode>(null);
 // Says so while the home server can't be reached.
 export function Connection() {
   const household = use(HouseholdContext);
-  return household && <ConnectionBar client={household.client} />;
+  const link = use(ReviewLink);
+  if (!household) return link && <View style={styles.bar}>{link}</View>;
+  return <ConnectionBar client={household.client} link={link} />;
 }
 
-function ConnectionBar({ client }: Pick<Household, "client">) {
-  const link = use(ReviewLink);
+function ConnectionBar({ client, link }: Pick<Household, "client"> & { link: ReactNode }) {
   const isDown = useStore(client.store, (s) => s.status !== "live");
   const unsaved = useStore(client.store, (s) => s.unsaved - s.review.length);
   if (!isDown && !link) return null;
