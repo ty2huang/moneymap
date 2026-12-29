@@ -1,5 +1,7 @@
-export const Brand = ({ isLight = false }) => (
-  <a className={`brand ${isLight ? "light" : ""}`} href="/" aria-label="MoneyMap home">
+import { APP_ROOT } from "./address";
+
+export const Brand = ({ isLight = false, href = APP_ROOT }) => (
+  <a className={`brand ${isLight ? "light" : ""}`} href={href} aria-label="MoneyMap home">
     <svg className="brand-mark" viewBox="0 0 32 32" aria-hidden="true">
       <rect width="32" height="32" rx="8" fill="currentColor" className="brand-bg" />
       <g fill="none" stroke="#fff" strokeWidth="2">

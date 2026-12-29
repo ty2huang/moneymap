@@ -65,7 +65,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
 });
 
 const press = async (name: string | RegExp) =>
@@ -671,15 +671,15 @@ test("keeps an invite’s secret while Google signs the person in", () => {
     window.history.replaceState(null, "", path);
     return openedInvite();
   };
-  expect(open("/")).toBeNull();
-  expect(open("/join")).toBe("");
-  expect(open(`/join#${secret}`)).toBe(secret);
-  expect(open("/join")).toBe(secret);
-  expect(open("/join#cut-off")).toBe("");
-  expect(open("/join")).toBe("");
-  expect(open(`/join#${secret}`)).toBe(secret);
+  expect(open("/app/")).toBeNull();
+  expect(open("/app/join")).toBe("");
+  expect(open(`/app/join#${secret}`)).toBe(secret);
+  expect(open("/app/join")).toBe(secret);
+  expect(open("/app/join#cut-off")).toBe("");
+  expect(open("/app/join")).toBe("");
+  expect(open(`/app/join#${secret}`)).toBe(secret);
   forgetInvite();
-  expect(open("/join/ABCD2345")).toBe("");
+  expect(open("/app/join/ABCD2345")).toBe("");
 });
 
 function openHousehold(details: object, homeServer: () => object, AdmitMember = () => ({})) {

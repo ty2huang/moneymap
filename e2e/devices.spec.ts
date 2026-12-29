@@ -24,7 +24,7 @@ test("people approve their own devices, and owners only let in people", async ({
 
   await test.step("a linked device approves a new one, and removes it", async () => {
     const phone = await newDevice(browser, stack, "Jordan Lee");
-    await phone.goto("/");
+    await phone.goto("/app/");
     const code = await codeOn(phone);
     await approve(computer, code === "111111" ? "222222" : "111111");
     await expect(computer.getByText("That’s not the code it shows")).toBeVisible();
@@ -55,7 +55,7 @@ test("people approve their own devices, and owners only let in people", async ({
 
   await test.step("an owner lets them back in after they lost their devices", async () => {
     const next = await newDevice(browser, stack, "Sam Park");
-    await next.goto("/");
+    await next.goto("/app/");
     await startAgain(next);
     await expect(next.getByText("Ask Jordan for a new invite link")).toBeVisible();
     await computer.getByRole("button", { name: "Send Sam Park a new link" }).click();
@@ -69,7 +69,7 @@ test("people approve their own devices, and owners only let in people", async ({
 
   await test.step("the only owner gets back in at the home computer", async () => {
     const next = await newDevice(browser, stack, "Jordan Lee");
-    await next.goto("/");
+    await next.goto("/app/");
     await startAgain(next);
     await next.getByRole("button", { name: /^Use the computer of/ }).click();
     await next.getByLabel("Enter the code it shows").pressSequentially(await stack.recoveryCode());

@@ -19,7 +19,7 @@ export function SignIn({ isInvited }: { isInvited: boolean }) {
     <div className="auth">
       <aside className="auth-brand brand-panel">
         <Contours width={600} height={900} hills={HILLS} />
-        <Brand isLight />
+        <Brand isLight href="/" />
         <Preview />
         <div className="auth-copy">
           <h1 className="auth-headline">Your household’s money, mapped out together.</h1>
@@ -29,7 +29,7 @@ export function SignIn({ isInvited }: { isInvited: boolean }) {
       <main className="auth-main">
         <div className="auth-card">
           <div className="auth-mobile-brand">
-            <Brand />
+            <Brand href="/" />
           </div>
           <h2 className="auth-title">
             {isInvited ? "Sign in to join the household" : "Sign in to MoneyMap"}

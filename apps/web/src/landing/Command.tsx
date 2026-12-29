@@ -12,7 +12,7 @@ export function Command({ label, text }: { label: string; text: string }) {
   }
   return (
     <div className="command">
-      <h3>{label}</h3>
+      <h4>{label}</h4>
       <div className="command-line">
         <code>{text}</code>
         <button

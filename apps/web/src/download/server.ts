@@ -58,4 +58,4 @@ export const ANDROID_APP = isStaging
   ? { name: "MoneyMap Staging", file: stagingUrl("MoneyMap-Staging.apk") }
   : undefined;
 
-export const DOWNLOAD_PAGE = "/download";
+export const DOWNLOADS = "/#downloads";

@@ -52,7 +52,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
   localStorage.clear();
   sessionStorage.clear();
-  window.history.replaceState(null, "", "/");
+  window.history.replaceState(null, "", "/app/");
 });
 
 test("asks people who aren’t signed in to sign in with Google", async () => {
@@ -63,7 +63,7 @@ test("asks people who aren’t signed in to sign in with Google", async () => {
 });
 
 test("says so when Google sends someone back without signing them in", async () => {
-  window.history.replaceState(null, "", "/?error=access_denied");
+  window.history.replaceState(null, "", "/app/?error=access_denied");
   stubCloud({ GetMe: signedOut });
   renderApp();
   expect((await screen.findByRole("alert")).textContent).toContain("You weren’t signed in");
@@ -517,7 +517,7 @@ test("asks before connecting to another computer than last time", async () => {
 });
 
 test("someone who opens an invite link asks to join, and can take it back", async () => {
-  window.history.replaceState(null, "", `/join#${secret}`);
+  window.history.replaceState(null, "", `/app/join#${secret}`);
   let waitingFor: object[] = [];
   const asked = vi.fn(() => {
     waitingFor = [{ id: "h_1", name: "The Lee Household" }];
@@ -546,7 +546,7 @@ test("someone who opens an invite link asks to join, and can take it back", asyn
 });
 
 test("an invite that was closed doesn’t close the next one once its answer is in", async () => {
-  window.history.replaceState(null, "", `/join#${secret}`);
+  window.history.replaceState(null, "", `/app/join#${secret}`);
   let answer: ((me: object) => void) | undefined;
   let isSlow = false;
   stubCloud({
@@ -573,7 +573,7 @@ test("an invite that was closed doesn’t close the next one once its answer is 
 });
 
 test("a request to join that got no answer shows once the person goes on", async () => {
-  window.history.replaceState(null, "", `/join#${secret}`);
+  window.history.replaceState(null, "", `/app/join#${secret}`);
   let waitingFor: object[] = [];
   stubCloud({
     GetMe: () => ({ user, waitingFor }),
@@ -593,7 +593,7 @@ test("a request to join that got no answer shows once the person goes on", async
 });
 
 test("someone who’s already in the household sees it after opening an invite", async () => {
-  window.history.replaceState(null, "", `/join#${secret}`);
+  window.history.replaceState(null, "", `/app/join#${secret}`);
   let households: object[] = [];
   stubCloud({
     GetMe: () => ({ user, households }),
@@ -611,7 +611,7 @@ test("someone who’s already in the household sees it after opening an invite",
 });
 
 test("says when an invite was used", async () => {
-  window.history.replaceState(null, "", `/join#${secret}`);
+  window.history.replaceState(null, "", `/app/join#${secret}`);
   stubCloud({ GetMe: () => ({ user }), CheckInvite: () => refusal(404, "not_found") });
   renderApp();
   expect(await screen.findByText("This invite doesn’t work")).toBeDefined();
