@@ -1,6 +1,6 @@
 name: Release the web app and the Android app
 
-# Together, or only one of them. The cloud goes with the web app, because one Worker has both. Renaming this file would start the run numbers again, and
+# The cloud goes with the web app, because one Worker has both. Renaming this file would start the run numbers again, and
 # phones refuse builds with a lower one.
 on:
   push:
