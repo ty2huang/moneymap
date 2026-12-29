@@ -28,6 +28,6 @@ if (hostname !== result.name && !hostname.endsWith(`.${result.name}`)) {
   throw new Error(`The zone in deployments.ts is ${result.name}, not the one of ${hostname}`);
 }
 if (result.status !== "active") {
-  throw new Error(`Cloudflare says that ${result.name} is ${result.status}, but it has to be active`);
+  throw new Error(`Cloudflare says that ${result.name} is ${result.status}, not active`);
 }
 console.log(`✓ The token can use Workers on ${hostname}`);
