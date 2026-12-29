@@ -144,6 +144,11 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const data = this.source.read();
     if (this.#isEditing || data === this.state.data) return;
     const { editing } = this.state;
+    if (!data.canEdit && this.state.data.canEdit) {
+      this.#draw(this.#after({ data, editing: null, isFilling: false }));
+      if (editing) toast("Editing stopped. The unfinished cell wasn’t saved.", "info");
+      return;
+    }
     const next = this.#after({ data });
     const isGone = editing !== null && !next.rows.some((row) => row.id === editing.id);
     this.#draw(isGone ? { ...next, editing: null } : next);
@@ -300,6 +305,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   }
 
   edit(changes: Change<R, P>[]): Edited {
+    if (!this.state.data.canEdit) return { added: [], errors: ["You can’t edit right now."] };
     // The source reports the change before it returns the new rows' ids. Following it at once
     // would sort those rows by date instead of putting them last.
     this.#isEditing = true;
@@ -318,6 +324,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   }
 
   remove(rows: R[]) {
+    if (!this.state.data.canEdit) return;
     this.source.remove(rows);
     toast(deletedText(rows.length, this.source.noun, this.state.isPhone), "info");
     this.#screen.focus();

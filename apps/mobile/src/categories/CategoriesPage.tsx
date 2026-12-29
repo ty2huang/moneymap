@@ -44,6 +44,7 @@ export function CategoriesPage() {
   const router = useRouter();
   const { client, me } = useHousehold();
   const records = useHouseholdState((s) => s.records);
+  const isLive = useHouseholdState((s) => s.status === "live");
   const canEdit = useCanEdit();
   const [type, setType] = useState<Flow>("expense");
   const [openIds, setOpenIds] = useState<ReadonlySet<string>>(new Set());
@@ -161,6 +162,7 @@ export function CategoriesPage() {
       action={
         <IconButton
           icon="selector"
+          isDisabled={!isLive}
           label="Sort categories"
           onPress={() => setOpen({ what: "sort" })}
         />

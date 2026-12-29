@@ -470,8 +470,12 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const base = rangeOf(this.#state.selected);
     this.#model.set({ isFilling: true });
     this.#drag(
-      (r) => this.#select(this.#spot(base.r1, base.c1), this.#spot(Math.max(base.r2, r), base.c2)),
+      (r) => {
+        if (this.#state.isFilling)
+          this.#select(this.#spot(base.r1, base.c1), this.#spot(Math.max(base.r2, r), base.c2));
+      },
       () => {
+        if (!this.#state.isFilling) return;
         this.#model.set({ isFilling: false });
         const { rows, selected } = this.#state;
         const block = filledBlock(base, selected.end.r, rows, this.#columns);

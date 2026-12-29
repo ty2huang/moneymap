@@ -75,9 +75,17 @@ function connect(
     },
   });
   // The app ended before it could look up the exchanges of these trades.
-  const edits = kept.flatMap((commit) => commit.edits);
-  const trades = edits.filter(({ kind }) => kind === "trade");
-  if (trades.length) lookupsOf(client).finder.find(trades.map(({ id }) => id));
+  if (kept.length) {
+    const stop = client.onLive(() => {
+      stop();
+      const edits = kept.flatMap((commit) =>
+        commit.epoch && commit.epoch === client.epoch ? commit.edits : [],
+      );
+      const trades = edits.filter(({ kind }) => kind === "trade");
+      if (trades.length) lookupsOf(client).finder.find(trades.map(({ id }) => id));
+      kept = [];
+    });
+  }
   const unsaved = () => ({ count: client.store.getState().unsaved, atRisk: file.atRisk() });
   const leaving = {
     signOut: () => leave(unsaved(), name, "Sign out", signOut),

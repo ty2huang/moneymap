@@ -83,7 +83,9 @@ export interface HouseholdState {
   loaded: boolean;
   role: Role;
   records: Records;
+  // Includes changes held for review, so closing a tab still warns about them.
   unsaved: number;
+  review: readonly UnsavedCommit[];
   // The sheets that have something to undo or redo.
   canUndo: readonly SheetName[];
   canRedo: readonly SheetName[];
@@ -91,9 +93,13 @@ export interface HouseholdState {
   reportsVersion: number;
 }
 
+export const canEditRecords = ({ role, status }: HouseholdState) =>
+  status === "live" && role !== "viewer";
+
 export interface RefusedEdit {
   edit: Edit;
   errors: pb.Error[];
+  reason?: "offline" | "review";
 }
 export interface Outcome {
   saved: boolean;
@@ -109,6 +115,8 @@ type Origin = "edit" | "undo" | "redo" | { partOf: string };
 type AnyRecord = { id: string };
 
 interface Pending {
+  // Missing on changes held for review and those kept by older versions. Never retry them.
+  epoch?: string;
   commitId: string;
   edits: Edit[];
   shown: Edit[];
@@ -123,8 +131,7 @@ interface Pending {
 // An edit that the server hasn't answered yet, as plain JSON.
 export type UnsavedCommit = Omit<Pending, "landed" | "answer" | "resolve">;
 
-// Where unsaved edits are kept, so that they're still sent if the app ends before that. The commit ids keep the server from
-// saving one twice.
+// Includes changes held for review. Only unanswered commits from the same epoch can be retried.
 export interface UnsavedEdits {
   // If this throws, so does making the client.
   read: () => UnsavedCommit[];
@@ -187,6 +194,7 @@ export class HouseholdClient {
     role: "viewer",
     records: noRecords(),
     unsaved: 0,
+    review: [],
     canUndo: [],
     canRedo: [],
     reportsVersion: 0,
@@ -206,7 +214,6 @@ export class HouseholdClient {
   #connecting: symbol | undefined;
   #attempt = 0;
   #wasInBack = false;
-  #isAsleep = false;
   #isTokenNew = false;
   #retry: ReturnType<typeof setTimeout> | undefined;
   #outageTimers: ReturnType<typeof setTimeout>[] = [];
@@ -226,6 +233,7 @@ export class HouseholdClient {
   #loading: { fresh: Records | null; waiting: ChangeSet[] } | null = null;
 
   #pending: Pending[] = [];
+  #review: UnsavedCommit[] = [];
   #sent = new Map<number, Pending>();
   #asked = new Map<number, Asked>();
   #undo: Step[] = [];
@@ -242,7 +250,9 @@ export class HouseholdClient {
       ...commit,
       landed: false,
       answer: null,
-      resolve: ({ refused }) => refused.length && unsaved.onRefused(refused),
+      resolve: ({ refused }) => {
+        if (refused.length && refused[0]?.reason !== "review") unsaved.onRefused(refused);
+      },
     }));
     this.#store.setState({ unsaved: this.#pending.length });
   }
@@ -251,6 +261,11 @@ export class HouseholdClient {
   // local mode.
   get serverKey(): Uint8Array | null {
     return this.#serverKey;
+  }
+
+  // Background edits must still belong to the records that prompted them.
+  get epoch(): string {
+    return this.#epoch;
   }
 
   start() {
@@ -268,7 +283,6 @@ export class HouseholdClient {
 
   stop() {
     this.#stopped = true;
-    this.#isAsleep = false;
     this.#connecting = undefined;
     this.#leaveDevice?.();
     this.#leavePage?.();
@@ -290,7 +304,6 @@ export class HouseholdClient {
     if (this.#stopped || this.#connection) return;
     clearTimeout(this.#retry);
     this.#attempt = 0;
-    this.#isAsleep = false;
     this.#store.setState({ status: "connecting", refusal: null });
     this.#beginOutage();
     void this.#connect();
@@ -333,9 +346,8 @@ export class HouseholdClient {
   // Unsaved edits keep it connected in the back, for as long as the phone allows.
   #sleepIfDone() {
     const { isInFront, sleepsInBack } = this.#options.device;
-    if (!sleepsInBack || isInFront() || this.#pending.length || this.#isAsleep) return;
+    if (!sleepsInBack || isInFront() || this.#pending.length) return;
     if (this.#store.getState().status === "refused") return;
-    this.#isAsleep = true;
     this.#connecting = undefined;
     clearTimeout(this.#retry);
     this.#endOutage();
@@ -468,8 +480,12 @@ export class HouseholdClient {
           this.#refuse("server-too-old");
           break;
         }
+        if (this.#renewals.delete(requestId)) {
+          if (message.value.epoch !== this.#epoch) this.#lost();
+          else this.#welcome(message.value);
+          break;
+        }
         this.#welcome(message.value);
-        if (this.#renewals.delete(requestId)) break;
         this.#load();
         this.#renewLater();
         break;
@@ -500,9 +516,16 @@ export class HouseholdClient {
 
   #welcome({ role, epoch, clock, timeZone }: pb.Welcome) {
     if (epoch !== this.#epoch) {
-      // The epoch changes when the database is another one, or was restored from a backup.
+      // A restore can rewind the server's list of commit IDs. Even a retry could then change the restored records.
       this.#epoch = epoch;
       this.#seq = 0;
+    }
+    const needsReview = (p: Pending) => !p.answer && (!epoch || p.epoch !== epoch);
+    const held = this.#pending.filter(needsReview);
+    if (held.length) {
+      this.#review = [...this.#review, ...held.map(keepCommit)];
+      this.#setPending(this.#pending.filter((p) => !needsReview(p)));
+      for (const pending of held) pending.resolve(refuse(pending.edits, "review"));
     }
     this.#isTokenNew = false;
     setHouseholdClock(clock, timeZone);
@@ -611,6 +634,7 @@ export class HouseholdClient {
     this.#endOutage();
     this.presence.connected((value) => this.#tell({ case: "presence", value }));
     this.#sendPending();
+    this.#sleepIfDone();
   }
 
   #reportsChanged() {
@@ -720,7 +744,8 @@ export class HouseholdClient {
   #publish(records?: Records) {
     this.#store.setState({
       ...(records && { records }),
-      unsaved: this.#pending.length,
+      unsaved: this.#pending.length + this.#review.length,
+      review: this.#review,
       canUndo: sheetsOf([...this.#undo.flat(), ...this.#pending.flatMap(undoableLater)]),
       canRedo: sheetsOf(this.#redo.flat()),
     });
@@ -734,8 +759,11 @@ export class HouseholdClient {
 
   #commit(edits: Edit[], origin: Origin, allOrNothing = false): Promise<Outcome> {
     if (!edits.length) return Promise.resolve({ saved: false, refused: [] });
+    if (this.#store.getState().status !== "live" || !this.#connection)
+      return Promise.resolve(refuse(edits, "offline"));
     return new Promise((resolve) => {
       const pending: Pending = {
+        epoch: this.#epoch,
         commitId: uuidv7(),
         edits,
         shown: [...edits, ...consequencesOf(edits, this.#store.getState().records)],
@@ -748,15 +776,23 @@ export class HouseholdClient {
       this.#setPending([...this.#pending, pending]);
       this.#show(pending.shown.map(({ kind, id }) => [kind, id]));
       if (this.#store.getState().status === "live") this.#send(pending);
-      else if (this.#isAsleep) this.retry();
     });
   }
 
   #setPending(pending: Pending[]) {
     this.#pending = pending;
-    this.#options.unsaved?.write(
-      pending.map(({ landed: _, answer: _a, resolve: _r, ...commit }) => commit),
-    );
+    // Once held, an edit stays held even if the original database comes back.
+    this.#options.unsaved?.write([
+      ...this.#review.map(({ epoch: _, ...commit }) => commit),
+      ...pending.map(keepCommit),
+    ]);
+  }
+
+  // Removes only the local copy. Nothing in the household changes.
+  discardReviewed(commitId: string) {
+    this.#review = this.#review.filter((commit) => commit.commitId !== commitId);
+    this.#setPending(this.#pending);
+    this.#publish();
   }
 
   #send(pending: Pending) {
@@ -831,7 +867,9 @@ export class HouseholdClient {
   // confirmed it.
   #stepBack(origin: "undo" | "redo", sheet: SheetName): Promise<UndoResult | null> {
     const run = async (): Promise<UndoResult | null> => {
+      if (this.#store.getState().status !== "live") return null;
       while (this.#pending.length) await this.#whenSettled();
+      if (this.#store.getState().status !== "live") return null;
       const steps = origin === "undo" ? this.#undo : this.#redo;
       const at = steps.findLastIndex((step) => isOn(step, [sheet]));
       const [step] = at < 0 ? [] : steps.splice(at, 1);
@@ -849,8 +887,8 @@ export class HouseholdClient {
   #whenSettled(): Promise<void> {
     return new Promise((resolve) => {
       const count = this.#pending.length;
-      const stop = this.#store.subscribe(({ unsaved }) => {
-        if (unsaved >= count) return;
+      const stop = this.#store.subscribe(() => {
+        if (this.#pending.length >= count) return;
         stop();
         resolve();
       });
@@ -875,6 +913,13 @@ export class HouseholdClient {
   }
   #has = ({ kind, id }: Edit) => this.#confirmed[kind].has(id);
 }
+
+const keepCommit = ({ landed: _, answer: _a, resolve: _r, ...commit }: Pending): UnsavedCommit =>
+  commit;
+const refuse = (edits: Edit[], reason: "offline" | "review"): Outcome => ({
+  saved: false,
+  refused: edits.map((edit) => ({ edit, errors: [], reason })),
+});
 
 const undoableLater = ({ origin, edits }: Pending) => (origin === "edit" ? edits : []);
 const sheetsOf = (changes: readonly { kind: Kind }[]) => [

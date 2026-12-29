@@ -16,7 +16,7 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHousehold,
   useHouseholdState,
   useReport,
@@ -39,7 +39,7 @@ type Params = { plan?: Plan; userId?: string };
 
 export function RoomForm() {
   const { plan, userId } = useLocalSearchParams<Params>();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   if (!canEdit) return <CantEdit what="room" id="" needs="" />;
   return <Form whose={plan && userId ? { plan, userId } : null} />;
 }

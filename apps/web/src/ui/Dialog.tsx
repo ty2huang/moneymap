@@ -1,5 +1,6 @@
 import { type ReactNode, type SubmitEvent, useId } from "react";
 import { Dialog as AriaDialog, Heading, Modal, ModalOverlay } from "react-aria-components";
+import { useHouseholdState } from "../app/household";
 import { Icon } from "./Icon";
 
 interface Props {
@@ -21,6 +22,20 @@ interface Props {
   // For when that button does more than close it. It's then apart from the others.
   onCancel?: () => void;
   children: ReactNode;
+}
+
+export function RecordDialog(props: Props) {
+  const live = useHouseholdState((s) => s.status === "live");
+  return (
+    <Dialog {...props} isWaiting={!live || !!props.isWaiting}>
+      {!live && (
+        <p className="callout callout-neutral" role="status">
+          Reconnecting… You can save when your home server is back.
+        </p>
+      )}
+      {props.children}
+    </Dialog>
+  );
 }
 
 export function Dialog({

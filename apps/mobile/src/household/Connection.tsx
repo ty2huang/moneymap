@@ -1,6 +1,9 @@
-import { use } from "react";
+import { describeEdit, reviewHelp } from "@moneymap/client/data/review";
+import { use, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import { useStore } from "zustand";
+import { Button, ButtonRow, TextLink } from "../ui/Button";
+import { Sheet, SheetBody } from "../ui/Sheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
 import { type Household, HouseholdContext } from "./household";
@@ -12,15 +15,60 @@ export function Connection() {
 }
 
 function Bar({ client }: Pick<Household, "client">) {
-  const isDown = useStore(client.store, (s) => s.outage !== "none");
-  const unsaved = useStore(client.store, (s) => s.unsaved);
-  if (!isDown) return null;
+  const isDown = useStore(client.store, (s) => s.status !== "live");
+  const unsaved = useStore(client.store, (s) => s.unsaved - s.review.length);
+  const review = useStore(client.store, (s) => s.review);
+  const [position, show] = useState(-1);
+  const commit = review[position];
+  const records = useStore(client.store, (s) => commit && s.records);
+  if (!isDown && !review.length) return null;
   const changes = `${unsaved} change${unsaved === 1 ? "" : "s"}`;
   return (
     <View style={styles.bar}>
-      <Txt look="small" color={colors.warning} accessibilityLiveRegion="polite">
-        {unsaved ? `Reconnecting. ${changes} not saved yet` : "Reconnecting…"}
-      </Txt>
+      {isDown && (
+        <Txt look="small" color={colors.warning} accessibilityLiveRegion="polite">
+          {unsaved ? `Reconnecting. ${changes} not confirmed yet` : "Reconnecting… View only"}
+        </Txt>
+      )}
+      {review.length > 0 && (
+        <TextLink label={`Review unconfirmed changes (${review.length})`} onPress={() => show(0)} />
+      )}
+      {commit && records && (
+        <Sheet title="Unconfirmed changes" onClose={() => show(-1)}>
+          <SheetBody key={commit.commitId}>
+            <Txt>{reviewHelp}</Txt>
+            {review.length > 1 && (
+              <ButtonRow>
+                <TextLink
+                  label="Previous"
+                  isDisabled={!position}
+                  onPress={() => show(position - 1)}
+                />
+                <Txt>
+                  Save {position + 1} of {review.length}
+                </Txt>
+                <TextLink
+                  label="Next"
+                  isDisabled={position + 1 === review.length}
+                  onPress={() => show(position + 1)}
+                />
+              </ButtonRow>
+            )}
+            <Txt selectable>
+              {commit.edits.map((edit) => describeEdit(edit, records)).join("\n\n")}
+            </Txt>
+            <Button label="Keep for later" onPress={() => show(-1)} />
+            <Button
+              label="Remove this local copy"
+              look="danger"
+              onPress={() => {
+                client.discardReviewed(commit.commitId);
+                show(-1);
+              }}
+            />
+          </SheetBody>
+        </Sheet>
+      )}
     </View>
   );
 }

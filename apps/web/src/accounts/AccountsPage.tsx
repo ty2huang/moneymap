@@ -7,6 +7,7 @@ import {
 } from "@moneymap/client/accounts/accountList";
 import { ACCOUNT_GROUPS, groupOf, isOwed } from "@moneymap/client/data/accounts";
 import { changesTo } from "@moneymap/client/data/changes";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Account, Edit, Patch } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -15,7 +16,7 @@ import { saveEdits, useHomeCurrency, useHousehold, useHouseholdState } from "../
 import { PageHeader } from "../app/PageHeader";
 import { useBalances } from "../app/useReport";
 import { ChangeHistory } from "../history/ChangeHistory";
-import { Dialog } from "../ui/Dialog";
+import { RecordDialog } from "../ui/Dialog";
 import { menuButtonOrMain } from "../ui/focus";
 import { Count, GroupCard } from "../ui/GroupCard";
 import { Icon } from "../ui/Icon";
@@ -40,7 +41,7 @@ export function AccountsPage() {
   const { client, people } = useHousehold();
   const navigate = useNavigate();
   const records = useHouseholdState((s) => s.records.account);
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   const home = useHomeCurrency();
   const balances = useBalances()?.accounts;
   const [q, setQ] = useState("");
@@ -302,7 +303,7 @@ export function AccountsPage() {
         />
       )}
       {open?.what === "disable" && chosen && (
-        <Dialog
+        <RecordDialog
           title={`Disable ${chosen.name}?`}
           size="sm"
           submitLabel="Disable account"
@@ -315,7 +316,7 @@ export function AccountsPage() {
             Disabled accounts can’t be used for new transactions, and are left out of totals.
             Existing ones are kept, and you can enable the account again at any time.
           </p>
-        </Dialog>
+        </RecordDialog>
       )}
       {open?.what === "history" && chosen && (
         <ChangeHistory id={chosen.id} name={chosen.name} {...fromMenu} />
@@ -363,7 +364,7 @@ interface DeleteDialogProps {
 function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
   const gone = useHouseholdState((s) => goesWith(account.id, s.records));
   return (
-    <Dialog
+    <RecordDialog
       title={`Delete ${account.name}?`}
       size="sm"
       submitLabel="Delete permanently"
@@ -379,6 +380,6 @@ function DeleteDialog({ account, onDelete, ...dialog }: DeleteDialogProps) {
         )}
         This can’t be undone.
       </p>
-    </Dialog>
+    </RecordDialog>
   );
 }

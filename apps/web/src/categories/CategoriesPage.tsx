@@ -13,12 +13,13 @@ import {
   sortEdit,
 } from "@moneymap/client/categories/edits";
 import { type Move, orderEdits } from "@moneymap/client/categories/order";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Category, CategorySort, Edit, Flow } from "@moneymap/client/data/model";
 import { type ReactNode, useId, useState } from "react";
 import { saveEdits, useHousehold, useHouseholdState } from "../app/household";
 import { PageHeader } from "../app/PageHeader";
 import { ChangeHistory } from "../history/ChangeHistory";
-import { Dialog } from "../ui/Dialog";
+import { RecordDialog } from "../ui/Dialog";
 import { mainButton, menuButton, menuButtonOrMain } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 import { Menu, type MenuEntry } from "../ui/Menu";
@@ -56,7 +57,8 @@ const NO_SEARCH = { q: "", collapsed: [] };
 export function CategoriesPage() {
   const { client, me } = useHousehold();
   const records = useHouseholdState((s) => s.records);
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const isLive = useHouseholdState((s) => s.status === "live");
+  const canEdit = useHouseholdState(canEditRecords);
   const { view, collapsed } = useLook();
   // What's found always starts open, whatever is closed without a search.
   const [search, setSearch] = useState<{ q: string; collapsed: string[] }>(NO_SEARCH);
@@ -253,6 +255,7 @@ export function CategoriesPage() {
         </div>
         <select
           className="select select-auto"
+          disabled={!isLive}
           aria-label="Sort categories"
           value={sort}
           onChange={(e) => void save([sortEdit(me.userId, e.target.value as CategorySort)])}
@@ -387,7 +390,7 @@ export function CategoriesPage() {
         <RemoveDialog item={chosen} book={book} onRemove={() => remove(chosen)} {...fromMenu} />
       )}
       {open?.what === "replaceOrder" && (
-        <Dialog
+        <RecordDialog
           title="Replace the custom order?"
           size="sm"
           submitLabel="Replace"
@@ -407,7 +410,7 @@ export function CategoriesPage() {
             )}{" "}
             the custom order for everyone in your household. The current one will be lost.
           </p>
-        </Dialog>
+        </RecordDialog>
       )}
     </>
   );
@@ -449,7 +452,7 @@ function RemoveDialog({ item, book, onRemove, ...dialog }: RemoveDialogProps) {
   const parent = book.get(item.parentId);
   const count = useHouseholdState((s) => countIn(item, book, s.records));
   return (
-    <Dialog
+    <RecordDialog
       title={`Remove “${item.name}”?`}
       size="sm"
       submitLabel="Remove"
@@ -477,6 +480,6 @@ function RemoveDialog({ item, book, onRemove, ...dialog }: RemoveDialogProps) {
           </>
         )}
       </p>
-    </Dialog>
+    </RecordDialog>
   );
 }

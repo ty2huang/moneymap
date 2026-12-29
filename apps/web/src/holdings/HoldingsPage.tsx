@@ -1,3 +1,4 @@
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Edit } from "@moneymap/client/data/model";
 import { shareKey } from "@moneymap/client/data/prices";
 import { fetchHoldings } from "@moneymap/client/data/reports";
@@ -39,7 +40,7 @@ export function HoldingsPage() {
   const navigate = useNavigate();
   const accounts = useHouseholdState((s) => s.records.account);
   const trades = useHouseholdState((s) => s.records.trade);
-  const canEdit = useHouseholdState((s) => s.role !== "viewer");
+  const canEdit = useHouseholdState(canEditRecords);
   const home = useHomeCurrency();
   const isNarrow = useMedia(NARROW);
   const holdings = useReport(["holdings"], fetchHoldings);

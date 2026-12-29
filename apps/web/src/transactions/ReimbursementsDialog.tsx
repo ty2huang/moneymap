@@ -15,7 +15,7 @@ import {
 } from "@moneymap/client/transactions/picking";
 import type { TransactionRow } from "@moneymap/client/transactions/rows";
 import { useRef, useState } from "react";
-import { Dialog } from "../ui/Dialog";
+import { RecordDialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import { Amount } from "./columns";
 
@@ -74,7 +74,7 @@ export function ReimbursementsDialog(props: Props) {
   const Main = canEdit ? "label" : "div";
 
   return (
-    <Dialog
+    <RecordDialog
       title={title}
       size="lg"
       submitLabel={canEdit ? "Save links" : undefined}
@@ -177,6 +177,6 @@ export function ReimbursementsDialog(props: Props) {
           ))}
         </dl>
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

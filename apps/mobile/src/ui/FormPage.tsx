@@ -8,6 +8,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useHouseholdState } from "../household/household";
 import { Button, ButtonRow, IconButton } from "./Button";
 import { confirm } from "./confirm";
 import { FormContext, revealer } from "./form";
@@ -32,6 +33,7 @@ interface Props {
 
 export function FormPage(props: Props) {
   const { title, submitLabel, onSubmit, onClose, deletion, summary, children } = props;
+  const isLive = useHouseholdState((s) => s.status === "live");
   const { top, bottom } = useSafeAreaInsets();
   const footerSpace = Math.max(bottom, FOOTER_SPACE);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -41,7 +43,7 @@ export function FormPage(props: Props) {
   // The page is still there for a moment after it's closed, when a second tap would save again or close the page below.
   const isClosed = useRef(false);
   const submit = () => {
-    if (isClosed.current || !onSubmit) return;
+    if (isClosed.current || !onSubmit || !isLive) return;
     setAttempt((n) => n + 1);
     isClosed.current = onSubmit();
   };
@@ -66,7 +68,7 @@ export function FormPage(props: Props) {
       <ScrollView ref={scroll} keyboardShouldPersistTaps="handled">
         <View ref={content} style={styles.content}>
           <FormContext value={{ attempt, reveal }}>{children}</FormContext>
-          {deletion && (
+          {isLive && deletion && (
             <ButtonRow>
               <Button
                 label="Delete"
@@ -89,7 +91,12 @@ export function FormPage(props: Props) {
         <View style={[styles.footer, { paddingBottom: footerSpace }]}>
           {summary}
           <ButtonRow>
-            <Button testID="submit" label={submitLabel} onPress={submit} />
+            <Button
+              testID="submit"
+              label={isLive ? submitLabel : "Reconnecting…"}
+              isDisabled={!isLive}
+              onPress={submit}
+            />
           </ButtonRow>
         </View>
       )}

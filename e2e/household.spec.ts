@@ -35,6 +35,21 @@ test("a household pairs its home server and keeps its records there", async ({
   await addTransaction(phone, "45.67", "Maple Grocer");
 
   await expect(computer.getByText("Maple Grocer")).toBeVisible();
+  await phone.getByRole("button", { name: "Add transaction" }).click();
+  const draft = phone.getByRole("dialog");
+  await draft.getByLabel("Paid to / from").fill("Unfinished");
+  await stack.stopServer();
+  const grid = computer.getByRole("grid", { name: "Transactions" });
+  await expect(grid).toHaveAttribute("aria-readonly", "true");
+  await expect(computer.getByText("Maple Grocer")).toBeVisible();
+  await expect(computer.getByRole("button", { name: "Add transaction" })).toBeHidden();
+  await expect(draft.getByLabel("Paid to / from")).toBeDisabled();
+  stack.startServer();
+  await expect(grid).toHaveAttribute("aria-readonly", "false");
+  await expect(draft.getByLabel("Paid to / from")).toBeEnabled();
+  await expect(draft.getByLabel("Paid to / from")).toHaveValue("Unfinished");
+  await phone.keyboard.press("Escape");
+  await expect(draft).toBeHidden();
   // The home server works this out.
   await openPage(computer, "Accounts");
   await expect(computer.getByText("$954.33").first()).toBeVisible();

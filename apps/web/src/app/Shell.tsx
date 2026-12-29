@@ -10,6 +10,7 @@ import { Avatar } from "./Avatar";
 import { Brand } from "./Brand";
 import { useHousehold, useHouseholdState } from "./household";
 import { PageHeader } from "./PageHeader";
+import { ReviewChanges } from "./ReviewChanges";
 
 interface NavItem {
   label: string;
@@ -248,6 +249,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
           </button>
           <Brand />
         </header>
+        <ReviewChanges />
         <main className="main" id="main">
           {insteadOfRecords && title && !NO_RECORDS.includes(path) ? (
             <>
@@ -286,7 +288,7 @@ export function Shell({ userMenu, switcher, waitingInHousehold, insteadOfRecords
 
 function Connection() {
   const isDown = useHouseholdState((s) => s.outage !== "none");
-  const unsaved = useHouseholdState((s) => s.unsaved);
+  const unsaved = useHouseholdState((s) => s.unsaved - s.review.length);
 
   if (!isDown) {
     return (
@@ -298,7 +300,7 @@ function Connection() {
   const changes = `${unsaved} change${unsaved === 1 ? "" : "s"}`;
   return (
     <div className="conn is-waiting" role="status">
-      {unsaved ? `Reconnecting. ${changes} not saved yet` : "Reconnecting…"}
+      {unsaved ? `Reconnecting. ${changes} not confirmed yet` : "Reconnecting…"}
     </div>
   );
 }

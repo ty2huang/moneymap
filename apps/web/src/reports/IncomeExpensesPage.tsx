@@ -36,6 +36,7 @@ const MODE_TEXT: Record<ReportMode, { subtitle: string; total: string }> = {
 export function IncomeExpensesPage() {
   const { client, me } = useHousehold();
   const navigate = useNavigate();
+  const isLive = useHouseholdState((s) => s.status === "live");
   const records = useHouseholdState((s) => s.records);
   const home = useHomeCurrency();
   const [mode, setMode] = useKeptState<ReportMode>("report.mode", "net");
@@ -69,7 +70,7 @@ export function IncomeExpensesPage() {
   const header = (
     // Everyone can choose what they see here.
     <PageHeader title="Income & expenses" subtitle={MODE_TEXT[mode].subtitle} canEdit stackActions>
-      {dates.length > 0 && (
+      {isLive && dates.length > 0 && (
         <CategoryChoice choices={choices} hiddenIds={hiddenIds} onChange={chooseCategories} />
       )}
       {hasModes && (
@@ -161,7 +162,7 @@ export function IncomeExpensesPage() {
                   className="link"
                   onClick={() => {
                     timeline.onChoose(null);
-                    if (hidden.length) saveHidden([]);
+                    if (isLive && hidden.length) saveHidden([]);
                   }}
                 >
                   Clear filters

@@ -1,4 +1,5 @@
 import type { HouseholdClient, HouseholdState, RefusedEdit } from "@moneymap/client/data/client";
+import { canEditRecords } from "@moneymap/client/data/client";
 import type { Edit, HouseholdSettings, Member } from "@moneymap/client/data/model";
 import { refusedText } from "@moneymap/client/data/refusals";
 import { reportQuery } from "@moneymap/client/data/reportQuery";
@@ -53,7 +54,10 @@ export function useTrades() {
   return useHouseholdState((s) => books.trades(s, names));
 }
 
-export const useCanEdit = () => useHouseholdState((s) => s.role !== "viewer");
+export const useCanEdit = () => useHouseholdState(canEditRecords);
+
+// Keep a draft mounted through a disconnect. FormPage disables saving until the server is back.
+export const useHasEditAccess = () => useHouseholdState((s) => s.role !== "viewer");
 
 const settingsIn = (s: HouseholdState): HouseholdSettings | undefined =>
   s.records.householdSettings.values().next().value;
