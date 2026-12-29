@@ -58,7 +58,7 @@ Phones get it from the download page, which links to [`MoneyMap.apk`](https://gi
 
 ### The signing key
 
-Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does.
+Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does. Steps 3 and 4 also need [GitHub's CLI](https://cli.github.com), signed in with `gh auth login --web`.
 
 1. Make the file `moneymap-android.pem`, which has the key and its certificate:
 
@@ -66,18 +66,22 @@ Phones only install an update that's signed with the same key as the app they ha
    MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/CN=MoneyMap" -keyout moneymap-android.pem -out moneymap-android.pem
    ```
 
-2. Show its fingerprint, which isn't secret:
+2. Save the file in two safe places, such as a password manager and a USB drive that's kept somewhere else.
+3. Store it on GitHub, for the releases:
 
    ```
-   openssl x509 -in moneymap-android.pem -noout -fingerprint -sha256
+   gh secret set ANDROID_SIGNING_KEY --env web-release --repo ty2huang/moneymap < moneymap-android.pem
    ```
 
-3. Save the file in two safe places, such as a password manager and a USB drive that's kept somewhere else.
-4. On GitHub, under Settings > Environments > `web-release`, add the secret `ANDROID_SIGNING_KEY` with everything in the file.
-5. Under Settings > Secrets and variables > Actions > Variables, add the repository variable `ANDROID_CERTIFICATE` with the line from step 2.
-6. Delete the file from the computer.
+4. Store its fingerprint too, which isn't secret:
 
-**If the key is lost**, nobody can update the app. Everyone has to uninstall it, install one that's signed with a new key, sign in again and have the phone approved again. The records are safe on the home computer, but edits that a phone hasn't sent yet are gone. GitHub never shows a secret again, so only the copies from step 3 can bring it back.
+   ```
+   gh variable set ANDROID_CERTIFICATE --repo ty2huang/moneymap --body "$(openssl x509 -in moneymap-android.pem -noout -fingerprint -sha256)"
+   ```
+
+5. Delete the file from the computer.
+
+**If the key is lost**, nobody can update the app. Everyone has to uninstall it, install one that's signed with a new key, sign in again and have the phone approved again. The records are safe on the home computer, but edits that a phone hasn't sent yet are gone. GitHub never shows a secret again, so only the copies from step 2 can bring it back.
 
 **If someone else gets it**, they can make an "update" that phones accept. Make a new key then, which means the same for everyone as losing it.
 
