@@ -22,7 +22,7 @@ import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import type { SheetContext } from "./columns";
 
 interface Props {
@@ -131,7 +131,7 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
   );
 
   return (
-    <Dialog
+    <RecordDialog
       title={isNew ? "Add trade" : canEdit ? "Edit trade" : "Trade"}
       size="sm"
       submitLabel={canEdit ? (isNew ? "Add trade" : "Save") : undefined}
@@ -256,6 +256,6 @@ export function TradeForm({ row, context, onSave, onRemove, onClose }: Props) {
           </div>
         )}
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

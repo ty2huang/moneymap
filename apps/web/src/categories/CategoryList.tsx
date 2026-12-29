@@ -46,14 +46,14 @@ interface Props extends Shared {
 
 export function CategoryList({ categories, view, collapsed, ...shared }: Props) {
   const { canReorder, actions } = shared;
-  const { order, draggedId, onPointerDown } = useSortable({
+  const { order, draggedId, bindings } = useSortable({
     ids: categories.map((x) => x.id),
     hasGrips: true,
     onDrop: actions.onMove,
   });
   const Contents = view === "list" ? ListContents : PillContents;
   return (
-    <div className="cat-list" {...(canReorder && { onPointerDown })}>
+    <div className="cat-list" {...(canReorder && bindings)}>
       {order.map((id) => {
         const category = shared.book.get(id);
         if (!category) return null;
@@ -86,7 +86,7 @@ function PillContents(props: ContentsProps) {
   const { category, canEdit, actions } = props;
   const subs = props.subsOf(category);
   const isSortable = props.canReorder && !category.hidden;
-  const { order, draggedId, onPointerDown } = useSortable({
+  const { order, draggedId, bindings } = useSortable({
     ids: subs.map((x) => x.id),
     hasGrips: false,
     onDrop: actions.onMove,
@@ -98,11 +98,11 @@ function PillContents(props: ContentsProps) {
         <h3>{category.name}</h3>
         <Badges item={category} />
       </div>
-      {subs.length || canEdit ? (
+      {subs.length || canEdit || props.addingTo === category.id ? (
         <ul
           className="chips"
           aria-label={`Subcategories of ${category.name}`}
-          {...(isSortable && { onPointerDown })}
+          {...(isSortable && bindings)}
         >
           {order.map((id) => {
             const sub = props.book.get(id);
@@ -149,7 +149,7 @@ function ListContents(props: ContentsProps) {
   const { category, canEdit, isOpen, actions } = props;
   const subs = props.subsOf(category);
   const isSortable = props.canReorder && !category.hidden;
-  const { order, draggedId, onPointerDown } = useSortable({
+  const { order, draggedId, bindings } = useSortable({
     ids: subs.map((x) => x.id),
     hasGrips: true,
     onDrop: actions.onMove,
@@ -182,7 +182,7 @@ function ListContents(props: ContentsProps) {
         <ul
           className="sub-list"
           aria-label={`Subcategories of ${category.name}`}
-          {...(isSortable && { onPointerDown })}
+          {...(isSortable && bindings)}
         >
           {order.map((id) => {
             const sub = props.book.get(id);
@@ -202,7 +202,9 @@ function ListContents(props: ContentsProps) {
               </li>
             );
           })}
-          {!subs.length && !canEdit && <li className="muted">No subcategories</li>}
+          {!subs.length && !canEdit && props.addingTo !== category.id && (
+            <li className="muted">No subcategories</li>
+          )}
           <LastControl {...props} label="Add subcategory" />
         </ul>
       )}
@@ -218,7 +220,8 @@ function LastControl({
   actions,
   label,
 }: ContentsProps & { label: string }): ReactNode {
-  if (!canEdit) return null;
+  const isAdding = addingTo === category.id;
+  if (!canEdit && (!isAdding || category.hidden)) return null;
   if (category.hidden) {
     return (
       <li>
@@ -238,7 +241,8 @@ function LastControl({
       category={category}
       book={book}
       label={label}
-      isOpen={addingTo === category.id}
+      isOpen={isAdding}
+      canEdit={canEdit}
       onOpenChange={(isOpen) => actions.onAddingChange(isOpen ? category.id : null)}
       onAdd={(name) => actions.onAddSub(category, name)}
     />

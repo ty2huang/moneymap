@@ -8,7 +8,7 @@ import {
   useHousehold,
   useHouseholdState,
 } from "../household/household";
-import { confirm } from "../ui/confirm";
+import { confirmEdit } from "../ui/confirm";
 import { DatedAmounts } from "../ui/DatedAmounts";
 
 // What it was worth over time.
@@ -18,7 +18,7 @@ export function ValueHistory({ asset }: { asset: Asset }) {
   const canEdit = useCanEdit();
   const home = useHomeCurrency();
   const remove = (id: string, date: string) =>
-    confirm({
+    confirmEdit(client, {
       title: "Delete this value?",
       text: `Your net worth from ${fmtDate(date)} on uses the value before it instead.`,
       action: "Delete",

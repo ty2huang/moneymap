@@ -10,11 +10,20 @@ interface Props {
   book: CategoryBook;
   label: string;
   isOpen: boolean;
+  canEdit: boolean;
   onOpenChange: (isOpen: boolean) => void;
   onAdd: (name: string) => void;
 }
 
-export function AddSubcategory({ category, book, label, isOpen, onOpenChange, onAdd }: Props) {
+export function AddSubcategory({
+  category,
+  book,
+  label,
+  isOpen,
+  canEdit,
+  onOpenChange,
+  onAdd,
+}: Props) {
   const [name, setName] = useState("");
   const [error, setError] = useState<string>();
   const [wasClosed, setWasClosed] = useState(false);
@@ -51,6 +60,7 @@ export function AddSubcategory({ category, book, label, isOpen, onOpenChange, on
         noValidate
         onSubmit={(e) => {
           e.preventDefault();
+          if (!canEdit) return;
           const problem = nameProblem(book, { name, type: category.type, parentId: category.id });
           setError(problem);
           if (problem) return;
@@ -68,13 +78,14 @@ export function AddSubcategory({ category, book, label, isOpen, onOpenChange, on
             aria-describedby={error ? errorId : undefined}
             autoComplete="off"
             maxLength={MAX_NAME}
+            disabled={!canEdit}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Escape") close();
             }}
           />
-          <button type="submit" className="btn btn-primary btn-sm">
+          <button type="submit" className="btn btn-primary btn-sm" disabled={!canEdit}>
             Add
           </button>
           <button type="button" className="btn btn-ghost btn-sm" onClick={close}>

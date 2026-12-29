@@ -4,7 +4,7 @@ import { CATEGORY_ICONS } from "@moneymap/client/categories/icons";
 import { MAX_NAME, nameProblem } from "@moneymap/client/categories/names";
 import type { Category, Flow } from "@moneymap/client/data/model";
 import { useState } from "react";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { focusOnMount } from "../ui/focus";
 import { Icon } from "../ui/Icon";
 
@@ -37,7 +37,7 @@ export function CategoryForm({ item, book, onSave, ...dialog }: Props) {
   }
 
   return (
-    <Dialog
+    <RecordDialog
       title={isSub ? "Rename subcategory" : item ? "Edit category" : "Add category"}
       size="sm"
       submitLabel={item ? "Save" : "Add category"}
@@ -96,6 +96,6 @@ export function CategoryForm({ item, book, onSave, ...dialog }: Props) {
           </fieldset>
         )}
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

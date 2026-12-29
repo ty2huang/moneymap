@@ -16,7 +16,7 @@ import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
 import { AccountOptions } from "../ui/AccountOptions";
 import { ConfirmDelete, DeleteButton } from "../ui/ConfirmDelete";
 import { DateInput } from "../ui/DateInput";
-import { Dialog, Field, focusFirstError } from "../ui/Dialog";
+import { Field, focusFirstError, RecordDialog } from "../ui/Dialog";
 import { Icon } from "../ui/Icon";
 import type { SheetContext } from "./columns";
 
@@ -80,7 +80,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
   }
 
   return (
-    <Dialog
+    <RecordDialog
       title={isNew ? "Add transaction" : canEdit ? "Edit transaction" : "Transaction"}
       size="sm"
       submitLabel={canEdit ? (isNew ? "Add transaction" : "Save") : undefined}
@@ -241,6 +241,6 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
           </div>
         )}
       </div>
-    </Dialog>
+    </RecordDialog>
   );
 }

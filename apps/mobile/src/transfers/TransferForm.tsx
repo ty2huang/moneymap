@@ -27,7 +27,7 @@ import { AccountBadge } from "../accounts/AccountBadge";
 import { accountOptions } from "../accounts/options";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHousehold,
   useHouseholdState,
   useTransfers,
@@ -56,7 +56,7 @@ export function TransferForm() {
   const params = useLocalSearchParams<Params>();
   const { transfers: view } = useHousehold().views;
   const data = useTransfers();
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   const records = useHouseholdState((s) => s.records.account);
   // As it was when the form opened, because someone else can change it meanwhile.
   const [row] = useState(() => {

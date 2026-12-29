@@ -8,7 +8,7 @@ import { useState } from "react";
 import { StyleSheet, View } from "react-native";
 import {
   saveEdits,
-  useCanEdit,
+  useHasEditAccess,
   useHomeCurrency,
   useHousehold,
   useHouseholdState,
@@ -26,7 +26,7 @@ import { ValueHistory } from "./ValueHistory";
 export function ValueForm() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const asset = useHouseholdState((s) => s.records.asset.get(id));
-  const canEdit = useCanEdit();
+  const canEdit = useHasEditAccess();
   if (!canEdit || !asset) return <CantEdit what="asset" id={id} needs="" />;
   return <Form asset={asset} />;
 }

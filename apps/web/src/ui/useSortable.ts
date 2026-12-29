@@ -1,4 +1,4 @@
-import { type PointerEvent as ReactPointerEvent, useState } from "react";
+import { type PointerEvent as ReactPointerEvent, useCallback, useRef, useState } from "react";
 
 export type Place = { before: string } | { after: string };
 
@@ -13,6 +13,50 @@ interface Options {
 const FAR_ENOUGH = 5;
 const EDGE = 80;
 
+// Escape can cancel a drag long before the pointer is released.
+function suppressDragClick(list: HTMLElement, pointerId: number, released: boolean) {
+  const guard = new AbortController();
+  const options = { capture: true, signal: guard.signal };
+  const stop = () => guard.abort();
+  const afterRelease = () => setTimeout(stop);
+  if (released) afterRelease();
+  else {
+    window.addEventListener(
+      "pointerup",
+      (e) => {
+        if (e.pointerId === pointerId) afterRelease();
+      },
+      options,
+    );
+    window.addEventListener(
+      "pointercancel",
+      (e) => {
+        if (e.pointerId === pointerId) stop();
+      },
+      options,
+    );
+  }
+  window.addEventListener(
+    "pointerdown",
+    (e) => {
+      if (e.pointerId === pointerId) stop();
+    },
+    options,
+  );
+  window.addEventListener("blur", stop, { signal: guard.signal });
+  window.addEventListener(
+    "click",
+    (e) => {
+      if (e.detail === 0 || !(e.target instanceof Node) || !list.contains(e.target)) return;
+      if ("pointerId" in e && e.pointerId !== pointerId) return;
+      e.stopPropagation();
+      e.preventDefault();
+      stop();
+    },
+    options,
+  );
+}
+
 const itemsIn = (list: Element) =>
   [...list.children].filter(
     (x): x is HTMLElement => x instanceof HTMLElement && "item" in x.dataset,
@@ -22,6 +66,8 @@ const itemsIn = (list: Element) =>
 // another way, such as in a menu, for keyboards and touch.
 export function useSortable({ ids, hasGrips, onDrop }: Options) {
   const [drag, setDrag] = useState<{ id: string; order: string[] } | null>(null);
+  const cancel = useRef<(() => void) | null>(null);
+  const attach = useCallback(() => () => cancel.current?.(), []);
 
   function onPointerDown(e: ReactPointerEvent<HTMLElement>) {
     const list = e.currentTarget;
@@ -32,6 +78,8 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
     if (hasGrips ? !target.closest(".grip") : e.pointerType === "touch") return;
 
     const { pointerId, clientX: startX, clientY: startY } = e;
+    cancel.current?.();
+    cancel.current = () => finish("cancel");
     const listening = new AbortController();
     let x = startX;
     let y = startY;
@@ -69,7 +117,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
     function scrollNearEdge() {
       // Leaving the page or someone else deleting the item removes it without a pointer event.
       if (!item?.isConnected) {
-        finish(false);
+        finish("cancel");
         return;
       }
       const over = y < EDGE ? y - EDGE : Math.max(0, y - (window.innerHeight - EDGE));
@@ -79,23 +127,21 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       }
       frame = requestAnimationFrame(scrollNearEdge);
     }
-    function finish(isDropped: boolean) {
+    function finish(reason: "drop" | "cancel" | "pointercancel") {
+      cancel.current = null;
       listening.abort();
       if (!ghost || !id) return;
       cancelAnimationFrame(frame);
       ghost.remove();
+      if (list.hasPointerCapture?.(pointerId)) list.releasePointerCapture(pointerId);
       document.body.classList.remove("is-dragging");
       setDrag(null);
-      // The click that follows a drag mustn't also open the item's menu.
-      const swallow = (click: Event) => {
-        click.stopPropagation();
-        click.preventDefault();
-      };
-      window.addEventListener("click", swallow, { capture: true });
-      setTimeout(() => window.removeEventListener("click", swallow, { capture: true }));
+      if (list.isConnected && reason !== "pointercancel")
+        suppressDragClick(list, pointerId, reason === "drop");
+      if (reason !== "drop") return;
 
       const index = order.indexOf(id);
-      if (!isDropped || !item?.isConnected || index === ids.indexOf(id)) return;
+      if (!item?.isConnected || index === ids.indexOf(id)) return;
       const next = order[index + 1];
       const previous = order[index - 1];
       if (next) onDrop(id, { before: next });
@@ -109,7 +155,7 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       (move) => {
         if (!isThisOne(move)) return;
         if (!item.isConnected) {
-          finish(false);
+          finish("cancel");
           return;
         }
         x = move.clientX;
@@ -122,14 +168,16 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
       },
       { signal },
     );
-    document.addEventListener("pointerup", (up) => isThisOne(up) && finish(true), { signal });
-    document.addEventListener("pointercancel", (e) => isThisOne(e) && finish(false), { signal });
+    document.addEventListener("pointerup", (up) => isThisOne(up) && finish("drop"), { signal });
+    document.addEventListener("pointercancel", (e) => isThisOne(e) && finish("pointercancel"), {
+      signal,
+    });
     document.addEventListener(
       "keydown",
       (key) => {
         if (key.key !== "Escape" || !ghost) return;
         key.stopPropagation();
-        finish(false);
+        finish("cancel");
       },
       { signal, capture: true },
     );
@@ -143,6 +191,6 @@ export function useSortable({ ids, hasGrips, onDrop }: Options) {
     // The ids in the order to show them in, which changes while one is dragged.
     order: drag ? ids.toSorted((a, b) => place(a) - place(b)) : ids,
     draggedId: drag?.id,
-    onPointerDown,
+    bindings: { ref: attach, onPointerDown },
   };
 }

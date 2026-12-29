@@ -59,6 +59,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const hide = this.#model.show(this);
     return () => {
       page.abort();
+      this.#dragging?.abort();
       hide();
       this.#box = null;
       this.#table = null;
@@ -356,6 +357,11 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const { editing, rows, selected } = this.#state;
     if (editing || e.target !== this.#table || !rows.length) return;
     const { key } = e;
+    if (this.#state.fillStart && key === "Escape") {
+      e.preventDefault();
+      this.#model.cancelFill();
+      return;
+    }
     const isMod = e.ctrlKey || e.metaKey;
     const isExtending = e.shiftKey;
     const { cur, end, isWhole } = selected;
@@ -411,7 +417,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
 
   readonly onPointerDown = (e: ReactPointerEvent) => {
     const target = e.target as Element;
-    if (e.button !== 0 || e.pointerType === "touch") return;
+    if (e.button !== 0 || e.pointerType === "touch" || this.#dragging) return;
     let at = this.#locate(target);
     if (!at) return;
     const onButton = target.closest("button");
@@ -426,14 +432,31 @@ export class GridController<R extends SheetRow, P extends object> implements She
       return;
     }
     this.focus();
-    if (target.classList.contains("fill-handle")) this.#dragFill();
-    else this.#dragSelection(at.r, at.c, e.shiftKey);
+    if (target.classList.contains("fill-handle")) this.#dragFill(e.pointerId);
+    else this.#dragSelection(e.pointerId, at.r, at.c, e.shiftKey);
   };
 
-  #drag(onOver: (r: number, c: number) => void, onStop?: () => void) {
+  #dragging: AbortController | null = null;
+
+  #drag(pointerId: number, onOver: (r: number, c: number) => void, onStop?: () => void) {
     const drag = new AbortController();
+    this.#dragging = drag;
     const { signal } = drag;
+    signal.addEventListener(
+      "abort",
+      () => {
+        this.#dragging = null;
+      },
+      { once: true },
+    );
+    if (this.#state.fillStart) {
+      const unsubscribe = this.#model.store.subscribe((state) => {
+        if (!state.fillStart) drag.abort();
+      });
+      signal.addEventListener("abort", unsubscribe, { once: true });
+    }
     const onMove = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
       const box = this.#box;
       if (!box) return;
       const view = box.getBoundingClientRect();
@@ -447,32 +470,50 @@ export class GridController<R extends SheetRow, P extends object> implements She
       );
       if (over) onOver(over.r, clamp(over.c, 0, this.#lastColumn));
     };
-    const stop = () => {
+    const stop = (e: PointerEvent) => {
+      if (e.pointerId !== pointerId) return;
       drag.abort();
       onStop?.();
     };
     document.addEventListener("pointermove", onMove, { signal });
     document.addEventListener("pointerup", stop, { signal });
-    document.addEventListener("pointercancel", stop, { signal });
+    const cancel = () => {
+      drag.abort();
+      this.#model.cancelFill();
+    };
+    window.addEventListener("blur", cancel, { signal });
+    document.addEventListener(
+      "pointercancel",
+      (e) => {
+        if (e.pointerId === pointerId) cancel();
+      },
+      { signal },
+    );
   }
 
-  #dragSelection(r: number, c: number, isExtending: boolean) {
+  #dragSelection(pointerId: number, r: number, c: number, isExtending: boolean) {
     const isWhole = c < 0;
     this.#go(r, c, { isExtending, isWhole });
-    this.#drag((overR, overC) => {
+    this.#drag(pointerId, (overR, overC) => {
       const { end } = this.#state.selected;
       if (overR === end.r && (isWhole || overC === end.c)) return;
       this.#go(overR, overC, { isExtending: true, isWhole });
     });
   }
 
-  #dragFill() {
-    const base = rangeOf(this.#state.selected);
-    this.#model.set({ isFilling: true });
+  #dragFill(pointerId: number) {
+    this.#model.set({ fillStart: this.#state.selected });
     this.#drag(
-      (r) => this.#select(this.#spot(base.r1, base.c1), this.#spot(Math.max(base.r2, r), base.c2)),
+      pointerId,
+      (r) => {
+        if (!this.#state.fillStart) return;
+        const base = rangeOf(this.#state.fillStart);
+        this.#select(this.#spot(base.r1, base.c1), this.#spot(Math.max(base.r2, r), base.c2));
+      },
       () => {
-        this.#model.set({ isFilling: false });
+        if (!this.#state.fillStart) return;
+        const base = rangeOf(this.#state.fillStart);
+        this.#model.set({ fillStart: null });
         const { rows, selected } = this.#state;
         const block = filledBlock(base, selected.end.r, rows, this.#columns);
         if (block.targets.length) this.#report(this.#write(block));

@@ -8,6 +8,7 @@ import { isDone, type Progress, STEPS, setupProgress } from "./setup";
 
 export function GettingStarted() {
   const { client, me, people, name } = useHousehold();
+  const live = useHouseholdState((s) => s.status === "live");
   const role = useHouseholdState((s) => s.role);
   const records = useHouseholdState((s) => s.records);
   const id = useId();
@@ -19,7 +20,7 @@ export function GettingStarted() {
   const [phase, setPhase] = useState(current);
   const [isOpen, setIsOpen] = useFold(phase);
   const next = progress.find((p) => !isDone(p));
-  if (role === "viewer") return null;
+  if (!live || role === "viewer") return null;
 
   function toggle() {
     setPhase(current);
