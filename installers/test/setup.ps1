@@ -40,6 +40,11 @@ function Open-DesktopApp([string[]] $options = @()) {
   return $app
 }
 
+# GitHub's Windows 11 for ARM starts with a setup screen that takes every click, even on windows in front of it. When it
+# closes, Windows opens a welcome page, which is there long before the first click below.
+# https://github.com/actions/runner-images/issues/14069
+Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
+
 Step 'Install'
 Invoke-Silently $Old
 Assert-Installed $OldVersion
@@ -161,22 +166,6 @@ function Wait-Closed {
   Save-Screen 'open'
   Fail 'the uninstaller is still open'
 }
-
-function Show-Windows($when) {
-  Write-Host "TEMPORARY windows $when"
-  foreach ($window in [Windows.Automation.AutomationElement]::RootElement.FindAll('Children', [Windows.Automation.Condition]::TrueCondition)) {
-    $it = $window.Current
-    Write-Host "  $((Get-Process -Id $it.ProcessId).ProcessName) | $($it.Name) | $($it.ClassName) | $($it.BoundingRectangle)"
-  }
-  $middle = [Windows.Forms.Screen]::PrimaryScreen.Bounds
-  $top = [Windows.Automation.AutomationElement]::FromPoint([Windows.Point]::new($middle.Width / 2, $middle.Height / 2)).Current
-  Write-Host "  middle of $($middle.Width)x$($middle.Height): $((Get-Process -Id $top.ProcessId).ProcessName) | $($top.Name)"
-}
-Show-Windows 'before'
-Get-Process WWAHost, UserOOBEBroker, WebExperienceHostApp -ErrorAction SilentlyContinue | Format-Table Id, ProcessName, MainWindowTitle | Out-String | Write-Host
-Get-Process WWAHost -ErrorAction SilentlyContinue | Stop-Process -Force
-Start-Sleep 5
-Show-Windows 'after'
 
 Step 'Uninstall by hand, but cancel'
 $appFolder = "$env:LOCALAPPDATA\MoneyMap Server"
