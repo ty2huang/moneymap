@@ -103,13 +103,50 @@ func TestReusingAStageRequiresSyncingItsDirectory(t *testing.T) {
 	}
 }
 
+func TestUnfinishedStageBecomesReadableAfterFallback(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.edit()
+	ctx := t.Context()
+	id := uuid.NewString()
+	stage := filepath.Join(f.dataDir, "incomplete.backup")
+	if err := os.Mkdir(stage, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(stage, 0o700) }()
+	if err := f.CommitArrival(ctx, household.ID, id, f.records.path, stage); err != nil {
+		t.Fatal(err)
+	}
+	if !f.RetainArrival(household.ID, id, stage, true) {
+		t.Fatal("discarded an unreadable stage")
+	}
+	if err := f.backUpIfDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if !f.RetainArrival(household.ID, id, stage, true) {
+		t.Fatal("discarded an unreadable stage after restart")
+	}
+	if err := os.Chmod(stage, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.retryArrival(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if len(f.list()) != 1 || f.status().Problem != nil || f.isDue(ctx) {
+		t.Fatalf("unfinished stage still pending: %+v", f.status())
+	}
+}
+
 func TestPendingBackupsBecomeReadableAfterStartup(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("needs an account that file permissions apply to")
 	}
 	f := setUp(t)
 	f.addSample()
-	f.commitArrival()
+	id := f.commitArrival()
 	dir := f.pendingFolder()
 	if err := os.Chmod(dir, 0o300); err != nil {
 		t.Fatal(err)
@@ -117,6 +154,11 @@ func TestPendingBackupsBecomeReadableAfterStartup(t *testing.T) {
 	defer func() { _ = os.Chmod(dir, 0o700) }()
 	f.reopen()
 	wantProblem(t, f.status().Problem, FolderNotAllowed)
+	f.SetIncomingMove(id)
+	if err := f.StageArrival(t.Context(), household.ID, filepath.Join(f.dataDir, "unused.db"), filepath.Join(f.dataDir, "unused.backup")); err != nil {
+		t.Fatal(err)
+	}
+	f.SetIncomingMove("")
 	if err := f.retryArrival(t.Context()); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("expected a pending folder error, got %v", err)
 	}

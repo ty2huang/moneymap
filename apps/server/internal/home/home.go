@@ -51,7 +51,9 @@ type Home struct {
 	options Options
 
 	// Not under mu, because apps signing in read it, and changing households waits for them while holding mu.
-	assignment atomic.Pointer[cloudv1.Assignment]
+	assignment  atomic.Pointer[cloudv1.Assignment]
+	assignMu    sync.Mutex
+	pendingSync *cloudv1.Assignment
 
 	// Whether the saved assignment is the current one. If it isn't, a restart would undo what changed.
 	isSaved atomic.Bool
@@ -126,10 +128,17 @@ func (h *Home) path() string { return filepath.Join(h.options.Dir, "assignment.j
 // Assign switches to a new assignment. If the household is gone from it, the server stops serving it and keeps its
 // records.
 func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error {
+	h.assignMu.Lock()
+	defer h.assignMu.Unlock()
 	previous := h.assignment.Load()
 	if h.isSaved.Load() && proto.Equal(assignment, previous) {
 		return nil
 	}
+	confirming := assignment.GetHousehold() != nil && assignment.GetMoveId() != "" && assignment.GetMovingOut() == nil &&
+		previous.GetMoveId() == assignment.GetMoveId() &&
+		(previous.GetMovingIn().GetId() == assignment.GetHousehold().GetId() ||
+			h.pendingSync == previous && previous.GetHousehold().GetId() == assignment.GetHousehold().GetId())
+	h.pendingSync = nil
 	h.isSaved.Store(false)
 	if err := h.serve(ctx, assignment); err != nil {
 		return err
@@ -139,19 +148,31 @@ func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error
 		return err
 	}
 	if err := fileswap.Write(ctx, h.path(), data); err != nil {
-		confirmed := assignment.GetHousehold() != nil && assignment.GetMoveId() != "" && assignment.GetMovingOut() == nil &&
-			previous.GetMoveId() == assignment.GetMoveId() &&
-			(previous.GetMovingIn().GetId() == assignment.GetHousehold().GetId() || proto.Equal(previous, assignment))
-		if !errors.Is(err, fileswap.ErrNotDurable) || !confirmed {
+		if !errors.Is(err, fileswap.ErrNotDurable) || !confirming {
 			return err
 		}
 		if err := fileswap.SyncLocal(ctx, h.path()); err != nil {
-			// Both files are installed. Keep serving, but don't mark the assignment
-			// saved so that the next delivery retries it.
 			slog.Warn("the confirmed move may not survive a power cut", "error", err)
+			h.pendingSync = assignment
 			return nil
 		}
 	}
+	h.isSaved.Store(true)
+	return nil
+}
+
+// The cloud may never resend an unchanged assignment. Serialize sync with Assign so a
+// retry cannot certify the wrong file or mark a later moving-out assignment as saved.
+func (h *Home) retryAssignmentSync(ctx context.Context) error {
+	h.assignMu.Lock()
+	defer h.assignMu.Unlock()
+	if h.pendingSync == nil || h.pendingSync != h.assignment.Load() {
+		return nil
+	}
+	if err := fileswap.SyncLocal(ctx, h.path()); err != nil {
+		return err
+	}
+	h.pendingSync = nil
 	h.isSaved.Store(true)
 	return nil
 }

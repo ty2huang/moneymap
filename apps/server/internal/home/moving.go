@@ -64,6 +64,10 @@ func (c copying) stop() {
 func (h *Home) RunMoves(ctx context.Context, cloud MoveCloud) error {
 	for {
 		var tryAgain <-chan time.Time
+		if err := h.retryAssignmentSync(ctx); err != nil {
+			slog.Warn("syncing the confirmed move", "error", err)
+			tryAgain = time.After(tryAgainAfter)
+		}
 		if copyCtx, assignment, done := h.startCopying(ctx); assignment != nil {
 			progress, err := h.copyRecords(copyCtx, cloud, assignment)
 			done()
@@ -297,6 +301,7 @@ func (h *Home) removeArrivals(ctx context.Context, assignment *cloudv1.Assignmen
 	if assignment.GetMovingIn() != nil {
 		exceptMoveID = assignment.GetMoveId()
 	}
+	h.options.Backups.SetIncomingMove(exceptMoveID)
 	files, err := filepath.Glob(filepath.Join(h.options.Dir, "household-*.db"+arriving+"*"))
 	if err != nil {
 		return err

@@ -1,9 +1,11 @@
 package home
 
 import (
+	"context"
 	"errors"
 	"os"
 	"testing"
+	"time"
 
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 )
@@ -26,16 +28,28 @@ func TestMoveNeedsDirectorySyncBeforeReleaseAndOpensAfterConfirmation(t *testing
 		t.Fatalf("reported %v with an unsynced database: %v", progress, err)
 	}
 	assign(t, m.to, m.movedIn(oneMove))
-	assign(t, m.to, m.movedIn(oneMove))
+	updated := m.movedIn(oneMove)
+	updated.Tunnel = &cloudv1.Tunnel{Hostname: "moved.example"}
+	assign(t, m.to, updated)
 	if !m.to.IsPaired() || m.to.isSaved.Load() {
 		t.Fatal("the installed database must open with the assignment still due for sync")
 	}
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	assign(t, m.to, m.movedIn(oneMove))
-	if !m.to.isSaved.Load() {
-		t.Fatal("the assignment was not retried")
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- m.to.RunMoves(ctx, m.cloud) }()
+	defer func() {
+		cancel()
+		if err := <-stopped; err != nil {
+			t.Error(err)
+		}
+	}()
+	for deadline := time.Now().Add(5 * time.Second); !m.to.isSaved.Load(); time.Sleep(time.Millisecond) {
+		if time.Now().After(deadline) {
+			t.Fatal("the assignment was not synced locally")
+		}
 	}
 	if names := namesOn(t, m.to, m.toURL, m.key); len(names) != 1 || names[0] != "Moved" {
 		t.Fatalf("got %v after retrying", names)

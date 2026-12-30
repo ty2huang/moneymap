@@ -283,6 +283,40 @@ func TestABusyBackupDoesNotBlockTheMove(t *testing.T) {
 	waitForMoveBackup(t, b)
 }
 
+func TestRestartAfterCommitBeforeInstallation(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	m := startMove(t, dir)
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatal(progress)
+	}
+	arrival, err := m.to.arrivalPath(oneHousehold, oneMove)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if err := m.to.options.Backups.CommitArrival(ctx, oneHousehold, oneMove, arrival, arrival+".backup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.to.Close(); err != nil {
+		t.Fatal(err)
+	}
+	again, b := openWithBackups(t, dir)
+	if progress, err := again.copyRecords(ctx, m.cloud, m.movingIn(oneMove)); err != nil || progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatal(progress, err)
+	}
+	if left := arrivals(t, again); len(left) != 1 || left[0] != arrival {
+		t.Fatalf("recreated a committed stage: %v", left)
+	}
+	assign(t, again, m.movedIn(oneMove))
+	if files, err := b.List(); err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	if status, err := b.Status(ctx); err != nil || status.Problem != nil {
+		t.Fatalf("another backup still queued: %+v, %v", status, err)
+	}
+}
+
 func TestBlockedMoveBackupAfterRestart(t *testing.T) {
 	for _, proof := range []string{"marker", "assignment"} {
 		t.Run(proof, func(t *testing.T) {

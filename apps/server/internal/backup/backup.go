@@ -64,8 +64,10 @@ type Backups struct {
 	keys         *keys
 	failure      failure
 	arrivals     map[string]*arrival
+	incomingMove string
 	discoveryErr error
 	unreadStages map[string]unreadStage
+	fallback     moveFallback
 	fallbackErr  error
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
@@ -97,9 +99,6 @@ type settings struct {
 	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
 	// again.
 	FailedFor string `json:"failedFor,omitempty"`
-	// ArrivalDueFor follows the household if the owner changes the scheduled folder
-	// before the first backup of a move that had no usable staged copy.
-	ArrivalDueFor string `json:"arrivalDueFor,omitempty"`
 }
 
 type latest struct {
@@ -272,7 +271,7 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 		status.FileAt = b.settings.Latest.At
 	}
 	status.Problem = b.discoveryErr
-	if b.settings.ArrivalDueFor == householdID {
+	if b.fallback.dueFor(householdID) {
 		status.Problem = b.fallbackErr
 		if status.Problem == nil {
 			status.Problem = ErrBusy
@@ -546,9 +545,10 @@ func (b *Backups) isDue(ctx context.Context) bool {
 		return false
 	}
 	b.mu.Lock()
-	current, isFailing := b.settings, household.ID == b.settings.FailedFor || household.ID == b.failure.householdID
+	current := b.settings
+	isFailing := household.ID == current.FailedFor || household.ID == b.failure.householdID || b.fallback.dueFor(household.ID)
 	b.mu.Unlock()
-	if isFailing || current.ArrivalDueFor == household.ID {
+	if isFailing {
 		return true
 	}
 	now := b.now().In(records.TimeZone)
@@ -829,13 +829,13 @@ func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Ba
 	b.mu.Unlock()
 	now := b.now()
 	backups, localErr := list(b.standardFolder(), householdID, now)
-	if chosen == "" || chosen == b.standardFolder() {
-		if errors.Is(localErr, fs.ErrNotExist) {
-			// Windows can also report a missing path when the folder is a regular file.
-			if _, statErr := os.Stat(b.standardFolder()); errors.Is(statErr, fs.ErrNotExist) {
-				return nil, true, nil
-			}
+	if errors.Is(localErr, fs.ErrNotExist) {
+		// Windows can also report a missing path when the folder is a regular file.
+		if _, statErr := os.Stat(b.standardFolder()); errors.Is(statErr, fs.ErrNotExist) {
+			localErr = nil
 		}
+	}
+	if chosen == "" || chosen == b.standardFolder() {
 		return backups, localErr == nil, localErr
 	}
 	more, err := b.listSoon(ctx, chosen, householdID, now)
