@@ -1,8 +1,8 @@
 import { DEPLOYMENTS } from "../deployments.ts";
 import { ANSWER_WITHIN_MS, eventually } from "./eventually.ts";
 
-// Attaches production's domain to its Worker, and waits until the version that's online answers there. Does nothing if it
-// was attached before. Deploying would attach it too, but only after the new version, which needs it, is online.
+// Attaches production's domain to its Worker, and waits until it can be reached there. Changes nothing if it was attached
+// before. Deploying would attach it too, but only after the new version, which needs it, is online.
 
 const { address, worker, zone } = DEPLOYMENTS.production;
 const { hostname } = new URL(address);
@@ -25,15 +25,11 @@ if (!response.ok) {
   throw new Error(`Cloudflare didn't attach ${hostname}: ${reasons}. ${how}`);
 }
 
-async function answersAtTheDomain() {
-  const { status } = await fetch(`${address}/api/moneymap.cloud.v1.UserService/GetMe`, {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: "{}",
-    signal: AbortSignal.timeout(ANSWER_WITHIN_MS),
-  });
-  // What nobody but the cloud answers to someone who isn't signed in.
-  if (status !== 401) throw new Error(`${hostname} answered ${status}`);
+async function leadsToCloudflare() {
+  const signal = AbortSignal.timeout(ANSWER_WITHIN_MS);
+  const { headers } = await fetch(address, { redirect: "manual", signal });
+  // Any answer will do, because the version that's online can be broken, and this release can be the fix.
+  if (!headers.has("cf-ray")) throw new Error(`${hostname} still leads somewhere else`);
 }
 
-await eventually(answersAtTheDomain);
+await eventually(leadsToCloudflare);

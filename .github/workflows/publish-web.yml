@@ -16,6 +16,10 @@ on:
         description: What .github/release/published.sh said before the tests.
         type: string
         required: true
+      going-back:
+        description: Whether it was online before.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +32,7 @@ jobs:
     timeout-minutes: 30
     environment: web-release
     outputs:
-      address: ${{ steps.deploy.outputs.address }}
+      address: ${{ steps.build.outputs.address }}
     steps:
       # An earlier commit may not have what this checks with.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -45,18 +49,32 @@ jobs:
         with:
           persist-credentials: false
           ref: ${{ inputs.commit }}
-      # Before they're updated, because the update stays even if the deploy fails.
+      - id: build
+        uses: ./.github/actions/build-cloud
+        with:
+          to: production
+          version: ${{ inputs.version }}
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Before anything changes, so that the job doesn't have to deploy again if this fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-pages
+          path: apps/web/dist/**/index.html
+          # As long as GitHub can re-run the check.
+          retention-days: 30
+          overwrite: true
+      # Before they're updated, because the update stays even if the deploy fails. Going back updates none, and what's
+      # recorded last has to stay the newest.
       - name: Record whose tables the database gets
+        if: "!inputs.going-back"
         uses: ./.github/actions/record
         with:
           environment: web-app-tables
           commit: ${{ inputs.commit }}
           version: ${{ inputs.version }}
-      - id: deploy
-        uses: ./.github/actions/deploy
+      - uses: ./.github/actions/deploy
         with:
-          to: production
-          version: ${{ inputs.version }}
+          account: ${{ steps.build.outputs.account }}
           cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           database-url: ${{ secrets.DATABASE_URL }}
       # GitHub's own record of this job, in web-release, has the commit of the workflow instead of the released one.
@@ -66,13 +84,6 @@ jobs:
           environment: web-app
           commit: ${{ inputs.commit }}
           version: ${{ inputs.version }}
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: web-pages
-          path: apps/web/dist/**/index.html
-          # As long as GitHub can re-run the check.
-          retention-days: 30
-          overwrite: true
 
   # A job of its own, so that re-running it doesn't deploy again.
   check:

@@ -1,0 +1,45 @@
+name: Build the cloud
+description: Builds the web app and the cloud from the checked out commit. The action "deploy" then puts them online.
+inputs:
+  to:
+    description: staging or production
+    required: true
+  version:
+    description: Its version. Empty on staging.
+    default: ""
+  cloudflare-token:
+    description: What it needs is in apps/cloud/README.md.
+    required: true
+outputs:
+  address:
+    description: Where it will be online. Logs hide staging's.
+    value: ${{ steps.find.outputs.address }}
+  account:
+    description: The Cloudflare account that it's for.
+    value: ${{ steps.find.outputs.account }}
+runs:
+  using: composite
+  # Pinned to commits, because whoever could move an action's tag could read the token.
+  steps:
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version-file: .node-version
+    - id: find
+      shell: bash
+      working-directory: apps/cloud
+      run: node scripts/findAddress.ts "$TO"
+      env:
+        TO: ${{ inputs.to }}
+        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
+    - shell: bash
+      run: |
+        pnpm install --frozen-lockfile
+        pnpm turbo run build --filter=@moneymap/cloud^...
+        pnpm --filter @moneymap/cloud exec cf build --mode "$TO"
+      env:
+        TO: ${{ inputs.to }}
+        VITE_STAGING: ${{ inputs.to == 'staging' }}
+        VITE_VERSION: ${{ inputs.version }}
+        # Only production has a former address, which then leads people here.
+        VITE_ADDRESS: ${{ inputs.to == 'production' && steps.find.outputs.address || '' }}

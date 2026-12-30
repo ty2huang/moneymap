@@ -66,6 +66,7 @@ jobs:
       - uses: ./.github/actions/test-web
         with:
           commit: ${{ steps.find.outputs.commit }}
+          going-back: "true"
 
   publish:
     name: Go back
@@ -78,4 +79,5 @@ jobs:
       commit: ${{ needs.test.outputs.commit }}
       version: ${{ needs.test.outputs.version }}
       published: ${{ needs.test.outputs.published }}
+      going-back: true
     secrets: inherit

@@ -6,6 +6,11 @@ inputs:
   commit:
     description: The full id of the version's commit.
     required: true
+  going-back:
+    description: >
+      Whether it was online before. Then the version that's online now isn't tested, because the tables stay as they are
+      and it can be what's broken.
+    default: "false"
 runs:
   using: composite
   steps:
@@ -33,7 +38,7 @@ runs:
     # An earlier release may have recorded them and then failed before it updated the database, so only what's online shows
     # that it worked with them.
     - id: tables-changed
-      if: steps.online.outputs.commit != ''
+      if: inputs.going-back != 'true' && steps.online.outputs.commit != ''
       shell: bash
       run: git -C "$MIGRATIONS" diff --quiet "$ONLINE" -- . || echo "yes=true" >>"$GITHUB_OUTPUT"
       env:

@@ -19,7 +19,7 @@ case $part in
   web)
     paths=(
       apps/{web,cloud} packages/{client,contract} package.json pnpm-{lock,workspace}.yaml turbo.json tsconfig.base.json
-      .node-version .github/actions/deploy
+      .node-version .github/actions/{build-cloud,deploy}
     )
     ;;
   app)
