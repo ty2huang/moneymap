@@ -59,10 +59,11 @@ type Backups struct {
 	startWithin time.Duration
 	slow        singleflight.Group // for soon
 
-	mu       sync.Mutex
-	settings settings
-	keys     *keys
-	failure  failure
+	mu             sync.Mutex
+	settings       settings
+	keys           *keys
+	failure        failure
+	arrivalProblem error
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
 	task            *Task // the latest one, or nil
@@ -93,6 +94,8 @@ type settings struct {
 	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
 	// again.
 	FailedFor string `json:"failedFor,omitempty"`
+	// PendingArrival needs a local backup even if the folder for scheduled backups changes or is offline.
+	PendingArrival string `json:"pendingArrival,omitempty"`
 }
 
 type latest struct {
@@ -255,6 +258,9 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	}
 	if b.failure.householdID == householdID {
 		status.Problem = b.failure.err
+	}
+	if b.settings.PendingArrival == householdID && b.arrivalProblem != nil {
+		status.Problem = b.arrivalProblem
 	}
 	return status
 }
@@ -462,9 +468,16 @@ func (b *Backups) Run(ctx context.Context) error {
 	// Looking at the clock every minute, instead of waiting until the time, also works when the computer sleeps.
 	ticker := time.NewTicker(checkEvery)
 	defer ticker.Stop()
-	var retryAt time.Time
+	var retryAt, retryArrivalAt time.Time
 	retry := firstRetry
 	for {
+		// An unavailable local folder must not delay scheduled backups to another drive.
+		if !b.now().Before(retryArrivalAt) {
+			if err := b.retryArrival(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("retrying the incoming backup", "error", err)
+				retryArrivalAt = b.now().Add(firstRetry)
+			}
+		}
 		if !b.now().Before(retryAt) && b.isDue(ctx) {
 			if err := b.backUpIfDue(ctx); err == nil {
 				retry = firstRetry
@@ -483,7 +496,7 @@ func (b *Backups) Run(ctx context.Context) error {
 			// If it failed, a backup is due at once, but trying again right away wouldn't help.
 			retryAt = b.now().Add(firstRetry)
 		case <-b.wake:
-			retryAt, retry = time.Time{}, firstRetry
+			retryAt, retryArrivalAt, retry = time.Time{}, time.Time{}, firstRetry
 		}
 	}
 }
@@ -504,6 +517,9 @@ func (b *Backups) isDue(ctx context.Context) bool {
 	b.mu.Lock()
 	current, isFailing := b.settings, household.ID == b.settings.FailedFor || household.ID == b.failure.householdID
 	b.mu.Unlock()
+	if current.Folder == "" && current.PendingArrival == household.ID {
+		return false
+	}
 	if isFailing {
 		return true
 	}
@@ -680,45 +696,6 @@ func (b *Backups) BackUpBeforeUpdate(ctx context.Context) error {
 		b.tidy(ctx, "")
 	}
 	return err
-}
-
-// BackUpArrival saves the finished snapshot of an incoming household in the standard folder before it goes live.
-// The cloud has already switched servers. On failure, let the household open and retry like a scheduled backup.
-func (b *Backups) BackUpArrival(ctx context.Context, householdID, path string) {
-	if err := b.backUpArrival(ctx, householdID, path); err != nil {
-		slog.Error("backing up the incoming records", "error", err)
-		b.setResult(ctx, failure{householdID, err})
-		b.checkSoon()
-	}
-}
-
-func (b *Backups) backUpArrival(ctx context.Context, householdID, path string) error {
-	// The caller holds the household lock. Neither wait for a backup nor ask Records for the snapshot.
-	if !b.Hold() {
-		return ErrBusy
-	}
-	defer b.Release()
-	records, err := store.DescribeSnapshot(ctx, path)
-	if err != nil || records.IsUntouched {
-		return err
-	}
-	b.mu.Lock()
-	last := *b.settings.latestFor("")
-	b.mu.Unlock()
-	// The previous attempt may have saved the backup but failed to put the database in place.
-	if last != nil && last.HouseholdID == householdID && last.Records == records.Version &&
-		b.isNewestAndWhole(ctx, b.standardFolder(), last) {
-		return nil
-	}
-	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
-		return err
-	}
-	at := b.now().UTC().Truncate(time.Microsecond)
-	made, err := b.saveSnapshot(ctx, householdID, records.Version, path, b.standardFolder(), "", at)
-	if err != nil {
-		return err
-	}
-	return b.remember(ctx, "", made)
 }
 
 func (b *Backups) backUpTo(ctx context.Context, household store.Household, chosen string, reason Reason) error {

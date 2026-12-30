@@ -812,6 +812,80 @@ func TestALinkInTheFolderIsntFollowed(t *testing.T) {
 	}
 }
 
+func TestArrivalRetryStaysLocalAfterChangingFoldersAndRestarting(t *testing.T) {
+	ctx := t.Context()
+	f := setUp(t)
+	f.addSample()
+	f.setFolder(t.TempDir())
+	if !f.Hold() {
+		t.Fatal("already busy")
+	}
+	f.BackUpArrival(ctx, household.ID, "unused")
+	f.Release()
+	drive := t.TempDir()
+	f.setFolder(drive)
+	if !errors.Is(f.status().Problem, ErrBusy) {
+		t.Error("choosing a folder cleared the move failure")
+	}
+	if err := os.RemoveAll(drive); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	if err := f.retryArrival(ctx); err != nil {
+		t.Fatal(err)
+	}
+	f.reopen()
+	files := f.list()
+	if len(files) != 1 || filepath.Dir(files[0].Path) != f.standardFolder() || f.inspect(files[0].Path, "").Transactions == 0 {
+		t.Fatalf("got %v", files)
+	}
+	if status := f.status(); status.Problem != nil || !status.LatestAt.IsZero() || f.settings.PendingArrival != "" {
+		t.Errorf("got %+v after retrying", status)
+	}
+}
+
+func TestLocalArrivalFailureDoesNotBlockScheduledBackups(t *testing.T) {
+	ctx := t.Context()
+	f := setUp(t)
+	f.addSample()
+	drive := t.TempDir()
+	f.setFolder(drive)
+	if f.isDue(ctx) {
+		t.Fatal("due right after choosing a folder")
+	}
+	snapshot := filepath.Join(t.TempDir(), "arrival.db")
+	if err := f.records.Snapshot(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	local := f.standardFolder()
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	f.BackUpArrival(ctx, household.ID, snapshot)
+	f.clock = f.clock.Add(24 * time.Hour)
+	if err := f.retryArrival(ctx); err == nil {
+		t.Fatal("backed up to a file")
+	}
+	if err := f.backUpIfDue(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.countIn(drive) != 1 || f.status().Problem == nil || f.settings.PendingArrival != household.ID {
+		t.Fatalf("scheduled backup did not leave the local one pending: %+v", f.status())
+	}
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.retryArrival(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if f.countIn(local) != 1 || f.status().Problem != nil || f.settings.PendingArrival != "" {
+		t.Errorf("after retry: %+v", f.status())
+	}
+}
+
 func TestBackingUpBeforeAnUpdateDoesntNeedTheChosenFolder(t *testing.T) {
 	f := setUp(t)
 	if err := f.BackUpBeforeUpdate(t.Context()); err != nil {
