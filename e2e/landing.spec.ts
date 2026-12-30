@@ -21,7 +21,9 @@ test("the landing page leads into the app, and older addresses still work", asyn
   await page.goto("/");
   await top.getByRole("link", { name: "Dashboard" }).click();
   await expect(page.getByRole("button", { name: "Create a household" })).toBeVisible();
-  await page.goto("/net-worth");
-  await expect(page).toHaveURL(/\/app\/net-worth$/);
-  await expect(page.getByRole("button", { name: "Create a household" })).toBeVisible();
+  for (const address of ["/net-worth", "/net-worth/"]) {
+    await page.goto(address);
+    await expect(page).toHaveURL(/\/app\/net-worth$/);
+    await expect(page.getByRole("button", { name: "Create a household" })).toBeVisible();
+  }
 });
