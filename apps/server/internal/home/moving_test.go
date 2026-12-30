@@ -312,7 +312,7 @@ func TestARestartBeforeTheMoveIsConfirmed(t *testing.T) {
 
 func encryptedCopy(t *testing.T, h *Home) string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(h.options.Dir, "arrived-"+oneMove+"*"))
+	files, err := filepath.Glob(filepath.Join(h.options.Dir, "arriving-*"+oneMove+"*"))
 	if err != nil || len(files) != 1 {
 		t.Fatalf("got %v, %v", files, err)
 	}

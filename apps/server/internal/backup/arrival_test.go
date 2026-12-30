@@ -2,9 +2,11 @@ package backup
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -19,7 +21,7 @@ func (f *fixture) stage(moveID string) {
 	if err := f.records.Snapshot(f.t.Context(), snapshot); err != nil {
 		f.t.Fatal(err)
 	}
-	if err := errors.Join(f.StageArrival(f.t.Context(), moveID, snapshot), os.Remove(snapshot)); err != nil {
+	if err := errors.Join(f.StageArrival(f.t.Context(), household.ID, moveID, snapshot), os.Remove(snapshot)); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -40,17 +42,38 @@ func (f *fixture) arrive() (moveID string) {
 
 func (f *fixture) keep() {
 	f.t.Helper()
-	if err := f.keepArrival(f.t.Context()); err != nil {
+	if err := f.keepArrivals(f.t.Context()); err != nil {
 		f.t.Fatal(err)
 	}
 }
 
+func (f *fixture) waiting() []string {
+	f.t.Helper()
+	files, err := filepath.Glob(filepath.Join(f.dataDir, "arriv*moneymap-*"))
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return files
+}
+
 func (f *fixture) wantWaiting(want int) {
 	f.t.Helper()
-	files, err := filepath.Glob(filepath.Join(f.dataDir, arrived+"*"))
-	if err != nil || len(files) != want {
-		f.t.Errorf("copies waiting: %v, %v, not %d", files, err, want)
+	if files := f.waiting(); len(files) != want {
+		f.t.Errorf("copies waiting: %v, not %d", files, want)
 	}
+}
+
+func (f *fixture) readStaged() []byte {
+	f.t.Helper()
+	files := f.waiting()
+	if len(files) != 1 {
+		f.t.Fatalf("copies waiting: %v, not 1", files)
+	}
+	contents, err := os.ReadFile(files[0])
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return contents
 }
 
 func TestTheRecordsThatArriveAreBackedUpHere(t *testing.T) {
@@ -122,7 +145,7 @@ func TestTheCurrentRecordsAreBackedUpIfTheCopyIsLost(t *testing.T) {
 			f.setFolder(drive)
 			f.edit()
 			id := f.arrive()
-			if err := lose(f, f.arrivalPath(id)); err != nil {
+			if err := lose(f, f.waiting()[0]); err != nil {
 				t.Fatal(err)
 			}
 			f.edit()
@@ -156,7 +179,7 @@ func TestAMoveThatCantBeSavedStillGetsItsBackup(t *testing.T) {
 		f.edit()
 		f.blockSettings()
 		id := f.arrive()
-		if err := f.keepArrival(t.Context()); err == nil || f.status().Problem == nil {
+		if err := f.keepArrivals(t.Context()); err == nil || f.status().Problem == nil {
 			t.Errorf("got %v, and the status has %v", err, f.status().Problem)
 		}
 		if err := os.RemoveAll(f.settingsPath()); err != nil {
@@ -175,6 +198,36 @@ func TestAMoveThatCantBeSavedStillGetsItsBackup(t *testing.T) {
 	})
 }
 
+func TestACopyThatCantBeRenamedIsKept(t *testing.T) {
+	// Skips the wait between tries.
+	synctest.Test(t, func(t *testing.T) {
+		time.Sleep(30 * 365 * 24 * time.Hour) // from 2000, because accounts can't start in the future
+		f := setUp(t)
+		f.edit()
+		id := uuid.NewString()
+		f.stage(id)
+		inTheWay := strings.Replace(f.waiting()[0], arriving, arrived, 1)
+		if err := os.MkdirAll(filepath.Join(inTheWay, "folder"), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		f.confirm(id)
+		f.edit()
+		f.reopen()
+		f.confirm(id)
+		if err := f.keepArrivals(t.Context()); err == nil || f.status().Problem == nil {
+			t.Errorf("got %v, and the status has %v", err, f.status().Problem)
+		}
+		if err := os.RemoveAll(inTheWay); err != nil {
+			t.Fatal(err)
+		}
+		f.keep()
+		if files := f.list(); len(files) != 1 || f.inspect(files[0].Path, "").Accounts != 1 {
+			t.Errorf("got %v, not one backup of what arrived", files)
+		}
+		f.wantWaiting(0)
+	})
+}
+
 func TestABlockedStandardFolderDoesntStopScheduledBackups(t *testing.T) {
 	ctx := t.Context()
 	f := setUp(t)
@@ -187,7 +240,7 @@ func TestABlockedStandardFolderDoesntStopScheduledBackups(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.reopen()
-	wantProblem(t, f.keepArrival(ctx), FolderMissing)
+	wantProblem(t, f.keepArrivals(ctx), FolderMissing)
 	if f.isDue(ctx) {
 		t.Error("a scheduled backup is due at once")
 	}
@@ -209,52 +262,102 @@ func TestABlockedStandardFolderDoesntStopScheduledBackups(t *testing.T) {
 }
 
 func TestTheFirstBackupIsKeptAfterTheHouseholdLeaves(t *testing.T) {
+	for name, canSave := range map[string]bool{"saved": true, "not saved": false} {
+		t.Run(name, func(t *testing.T) {
+			// Skips the wait between tries.
+			synctest.Test(t, func(t *testing.T) {
+				time.Sleep(30 * 365 * 24 * time.Hour) // from 2000, because accounts can't start in the future
+				f := setUp(t)
+				f.edit()
+				if !canSave {
+					f.blockSettings()
+				}
+				f.arrive()
+				if !canSave {
+					if err := os.RemoveAll(f.settingsPath()); err != nil {
+						t.Fatal(err)
+					}
+				}
+				f.records.household = nil
+				f.reopen()
+				f.DropArrivals(t.Context(), "")
+				f.keep()
+				if f.countIn(f.standardFolder()) != 1 || f.settings.Latest != nil {
+					t.Errorf("got %+v", f.settings)
+				}
+				f.wantWaiting(0)
+			})
+		})
+	}
+}
+
+func TestEveryMoveGetsItsBackupOnceTheFolderIsBack(t *testing.T) {
 	f := setUp(t)
+	local := f.standardFolder()
+	if err := errors.Join(os.Remove(local), os.WriteFile(local, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	f.edit()
 	f.arrive()
-	f.records.household = nil
+	wantProblem(t, f.keepArrivals(t.Context()), FolderMissing)
+	f.clock = f.clock.Add(time.Hour)
+	f.edit()
+	f.arrive()
 	f.reopen()
-	f.DropArrivals(t.Context(), "")
-	f.keep()
-	if f.countIn(f.standardFolder()) != 1 || f.settings.Latest != nil {
-		t.Errorf("got %+v", f.settings)
+	wantProblem(t, f.keepArrivals(t.Context()), FolderMissing)
+	f.wantWaiting(2)
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
 	}
+	f.keep()
 	f.wantWaiting(0)
+	files := f.list()
+	if len(files) != 2 || f.inspect(files[0].Path, "").Accounts != 2 || f.inspect(files[1].Path, "").Accounts != 1 {
+		t.Errorf("got %v", files)
+	}
+	if status := f.status(); status.Problem != nil || !status.FileAt.Equal(f.clock) || f.isDue(t.Context()) {
+		t.Errorf("got %+v", status)
+	}
 }
 
 func TestOnlyAConfirmedMoveGetsABackup(t *testing.T) {
 	f := setUp(t)
 	f.edit()
 	id := uuid.NewString()
-	path := f.arrivalPath(id)
-	// These can be from before a restart.
-	if err := errors.Join(os.MkdirAll(filepath.Join(path, "in the way"), 0o700),
-		os.WriteFile(path+partialExtension, nil, 0o600)); err != nil {
+	// A power cut can leave this.
+	left := filepath.Join(f.dataDir, arriving+arrivalName(household.ID, id, f.clock)+partialExtension)
+	if err := os.WriteFile(left, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
 	f.stage(id)
-	staged, err := os.ReadFile(path)
-	if err != nil {
-		t.Fatal(err)
-	}
+	staged := f.readStaged()
 	f.stage(id)
-	if again, err := os.ReadFile(path); err != nil || !bytes.Equal(again, staged) {
-		t.Errorf("copied the same records twice: %v", err)
+	if !bytes.Equal(f.readStaged(), staged) {
+		t.Error("copied the same records twice")
 	}
 	f.keep()
 	f.reopen()
 	f.DropArrivals(t.Context(), id)
 	f.stage(id)
-	if again, err := os.ReadFile(path); err != nil || !bytes.Equal(again, staged) {
-		t.Errorf("a restart replaced the copy: %v", err)
+	if !bytes.Equal(f.readStaged(), staged) {
+		t.Error("a restart replaced the copy")
 	}
-	if err := os.Truncate(path, 100); err != nil {
+	f.reopen()
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := f.StageArrival(cancelled, household.ID, id, filepath.Join(f.dataDir, "household.db")); err == nil {
+		t.Error("checked the copy after it was cancelled")
+	}
+	if !bytes.Equal(f.readStaged(), staged) {
+		t.Error("cancelling replaced the copy")
+	}
+	if err := os.Truncate(f.waiting()[0], 100); err != nil {
 		t.Fatal(err)
 	}
 	f.reopen()
 	f.stage(id)
-	if again, err := os.ReadFile(path); err != nil || len(again) <= 100 {
-		t.Errorf("a restart kept a damaged copy: %v", err)
+	if len(f.readStaged()) <= 100 {
+		t.Error("a restart kept a damaged copy")
 	}
 	f.keep()
 	f.wantWaiting(1)

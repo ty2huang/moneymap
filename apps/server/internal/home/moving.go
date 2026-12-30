@@ -115,7 +115,7 @@ func (h *Home) copyRecords(
 	} else if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if err := h.options.Backups.StageArrival(ctx, assignment.GetMoveId(), arrival); err != nil {
+	if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), assignment.GetMoveId(), arrival); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	// The old computer lets go of the records after this. An earlier try can have renamed the file without this working.

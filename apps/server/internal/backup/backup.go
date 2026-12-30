@@ -485,7 +485,7 @@ func (b *Backups) Run(ctx context.Context) error {
 	for {
 		// An unavailable local folder must not delay scheduled backups to another drive.
 		if !b.now().Before(retryArrivalAt) {
-			if err := b.keepArrival(ctx); err != nil && ctx.Err() == nil {
+			if err := b.keepArrivals(ctx); err != nil && ctx.Err() == nil {
 				slog.Error("keeping the backup from the move", "error", err)
 				retryArrivalAt = b.now().Add(firstRetry)
 			}
