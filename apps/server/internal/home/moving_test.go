@@ -300,13 +300,47 @@ func TestABusyBackupDoesNotBlockTheMove(t *testing.T) {
 	}
 }
 
+func TestAnInterruptedStageIsRebuiltOnUpgrade(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	arrival, err := m.to.arrivalPath(oneHousehold, oneMove)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(filepath.Join(arrival+".backup", "backup.json")); err != nil {
+		t.Fatal(err)
+	}
+	again, b := openWithBackups(t, m.to.options.Dir)
+	assign(t, again, m.movedIn(oneMove))
+	if files, err := b.List(); err != nil || len(files) != 1 {
+		t.Fatalf("got %v, %v", files, err)
+	}
+}
+
+func TestCancellingLeavesUnrelatedDirectoriesAlone(t *testing.T) {
+	h := open(t, t.TempDir())
+	dir := filepath.Join(h.options.Dir, "household-old.db.arriving-notes.backup")
+	if err := os.MkdirAll(filepath.Join(dir, "keep"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := h.removeArrivals(t.Context(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "keep")); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestACancelledMove(t *testing.T) {
 	t.Parallel()
 	m := startMove(t, t.TempDir())
 	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
 		t.Fatalf("got %v", progress)
 	}
-	if len(arrivals(t, m.to)) != 1 {
+	if len(arrivals(t, m.to)) != 2 {
 		t.Errorf("got %v", arrivals(t, m.to))
 	}
 	assign(t, m.to, &cloudv1.Assignment{TokenKeys: [][]byte{m.public}})
@@ -336,7 +370,7 @@ func TestRecordsFromAnEarlierMoveArentUsed(t *testing.T) {
 				t.Fatalf("got %v", progress)
 			}
 			again := open(t, m.to.options.Dir)
-			if len(arrivals(t, again)) != 1 {
+			if len(arrivals(t, again)) != 2 {
 				t.Errorf("got %v after a restart", arrivals(t, again))
 			}
 			assign(t, again, next(m))

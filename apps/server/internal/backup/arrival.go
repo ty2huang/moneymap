@@ -2,96 +2,224 @@ package backup
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"log/slog"
 	"os"
+	"path/filepath"
+	"strings"
 	"time"
 
+	"github.com/google/uuid"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 )
 
-// BackUpArrival saves the finished snapshot of an incoming household in the standard folder before it goes live.
-// The cloud has already switched servers. On failure, let the household open and retry locally.
-func (b *Backups) BackUpArrival(ctx context.Context, householdID, path string) {
-	err := b.backUpArrival(ctx, householdID, path)
-	b.arrivalResult(ctx, householdID, err, false)
+// While the move can be cancelled, the encrypted backup waits beside the incoming database.
+// Once committed, the directory itself is the retry marker, independent of backup-settings.json.
+const pendingPrefix = "pending-backup-"
+
+type arrival struct {
+	dir     string
+	made    *latest
+	problem error
+}
+
+// StageArrival encrypts and verifies a finished incoming database before the old computer is released.
+// The caller owns the staging directory and removes it on cancellation. Retrying the same snapshot
+// reuses a completed stage and rebuilds one interrupted before the metadata was written.
+func (b *Backups) StageArrival(ctx context.Context, householdID, snapshot, stage string) error {
+	_, err := b.stageArrival(ctx, householdID, snapshot, stage)
+	return err
+}
+
+func (b *Backups) stageArrival(ctx context.Context, householdID, snapshot, stage string) (*arrival, error) {
+	if a, err := readArrival(stage); err == nil {
+		if a.made.HouseholdID != householdID {
+			return nil, store.ErrOtherHousehold
+		}
+		if _, err := os.Stat(filepath.Join(stage, a.made.File)); err == nil {
+			return a, nil
+		} else if !errors.Is(err, fs.ErrNotExist) {
+			return nil, err
+		}
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return nil, err
+	}
+	if err := fileswap.RemoveAll(ctx, stage); err != nil {
+		return nil, err
+	}
+	records, err := store.DescribeSnapshot(ctx, snapshot)
+	if err != nil || records.IsUntouched {
+		return nil, err
+	}
+	if err := os.Mkdir(stage, 0o700); err != nil {
+		return nil, folderError(err)
+	}
+	at := b.now().UTC().Truncate(time.Microsecond)
+	made, err := b.saveSnapshot(ctx, householdID, records.Version, snapshot, stage, "", at)
 	if err != nil {
-		slog.Error("backing up the incoming records", "error", err)
+		return nil, err
+	}
+	data, err := json.Marshal(made)
+	if err != nil {
+		return nil, err
+	}
+	return &arrival{dir: stage, made: made, problem: ErrBusy}, fileswap.Write(ctx, filepath.Join(stage, "backup.json"), data)
+}
+
+func readArrival(dir string) (*arrival, error) {
+	data, err := os.ReadFile(filepath.Join(dir, "backup.json"))
+	if err != nil {
+		return nil, err
+	}
+	var made latest
+	if err := json.Unmarshal(data, &made); err != nil {
+		return nil, err
+	}
+	if at, ok := madeAt(made.File, made.HouseholdID); !ok || !at.Equal(made.At) || filepath.Base(made.File) != made.File {
+		return nil, fmt.Errorf("invalid backup name in %s", dir)
+	}
+	return &arrival{dir: dir, made: &made, problem: ErrBusy}, nil
+}
+
+func (b *Backups) loadArrivals() error {
+	entries, err := os.ReadDir(b.dir)
+	if err != nil {
+		return err
+	}
+	b.arrivals = make(map[string]*arrival)
+	for _, entry := range entries {
+		id, pending := strings.CutPrefix(entry.Name(), pendingPrefix)
+		if !pending || !entry.IsDir() || uuid.Validate(id) != nil {
+			continue
+		}
+		a, err := readArrival(filepath.Join(b.dir, entry.Name()))
+		if err != nil {
+			slog.Error("reading a pending backup", "error", err)
+			continue
+		}
+		b.arrivals[id] = a
+	}
+	return nil
+}
+
+// CommitArrival keeps the staged backup across restarts. Call only after the cloud confirms the move,
+// before installing the database. A server upgraded during a move may have only the database.
+func (b *Backups) CommitArrival(ctx context.Context, householdID, moveID, snapshot, stage string) error {
+	b.mu.Lock()
+	existing := b.arrivals[moveID]
+	b.mu.Unlock()
+	if existing != nil {
+		if existing.made.HouseholdID != householdID {
+			return store.ErrOtherHousehold
+		}
+		return fileswap.SyncLocal(ctx, filepath.Join(existing.dir, "backup.json"))
+	}
+	a, err := b.stageArrival(ctx, householdID, snapshot, stage)
+	if err != nil || a == nil {
+		return err
+	}
+	a.dir = filepath.Join(b.dir, pendingPrefix+moveID)
+	if err := fileswap.RenameLocal(ctx, stage, a.dir); err != nil {
+		return err
+	}
+	b.mu.Lock()
+	b.arrivals[moveID] = a
+	b.mu.Unlock()
+	return nil
+}
+
+// PublishArrival makes the backup available once the database is installed. The caller holds the
+// household lock, so waiting for a backup that needs that lock would deadlock.
+func (b *Backups) PublishArrival(ctx context.Context, moveID string) {
+	b.mu.Lock()
+	a := b.arrivals[moveID]
+	b.mu.Unlock()
+	if a == nil {
+		return
+	}
+	if !b.Hold() {
+		b.checkSoon()
+		return
+	}
+	defer b.Release()
+	if err := b.publish(ctx, moveID, a); err != nil {
+		slog.Error("publishing the incoming backup", "error", err)
 		b.checkSoon()
 	}
 }
 
-func (b *Backups) backUpArrival(ctx context.Context, householdID, path string) error {
-	// The caller holds the household lock. Neither wait for a backup nor ask Records for the snapshot.
-	if !b.Hold() {
-		return ErrBusy
-	}
-	defer b.Release()
-	records, err := store.DescribeSnapshot(ctx, path)
-	if err != nil || records.IsUntouched {
-		return err
-	}
-	b.mu.Lock()
-	last := *b.settings.latestFor("")
-	b.mu.Unlock()
-	// The previous attempt may have saved the backup but failed to put the database in place.
-	if last != nil && last.HouseholdID == householdID && last.Records == records.Version &&
-		b.isNewestAndWhole(ctx, b.standardFolder(), last) {
-		return nil
-	}
-	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
-		return err
-	}
-	at := b.now().UTC().Truncate(time.Microsecond)
-	made, err := b.saveSnapshot(ctx, householdID, records.Version, path, b.standardFolder(), "", at)
-	if err != nil {
-		return err
-	}
-	return b.remember(ctx, "", made)
-}
-
 func (b *Backups) retryArrival(ctx context.Context) error {
 	b.mu.Lock()
-	pending := b.settings.PendingArrival
-	b.mu.Unlock()
-	if pending == "" {
+	if len(b.arrivals) == 0 {
+		b.mu.Unlock()
 		return nil
 	}
+	b.mu.Unlock()
 	if err := b.start(ctx); err != nil {
 		return err
 	}
 	defer b.finish()
 	household, paired := b.records.Household()
-	if !paired || household.ID != pending {
+	if !paired {
 		return nil
 	}
-	_, err := b.backUpUnlessSame(ctx, household, "", "")
-	if errors.Is(err, errNothingSaved) {
-		err = nil
+	b.mu.Lock()
+	var pending []*arrival
+	for _, a := range b.arrivals {
+		if a.made.HouseholdID == household.ID {
+			pending = append(pending, a)
+		}
 	}
-	b.arrivalResult(ctx, household.ID, err, true)
+	b.mu.Unlock()
+	var err error
+	for _, a := range pending {
+		id := strings.TrimPrefix(filepath.Base(a.dir), pendingPrefix)
+		err = errors.Join(err, b.publish(ctx, id, a))
+	}
 	return err
 }
 
-func (b *Backups) arrivalResult(ctx context.Context, householdID string, problem error, retry bool) {
+func (b *Backups) publish(ctx context.Context, moveID string, a *arrival) (err error) {
+	defer func() {
+		b.mu.Lock()
+		defer b.mu.Unlock()
+		if err == nil {
+			delete(b.arrivals, moveID)
+		} else {
+			a.problem = err
+		}
+	}()
+	made, folder := a.made, b.standardFolder()
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return folderError(err)
+	}
+	source := Backup{Path: filepath.Join(a.dir, made.File), MadeAt: made.At}
+	if err := copyTo(ctx, source, folder); err != nil {
+		return folderError(err)
+	}
+	if err := verify(ctx, filepath.Join(folder, made.File), b.keys.current(), made.Sum); err != nil {
+		return folderError(err)
+	}
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	// A retry can finish after another household has arrived.
-	if (retry || problem == nil) && b.settings.PendingArrival != householdID {
-		return
+	last := *b.settings.latestFor("")
+	b.mu.Unlock()
+	if last == nil || last.HouseholdID != made.HouseholdID || !last.At.After(made.At) {
+		if err := b.remember(ctx, "", made); err != nil {
+			return folderError(err)
+		}
 	}
-	pending := householdID
-	if problem == nil {
-		pending = ""
+	// A crash halfway through cleanup must not turn a published backup into a broken retry.
+	done := filepath.Join(b.workFolder(), filepath.Base(a.dir))
+	if err := fileswap.Rename(ctx, a.dir, done); err != nil {
+		return err
 	}
-	b.arrivalProblem = problem
-	if b.settings.PendingArrival == pending && !b.arrivalUnsaved {
-		return
+	if err := fileswap.RemoveAll(ctx, done); err != nil {
+		slog.Warn("removing a published backup's staging folder", "error", err)
 	}
-	if err := b.changeLocked(ctx, func(s *settings) { s.PendingArrival = pending }); err != nil {
-		// Even with a full disk, keep trying while this server is running.
-		b.settings.PendingArrival = pending
-		b.arrivalUnsaved = true
-		slog.Error("saving whether to retry the incoming backup", "error", err)
-	}
+	return nil
 }

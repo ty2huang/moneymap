@@ -105,7 +105,12 @@ func (h *Home) copyRecords(
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	if _, err := os.Stat(arrival); err == nil {
+		if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), arrival, arrival+".backup"); err != nil {
+			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+		}
 		return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
+	} else if !errors.Is(err, fs.ErrNotExist) {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	source, err := cloud.MoveSource(ctx, assignment.GetMoveId())
 	if err != nil {
@@ -136,7 +141,14 @@ func (h *Home) copyRecords(
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if err := fileswap.Rename(ctx, arrival+partial, arrival); err != nil {
+	stage := arrival + ".backup"
+	if err := fileswap.RemoveAll(ctx, stage); err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), arrival+partial, stage); err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	if err := fileswap.RenameLocal(ctx, arrival+partial, arrival); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	slog.Info("copied the records from the old computer", "accounts", contents.Accounts, "transactions", contents.Transactions)
@@ -251,6 +263,9 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 	if err != nil {
 		return err
 	}
+	if err := h.options.Backups.CommitArrival(ctx, householdID, moveID, arrival, arrival+".backup"); err != nil {
+		return err
+	}
 	if err := fileswap.Rename(ctx, path, path+beforeMove); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -258,8 +273,11 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 	if err := removeDatabase(ctx, path); err != nil {
 		return err
 	}
-	h.options.Backups.BackUpArrival(ctx, householdID, arrival)
-	return fileswap.Rename(ctx, arrival, path)
+	if err := fileswap.RenameLocal(ctx, arrival, path); err != nil {
+		return err
+	}
+	h.options.Backups.PublishArrival(ctx, moveID)
+	return nil
 }
 
 // removeArrivals deletes copies for moves that were cancelled.
@@ -272,7 +290,16 @@ func (h *Home) removeArrivals(ctx context.Context, exceptMoveID string) error {
 		if exceptMoveID != "" && strings.Contains(filepath.Base(file), arriving+exceptMoveID) {
 			continue
 		}
-		if err := fileswap.Remove(ctx, file); err != nil {
+		if strings.HasSuffix(file, ".backup") {
+			name := strings.TrimSuffix(filepath.Base(file), ".backup")
+			household, move, ok := strings.Cut(strings.TrimPrefix(name, "household-"), ".db"+arriving)
+			if !ok || !isUUID(household) || !isUUID(move) {
+				continue
+			}
+			if err := fileswap.RemoveAll(ctx, file); err != nil {
+				return err
+			}
+		} else if err := fileswap.Remove(ctx, file); err != nil {
 			return err
 		}
 	}

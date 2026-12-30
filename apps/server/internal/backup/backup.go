@@ -59,12 +59,11 @@ type Backups struct {
 	startWithin time.Duration
 	slow        singleflight.Group // for soon
 
-	mu             sync.Mutex
-	settings       settings
-	keys           *keys
-	failure        failure
-	arrivalProblem error
-	arrivalUnsaved bool
+	mu       sync.Mutex
+	settings settings
+	keys     *keys
+	failure  failure
+	arrivals map[string]*arrival
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
 	task            *Task // the latest one, or nil
@@ -95,8 +94,6 @@ type settings struct {
 	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
 	// again.
 	FailedFor string `json:"failedFor,omitempty"`
-	// PendingArrival needs a local backup even if the folder for scheduled backups changes or is offline.
-	PendingArrival string `json:"pendingArrival,omitempty"`
 }
 
 type latest struct {
@@ -126,9 +123,18 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	if err := fileswap.RemoveAll(ctx, b.workFolder()); err != nil {
 		return nil, err
 	}
-	for _, folder := range []string{b.standardFolder(), b.workFolder()} {
-		if err := os.MkdirAll(folder, 0o700); err != nil {
+	if err := os.MkdirAll(b.workFolder(), 0o700); err != nil {
+		return nil, err
+	}
+	if err := b.loadArrivals(); err != nil {
+		return nil, err
+	}
+	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
+		if len(b.arrivals) == 0 {
 			return nil, err
+		}
+		for _, a := range b.arrivals {
+			a.problem = folderError(err)
 		}
 	}
 	if b.keys, err = loadKeys(ctx, b.keysPath()); err != nil {
@@ -187,9 +193,6 @@ func (b *Backups) changeLocked(ctx context.Context, do func(*settings)) error {
 		return err
 	}
 	err = fileswap.Write(ctx, b.settingsPath(), data)
-	if err == nil {
-		b.arrivalUnsaved = false
-	}
 	b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
 		// The file has the new ones, so a restart would use them too.
@@ -263,8 +266,11 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	if b.failure.householdID == householdID {
 		status.Problem = b.failure.err
 	}
-	if b.settings.PendingArrival == householdID && b.arrivalProblem != nil {
-		status.Problem = b.arrivalProblem
+	for _, a := range b.arrivals {
+		if a.made.HouseholdID == householdID {
+			status.Problem = a.problem
+			break
+		}
 	}
 	return status
 }
@@ -521,9 +527,6 @@ func (b *Backups) isDue(ctx context.Context) bool {
 	b.mu.Lock()
 	current, isFailing := b.settings, household.ID == b.settings.FailedFor || household.ID == b.failure.householdID
 	b.mu.Unlock()
-	if current.Folder == "" && current.PendingArrival == household.ID {
-		return false
-	}
 	if isFailing {
 		return true
 	}
