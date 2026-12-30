@@ -69,7 +69,7 @@ test("works when the browser allows no storage", async () => {
   await screen.findByRole("link", { name: "Dashboard" });
 });
 
-// A pull request that changes only this page isn't checked against the files of a release.
+// Only a release with a new server checks that these files exist.
 test("links to the newest release for each computer, and to the phone app", () => {
   renderPage();
   expect(downloads()).toEqual([
