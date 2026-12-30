@@ -281,7 +281,11 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 }
 
 // removeArrivals deletes copies for moves that were cancelled.
-func (h *Home) removeArrivals(ctx context.Context, exceptMoveID string) error {
+func (h *Home) removeArrivals(ctx context.Context, assignment *cloudv1.Assignment) error {
+	exceptMoveID := ""
+	if assignment.GetMovingIn() != nil {
+		exceptMoveID = assignment.GetMoveId()
+	}
 	files, err := filepath.Glob(filepath.Join(h.options.Dir, "household-*.db"+arriving+"*"))
 	if err != nil {
 		return err
@@ -294,6 +298,10 @@ func (h *Home) removeArrivals(ctx context.Context, exceptMoveID string) error {
 			name := strings.TrimSuffix(filepath.Base(file), ".backup")
 			household, move, ok := strings.Cut(strings.TrimPrefix(name, "household-"), ".db"+arriving)
 			if !ok || !isUUID(household) || !isUUID(move) {
+				continue
+			}
+			confirmed := assignment.GetHousehold().GetId() == household && assignment.GetMoveId() == move
+			if h.options.Backups.RetainArrival(household, move, file, confirmed) {
 				continue
 			}
 			if err := fileswap.RemoveAll(ctx, file); err != nil {

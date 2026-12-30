@@ -103,6 +103,33 @@ func TestReusingAStageRequiresSyncingItsDirectory(t *testing.T) {
 	}
 }
 
+func TestPendingBackupsBecomeReadableAfterStartup(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	f.commitArrival()
+	dir := f.pendingFolder()
+	if err := os.Chmod(dir, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(dir, 0o700) }()
+	f.reopen()
+	if err := f.retryArrival(t.Context()); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected a pending folder error, got %v", err)
+	}
+	if err := os.Chmod(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.retryArrival(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if files := f.list(); len(files) != 1 || f.status().Problem != nil {
+		t.Fatalf("expected one backup after retry, got %v, %v", files, f.status().Problem)
+	}
+}
+
 func TestPendingMoveWhenTheDataFolderCannotBeListed(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("needs an account that file permissions apply to")

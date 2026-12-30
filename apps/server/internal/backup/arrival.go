@@ -91,24 +91,27 @@ func readArrival(dir string) (*arrival, error) {
 }
 
 func (b *Backups) loadArrivals() error {
+	if err := os.MkdirAll(b.pendingFolder(), 0o700); err != nil {
+		return err
+	}
 	entries, err := os.ReadDir(b.pendingFolder())
 	if err != nil {
 		return err
 	}
-	b.arrivals = make(map[string]*arrival)
+	var failed error
 	for _, entry := range entries {
 		id := entry.Name()
-		if !entry.IsDir() || uuid.Validate(id) != nil {
+		if !entry.IsDir() || uuid.Validate(id) != nil || b.arrivals[id] != nil {
 			continue
 		}
 		a, err := readArrival(filepath.Join(b.pendingFolder(), id))
 		if err != nil {
-			slog.Error("reading a pending backup", "error", err)
+			failed = errors.Join(failed, err)
 			continue
 		}
 		b.arrivals[id] = a
 	}
-	return nil
+	return failed
 }
 
 // CommitArrival keeps the staged backup across restarts. Call only after the cloud confirms the move,
@@ -151,16 +154,54 @@ func (b *Backups) keepArrival(ctx context.Context, householdID, moveID, snapshot
 	if err != nil {
 		slog.Warn("syncing the incoming backup", "error", err)
 	}
-	a.dir = filepath.Join(b.pendingFolder(), moveID)
-	if err := fileswap.RenameLocal(ctx, stage, a.dir); err != nil && !errors.Is(err, fileswap.ErrNotDurable) {
-		return err
-	} else if err != nil {
-		slog.Warn("pending backup may not survive a power cut", "error", err)
+	pending := filepath.Join(b.pendingFolder(), moveID)
+	err = fileswap.RenameLocal(ctx, stage, pending)
+	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
+		a.dir = pending
+		if err != nil {
+			slog.Warn("pending backup may not survive a power cut", "error", err)
+		}
+	} else {
+		// A complete copy can still be published from its original directory. Mark it
+		// so cancellation cleanup also knows to keep it after a restart.
+		a.problem = folderError(err)
+		if err := fileswap.Write(ctx, filepath.Join(stage, "confirmed"), []byte(moveID)); err != nil {
+			slog.Warn("marking the staged backup as confirmed", "error", err)
+		}
 	}
 	b.mu.Lock()
 	b.arrivals[moveID] = a
 	b.mu.Unlock()
 	return nil
+}
+
+// RetainArrival checks a staging directory before cancellation cleanup. A confirmed backup
+// that could not be moved into the pending folder must be retried in place. The assignment
+// can still prove confirmation if the disk was too full to write the marker.
+func (b *Backups) RetainArrival(householdID, moveID, stage string, confirmed bool) bool {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if a := b.arrivals[moveID]; a != nil {
+		return a.dir == stage
+	}
+	if !confirmed {
+		id, err := os.ReadFile(filepath.Join(stage, "confirmed"))
+		if errors.Is(err, fs.ErrNotExist) {
+			return false
+		}
+		if err != nil || string(id) != moveID {
+			slog.Warn("cannot confirm the staged backup", "path", stage, "error", err)
+			return true
+		}
+	}
+	a, err := readArrival(stage)
+	if err != nil || a.made.HouseholdID != householdID {
+		slog.Warn("cannot load the confirmed backup", "path", stage, "error", err)
+		return true
+	}
+	b.arrivals[moveID] = a
+	b.checkSoon()
+	return true
 }
 
 // PublishArrival makes the backup available once the database is installed. The caller holds the
@@ -185,9 +226,14 @@ func (b *Backups) PublishArrival(ctx context.Context, moveID string) {
 
 func (b *Backups) retryArrival(ctx context.Context) error {
 	b.mu.Lock()
+	var err error
+	if b.reloadArrivals {
+		err = b.loadArrivals()
+		b.reloadArrivals = err != nil
+	}
 	if len(b.arrivals) == 0 {
 		b.mu.Unlock()
-		return nil
+		return err
 	}
 	b.mu.Unlock()
 	if err := b.start(ctx); err != nil {
@@ -196,19 +242,18 @@ func (b *Backups) retryArrival(ctx context.Context) error {
 	defer b.finish()
 	household, paired := b.records.Household()
 	if !paired {
-		return nil
+		return err
 	}
 	b.mu.Lock()
-	var pending []*arrival
-	for _, a := range b.arrivals {
+	pending := make(map[string]*arrival)
+	for id, a := range b.arrivals {
 		if a.made.HouseholdID == household.ID {
-			pending = append(pending, a)
+			pending[id] = a
 		}
 	}
 	b.mu.Unlock()
-	var err error
-	for _, a := range pending {
-		err = errors.Join(err, b.publish(ctx, filepath.Base(a.dir), a))
+	for id, a := range pending {
+		err = errors.Join(err, b.publish(ctx, id, a))
 	}
 	return err
 }

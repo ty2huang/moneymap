@@ -59,11 +59,12 @@ type Backups struct {
 	startWithin time.Duration
 	slow        singleflight.Group // for soon
 
-	mu       sync.Mutex
-	settings settings
-	keys     *keys
-	failure  failure
-	arrivals map[string]*arrival
+	mu             sync.Mutex
+	settings       settings
+	keys           *keys
+	failure        failure
+	arrivals       map[string]*arrival
+	reloadArrivals bool
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
 	task            *Task // the latest one, or nil
@@ -123,18 +124,18 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	if err := fileswap.RemoveAll(ctx, b.workFolder()); err != nil {
 		return nil, err
 	}
-	for _, folder := range []string{b.workFolder(), b.pendingFolder()} {
-		if err := os.MkdirAll(folder, 0o700); err != nil {
-			return nil, err
-		}
-	}
-	if err := b.loadArrivals(); err != nil {
+	if err := os.MkdirAll(b.workFolder(), 0o700); err != nil {
 		return nil, err
 	}
+	b.arrivals = make(map[string]*arrival)
+	if err := b.loadArrivals(); err != nil {
+		slog.Warn("loading pending backups", "error", err)
+		b.reloadArrivals = true
+	}
 	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
-		if len(b.arrivals) == 0 {
-			return nil, err
-		}
+		// The saved assignment can identify more pending backups after New. Each
+		// local write tries creating this folder again before using it.
+		slog.Warn("creating the local backup folder", "error", err)
 		for _, a := range b.arrivals {
 			a.problem = folderError(err)
 		}
@@ -686,7 +687,7 @@ func sumOf(ctx context.Context, path string, keys ...age.Identity) ([]byte, erro
 	return digest.Sum(nil), nil
 }
 
-// BackUpBeforeUpdate makes a backup in the standard folder, which is always there. It does nothing if there's nothing to lose
+// BackUpBeforeUpdate makes a backup in the standard folder. It does nothing if there's nothing to lose
 // yet, or if the newest one there has the same records.
 func (b *Backups) BackUpBeforeUpdate(ctx context.Context) error {
 	if err := b.start(ctx); err != nil {

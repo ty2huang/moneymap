@@ -283,6 +283,83 @@ func TestABusyBackupDoesNotBlockTheMove(t *testing.T) {
 	waitForMoveBackup(t, b)
 }
 
+func TestBlockedMoveBackupAfterRestart(t *testing.T) {
+	for _, proof := range []string{"marker", "assignment"} {
+		t.Run(proof, func(t *testing.T) {
+			t.Parallel()
+			checkConfirmedBackup(t, proof)
+		})
+	}
+}
+
+func checkConfirmedBackup(t *testing.T, proof string) {
+	t.Helper()
+	dir := t.TempDir()
+	m := startMove(t, dir)
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	pending := filepath.Join(dir, "pending-backups")
+	if err := os.Remove(pending); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(pending, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	b := m.to.options.Backups
+	if !b.Hold() {
+		t.Fatal("already busy")
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	b.Release()
+	t.Run("edit", func(t *testing.T) {
+		conn, _ := signInTo(t, m.to, m.toURL, m.key, oneHousehold)
+		addAccount(t, conn, "After the move")
+	})
+	if proof == "marker" {
+		assign(t, m.to, assignment(m.public, oneHousehold))
+	} else {
+		arrival, err := m.to.arrivalPath(oneHousehold, oneMove)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(filepath.Join(arrival+".backup", "confirmed")); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := m.to.Close(); err != nil {
+		t.Fatal(err)
+	}
+	local := filepath.Join(dir, "backups")
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(local, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	again, reopened := openWithBackups(t, dir)
+	if status, err := reopened.Status(t.Context()); err != nil || status.Problem == nil {
+		t.Fatalf("pending backup missing after restart: %+v, %v", status, err)
+	}
+	if err := os.Remove(local); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Remove(pending); err != nil {
+		t.Fatal(err)
+	}
+	waitForMoveBackup(t, reopened)
+	files, err := reopened.List()
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	if contents, err := reopened.Inspect(t.Context(), files[0].Path, ""); err != nil || contents.Accounts != 1 {
+		t.Fatalf("expected just the transferred account: %+v, %v", contents, err)
+	}
+	if left := arrivals(t, again); len(left) != 0 {
+		t.Errorf("left behind %v", left)
+	}
+}
+
 func TestAnUpgradeThatCannotStageTheBackupStillOpensTheHousehold(t *testing.T) {
 	t.Parallel()
 	m := startMove(t, t.TempDir())
@@ -361,7 +438,7 @@ func TestCancellingLeavesUnrelatedDirectoriesAlone(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(dir, "keep"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := h.removeArrivals(t.Context(), ""); err != nil {
+	if err := h.removeArrivals(t.Context(), nil); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(dir, "keep")); err != nil {
