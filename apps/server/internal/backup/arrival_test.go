@@ -198,7 +198,7 @@ func TestAMoveThatCantBeSavedStillGetsItsBackup(t *testing.T) {
 	})
 }
 
-func TestACopyThatCantBeRenamedIsKept(t *testing.T) {
+func TestACopyThatCantBeRenamedStillBecomesABackup(t *testing.T) {
 	// Skips the wait between tries.
 	synctest.Test(t, func(t *testing.T) {
 		time.Sleep(30 * 365 * 24 * time.Hour) // from 2000, because accounts can't start in the future
@@ -211,20 +211,19 @@ func TestACopyThatCantBeRenamedIsKept(t *testing.T) {
 			t.Fatal(err)
 		}
 		f.confirm(id)
+		f.clock = f.clock.Add(time.Hour)
 		f.edit()
+		f.arrive()
 		f.reopen()
-		f.confirm(id)
-		if err := f.keepArrivals(t.Context()); err == nil || f.status().Problem == nil {
-			t.Errorf("got %v, and the status has %v", err, f.status().Problem)
-		}
-		if err := os.RemoveAll(inTheWay); err != nil {
-			t.Fatal(err)
-		}
 		f.keep()
-		if files := f.list(); len(files) != 1 || f.inspect(files[0].Path, "").Accounts != 1 {
-			t.Errorf("got %v, not one backup of what arrived", files)
+		files := f.list()
+		if len(files) != 2 || f.inspect(files[0].Path, "").Accounts != 2 || f.inspect(files[1].Path, "").Accounts != 1 {
+			t.Errorf("got %v", files)
 		}
-		f.wantWaiting(0)
+		if f.status().Problem != nil {
+			t.Error(f.status().Problem)
+		}
+		f.wantWaiting(1) // the folder in the way
 	})
 }
 

@@ -19,8 +19,8 @@ import (
 )
 
 // The encrypted copy of the records that a move brings waits in the data folder, under one of these and the name that it
-// gets in the standard backup folder. It's arrived once the move is confirmed. That's in the name so that nothing else has to
-// be saved to keep it.
+// gets in the standard backup folder. The settings have which moves were confirmed. Arrived also puts that in the copy's
+// name, so that failing to do one of the two doesn't lose the copy.
 const (
 	arriving = "arriving-"
 	arrived  = "arrived-"
@@ -33,6 +33,7 @@ type arrival struct {
 	file                string // its name as a backup
 	householdID, moveID string
 	at                  time.Time
+	isConfirmed         bool
 }
 
 // arrivalName has the move's id, so that trying again doesn't make another backup.
@@ -40,8 +41,8 @@ func arrivalName(householdID, moveID string, at time.Time) string {
 	return prefix(householdID) + at.UTC().Format(timeInName) + "-" + moveID + extension
 }
 
-// arrivals returns the finished copies under arriving or arrived.
-func (b *Backups) arrivals(state string) ([]arrival, error) {
+// arrivals returns the finished copies. The caller holds mu.
+func (b *Backups) arrivals() ([]arrival, error) {
 	entries, err := os.ReadDir(b.dir)
 	if err != nil {
 		return nil, folderError(err)
@@ -49,7 +50,7 @@ func (b *Backups) arrivals(state string) ([]arrival, error) {
 	var found []arrival
 	for _, entry := range entries {
 		parts := arrivalFile.FindStringSubmatch(entry.Name())
-		if parts == nil || !strings.HasPrefix(entry.Name(), state) {
+		if parts == nil || !entry.Type().IsRegular() {
 			continue
 		}
 		at, err := time.Parse(timeInName, parts[3])
@@ -58,6 +59,7 @@ func (b *Backups) arrivals(state string) ([]arrival, error) {
 		}
 		found = append(found, arrival{
 			path: filepath.Join(b.dir, entry.Name()), file: parts[1], householdID: parts[2], moveID: parts[4], at: at,
+			isConfirmed: strings.HasPrefix(entry.Name(), arrived) || slices.Contains(b.settings.MovedIn, parts[4]),
 		})
 	}
 	return found, nil
@@ -97,7 +99,9 @@ func (b *Backups) StageArrival(ctx context.Context, householdID, moveID, snapsho
 }
 
 func (b *Backups) sealArrival(ctx context.Context, householdID, moveID, snapshot string) error {
-	before, err := b.arrivals(arriving)
+	b.mu.Lock()
+	before, err := b.arrivals()
+	b.mu.Unlock()
 	if err != nil {
 		return err
 	}
@@ -138,33 +142,22 @@ func (b *Backups) Arrived(ctx context.Context, householdID, moveID string, recor
 	b.isCopyLost, b.arrivalErr = false, nil
 	set := func(s *settings) {
 		s.Move = move{ID: moveID, HouseholdID: householdID, IsBackedUp: err == nil && described.IsUntouched}
+		s.MovedIn = slices.Concat(s.MovedIn, []string{moveID})
 	}
 	if err := b.changeLocked(ctx, set); err != nil {
 		slog.Warn("saving which move brought the household", "error", err)
 		set(&b.settings)
 	}
-	if _, err := b.confirmed(ctx); err != nil {
+	copies, err := b.arrivals()
+	for _, one := range copies {
+		if to := filepath.Join(b.dir, arrived+one.file); one.moveID == moveID && one.path != to {
+			err = errors.Join(err, fileswap.RenameDurably(ctx, one.path, to))
+		}
+	}
+	if err != nil {
 		slog.Warn("confirming the copy of the records that arrived", "error", err)
 	}
 	b.checkSoon()
-}
-
-// confirmed returns the copies that wait to become backups. That includes the latest move's, which it renames first. The
-// caller holds mu.
-func (b *Backups) confirmed(ctx context.Context) ([]arrival, error) {
-	staged, err := b.arrivals(arriving)
-	if err != nil {
-		return nil, err
-	}
-	for _, one := range staged {
-		if one.moveID != b.settings.Move.ID {
-			continue
-		}
-		if err := fileswap.RenameDurably(ctx, one.path, filepath.Join(b.dir, arrived+one.file)); err != nil {
-			return nil, folderError(err)
-		}
-	}
-	return b.arrivals(arrived)
 }
 
 // DropArrivals deletes the copies for moves that were cancelled. movingIn is the id of the move that isn't confirmed yet,
@@ -178,20 +171,21 @@ func (b *Backups) DropArrivals(ctx context.Context, movingIn string) {
 	b.dropStaged(ctx, movingIn)
 }
 
-// dropStaged also deletes unfinished ones. It keeps the latest move's, which can still have this name if renaming it failed.
+// dropStaged also deletes unfinished ones.
 func (b *Backups) dropStaged(ctx context.Context, movingIn string) {
 	b.mu.Lock()
-	confirmed := b.settings.Move.ID
+	needed := b.settings.MovedIn
 	b.mu.Unlock()
+	if movingIn != "" {
+		needed = slices.Concat(needed, []string{movingIn})
+	}
 	entries, err := os.ReadDir(b.dir)
 	if err != nil {
 		slog.Warn("looking for copies from earlier moves", "error", err)
 	}
 	for _, entry := range entries {
 		file, isStaged := strings.CutPrefix(entry.Name(), arriving)
-		if !isStaged || slices.ContainsFunc([]string{movingIn, confirmed}, func(moveID string) bool {
-			return moveID != "" && strings.Contains(file, moveID)
-		}) {
+		if !isStaged || slices.ContainsFunc(needed, func(moveID string) bool { return strings.Contains(file, moveID) }) {
 			continue
 		}
 		if err := fileswap.Remove(ctx, filepath.Join(b.dir, entry.Name())); err != nil {
@@ -219,7 +213,7 @@ func (b *Backups) arrivalProblem(householdID string) error {
 func (b *Backups) keepArrivals(ctx context.Context) error {
 	b.mu.Lock()
 	moved, isLost := b.settings.Move, b.isCopyLost
-	copies, err := b.confirmed(ctx)
+	copies, err := b.arrivals()
 	if err != nil {
 		b.arrivalErr = err
 	}
@@ -227,6 +221,7 @@ func (b *Backups) keepArrivals(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	copies = slices.DeleteFunc(copies, func(one arrival) bool { return !one.isConfirmed })
 	isDue := moved.ID != "" && !moved.IsBackedUp && !isLost
 	if len(copies) == 0 && !isDue {
 		return nil

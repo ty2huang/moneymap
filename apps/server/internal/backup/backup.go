@@ -98,6 +98,8 @@ type settings struct {
 	// again.
 	FailedFor string `json:"failedFor,omitempty"`
 	Move      move   `json:"move,omitzero"`
+	// MovedIn are the ids of all moves that brought a household here.
+	MovedIn []string `json:"movedIn,omitempty"`
 }
 
 type latest struct {
