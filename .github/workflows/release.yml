@@ -31,7 +31,7 @@ env:
   # Its server never starts.
   BROKEN_VERSION: 99.0.0
 
-# Uploads overwrite what an earlier attempt of their job left. Actions are pinned to commits, because a changed one could swap what people install as administrator.
+# Actions are pinned to commits, because a changed one could swap what people install as administrator.
 jobs:
   plan:
     name: Find what to release
@@ -628,7 +628,8 @@ jobs:
           name: signed-app
       # What's after the # is its label, which published.sh reads.
       - run: |
-          if grep --quiet --line-regexp --fixed-strings "app $VERSION $GITHUB_SHA" <<<"$(.github/release/published.sh)"; then
+          published=$(.github/release/published.sh)
+          if grep --quiet --line-regexp --fixed-strings "app $VERSION $GITHUB_SHA" <<<"$published"; then
             echo "An earlier attempt published it"
             exit
           fi

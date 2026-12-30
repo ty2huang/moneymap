@@ -59,8 +59,7 @@ jobs:
           version: ${{ inputs.version }}
           cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           database-url: ${{ secrets.DATABASE_URL }}
-      # GitHub's own record of this job, in web-release, has the
-      # commit of the workflow instead of the released one.
+      # GitHub's own record of this job, in web-release, has the commit of the workflow instead of the released one.
       - name: Record it as the version that's online
         uses: ./.github/actions/record
         with:
@@ -79,6 +78,8 @@ jobs:
   check:
     name: Check that it's online
     needs: publish
+    # Without this, it could be skipped because the release left out another part.
+    if: "!cancelled() && needs.publish.result == 'success'"
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

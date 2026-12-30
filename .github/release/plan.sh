@@ -18,15 +18,15 @@ commit=$(git rev-parse HEAD)
 published=$(.github/release/published.sh)
 {
   read -r _ server_tag server
-  read -r _ web web_version
+  read -r _ web _
   read -r _ _
   read -r _ app_version app
 } <<<"$published"
 previous=$(git tag --list | grep --extended-regexp "^v$number\.$number\.$number$" | sort --version-sort | tail -n 1)
 
 # A release that failed before the end has no tag, but can have published some of its parts.
-for released in "${previous#v}" "$web_version" "$app_version"; do
-  [[ -n $released ]] || continue
+web_versions=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app&per_page=100" --jq '.[].description // ""')
+for released in ${previous#v} $web_versions $app_version; do
   printf '%s\n' "$released" "$VERSION" | sort --check=silent --unique --version-sort ||
     fail "$VERSION isn't newer than $released, which was already released."
 done
