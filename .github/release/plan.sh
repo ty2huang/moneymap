@@ -19,7 +19,7 @@ published=$(.github/release/published.sh)
 {
   read -r _ server_tag server
   read -r _ web _
-  read -r _ _
+  read -r _ tables
   read -r _ app_version app
 } <<<"$published"
 previous=$(git tag --list | grep --extended-regexp "^v$number\.$number\.$number$" | sort --version-sort | tail -n 1)
@@ -33,14 +33,14 @@ done
 
 parts=() summary=()
 add() {
-  local part=$1 title=$2 released=$3 label=$4 changed=true
+  local part=$1 title=$2 released=$3 label=$4 uncertain=${5:-} changed=true
   if [[ -n $released ]]; then
     if [[ $released != "$commit" ]] && git merge-base --is-ancestor "$commit" "$released"; then
       fail "$title: already released from a newer commit, $released."
     fi
     changed=$(.github/release/changed.sh "$part" "$released" "$commit")
   fi
-  if [[ $changed == true || $EVERYTHING == true ]]; then
+  if [[ $changed == true || -n $uncertain || $EVERYTHING == true ]]; then
     parts+=("$part")
     summary+=("- **$title:** published${label:+, in place of $label}")
   else
@@ -48,7 +48,9 @@ add() {
   fi
 }
 add server "The server" "$server" "$server_tag"
-add web "The web app and the cloud" "$web" "${web:+\`${web:0:7}\`}"
+# Tables are recorded just before a web app is deployed, and the web app just after. If they differ, it could be online
+# without a record.
+add web "The web app and the cloud" "$web" "${web:+\`${web:0:7}\`}" "$([[ $tables == "$web" ]] || echo true)"
 add app "The Android app" "$app" "$app_version"
 ((${#parts[@]})) || fail "Nothing changed since the last release, so there's nothing to publish."
 

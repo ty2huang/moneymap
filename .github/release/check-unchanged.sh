@@ -9,11 +9,13 @@ while read -r before && read -r current <&3; do
   part=${before%% *}
   case $part in
     server) own="v$VERSION $COMMIT" ;;
-    web) own="$COMMIT $VERSION" ;;
+    # The * is for any record, because this release makes a new one.
+    web) own="$COMMIT * $VERSION" ;;
     tables) own=$COMMIT ;;
     app) own="$VERSION $COMMIT" ;;
   esac
-  [[ $current != "$part $own" ]] || continue
+  # shellcheck disable=SC2053
+  [[ $current != "$part "$own ]] || continue
   # An upload that failed halfway leaves no app.
   [[ $current != app ]] || continue
   if [[ $current != "$before" || ($part == web && ${NEEDS_WEB:-} == true) ]]; then

@@ -30,7 +30,7 @@ There are two of everything online, a Worker and a database: staging and product
 
 ### Go back
 
-To put an earlier web app and cloud online sooner than a release takes, start [Go back to an earlier web app](https://github.com/ty2huang/moneymap/actions/workflows/go-back.yml) on `main` with a commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It tests that version with the newest released server first, and waits for a release that's still going on. Home servers and phones keep what they have. The next release publishes the web app and the cloud again if they changed since that commit, so revert what's wrong before it.
+To put an earlier web app and cloud online sooner than a release takes, start [Go back to an earlier web app](https://github.com/ty2huang/moneymap/actions/workflows/go-back.yml) on `main` with a commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It tests that version with the newest released server first, and waits for a release that's still going on. Home servers and phones keep what they have. The next release publishes the web app and the cloud again, so revert what's wrong before it.
 
 Don't put a database back to an earlier point in time. Changes that people made to their lists of devices since then would be gone, and devices that saw a newer list refuse the older one. Those people could only start again on a new device, as if they'd lost all of theirs.
 

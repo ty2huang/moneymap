@@ -430,7 +430,7 @@ jobs:
         with:
           name: unsigned-app
           path: unsigned.apk
-          retention-days: 3
+          retention-days: 30
           overwrite: true
       # Only the last job before publishing can use the real one.
       - name: Sign it with a key that's only for the test
