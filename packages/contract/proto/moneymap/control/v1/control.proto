@@ -209,7 +209,8 @@ message BackUpNowResponse {
 
 message GetRecoveryKeyRequest {}
 message GetRecoveryKeyResponse {
-  // Opens every backup. Starts with "AGE-SECRET-KEY-", and also works with the age command line tool.
+  // Opens new backups made on this computer. Older files may need their original key, even after a restore.
+  // Starts with "AGE-SECRET-KEY-" and also works with the age command line tool.
   string recovery_key = 1;
 }
 

@@ -297,7 +297,7 @@ func (h *Home) removeArrivals(ctx context.Context, exceptMoveID string) error {
 				continue
 			}
 			if err := fileswap.RemoveAll(ctx, file); err != nil {
-				return err
+				slog.Warn("removing a staged backup", "error", err)
 			}
 		} else if err := fileswap.Remove(ctx, file); err != nil {
 			return err

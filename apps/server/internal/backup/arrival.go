@@ -41,7 +41,8 @@ func (b *Backups) stageArrival(ctx context.Context, householdID, snapshot, stage
 			return nil, store.ErrOtherHousehold
 		}
 		if _, err := os.Stat(filepath.Join(stage, a.made.File)); err == nil {
-			return a, nil
+			// A previous Write may have installed the metadata but failed to sync its directory.
+			return a, fileswap.SyncLocal(ctx, filepath.Join(stage, "backup.json"))
 		} else if !errors.Is(err, fs.ErrNotExist) {
 			return nil, err
 		}
@@ -67,7 +68,11 @@ func (b *Backups) stageArrival(ctx context.Context, householdID, snapshot, stage
 	if err != nil {
 		return nil, err
 	}
-	return &arrival{dir: stage, made: made, problem: ErrBusy}, fileswap.Write(ctx, filepath.Join(stage, "backup.json"), data)
+	err = fileswap.Write(ctx, filepath.Join(stage, "backup.json"), data)
+	if err != nil && !errors.Is(err, fileswap.ErrNotDurable) {
+		return nil, err
+	}
+	return &arrival{dir: stage, made: made, problem: ErrBusy}, err
 }
 
 func readArrival(dir string) (*arrival, error) {
@@ -107,11 +112,25 @@ func (b *Backups) loadArrivals() error {
 }
 
 // CommitArrival keeps the staged backup across restarts. Call only after the cloud confirms the move,
-// before installing the database. A server upgraded during a move may have only the database.
+// before installing the database. If the backup cannot be kept, Run backs up the installed records
+// as soon as possible. An inconsistent move identity still prevents installation.
 func (b *Backups) CommitArrival(ctx context.Context, householdID, moveID, snapshot, stage string) error {
 	if err := uuid.Validate(moveID); err != nil {
 		return err
 	}
+	err := b.keepArrival(ctx, householdID, moveID, snapshot, stage)
+	if err == nil || errors.Is(err, store.ErrOtherHousehold) {
+		return err
+	}
+	// In particular, a server upgraded after reporting ready may have only the database.
+	// The old computer has already been released, so a backup error must not prevent opening it.
+	slog.Error("keeping the incoming backup", "error", err)
+	b.setResult(ctx, failure{householdID, folderError(err)})
+	b.checkSoon()
+	return nil
+}
+
+func (b *Backups) keepArrival(ctx context.Context, householdID, moveID, snapshot, stage string) error {
 	b.mu.Lock()
 	existing := b.arrivals[moveID]
 	b.mu.Unlock()
@@ -119,15 +138,24 @@ func (b *Backups) CommitArrival(ctx context.Context, householdID, moveID, snapsh
 		if existing.made.HouseholdID != householdID {
 			return store.ErrOtherHousehold
 		}
-		return fileswap.SyncLocal(ctx, filepath.Join(existing.dir, "backup.json"))
+		if err := fileswap.SyncLocal(ctx, filepath.Join(existing.dir, "backup.json")); err != nil {
+			slog.Warn("syncing the pending backup", "error", err)
+		}
+		return nil
 	}
 	a, err := b.stageArrival(ctx, householdID, snapshot, stage)
-	if err != nil || a == nil {
+	if a == nil {
 		return err
 	}
+	// The cloud already switched computers. Keep a complete copy even when its sync failed.
+	if err != nil {
+		slog.Warn("syncing the incoming backup", "error", err)
+	}
 	a.dir = filepath.Join(b.pendingFolder(), moveID)
-	if err := fileswap.RenameLocal(ctx, stage, a.dir); err != nil {
+	if err := fileswap.RenameLocal(ctx, stage, a.dir); err != nil && !errors.Is(err, fileswap.ErrNotDurable) {
 		return err
+	} else if err != nil {
+		slog.Warn("pending backup may not survive a power cut", "error", err)
 	}
 	b.mu.Lock()
 	b.arrivals[moveID] = a

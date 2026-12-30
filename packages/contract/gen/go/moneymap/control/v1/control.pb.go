@@ -1063,7 +1063,8 @@ func (*GetRecoveryKeyRequest) Descriptor() ([]byte, []int) {
 
 type GetRecoveryKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Opens every backup. Starts with "AGE-SECRET-KEY-", and also works with the age command line tool.
+	// Opens new backups made on this computer. Older files may need their original key, even after a restore.
+	// Starts with "AGE-SECRET-KEY-" and also works with the age command line tool.
 	RecoveryKey   string `protobuf:"bytes,1,opt,name=recovery_key,json=recoveryKey,proto3" json:"recovery_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

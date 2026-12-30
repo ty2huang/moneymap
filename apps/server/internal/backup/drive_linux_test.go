@@ -1,12 +1,14 @@
 package backup
 
 import (
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"golang.org/x/sys/unix"
 )
 
@@ -60,6 +62,44 @@ func TestAnOldFolderThatCantBeChanged(t *testing.T) {
 	defer func() { _ = os.Chmod(old, 0o700) }()
 	if leftIn := f.setFolder(folder); leftIn != old || f.countIn(old) != 3 || f.countIn(folder) != 3 {
 		t.Errorf("%d are left in %q, and %d copied", f.countIn(old), leftIn, f.countIn(folder))
+	}
+}
+
+func TestReusingAStageRequiresSyncingItsDirectory(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	ctx := t.Context()
+	snapshot := filepath.Join(f.dataDir, "arrival.db")
+	if err := f.records.Snapshot(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	stage := snapshot + ".backup"
+	if err := f.StageArrival(ctx, household.ID, snapshot, stage); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(stage, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(stage, 0o700) }()
+	if err := f.StageArrival(ctx, household.ID, snapshot, stage); !errors.Is(err, os.ErrPermission) {
+		t.Fatalf("expected a directory sync failure, got %v", err)
+	}
+	if err := os.Chmod(stage, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(filepath.Join(stage, "backup.json"), 0o400); err != nil {
+		t.Fatal(err)
+	}
+	id := uuid.NewString()
+	if err := f.CommitArrival(ctx, household.ID, id, snapshot, stage); err != nil {
+		t.Fatal(err)
+	}
+	f.PublishArrival(ctx, id)
+	if files := f.list(); len(files) != 1 || f.status().Problem != nil {
+		t.Fatalf("lost the staged backup after confirmation: %v, %v", files, f.status().Problem)
 	}
 }
 

@@ -280,6 +280,41 @@ func TestABusyBackupDoesNotBlockTheMove(t *testing.T) {
 	if status, err := b.Status(t.Context()); err != nil || !errors.Is(status.Problem, backup.ErrBusy) {
 		t.Fatal(status, err)
 	}
+	waitForMoveBackup(t, b)
+}
+
+func TestAnUpgradeThatCannotStageTheBackupStillOpensTheHousehold(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	arrival, err := m.to.arrivalPath(oneHousehold, oneMove)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.RemoveAll(arrival + ".backup"); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(arrival+".backup", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(arrival+".backup", "backup.json"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	if names := namesOn(t, m.to, m.toURL, m.key); !slices.Equal(names, []string{"Moved"}) {
+		t.Fatalf("got accounts %v", names)
+	}
+	b := m.to.options.Backups
+	if status, err := b.Status(t.Context()); err != nil || status.Problem == nil {
+		t.Fatalf("missing backup failure: %+v, %v", status, err)
+	}
+	waitForMoveBackup(t, b)
+}
+
+func waitForMoveBackup(t *testing.T, b *backup.Backups) {
+	t.Helper()
 	ctx, cancel := context.WithCancel(t.Context())
 	stopped := make(chan error, 1)
 	go func() { stopped <- b.Run(ctx) }()

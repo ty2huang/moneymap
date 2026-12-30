@@ -582,7 +582,8 @@ export const GetRecoveryKeyRequestSchema: GenMessage<GetRecoveryKeyRequest> = /*
  */
 export type GetRecoveryKeyResponse = Message<"moneymap.control.v1.GetRecoveryKeyResponse"> & {
   /**
-   * Opens every backup. Starts with "AGE-SECRET-KEY-", and also works with the age command line tool.
+   * Opens new backups made on this computer. Older files may need their original key, even after a restore.
+   * Starts with "AGE-SECRET-KEY-" and also works with the age command line tool.
    *
    * @generated from field: string recovery_key = 1;
    */
