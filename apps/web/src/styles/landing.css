@@ -524,6 +524,13 @@
   }
 }
 @media (max-width: 480px) {
+  .landing-top {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .landing-account .btn {
+    padding: 0 12px;
+  }
   .download-links {
     width: 100%;
   }

@@ -9,6 +9,13 @@ test("the landing page leads into the app, and older addresses still work", asyn
   const top = page.getByRole("banner");
   await page.goto("/");
   await expect(top.getByRole("link", { name: "Log in" })).toBeVisible();
+  const wide = page.viewportSize();
+  if (!wide) throw new Error("the page has no size");
+  for (const width of [320, 360]) {
+    await page.setViewportSize({ width, height: 640 });
+    await expect(top.getByRole("link", { name: "Start free" })).toBeInViewport({ ratio: 1 });
+  }
+  await page.setViewportSize(wide);
   await top.getByRole("link", { name: "Start free" }).click();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 
@@ -18,6 +25,9 @@ test("the landing page leads into the app, and older addresses still work", asyn
   }
 
   await signIn(stack, context, "Robin Shah");
+  await page.goto("/app");
+  await expect(page).toHaveURL(/\/app\/$/);
+  await expect(page.getByRole("button", { name: "Create a household" })).toBeVisible();
   await page.goto("/");
   await top.getByRole("link", { name: "Dashboard" }).click();
   await expect(page.getByRole("button", { name: "Create a household" })).toBeVisible();

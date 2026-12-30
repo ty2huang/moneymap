@@ -2,6 +2,7 @@ import { createConnectTransport } from "@connectrpc/connect-web";
 import { ANSWERS_WITHIN_MS, connectCloud, fetchMe } from "@moneymap/client/cloud/calls";
 import { sleep } from "@moneymap/client/lib/sleep";
 import { APP_ROOT } from "../app/address";
+import { rememberSignedIn } from "./wasSignedIn";
 
 export const { accessTokens, devices, households, users } = connectCloud(
   createConnectTransport({ baseUrl: "/api", defaultTimeoutMs: ANSWERS_WITHIN_MS }),
@@ -41,6 +42,7 @@ export async function signOut() {
     // It can have worked although the answer got lost.
     if (await fetchMe(users, AbortSignal.timeout(ANSWERS_WITHIN_MS))) throw error;
   }
+  rememberSignedIn(false);
   // Nothing of the household may stay in memory for the next person, who can also press Back.
   window.addEventListener("pageshow", ({ persisted }) => {
     if (persisted) window.location.reload();

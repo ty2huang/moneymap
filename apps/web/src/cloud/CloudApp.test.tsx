@@ -22,6 +22,7 @@ import { OutsideActions } from "./OutsideActions";
 import { RequestDialog } from "./RequestDialog";
 import { base64, identity, refusal, renderWithQueries, stubCloud, thisDevice } from "./testCloud";
 import { useMe } from "./useMe";
+import { rememberSignedIn, wasSignedIn } from "./wasSignedIn";
 
 vi.mock("./deviceStore");
 
@@ -100,8 +101,10 @@ test.each([
   ["someone is signed out", { "sign-out": () => ({}) }],
   ["someone is signed out but the answer got lost", { "sign-out": isDown, GetMe: signedOut }],
 ])("leaves the page once %s, and loads it again if the person comes back", async (_, answers) => {
+  rememberSignedIn(true);
   const page = await signsOut(answers);
   await waitFor(() => expect(page.assign).toHaveBeenCalledWith("/app/"));
+  expect(wasSignedIn()).toBe(false);
   fireEvent(window, new PageTransitionEvent("pageshow", { persisted: true }));
   expect(page.reload).toHaveBeenCalled();
 });
