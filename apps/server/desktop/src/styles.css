@@ -1,3 +1,4 @@
+/* .github/release/changed.sh lists what the desktop app uses of the web app. A change to anything else isn't released. */
 @import "@moneymap/web/styles/base.css";
 @import "@moneymap/web/styles/overlays.css";
 

@@ -1,8 +1,8 @@
 name: Find out which checks are needed
 description: >
   In a pull request, that depends on what it changes. After a merge none are, if the pull request's checks passed with
-  exactly this code and what's in production now. The job needs the permissions "actions" and "deployments", and the git history back to the first
-  parent.
+  exactly this code and what's in production now. The job needs the permissions "actions" and "deployments", and the git
+  history back to the first parent.
 inputs:
   before:
     description: What main had before a merge.
@@ -46,7 +46,7 @@ runs:
             echo "e2e=$(needs ':!apps/server/desktop' ':!apps/mobile' ':!e2e/phone')"
           fi
           # apps/server/desktop uses the server's code, and these parts of the web app.
-          echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui} \
+          echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui,src/app/{household,undoText}.ts} \
             .github/{actions/needed,workflows/checks.yml} .node-version package.json pnpm-lock.yaml pnpm-workspace.yaml \
             tsconfig.base.json turbo.json biome.json ':!*.md')"
           echo "before=$(git rev-parse HEAD^)"

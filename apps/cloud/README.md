@@ -38,7 +38,7 @@ All of these workflows update the database's tables, deploy, and check that the 
 
 ### What GitHub needs
 
-These are under Settings > Environments and Settings > Secrets and variables > Actions, but [GitHub's CLI](https://cli.github.com) can set them too. In a terminal, on Windows in Git Bash, sign in with `gh auth login --web`. This makes the environments, or changes the ones that exist, so that only `main` can use them and nobody has to approve. Starting a release is the approval.
+These are under Settings > Environments and Settings > Secrets and variables > Actions, but [GitHub's CLI](https://cli.github.com) can set them too. In a terminal, sign in with `gh auth login --web`. On Windows, use Git Bash, with `winpty` before that command and any other that asks for something. This makes the environments, or changes the ones that exist, so that only `main` can use them and nobody has to approve. Starting a release is the approval.
 
 ```
 for name in staging web-release server-release server-staging production; do
@@ -69,7 +69,7 @@ Do this for staging and for production. Both fit Cloudflare's and Neon's free pl
 1. Create a Neon database, and its tables with `DATABASE_URL=<its address> pnpm migrate`.
 2. Create a Hyperdrive configuration for it **with query caching turned off**. `pnpm exec cf hyperdrive create --help` lists what it needs, and `pnpm exec cf hyperdrive edit <its id> --caching-disabled` turns that off. Put its id in `deployments.ts`, and the database's region under `placement` in `cloudflare.config.ts`.
 3. Make another `.env`, outside the repository, with the Worker's `workers.dev` address as `APP_ORIGIN`, such as `https://moneymap.example.workers.dev`. To use a domain that's active in the same Cloudflare account, put its address and zone in `deployments.ts` instead, and remove `APP_ORIGIN` from the `.env`. Add the address's `/api/auth/callback/google` to the Google client's redirect URIs.
-4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`, and for a Worker with a domain with `VITE_ADDRESS=<its address>`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online.
+4. Run `pnpm build` at the root, for staging with `VITE_STAGING=true`, and for a Worker with a domain with `VITE_ADDRESS=<its address>`. Then, here, run `pnpm exec cf build --mode <staging or production>` and `pnpm exec cf deploy --prebuilt --secrets-file <the .env>`. Do the same to change a secret later, from the commit that's online, and build it with its `VITE_VERSION=<version>` too.
 
 While Google's consent screen is in testing, only the people listed there as test users can sign in.
 

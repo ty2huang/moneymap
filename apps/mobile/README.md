@@ -58,7 +58,7 @@ Phones get it from the Downloads on the landing page, which link to [`MoneyMap.a
 
 ### The signing key
 
-Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does. Steps 3 and 4 also need [GitHub's CLI](https://cli.github.com), signed in with `gh auth login --web`.
+Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does. Steps 3 and 4 also need [GitHub's CLI](https://cli.github.com), signed in with `gh auth login --web`, or `winpty gh auth login --web` in Git Bash.
 
 1. Make the file `moneymap-android.pem`, which has the key and its certificate:
 
