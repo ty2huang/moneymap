@@ -121,10 +121,10 @@ jobs:
         uses: ./.github/actions/tables
       # Servers are released first, so a new one has to work with the web app that people have.
       - name: Test this server with the web app that's online
-        if: steps.online.outputs.commit != ''
+        if: steps.online.outputs.commits != ''
         uses: ./.github/actions/e2e
         with:
-          web: ${{ steps.online.outputs.commit }}
+          web: ${{ steps.online.outputs.commits }}
           server: ${{ github.workspace }}/apps/server/bin/moneymap-server
           migrations: ${{ steps.tables.outputs.migrations }}
 

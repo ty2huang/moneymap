@@ -25,11 +25,12 @@ if (!response.ok) {
   throw new Error(`Cloudflare didn't attach ${hostname}: ${reasons}. ${how}`);
 }
 
-async function leadsToCloudflare() {
-  const signal = AbortSignal.timeout(ANSWER_WITHIN_MS);
-  const { headers } = await fetch(address, { redirect: "manual", signal });
-  // Any answer will do, because the version that's online can be broken, and this release can be the fix.
-  if (!headers.has("cf-ray")) throw new Error(`${hostname} still leads somewhere else`);
+async function leadsToMoneyMap() {
+  const page = await fetch(address, { signal: AbortSignal.timeout(ANSWER_WITHIN_MS) });
+  // Only the page, which works without the cloud's code and database, because this release can be the fix for those.
+  if (!(await page.text()).includes("<title>MoneyMap")) {
+    throw new Error(`${hostname} still leads somewhere else`);
+  }
 }
 
-await eventually(leadsToCloudflare);
+await eventually(leadsToMoneyMap);

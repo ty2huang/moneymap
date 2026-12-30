@@ -40,7 +40,7 @@ runs:
           echo "tests=$(needs)"
           # Of these packages, only the server runs on Windows.
           echo "windows=$(needs ':!apps/server/desktop' ':!apps/'{cloud,mobile,web} ':!packages/client' ':!e2e')"
-          if [[ $(changes .github/actions/{e2e,online,tables}) == true ]]; then
+          if [[ $(changes .github/{actions/{e2e,online,tables},release/online.sh}) == true ]]; then
             echo "e2e=true"
           else
             echo "e2e=$(needs ':!apps/server/desktop' ':!apps/mobile' ':!e2e/phone')"
@@ -61,9 +61,8 @@ runs:
           echo "$BEFORE"
           git rev-parse 'HEAD^{tree}'
           # Servers are also tested with the web app and tables that production has.
-          for environment in web-app web-app-tables; do
-            gh api "repos/$GH_REPO/deployments?environment=$environment&per_page=1" --jq '.[].sha'
-          done
+          .github/release/online.sh
+          gh api "repos/$GH_REPO/deployments?environment=web-app-tables&per_page=1" --jq '.[].sha'
         } >"$RUNNER_TEMP/checked"
         name=checked-$(sha256sum <"$RUNNER_TEMP/checked" | cut -d ' ' -f 1)
         echo "name=$name" >>"$GITHUB_OUTPUT"

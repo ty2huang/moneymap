@@ -2,7 +2,7 @@ name: Test versions together
 description: Runs a version's end-to-end test with a server and database tables that can be of another version.
 inputs:
   web:
-    description: The commit of the web app and cloud. The test itself is also from there.
+    description: The commit of the web app and cloud. The test itself is also from there. Spaces separate several to test.
     required: true
   server:
     description: Path of the moneymap-server program.
@@ -15,12 +15,16 @@ runs:
   steps:
     - shell: bash
       run: |
-        folder=$(mktemp -d)
-        git fetch origin "$WEB"
-        git worktree add --detach "$folder" FETCH_HEAD
-        cd "$folder"
-        pnpm install --frozen-lockfile
-        pnpm e2e
+        for commit in $WEB; do
+          folder=$(mktemp -d)
+          git fetch origin "$commit"
+          git worktree add --detach "$folder" FETCH_HEAD
+          (
+            cd "$folder"
+            pnpm install --frozen-lockfile
+            pnpm e2e
+          )
+        done
       env:
         WEB: ${{ inputs.web }}
         MONEYMAP_SERVER: ${{ inputs.server }}

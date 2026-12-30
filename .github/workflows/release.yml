@@ -352,10 +352,10 @@ jobs:
         working-directory: ${{ runner.temp }}/server
       - id: tables
         uses: ./.github/actions/tables
-      - if: steps.online.outputs.commit != ''
+      - if: steps.online.outputs.commits != ''
         uses: ./.github/actions/e2e
         with:
-          web: ${{ steps.online.outputs.commit }}
+          web: ${{ steps.online.outputs.commits }}
           server: ${{ runner.temp }}/server/moneymap-server
           migrations: ${{ steps.tables.outputs.migrations }}
 

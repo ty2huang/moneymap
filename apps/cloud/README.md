@@ -30,7 +30,7 @@ There are two of everything online, a Worker and a database: staging and product
 
 ### Go back
 
-To put an earlier web app and cloud online sooner than a release takes, start [Go back to an earlier web app](https://github.com/ty2huang/moneymap/actions/workflows/go-back.yml) on `main` with a commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It tests that version with the newest released server first, and waits for a release that's still going on. Home servers and phones keep what they have. The next release publishes the web app and the cloud again, so revert what's wrong before it.
+To put an earlier web app and cloud online sooner than a release takes, start [Go back to an earlier web app](https://github.com/ty2huang/moneymap/actions/workflows/go-back.yml) on `main` with a commit from [the list of what was online](https://github.com/ty2huang/moneymap/deployments/web-app). It tests that version with the newest released server first, and waits for a release that's still going on. Home servers and phones keep what they have. The next release publishes the web app and the cloud again if they changed since that commit, so revert what's wrong before it.
 
 Don't put a database back to an earlier point in time. Changes that people made to their lists of devices since then would be gone, and devices that saw a newer list refuse the older one. Those people could only start again on a new device, as if they'd lost all of theirs.
 
@@ -60,7 +60,7 @@ done
 
 The secret `CLOUDFLARE_API_TOKEN` is for all of them, so it's a repository secret, which a workflow on any branch of this repository can read. Pull requests from forks can't. To close that gap, put it in `staging`, `web-release` and `production` instead. Start from Cloudflare's template "Edit Cloudflare Workers", add Account > Hyperdrive > Edit, and limit it to one account. Its Zone > Workers Routes > Edit attaches [production's domain](#move-to-a-domain), so include that domain under the zones.
 
-`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release makes two more environments, and only keeps lists in them: `web-app` has what was online, and `web-app-tables` whose migrations were applied.
+`DATABASE_URL` is the address without `-pooler`, because migrations need a direct connection. The release makes two more environments, and only keeps lists in them: `web-app` has what was online, where a deploy that didn't finish stays in progress, and `web-app-tables` has whose migrations were applied.
 
 ### The first time
 
@@ -89,7 +89,7 @@ This moves a Worker from its `workers.dev` address. The domain has to be active 
 
 1. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
 2. Give the token in `CLOUDFLARE_API_TOKEN` the permission Zone > Workers Routes > Edit for the domain. If something else is at the domain, remove its DNS records.
-3. Put the domain and its zone in `deployments.ts`, merge that, and start a [release](../../README.md#release). Before it publishes anything, it attaches the domain to the Worker and waits until the domain leads there. If that takes too long, the domain's old DNS answer can still be remembered. Re-run the failed jobs half an hour later. The new version then has the domain as its `APP_ORIGIN`.
+3. Put the domain and its zone in `deployments.ts`, merge that, and start a [release](../../README.md#release). Before it publishes anything, it attaches the domain to the Worker and waits until its page shows up at the domain. If that takes too long, the domain's old DNS answer can still be remembered. Re-run the failed jobs half an hour later. The new version then has the domain as its `APP_ORIGIN`.
 4. Remove `APP_ORIGIN` from the `.env` that you keep for production, or the next secret that you change with it brings the old address back.
 5. Sign in at the domain yourself, because no check asks Google.
 

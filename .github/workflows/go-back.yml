@@ -39,14 +39,19 @@ jobs:
           fetch-depth: 0
       - id: find
         run: |
+          export commit
           commit=$(git rev-parse --verify "$COMMIT^{commit}")
-          was_online=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app&per_page=100" \
-            --jq '.[] | "\(.sha) \(.description // "")"')
-          if ! was=$(grep --max-count=1 "^$commit " <<<"$was_online"); then
-            echo "::error::$commit was never online in production."
+          records=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app&per_page=100" \
+            --jq '.[] | select(.sha == env.commit) | "\(.id) \(.description // "")"')
+          was_online=false
+          while [[ $was_online == false ]] && read -r id version && [[ -n $id ]]; do
+            # One that was replaced since has a newer state after it.
+            was_online=$(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq 'any(.[]; .state == "success")')
+          done <<<"$records"
+          if [[ $was_online == false ]]; then
+            echo "::error::$commit was never online in production, or its deploy didn't finish."
             exit 1
           fi
-          version=${was#* }
           if [[ -z $version ]]; then
             echo "::error::$commit is from before production had its domain, so it can't be put online there."
             exit 1

@@ -9,8 +9,9 @@ while read -r before && read -r current <&3; do
   part=${before%% *}
   case $part in
     server) own="v$VERSION $COMMIT" ;;
-    # The * is for any record, because this release makes a new one.
-    web) own="$COMMIT * $VERSION" ;;
+    # The * is for the record, which is a new one, and its state. A deploy that didn't finish can be repeated, but isn't
+    # enough for a part that needs it.
+    web) own="$COMMIT *$([[ ${NEEDS_WEB:-} != true ]] || echo ' success') $VERSION" ;;
     tables) own=$COMMIT ;;
     app) own="$VERSION $COMMIT" ;;
   esac

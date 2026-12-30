@@ -74,18 +74,26 @@ jobs:
           environment: web-app-tables
           commit: ${{ inputs.commit }}
           version: ${{ inputs.version }}
-      - uses: ./.github/actions/deploy
-        with:
-          account: ${{ steps.build.outputs.account }}
-          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          database-url: ${{ secrets.DATABASE_URL }}
       # GitHub's own record of this job, in web-release, has the commit of the workflow instead of the released one.
-      - name: Record it as the version that's online
+      - name: Record that it's about to be online
+        id: record
         uses: ./.github/actions/record
         with:
           environment: web-app
           commit: ${{ inputs.commit }}
           version: ${{ inputs.version }}
+          state: in_progress
+      - uses: ./.github/actions/deploy
+        with:
+          account: ${{ steps.build.outputs.account }}
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          database-url: ${{ secrets.DATABASE_URL }}
+      - name: Record that it's online
+        run: gh api "repos/$GH_REPO/deployments/$RECORD/statuses" -f state=success --silent
+        env:
+          RECORD: ${{ steps.record.outputs.id }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
 
   # A job of its own, so that re-running it doesn't deploy again.
   check:

@@ -18,7 +18,7 @@ commit=$(git rev-parse HEAD)
 published=$(.github/release/published.sh)
 {
   read -r _ server_tag server
-  read -r _ web _
+  read -r _ web _ web_state _
   read -r _ tables
   read -r _ app_version app
 } <<<"$published"
@@ -30,6 +30,11 @@ for released in ${previous#v} $web_versions $app_version; do
   printf '%s\n' "$released" "$VERSION" | sort --check=silent --unique --version-sort ||
     fail "$VERSION isn't newer than $released, which was already released."
 done
+
+# After going back, what's online is older than what was released.
+if [[ -n $tables && $tables != "$commit" ]] && git merge-base --is-ancestor "$commit" "$tables"; then
+  fail "A newer commit was already released, $tables."
+fi
 
 parts=() summary=()
 add() {
@@ -48,9 +53,8 @@ add() {
   fi
 }
 add server "The server" "$server" "$server_tag"
-# Tables are recorded just before a web app is deployed, and the web app just after. If they differ, it could be online
-# without a record.
-add web "The web app and the cloud" "$web" "${web:+\`${web:0:7}\`}" "$([[ $tables == "$web" ]] || echo true)"
+# If a deploy didn't finish, it isn't known what's online.
+add web "The web app and the cloud" "$web" "${web:+\`${web:0:7}\`}" "$([[ -z $web || $web_state == success ]] || echo true)"
 add app "The Android app" "$app" "$app_version"
 ((${#parts[@]})) || fail "Nothing changed since the last release, so there's nothing to publish."
 
