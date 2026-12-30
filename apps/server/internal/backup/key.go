@@ -18,8 +18,7 @@ import (
 // it replaced, which open older backups. They're no secret from anyone who can read the file, because the records are
 // right beside it.
 type keys struct {
-	path string
-	all  []*age.HybridIdentity
+	all []*age.HybridIdentity
 }
 
 func loadKeys(ctx context.Context, path string) (*keys, error) {
@@ -31,8 +30,10 @@ func loadKeys(ctx context.Context, path string) (*keys, error) {
 	if err != nil {
 		return nil, err
 	}
-	k = &keys{path: path}
-	return k, k.add(ctx, made)
+	if err := fileswap.Write(ctx, path, []byte(made.String()+"\n")); err != nil {
+		return nil, err
+	}
+	return &keys{all: []*age.HybridIdentity{made}}, nil
 }
 
 func readKeys(path string) (*keys, error) {
@@ -40,7 +41,7 @@ func readKeys(path string) (*keys, error) {
 	if err != nil {
 		return nil, err
 	}
-	k := &keys{path: path}
+	k := &keys{}
 	identities, err := age.ParseIdentities(bytes.NewReader(data))
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", path, err)
@@ -64,26 +65,6 @@ func (k *keys) identities() []age.Identity {
 		all = append(all, one)
 	}
 	return all
-}
-
-// add makes key the one that new backups use.
-func (k *keys) add(ctx context.Context, key *age.HybridIdentity) error {
-	var all []*age.HybridIdentity
-	for _, old := range k.all {
-		if old.String() != key.String() {
-			all = append(all, old)
-		}
-	}
-	all = append(all, key)
-	var file strings.Builder
-	for _, one := range all {
-		fmt.Fprintln(&file, one)
-	}
-	if err := fileswap.Write(ctx, k.path, []byte(file.String())); err != nil {
-		return err
-	}
-	k.all = all
-	return nil
 }
 
 // parseKey reads a recovery key the way people paste or type it: broken over lines, or in lower case.

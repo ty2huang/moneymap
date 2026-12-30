@@ -778,6 +778,9 @@ test.each([
     expect(screen.queryByLabelText("Enter the code it shows")).toBeNull();
     fireEvent.click(screen.getByRole("checkbox"));
   }
+  const warning = screen.getByText(/Save the new computer’s recovery key/);
+  expect(warning.textContent?.includes("Your backup history won’t move")).toBe(!isLost);
+  expect(warning.textContent).toContain("the file and its original key");
   fireEvent.change(screen.getByLabelText("Enter the code it shows"), {
     target: { value: "ABC234" },
   });

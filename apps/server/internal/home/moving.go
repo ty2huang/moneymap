@@ -64,6 +64,10 @@ func (c copying) stop() {
 func (h *Home) RunMoves(ctx context.Context, cloud MoveCloud) error {
 	for {
 		var tryAgain <-chan time.Time
+		if err := h.retryAssignmentSync(ctx); err != nil {
+			slog.Warn("syncing the confirmed move", "error", err)
+			tryAgain = time.After(tryAgainAfter)
+		}
 		if copyCtx, assignment, done := h.startCopying(ctx); assignment != nil {
 			progress, err := h.copyRecords(copyCtx, cloud, assignment)
 			done()
@@ -104,9 +108,26 @@ func (h *Home) copyRecords(
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if _, err := os.Stat(arrival); err == nil {
-		return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
+	if _, err := os.Stat(arrival); errors.Is(err, fs.ErrNotExist) {
+		if progress, err := fetchRecords(ctx, cloud, assignment, arrival); err != nil {
+			return progress, err
+		}
+	} else if err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
+	if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), assignment.GetMoveId(), arrival); err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	// The old computer lets go of the records after this. An earlier try can have renamed the file without this working.
+	if err := fileswap.SyncLocal(ctx, arrival); err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
+}
+
+func fetchRecords(
+	ctx context.Context, cloud MoveCloud, assignment *cloudv1.Assignment, arrival string,
+) (progress cloudv1.MoveProgress, err error) {
 	source, err := cloud.MoveSource(ctx, assignment.GetMoveId())
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_COPYING, err
@@ -136,7 +157,7 @@ func (h *Home) copyRecords(
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if err := fileswap.Rename(ctx, arrival+partial, arrival); err != nil {
+	if err := fileswap.RenameLocal(ctx, arrival+partial, arrival); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	slog.Info("copied the records from the old computer", "accounts", contents.Accounts, "transactions", contents.Transactions)
@@ -258,7 +279,17 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 	if err := removeDatabase(ctx, path); err != nil {
 		return err
 	}
-	return fileswap.Rename(ctx, arrival, path)
+	if err := fileswap.RenameLocal(ctx, arrival, path); err != nil {
+		if !errors.Is(err, fileswap.ErrNotDurable) {
+			return err
+		}
+		// The incoming database already has its live name. The assignment write will
+		// also sync this directory, but repeating the swap would displace the new records.
+		if err := fileswap.SyncLocal(ctx, path); err != nil {
+			slog.Warn("the installed database may not survive a power cut", "error", err)
+		}
+	}
+	return nil
 }
 
 // removeArrivals deletes copies for moves that were cancelled.

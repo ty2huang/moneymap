@@ -230,9 +230,7 @@ func TestSaysWhenBackupsMayNeedAnOlderKey(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := f.keys.add(t.Context(), another); err != nil {
-		t.Fatal(err)
-	}
+	f.addOlderServerKey(another.String())
 	if left := f.afterDeleting(); left.KeysFile != f.keysPath() {
 		t.Errorf("with two keys: %+v", left)
 	}

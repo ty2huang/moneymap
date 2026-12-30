@@ -74,7 +74,16 @@ export function MoveDialog(props: Props) {
             </span>
           </label>
         )}
-        {canMove && <PairingFields pairing={pairing} isBusy={move.isPending} />}
+        {canMove && (
+          <>
+            <p>
+              {isOldOnline && "Your backup history won’t move. "}
+              Save the new computer’s recovery key after the move. To restore an older backup,
+              you’ll need the file and its original key.
+            </p>
+            <PairingFields pairing={pairing} isBusy={move.isPending} />
+          </>
+        )}
       </div>
     </Dialog>
   );

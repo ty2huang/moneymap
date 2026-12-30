@@ -71,7 +71,7 @@ export function MoveSheet({ householdId, oldComputer, isOldOnline, onClose }: Pr
           <Card>
             <Toggle
               label="That computer is lost or broken"
-              text="Start without its records, and restore a backup on the new computer afterwards. That takes your recovery key."
+              text="Start without its records, and restore a backup on the new computer afterwards."
               isOn={isOldLost}
               isDisabled={move.isPending}
               onChange={setIsOldLost}
@@ -80,6 +80,11 @@ export function MoveSheet({ householdId, oldComputer, isOldOnline, onClose }: Pr
         )}
         {canMove && (
           <>
+            <Txt color={colors.text2}>
+              {isOldOnline && "Your backup history won’t move. "}
+              Save the new computer’s recovery key after the move. To restore an older backup,
+              you’ll need the file and its original key.
+            </Txt>
             <Card isPadded>
               <Txt look="strong">Choose a computer that’s always on</Txt>
               <Txt look="label">

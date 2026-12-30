@@ -3,6 +3,7 @@ package backup
 import (
 	"errors"
 	"io/fs"
+	"syscall"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
@@ -42,8 +43,11 @@ var (
 	errNothingSaved = &Error{NothingSaved, errors.New("nobody has saved anything yet")}
 )
 
-// ProblemOf is KIND_UNSPECIFIED for an error that isn't an Error.
+// ProblemOf is KIND_UNSPECIFIED for an unknown error.
 func ProblemOf(err error) Problem {
+	if errors.Is(err, ErrBusy) {
+		return controlv1.Problem_KIND_BUSY
+	}
 	if known := (*Error)(nil); errors.As(err, &known) {
 		return known.Problem
 	}
@@ -58,7 +62,7 @@ func folderError(err error) error {
 		return &Error{DiskFull, err}
 	case errors.Is(err, fs.ErrPermission):
 		return &Error{FolderNotAllowed, err}
-	case errors.Is(err, fs.ErrNotExist) || isUnreachable(err):
+	case errors.Is(err, fs.ErrNotExist) || errors.Is(err, syscall.ENOTDIR) || isUnreachable(err):
 		return &Error{FolderMissing, err}
 	}
 	return err

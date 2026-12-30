@@ -166,6 +166,15 @@ func setUp(t *testing.T) *fixture {
 	return f
 }
 
+// Older servers appended a key when restoring a backup from another computer.
+func (f *fixture) addOlderServerKey(key string) {
+	f.t.Helper()
+	if err := os.WriteFile(f.keysPath(), []byte(f.RecoveryKey()+"\n"+key+"\n"), 0o600); err != nil {
+		f.t.Fatal(err)
+	}
+	f.reopen()
+}
+
 func (f *fixture) reopen() {
 	f.t.Helper()
 	backups, err := New(f.t.Context(), f.dataDir)
@@ -340,14 +349,41 @@ func TestANewComputerNeedsTheRecoveryKey(t *testing.T) {
 	}
 	replacement.edit()
 	first := replacement.backUpAndList()[0]
+	local := replacement.RecoveryKey()
 	if err := replacement.Restore(t.Context(), made.Path, typed); err != nil {
 		t.Fatal(err)
 	}
 	replacement.reopen()
-	if replacement.RecoveryKey() != key || !replacement.status().KeyConfirmed {
-		t.Error("it doesn't use the key that the person has")
+	if replacement.RecoveryKey() != local || replacement.status().KeyConfirmed {
+		t.Error("restoring changed or confirmed the new computer's key")
 	}
-	replacement.inspect(first.Path, "") // made with the key it had before
+	_, err = replacement.Inspect(t.Context(), made.Path, "")
+	wantProblem(t, err, WrongKey)
+	replacement.inspect(first.Path, "")
+	replacement.clock = replacement.clock.Add(time.Hour)
+	next := replacement.backUpAndList()[0]
+	if replacement.inspect(next.Path, "").Transactions == 0 {
+		t.Error("missing restored records")
+	}
+	_, err = old.Inspect(t.Context(), next.Path, "")
+	wantProblem(t, err, WrongKey)
+}
+
+func TestRestoringOnAComputerWithASavedKey(t *testing.T) {
+	old, replacement := setUp(t), setUp(t)
+	old.edit()
+	made := old.backUpAndList()[0]
+	local := replacement.RecoveryKey()
+	if err := replacement.ConfirmKey(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if err := replacement.Restore(t.Context(), made.Path, old.RecoveryKey()); err != nil {
+		t.Fatal(err)
+	}
+	replacement.reopen()
+	if replacement.RecoveryKey() != local || !replacement.status().KeyConfirmed {
+		t.Error("restoring changed the saved recovery key")
+	}
 }
 
 func TestOnlyAWholeBackupOfTheSameHouseholdRestores(t *testing.T) {

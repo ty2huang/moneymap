@@ -582,7 +582,8 @@ export const GetRecoveryKeyRequestSchema: GenMessage<GetRecoveryKeyRequest> = /*
  */
 export type GetRecoveryKeyResponse = Message<"moneymap.control.v1.GetRecoveryKeyResponse"> & {
   /**
-   * Opens every backup. Starts with "AGE-SECRET-KEY-", and also works with the age command line tool.
+   * Opens new backups made on this computer. Older files may need their original key, even after a restore.
+   * Starts with "AGE-SECRET-KEY-" and also works with the age command line tool.
    *
    * @generated from field: string recovery_key = 1;
    */
@@ -775,14 +776,16 @@ export const InspectBackupResponseSchema: GenMessage<InspectBackupResponse> = /*
  */
 export type RestoreBackupRequest = Message<"moneymap.control.v1.RestoreBackupRequest"> & {
   /**
-   * These are the same as in InspectBackupRequest. If the recovery key was needed for a backup of this household, the server
-   * makes its own backups with it from then on, so that there's one key to keep.
+   * Absolute path to the backup file.
    *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
+   * Supply the original key if needed, as in InspectBackupRequest. The server uses it only to open this file
+   * and keeps its own recovery key for future backups.
+   *
    * @generated from field: string recovery_key = 2;
    */
   recoveryKey: string;

@@ -49,6 +49,20 @@ type Description struct {
 	Version string
 }
 
+// DescribeSnapshot reads a finished snapshot before it becomes the live database.
+func DescribeSnapshot(ctx context.Context, path string) (Description, error) {
+	conn, err := connect(path)
+	if err != nil {
+		return Description{}, err
+	}
+	s := &Store{sql: conn}
+	if err := s.loadPeople(ctx); err != nil {
+		return Description{}, errors.Join(err, s.Close())
+	}
+	desc, err := s.Describe(ctx)
+	return desc, errors.Join(err, s.Close())
+}
+
 func (s *Store) Describe(ctx context.Context) (Description, error) {
 	q := db.New(s.sql)
 	row, err := q.GetHousehold(ctx)

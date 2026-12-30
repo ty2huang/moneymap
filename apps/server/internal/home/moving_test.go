@@ -5,6 +5,7 @@ import (
 	"crypto/ed25519"
 	"database/sql"
 	"errors"
+	"fmt"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/cloud"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
@@ -156,9 +158,10 @@ func namesOn(t *testing.T, h *Home, url string, key ed25519.PrivateKey) []string
 	return accountNames(t, conn)
 }
 
+// arrivals are the copied records and the encrypted copy of them.
 func arrivals(t *testing.T, h *Home) []string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(h.options.Dir, "*.arriving*"))
+	files, err := filepath.Glob(filepath.Join(h.options.Dir, "*arriv*"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,6 +179,13 @@ func TestMovingAHousehold(t *testing.T) {
 	assign(t, before, assignment(oldPublic, oneHousehold))
 	conn, _ := signInTo(t, before, old.URL, oldPrivate, oneHousehold)
 	addAccount(t, conn, "From last time")
+	if _, err := before.options.Backups.BackUp(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	previous, err := before.options.Backups.List()
+	if err != nil || len(previous) != 1 {
+		t.Fatal(previous, err)
+	}
 	assign(t, before, &cloudv1.Assignment{})
 	if err := before.Close(); err != nil {
 		t.Fatal(err)
@@ -199,11 +209,204 @@ func TestMovingAHousehold(t *testing.T) {
 	if names := namesOn(t, m.to, m.toURL, m.key); !slices.Equal(names, []string{"Moved"}) {
 		t.Errorf("got accounts %v", names)
 	}
+	waitForMoveBackup(t, m.to.options.Backups)
 	if left := arrivals(t, m.to); len(left) > 0 {
 		t.Errorf("still has %v", left)
 	}
 	if _, err := os.Stat(filepath.Join(newDir, "household-"+oneHousehold+".db.before-move")); err != nil {
 		t.Errorf("the records from last time are gone: %v", err)
+	}
+	if _, err := m.to.options.Backups.Inspect(t.Context(), previous[0].Path, ""); err != nil {
+		t.Errorf("the previous backup no longer opens: %v", err)
+	}
+}
+
+func TestMoveStartsWithOneLocalBackup(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	m := prepareMove(t, t.TempDir())
+	from, to := m.from.options.Backups, m.to.options.Backups
+	if _, err := from.BackUp(ctx); err != nil {
+		t.Fatal(err)
+	}
+	old, err := from.List()
+	if err != nil || len(old) != 1 {
+		t.Fatal(old, err)
+	}
+	key := to.RecoveryKey()
+	m.start(t)
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	waitForMoveBackup(t, to)
+	files, err := to.List()
+	if err != nil || len(files) != 1 {
+		t.Fatal(files, err)
+	}
+	status, err := to.Status(ctx)
+	if err != nil || !status.FileAt.Equal(files[0].MadeAt) || status.KeyConfirmed || to.RecoveryKey() != key {
+		t.Fatal(status, err)
+	}
+	if contents, err := to.Inspect(ctx, files[0].Path, ""); err != nil || contents.Accounts != 1 {
+		t.Fatal(contents, err)
+	}
+	if _, err := from.Inspect(ctx, files[0].Path, ""); backup.ProblemOf(err) != backup.WrongKey {
+		t.Errorf("old computer opening the new backup: %v", err)
+	}
+	if _, err := to.Inspect(ctx, old[0].Path, ""); backup.ProblemOf(err) != backup.WrongKey {
+		t.Errorf("new computer opening the old backup: %v", err)
+	}
+	if _, err := to.Inspect(ctx, old[0].Path, from.RecoveryKey()); err != nil {
+		t.Fatal(err)
+	}
+	if err := m.to.Close(); err != nil {
+		t.Fatal(err)
+	}
+	_, reopened := openWithBackups(t, m.to.options.Dir)
+	if made, err := reopened.BackUp(ctx); err != nil || made {
+		t.Errorf("made another backup after restarting: %v, %v", made, err)
+	}
+}
+
+func TestABusyBackupDoesNotBlockTheMove(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	b := m.to.options.Backups
+	if !b.Hold() {
+		t.Fatal("already busy")
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	b.Release()
+	if status, err := b.Status(t.Context()); err != nil || !errors.Is(status.Problem, backup.ErrBusy) {
+		t.Fatal(status, err)
+	}
+	waitForMoveBackup(t, b)
+}
+
+func TestARestartBeforeTheMoveIsConfirmed(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	m := startMove(t, dir)
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	if err := errors.Join(m.to.Close(), os.Remove(encryptedCopy(t, m.to))); err != nil {
+		t.Fatal(err)
+	}
+	again, b := openWithBackups(t, dir)
+	progress, err := again.copyRecords(t.Context(), m.cloud, m.movingIn(oneMove))
+	if err != nil || progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v, %v", progress, err)
+	}
+	encryptedCopy(t, again)
+	assign(t, again, m.movedIn(oneMove))
+	waitForMoveBackup(t, b)
+	if files, err := b.List(); err != nil || len(files) != 1 {
+		t.Errorf("got %v, %v", files, err)
+	}
+}
+
+func encryptedCopy(t *testing.T, h *Home) string {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(h.options.Dir, "arriving-*"+oneMove+"*"))
+	if err != nil || len(files) != 1 {
+		t.Fatalf("got %v, %v", files, err)
+	}
+	return files[0]
+}
+
+func TestTheFirstBackupWaitsForItsFolder(t *testing.T) {
+	for _, areSettingsLost := range []bool{false, true} {
+		t.Run(fmt.Sprintf("settings lost %v", areSettingsLost), func(t *testing.T) {
+			t.Parallel()
+			dir := t.TempDir()
+			m := startMove(t, dir)
+			if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+				t.Fatalf("got %v", progress)
+			}
+			local := filepath.Join(dir, "backups")
+			if err := errors.Join(os.Remove(local), os.WriteFile(local, nil, 0o600)); err != nil {
+				t.Fatal(err)
+			}
+			assign(t, m.to, m.movedIn(oneMove))
+			t.Run("edit", func(t *testing.T) {
+				conn, _ := signInTo(t, m.to, m.toURL, m.key, oneHousehold)
+				addAccount(t, conn, "After the move")
+			})
+			if err := m.to.Close(); err != nil {
+				t.Fatal(err)
+			}
+			if areSettingsLost {
+				if err := os.Remove(filepath.Join(dir, "backup-settings.json")); err != nil {
+					t.Fatal(err)
+				}
+			}
+			again, b := openWithBackups(t, dir)
+			if status, err := b.Status(t.Context()); err != nil || status.Problem == nil {
+				t.Fatalf("no backup is due after a restart: %+v, %v", status, err)
+			}
+			if err := os.Remove(local); err != nil {
+				t.Fatal(err)
+			}
+			waitForMoveBackup(t, b)
+			files, err := b.List()
+			if err != nil || len(files) != 1 {
+				t.Fatal(files, err)
+			}
+			if contents, err := b.Inspect(t.Context(), files[0].Path, ""); err != nil || contents.Accounts != 1 {
+				t.Errorf("got %+v, %v, not just the account that arrived", contents, err)
+			}
+			if left := arrivals(t, again); len(left) != 0 {
+				t.Errorf("still has %v", left)
+			}
+		})
+	}
+}
+
+// A server that was updated during the move, after the old computer let go of the records, has none.
+func TestAConfirmedMoveWithoutAnEncryptedCopy(t *testing.T) {
+	t.Parallel()
+	m := startMove(t, t.TempDir())
+	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Fatalf("got %v", progress)
+	}
+	if err := os.Remove(encryptedCopy(t, m.to)); err != nil {
+		t.Fatal(err)
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	if names := namesOn(t, m.to, m.toURL, m.key); !slices.Equal(names, []string{"Moved"}) {
+		t.Fatalf("got accounts %v", names)
+	}
+	b := m.to.options.Backups
+	if status, err := b.Status(t.Context()); err != nil || status.Problem == nil {
+		t.Fatalf("no backup is due: %+v, %v", status, err)
+	}
+	waitForMoveBackup(t, b)
+}
+
+func waitForMoveBackup(t *testing.T, b *backup.Backups) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- b.Run(ctx) }()
+	defer func() {
+		cancel()
+		if err := <-stopped; err != nil {
+			t.Error(err)
+		}
+	}()
+	for deadline := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		status, err := b.Status(ctx)
+		if err == nil && !status.FileAt.IsZero() && status.Problem == nil {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("no retry after the move: %v, %v", status, err)
+		}
 	}
 }
 
@@ -213,10 +416,13 @@ func TestACancelledMove(t *testing.T) {
 	if progress := m.run(t); progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
 		t.Fatalf("got %v", progress)
 	}
-	if len(arrivals(t, m.to)) != 1 {
+	if len(arrivals(t, m.to)) != 2 {
 		t.Errorf("got %v", arrivals(t, m.to))
 	}
 	assign(t, m.to, &cloudv1.Assignment{TokenKeys: [][]byte{m.public}})
+	if files, _, err := m.to.options.Backups.ListFor(t.Context(), oneHousehold); err != nil || len(files) != 0 {
+		t.Errorf("backups after cancellation: %v, %v", files, err)
+	}
 	if left := arrivals(t, m.to); len(left) > 0 {
 		t.Errorf("the new server still has %v", left)
 	}
@@ -240,7 +446,7 @@ func TestRecordsFromAnEarlierMoveArentUsed(t *testing.T) {
 				t.Fatalf("got %v", progress)
 			}
 			again := open(t, m.to.options.Dir)
-			if len(arrivals(t, again)) != 1 {
+			if len(arrivals(t, again)) != 2 {
 				t.Errorf("got %v after a restart", arrivals(t, again))
 			}
 			assign(t, again, next(m))

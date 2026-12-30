@@ -1063,7 +1063,8 @@ func (*GetRecoveryKeyRequest) Descriptor() ([]byte, []int) {
 
 type GetRecoveryKeyResponse struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Opens every backup. Starts with "AGE-SECRET-KEY-", and also works with the age command line tool.
+	// Opens new backups made on this computer. Older files may need their original key, even after a restore.
+	// Starts with "AGE-SECRET-KEY-" and also works with the age command line tool.
 	RecoveryKey   string `protobuf:"bytes,1,opt,name=recovery_key,json=recoveryKey,proto3" json:"recovery_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -1482,9 +1483,10 @@ func (x *InspectBackupResponse) GetCurrency() string {
 
 type RestoreBackupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// These are the same as in InspectBackupRequest. If the recovery key was needed for a backup of this household, the server
-	// makes its own backups with it from then on, so that there's one key to keep.
-	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Absolute path to the backup file.
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Supply the original key if needed, as in InspectBackupRequest. The server uses it only to open this file
+	// and keeps its own recovery key for future backups.
 	RecoveryKey   string `protobuf:"bytes,2,opt,name=recovery_key,json=recoveryKey,proto3" json:"recovery_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
