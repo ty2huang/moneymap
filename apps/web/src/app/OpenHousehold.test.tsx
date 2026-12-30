@@ -3,7 +3,7 @@ import * as pb from "@moneymap/contract/home";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import released from "../../VERSION?raw";
+import { APP_VERSION } from "../version";
 import { OpenHousehold } from "./OpenHousehold";
 import { newQueryClient } from "./queries";
 
@@ -99,9 +99,9 @@ test("a server that was too old is tried again once it’s updated", async () =>
   await waitFor(() => expect(EmptyServer.pagesShown).toEqual([pb.Page.OVERVIEW]));
 });
 
-test("the server is told the web app’s released version", async () => {
+test("the server is told the web app’s version", async () => {
   open();
   await screen.findByRole("complementary", { name: "Main navigation" });
-  expect(EmptyServer.appVersions).toEqual([released.trim()]);
+  expect(EmptyServer.appVersions).toEqual([APP_VERSION]);
   expect(EmptyServer.appVersions[0]).toMatch(/^\d+\.\d+\.\d+$/);
 });

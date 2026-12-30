@@ -1,6 +1,6 @@
 name: Get the tables that production has
 description: >
-  Gets the newest migrations that a web app release has applied. Migrations are never undone, so these can be newer than
+  Gets the newest migrations that a release has applied. Migrations are never undone, so these can be newer than
   the ones of the version that's online. The job needs the permission "deployments" and all of the git history.
 inputs:
   commit:

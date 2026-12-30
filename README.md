@@ -45,8 +45,22 @@ This picks who you are from a list instead of signing in. To try signing in and 
 
 ## GitHub checks
 
-- **Pull requests** test what they change and what uses it ([needed](.github/actions/needed/action.yml) decides): the phone app alone for a change to it, everything for the contract, and only formatting for docs. Tests on Windows are for the server and its desktop app. The phone app [has a test of its own too](apps/mobile/README.md#test-it). Changes to the [installers](installers/README.md) also try them, on the same computers as a release.
+- **Pull requests** test what they change and what uses it ([needed](.github/actions/needed/action.yml) decides): the phone app alone for a change to it, everything for the contract, and only formatting for docs. Tests on Windows are for the server and its desktop app. The phone app [has a test of its own too](apps/mobile/README.md#test-it). Changes to the installers also [try the staging server](installers/README.md#the-staging-server) beside the real one.
 - **Merges** don't repeat the checks if the pull request's passed with exactly the same code. If `main` had moved on in between, or production got a new web app, they all run.
-- **Releases** test the installers on all the systems they support, before and after their pull request is merged.
+- **Release tests** only run in a [release](#release), because nothing is published or tagged if one fails. For the server, that's installing, updating and uninstalling it on all the systems it supports. For the web app and the cloud, it's using them with the newest released server. For the Android app, it's building the real one and trying it in an emulator.
+
+## Release
+
+On GitHub, open Actions > [Release MoneyMap](https://github.com/ty2huang/moneymap/actions/workflows/release.yml), choose **Run workflow** on `main`, and type a version such as `1.2.3`, higher than the one before. That's the approval too: if all tests pass, everything is published without asking again.
+
+1. It takes the last commit on `main`, waits until that was on staging, and finds out which parts changed since they were last released. The run's page lists them. A part with the same code stays as it is, so a change to the web app doesn't restart people's home servers.
+2. It builds and tests those parts. If a test fails, nothing is published.
+3. It publishes the [server](installers/README.md#releases), then the [web app and the cloud](apps/cloud/README.md#put-it-online), then the [Android app](apps/mobile/README.md#release-it).
+4. It tags the commit with the version. A new server needs the tag for its files, so then that already happens in step 3.
+
+- **If a job fails**, nothing after it is published. If something outside the code made it fail, re-run the failed jobs: what's already published isn't published again. Otherwise merge a fix and start a release with the next version.
+- **Don't merge changes to the workflows until it's done.** GitHub doesn't let a workflow tag a commit whose workflows differ from the ones on `main`. It checks that right before publishing, and then says to start again.
+- **To publish a part whose code is the same**, such as after changing a key or the cloud's address, tick the box for that. It publishes all of them.
+- **To undo a release**, revert what's wrong and release that. The web app and the cloud can also [go back sooner](apps/cloud/README.md#go-back).
 
 This repository is public. Never commit real financial records, not even as sample data or in a screenshot.

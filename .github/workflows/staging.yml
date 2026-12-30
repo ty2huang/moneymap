@@ -28,7 +28,7 @@ jobs:
     name: Put it on staging
     needs: checks
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     environment: staging
     steps:
       - name: Check that main hasn't moved on since the first attempt
@@ -43,16 +43,20 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
-      - id: deploy
-        uses: ./.github/actions/deploy
+      - id: build
+        uses: ./.github/actions/build-cloud
         with:
           to: staging
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - uses: ./.github/actions/deploy
+        with:
+          account: ${{ steps.build.outputs.account }}
           cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           database-url: ${{ secrets.DATABASE_URL }}
       - run: node scripts/checkLive.ts "$ADDRESS"
         working-directory: apps/cloud
         env:
-          ADDRESS: ${{ steps.deploy.outputs.address }}
+          ADDRESS: ${{ steps.build.outputs.address }}
 
   server-version:
     name: Check if the server changed

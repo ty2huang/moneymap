@@ -1,26 +1,29 @@
-name: Release the server
+name: Release MoneyMap
 
-# Merging a new version publishes a release. Its pull request already runs the tests. Merging repeats them, because main can
-# have moved on, and the build then has the cloud's real address.
+# Starting it by hand on main releases the server, the web app, the cloud and the Android app with one version. What has the
+# same code as in production is left out. Its tests don't run in pull requests, because nothing is published or tagged if one
+# fails.
+#
+# The run's number is the Android app's build number. Renaming this file would start it again, and phones refuse an app
+# with a lower one.
 on:
-  push:
-    branches: [main]
-    paths: [apps/server/VERSION]
-  pull_request:
-    paths:
-      - .github/workflows/release.yml
-      - apps/server/VERSION
-      - installers/**
-      - "!**/*.md"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The new version, such as 1.2.3
+        required: true
+      everything:
+        description: Also publish what hasn't changed, for example for a new signing key
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  # Web app releases use the same group, because each is tested with what the other has released.
-  group: ${{ github.event_name == 'push' && 'release' || format('release-{0}', github.ref) }}
-  queue: ${{ github.event_name == 'push' && 'max' || 'single' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  # Shared with going back to an earlier web app, because everything is tested with what's in production.
+  group: release
+  queue: max
 
 env:
   # What the tests update from.
@@ -30,8 +33,8 @@ env:
 
 # Actions are pinned to commits, because a changed one could swap what people install as administrator.
 jobs:
-  version:
-    name: Check the version
+  plan:
+    name: Find what to release
     runs-on: ubuntu-latest
     # It waits for staging, which can have earlier commits to do first.
     timeout-minutes: 60
@@ -40,36 +43,43 @@ jobs:
       contents: read
       deployments: read
     outputs:
-      version: ${{ steps.new.outputs.server || '0.0.2' }}
+      version: ${{ steps.plan.outputs.version }}
+      previous: ${{ steps.plan.outputs.previous }}
+      published: ${{ steps.plan.outputs.published }}
+      server: ${{ steps.plan.outputs.server }}
+      web: ${{ steps.plan.outputs.web }}
+      app: ${{ steps.plan.outputs.app }}
     steps:
+      - if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Releases are only made from main."
+          exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           fetch-depth: 0
-      # In a pull request, the first parent is what it merges into.
-      - id: new
-        uses: ./.github/actions/only-version
-        with:
-          before: ${{ github.event_name == 'push' && github.event.before || 'HEAD^' }}
-          file: ${{ github.event_name == 'push' && 'apps/server/VERSION' || '' }}
-      - if: steps.new.outputs.server
-        uses: ./.github/actions/newer
-        with:
-          version: ${{ steps.new.outputs.server }}
-      - if: github.event_name == 'push'
-        uses: ./.github/actions/staged
+      - id: plan
+        run: .github/release/plan.sh
+        env:
+          VERSION: ${{ inputs.version }}
+          EVERYTHING: ${{ inputs.everything }}
+          ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/staged
         with:
           commit: ${{ github.sha }}
 
   server:
     name: Build the server
-    needs: version
+    needs: plan
+    if: needs.plan.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The token can be kept in production, which pull requests can't use. An empty name means no environment.
-    environment: ${{ github.event_name == 'push' && 'production' || '' }}
+    # The token can be kept in it.
+    environment: production
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -82,23 +92,23 @@ jobs:
         with:
           go-version-file: apps/server/go.mod
           cache-dependency-path: "**/go.sum"
-      - run: shellcheck installers/*.sh installers/*/*.sh installers/linux/p*
       - name: Find the cloud's address
         id: live
-        if: github.event_name == 'push'
         run: node apps/cloud/scripts/findAddress.ts production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-      - run: installers/build.sh "$VERSION" "$CLOUD" new
+      - run: |
+          installers/build.sh "$VERSION" "$CLOUD" new
+          mkdir for-tests
+          echo "${FORMER_CLOUD#https://}" >for-tests/former-host
         env:
-          CLOUD: ${{ steps.live.outputs.address || 'https://moneymap.example' }}
-          FORMER_CLOUD: ${{ steps.live.outputs.former || 'https://former.moneymap.example' }}
+          CLOUD: ${{ steps.live.outputs.address }}
+          FORMER_CLOUD: ${{ steps.live.outputs.former }}
       - name: Build what the tests update from, and a server that doesn't start
         run: |
           # Only these two trust this key.
-          mkdir key
-          openssl genpkey -algorithm ed25519 -out key/key.pem
-          UPDATE_KEYS=$(openssl pkey -in key/key.pem -pubout -outform DER | tail -c 32 | base64)
+          openssl genpkey -algorithm ed25519 -out for-tests/key.pem
+          UPDATE_KEYS=$(openssl pkey -in for-tests/key.pem -pubout -outform DER | tail -c 32 | base64)
           export UPDATE_KEYS
           installers/build.sh "$OLD_VERSION" https://moneymap.example old
           installers/build.sh "$BROKEN_VERSION" not-an-address broken
@@ -109,25 +119,29 @@ jobs:
           name: server-new
           path: new
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-old
           path: old
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-broken
           path: broken
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: update-test-key
-          path: key
+          name: for-tests
+          path: for-tests
           retention-days: 3
+          overwrite: true
 
   desktop:
     name: Build the desktop app for ${{ matrix.name }}
-    needs: [version, server]
+    needs: [plan, server]
     strategy:
       fail-fast: false
       matrix:
@@ -139,7 +153,7 @@ jobs:
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     env:
-      VERSION: ${{ needs.version.outputs.version }}
+      VERSION: ${{ needs.plan.outputs.version }}
     defaults:
       run:
         shell: bash
@@ -184,20 +198,23 @@ jobs:
           name: desktop-new-${{ matrix.name }}
           path: new
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-old-${{ matrix.name }}
           path: old
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-broken-${{ matrix.name }}
           path: broken
           retention-days: 3
+          overwrite: true
 
   test-server:
     name: Test the server on ${{ matrix.os }}
-    needs: [version, server]
+    needs: [plan, server]
     strategy:
       fail-fast: false
       matrix:
@@ -207,8 +224,8 @@ jobs:
     # Going back from a server that doesn't start takes minutes, because a slow computer gets that long.
     timeout-minutes: 35
     env:
-      VERSION: ${{ needs.version.outputs.version }}
-      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
+      VERSION: ${{ needs.plan.outputs.version }}
+      UPDATE_KEY_FILE: ${{ github.workspace }}/for-tests/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -222,8 +239,12 @@ jobs:
           pattern: server-*
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: update-test-key
-          path: key
+          name: for-tests
+          path: for-tests
+      # The server's log can have it, and a test that fails shows that.
+      - name: Hide production's former address
+        run: echo "::add-mask::$(<for-tests/former-host)"
+        shell: bash
       - if: runner.os == 'Linux'
         run: installers/test/linux.sh server-old "$OLD_VERSION" server-new "$VERSION"
       - if: runner.os == 'Windows'
@@ -239,7 +260,7 @@ jobs:
 
   test-desktop:
     name: Test the desktop app on ${{ matrix.os }}
-    needs: [version, desktop]
+    needs: [plan, desktop]
     strategy:
       fail-fast: false
       matrix:
@@ -251,8 +272,8 @@ jobs:
       # Windows 11 on ARM runs the same program.
       PACKAGE: >-
         ${{ startsWith(matrix.os, 'windows') && 'windows-amd64' || endsWith(matrix.os, '-arm') && 'linux-arm64' || 'linux-amd64' }}
-      VERSION: ${{ needs.version.outputs.version }}
-      UPDATE_KEY_FILE: ${{ github.workspace }}/key/key.pem
+      VERSION: ${{ needs.plan.outputs.version }}
+      UPDATE_KEY_FILE: ${{ github.workspace }}/for-tests/key.pem
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -266,8 +287,12 @@ jobs:
           pattern: desktop-*-${{ env.PACKAGE }}
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: update-test-key
-          path: key
+          name: for-tests
+          path: for-tests
+      # The server's log can have it, and a test that fails shows that.
+      - name: Hide production's former address
+        run: echo "::add-mask::$(<for-tests/former-host)"
+        shell: bash
       - if: runner.os == 'Linux'
         run: installers/test/deb.sh "desktop-old-$PACKAGE/$FILE" "$OLD_VERSION" "desktop-new-$PACKAGE/$FILE" "$VERSION"
         env:
@@ -284,6 +309,7 @@ jobs:
           name: uninstaller-${{ matrix.os }}
           path: screenshots
           retention-days: 3
+          overwrite: true
       - if: runner.os == 'Linux'
         run: >
           installers/test/updates.sh "desktop-old-$PACKAGE" "$OLD_VERSION" "desktop-new-$PACKAGE" "$VERSION"
@@ -303,8 +329,6 @@ jobs:
     permissions:
       contents: read
       deployments: read
-    outputs:
-      online: ${{ steps.online.outputs.commit }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -328,10 +352,10 @@ jobs:
         working-directory: ${{ runner.temp }}/server
       - id: tables
         uses: ./.github/actions/tables
-      - if: steps.online.outputs.commit != ''
+      - if: steps.online.outputs.commits != ''
         uses: ./.github/actions/e2e
         with:
-          web: ${{ steps.online.outputs.commit }}
+          web: ${{ steps.online.outputs.commits }}
           server: ${{ runner.temp }}/server/moneymap-server
           migrations: ${{ steps.tables.outputs.migrations }}
 
@@ -362,23 +386,100 @@ jobs:
         with:
           name: release
           path: release
-          retention-days: 3
+          # As long as GitHub can re-run the jobs that publish.
+          retention-days: 30
+          overwrite: true
 
-  publish:
-    name: Publish
-    needs: [version, test-server, test-desktop, test-online, collect]
-    if: github.event_name == 'push'
+  test-web:
+    name: Test the web app and the cloud with the released server
+    needs: plan
+    if: needs.plan.outputs.web == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
-    # It has the key that updates are signed with, and waits for someone to approve each run.
-    environment: server-release
-    env:
-      VERSION: ${{ needs.version.outputs.version }}
+    timeout-minutes: 30
     permissions:
-      contents: write
+      contents: read
       deployments: read
-      id-token: write
-      attestations: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/test-web
+        with:
+          commit: ${{ github.sha }}
+
+  build-app:
+    name: Build the Android app
+    needs: plan
+    if: needs.plan.outputs.app == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/phone-app
+        with:
+          edition: release
+          version: ${{ needs.plan.outputs.version }}
+          build: ${{ github.run_number }}
+          file: unsigned.apk
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: unsigned-app
+          path: unsigned.apk
+          retention-days: 30
+          overwrite: true
+      # Only the last job before publishing can use the real one.
+      - name: Sign it with a key that's only for the test
+        run: |
+          openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj /CN=Test -keyout key.pem -out key.pem
+          ANDROID_SIGNING_KEY=$(<key.pem) ANDROID_CERTIFICATE=$(openssl x509 -in key.pem -noout -fingerprint -sha256) \
+            apps/mobile/scripts/sign.sh unsigned.apk MoneyMap.apk
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: test-signed-app
+          path: MoneyMap.apk
+          retention-days: 3
+          overwrite: true
+
+  test-app:
+    name: Test the Android app
+    needs: build-app
+    uses: ./.github/workflows/android-emulator.yml
+    with:
+      release: true
+
+  ready:
+    name: Get ready to publish
+    needs:
+      [
+        plan,
+        server,
+        desktop,
+        test-server,
+        test-desktop,
+        test-online,
+        collect,
+        test-web,
+        build-app,
+        test-app,
+      ]
+    # What isn't in the release was skipped. A job that took too long counts as cancelled, not as failed.
+    if: >-
+      !cancelled() && needs.plan.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # For the Android app's key, and the token that the deploy uses.
+    environment:
+      name: web-release
+      deployment: false
+    permissions:
+      contents: read
+      deployments: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -386,22 +487,72 @@ jobs:
       - uses: ./.github/actions/taggable
         with:
           commit: ${{ github.sha }}
-      # Starting only failed jobs again doesn't repeat the first check, and a newer server can be out by then.
-      - uses: ./.github/actions/newer
+      # The rest is checked before anything is published too, so that a wrong token or key doesn't leave a part behind.
+      - if: needs.plan.outputs.app == 'true'
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          version: ${{ needs.version.outputs.version }}
-      - id: online
-        uses: ./.github/actions/online
-      # Starting only this job again doesn't repeat the tests.
-      - name: Check that no web app was released since the tests
-        run: |
-          if [[ $ONLINE != "$TESTED" ]]; then
-            echo "::error::A web app was released since the tests. Re-run all jobs."
-            exit 1
-          fi
+          name: unsigned-app
+      - name: Sign the Android app
+        if: needs.plan.outputs.app == 'true'
+        run: apps/mobile/scripts/sign.sh unsigned.apk MoneyMap.apk
         env:
-          ONLINE: ${{ steps.online.outputs.commit }}
-          TESTED: ${{ needs.test-online.outputs.online }}
+          ANDROID_SIGNING_KEY: ${{ secrets.ANDROID_SIGNING_KEY }}
+          ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
+      - if: needs.plan.outputs.app == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: signed-app
+          path: MoneyMap.apk
+          retention-days: 30
+          overwrite: true
+      # Last, because it changes something: a new domain serves the version that's online now until the new one is. New
+      # servers and web apps only know the domain, so they can't come first.
+      - if: needs.plan.outputs.web == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: find
+        if: needs.plan.outputs.web == 'true'
+        run: node apps/cloud/scripts/findAddress.ts production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Attach the domain
+        if: needs.plan.outputs.web == 'true'
+        run: node apps/cloud/scripts/attachDomain.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.find.outputs.account }}
+
+  # The parts are published in this order, and each is a job of its own, so that the ones that failed can be re-run.
+  publish-server:
+    name: Publish the server
+    needs: [plan, ready]
+    if: "!cancelled() && needs.ready.result == 'success' && needs.plan.outputs.server == 'true'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # It has the key that updates are signed with.
+    environment: server-release
+    permissions:
+      contents: write
+      deployments: read
+      id-token: write
+      attestations: write
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/taggable
+        with:
+          commit: ${{ github.sha }}
+      - run: .github/release/check-unchanged.sh
+        env:
+          PUBLISHED: ${{ needs.plan.outputs.published }}
+          COMMIT: ${{ github.sha }}
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: apps/server/go.mod
@@ -419,11 +570,102 @@ jobs:
         working-directory: apps/server
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
+      # Servers and the landing page look for the version's tag and for GitHub's latest release, so this can't wait for the
+      # other parts.
       - run: |
-          # Otherwise GitHub could list only what's new since a staging build.
-          previous=$(gh release view --json tagName --jq .tagName)
-          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap Server $VERSION" \
-            --generate-notes --notes-start-tag "$previous"
+          if [[ $(gh release view --json tagName --jq .tagName) == "v$VERSION" ]]; then
+            echo "An earlier attempt published it"
+            exit
+          fi
+          gh release create "v$VERSION" release/* --target "$GITHUB_SHA" --title "MoneyMap $VERSION" --latest \
+            --generate-notes --notes-start-tag "$PREVIOUS"
         env:
-          GH_TOKEN: ${{ github.token }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
+
+  publish-web:
+    name: Publish the web app and the cloud
+    needs: [plan, ready, publish-server]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' && needs.plan.outputs.web == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/publish-web.yml
+    with:
+      commit: ${{ github.sha }}
+      version: ${{ needs.plan.outputs.version }}
+      published: ${{ needs.plan.outputs.published }}
+    secrets: inherit
+
+  publish-app:
+    name: Publish the Android app
+    needs: [plan, ready, publish-server, publish-web]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' && needs.plan.outputs.app == 'true' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      deployments: read
+    env:
+      VERSION: ${{ needs.plan.outputs.version }}
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: .github/release/check-unchanged.sh
+        env:
+          PUBLISHED: ${{ needs.plan.outputs.published }}
+          COMMIT: ${{ github.sha }}
+          # Someone could have gone back from it since.
+          NEEDS_WEB: ${{ needs.plan.outputs.web }}
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: signed-app
+      # What's after the # is its label, which published.sh reads.
+      - run: |
+          published=$(.github/release/published.sh)
+          if grep --quiet --line-regexp --fixed-strings "app $VERSION $GITHUB_SHA" <<<"$published"; then
+            echo "An earlier attempt published it"
+            exit
+          fi
+          gh release view android >/dev/null || gh release create android --latest=false --title "MoneyMap for Android" \
+            --notes "The newest MoneyMap for Android phones, always at the same address. MoneyMap's website links to it."
+          gh release upload android "MoneyMap.apk#MoneyMap $VERSION for Android, from $GITHUB_SHA" --clobber
+
+  tag:
+    name: Tag the version
+    needs: [plan, ready, publish-server, publish-web, publish-app]
+    if: >-
+      !cancelled() && needs.ready.result == 'success' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      # A new server's release already has the tag. This one can't be GitHub's latest, because it has no server.
+      - run: |
+          tagged=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq \
+            '.[] | select(.ref == "refs/tags/v\(env.VERSION)").object.sha')
+          [[ $tagged != "$GITHUB_SHA" ]] || exit 0
+          if [[ -n $tagged ]]; then
+            echo "::error::The tag v$VERSION is already on another commit, $tagged."
+            exit 1
+          fi
+          server=$(gh release view --json tagName --jq .tagName)
+          if ! gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MoneyMap $VERSION" --latest=false \
+            --notes "The server stays at [$server](https://github.com/$GH_REPO/releases/tag/$server)." \
+            --generate-notes --notes-start-tag "$PREVIOUS"; then
+            echo "::error::Everything is published, and only the tag is missing. If the workflows on main changed in the meantime, GitHub doesn't let this add it. Then run: git tag v$VERSION $GITHUB_SHA && git push origin v$VERSION"
+            exit 1
+          fi
+        env:
+          VERSION: ${{ needs.plan.outputs.version }}
+          PREVIOUS: ${{ needs.plan.outputs.previous }}
           GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}

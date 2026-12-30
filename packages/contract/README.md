@@ -23,9 +23,9 @@ In TypeScript, import from `@moneymap/contract/home`, `@moneymap/contract/cloud`
 
 ## Rules for changing it
 
-A new home server must work with the web app and cloud already online. Release the server first and allow several days for updates.
+The web app, the phone app and the cloud must work with the newest released home server, and new home servers with the apps that people have. [AGENTS.md](../../AGENTS.md#compatibility) says why.
 
 - Never reuse or renumber a field. Add a new one, and `reserved` the old one.
 - `Hello`, `Welcome` and `Refused` stay readable by every version, so an old server and a new app can still say they don't match.
-- If the web app requires a new server feature, raise `Protocol` in [session.go](../../apps/server/internal/live/session.go) and both `PROTOCOL` and `OLDEST_SERVER_PROTOCOL` in [client.ts](../client/src/data/client.ts). Cover the change in `pnpm e2e`.
+- If the apps use a new server feature, raise `Protocol` in [session.go](../../apps/server/internal/live/session.go) and `PROTOCOL` in [client.ts](../client/src/data/client.ts), and hide it for servers with an older one. Cover the change in `pnpm e2e`.
 - Run `buf breaking` against the main branch before merging.

@@ -5,18 +5,11 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 
 builds=$(installers/staging/builds.sh)
-read -r newest commit _ <<<"$builds"
+read -r newest commit <<<"$builds"
 
-# What the files of a build come from. VERSION is only for releases.
-uses=(
-  apps/server packages/contract packages/client/{package.json,src/backups,src/lib,src/look}
-  installers/*.{sh,ps1} installers/{linux,windows}
-  apps/web/src/{styles,ui} apps/web/package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json .node-version
-  apps/cloud/deployments.ts apps/cloud/scripts/findAddress.ts
-  ':!apps/server/VERSION' ':!*.md' ':!*_test.go' ':!*.test.ts' ':!*.test.tsx'
-)
 if [[ -n $newest ]]; then
-  if git merge-base --is-ancestor HEAD "$commit" || git diff --quiet "$commit" HEAD -- "${uses[@]}"; then
+  changed=$(.github/release/changed.sh server "$commit" HEAD)
+  if [[ $changed == false ]] || git merge-base --is-ancestor HEAD "$commit"; then
     echo "The server is the same as in $newest" >&2
     exit
   fi

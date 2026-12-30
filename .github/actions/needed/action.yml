@@ -1,8 +1,8 @@
 name: Find out which checks are needed
 description: >
   In a pull request, that depends on what it changes. After a merge none are, if the pull request's checks passed with
-  exactly this code and what's in production now. The job needs the permissions "actions" and "deployments", and the git history back to the first
-  parent.
+  exactly this code and what's in production now. The job needs the permissions "actions" and "deployments", and the git
+  history back to the first parent.
 inputs:
   before:
     description: What main had before a merge.
@@ -40,15 +40,15 @@ runs:
           echo "tests=$(needs)"
           # Of these packages, only the server runs on Windows.
           echo "windows=$(needs ':!apps/server/desktop' ':!apps/'{cloud,mobile,web} ':!packages/client' ':!e2e')"
-          if [[ $(changes .github/actions/{e2e,online,tables}) == true ]]; then
+          if [[ $(changes .github/{actions/{e2e,online,tables},release/online.sh}) == true ]]; then
             echo "e2e=true"
           else
             echo "e2e=$(needs ':!apps/server/desktop' ':!apps/mobile' ':!e2e/phone')"
           fi
           # apps/server/desktop uses the server's code, and these parts of the web app.
-          echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui} \
+          echo "desktop=$(changes apps/server packages apps/web/{package.json,src/styles,src/ui,src/app/{household,undoText}.ts} \
             .github/{actions/needed,workflows/checks.yml} .node-version package.json pnpm-lock.yaml pnpm-workspace.yaml \
-            tsconfig.base.json turbo.json biome.json ':!*.md' ':!apps/server/VERSION')"
+            tsconfig.base.json turbo.json biome.json ':!*.md')"
           echo "before=$(git rev-parse HEAD^)"
         } >>"$GITHUB_OUTPUT"
     # The rest only saves time after the merge. If any of it fails, all checks run then.
@@ -61,9 +61,8 @@ runs:
           echo "$BEFORE"
           git rev-parse 'HEAD^{tree}'
           # Servers are also tested with the web app and tables that production has.
-          for environment in web-app web-app-tables; do
-            gh api "repos/$GH_REPO/deployments?environment=$environment&per_page=1" --jq '.[].sha'
-          done
+          .github/release/online.sh
+          gh api "repos/$GH_REPO/deployments?environment=web-app-tables&per_page=1" --jq '.[].sha'
         } >"$RUNNER_TEMP/checked"
         name=checked-$(sha256sum <"$RUNNER_TEMP/checked" | cut -d ' ' -f 1)
         echo "name=$name" >>"$GITHUB_OUTPUT"

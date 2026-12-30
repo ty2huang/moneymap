@@ -1,0 +1,88 @@
+name: Go back to an earlier web app
+
+# For when the web app or the cloud that's online is broken and a new release would take too long. Servers go back by
+# themselves if a new one doesn't start, and phones refuse an older app.
+on:
+  workflow_dispatch:
+    inputs:
+      commit:
+        description: What to go back to, from the list of what was online
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  queue: max
+
+jobs:
+  test:
+    name: Test it with the released server
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      deployments: read
+    outputs:
+      commit: ${{ steps.find.outputs.commit }}
+      version: ${{ steps.find.outputs.version }}
+      published: ${{ steps.find.outputs.published }}
+    steps:
+      - if: github.ref != 'refs/heads/main'
+        run: |
+          echo "::error::Start this on main, and type the commit to go back to."
+          exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: find
+        run: |
+          export commit
+          commit=$(git rev-parse --verify "$COMMIT^{commit}")
+          records=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app&per_page=100" \
+            --jq '.[] | select(.sha == env.commit) | "\(.id) \(.description // "")"')
+          was_online=false
+          while [[ $was_online == false ]] && read -r id version && [[ -n $id ]]; do
+            # One that was replaced since has a newer state after it.
+            was_online=$(gh api "repos/$GH_REPO/deployments/$id/statuses" --jq 'any(.[]; .state == "success")')
+          done <<<"$records"
+          if [[ $was_online == false ]]; then
+            echo "::error::$commit was never online in production, or its deploy didn't finish."
+            exit 1
+          fi
+          if [[ -z $version ]]; then
+            echo "::error::$commit is from before production had its domain, so it can't be put online there."
+            exit 1
+          fi
+          published=$(.github/release/published.sh)
+          {
+            echo "commit=$commit"
+            echo "version=$version"
+            echo "published<<END"
+            echo "$published"
+            echo "END"
+          } >>"$GITHUB_OUTPUT"
+        env:
+          COMMIT: ${{ inputs.commit }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: ./.github/actions/test-web
+        with:
+          commit: ${{ steps.find.outputs.commit }}
+          going-back: "true"
+
+  publish:
+    name: Go back
+    needs: test
+    permissions:
+      contents: read
+      deployments: write
+    uses: ./.github/workflows/publish-web.yml
+    with:
+      commit: ${{ needs.test.outputs.commit }}
+      version: ${{ needs.test.outputs.version }}
+      published: ${{ needs.test.outputs.published }}
+      going-back: true
+    secrets: inherit

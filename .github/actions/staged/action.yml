@@ -40,7 +40,7 @@ runs:
             looks_left=6
           elif ((--looks_left == 0)); then
             [[ $REQUIRED == true ]] || exit 0
-            echo "::error::$commit hasn't been on staging. Re-run the Staging workflow and then this, or merge the next version if main has moved on."
+            echo "::error::$commit hasn't been on staging. Re-run the Staging workflow and then this, or start a new release if main has moved on."
             exit 1
           fi
           sleep 20

@@ -33,8 +33,8 @@ import { refusalText } from "./refusals";
 import { recordsForReview, reviewDetails } from "./review";
 
 export const PROTOCOL = 4;
-// The oldest one this app can use. People see that their server needs an update if theirs is older, so release a server
-// that knows a newer one, and give people a few days to get it, before releasing an app that needs it.
+// The oldest one this app can use. People with an older server can't do anything until it's updated, so only raise this to
+// one that a released server knows, and that people had a few days to get.
 const OLDEST_SERVER_PROTOCOL = 4;
 // Servers from before there were numbers say 0.
 export const isTooOld = (protocol: number) => Math.max(protocol, 1) < OLDEST_SERVER_PROTOCOL;

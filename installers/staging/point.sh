@@ -5,7 +5,7 @@ set -euo pipefail
 
 manifest=moneymap-server-update.json
 builds=$("$(dirname "$0")/builds.sh")
-read -r newest commit _ <<<"$builds"
+read -r newest commit <<<"$builds"
 [[ -n $newest ]] || exit 0
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

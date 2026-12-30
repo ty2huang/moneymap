@@ -1,8 +1,8 @@
 name: Deploy the cloud
-description: Builds the web app and the cloud from the checked out commit, updates the database's tables and puts them online.
+description: Updates the database's tables, and puts online what the action "build-cloud" built.
 inputs:
-  to:
-    description: staging or production
+  account:
+    description: That action's output.
     required: true
   cloudflare-token:
     description: What it needs is in apps/cloud/README.md.
@@ -10,35 +10,9 @@ inputs:
   database-url:
     description: Where the tables are.
     required: true
-outputs:
-  address:
-    description: Where it's online. Logs hide staging's.
-    value: ${{ steps.find.outputs.address }}
 runs:
   using: composite
-  # Pinned to commits, because whoever could move an action's tag could read the token.
   steps:
-    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
-    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-      with:
-        node-version-file: .node-version
-    - id: find
-      shell: bash
-      working-directory: apps/cloud
-      run: node scripts/findAddress.ts "$TO"
-      env:
-        TO: ${{ inputs.to }}
-        CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
-    - shell: bash
-      run: |
-        pnpm install --frozen-lockfile
-        pnpm turbo run build --filter=@moneymap/cloud^...
-        pnpm --filter @moneymap/cloud exec cf build --mode "$TO"
-      env:
-        TO: ${{ inputs.to }}
-        VITE_STAGING: ${{ inputs.to == 'staging' }}
-        # Only production has a former address, which then leads people here.
-        VITE_ADDRESS: ${{ inputs.to == 'production' && steps.find.outputs.address || '' }}
     # Before the deploy, so the version that's still online has to work with the new tables for a moment.
     - shell: bash
       working-directory: apps/cloud
@@ -52,5 +26,5 @@ runs:
       run: pnpm exec cf deploy --prebuilt --no-provision --force
       env:
         CLOUDFLARE_API_TOKEN: ${{ inputs.cloudflare-token }}
-        CLOUDFLARE_ACCOUNT_ID: ${{ steps.find.outputs.account }}
+        CLOUDFLARE_ACCOUNT_ID: ${{ inputs.account }}
         CF_SEND_TELEMETRY: "false"

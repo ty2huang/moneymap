@@ -28,7 +28,7 @@ runs:
         elif [[ $REQUIRED != true ]]; then
           echo "taggable=false" >>"$GITHUB_OUTPUT"
         else
-          echo "::error::GitHub can't release $COMMIT, because the workflows on main have changed since. Merge another release pull request, with the next version."
+          echo "::error::GitHub can't release $COMMIT, because the workflows on main have changed since. Start the release again."
           exit 1
         fi
       env:

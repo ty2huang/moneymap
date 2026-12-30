@@ -4,6 +4,9 @@ inputs:
   edition:
     description: staging or release. The release edition isn't signed.
     required: true
+  version:
+    description: What people see as its version. Empty on staging.
+    default: ""
   build:
     description: A number that's higher than that of the edition's builds before.
     required: true
@@ -11,8 +14,8 @@ inputs:
     description: Where to put it.
     required: true
   cloudflare-token:
-    description: Finds the cloud's address. Only pull requests can do without, and their app gets a made-up address.
-    default: ""
+    description: Finds the cloud's address.
+    required: true
 runs:
   using: composite
   # Pinned to commits, because whoever could move an action's tag could change the app.
@@ -28,7 +31,6 @@ runs:
         java-version: 17
     - uses: gradle/actions/setup-gradle@0723195856401067f7a2779048b490ace7a47d7c # v5
     - id: find
-      if: github.event_name != 'pull_request'
       shell: bash
       run: node apps/cloud/scripts/findAddress.ts "$DEPLOYMENT"
       env:
@@ -37,13 +39,13 @@ runs:
     - shell: bash
       run: |
         pnpm install --frozen-lockfile
-        # The first release adds the file.
-        MONEYMAP_VERSION=$(cat apps/mobile/VERSION || true) pnpm --filter @moneymap/mobile build:android
+        pnpm --filter @moneymap/mobile build:android
         mv apps/mobile/android/app/build/outputs/apk/release/*.apk "$FILE"
       env:
         FILE: ${{ inputs.file }}
         MONEYMAP_EDITION: ${{ inputs.edition }}
-        MONEYMAP_CLOUD: ${{ steps.find.outputs.address || 'https://moneymap.example' }}
+        MONEYMAP_VERSION: ${{ inputs.version }}
+        MONEYMAP_CLOUD: ${{ steps.find.outputs.address }}
         MONEYMAP_BUILD: ${{ inputs.build }}
         EXPO_NO_TELEMETRY: 1
         GRADLE_OPTS: -Dorg.gradle.caching=true

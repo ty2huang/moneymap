@@ -20,25 +20,20 @@ The names have no version in them, because the landing page links to the newest 
 
 None of it is signed with a certificate, so Windows warns about downloads opened by hand.
 
-## Release a new version
+## Releases
 
-Merge a pull request that only changes `apps/server/VERSION`, to a version such as `1.2.3`. That releases everything merged so far, with the workflow [Release the server](../.github/workflows/release.yml). Once the commit has been on staging, it builds the files, installs, updates and uninstalls them on GitHub's Windows and Linux computers, and tests the server with the web app that's online. Only then, and once it's approved, it publishes them.
-
-If something outside the code made it fail, re-run its failed jobs. Otherwise merge the fix, and then the next version. It only starts once the failed release is done, so reject that if it's still waiting for approval.
-
-Don't merge changes to the workflows before a release is approved. GitHub would refuse to publish it, and you'd need the next version.
+The server is released [together with everything else](../README.md#release), if anything that goes into it changed. [`changed.sh`](../.github/release/changed.sh) has the list.
 
 **Installed servers then update to that release by themselves, usually within a day**, so start with a release that you've tried. A server that's off does it later, and one where it failed 3 times only tries again when someone asks it to.
 
-- **The signing key** is the environment's secret `UPDATE_SIGNING_KEY`, an Ed25519 key that only approved runs on `main` can use. Servers only install what it signed. If it's lost, they can't update anymore, and everyone has to install the next version by hand. To replace it, first release a version that has both public keys in `internal/release`, still signed with the old one. Give servers weeks to install it before you sign with the new key, because those that missed it have to be updated by hand.
+- **The signing key** is the secret `UPDATE_SIGNING_KEY` of the environment `server-release`, an Ed25519 key that only runs on `main` can use. Servers only install what it signed. If it's lost, they can't update anymore, and everyone has to install the next version by hand. To replace it, first release a version that has both public keys in `internal/release`, still signed with the old one. Give servers weeks to install it before you sign with the new key, because those that missed it have to be updated by hand.
 - **Never delete or change a published release.** (Staging builds are [cleaned up](#the-staging-server).) Servers download the version they have, to go back to if the new one doesn't work, and don't update without it.
+- **GitHub's latest release always has to be one with a server**, because servers and the landing page look there. A release without a new server isn't marked as the latest.
 - **Servers from 0.2.0 and before** don't update themselves.
 
-Release a server a few days before the web app that needs it, so that people's servers have time to update. How to release the web app is in [apps/cloud](../apps/cloud/README.md#put-it-online).
+The release looks up the cloud's address and builds it into the server. Anyone can read it from there. The servers in its tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, which is why they also get production's former address. [How to move the cloud](../apps/cloud/README.md#move-to-a-domain) has the order.
 
-It looks up the cloud's address the way the web app's release does, and builds it into the server. Anyone can read it from there. The servers in the tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, so they have to update before it can change. That's why they also get production's former address. [How to move the cloud](../apps/cloud/README.md#move-to-a-domain) has the order.
-
-On pull requests that change this folder, the workflow or the version, it only builds and tests, on the same computers but with a made-up address. Most other changes are first tested with the installers in the next release's pull request, so only merge that once it passes, and nothing else was merged since.
+Pull requests don't run these tests, so [try a change to the installers on a computer](#try-it-on-your-computer) first.
 
 ## The staging server
 
@@ -53,11 +48,11 @@ To install the newest build:
 
 From then on it looks for a new build every few minutes, and installs it within 10 minutes, even if someone is using it. The app shows the pairing code to type on the staging web app, and so does http://localhost:47824 on the same computer.
 
-- **When there's a build:** the workflow [Staging](../.github/workflows/staging.yml) publishes one once the checks pass, if anything that goes into the server changed since the last. `staging/next-version.sh` has the list. The staging web app doesn't wait for it, so for some minutes that can need a newer server than there is.
+- **When there's a build:** the workflow [Staging](../.github/workflows/staging.yml) publishes one once the checks pass, if anything that goes into the server changed since the last. The staging web app doesn't wait for it, so for some minutes that can need a newer server than there is.
 - **Its version** is the one after the newest release, and a number that goes up with every build: `0.3.1-staging.4`, and after 0.4.0 is released, `0.4.1-staging.5`.
 - **Apart from releases:** the builds are pre-releases on GitHub, which production's landing page and real servers never look at. They're signed with a key of their own, the secret `UPDATE_SIGNING_KEY` of the environment `server-staging`, and neither server takes a version that the other's key signed. If it's lost, make a new one, put its public half in `internal/edition`, and install the next build by hand.
 - **The pre-release `staging`** has a copy of the newest build. The servers look for its manifest there, and the staging web app links to its other files. Each run of the workflow puts it right if it isn't. It also has the [Android app](../apps/mobile/README.md#try-it-on-staging).
-- **Old builds** are deleted after 30 days, except the newest 20. A server that was off for so long that its own build is gone has to be installed again. That keeps its records.
+- **Old builds** are deleted, except the newest 3. A server can't update without its own build, so one that was off for 3 of them has to be installed again. That keeps its records.
 
 To try it, move a household to it from another server on staging, or create a new one.
 

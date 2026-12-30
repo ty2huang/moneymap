@@ -1,0 +1,58 @@
+name: Test a web app with the released server
+description: >
+  Tests that a version of the web app and the cloud works with the server and the database that people have, because
+  servers update later. The checked out commit needs all of the git history, and the job the permission "deployments".
+inputs:
+  commit:
+    description: The full id of the version's commit.
+    required: true
+  going-back:
+    description: >
+      Whether it was online before. Then the version that's online now isn't tested, because the tables stay as they are
+      and it can be what's broken.
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - id: online
+      uses: ./.github/actions/online
+    - id: tables
+      uses: ./.github/actions/tables
+      with:
+        commit: ${{ inputs.commit }}
+    - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6
+    - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      with:
+        node-version-file: .node-version
+    - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
+      with:
+        go-version-file: apps/server/go.mod
+        cache-dependency-path: "**/go.sum"
+    - uses: ./.github/actions/released-server
+    - name: Test the new version
+      uses: ./.github/actions/e2e
+      with:
+        web: ${{ inputs.commit }}
+        server: ${{ env.MONEYMAP_SERVER }}
+        migrations: ${{ steps.tables.outputs.migrations }}
+    # An earlier release may have recorded them and then failed before it updated the database, so only what's online shows
+    # that it worked with them.
+    - id: online-before
+      if: inputs.going-back != 'true'
+      shell: bash
+      run: |
+        commits=()
+        for commit in $ONLINE; do
+          git -C "$MIGRATIONS" diff --quiet "$commit" -- . || commits+=("$commit")
+        done
+        echo "commits=${commits[*]}" >>"$GITHUB_OUTPUT"
+      env:
+        MIGRATIONS: ${{ steps.tables.outputs.migrations }}
+        ONLINE: ${{ steps.online.outputs.commits }}
+    - name: Test the version that's online with the new tables
+      if: steps.online-before.outputs.commits != ''
+      uses: ./.github/actions/e2e
+      with:
+        web: ${{ steps.online-before.outputs.commits }}
+        server: ${{ env.MONEYMAP_SERVER }}
+        migrations: ${{ steps.tables.outputs.migrations }}

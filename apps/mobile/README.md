@@ -39,7 +39,7 @@ The folders `android` and `ios` are generated from `app.config.ts`, so don't cha
 
 With `MONEYMAP_PHONE=apksim`, an `.apk` for x86_64 runs in [apksim](https://github.com/aglose/apksim) instead of an emulator. That takes far less time and memory, but isn't quite Android: it has no Chrome, so the test follows the sign-in link itself. It needs `apksim` and `adb` on the `PATH`, and Python with `grpcio`.
 
-On GitHub, every pull request that changes the app [tests it in apksim](../../.github/workflows/android.yml), and so does every merge that changes the app, the web app, the cloud or the server. If a pull request only changes the app's TypeScript, the new code [goes into an app that was built before](../../.github/actions/android-app/reuse.sh), which is faster and makes the same app. The label `phones` on a pull request also starts the test in an [Android emulator](../../.github/workflows/android-emulator.yml), and `iphone` in an [iPhone simulator](../../.github/workflows/iphone.yml). To start one of these again, remove its label and add it again. All of them keep the screenshots. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
+On GitHub, every pull request that changes the app [tests it in apksim](../../.github/workflows/android.yml) with the newest released server. So does every merge that changes the app, the web app, the cloud or the server, with the server from `main`. If a pull request only changes the app's TypeScript, the new code [goes into an app that was built before](../../.github/actions/android-app/reuse.sh), which is faster and makes the same app. The label `phones` on a pull request also starts the test in an [Android emulator](../../.github/workflows/android-emulator.yml), and `iphone` in an [iPhone simulator](../../.github/workflows/iphone.yml). To start one of these again, remove its label and add it again. All of them keep the screenshots. The iPhone's only shows if the app still works there. GitHub often has no Mac free for it, least of all on weekdays.
 
 ## Try it on staging
 
@@ -49,19 +49,15 @@ Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`]
 
 ## Release it
 
-To release the app, merge a pull request that only changes `apps/mobile/VERSION`, to a version such as `1.2.3`, and approve the release. That releases everything merged so far for the app. The first one adds the file.
+The app is released [together with everything else](../../README.md#release), if anything that goes into it changed. The web app and the cloud go first, because the app can need something new from them.
 
-If the pull request also changes `apps/web/VERSION`, one approval [releases the web app and the cloud](../cloud/README.md#put-it-online) too, and they go first. Do that if the app needs something new from them. The versions don't have to be the same.
-
-- **The pull request** tests the app in an Android emulator with the newest released server, like the label `phones` does. For the app alone, that's with the web app and the cloud that are online. It also builds the real app, signs it with a key that's only for the test, and checks that it starts. It fails until `ANDROID_CERTIFICATE` is stored, but can't see if the key itself is. Only merge it once it passes, and nothing was merged or released since.
-- **After the approval**, the app is signed first, so that a wrong key stops everything before it's online, and published last.
-- **If only publishing the app fails**, the web app and the cloud stay online. Re-run the failed job.
+The release tests the app in an Android emulator, like the label `phones` does, but with the newest released server. It also checks there that the real app starts, signed with a key that's only for the test. Then it signs the app with the real one before it publishes anything, so that a wrong key stops the whole release.
 
 Phones get it from the Downloads on the landing page, which link to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open Downloads on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
 
 ### The signing key
 
-Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does.
+Phones only install an update that's signed with the same key as the app they have. Make the key once, on your own computer, in a terminal with [OpenSSL](https://openssl-library.org). Macs and most Linux computers have it, and on Windows, Git Bash does. Steps 3 and 4 also need [GitHub's CLI](https://cli.github.com), signed in with `gh auth login --web`, or `winpty gh auth login --web` in Git Bash.
 
 1. Make the file `moneymap-android.pem`, which has the key and its certificate:
 
@@ -69,19 +65,23 @@ Phones only install an update that's signed with the same key as the app they ha
    MSYS_NO_PATHCONV=1 openssl req -x509 -newkey rsa:4096 -sha256 -days 10000 -nodes -subj "/CN=MoneyMap" -keyout moneymap-android.pem -out moneymap-android.pem
    ```
 
-2. Show its fingerprint, which isn't secret:
+2. Save the file in two safe places, such as a password manager and a USB drive that's kept somewhere else.
+3. Store it on GitHub, for the releases:
 
    ```
-   openssl x509 -in moneymap-android.pem -noout -fingerprint -sha256
+   gh secret set ANDROID_SIGNING_KEY --env web-release --repo ty2huang/moneymap < moneymap-android.pem
    ```
 
-3. Save the file in two safe places, such as a password manager and a USB drive that's kept somewhere else.
-4. On GitHub, under Settings > Environments > `web-release`, add the secret `ANDROID_SIGNING_KEY` with everything in the file.
-5. Under Settings > Secrets and variables > Actions > Variables, add the repository variable `ANDROID_CERTIFICATE` with the line from step 2.
-6. Delete the file from the computer.
+4. Store its fingerprint too, which isn't secret:
 
-**If the key is lost**, nobody can update the app. Everyone has to uninstall it, install one that's signed with a new key, sign in again and have the phone approved again. The records are safe on the home computer, but edits that a phone hasn't sent yet are gone. GitHub never shows a secret again, so only the copies from step 3 can bring it back.
+   ```
+   gh variable set ANDROID_CERTIFICATE --repo ty2huang/moneymap --body "$(openssl x509 -in moneymap-android.pem -noout -fingerprint -sha256)"
+   ```
+
+5. Delete the file from the computer.
+
+**If the key is lost**, nobody can update the app. Everyone has to uninstall it, install one that's signed with a new key, sign in again and have the phone approved again. The records are safe on the home computer, but edits that a phone hasn't sent yet are gone. GitHub never shows a secret again, so only the copies from step 2 can bring it back.
 
 **If someone else gets it**, they can make an "update" that phones accept. Make a new key then, which means the same for everyone as losing it.
 
-After changing the key, or the cloud's address, release the app again.
+After changing the key, or the cloud's address, start a release that publishes everything.

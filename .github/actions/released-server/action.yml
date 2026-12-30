@@ -1,0 +1,14 @@
+name: Get the released server
+description: Downloads the newest released server for x64 Linux, and has the tests after it use that instead of this commit's.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        version=$(gh release view --json tagName --jq .tagName)
+        gh release download "$version" --pattern moneymap-server-linux-amd64.tar.gz --output - | tar -xz -C "$RUNNER_TEMP"
+        "$RUNNER_TEMP/moneymap-server" version
+        echo "MONEYMAP_SERVER=$RUNNER_TEMP/moneymap-server" >>"$GITHUB_ENV"
+      env:
+        GH_REPO: ${{ github.repository }}
+        GH_TOKEN: ${{ github.token }}

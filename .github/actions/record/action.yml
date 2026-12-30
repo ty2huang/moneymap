@@ -7,17 +7,33 @@ inputs:
   commit:
     description: Its full id.
     required: true
+  version:
+    description: What it was released as.
+    required: true
+  state:
+    description: >
+      "success", or "in_progress" before a deploy. Until the record gets the state "success" too, releases and tests
+      expect that the deploy could have failed at any point.
+    default: success
+outputs:
+  id:
+    description: The record's number.
+    value: ${{ steps.record.outputs.id }}
 runs:
   using: composite
   steps:
-    - shell: bash
+    - id: record
+      shell: bash
       run: |
-        id=$(jq --null-input --arg ref "$COMMIT" --arg environment "$ENVIRONMENT" \
-          '{$ref, $environment, auto_merge: false, required_contexts: []}' |
+        id=$(jq --null-input --arg ref "$COMMIT" --arg environment "$ENVIRONMENT" --arg description "$VERSION" \
+          '{$ref, $environment, $description, auto_merge: false, required_contexts: []}' |
           gh api "repos/$GH_REPO/deployments" --input - --jq .id)
-        gh api "repos/$GH_REPO/deployments/$id/statuses" -f state=success --silent
+        gh api "repos/$GH_REPO/deployments/$id/statuses" -f state="$STATE" --silent
+        echo "id=$id" >>"$GITHUB_OUTPUT"
       env:
         COMMIT: ${{ inputs.commit }}
         ENVIRONMENT: ${{ inputs.environment }}
+        VERSION: ${{ inputs.version }}
+        STATE: ${{ inputs.state }}
         GH_REPO: ${{ github.repository }}
         GH_TOKEN: ${{ github.token }}

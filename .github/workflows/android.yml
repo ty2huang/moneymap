@@ -8,10 +8,10 @@ on:
       - .github/actions/android-app/**
       - .github/actions/apksim/**
       - .github/actions/maestro/**
+      - .github/actions/released-server/**
       - .github/workflows/android.yml
       - .node-version
       - apps/mobile/**
-      - "!apps/mobile/VERSION"
       - e2e/**
       - "!e2e/*.spec.ts"
       - package.json
@@ -32,7 +32,6 @@ on:
       - .github/workflows/android.yml
       - .node-version
       - apps/**
-      - "!apps/*/VERSION"
       - "!apps/server/desktop/**"
       - e2e/**
       - package.json
@@ -69,6 +68,10 @@ jobs:
         uses: ./.github/actions/android-app
       - uses: ./.github/actions/maestro
       - uses: ./.github/actions/apksim
+      # People's servers update later than the app can, so a change to the app has to work with the server that they have.
+      # Merges test it with the newest one.
+      - if: github.event_name == 'pull_request'
+        uses: ./.github/actions/released-server
       - run: pnpm e2e:phone
         env:
           MONEYMAP_APP: ${{ steps.app.outputs.apk }}

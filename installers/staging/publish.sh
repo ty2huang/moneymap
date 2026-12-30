@@ -7,7 +7,7 @@ version=$1 files=$(cd "$2" && pwd)
 cd "$(dirname "$0")/../.."
 
 builds=$(installers/staging/builds.sh)
-if grep --quiet --fixed-strings "v$version $GITHUB_SHA " <<<"$builds"; then
+if grep --quiet --line-regexp --fixed-strings "v$version $GITHUB_SHA" <<<"$builds"; then
   echo "An earlier attempt published it"
   exit
 fi

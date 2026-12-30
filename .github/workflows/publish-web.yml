@@ -1,0 +1,121 @@
+name: Publish the web app and the cloud
+
+# A part of the workflows "Release MoneyMap" and "Go back to an earlier web app".
+on:
+  workflow_call:
+    inputs:
+      commit:
+        description: The full id of what to put online.
+        type: string
+        required: true
+      version:
+        description: What it was released as.
+        type: string
+        required: true
+      published:
+        description: What .github/release/published.sh said before the tests.
+        type: string
+        required: true
+      going-back:
+        description: Whether it was online before.
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  deployments: write
+
+jobs:
+  publish:
+    name: Put it online
+    # Without this, it could be skipped because the release left out another part.
+    if: "!cancelled()"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: web-release
+    outputs:
+      address: ${{ steps.build.outputs.address }}
+    steps:
+      # An earlier commit may not have what this checks with.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - run: .github/release/check-unchanged.sh
+        env:
+          PUBLISHED: ${{ inputs.published }}
+          VERSION: ${{ inputs.version }}
+          COMMIT: ${{ inputs.commit }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      - id: build
+        uses: ./.github/actions/build-cloud
+        with:
+          to: production
+          version: ${{ inputs.version }}
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      # Before anything changes, so that the job doesn't have to deploy again if this fails.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-pages
+          path: apps/web/dist/**/index.html
+          # As long as GitHub can re-run the check.
+          retention-days: 30
+          overwrite: true
+      # Before they're updated, because the update stays even if the deploy fails. Going back updates none, and what's
+      # recorded last has to stay the newest.
+      - name: Record whose tables the database gets
+        if: "!inputs.going-back"
+        uses: ./.github/actions/record
+        with:
+          environment: web-app-tables
+          commit: ${{ inputs.commit }}
+          version: ${{ inputs.version }}
+      # GitHub's own record of this job, in web-release, has the commit of the workflow instead of the released one.
+      - name: Record that it's about to be online
+        id: record
+        uses: ./.github/actions/record
+        with:
+          environment: web-app
+          commit: ${{ inputs.commit }}
+          version: ${{ inputs.version }}
+          state: in_progress
+      - uses: ./.github/actions/deploy
+        with:
+          account: ${{ steps.build.outputs.account }}
+          cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          database-url: ${{ secrets.DATABASE_URL }}
+      - name: Record that it's online
+        run: gh api "repos/$GH_REPO/deployments/$RECORD/statuses" -f state=success --silent
+        env:
+          RECORD: ${{ steps.record.outputs.id }}
+          GH_REPO: ${{ github.repository }}
+          GH_TOKEN: ${{ github.token }}
+
+  # A job of its own, so that re-running it doesn't deploy again.
+  check:
+    name: Check that it's online
+    needs: publish
+    if: "!cancelled() && needs.publish.result == 'success'"
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: web-pages
+          path: apps/web/dist
+      - run: node scripts/checkLive.ts "$ADDRESS"
+        working-directory: apps/cloud
+        env:
+          ADDRESS: ${{ needs.publish.outputs.address }}
