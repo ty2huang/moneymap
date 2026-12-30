@@ -1482,8 +1482,10 @@ func (x *InspectBackupResponse) GetCurrency() string {
 
 type RestoreBackupRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// As in InspectBackupRequest. The key only opens this file. Restoring keeps this computer's recovery key.
-	Path          string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Absolute path to the backup file.
+	Path string `protobuf:"bytes,1,opt,name=path,proto3" json:"path,omitempty"`
+	// Supply the original key if needed, as in InspectBackupRequest. The server uses it only to open this file
+	// and keeps its own recovery key for future backups.
 	RecoveryKey   string `protobuf:"bytes,2,opt,name=recovery_key,json=recoveryKey,proto3" json:"recovery_key,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

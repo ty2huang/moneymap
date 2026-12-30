@@ -775,13 +775,16 @@ export const InspectBackupResponseSchema: GenMessage<InspectBackupResponse> = /*
  */
 export type RestoreBackupRequest = Message<"moneymap.control.v1.RestoreBackupRequest"> & {
   /**
-   * As in InspectBackupRequest. The key only opens this file. Restoring keeps this computer's recovery key.
+   * Absolute path to the backup file.
    *
    * @generated from field: string path = 1;
    */
   path: string;
 
   /**
+   * Supply the original key if needed, as in InspectBackupRequest. The server uses it only to open this file
+   * and keeps its own recovery key for future backups.
+   *
    * @generated from field: string recovery_key = 2;
    */
   recoveryKey: string;

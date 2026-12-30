@@ -64,6 +64,7 @@ type Backups struct {
 	keys           *keys
 	failure        failure
 	arrivalProblem error
+	arrivalUnsaved bool
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
 	task            *Task // the latest one, or nil
@@ -186,6 +187,9 @@ func (b *Backups) changeLocked(ctx context.Context, do func(*settings)) error {
 		return err
 	}
 	err = fileswap.Write(ctx, b.settingsPath(), data)
+	if err == nil {
+		b.arrivalUnsaved = false
+	}
 	b.isFolderDurable = err == nil || b.isFolderDurable && next.Folder == b.settings.Folder
 	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
 		// The file has the new ones, so a restart would use them too.

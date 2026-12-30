@@ -85,12 +85,13 @@ func (b *Backups) arrivalResult(ctx context.Context, householdID string, problem
 		pending = ""
 	}
 	b.arrivalProblem = problem
-	if b.settings.PendingArrival == pending {
+	if b.settings.PendingArrival == pending && !b.arrivalUnsaved {
 		return
 	}
 	if err := b.changeLocked(ctx, func(s *settings) { s.PendingArrival = pending }); err != nil {
 		// Even with a full disk, keep trying while this server is running.
 		b.settings.PendingArrival = pending
+		b.arrivalUnsaved = true
 		slog.Error("saving whether to retry the incoming backup", "error", err)
 	}
 }

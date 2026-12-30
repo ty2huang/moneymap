@@ -253,8 +253,10 @@ message InspectBackupResponse {
 }
 
 message RestoreBackupRequest {
-  // As in InspectBackupRequest. The key only opens this file. Restoring keeps this computer's recovery key.
+  // Absolute path to the backup file.
   string path = 1;
+  // Supply the original key if needed, as in InspectBackupRequest. The server uses it only to open this file
+  // and keeps its own recovery key for future backups.
   string recovery_key = 2;
 }
 message RestoreBackupResponse {

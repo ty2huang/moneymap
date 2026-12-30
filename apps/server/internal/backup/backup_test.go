@@ -844,6 +844,26 @@ func TestArrivalRetryStaysLocalAfterChangingFoldersAndRestarting(t *testing.T) {
 	}
 }
 
+func TestArrivalRetryIsSavedOnceSettingsAreWritable(t *testing.T) {
+	f := setUp(t)
+	f.addSample()
+	f.blockSettings()
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	f.arrivalResult(cancelled, household.ID, ErrBusy, false)
+	if err := os.RemoveAll(f.settingsPath()); err != nil {
+		t.Fatal(err)
+	}
+	f.arrivalResult(t.Context(), household.ID, fs.ErrPermission, true)
+	f.reopen()
+	if err := f.retryArrival(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if files := f.list(); len(files) != 1 {
+		t.Fatalf("lost the retry on restart: %v", files)
+	}
+}
+
 func TestLocalArrivalFailureDoesNotBlockScheduledBackups(t *testing.T) {
 	ctx := t.Context()
 	f := setUp(t)
