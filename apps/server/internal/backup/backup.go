@@ -59,12 +59,14 @@ type Backups struct {
 	startWithin time.Duration
 	slow        singleflight.Group // for soon
 
-	mu             sync.Mutex
-	settings       settings
-	keys           *keys
-	failure        failure
-	arrivals       map[string]*arrival
-	reloadArrivals bool
+	mu           sync.Mutex
+	settings     settings
+	keys         *keys
+	failure      failure
+	arrivals     map[string]*arrival
+	discoveryErr error
+	unreadStages map[string]unreadStage
+	fallbackErr  error
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
 	task            *Task // the latest one, or nil
@@ -95,6 +97,9 @@ type settings struct {
 	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
 	// again.
 	FailedFor string `json:"failedFor,omitempty"`
+	// ArrivalDueFor follows the household if the owner changes the scheduled folder
+	// before the first backup of a move that had no usable staged copy.
+	ArrivalDueFor string `json:"arrivalDueFor,omitempty"`
 }
 
 type latest struct {
@@ -130,7 +135,7 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	b.arrivals = make(map[string]*arrival)
 	if err := b.loadArrivals(); err != nil {
 		slog.Warn("loading pending backups", "error", err)
-		b.reloadArrivals = true
+		b.discoveryErr = folderError(err)
 	}
 	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
 		// The saved assignment can identify more pending backups after New. Each
@@ -266,8 +271,21 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	if !status.LatestAt.IsZero() {
 		status.FileAt = b.settings.Latest.At
 	}
+	status.Problem = b.discoveryErr
+	if b.settings.ArrivalDueFor == householdID {
+		status.Problem = b.fallbackErr
+		if status.Problem == nil {
+			status.Problem = ErrBusy
+		}
+	}
 	if b.failure.householdID == householdID {
 		status.Problem = b.failure.err
+	}
+	for _, stage := range b.unreadStages {
+		if stage.householdID == householdID {
+			status.Problem = stage.problem
+			break
+		}
 	}
 	for _, a := range b.arrivals {
 		if a.made.HouseholdID == householdID {
@@ -530,7 +548,7 @@ func (b *Backups) isDue(ctx context.Context) bool {
 	b.mu.Lock()
 	current, isFailing := b.settings, household.ID == b.settings.FailedFor || household.ID == b.failure.householdID
 	b.mu.Unlock()
-	if isFailing {
+	if isFailing || current.ArrivalDueFor == household.ID {
 		return true
 	}
 	now := b.now().In(records.TimeZone)
@@ -609,6 +627,7 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 	case ctx.Err() != nil:
 	case err == nil:
 		b.tidy(ctx, folder)
+		b.finishFallback(ctx, household.ID)
 		b.setResult(ctx, failure{})
 	case errors.Is(err, errNothingSaved):
 		b.setResult(ctx, failure{})
@@ -791,8 +810,8 @@ func (b *Backups) workspace(ctx context.Context) (path string, done func(), err 
 	}, nil
 }
 
-// List returns this household's backups in the chosen folder and the standard one, newest first. It leaves out a
-// chosen folder that it can't open.
+// List returns this household's backups in the chosen folder and the standard one, newest first.
+// If one of two folders is unavailable it still returns backups in the other.
 func (b *Backups) List() ([]Backup, error) {
 	household, paired := b.records.Household()
 	if !paired {
@@ -802,20 +821,30 @@ func (b *Backups) List() ([]Backup, error) {
 	return backups, err
 }
 
-// ListFor is List for a caller that has the records open, like StatusFor. isWhole is false if the chosen folder didn't
-// open soon, or may not be the right one.
+// ListFor is List for a caller that has the records open, like StatusFor. isWhole is false if
+// either folder didn't open soon, or the chosen folder may not be the right one.
 func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Backup, isWhole bool, err error) {
 	b.mu.Lock()
 	chosen := b.settings.Folder
 	b.mu.Unlock()
 	now := b.now()
-	if backups, err = list(b.standardFolder(), householdID, now); err != nil && !errors.Is(err, fs.ErrNotExist) {
-		return nil, false, err
-	}
+	backups, localErr := list(b.standardFolder(), householdID, now)
 	if chosen == "" || chosen == b.standardFolder() {
-		return backups, true, nil
+		if errors.Is(localErr, fs.ErrNotExist) {
+			// Windows can also report a missing path when the folder is a regular file.
+			if _, statErr := os.Stat(b.standardFolder()); errors.Is(statErr, fs.ErrNotExist) {
+				return nil, true, nil
+			}
+		}
+		return backups, localErr == nil, localErr
 	}
 	more, err := b.listSoon(ctx, chosen, householdID, now)
+	if localErr != nil {
+		if err != nil && len(more) == 0 {
+			return nil, false, errors.Join(localErr, err)
+		}
+		slog.Warn("listing local backups", "error", localErr)
+	}
 	if err != nil {
 		slog.Warn("listing backups", "error", err)
 	}
@@ -826,7 +855,7 @@ func (b *Backups) ListFor(ctx context.Context, householdID string) (backups []Ba
 		}
 	}
 	newestFirst(backups, now)
-	return backups, err == nil, nil
+	return backups, localErr == nil && err == nil, nil
 }
 
 // listSoon gives up on a drive that doesn't answer. It can return backups and an error, if the folder may not be the right

@@ -116,12 +116,14 @@ func TestPendingBackupsBecomeReadableAfterStartup(t *testing.T) {
 	}
 	defer func() { _ = os.Chmod(dir, 0o700) }()
 	f.reopen()
+	wantProblem(t, f.status().Problem, FolderNotAllowed)
 	if err := f.retryArrival(t.Context()); !errors.Is(err, os.ErrPermission) {
 		t.Fatalf("expected a pending folder error, got %v", err)
 	}
 	if err := os.Chmod(dir, 0o700); err != nil {
 		t.Fatal(err)
 	}
+	wantProblem(t, f.status().Problem, FolderNotAllowed)
 	if err := f.retryArrival(t.Context()); err != nil {
 		t.Fatal(err)
 	}

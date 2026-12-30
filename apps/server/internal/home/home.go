@@ -126,7 +126,8 @@ func (h *Home) path() string { return filepath.Join(h.options.Dir, "assignment.j
 // Assign switches to a new assignment. If the household is gone from it, the server stops serving it and keeps its
 // records.
 func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error {
-	if h.isSaved.Load() && proto.Equal(assignment, h.assignment.Load()) {
+	previous := h.assignment.Load()
+	if h.isSaved.Load() && proto.Equal(assignment, previous) {
 		return nil
 	}
 	h.isSaved.Store(false)
@@ -138,7 +139,18 @@ func (h *Home) Assign(ctx context.Context, assignment *cloudv1.Assignment) error
 		return err
 	}
 	if err := fileswap.Write(ctx, h.path(), data); err != nil {
-		return err
+		confirmed := assignment.GetHousehold() != nil && assignment.GetMoveId() != "" && assignment.GetMovingOut() == nil &&
+			previous.GetMoveId() == assignment.GetMoveId() &&
+			(previous.GetMovingIn().GetId() == assignment.GetHousehold().GetId() || proto.Equal(previous, assignment))
+		if !errors.Is(err, fileswap.ErrNotDurable) || !confirmed {
+			return err
+		}
+		if err := fileswap.SyncLocal(ctx, h.path()); err != nil {
+			// Both files are installed. Keep serving, but don't mark the assignment
+			// saved so that the next delivery retries it.
+			slog.Warn("the confirmed move may not survive a power cut", "error", err)
+			return nil
+		}
 	}
 	h.isSaved.Store(true)
 	return nil

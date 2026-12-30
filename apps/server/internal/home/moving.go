@@ -108,6 +108,10 @@ func (h *Home) copyRecords(
 		if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), arrival, arrival+".backup"); err != nil {
 			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 		}
+		// An earlier rename can have installed the file but failed to sync the data directory.
+		if err := fileswap.SyncLocal(ctx, arrival); err != nil {
+			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+		}
 		return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
 	} else if !errors.Is(err, fs.ErrNotExist) {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
@@ -274,7 +278,14 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 		return err
 	}
 	if err := fileswap.RenameLocal(ctx, arrival, path); err != nil {
-		return err
+		if !errors.Is(err, fileswap.ErrNotDurable) {
+			return err
+		}
+		// The incoming database already has its live name. The assignment write will
+		// also sync this directory, but repeating the swap would displace the new records.
+		if err := fileswap.SyncLocal(ctx, path); err != nil {
+			slog.Warn("the installed database may not survive a power cut", "error", err)
+		}
 	}
 	h.options.Backups.PublishArrival(ctx, moveID)
 	return nil
