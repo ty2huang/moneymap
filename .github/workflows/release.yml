@@ -1,8 +1,8 @@
 name: Release MoneyMap
 
 # Starting it by hand on main releases the server, the web app, the cloud and the Android app with one version. What has the
-# same code as in production is left out. A pull request only runs the tests of the parts that it changes, so that a release
-# never is the first to run them.
+# same code as in production is left out. Its tests don't run in pull requests, because nothing is published or tagged if one
+# fails.
 #
 # The run's number is the Android app's build number. Renaming this file would start it again, and phones refuse an app
 # with a lower one.
@@ -16,19 +16,14 @@ on:
         description: Also publish what hasn't changed, for example for a new signing key
         type: boolean
         default: false
-  pull_request:
-    paths-ignore:
-      - "**/*.md"
-      - docs/**
 
 permissions:
   contents: read
 
 concurrency:
   # Shared with going back to an earlier web app, because everything is tested with what's in production.
-  group: ${{ github.event_name == 'workflow_dispatch' && 'release' || format('release-{0}', github.ref) }}
-  queue: ${{ github.event_name == 'workflow_dispatch' && 'max' || 'single' }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: release
+  queue: max
 
 env:
   # What the tests update from.
@@ -48,14 +43,14 @@ jobs:
       contents: read
       deployments: read
     outputs:
-      version: ${{ steps.plan.outputs.version || '0.0.2' }}
+      version: ${{ steps.plan.outputs.version }}
       previous: ${{ steps.plan.outputs.previous }}
       published: ${{ steps.plan.outputs.published }}
-      server: ${{ steps.plan.outputs.server || steps.changed.outputs.server }}
-      web: ${{ steps.plan.outputs.web || steps.changed.outputs.web }}
-      app: ${{ steps.plan.outputs.app || steps.changed.outputs.app }}
+      server: ${{ steps.plan.outputs.server }}
+      web: ${{ steps.plan.outputs.web }}
+      app: ${{ steps.plan.outputs.app }}
     steps:
-      - if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+      - if: github.ref != 'refs/heads/main'
         run: |
           echo "::error::Releases are only made from main."
           exit 1
@@ -63,20 +58,7 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
-      # The first parent is what the pull request merges into. The other paths are what only tests use.
-      - id: changed
-        if: github.event_name == 'pull_request'
-        run: |
-          changed() {
-            local result
-            result=$(.github/release/changed.sh "$1" HEAD^ HEAD .github/release .github/workflows/release.yml "${@:2}")
-            echo "$1=$result" >>"$GITHUB_OUTPUT"
-          }
-          changed server installers/test
-          changed web .github/actions/{e2e,online,released-server,tables,test-web} e2e ':!e2e/phone'
-          changed app
       - id: plan
-        if: github.event_name == 'workflow_dispatch'
         run: .github/release/plan.sh
         env:
           VERSION: ${{ inputs.version }}
@@ -84,8 +66,7 @@ jobs:
           ANDROID_CERTIFICATE: ${{ vars.ANDROID_CERTIFICATE }}
           GH_REPO: ${{ github.repository }}
           GH_TOKEN: ${{ github.token }}
-      - if: github.event_name == 'workflow_dispatch'
-        uses: ./.github/actions/staged
+      - uses: ./.github/actions/staged
         with:
           commit: ${{ github.sha }}
 
@@ -95,8 +76,8 @@ jobs:
     if: needs.plan.outputs.server == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 20
-    # The token can be kept in production, which pull requests can't use. An empty name means no environment.
-    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
+    # The token can be kept in it.
+    environment: production
     env:
       VERSION: ${{ needs.plan.outputs.version }}
     steps:
@@ -113,7 +94,6 @@ jobs:
           cache-dependency-path: "**/go.sum"
       - name: Find the cloud's address
         id: live
-        if: github.event_name == 'workflow_dispatch'
         run: node apps/cloud/scripts/findAddress.ts production
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -122,8 +102,8 @@ jobs:
           mkdir for-tests
           echo "${FORMER_CLOUD#https://}" >for-tests/former-host
         env:
-          CLOUD: ${{ steps.live.outputs.address || 'https://moneymap.example' }}
-          FORMER_CLOUD: ${{ steps.live.outputs.former || 'https://former.moneymap.example' }}
+          CLOUD: ${{ steps.live.outputs.address }}
+          FORMER_CLOUD: ${{ steps.live.outputs.former }}
       - name: Build what the tests update from, and a server that doesn't start
         run: |
           # Only these two trust this key.
@@ -424,8 +404,7 @@ jobs:
     if: needs.plan.outputs.app == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    # An empty name means no environment.
-    environment: ${{ github.event_name == 'workflow_dispatch' && 'production' || '' }}
+    environment: production
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -454,12 +433,9 @@ jobs:
           path: MoneyMap.apk
           retention-days: 3
 
-  # Not in pull requests, because an emulator takes a lot. Those test the app in apksim, see android.yml, and can start an
-  # emulator with a label.
   test-app:
     name: Test the Android app
     needs: build-app
-    if: github.event_name == 'workflow_dispatch'
     uses: ./.github/workflows/android-emulator.yml
     with:
       release: true
@@ -481,7 +457,7 @@ jobs:
       ]
     # What isn't in the release was skipped. A job that took too long counts as cancelled, not as failed.
     if: >-
-      !cancelled() && github.event_name == 'workflow_dispatch' && needs.plan.result == 'success' &&
+      !cancelled() && needs.plan.result == 'success' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
     timeout-minutes: 10

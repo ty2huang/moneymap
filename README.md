@@ -45,9 +45,9 @@ This picks who you are from a list instead of signing in. To try signing in and 
 
 ## GitHub checks
 
-- **Pull requests** test what they change and what uses it ([needed](.github/actions/needed/action.yml) decides): the phone app alone for a change to it, everything for the contract, and only formatting for docs. Tests on Windows are for the server and its desktop app. The phone app [has a test of its own too](apps/mobile/README.md#test-it). Changes to the [installers](installers/README.md) also try them, on the same computers as a release.
+- **Pull requests** test what they change and what uses it ([needed](.github/actions/needed/action.yml) decides): the phone app alone for a change to it, everything for the contract, and only formatting for docs. Tests on Windows are for the server and its desktop app. The phone app [has a test of its own too](apps/mobile/README.md#test-it).
 - **Merges** don't repeat the checks if the pull request's passed with exactly the same code. If `main` had moved on in between, or production got a new web app, they all run.
-- **Release tests** run on every pull request that changes a part, so that a release never is the first to run them. For the server, that's installing, updating and uninstalling it on all the systems it supports, and using it with the web app that's online. For the web app and the cloud, it's using them with the newest released server. For the Android app, it's building the real one. Only the Android emulator waits for the release, because it takes a lot, and apksim already does the same test. That's also where the real Android app first starts. If it doesn't, nothing is published.
+- **Release tests** only run in a [release](#release), because nothing is published or tagged if one fails. For the server, that's installing, updating and uninstalling it on all the systems it supports. For the web app and the cloud, it's using them with the newest released server. For the Android app, it's building the real one and trying it in an emulator.
 
 ## Release
 

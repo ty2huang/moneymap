@@ -51,8 +51,7 @@ Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`]
 
 The app is released [together with everything else](../../README.md#release), if anything that goes into it changed. The web app and the cloud go first, because the app can need something new from them.
 
-- **Pull requests** that change the app build the real app and sign it with a key that's only for the test. The test in apksim uses the newest released server, because that's what people have.
-- **The release** tests the app in an Android emulator, like the label `phones` does, but with the newest released server. It also checks there that the real app starts. Then it signs the app before it publishes anything, so that a wrong key stops the whole release.
+The release tests the app in an Android emulator, like the label `phones` does, but with the newest released server. It also checks there that the real app starts, signed with a key that's only for the test. Then it signs the app with the real one before it publishes anything, so that a wrong key stops the whole release.
 
 Phones get it from the Downloads on the landing page, which link to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open Downloads on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
 

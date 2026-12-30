@@ -7,7 +7,7 @@
 
 Merging only puts a change on staging. The maintainer [releases](README.md#release) all parts together, with one version: first the server, then the web app and the cloud, then the Android app. The web app and the cloud are new for everyone at once, but home servers take a day or longer to update, and people update the Android app themselves. So every part meets older versions of the others.
 
-- The web app and the Android app have to work with the newest released server, not only with the one in the same pull request. Hide what that can't do yet. For that, raise `Protocol` in `apps/server/internal/live` and `PROTOCOL` in `packages/client/src/data/client.ts` with the change, and compare with the `protocol` in the server's `Welcome`.
+- The web app and the Android app have to work with the newest released server, not only with the one in the same pull request. Pull requests test the Android app with it, but the web app is only tested with it in a release, which stops if that fails. Hide what that server can't do yet. For that, raise `Protocol` in `apps/server/internal/live` and `PROTOCOL` in `packages/client/src/data/client.ts` with the change, and compare with the `protocol` in the server's `Welcome`.
 - `OLDEST_SERVER_PROTOCOL` in `client.ts` is the oldest server that the apps open. Only raise it to one that has been released, because the apps ask people with an older server to update it before they can do anything.
 - The server and the cloud have to work with older apps: the web app that's online now, and the Android apps that people have. If they need something new from an app, they also have to work without that.
 - Migrations of the cloud's database only add things, because the version that's online keeps running on the new tables.

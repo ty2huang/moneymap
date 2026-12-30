@@ -33,7 +33,7 @@ The server is released [together with everything else](../README.md#release), if
 
 The release looks up the cloud's address and builds it into the server. Anyone can read it from there. The servers in its tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, which is why they also get production's former address. [How to move the cloud](../apps/cloud/README.md#move-to-a-domain) has the order.
 
-Pull requests that change the server run the same tests on the same computers, but with a made-up address.
+Pull requests don't run these tests, so [try a change to the installers on a computer](#try-it-on-your-computer) first.
 
 ## The staging server
 
