@@ -103,6 +103,83 @@ func TestReusingAStageRequiresSyncingItsDirectory(t *testing.T) {
 	}
 }
 
+func TestStageBecomesReadableAfterTheHouseholdLeaves(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	for _, confirmed := range []bool{true, false} {
+		name := "cancelled"
+		if confirmed {
+			name = "confirmed"
+		}
+		t.Run(name, func(t *testing.T) {
+			f := setUp(t)
+			f.edit()
+			ctx := t.Context()
+			id := uuid.NewString()
+			snapshot := filepath.Join(f.dataDir, "arrival.db")
+			stage := snapshot + ".backup"
+			if err := f.records.Snapshot(ctx, snapshot); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.StageArrival(ctx, household.ID, snapshot, stage); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.Chmod(stage, 0o000); err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = os.Chmod(stage, 0o700) }()
+			if confirmed {
+				if err := f.CommitArrival(ctx, household.ID, id, snapshot, stage); err != nil {
+					t.Fatal(err)
+				}
+			}
+			f.records.household = nil
+			f.reopen()
+			if !f.RetainArrival(household.ID, id, stage, false) {
+				t.Fatal("discarded a stage before it could be checked")
+			}
+			if err := os.Chmod(stage, 0o500); err != nil {
+				t.Fatal(err)
+			}
+			if confirmed {
+				if err := os.Chmod(f.fallbackPath(), 0o000); err != nil {
+					t.Fatal(err)
+				}
+				f.reopen()
+				if !f.RetainArrival(household.ID, id, stage, false) {
+					t.Fatal("discarded a stage before its fallback could be checked")
+				}
+				if err := os.Chmod(f.fallbackPath(), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				f.reopen()
+				if !f.RetainArrival(household.ID, id, stage, false) {
+					t.Fatal("ignored the saved confirmation after the household left")
+				}
+			} else if err := f.retryArrival(ctx); !errors.Is(err, os.ErrPermission) {
+				t.Fatalf("expected cleanup to fail until writable, got %v", err)
+			}
+			if err := os.Chmod(stage, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.retryArrival(ctx); err != nil {
+				t.Fatal(err)
+			}
+			want := 0
+			if confirmed {
+				want = 1
+			}
+			if got := f.countIn(f.standardFolder()); got != want {
+				t.Fatalf("got %d backups, want %d", got, want)
+			}
+			if _, err := os.Stat(stage); !errors.Is(err, os.ErrNotExist) || len(f.unreadStages) != 0 {
+				t.Fatalf("staged backup still pending: %v", err)
+			}
+		})
+	}
+}
+
 func TestUnfinishedStageBecomesReadableAfterFallback(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("needs an account that file permissions apply to")

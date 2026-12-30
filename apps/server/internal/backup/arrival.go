@@ -96,10 +96,10 @@ func readArrival(dir string) (*arrival, error) {
 	}
 	var made latest
 	if err := json.Unmarshal(data, &made); err != nil {
-		return nil, err
+		return nil, &Error{Damaged, err}
 	}
 	if at, ok := madeAt(made.File, made.HouseholdID); !ok || !at.Equal(made.At) || filepath.Base(made.File) != made.File {
-		return nil, fmt.Errorf("invalid backup name in %s", dir)
+		return nil, &Error{Damaged, fmt.Errorf("invalid backup name in %s", dir)}
 	}
 	return &arrival{dir: dir, made: &made, problem: ErrBusy}, nil
 }
@@ -299,16 +299,26 @@ type unreadStage struct {
 	problem     error
 }
 
-func (s unreadStage) load(moveID string) (*arrival, error) {
-	if !s.confirmed {
+func (b *Backups) loadStage(moveID string, s *unreadStage) (*arrival, error) {
+	if b.fallback.MoveID == moveID && b.fallback.HouseholdID == s.householdID {
+		s.fallback = true
+	}
+	if !s.confirmed && !s.fallback {
 		id, err := os.ReadFile(filepath.Join(s.dir, "confirmed"))
 		if errors.Is(err, fs.ErrNotExist) {
-			return nil, nil
-		}
-		if err != nil {
+			// A failed scan may have hidden the only proof of confirmation.
+			if b.fallback.MoveID == "" && b.discoveryErr != nil {
+				if err := b.loadFallback(); err != nil {
+					return nil, err
+				}
+				s.fallback = b.fallback.MoveID == moveID && b.fallback.HouseholdID == s.householdID
+			}
+			if !s.fallback {
+				return nil, nil
+			}
+		} else if err != nil {
 			return nil, err
-		}
-		if string(id) != moveID {
+		} else if string(id) != moveID {
 			return nil, fmt.Errorf("wrong move ID in %s", s.dir)
 		}
 	}
@@ -334,14 +344,15 @@ func (b *Backups) RetainArrival(householdID, moveID, stage string, confirmed boo
 	if a := b.arrivals[moveID]; a != nil {
 		return a.dir == stage
 	}
-	s := unreadStage{householdID: householdID, dir: stage, confirmed: confirmed,
-		fallback: b.fallback.MoveID == moveID && b.fallback.HouseholdID == householdID}
-	a, err := s.load(moveID)
+	s := unreadStage{householdID: householdID, dir: stage, confirmed: confirmed}
+	a, err := b.loadStage(moveID, &s)
 	switch {
 	case err != nil:
 		slog.Warn("loading a staged backup", "path", stage, "error", err)
-		var pathErr *fs.PathError
-		if !errors.As(err, &pathErr) {
+		// A matching fallback already reports the failure and clears it after a
+		// successful live backup. Keep the damaged copy for possible recovery.
+		if s.fallback && ProblemOf(err) == Damaged {
+			delete(b.unreadStages, moveID)
 			return true
 		}
 		if b.unreadStages == nil {
@@ -387,12 +398,19 @@ func (b *Backups) retryArrival(ctx context.Context) error {
 	}
 	err := b.discoveryErr
 	for id, stage := range b.unreadStages {
-		if b.fallback.MoveID == id && b.fallback.HouseholdID == stage.householdID {
-			stage.fallback = true
+		if id == b.incomingMove {
+			continue
 		}
-		a, readErr := stage.load(id)
-		if readErr != nil {
-			stage.problem = folderError(readErr)
+		a, stageErr := b.loadStage(id, &stage)
+		if stage.fallback && ProblemOf(stageErr) == Damaged {
+			delete(b.unreadStages, id)
+			continue
+		}
+		if stageErr == nil && a == nil {
+			stageErr = os.RemoveAll(stage.dir)
+		}
+		if stageErr != nil {
+			stage.problem = folderError(stageErr)
 			b.unreadStages[id] = stage
 			err = errors.Join(err, stage.problem)
 			continue
@@ -400,10 +418,6 @@ func (b *Backups) retryArrival(ctx context.Context) error {
 		delete(b.unreadStages, id)
 		if a != nil && b.arrivals[id] == nil {
 			b.arrivals[id] = a
-		} else if a == nil && stage.fallback {
-			if removeErr := fileswap.RemoveAll(ctx, stage.dir); removeErr != nil {
-				slog.Warn("removing an unfinished stage", "error", removeErr)
-			}
 		}
 	}
 	if len(b.arrivals) == 0 {

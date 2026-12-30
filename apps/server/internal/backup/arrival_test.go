@@ -49,6 +49,43 @@ func TestArrivalRetryAfterTheHouseholdLeaves(t *testing.T) {
 	}
 }
 
+func TestDamagedStageIsReportedUntilRepaired(t *testing.T) {
+	ctx := t.Context()
+	f := setUp(t)
+	f.edit()
+	id := uuid.NewString()
+	snapshot := filepath.Join(f.dataDir, "arrival.db")
+	stage := snapshot + ".backup"
+	if err := f.records.Snapshot(ctx, snapshot); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.StageArrival(ctx, household.ID, snapshot, stage); err != nil {
+		t.Fatal(err)
+	}
+	metadata := filepath.Join(stage, "backup.json")
+	saved, err := os.ReadFile(metadata)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(metadata, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !f.RetainArrival(household.ID, id, stage, true) {
+		t.Fatal("discarded a confirmed backup with damaged metadata")
+	}
+	wantProblem(t, f.status().Problem, Damaged)
+	wantProblem(t, f.retryArrival(ctx), Damaged)
+	if err := os.WriteFile(metadata, saved, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.retryArrival(ctx); err != nil {
+		t.Fatal(err)
+	}
+	if files := f.list(); len(files) != 1 || f.inspect(files[0].Path, "").Accounts != 1 || f.status().Problem != nil {
+		t.Fatalf("after repairing the metadata: %v, %v", files, f.status().Problem)
+	}
+}
+
 func TestRetryReadsTheConfirmedStageAgain(t *testing.T) {
 	ctx := t.Context()
 	f := setUp(t)
