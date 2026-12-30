@@ -1,4 +1,5 @@
 import type { Page } from "@moneymap/client/data/model";
+import { APP_ROOT } from "./address";
 
 const PAGES: Record<string, Page> = {
   "/": "overview",
@@ -17,4 +18,5 @@ const PAGES: Record<string, Page> = {
   "/home-server": "homeServer",
 };
 
-export const pageAt = (path: string): Page | null => PAGES[path.replace(/(?<=.)\/$/, "")] ?? null;
+export const pageAt = (address: string): Page | null =>
+  PAGES[`/${address.slice(APP_ROOT.length).replace(/\/$/, "")}`] ?? null;

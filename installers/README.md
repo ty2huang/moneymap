@@ -1,6 +1,6 @@
 # Installers
 
-What people download to install MoneyMap Server. The download page is in `apps/web/src/download`, and is online at `/download`. It links to [the setup guide](../docs/install.md).
+What people download to install MoneyMap Server. The landing page links to it, from `apps/web/src/landing/Downloads.tsx`, and to [the setup guide](../docs/install.md).
 
 | File                                            | What it is                                                           |
 | ----------------------------------------------- | -------------------------------------------------------------------- |
@@ -16,7 +16,7 @@ All of them leave the service to `moneymap-server install` and `uninstall`, so s
 
 Uninstalling keeps the records, unless someone chooses in the Windows uninstaller to delete them, or runs `moneymap-server uninstall --delete-data`. A silent uninstall and removing the Linux package never delete them.
 
-The names have no version in them, because the download page links to the newest release by name. Changing one breaks the page until the next release.
+The names have no version in them, because the landing page links to the newest release by name. Changing one breaks its links until the next release.
 
 None of it is signed with a certificate, so Windows warns about downloads opened by hand.
 
@@ -28,7 +28,7 @@ The server is released [together with everything else](../README.md#release), if
 
 - **The signing key** is the secret `UPDATE_SIGNING_KEY` of the environment `server-release`, an Ed25519 key that only runs on `main` can use. Servers only install what it signed. If it's lost, they can't update anymore, and everyone has to install the next version by hand. To replace it, first release a version that has both public keys in `internal/release`, still signed with the old one. Give servers weeks to install it before you sign with the new key, because those that missed it have to be updated by hand.
 - **Never delete or change a published release.** (Staging builds are [cleaned up](#the-staging-server).) Servers download the version they have, to go back to if the new one doesn't work, and don't update without it.
-- **GitHub's latest release always has to be one with a server**, because servers and the download page look there. A release without a new server isn't marked as the latest.
+- **GitHub's latest release always has to be one with a server**, because servers and the landing page look there. A release without a new server isn't marked as the latest.
 - **Servers from 0.2.0 and before** don't update themselves.
 
 The release looks up the cloud's address and builds it into the server. Anyone can read it from there. The servers in its tests connect to the real cloud for a moment, without being paired. Servers keep that address until they're updated, which is why they also get production's former address. [How to move the cloud](../apps/cloud/README.md#move-to-a-domain) has the order.
@@ -50,7 +50,7 @@ From then on it looks for a new build every few minutes, and installs it within 
 
 - **When there's a build:** the workflow [Staging](../.github/workflows/staging.yml) publishes one once the checks pass, if anything that goes into the server changed since the last. The staging web app doesn't wait for it, so for some minutes that can need a newer server than there is.
 - **Its version** is the one after the newest release, and a number that goes up with every build: `0.3.1-staging.4`, and after 0.4.0 is released, `0.4.1-staging.5`.
-- **Apart from releases:** the builds are pre-releases on GitHub, which production's download page and real servers never look at. They're signed with a key of their own, the secret `UPDATE_SIGNING_KEY` of the environment `server-staging`, and neither server takes a version that the other's key signed. If it's lost, make a new one, put its public half in `internal/edition`, and install the next build by hand.
+- **Apart from releases:** the builds are pre-releases on GitHub, which production's landing page and real servers never look at. They're signed with a key of their own, the secret `UPDATE_SIGNING_KEY` of the environment `server-staging`, and neither server takes a version that the other's key signed. If it's lost, make a new one, put its public half in `internal/edition`, and install the next build by hand.
 - **The pre-release `staging`** has a copy of the newest build. The servers look for its manifest there, and the staging web app links to its other files. Each run of the workflow puts it right if it isn't. It also has the [Android app](../apps/mobile/README.md#try-it-on-staging).
 - **Old builds** are deleted, except the newest 3. A server can't update without its own build, so one that was off for 3 of them has to be installed again. That keeps its records.
 

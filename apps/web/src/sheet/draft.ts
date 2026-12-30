@@ -1,3 +1,4 @@
+import { sameAccountName } from "@moneymap/client/data/accounts";
 import { parseDate } from "@moneymap/client/lib/dates";
 import { type CalendarState, openCalendar } from "../ui/calendarState";
 import type { Column, Option, SheetRow } from "./types";
@@ -71,7 +72,10 @@ export function listedOptions<R, P>(column: Column<R, P>, draft: Draft<P>): Opti
   const q = queryOf(draft);
   const listed = q
     ? [
-        ...draft.options.map((option) => ({ option, rank: rank(option, q) })),
+        ...draft.options.map((option) => ({
+          option,
+          rank: column.isAccount && sameAccountName(option.label, draft.text) ? 0 : rank(option, q),
+        })),
         ...draft.found.map((option) => ({ option, rank: rankFound(option, q) })),
       ]
         .filter((x) => x.rank >= 0)
@@ -87,7 +91,7 @@ export function activeOption<R, P>(
   listed: Option<P>[],
 ): number {
   if (draft.picked !== null) return draft.picked;
-  if (column.isFree) return -1;
+  if (column.isFree || (column.isAccount && draft.isDirty)) return -1;
   if (queryOf(draft)) return listed.length ? 0 : -1;
   return draft.isDirty ? -1 : listed.findIndex((x) => x.isCurrent);
 }
@@ -96,7 +100,7 @@ export function moveOption<R, P>(column: Column<R, P>, draft: Draft<P>, step: 1 
   const listed = listedOptions(column, draft);
   const at = activeOption(column, draft, listed);
   const next = at < 0 && step < 0 ? listed.length - 1 : at + step;
-  return { ...draft, picked: (next + listed.length) % listed.length };
+  return { ...draft, picked: (next + listed.length) % listed.length, error: null };
 }
 
 export function readDraft<R extends SheetRow, P>(

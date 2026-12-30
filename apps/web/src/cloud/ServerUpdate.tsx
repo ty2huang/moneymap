@@ -3,7 +3,7 @@ import type { Member } from "@moneymap/client/data/model";
 import { type HomeServer, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
-import { DOWNLOAD_PAGE, SERVER } from "../download/server";
+import { DOWNLOADS, SERVER } from "../download/server";
 import { Icon } from "../ui/Icon";
 import { useServerUpdate } from "./useServerUpdate";
 
@@ -142,7 +142,7 @@ const Action = ({ onClick, isBusy = false, children }: ActionProps) => (
 );
 
 const DownloadLink = ({ children }: { children: string }) => (
-  <a href={DOWNLOAD_PAGE} target="_blank" rel="noopener">
+  <a href={DOWNLOADS} target="_blank" rel="noopener">
     {children}
   </a>
 );

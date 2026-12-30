@@ -1,0 +1,39 @@
+/app /app/ 302
+
+# In invite links, and in installed apps.
+/join /app/join 302
+/download /#downloads 302
+
+# Bookmarks from when the app was at the root, which also led to the page with a slash at the end.
+/transactions /app/transactions 302
+/transactions/ /app/transactions 302
+/transfers /app/transfers 302
+/transfers/ /app/transfers 302
+/investments /app/investments 302
+/investments/ /app/investments 302
+/accounts /app/accounts 302
+/accounts/ /app/accounts 302
+/holdings /app/holdings 302
+/holdings/ /app/holdings 302
+/assets /app/assets 302
+/assets/ /app/assets 302
+/contribution-limits /app/contribution-limits 302
+/contribution-limits/ /app/contribution-limits 302
+/income-expenses /app/income-expenses 302
+/income-expenses/ /app/income-expenses 302
+/net-worth /app/net-worth 302
+/net-worth/ /app/net-worth 302
+/categories /app/categories 302
+/categories/ /app/categories 302
+/household /app/household 302
+/household/ /app/household 302
+/home-server /app/household 302
+/home-server/ /app/household 302
+/preferences /app/preferences 302
+/preferences/ /app/preferences 302
+/devices /app/devices 302
+/devices/ /app/devices 302
+
+/join/* /app/join 302
+/download/* /#downloads 302
+/app/* /app/ 200

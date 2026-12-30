@@ -233,6 +233,7 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
     },
     {
       key: "account",
+      isAccount: true,
       label: "Account",
       width: 144,
       none: "Add an account first.",
@@ -242,7 +243,8 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
       },
       text: (row) => accountName(row.accountId),
       options: (row) => accountOptions(accounts, row.accountId, (accountId) => ({ accountId })),
-      parse: (text) => parseAccount(accounts, text, (accountId) => ({ accountId })),
+      parse: (text, row) =>
+        parseAccount(accounts, text, row.accountId, (accountId) => ({ accountId })),
       clear: () => null,
       required: "A transaction needs an account.",
       filter: {

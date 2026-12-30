@@ -297,32 +297,31 @@ export class GridController<R extends SheetRow, P extends object> implements She
       this.focus();
     } else if (e.key === "Enter") this.#commitAndMove("stay");
     else if (e.key === "Tab") this.#commitAndMove(e.shiftKey ? "previous" : "next");
-    else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !draft.error) {
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
       const isDown = e.key === "ArrowDown";
       if (listedOptions(column, draft).length) {
         this.#setDraft(moveOption(column, draft, isDown ? 1 : -1));
-      } else if (draft.isTypedOver) this.#commitAndMove(isDown ? "down" : "up");
+      } else if (draft.isTypedOver && !draft.error) this.#commitAndMove(isDown ? "down" : "up");
       else return;
     } else return;
     e.preventDefault();
     e.stopPropagation();
   };
 
-  #write(block: Block<R>): string[] {
+  #write(block: Block<R>) {
     const { blank } = this.#state;
-    const { changes, problems } = readBlock(block, this.#columns, blank);
-    return changes.length ? [...problems, ...this.#model.edit(changes).errors] : problems;
-  }
-
-  #report(problems: string[]) {
-    if (problems.length) toast(skippedText(problems), "error");
+    const { changes, problems, skippedRows } = readBlock(block, this.#columns, blank);
+    if (changes.length) problems.push(...this.#model.edit(changes).errors);
+    if (skippedRows.length || problems.length) {
+      toast(skippedText(block.kind, skippedRows, problems), "error");
+    }
   }
 
   #paste(text: string) {
     const { selected, rows } = this.#state;
     const { r1, c1 } = rangeOf(selected);
     const block = pastedBlock(text, selected, rows);
-    this.#report(this.#write(block));
+    this.#write(block);
     const width = block.texts[0]?.length ?? 1;
     const end = this.#spot(r1 + block.targets.length - 1, c1 + width - 1);
     this.#select(this.#spot(r1, c1), end);
@@ -335,10 +334,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
     const targets = rowsIn(selected, rows);
     if (!targets.length) return;
     if (selected.isWhole) this.#model.remove(targets);
-    else {
-      const problems = this.#write(clearedBlock(rangeOf(selected), targets));
-      this.#report([...new Set(problems)]);
-    }
+    else this.#write(clearedBlock(rangeOf(selected), targets));
   }
 
   readonly #onClipboard = (e: ClipboardEvent) => {
@@ -516,7 +512,7 @@ export class GridController<R extends SheetRow, P extends object> implements She
         this.#model.set({ fillStart: null });
         const { rows, selected } = this.#state;
         const block = filledBlock(base, selected.end.r, rows, this.#columns);
-        if (block.targets.length) this.#report(this.#write(block));
+        if (block.targets.length) this.#write(block);
       },
     );
   }

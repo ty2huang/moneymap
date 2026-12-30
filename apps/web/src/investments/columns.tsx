@@ -62,7 +62,7 @@ const StockName = ({ row, canEdit }: { row: TradeRow; canEdit: boolean }) => {
   );
 };
 
-export function tradeColumns(context: SheetContext): TradeColumn[] {
+export function tradeColumns(context: SheetContext, householdAccounts: Account[]): TradeColumn[] {
   const { accounts, accountName, getRows, securities, canEdit } = context;
   const stocksOf = remember(stocksIn);
   const stocks = () => stocksOf(getRows());
@@ -244,6 +244,7 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
     },
     {
       key: "account",
+      isAccount: true,
       label: "Account",
       width: 140,
       none: "Add an investment account first.",
@@ -253,7 +254,13 @@ export function tradeColumns(context: SheetContext): TradeColumn[] {
       },
       text: (row) => accountName(row.accountId),
       options: (row) => accountOptions(accounts, row.accountId, inAccount),
-      parse: (text) => parseAccount(accounts, text, inAccount),
+      parse(text, row) {
+        const result = parseAccount(householdAccounts, text, row.accountId, inAccount);
+        if ("patch" in result && !accounts.some((a) => a.id === result.patch.accountId)) {
+          return { error: `“${text}” isn’t an investment account.` };
+        }
+        return result;
+      },
       clear: () => null,
       required: "A trade needs an account.",
       filter: {

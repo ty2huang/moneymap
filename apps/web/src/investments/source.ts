@@ -34,7 +34,8 @@ export function tradeSource(household: Household): TradeSource {
   const { securities, finder } = lookupsOf(client);
   const rowsOf = remember(makeRowBuilder());
   const sheetOf = remember((account: Records["account"], home: Currency, canEdit: boolean) => {
-    const accounts = sortedAccounts(account).filter(isInvesting);
+    const householdAccounts = sortedAccounts(account);
+    const accounts = householdAccounts.filter(isInvesting);
     const context: SheetContext = {
       accounts,
       accountName: (id) => account.get(id)?.name ?? "",
@@ -46,7 +47,7 @@ export function tradeSource(household: Household): TradeSource {
     return {
       canEdit,
       context,
-      columns: tradeColumns(context),
+      columns: tradeColumns(context, householdAccounts),
       hiddenFilters: namedFilters(REPORT_FILTERS, context.accountName),
       accountIds: accounts.filter((a) => !a.disabledOn).map((a) => a.id),
       makeBlank: (date: string, accountId: string) => blankTrade(account, date, accountId),

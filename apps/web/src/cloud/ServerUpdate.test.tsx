@@ -146,7 +146,7 @@ test("other members are told who can update it", async () => {
 test("a server that can’t update itself has to be installed again", async () => {
   open({ ...OLD, canUpdate: false, protocol: 0 });
   const link = await screen.findByRole("link", { name: "Download MoneyMap Server" });
-  expect(link.getAttribute("href")).toBe("/download");
+  expect(link.getAttribute("href")).toBe("/#downloads");
   expect(screen.queryByRole("button", { name: "Update now" })).toBeNull();
 });
 

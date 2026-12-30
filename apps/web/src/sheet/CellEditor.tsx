@@ -134,7 +134,7 @@ function Options<P>({ label, options, at, isSearching, onChoose }: OptionsProps<
     >
       {option.icon && <Icon name={option.icon} size={15} />}
       <span>{option.label}</span>
-      {option.meta && (isSearching || !option.group) && <small>{option.meta}</small>}
+      {option.meta && (isSearching || option.meta !== option.group) && <small>{option.meta}</small>}
     </button>
   );
   return (

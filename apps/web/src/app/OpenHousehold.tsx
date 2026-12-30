@@ -27,6 +27,7 @@ import { TransactionsPage } from "../transactions/TransactionsPage";
 import { TransfersPage } from "../transfers/TransfersPage";
 import { Icon } from "../ui/Icon";
 import { APP_VERSION } from "../version";
+import { APP_ROOT } from "./address";
 import { Brand } from "./Brand";
 import { browser } from "./browser";
 import { HouseholdContext, useHousehold, useHouseholdState } from "./household";
@@ -165,6 +166,7 @@ const homeServer = createRoute({
   },
 });
 const router = createRouter({
+  basepath: APP_ROOT,
   // It scrolls on the pages with a report table. The router always does the window.
   scrollToTopSelectors: [".main-wrap"],
   routeTree: root.addChildren([
@@ -197,7 +199,7 @@ declare module "@tanstack/react-router" {
 }
 
 // Leaves whatever was open, such as another household's account.
-export const showFirstPage = () => router.history.replace("/");
+export const showFirstPage = () => router.history.replace(APP_ROOT);
 
 interface Props {
   me: Member;

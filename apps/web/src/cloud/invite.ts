@@ -8,7 +8,7 @@ export const linkWith = (secret: string) => inviteLink(window.location.origin, s
 // and null if this isn't an invite link.
 export function openedInvite(): string | null {
   const { pathname, hash } = window.location;
-  if (!/^\/join(\/|$)/.test(pathname)) return null;
+  if (!/^\/app\/join(\/|$)/.test(pathname)) return null;
   const secret = inviteSecretIn(hash.slice(1));
   // Google sends the person back to the address without the part after "#", because that isn't for the cloud.
   if (secret) sessionStorage.setItem(KEPT, secret);
@@ -16,7 +16,8 @@ export function openedInvite(): string | null {
   return sessionStorage.getItem(KEPT) ?? "";
 }
 
-// Someone can open another link in this tab, which changes nothing but the part after "#", so the page stays as it is.
+// Someone can paste the address of another opened invite in this tab. If only the part after "#" differs, the browser
+// doesn't load the page again.
 export const watchForInvites = () =>
   window.addEventListener("hashchange", () => {
     if (openedInvite() !== null) window.location.reload();

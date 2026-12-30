@@ -966,7 +966,7 @@ export enum Error_Code {
   NOT_ALLOWED = 4,
 
   /**
-   * The name is already used. related_id is the other category.
+   * The name is already used. related_id is the other account or category.
    *
    * @generated from enum value: CODE_DUPLICATE_NAME = 5;
    */
