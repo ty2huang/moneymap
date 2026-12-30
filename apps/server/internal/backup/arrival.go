@@ -9,7 +9,6 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"strings"
 	"time"
 
 	"github.com/google/uuid"
@@ -20,7 +19,7 @@ import (
 
 // While the move can be cancelled, the encrypted backup waits beside the incoming database.
 // Once committed, the directory itself is the retry marker, independent of backup-settings.json.
-const pendingPrefix = "pending-backup-"
+func (b *Backups) pendingFolder() string { return filepath.Join(b.dir, "pending-backups") }
 
 type arrival struct {
 	dir     string
@@ -87,17 +86,17 @@ func readArrival(dir string) (*arrival, error) {
 }
 
 func (b *Backups) loadArrivals() error {
-	entries, err := os.ReadDir(b.dir)
+	entries, err := os.ReadDir(b.pendingFolder())
 	if err != nil {
 		return err
 	}
 	b.arrivals = make(map[string]*arrival)
 	for _, entry := range entries {
-		id, pending := strings.CutPrefix(entry.Name(), pendingPrefix)
-		if !pending || !entry.IsDir() || uuid.Validate(id) != nil {
+		id := entry.Name()
+		if !entry.IsDir() || uuid.Validate(id) != nil {
 			continue
 		}
-		a, err := readArrival(filepath.Join(b.dir, entry.Name()))
+		a, err := readArrival(filepath.Join(b.pendingFolder(), id))
 		if err != nil {
 			slog.Error("reading a pending backup", "error", err)
 			continue
@@ -110,6 +109,9 @@ func (b *Backups) loadArrivals() error {
 // CommitArrival keeps the staged backup across restarts. Call only after the cloud confirms the move,
 // before installing the database. A server upgraded during a move may have only the database.
 func (b *Backups) CommitArrival(ctx context.Context, householdID, moveID, snapshot, stage string) error {
+	if err := uuid.Validate(moveID); err != nil {
+		return err
+	}
 	b.mu.Lock()
 	existing := b.arrivals[moveID]
 	b.mu.Unlock()
@@ -123,7 +125,7 @@ func (b *Backups) CommitArrival(ctx context.Context, householdID, moveID, snapsh
 	if err != nil || a == nil {
 		return err
 	}
-	a.dir = filepath.Join(b.dir, pendingPrefix+moveID)
+	a.dir = filepath.Join(b.pendingFolder(), moveID)
 	if err := fileswap.RenameLocal(ctx, stage, a.dir); err != nil {
 		return err
 	}
@@ -178,8 +180,7 @@ func (b *Backups) retryArrival(ctx context.Context) error {
 	b.mu.Unlock()
 	var err error
 	for _, a := range pending {
-		id := strings.TrimPrefix(filepath.Base(a.dir), pendingPrefix)
-		err = errors.Join(err, b.publish(ctx, id, a))
+		err = errors.Join(err, b.publish(ctx, filepath.Base(a.dir), a))
 	}
 	return err
 }

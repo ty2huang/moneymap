@@ -63,6 +63,23 @@ func TestAnOldFolderThatCantBeChanged(t *testing.T) {
 	}
 }
 
+func TestPendingMoveWhenTheDataFolderCannotBeListed(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("needs an account that file permissions apply to")
+	}
+	f := setUp(t)
+	f.addSample()
+	f.commitArrival()
+	if err := os.Chmod(f.dataDir, 0o300); err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = os.Chmod(f.dataDir, 0o700) }()
+	f.reopen()
+	if len(f.arrivals) != 1 || f.status().Problem == nil {
+		t.Fatal("lost the pending backup after a restart")
+	}
+}
+
 func TestANewFolderThatAPowerCutCouldUndo(t *testing.T) {
 	if os.Geteuid() == 0 {
 		t.Skip("needs an account that file permissions apply to")

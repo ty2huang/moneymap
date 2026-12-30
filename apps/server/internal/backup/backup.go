@@ -123,8 +123,10 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	if err := fileswap.RemoveAll(ctx, b.workFolder()); err != nil {
 		return nil, err
 	}
-	if err := os.MkdirAll(b.workFolder(), 0o700); err != nil {
-		return nil, err
+	for _, folder := range []string{b.workFolder(), b.pendingFolder()} {
+		if err := os.MkdirAll(folder, 0o700); err != nil {
+			return nil, err
+		}
 	}
 	if err := b.loadArrivals(); err != nil {
 		return nil, err
