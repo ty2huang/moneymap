@@ -7,7 +7,7 @@ import {
 import type { IconName } from "@moneymap/client/look/icons";
 import { useMutation } from "@tanstack/react-query";
 import { type ReactNode, useId, useState } from "react";
-import { DOWNLOAD_PAGE, SERVER } from "../download/server";
+import { DOWNLOADS, SERVER } from "../download/server";
 import { ComputerRules } from "../ui/ComputerRules";
 import { Field } from "../ui/Dialog";
 import { focusIfLost } from "../ui/focus";
@@ -99,7 +99,7 @@ export function PairingFields({ pairing, isBusy }: FieldsProps) {
       <ComputerRules />
       <Part icon="computer">
         <strong>Install {SERVER.name} on it</strong>
-        <a className="btn btn-secondary" href={DOWNLOAD_PAGE} target="_blank" rel="noopener">
+        <a className="btn btn-secondary" href={DOWNLOADS} target="_blank" rel="noopener">
           Open download page <Icon name="external" size={16} />
         </a>
       </Part>

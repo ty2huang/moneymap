@@ -302,6 +302,9 @@ importers:
       '@connectrpc/connect-web':
         specifier: ^2.4.2
         version: 2.4.2(@bufbuild/protobuf@2.17.0)(@connectrpc/connect@2.4.2(@bufbuild/protobuf@2.17.0))
+      '@fontsource-variable/figtree':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@moneymap/client':
         specifier: workspace:*
         version: link:../../packages/client
@@ -1652,6 +1655,9 @@ packages:
   '@expo/xcpretty@4.4.7':
     resolution: {integrity: sha512-EbxYllZ7/ozONVZd425cm4XnolfW+AmSFT5aP7Jdno6oc3WrYQcHz2CO20z/2rwWwYgztmV2PXvYH+BQ8YFjqg==}
     hasBin: true
+
+  '@fontsource-variable/figtree@6.0.0':
+    resolution: {integrity: sha512-fJjZUuNjKa3b/zyJzZC6+47M28sVtfJbaQjHziDSazPwhd+YpV9M967ygkPwVSvm6KHoZWBLG1aOruprrYh2Iw==}
 
   '@img/colour@1.1.0':
     resolution: {integrity: sha512-Td76q7j57o/tLVdgS746cYARfSyxk8iEfRxewL9h4OMzYhbW4TAcppl0mT4eyqXddh6L/jwoM75mo7ixa/pCeQ==}
@@ -6309,6 +6315,8 @@ snapshots:
       '@babel/code-frame': 7.29.20
       chalk: 4.1.2
       js-yaml: 4.3.3
+
+  '@fontsource-variable/figtree@6.0.0': {}
 
   '@img/colour@1.1.0': {}
 

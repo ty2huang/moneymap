@@ -88,7 +88,7 @@ test("a phone signs in and shares the household's records", async ({
   const laptop = await browser.newContext({ baseURL: ORIGIN });
   await signIn(stack, laptop, "Jordan Lee");
   const newDevice = await laptop.newPage();
-  await newDevice.goto("/");
+  await newDevice.goto("/app/");
   await play(phone, "approve", folder, { CODE: await codeOn(newDevice) });
   await expect(newDevice.getByRole("navigation")).toBeVisible();
   // Otherwise nextServer could find this one's connection to the server.

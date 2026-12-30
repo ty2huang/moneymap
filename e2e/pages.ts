@@ -10,7 +10,7 @@ export async function openPage(page: Page, name: string) {
 
 /** The first step of creating a household. */
 export async function nameHousehold(page: Page) {
-  await page.goto("/");
+  await page.goto("/app/");
   await page.getByRole("button", { name: "Create a household" }).click();
   await page.getByLabel("Household name").fill("The Lee Household");
   await page.getByRole("button", { name: "Continue" }).click();
@@ -42,7 +42,7 @@ export async function addAccount(page: Page) {
 export async function openTransactionsOnPhone(context: BrowserContext) {
   const page = await context.newPage();
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/transactions");
+  await page.goto("/app/transactions");
   return page;
 }
 

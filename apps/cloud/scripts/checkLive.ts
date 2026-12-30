@@ -50,8 +50,25 @@ async function servesPage(folder: string) {
   expect(code.ok && isScript, "the page's script is missing");
 }
 
-const servesTheApp = () => servesPage("/");
-const servesTheDownloadPage = () => servesPage("/download/");
+const servesTheLandingPage = () => servesPage("/");
+const servesTheApp = () => servesPage("/app/");
+
+async function followsRedirects() {
+  const [app, inside, ...old] = await Promise.all([
+    request("/app/").then((page) => page.text()),
+    request("/app/transactions").then((page) => page.text()),
+    request("/download", { redirect: "manual" }),
+    request("/download/", { redirect: "manual" }),
+  ]);
+  expect(inside === app, "a page inside the app isn't the app");
+  for (const { status, headers } of old) {
+    const leadsTo = headers.get("Location");
+    expect(
+      status === 302 && leadsTo === "/#downloads",
+      `/download leads to ${leadsTo} (${status})`,
+    );
+  }
+}
 
 async function keepsStrangersOut() {
   const { status } = await post("/api/moneymap.cloud.v1.UserService/GetMe", {});
@@ -60,7 +77,10 @@ async function keepsStrangersOut() {
 
 // Needs the database, and the secrets for the address and the Google client.
 async function startsSignIn() {
-  const response = await post("/api/auth/sign-in/social", { provider: "google", callbackURL: "/" });
+  const response = await post("/api/auth/sign-in/social", {
+    provider: "google",
+    callbackURL: "/app/",
+  });
   expect(response.ok, `starting to sign in answered ${response.status}`);
   const google = new URL(((await response.json()) as { url: string }).url);
   expect(google.hostname === "accounts.google.com", "signing in doesn't go to Google");
@@ -87,5 +107,5 @@ async function eventually(check: () => Promise<void>) {
 const addressChecks = [keepsStrangersOut, startsSignIn];
 const checks = values["address-only"]
   ? addressChecks
-  : [servesTheApp, servesTheDownloadPage, ...addressChecks];
+  : [servesTheLandingPage, servesTheApp, followsRedirects, ...addressChecks];
 for (const check of checks) await eventually(check);

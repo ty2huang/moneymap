@@ -356,10 +356,10 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
           name: signed-app
-      # The newest release on GitHub is always a server, because servers and the download page look for it there.
+      # The newest release on GitHub is always a server, because servers and the landing page look for it there.
       - run: |
           gh release view android >/dev/null || gh release create android --latest=false --title "MoneyMap for Android" \
-            --notes "The newest MoneyMap for Android phones, always at the same address. The download page links to it."
+            --notes "The newest MoneyMap for Android phones, always at the same address. MoneyMap's website links to it."
           gh release upload android "MoneyMap.apk#MoneyMap $VERSION for Android, from $GITHUB_SHA" --clobber
         env:
           GH_REPO: ${{ github.repository }}

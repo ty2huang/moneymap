@@ -4,7 +4,7 @@ MoneyMap Server keeps your household's records on a computer at home, and lets y
 
 ## Install it
 
-The files are on MoneyMap's download page, and on [the latest release](https://github.com/ty2huang/moneymap/releases/latest) here on GitHub.
+The files are under **Downloads** on MoneyMap's home page, and on [the latest release](https://github.com/ty2huang/moneymap/releases/latest) here on GitHub.
 
 **Windows 10 or 11.** Download and open `MoneyMap-Server-Setup.exe`. If Windows warns you, choose **More info**, then **Run anyway** ([why?](#why-windows-warns-you)).
 
@@ -74,7 +74,7 @@ Your household stays on MoneyMap until an owner deletes it on the Household page
 
 ## Why Windows warns you
 
-MoneyMap Server isn't signed with a paid certificate yet, so Windows doesn't know who made it and says that it "protected your PC". Only choose **Run anyway** if you got the file from MoneyMap's download page or from [its releases on GitHub](https://github.com/ty2huang/moneymap/releases). The command downloads and runs a script, so check its source before running it.
+MoneyMap Server isn't signed with a paid certificate yet, so Windows doesn't know who made it and says that it "protected your PC". Only choose **Run anyway** if you got the file from MoneyMap's home page or from [its releases on GitHub](https://github.com/ty2huang/moneymap/releases). The command downloads and runs a script, so check its source before running it.
 
 If Smart App Control is on in Windows 11, it can block the program completely, with no way to allow only this one.
 

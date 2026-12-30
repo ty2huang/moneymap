@@ -185,6 +185,16 @@ begin
     Log('The old desktop app couldn''t be put back.');
 end;
 
+// When one of the uninstaller's questions closes, Windows can bring the desktop app to the front, where it would cover the
+// next question. It isn't closed yet, because the person can still cancel.
+procedure MinimizeDesktop;
+var
+  Window: HWND;
+begin
+  Window := FindWindowByWindowName('{#Name}');
+  if Window <> 0 then PostMessage(Window, $0112, $F020, 0); // WM_SYSCOMMAND, SC_MINIMIZE
+end;
+
 var
   DeletesRecords: Boolean;
   PlanNumber: Integer;
@@ -201,6 +211,7 @@ procedure AskAboutRecords(Server: String);
 var
   Problem, Warning, Note: String;
 begin
+  MinimizeDesktop;
   while True do begin
     case SuppressibleTaskDialogMsgBox('What should happen to your records?', '', mbConfirmation, MB_YESNOCANCEL, [
       '&Keep them on this computer'#10'They''ll be there if you install {#Name} again.',

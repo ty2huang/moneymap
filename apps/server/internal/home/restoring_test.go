@@ -10,6 +10,7 @@ import (
 
 	"github.com/google/uuid"
 
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
@@ -64,8 +65,11 @@ func TestAnOwnerRestoresABackupFromAnApp(t *testing.T) {
 	if answer.GetServerStatus().GetBackupTask().GetId() != restore {
 		t.Fatalf("got %v", answer)
 	}
-	if _, err := other.Read(t.Context()); err == nil {
-		t.Error("another app is still connected")
+	// The restore waits 5 seconds for an app that doesn't read that it was disconnected.
+	for _, app := range []channel.Conn{conn, other} {
+		if _, err := app.Read(t.Context()); err == nil {
+			t.Error("an app is still connected")
+		}
 	}
 	for deadline := time.Now().Add(10 * time.Second); backups.LatestTask(oneHousehold) == nil || !backups.LatestTask(oneHousehold).IsDone; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(deadline) {
