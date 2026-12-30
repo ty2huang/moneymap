@@ -7,17 +7,21 @@ inputs:
   commit:
     description: Its full id.
     required: true
+  version:
+    description: What it was released as.
+    required: true
 runs:
   using: composite
   steps:
     - shell: bash
       run: |
-        id=$(jq --null-input --arg ref "$COMMIT" --arg environment "$ENVIRONMENT" \
-          '{$ref, $environment, auto_merge: false, required_contexts: []}' |
+        id=$(jq --null-input --arg ref "$COMMIT" --arg environment "$ENVIRONMENT" --arg description "$VERSION" \
+          '{$ref, $environment, $description, auto_merge: false, required_contexts: []}' |
           gh api "repos/$GH_REPO/deployments" --input - --jq .id)
         gh api "repos/$GH_REPO/deployments/$id/statuses" -f state=success --silent
       env:
         COMMIT: ${{ inputs.commit }}
         ENVIRONMENT: ${{ inputs.environment }}
+        VERSION: ${{ inputs.version }}
         GH_REPO: ${{ github.repository }}
         GH_TOKEN: ${{ github.token }}

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Finds out what a release of the checked out commit has to publish, as outputs for GitHub: VERSION=1.2.3 plan.sh
-# A part whose code is the same as what's in production is left out, unless EVERYTHING is "true". Fails if the version or the
-# commit is older than what was released. Needs all of the git history with its tags.
+# A part whose code is the same as what's in production is left out, unless EVERYTHING is "true". Fails if the version
+# isn't newer than what was released, or the commit is older. Needs all of the git history with its tags.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -17,24 +17,19 @@ number='(0|[1-9][0-9]{0,8})'
 commit=$(git rev-parse HEAD)
 published=$(.github/release/published.sh)
 {
-  read -r _ server_tag
-  read -r _ web
+  read -r _ server_tag server
+  read -r _ web web_version
+  read -r _ _
   read -r _ app_version app
 } <<<"$published"
-server=$(git rev-parse "refs/tags/$server_tag^{commit}")
-tags=$(git tag --list | grep --extended-regexp "^v$number\.$number\.$number$" | sort --version-sort)
-newest_tag=$(tail -n 1 <<<"$tags")
-previous=$(grep --invert-match --line-regexp --fixed-strings "v$VERSION" <<<"$tags" | tail -n 1)
+previous=$(git tag --list | grep --extended-regexp "^v$number\.$number\.$number$" | sort --version-sort | tail -n 1)
 
-# With the same commit, the version can be one that was only published in part.
-check_newer() {
-  local released=$1 from=$2
-  [[ -n $released && ! ($released == "$VERSION" && $from == "$commit") ]] || return 0
+# A release that failed before the end has no tag, but can have published some of its parts.
+for released in "${previous#v}" "$web_version" "$app_version"; do
+  [[ -n $released ]] || continue
   printf '%s\n' "$released" "$VERSION" | sort --check=silent --unique --version-sort ||
     fail "$VERSION isn't newer than $released, which was already released."
-}
-check_newer "${newest_tag#v}" "$(git rev-parse "refs/tags/$newest_tag^{commit}")"
-check_newer "$app_version" "$app"
+done
 
 parts=() summary=()
 add() {

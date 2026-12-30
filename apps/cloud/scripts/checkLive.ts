@@ -1,12 +1,8 @@
 import { readFile } from "node:fs/promises";
-import { setTimeout as sleep } from "node:timers/promises";
 import { parseArgs } from "node:util";
+import { ANSWER_WITHIN_MS, eventually } from "./eventually.ts";
 
 // Checks that the version online is the one that was just built, and that it can sign people in.
-
-const TRY_FOR_MS = 600_000;
-const TRY_EVERY_MS = 5_000;
-const ANSWER_WITHIN_MS = 10_000;
 
 const [address] = parseArgs({ allowPositionals: true }).positionals;
 if (!address) throw new Error("Usage: node scripts/checkLive.ts <address>");
@@ -79,21 +75,6 @@ async function startsSignIn() {
   expect(google.searchParams.get("client_id"), "the Google client is missing");
   const back = google.searchParams.get("redirect_uri");
   expect(back === `${origin}/api/auth/callback/google`, "Google would send people elsewhere");
-}
-
-// A new version takes a moment to reach all of Cloudflare, and a new domain can take minutes to get its certificate.
-async function eventually(check: () => Promise<void>) {
-  const end = Date.now() + TRY_FOR_MS;
-  while (true) {
-    try {
-      await check();
-      console.log(`✓ ${check.name}`);
-      return;
-    } catch (error) {
-      if (Date.now() > end) throw new Error(`${check.name} failed`, { cause: error });
-      await sleep(TRY_EVERY_MS);
-    }
-  }
 }
 
 const checks = [

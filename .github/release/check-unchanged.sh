@@ -8,8 +8,9 @@ now=$("$(dirname "$0")/published.sh")
 while read -r before && read -r current <&3; do
   part=${before%% *}
   case $part in
-    server) own="v$VERSION" ;;
-    web) own=$COMMIT ;;
+    server) own="v$VERSION $COMMIT" ;;
+    web) own="$COMMIT $VERSION" ;;
+    tables) own=$COMMIT ;;
     app) own="$VERSION $COMMIT" ;;
   esac
   [[ $current != "$part $own" ]] || continue

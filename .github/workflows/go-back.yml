@@ -40,16 +40,21 @@ jobs:
       - id: find
         run: |
           commit=$(git rev-parse --verify "$COMMIT^{commit}")
-          was_online=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app&per_page=100" --jq '.[].sha')
-          if ! grep --quiet --line-regexp --fixed-strings "$commit" <<<"$was_online"; then
+          was_online=$(gh api --paginate "repos/$GH_REPO/deployments?environment=web-app&per_page=100" \
+            --jq '.[] | "\(.sha) \(.description // "")"')
+          if ! was=$(grep --max-count=1 "^$commit " <<<"$was_online"); then
             echo "::error::$commit was never online in production."
             exit 1
           fi
+          version=${was#* }
+          if [[ -z $version ]]; then
+            echo "::error::$commit is from before production had its domain, so it can't be put online there."
+            exit 1
+          fi
           published=$(.github/release/published.sh)
-          version=$(git tag --points-at "$commit" | grep --max-count=1 --extended-regexp '^v[0-9]+\.[0-9]+\.[0-9]+$' || true)
           {
             echo "commit=$commit"
-            echo "version=${version#v}"
+            echo "version=$version"
             echo "published<<END"
             echo "$published"
             echo "END"

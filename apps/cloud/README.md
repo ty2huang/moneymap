@@ -88,8 +88,8 @@ The API token in `TUNNELS` needs the permissions Account > Cloudflare Tunnel > E
 This moves a Worker from its `workers.dev` address. The domain has to be active in the same Cloudflare account.
 
 1. Add the domain's `/api/auth/callback/google` to the Google client's redirect URIs, and keep the old one for now.
-2. Give the token in `CLOUDFLARE_API_TOKEN` the permission Zone > Workers Routes > Edit for the domain. A release checks that it can use Workers there before it publishes anything, but can't tell Edit from Read.
-3. Put the domain and its zone in `deployments.ts`, merge that, and start a [release](../../README.md#release). It attaches the domain to the Worker, replacing whatever the domain led to before, and changes `APP_ORIGIN` to it. If its check of the new version can't find the domain, that can be because the domain's old DNS answer is still remembered. Re-run the failed jobs half an hour later.
+2. Give the token in `CLOUDFLARE_API_TOKEN` the permission Zone > Workers Routes > Edit for the domain. If something else is at the domain, remove its DNS records.
+3. Put the domain and its zone in `deployments.ts`, merge that, and start a [release](../../README.md#release). Before it publishes anything, it attaches the domain to the Worker and waits until the version that's online answers there. If that takes too long, the domain's old DNS answer can still be remembered. Re-run the failed jobs half an hour later. The new version then has the domain as its `APP_ORIGIN`.
 4. Remove `APP_ORIGIN` from the `.env` that you keep for production, or the next secret that you change with it brings the old address back.
 5. Sign in at the domain yourself, because no check asks Google.
 
@@ -97,7 +97,7 @@ The `workers.dev` address stays online, and leads whoever still opens it to the 
 
 People have to sign in again. A browser counts as a new device at the new address. If a household checks devices, [approve those](../../docs/encryption.md#approve-or-remove-a-device) from one at the old address before the release. After that, people whose approved browsers were all there have to [get back in](../../docs/encryption.md#get-back-in-after-losing-every-device). A phone app only knows the address that it was built with.
 
-[Going back](#go-back) to a version from before the domain puts it online, at the domain, but the workflow then fails, because that version's check looks for the old address. It also doesn't lead anyone there from the old address.
+[Going back](#go-back) to 0.2.0 or earlier isn't possible anymore after that, because those versions don't know the domain.
 
 ## What's here
 

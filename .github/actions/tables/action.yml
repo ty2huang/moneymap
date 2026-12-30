@@ -10,9 +10,6 @@ outputs:
   migrations:
     description: Their folder. Empty if nothing was released yet and there's no commit.
     value: ${{ steps.find.outputs.migrations }}
-  new:
-    description: Whether the commit adds some that production doesn't have yet.
-    value: ${{ steps.find.outputs.new }}
 runs:
   using: composite
   steps:
@@ -27,10 +24,6 @@ runs:
         folder=$(mktemp -d)
         git worktree add --detach "$folder" "$newest"
         echo "migrations=$folder/apps/cloud/migrations" >>"$GITHUB_OUTPUT"
-        for commit in $applied; do
-          if git diff --quiet "$commit" "$newest" -- apps/cloud/migrations; then exit; fi
-        done
-        echo "new=true" >>"$GITHUB_OUTPUT"
       env:
         COMMIT: ${{ inputs.commit }}
         GH_REPO: ${{ github.repository }}

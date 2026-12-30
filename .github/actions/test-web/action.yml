@@ -30,8 +30,17 @@ runs:
         web: ${{ inputs.commit }}
         server: ${{ env.MONEYMAP_SERVER }}
         migrations: ${{ steps.tables.outputs.migrations }}
+    # An earlier release may have recorded them and then failed before it updated the database, so only what's online shows
+    # that it worked with them.
+    - id: tables-changed
+      if: steps.online.outputs.commit != ''
+      shell: bash
+      run: git -C "$MIGRATIONS" diff --quiet "$ONLINE" -- . || echo "yes=true" >>"$GITHUB_OUTPUT"
+      env:
+        MIGRATIONS: ${{ steps.tables.outputs.migrations }}
+        ONLINE: ${{ steps.online.outputs.commit }}
     - name: Test the version that's online with the new tables
-      if: steps.online.outputs.commit != '' && steps.tables.outputs.new == 'true'
+      if: steps.tables-changed.outputs.yes == 'true'
       uses: ./.github/actions/e2e
       with:
         web: ${{ steps.online.outputs.commit }}

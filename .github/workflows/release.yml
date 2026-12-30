@@ -31,7 +31,7 @@ env:
   # Its server never starts.
   BROKEN_VERSION: 99.0.0
 
-# Actions are pinned to commits, because a changed one could swap what people install as administrator.
+# Uploads overwrite what an earlier attempt of their job left. Actions are pinned to commits, because a changed one could swap what people install as administrator.
 jobs:
   plan:
     name: Find what to release
@@ -119,21 +119,25 @@ jobs:
           name: server-new
           path: new
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-old
           path: old
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: server-broken
           path: broken
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: for-tests
           path: for-tests
           retention-days: 3
+          overwrite: true
 
   desktop:
     name: Build the desktop app for ${{ matrix.name }}
@@ -194,16 +198,19 @@ jobs:
           name: desktop-new-${{ matrix.name }}
           path: new
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-old-${{ matrix.name }}
           path: old
           retention-days: 3
+          overwrite: true
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: desktop-broken-${{ matrix.name }}
           path: broken
           retention-days: 3
+          overwrite: true
 
   test-server:
     name: Test the server on ${{ matrix.os }}
@@ -302,6 +309,7 @@ jobs:
           name: uninstaller-${{ matrix.os }}
           path: screenshots
           retention-days: 3
+          overwrite: true
       - if: runner.os == 'Linux'
         run: >
           installers/test/updates.sh "desktop-old-$PACKAGE" "$OLD_VERSION" "desktop-new-$PACKAGE" "$VERSION"
@@ -378,7 +386,9 @@ jobs:
         with:
           name: release
           path: release
-          retention-days: 3
+          # As long as GitHub can re-run the jobs that publish.
+          retention-days: 30
+          overwrite: true
 
   test-web:
     name: Test the web app and the cloud with the released server
@@ -421,6 +431,7 @@ jobs:
           name: unsigned-app
           path: unsigned.apk
           retention-days: 3
+          overwrite: true
       # Only the last job before publishing can use the real one.
       - name: Sign it with a key that's only for the test
         run: |
@@ -432,6 +443,7 @@ jobs:
           name: test-signed-app
           path: MoneyMap.apk
           retention-days: 3
+          overwrite: true
 
   test-app:
     name: Test the Android app
@@ -460,7 +472,7 @@ jobs:
       !cancelled() && needs.plan.result == 'success' &&
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     # For the Android app's key, and the token that the deploy uses.
     environment:
       name: web-release
@@ -476,16 +488,6 @@ jobs:
         with:
           commit: ${{ github.sha }}
       # The rest is checked before anything is published too, so that a wrong token or key doesn't leave a part behind.
-      - if: needs.plan.outputs.web == 'true'
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version-file: .node-version
-          package-manager-cache: false
-      - name: Check that the domain can be attached
-        if: needs.plan.outputs.web == 'true'
-        run: node apps/cloud/scripts/checkDomain.ts
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
       - if: needs.plan.outputs.app == 'true'
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -501,8 +503,26 @@ jobs:
         with:
           name: signed-app
           path: MoneyMap.apk
-          retention-days: 3
+          retention-days: 30
           overwrite: true
+      # Last, because it changes something: a new domain serves the version that's online now until the new one is. New
+      # servers and web apps only know the domain, so they can't come first.
+      - if: needs.plan.outputs.web == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - id: find
+        if: needs.plan.outputs.web == 'true'
+        run: node apps/cloud/scripts/findAddress.ts production
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      - name: Attach the domain
+        if: needs.plan.outputs.web == 'true'
+        run: node apps/cloud/scripts/attachDomain.ts
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ steps.find.outputs.account }}
 
   # The parts are published in this order, and each is a job of its own, so that the ones that failed can be re-run.
   publish-server:
@@ -608,6 +628,10 @@ jobs:
           name: signed-app
       # What's after the # is its label, which published.sh reads.
       - run: |
+          if grep --quiet --line-regexp --fixed-strings "app $VERSION $GITHUB_SHA" <<<"$(.github/release/published.sh)"; then
+            echo "An earlier attempt published it"
+            exit
+          fi
           gh release view android >/dev/null || gh release create android --latest=false --title "MoneyMap for Android" \
             --notes "The newest MoneyMap for Android phones, always at the same address. MoneyMap's website links to it."
           gh release upload android "MoneyMap.apk#MoneyMap $VERSION for Android, from $GITHUB_SHA" --clobber
@@ -625,7 +649,13 @@ jobs:
     steps:
       # A new server's release already has the tag. This one can't be GitHub's latest, because it has no server.
       - run: |
-          if gh api "repos/$GH_REPO/git/ref/tags/v$VERSION" --silent; then exit; fi
+          tagged=$(gh api "repos/$GH_REPO/git/matching-refs/tags/v$VERSION" --jq \
+            '.[] | select(.ref == "refs/tags/v\(env.VERSION)").object.sha')
+          [[ $tagged != "$GITHUB_SHA" ]] || exit 0
+          if [[ -n $tagged ]]; then
+            echo "::error::The tag v$VERSION is already on another commit, $tagged."
+            exit 1
+          fi
           server=$(gh release view --json tagName --jq .tagName)
           if ! gh release create "v$VERSION" --target "$GITHUB_SHA" --title "MoneyMap $VERSION" --latest=false \
             --notes "The server stays at [$server](https://github.com/$GH_REPO/releases/tag/$server)." \

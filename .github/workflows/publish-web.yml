@@ -9,7 +9,7 @@ on:
         type: string
         required: true
       version:
-        description: Its version. Empty if it has none.
+        description: What it was released as.
         type: string
         required: true
       published:
@@ -27,6 +27,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: web-release
+    outputs:
+      address: ${{ steps.deploy.outputs.address }}
     steps:
       # An earlier commit may not have what this checks with.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -49,6 +51,7 @@ jobs:
         with:
           environment: web-app-tables
           commit: ${{ inputs.commit }}
+          version: ${{ inputs.version }}
       - id: deploy
         uses: ./.github/actions/deploy
         with:
@@ -56,14 +59,42 @@ jobs:
           version: ${{ inputs.version }}
           cloudflare-token: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           database-url: ${{ secrets.DATABASE_URL }}
-      # Before the check, because it's online even if that fails. GitHub's own record of this job, in web-release, has the
+      # GitHub's own record of this job, in web-release, has the
       # commit of the workflow instead of the released one.
       - name: Record it as the version that's online
         uses: ./.github/actions/record
         with:
           environment: web-app
           commit: ${{ inputs.commit }}
+          version: ${{ inputs.version }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: web-pages
+          path: apps/web/dist/**/index.html
+          # As long as GitHub can re-run the check.
+          retention-days: 30
+          overwrite: true
+
+  # A job of its own, so that re-running it doesn't deploy again.
+  check:
+    name: Check that it's online
+    needs: publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+          ref: ${{ inputs.commit }}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version-file: .node-version
+          package-manager-cache: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: web-pages
+          path: apps/web/dist
       - run: node scripts/checkLive.ts "$ADDRESS"
         working-directory: apps/cloud
         env:
-          ADDRESS: ${{ steps.deploy.outputs.address }}
+          ADDRESS: ${{ needs.publish.outputs.address }}
