@@ -1,484 +1,242 @@
 package backup
 
 import (
+	"cmp"
 	"context"
-	"encoding/json"
+	"crypto/sha256"
 	"errors"
-	"fmt"
-	"io/fs"
+	"io"
 	"log/slog"
-	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
-
-	"github.com/google/uuid"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/fileswap"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
 )
 
-// While the move can be cancelled, the encrypted backup waits beside the incoming database.
-// Once committed, the directory itself is the retry marker, independent of backup-settings.json.
-func (b *Backups) pendingFolder() string { return filepath.Join(b.dir, "pending-backups") }
+// arrived is followed by a move's id. An encrypted copy of the records that the move brings waits under this name in the
+// data folder until it can go to the standard backup folder.
+const arrived = "arrived-"
 
-type arrival struct {
-	dir     string
-	made    *latest
-	problem error
+func (b *Backups) arrivalPath(moveID string) string {
+	return filepath.Join(b.dir, arrived+moveID+extension)
 }
 
-// StageArrival encrypts and verifies a finished incoming database before the old computer is released.
-// The caller owns the staging directory and removes it on cancellation. Retrying the same snapshot
-// reuses a completed stage and rebuilds one interrupted before the metadata was written.
-func (b *Backups) StageArrival(ctx context.Context, householdID, snapshot, stage string) error {
+// move is the latest one that brought a household here.
+type move struct {
+	ID          string `json:"id"`
+	HouseholdID string `json:"householdId"`
+	// IsBackedUp is whether this computer has made a backup of the records that arrived, or of later ones if the copy of
+	// those was lost.
+	IsBackedUp bool `json:"isBackedUp"`
+}
+
+// StageArrival makes and verifies the encrypted copy while the old computer still has the records. snapshot is the
+// finished database. It keeps a copy that's there already if it opens, also after a restart.
+func (b *Backups) StageArrival(ctx context.Context, moveID, snapshot string) error {
 	b.mu.Lock()
-	committed, err := b.findArrival(b.incomingMove)
+	isStaged := b.staged == moveID
 	b.mu.Unlock()
-	if err != nil {
-		return err
-	}
-	if committed != nil {
-		if committed.made.HouseholdID != householdID {
-			return store.ErrOtherHousehold
-		}
-		// The saved assignment can predate the move into the pending folder.
-		return fileswap.SyncLocal(ctx, filepath.Join(committed.dir, "backup.json"))
-	}
-	_, err = b.stageArrival(ctx, householdID, snapshot, stage)
-	return err
-}
-
-func (b *Backups) stageArrival(ctx context.Context, householdID, snapshot, stage string) (*arrival, error) {
-	if a, err := readArrival(stage); err == nil {
-		if a.made.HouseholdID != householdID {
-			return nil, store.ErrOtherHousehold
-		}
-		if _, err := os.Stat(filepath.Join(stage, a.made.File)); err == nil {
-			// A previous Write may have installed the metadata but failed to sync its directory.
-			return a, fileswap.SyncLocal(ctx, filepath.Join(stage, "backup.json"))
-		} else if !errors.Is(err, fs.ErrNotExist) {
-			return nil, err
-		}
-	} else if !errors.Is(err, fs.ErrNotExist) {
-		return nil, err
-	}
-	if err := fileswap.RemoveAll(ctx, stage); err != nil {
-		return nil, err
+	if isStaged {
+		return nil
 	}
 	records, err := store.DescribeSnapshot(ctx, snapshot)
-	if err != nil || records.IsUntouched {
-		return nil, err
-	}
-	if err := os.Mkdir(stage, 0o700); err != nil {
-		return nil, folderError(err)
-	}
-	at := b.now().UTC().Truncate(time.Microsecond)
-	made, err := b.saveSnapshot(ctx, householdID, records.Version, snapshot, stage, "", at)
 	if err != nil {
-		return nil, err
+		slog.Warn("finding out if the records that arrive need a backup", "error", err)
 	}
-	data, err := json.Marshal(made)
-	if err != nil {
-		return nil, err
-	}
-	err = fileswap.Write(ctx, filepath.Join(stage, "backup.json"), data)
-	if err != nil && !errors.Is(err, fileswap.ErrNotDurable) {
-		return nil, err
-	}
-	return &arrival{dir: stage, made: made, problem: ErrBusy}, err
-}
-
-func readArrival(dir string) (*arrival, error) {
-	data, err := os.ReadFile(filepath.Join(dir, "backup.json"))
-	if err != nil {
-		return nil, err
-	}
-	var made latest
-	if err := json.Unmarshal(data, &made); err != nil {
-		return nil, &Error{Damaged, err}
-	}
-	if at, ok := madeAt(made.File, made.HouseholdID); !ok || !at.Equal(made.At) || filepath.Base(made.File) != made.File {
-		return nil, &Error{Damaged, fmt.Errorf("invalid backup name in %s", dir)}
-	}
-	return &arrival{dir: dir, made: &made, problem: ErrBusy}, nil
-}
-
-func (b *Backups) loadArrivals() error {
-	var failed error
-	if b.fallback.MoveID == "" {
-		failed = b.loadFallback()
-	}
-	if err := os.MkdirAll(b.pendingFolder(), 0o700); err != nil {
-		return errors.Join(failed, err)
-	}
-	entries, err := os.ReadDir(b.pendingFolder())
-	if err != nil {
-		return errors.Join(failed, err)
-	}
-	for _, entry := range entries {
-		id := entry.Name()
-		if !entry.IsDir() || uuid.Validate(id) != nil || b.arrivals[id] != nil {
-			continue
+	if err != nil || !records.IsUntouched {
+		if err := b.sealArrival(ctx, snapshot, b.arrivalPath(moveID)); err != nil {
+			return folderError(err)
 		}
-		a, err := readArrival(filepath.Join(b.pendingFolder(), id))
-		if err != nil {
-			failed = errors.Join(failed, err)
-			continue
-		}
-		b.arrivals[id] = a
 	}
-	return failed
-}
-
-// SetIncomingMove holds back the named backup until installation finishes. After a crash
-// the saved assignment can still be moving in while the committed copy is already pending.
-// Pass an empty ID when there is no incoming move.
-func (b *Backups) SetIncomingMove(moveID string) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if b.incomingMove != moveID {
-		b.incomingMove = moveID
-		b.checkSoon()
-	}
-}
-
-// CommitArrival keeps the staged backup across restarts. Call only after the cloud confirms the move,
-// before installing the database. If the backup cannot be kept, Run backs up the installed records
-// as soon as possible. An inconsistent move identity still prevents installation.
-func (b *Backups) CommitArrival(ctx context.Context, householdID, moveID, snapshot, stage string) error {
-	if err := uuid.Validate(moveID); err != nil {
-		return err
-	}
-	err := b.keepArrival(ctx, householdID, moveID, snapshot, stage)
-	if err == nil || errors.Is(err, store.ErrOtherHousehold) {
-		return err
-	}
-	// In particular, a server upgraded after reporting ready may have only the database.
-	// The old computer has already been released, so a backup error must not prevent opening it.
-	slog.Error("keeping the incoming backup", "error", err)
-	b.mu.Lock()
-	b.fallbackErr = folderError(err)
-	b.fallback = moveFallback{MoveID: moveID, HouseholdID: householdID}
-	if err := b.saveFallback(ctx, b.fallback); err != nil {
-		slog.Error("saving the need for a backup after the move", "error", err)
-	}
+	b.staged = moveID
 	b.mu.Unlock()
-	b.checkSoon()
 	return nil
 }
 
-// A failed settings write must not cancel a move backup. Keep the move ID after success
-// so a temporarily inaccessible, unfinished stage can still be recognized on restart.
-type moveFallback struct {
-	MoveID      string `json:"moveId"`
-	HouseholdID string `json:"householdId"`
-	Done        bool   `json:"done"`
-}
-
-func (f moveFallback) dueFor(id string) bool {
-	return f.HouseholdID != "" && f.HouseholdID == id && !f.Done
-}
-
-func (b *Backups) fallbackPath() string {
-	return filepath.Join(b.dir, "backup-after-move.json")
-}
-
-func (b *Backups) loadFallback() error {
-	data, err := os.ReadFile(b.fallbackPath())
-	if errors.Is(err, fs.ErrNotExist) {
+func (b *Backups) sealArrival(ctx context.Context, snapshot, path string) error {
+	// Only a verified copy gets this name, and the move can be confirmed while this makes another one.
+	if err := open(ctx, path, io.Discard, b.keys.current()); err == nil {
 		return nil
 	}
-	if err != nil {
+	for _, left := range []string{path, path + partialExtension} {
+		if err := fileswap.RemoveAll(ctx, left); err != nil {
+			return err
+		}
+	}
+	if _, err := seal(ctx, snapshot, path, b.keys.current()); err != nil {
 		return err
 	}
-	var f moveFallback
-	if err := json.Unmarshal(data, &f); err != nil {
-		return err
-	}
-	if uuid.Validate(f.MoveID) != nil || f.HouseholdID == "" {
-		return errors.New("invalid move backup marker")
-	}
-	b.fallback = f
-	return nil
+	// This becomes the backup's date.
+	return os.Chtimes(path, time.Time{}, b.now())
 }
 
-func (b *Backups) saveFallback(ctx context.Context, f moveFallback) error {
-	data, err := json.Marshal(f)
-	if err != nil {
-		return err
-	}
-	return fileswap.Write(ctx, b.fallbackPath(), data)
-}
-
-func (b *Backups) finishFallback(ctx context.Context, householdID string) {
+// Arrived makes a backup due for a household that a confirmed move brought here, unless that move had one. Run puts the
+// copy from StageArrival in the standard folder, or backs up the current records if there's no such copy. Call it each
+// time the server starts to serve the household, because saving the move here can fail.
+func (b *Backups) Arrived(ctx context.Context, householdID, moveID string, records interface {
+	Describe(context.Context) (store.Description, error)
+}) {
 	b.mu.Lock()
-	defer b.mu.Unlock()
-	if !b.fallback.dueFor(householdID) {
+	isKnown := b.settings.Move.ID == moveID
+	b.mu.Unlock()
+	if isKnown {
 		return
 	}
-	done := b.fallback
-	done.Done = true
-	if err := b.saveFallback(ctx, done); err != nil {
-		b.fallbackErr = folderError(err)
-		slog.Warn("recording the first backup after the move", "error", err)
-		return
-	}
-	b.fallback, b.fallbackErr = done, nil
-}
-
-// A folder may allow opening a known move by name even when listing it failed.
-// The caller holds mu.
-func (b *Backups) findArrival(moveID string) (*arrival, error) {
-	if a := b.arrivals[moveID]; a != nil || b.discoveryErr == nil || moveID == "" {
-		return a, nil
-	}
-	dir := filepath.Join(b.pendingFolder(), moveID)
-	if _, err := os.Stat(dir); errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	} else if err != nil {
-		return nil, err
-	}
-	a, err := readArrival(dir)
-	if err == nil {
-		b.arrivals[moveID] = a
-	}
-	return a, err
-}
-
-func (b *Backups) keepArrival(ctx context.Context, householdID, moveID, snapshot, stage string) error {
-	b.mu.Lock()
-	existing, err := b.findArrival(moveID)
-	b.mu.Unlock()
+	// Not while holding mu, which StatusFor waits for with the records locked.
+	described, err := records.Describe(ctx)
 	if err != nil {
-		return err
+		slog.Warn("finding out if a move needs a backup", "error", err)
 	}
-	if existing != nil {
-		if existing.made.HouseholdID != householdID {
-			return store.ErrOtherHousehold
-		}
-		if err := fileswap.SyncLocal(ctx, filepath.Join(existing.dir, "backup.json")); err != nil {
-			slog.Warn("syncing the pending backup", "error", err)
-		}
-		return nil
-	}
-	a, err := b.stageArrival(ctx, householdID, snapshot, stage)
-	if a == nil {
-		return err
-	}
-	// The cloud already switched computers. Keep a complete copy even when its sync failed.
-	if err != nil {
-		slog.Warn("syncing the incoming backup", "error", err)
-	}
-	pending := filepath.Join(b.pendingFolder(), moveID)
-	err = fileswap.RenameLocal(ctx, stage, pending)
-	if err == nil || errors.Is(err, fileswap.ErrNotDurable) {
-		a.dir = pending
-		if err != nil {
-			slog.Warn("pending backup may not survive a power cut", "error", err)
-		}
-	} else {
-		// A complete copy can still be published from its original directory. Mark it
-		// so cancellation cleanup also knows to keep it after a restart.
-		a.problem = folderError(err)
-		if err := fileswap.Write(ctx, filepath.Join(stage, "confirmed"), []byte(moveID)); err != nil {
-			slog.Warn("marking the staged backup as confirmed", "error", err)
-		}
-	}
-	b.mu.Lock()
-	b.arrivals[moveID] = a
-	b.mu.Unlock()
-	return nil
-}
-
-type unreadStage struct {
-	householdID string
-	dir         string
-	confirmed   bool
-	fallback    bool
-	problem     error
-}
-
-func (b *Backups) loadStage(moveID string, s *unreadStage) (*arrival, error) {
-	if b.fallback.MoveID == moveID && b.fallback.HouseholdID == s.householdID {
-		s.fallback = true
-	}
-	if !s.confirmed && !s.fallback {
-		id, err := os.ReadFile(filepath.Join(s.dir, "confirmed"))
-		if errors.Is(err, fs.ErrNotExist) {
-			// A failed scan may have hidden the only proof of confirmation.
-			if b.fallback.MoveID == "" && b.discoveryErr != nil {
-				if err := b.loadFallback(); err != nil {
-					return nil, err
-				}
-				s.fallback = b.fallback.MoveID == moveID && b.fallback.HouseholdID == s.householdID
-			}
-			if !s.fallback {
-				return nil, nil
-			}
-		} else if err != nil {
-			return nil, err
-		} else if string(id) != moveID {
-			return nil, fmt.Errorf("wrong move ID in %s", s.dir)
-		}
-	}
-	a, err := readArrival(s.dir)
-	if s.fallback && errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, err
-	}
-	if a.made.HouseholdID != s.householdID {
-		return nil, store.ErrOtherHousehold
-	}
-	return a, nil
-}
-
-// RetainArrival checks a staging directory before cancellation cleanup. A confirmed backup
-// that could not be moved into the pending folder must be retried in place. The assignment
-// can still prove confirmation if the disk was too full to write the marker.
-func (b *Backups) RetainArrival(householdID, moveID, stage string, confirmed bool) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
-	if a := b.arrivals[moveID]; a != nil {
-		return a.dir == stage
+	b.isCopyLost, b.arrivalErr = false, nil
+	set := func(s *settings) {
+		s.Move = move{ID: moveID, HouseholdID: householdID, IsBackedUp: err == nil && described.IsUntouched}
 	}
-	s := unreadStage{householdID: householdID, dir: stage, confirmed: confirmed}
-	a, err := b.loadStage(moveID, &s)
-	switch {
-	case err != nil:
-		slog.Warn("loading a staged backup", "path", stage, "error", err)
-		// A matching fallback already reports the failure and clears it after a
-		// successful live backup. Keep the damaged copy for possible recovery.
-		if s.fallback && ProblemOf(err) == Damaged {
-			delete(b.unreadStages, moveID)
-			return true
-		}
-		if b.unreadStages == nil {
-			b.unreadStages = make(map[string]unreadStage)
-		}
-		s.problem = folderError(err)
-		b.unreadStages[moveID] = s
-	case a == nil:
-		delete(b.unreadStages, moveID)
-		return false
-	default:
-		delete(b.unreadStages, moveID)
-		b.arrivals[moveID] = a
+	if err := b.changeLocked(ctx, set); err != nil {
+		slog.Warn("saving which move brought the household", "error", err)
+		set(&b.settings)
 	}
 	b.checkSoon()
-	return true
 }
 
-// PublishArrival makes the backup available once the database is installed. The caller holds the
-// household lock, so waiting for a backup that needs that lock would deadlock.
-func (b *Backups) PublishArrival(ctx context.Context, moveID string) {
-	if !b.Hold() {
-		b.checkSoon()
-		return
-	}
-	defer b.Release()
+// DropArrivals deletes the copies for moves that were cancelled or that have a backup now. movingIn is the id of the move
+// that isn't confirmed yet, or empty.
+func (b *Backups) DropArrivals(ctx context.Context, movingIn string) {
 	b.mu.Lock()
-	a := b.arrivals[moveID]
-	b.mu.Unlock()
-	if a == nil {
-		return
+	if b.staged != movingIn {
+		b.staged = ""
 	}
-	if err := b.publish(ctx, moveID, a, true); err != nil {
-		slog.Error("publishing the incoming backup", "error", err)
-		b.checkSoon()
+	moved := b.settings.Move
+	b.mu.Unlock()
+	files, err := filepath.Glob(filepath.Join(b.dir, arrived+"*"+extension+"*"))
+	if err != nil {
+		slog.Warn("looking for copies from earlier moves", "error", err)
+	}
+	for _, file := range files {
+		isNeeded := movingIn != "" && strings.HasPrefix(file, b.arrivalPath(movingIn)) ||
+			!moved.IsBackedUp && file == b.arrivalPath(moved.ID)
+		if isNeeded {
+			continue
+		}
+		if err := fileswap.Remove(ctx, file); err != nil {
+			slog.Warn("deleting the copy from an earlier move", "error", err)
+		}
 	}
 }
 
-func (b *Backups) retryArrival(ctx context.Context) error {
+// isArrivalDue is whether the current records need a backup because the copy of the ones that arrived is lost. The caller
+// holds mu.
+func (b *Backups) isArrivalDue(householdID string) bool {
+	return b.isCopyLost && !b.settings.Move.IsBackedUp && b.settings.Move.HouseholdID == householdID
+}
+
+// arrivalProblem is nil once there's a backup from the household's move here. The caller holds mu.
+func (b *Backups) arrivalProblem(householdID string) error {
+	if b.settings.Move.IsBackedUp || b.settings.Move.HouseholdID != householdID {
+		return nil
+	}
+	return cmp.Or(b.arrivalErr, ErrBusy)
+}
+
+// keepArrival puts the copy of the records that arrived in the standard folder. It also does that after the household
+// left. Without a usable copy it returns nil, and isArrivalDue is true from then on.
+func (b *Backups) keepArrival(ctx context.Context) error {
 	b.mu.Lock()
-	if b.discoveryErr != nil {
-		b.discoveryErr = folderError(b.loadArrivals())
-	}
-	err := b.discoveryErr
-	for id, stage := range b.unreadStages {
-		if id == b.incomingMove {
-			continue
-		}
-		a, stageErr := b.loadStage(id, &stage)
-		if stage.fallback && ProblemOf(stageErr) == Damaged {
-			delete(b.unreadStages, id)
-			continue
-		}
-		if stageErr == nil && a == nil {
-			stageErr = os.RemoveAll(stage.dir)
-		}
-		if stageErr != nil {
-			stage.problem = folderError(stageErr)
-			b.unreadStages[id] = stage
-			err = errors.Join(err, stage.problem)
-			continue
-		}
-		delete(b.unreadStages, id)
-		if a != nil && b.arrivals[id] == nil {
-			b.arrivals[id] = a
-		}
-	}
-	if len(b.arrivals) == 0 {
-		b.mu.Unlock()
-		return err
-	}
+	moved, isLost := b.settings.Move, b.isCopyLost
 	b.mu.Unlock()
+	if moved.ID == "" || moved.IsBackedUp || isLost {
+		return nil
+	}
 	if err := b.start(ctx); err != nil {
 		return err
 	}
 	defer b.finish()
+	err := b.publishArrival(ctx, moved)
+	switch ProblemOf(err) {
+	case BackupMissing, Damaged, WrongKey:
+		slog.Warn("backing up the current records instead of the ones that arrived", "error", err)
+		isLost, err = true, nil
+	}
 	b.mu.Lock()
-	pending := maps.Clone(b.arrivals)
-	delete(pending, b.incomingMove)
-	b.mu.Unlock()
-	household, paired := b.records.Household()
-	for id, a := range pending {
-		// Backups remain on this computer after a household leaves. Publishing one
-		// must not change the current household's record of its latest backup.
-		active := paired && household.ID == a.made.HouseholdID
-		err = errors.Join(err, b.publish(ctx, id, a, active))
+	defer b.mu.Unlock()
+	if b.settings.Move.ID == moved.ID {
+		b.isCopyLost, b.arrivalErr = isLost, err
 	}
 	return err
 }
 
-func (b *Backups) publish(ctx context.Context, moveID string, a *arrival, active bool) (err error) {
-	defer func() {
-		b.mu.Lock()
-		defer b.mu.Unlock()
-		if err == nil {
-			delete(b.arrivals, moveID)
-		} else {
-			a.problem = err
-		}
-	}()
-	made, folder := a.made, b.standardFolder()
-	if err := os.MkdirAll(folder, 0o700); err != nil {
-		return folderError(err)
-	}
-	source := Backup{Path: filepath.Join(a.dir, made.File), MadeAt: made.At}
-	if err := copyTo(ctx, source, folder); err != nil {
-		return folderError(err)
-	}
-	if err := verify(ctx, filepath.Join(folder, made.File), b.keys.current(), made.Sum); err != nil {
-		return folderError(err)
-	}
-	b.mu.Lock()
-	last := *b.settings.latestFor("")
-	b.mu.Unlock()
-	if active && (last == nil || last.HouseholdID != made.HouseholdID || !last.At.After(made.At)) {
-		if err := b.remember(ctx, "", made); err != nil {
-			return folderError(err)
-		}
-	}
-	// A crash halfway through cleanup must not turn a published backup into a broken retry.
-	done := filepath.Join(b.workFolder(), filepath.Base(a.dir))
-	if err := fileswap.Rename(ctx, a.dir, done); err != nil {
+func (b *Backups) publishArrival(ctx context.Context, from move) error {
+	path := b.arrivalPath(from.ID)
+	made, err := b.readArrival(ctx, from, path)
+	if err != nil {
 		return err
 	}
-	if err := fileswap.RemoveAll(ctx, done); err != nil {
-		slog.Warn("removing a published backup's staging folder", "error", err)
+	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
+		return folderError(err)
+	}
+	source, err := openBackup(path)
+	if err != nil {
+		return openError(err)
+	}
+	to := filepath.Join(b.standardFolder(), made.File)
+	if err := errors.Join(copyBackup(ctx, source, to, made.At), source.Close()); err != nil {
+		return folderError(err)
+	}
+	household, paired := b.records.Household()
+	err = b.change(ctx, func(s *settings) {
+		// After the household left, this is about another one's backups.
+		if newest := s.latestFor(""); paired && household.ID == from.HouseholdID &&
+			(*newest == nil || (*newest).HouseholdID != from.HouseholdID || made.At.After((*newest).At)) {
+			*newest = made
+		}
+		if s.Move.ID == from.ID {
+			s.Move.IsBackedUp = true
+		}
+	})
+	if err != nil {
+		return folderError(err)
+	}
+	slog.Info("backed up the records that arrived")
+	if err := fileswap.Remove(context.WithoutCancel(ctx), path); err != nil {
+		slog.Warn("deleting the copy of the records that arrived", "error", err)
 	}
 	return nil
+}
+
+// readArrival verifies the copy again, because the computer may have restarted since StageArrival.
+func (b *Backups) readArrival(ctx context.Context, from move, path string) (*latest, error) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return nil, openError(err)
+	}
+	work, done, err := b.workspace(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
+	file, err := os.OpenFile(work, os.O_CREATE|os.O_WRONLY|os.O_EXCL, 0o600)
+	if err != nil {
+		return nil, folderError(err)
+	}
+	sum := sha256.New()
+	err = open(ctx, path, io.MultiWriter(file, sum), b.keys.current())
+	if err := errors.Join(err, file.Close()); err != nil {
+		return nil, folderError(err)
+	}
+	records, err := store.DescribeSnapshot(ctx, work)
+	if err != nil {
+		// The next scheduled backup is then a new file, even if nothing changed.
+		slog.Warn("finding out the version of the records that arrived", "error", err)
+	}
+	at := info.ModTime().UTC().Truncate(time.Microsecond)
+	return &latest{
+		HouseholdID: from.HouseholdID, At: at, Records: records.Version, Sum: sum.Sum(nil),
+		// Always the same name for a move, so that trying again doesn't make another file.
+		File: prefix(from.HouseholdID) + at.Format(timeInName) + "-" + from.ID + extension,
+	}, nil
 }

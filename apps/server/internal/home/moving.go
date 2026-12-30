@@ -108,18 +108,26 @@ func (h *Home) copyRecords(
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
-	if _, err := os.Stat(arrival); err == nil {
-		if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), arrival, arrival+".backup"); err != nil {
-			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	if _, err := os.Stat(arrival); errors.Is(err, fs.ErrNotExist) {
+		if progress, err := fetchRecords(ctx, cloud, assignment, arrival); err != nil {
+			return progress, err
 		}
-		// An earlier rename can have installed the file but failed to sync the data directory.
-		if err := fileswap.SyncLocal(ctx, arrival); err != nil {
-			return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
-		}
-		return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
-	} else if !errors.Is(err, fs.ErrNotExist) {
+	} else if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
+	if err := h.options.Backups.StageArrival(ctx, assignment.GetMoveId(), arrival); err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	// The old computer lets go of the records after this. An earlier try can have renamed the file without this working.
+	if err := fileswap.SyncLocal(ctx, arrival); err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
+}
+
+func fetchRecords(
+	ctx context.Context, cloud MoveCloud, assignment *cloudv1.Assignment, arrival string,
+) (progress cloudv1.MoveProgress, err error) {
 	source, err := cloud.MoveSource(ctx, assignment.GetMoveId())
 	if err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_COPYING, err
@@ -147,13 +155,6 @@ func (h *Home) copyRecords(
 		return cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW, err
 	}
 	if err != nil {
-		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
-	}
-	stage := arrival + ".backup"
-	if err := fileswap.RemoveAll(ctx, stage); err != nil {
-		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
-	}
-	if err := h.options.Backups.StageArrival(ctx, assignment.GetMovingIn().GetId(), arrival+partial, stage); err != nil {
 		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
 	}
 	if err := fileswap.RenameLocal(ctx, arrival+partial, arrival); err != nil {
@@ -271,9 +272,6 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 	if err != nil {
 		return err
 	}
-	if err := h.options.Backups.CommitArrival(ctx, householdID, moveID, arrival, arrival+".backup"); err != nil {
-		return err
-	}
 	if err := fileswap.Rename(ctx, path, path+beforeMove); err != nil && !errors.Is(err, fs.ErrNotExist) {
 		return err
 	}
@@ -291,17 +289,11 @@ func (h *Home) useArrival(ctx context.Context, householdID, moveID string) error
 			slog.Warn("the installed database may not survive a power cut", "error", err)
 		}
 	}
-	h.options.Backups.PublishArrival(ctx, moveID)
 	return nil
 }
 
 // removeArrivals deletes copies for moves that were cancelled.
-func (h *Home) removeArrivals(ctx context.Context, assignment *cloudv1.Assignment) error {
-	exceptMoveID := ""
-	if assignment.GetMovingIn() != nil {
-		exceptMoveID = assignment.GetMoveId()
-	}
-	h.options.Backups.SetIncomingMove(exceptMoveID)
+func (h *Home) removeArrivals(ctx context.Context, exceptMoveID string) error {
 	files, err := filepath.Glob(filepath.Join(h.options.Dir, "household-*.db"+arriving+"*"))
 	if err != nil {
 		return err
@@ -310,20 +302,7 @@ func (h *Home) removeArrivals(ctx context.Context, assignment *cloudv1.Assignmen
 		if exceptMoveID != "" && strings.Contains(filepath.Base(file), arriving+exceptMoveID) {
 			continue
 		}
-		if strings.HasSuffix(file, ".backup") {
-			name := strings.TrimSuffix(filepath.Base(file), ".backup")
-			household, move, ok := strings.Cut(strings.TrimPrefix(name, "household-"), ".db"+arriving)
-			if !ok || !isUUID(household) || !isUUID(move) {
-				continue
-			}
-			confirmed := assignment.GetHousehold().GetId() == household && assignment.GetMoveId() == move
-			if h.options.Backups.RetainArrival(household, move, file, confirmed) {
-				continue
-			}
-			if err := fileswap.RemoveAll(ctx, file); err != nil {
-				slog.Warn("removing a staged backup", "error", err)
-			}
-		} else if err := fileswap.Remove(ctx, file); err != nil {
+		if err := fileswap.Remove(ctx, file); err != nil {
 			return err
 		}
 	}

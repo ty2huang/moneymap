@@ -202,7 +202,15 @@ func (h *Home) serve(ctx context.Context, assignment *cloudv1.Assignment) error 
 		h.household = opened
 		slog.Info("serving the household")
 	}
-	if err := h.removeArrivals(ctx, assignment); err != nil {
+	if h.household != nil && assignment.GetMoveId() != "" {
+		h.options.Backups.Arrived(ctx, wanted.GetId(), assignment.GetMoveId(), h.household)
+	}
+	arrivingWith := ""
+	if assignment.GetMovingIn() != nil {
+		arrivingWith = assignment.GetMoveId()
+	}
+	h.options.Backups.DropArrivals(ctx, arrivingWith)
+	if err := h.removeArrivals(ctx, arrivingWith); err != nil {
 		return err
 	}
 	h.assignment.Store(assignment)

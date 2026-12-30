@@ -12,7 +12,6 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
-	"testing/synctest"
 	"time"
 
 	"github.com/google/uuid"
@@ -21,7 +20,6 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
-	controlv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/control/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
@@ -811,130 +809,6 @@ func TestALinkInTheFolderIsntFollowed(t *testing.T) {
 	}
 	if data, err := os.ReadFile(other); err != nil || string(data) != "mine" {
 		t.Errorf("got %q, %v", data, err)
-	}
-}
-
-func (f *fixture) commitArrival() string {
-	f.t.Helper()
-	ctx := f.t.Context()
-	id := uuid.NewString()
-	snapshot := filepath.Join(f.dataDir, "arrival.db")
-	stage := snapshot + ".backup"
-	if err := f.records.Snapshot(ctx, snapshot); err != nil {
-		f.t.Fatal(err)
-	}
-	if err := f.StageArrival(ctx, household.ID, snapshot, stage); err != nil {
-		f.t.Fatal(err)
-	}
-	if err := f.CommitArrival(ctx, household.ID, id, snapshot, stage); err != nil {
-		f.t.Fatal(err)
-	}
-	if err := os.Remove(snapshot); err != nil {
-		f.t.Fatal(err)
-	}
-	return id
-}
-
-func TestArrivalRetryStaysLocalAfterChangingFoldersAndRestarting(t *testing.T) {
-	ctx := t.Context()
-	f := setUp(t)
-	f.edit()
-	f.setFolder(t.TempDir())
-	id := f.commitArrival()
-	if !f.Hold() {
-		t.Fatal("already busy")
-	}
-	f.PublishArrival(ctx, id)
-	f.Release()
-	drive := t.TempDir()
-	f.setFolder(drive)
-	if !errors.Is(f.status().Problem, ErrBusy) {
-		t.Error("choosing a folder cleared the move failure")
-	}
-	if err := os.RemoveAll(drive); err != nil {
-		t.Fatal(err)
-	}
-	f.edit()
-	f.reopen()
-	if ProblemOf(f.status().Problem) != controlv1.Problem_KIND_BUSY {
-		t.Fatal("the pending move is not visible after restarting")
-	}
-	if err := f.retryArrival(ctx); err != nil {
-		t.Fatal(err)
-	}
-	f.reopen()
-	files := f.list()
-	if len(files) != 1 || filepath.Dir(files[0].Path) != f.standardFolder() || f.inspect(files[0].Path, "").Accounts != 1 {
-		t.Fatalf("expected only the original account in the local backup, got %v", files)
-	}
-	if status := f.status(); status.Problem != nil || !status.LatestAt.IsZero() || len(f.arrivals) != 0 {
-		t.Errorf("got %+v after retrying", status)
-	}
-}
-
-func TestArrivalSurvivesUnwritableSettingsAndRestart(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		f := setUp(t)
-		f.addSample()
-		id := f.commitArrival()
-		f.blockSettings()
-		f.PublishArrival(t.Context(), id)
-		if len(f.list()) != 1 || f.status().Problem == nil {
-			t.Fatal("expected a verified file with unsaved settings")
-		}
-		if err := os.RemoveAll(f.settingsPath()); err != nil {
-			t.Fatal(err)
-		}
-		f.reopen()
-		if len(f.arrivals) != 1 {
-			t.Fatal("lost the retry on restart")
-		}
-		if err := f.retryArrival(t.Context()); err != nil {
-			t.Fatal(err)
-		}
-		if files := f.list(); len(files) != 1 || f.inspect(files[0].Path, "").Transactions == 0 {
-			t.Fatalf("expected the original records exactly once: %v", files)
-		}
-	})
-}
-
-func TestLocalArrivalFailureDoesNotBlockScheduledBackups(t *testing.T) {
-	ctx := t.Context()
-	f := setUp(t)
-	f.addSample()
-	drive := t.TempDir()
-	f.setFolder(drive)
-	if f.isDue(ctx) {
-		t.Fatal("due right after choosing a folder")
-	}
-	id := f.commitArrival()
-	local := f.standardFolder()
-	if err := os.Remove(local); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(local, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	f.PublishArrival(ctx, id)
-	f.reopen()
-	f.clock = f.clock.Add(24 * time.Hour)
-	if err := f.retryArrival(ctx); err == nil {
-		t.Fatal("backed up to a file")
-	}
-	if err := f.backUpIfDue(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if f.countIn(drive) != 1 || ProblemOf(f.status().Problem) != FolderMissing || len(f.arrivals) != 1 {
-		t.Fatalf("scheduled backup did not leave the local one pending: %+v", f.status())
-	}
-	if err := os.Remove(local); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.retryArrival(ctx); err != nil {
-		t.Fatal(err)
-	}
-	if f.countIn(local) != 1 || f.status().Problem != nil || len(f.arrivals) != 0 {
-		t.Errorf("after retry: %+v", f.status())
 	}
 }
 

@@ -59,16 +59,14 @@ type Backups struct {
 	startWithin time.Duration
 	slow        singleflight.Group // for soon
 
-	mu           sync.Mutex
-	settings     settings
-	keys         *keys
-	failure      failure
-	arrivals     map[string]*arrival
-	incomingMove string
-	discoveryErr error
-	unreadStages map[string]unreadStage
-	fallback     moveFallback
-	fallbackErr  error
+	mu       sync.Mutex
+	settings settings
+	keys     *keys
+	failure  failure
+	staged   string // the id of the move that StageArrival last worked for
+	// These two are about settings.Move, until it has a backup.
+	isCopyLost bool
+	arrivalErr error
 	// isFolderDurable is false while a power cut could bring back another folder. After a start that's not known.
 	isFolderDurable bool
 	task            *Task // the latest one, or nil
@@ -99,6 +97,7 @@ type settings struct {
 	// FailedFor is the id of the household whose latest backup failed, so that a restart doesn't stop it from being tried
 	// again.
 	FailedFor string `json:"failedFor,omitempty"`
+	Move      move   `json:"move,omitzero"`
 }
 
 type latest struct {
@@ -131,18 +130,9 @@ func New(ctx context.Context, dataDir string) (*Backups, error) {
 	if err := os.MkdirAll(b.workFolder(), 0o700); err != nil {
 		return nil, err
 	}
-	b.arrivals = make(map[string]*arrival)
-	if err := b.loadArrivals(); err != nil {
-		slog.Warn("loading pending backups", "error", err)
-		b.discoveryErr = folderError(err)
-	}
 	if err := os.MkdirAll(b.standardFolder(), 0o700); err != nil {
-		// The saved assignment can identify more pending backups after New. Each
-		// local write tries creating this folder again before using it.
+		// Scheduled backups can go to another folder. Each backup to this one tries to make it again.
 		slog.Warn("creating the local backup folder", "error", err)
-		for _, a := range b.arrivals {
-			a.problem = folderError(err)
-		}
 	}
 	if b.keys, err = loadKeys(ctx, b.keysPath()); err != nil {
 		return nil, err
@@ -270,27 +260,11 @@ func (b *Backups) StatusFor(householdID string, records store.Description) Statu
 	if !status.LatestAt.IsZero() {
 		status.FileAt = b.settings.Latest.At
 	}
-	status.Problem = b.discoveryErr
-	if b.fallback.dueFor(householdID) {
-		status.Problem = b.fallbackErr
-		if status.Problem == nil {
-			status.Problem = ErrBusy
-		}
+	if !records.IsUntouched {
+		status.Problem = b.arrivalProblem(householdID)
 	}
 	if b.failure.householdID == householdID {
 		status.Problem = b.failure.err
-	}
-	for _, stage := range b.unreadStages {
-		if stage.householdID == householdID {
-			status.Problem = stage.problem
-			break
-		}
-	}
-	for _, a := range b.arrivals {
-		if a.made.HouseholdID == householdID {
-			status.Problem = a.problem
-			break
-		}
 	}
 	return status
 }
@@ -320,6 +294,14 @@ func (s *settings) latestFor(chosen string) **latest {
 		return &s.Latest
 	}
 	return &s.LatestHere
+}
+
+// setLatest is for a backup that has the household's current records. The caller holds mu.
+func (b *Backups) setLatest(s *settings, chosen string, made *latest) {
+	*s.latestFor(chosen) = made
+	if b.isArrivalDue(made.HouseholdID) {
+		s.Move.IsBackedUp = true
+	}
 }
 
 // latestOf is when the household's records were last known to be in a backup.
@@ -503,8 +485,8 @@ func (b *Backups) Run(ctx context.Context) error {
 	for {
 		// An unavailable local folder must not delay scheduled backups to another drive.
 		if !b.now().Before(retryArrivalAt) {
-			if err := b.retryArrival(ctx); err != nil && ctx.Err() == nil {
-				slog.Error("retrying the incoming backup", "error", err)
+			if err := b.keepArrival(ctx); err != nil && ctx.Err() == nil {
+				slog.Error("keeping the backup from the move", "error", err)
 				retryArrivalAt = b.now().Add(firstRetry)
 			}
 		}
@@ -525,6 +507,8 @@ func (b *Backups) Run(ctx context.Context) error {
 			b.doTask(ctx)
 			// If it failed, a backup is due at once, but trying again right away wouldn't help.
 			retryAt = b.now().Add(firstRetry)
+			// Whoever asked for a backup may have just made the local folder work again.
+			retryArrivalAt = time.Time{}
 		case <-b.wake:
 			retryAt, retryArrivalAt, retry = time.Time{}, time.Time{}, firstRetry
 		}
@@ -546,7 +530,7 @@ func (b *Backups) isDue(ctx context.Context) bool {
 	}
 	b.mu.Lock()
 	current := b.settings
-	isFailing := household.ID == current.FailedFor || household.ID == b.failure.householdID || b.fallback.dueFor(household.ID)
+	isFailing := household.ID == current.FailedFor || household.ID == b.failure.householdID || b.isArrivalDue(household.ID)
 	b.mu.Unlock()
 	if isFailing {
 		return true
@@ -627,7 +611,6 @@ func (b *Backups) backUp(ctx context.Context) (isNew bool, err error) {
 	case ctx.Err() != nil:
 	case err == nil:
 		b.tidy(ctx, folder)
-		b.finishFallback(ctx, household.ID)
 		b.setResult(ctx, failure{})
 	case errors.Is(err, errNothingSaved):
 		b.setResult(ctx, failure{})
@@ -671,7 +654,7 @@ func (b *Backups) backUpUnlessSame(ctx context.Context, household store.Househol
 	}
 	checked := *last
 	checked.CheckedAt = b.now().UTC()
-	if err := b.change(ctx, func(s *settings) { *s.latestFor(chosen) = &checked }); err != nil {
+	if err := b.change(ctx, func(s *settings) { b.setLatest(s, chosen, &checked) }); err != nil {
 		return false, err
 	}
 	return false, nil
@@ -737,11 +720,7 @@ func (b *Backups) backUpTo(ctx context.Context, household store.Household, chose
 	if err != nil {
 		return err
 	}
-	return b.remember(ctx, chosen, made)
-}
-
-func (b *Backups) remember(ctx context.Context, chosen string, made *latest) error {
-	remember := func(s *settings) { *s.latestFor(chosen) = made }
+	remember := func(s *settings) { b.setLatest(s, chosen, made) }
 	if err := b.change(ctx, remember); err != nil {
 		// Without this, each new try would make another file.
 		b.mu.Lock()
@@ -783,17 +762,13 @@ func (b *Backups) write(ctx context.Context, household store.Household, folder s
 	if current, paired := b.records.Household(); !paired || current.ID != household.ID {
 		return nil, errors.New("the server got another household during the backup")
 	}
-	return b.saveSnapshot(ctx, household.ID, records.Version, work, folder, reason, at)
-}
-
-func (b *Backups) saveSnapshot(ctx context.Context, householdID, version, work, folder string, reason Reason, at time.Time) (*latest, error) {
-	path := filepath.Join(folder, fileName(householdID, at, reason))
+	path := filepath.Join(folder, fileName(household.ID, at, reason))
 	sum, err := seal(ctx, work, path, b.keys.current())
 	if err != nil {
 		return nil, folderError(err)
 	}
 	return &latest{
-		HouseholdID: householdID, At: at, File: filepath.Base(path), Records: version, Sum: sum,
+		HouseholdID: household.ID, At: at, File: filepath.Base(path), Records: records.Version, Sum: sum,
 	}, nil
 }
 
