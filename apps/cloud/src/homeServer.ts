@@ -43,11 +43,11 @@ const MAX_TEXT = 200;
 export interface PairedHousehold {
   id: string;
   currency: string;
-  // As in AssignedHousehold. Kept with the rest, because the Worker's previous version sends what's kept.
+  // As in AssignedHousehold. Kept with the rest, because older versions of this Worker send what's kept.
   timeZone: "UTC";
 }
 
-const withoutTimeZone = (household: PairedHousehold): PairedHousehold => ({
+const inUTC = (household: PairedHousehold): PairedHousehold => ({
   ...household,
   timeZone: "UTC",
 });
@@ -186,16 +186,16 @@ export class HomeServer extends DurableObject<Env> {
 
   // Older versions of this Worker kept the households' own.
   #forgetTimeZones() {
-    const isKept = ({ timeZone }: PairedHousehold) => timeZone !== "UTC";
+    const hasOwnTimeZone = ({ timeZone }: PairedHousehold) => timeZone !== "UTC";
     const household = this.#get("household");
-    if (household && isKept(household)) this.#put("household", withoutTimeZone(household));
+    if (household && hasOwnTimeZone(household)) this.#put("household", inUTC(household));
     const movingIn = this.#get("movingIn");
-    if (movingIn && isKept(movingIn.household)) {
-      this.#put("movingIn", { ...movingIn, household: withoutTimeZone(movingIn.household) });
+    if (movingIn && hasOwnTimeZone(movingIn.household)) {
+      this.#put("movingIn", { ...movingIn, household: inUTC(movingIn.household) });
     }
     const reservations = this.#get("reservations");
-    if (reservations?.some(isKept)) {
-      this.#put("reservations", reservations.map(withoutTimeZone));
+    if (reservations?.some(hasOwnTimeZone)) {
+      this.#put("reservations", reservations.map(inUTC));
     }
   }
 
