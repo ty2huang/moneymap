@@ -402,11 +402,18 @@ func TestMovesKeepNeedingApproval(t *testing.T) {
 	if err := s.HaveMovesApproved(t.Context()); err == nil || !s.MovesNeedApproval() {
 		t.Errorf("got %v, or it doesn't hold until the restart", err)
 	}
+	// A backup made now doesn't have it.
+	if after, err := s.Describe(t.Context()); err != nil || after.Version != before.Version {
+		t.Errorf("the next backup would be skipped (%v)", err)
+	}
 	run("DROP TRIGGER full")
+	if err := s.HaveMovesApproved(t.Context()); err != nil {
+		t.Fatal(err)
+	}
 	if after, err := s.Describe(t.Context()); err != nil || after.Version == before.Version {
 		t.Errorf("the next backup would be skipped (%v)", err)
 	}
-	if err := errors.Join(s.HaveMovesApproved(t.Context()), s.Close()); err != nil {
+	if err := s.Close(); err != nil {
 		t.Fatal(err)
 	}
 	if !needsIt("household.db") || needsIt("backup.db") {

@@ -373,7 +373,7 @@ func (p *person) dropIfRemoved() {
 	}
 }
 
-// peopleVersion is "" while ChecksDevices and MovesNeedApproval are false.
+// peopleVersion is "" while there's nothing of it to keep. It goes by what's saved, because that's what a snapshot has.
 func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	invites, err := db.New(s.sql).ListInvites(ctx)
 	if err != nil {
@@ -381,7 +381,7 @@ func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	}
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	if !s.people.areChecked() && !s.people.approveMoves {
+	if !s.people.areChecked() && !s.people.isApprovalSaved {
 		return "", nil
 	}
 	sum := sha256.New()
@@ -395,7 +395,7 @@ func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	for _, invite := range invites {
 		_, _ = fmt.Fprintf(sum, "%x %t ", invite.Key, invite.UsedBy != nil)
 	}
-	if s.people.approveMoves {
+	if s.people.isApprovalSaved {
 		_, _ = fmt.Fprint(sum, "moves need approval")
 	}
 	return hex.EncodeToString(sum.Sum(nil)[:8]), nil

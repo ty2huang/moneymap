@@ -292,6 +292,12 @@ func (s *session) sendDatabase(ctx context.Context, requestID uint32, path strin
 		return err
 	}
 	defer func() { err = errors.Join(err, fileswap.Remove(context.WithoutCancel(ctx), path)) }()
+	// The new computer has to know it too, and an earlier try can have failed to save it.
+	if s.hub.store.MovesNeedApproval() {
+		if err := s.hub.store.HaveMovesApproved(ctx); err != nil {
+			return err
+		}
+	}
 	if err := s.hub.store.Snapshot(ctx, path); err != nil {
 		return err
 	}
