@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
 import { APP_ROOT } from "../app/address";
-import { House } from "../site/House";
 import { PhonePreview } from "../site/PhonePreview";
 import { SitePage } from "../site/SitePage";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
 import { AllDownloads } from "./AllDownloads";
 import { Terminal } from "./Command";
+import { House } from "./House";
 import { ServerWindow } from "./ServerWindow";
 import type { System } from "./SystemLogo";
 import { ANDROID_APP, SERVER } from "./server";

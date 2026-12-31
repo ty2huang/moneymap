@@ -1,15 +1,16 @@
 @import "./site.css";
 
+/* The hills behind .landing-intro end below it, where .landing-previews covers them. */
 .landing-intro {
-  display: grid;
-  grid-template-columns: 1.05fr 1fr;
-  align-items: center;
-  gap: 40px;
-  padding-top: clamp(28px, 4.4vw, 56px);
-  padding-bottom: clamp(120px, 17vw, 210px);
+  padding-top: 48px;
+  padding-bottom: 404px;
+}
+.site .landing-intro h1 {
+  max-width: 9em;
+  font-size: clamp(42px, 5.9vw, 78px);
 }
 .landing-intro p {
-  max-width: 30em;
+  max-width: 27em;
   margin-top: 22px;
   font-size: clamp(17px, 1.6vw, 20px);
   line-height: 1.5;
@@ -18,67 +19,104 @@
   display: flex;
   flex-wrap: wrap;
   gap: 12px;
-  margin-top: 32px;
+  margin-top: 30px;
 }
 .landing-actions .btn-clear {
   border-color: rgba(255, 255, 255, 0.42);
 }
 
-.trails {
-  position: relative;
-  width: 100%;
-  max-width: 600px;
-  margin: 0 auto;
+/* If this ends between two pixels, its background shows through as a line below the front hill. The other hills end
+   higher, so that they don't. */
+.site-hero-back:has(.landscape) {
+  background: linear-gradient(var(--deep) 90%, var(--pale) 0);
 }
-.trails svg {
-  display: block;
+.landscape {
+  position: absolute;
+  bottom: -1px;
+  max-width: none;
   overflow: visible;
 }
-.trails span {
-  position: absolute;
-  font-size: clamp(14px, 1.5vw, 17px);
+/* Its x of 1280 is where the page's content ends, so that its lines lead to .landing-previews. */
+.landscape-wide {
+  right: calc(max(50% - 560px, clamp(16px, 3.2vw, 40px)) - 160px);
+  width: 1440px;
+  height: 900px;
+}
+.landscape-narrow {
+  display: none;
+  left: calc(50% - 195px);
+  width: 390px;
+  height: 520px;
+}
+.hill-back {
+  fill: var(--accent);
+}
+.hill-middle {
+  fill: #2b7b6e;
+}
+.hill-front {
+  fill: var(--pale);
+}
+.landscape-lines {
+  fill: none;
+  stroke: var(--gold);
+  stroke-linecap: round;
+}
+.landscape-labels {
+  fill: #fff;
   font-weight: 600;
-  line-height: 1.3;
-}
-.trails-home {
-  top: 9%;
-  left: 76%;
-  width: 6em;
-}
-.trails-laptop {
-  top: 83%;
-  left: 34%;
-  width: 4em;
-}
-.trails-phone {
-  top: 83%;
-  right: 25%;
-  width: 4em;
-  text-align: right;
 }
 
 .landing-previews {
   position: relative;
-  margin-top: calc(-1 * clamp(84px, 12vw, 150px));
+  margin-top: -236px;
 }
-.landing-previews img {
-  display: block;
-  width: calc(100% - clamp(0px, 8vw, 104px));
-  height: auto;
-  border: 1px solid var(--line);
+.browser {
+  width: calc(100% - 104px);
   border-radius: 14px;
-  box-shadow: 0 30px 60px -28px rgba(8, 33, 30, 0.5);
+  overflow: hidden;
+  background: #fff;
+  box-shadow:
+    0 0 0 1px var(--line),
+    0 30px 60px -28px rgba(8, 33, 30, 0.5);
+}
+.browser-bar {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 16px;
+}
+.browser-bar i {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #cfdad6;
+}
+.browser-bar span {
+  margin-left: 12px;
+  padding: 0 16px;
+  border-radius: 13px;
+  font-size: 13px;
+  line-height: 26px;
+  color: var(--text-2);
+  background: var(--pale);
+}
+.browser img {
+  display: block;
+  width: 100%;
+  height: auto;
 }
 .landing-previews .phone {
   position: absolute;
+  top: 4px;
   right: 0;
-  bottom: -54px;
 }
 .landing-benefits {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
   gap: 30px 44px;
-  padding: clamp(44px, 9.5vw, 116px) 0 clamp(56px, 7vw, 88px);
+  padding: clamp(48px, 5vw, 64px) 0 clamp(56px, 7vw, 88px);
 }
 .landing-benefits h2 {
   font-size: 22px;
@@ -160,16 +198,31 @@
   margin-top: 14px;
 }
 
-@media (max-width: 760px) {
-  .landing-previews img {
+@media (max-width: 960px) {
+  .landing-intro {
+    padding-top: 26px;
+    padding-bottom: 490px;
+  }
+  .landscape-wide,
+  .browser {
     display: none;
   }
-  .landing-intro,
-  .landing-split {
-    grid-template-columns: 1fr;
+  .landscape-narrow {
+    display: block;
+  }
+  .landing-previews {
+    margin-top: -120px;
   }
   .landing-previews .phone {
-    position: static;
+    position: relative;
+    top: 0;
+    right: auto;
+    width: 272px;
+  }
+}
+@media (max-width: 760px) {
+  .landing-split {
+    grid-template-columns: 1fr;
   }
 }
 @media (max-width: 480px) {

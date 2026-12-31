@@ -14,12 +14,14 @@ const HILLS: Hill[] = [
 
 interface Props {
   isDownloads?: boolean;
+  /** Fills the back of the intro and of the header. Contour lines if it's left out. */
+  backdrop?: ReactNode;
   intro: ReactNode;
   children: ReactNode;
 }
 
 /** A page for people who may not have MoneyMap yet, which isn't part of the app. */
-export const SitePage = ({ isDownloads, intro, children }: Props) => (
+export const SitePage = ({ isDownloads, backdrop, intro, children }: Props) => (
   <div className="site" ref={showLinkedPart}>
     <header className="site-width site-top">
       <Brand isLight href="/" />
@@ -33,7 +35,7 @@ export const SitePage = ({ isDownloads, intro, children }: Props) => (
     <main>
       <div className="site-hero">
         <div className="site-hero-back">
-          <Contours width={1280} height={760} hills={HILLS} />
+          {backdrop ?? <Contours width={1280} height={760} hills={HILLS} />}
         </div>
         {intro}
       </div>

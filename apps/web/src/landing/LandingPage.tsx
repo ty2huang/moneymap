@@ -6,20 +6,28 @@ import { SitePage } from "../site/SitePage";
 import { useIsSignedIn } from "../site/useIsSignedIn";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
-import { HomeTrails } from "./HomeTrails";
+import { Landscape } from "./Landscape";
 import overview from "./overview.webp";
 
 export const LandingPage = () => (
-  <SitePage intro={<Intro />}>
+  <SitePage backdrop={<Landscape />} intro={<Intro />}>
     <section className="site-pale">
       <div className="site-width">
         <div className="landing-previews">
-          <img
-            src={overview}
-            width={2560}
-            height={1592}
-            alt="The overview in a browser, with a made-up household’s net worth, income and spending"
-          />
+          <div className="browser">
+            <div className="browser-bar" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <span>usemoneymap.ca</span>
+            </div>
+            <img
+              src={overview}
+              width={2054}
+              height={1392}
+              alt="The overview in a browser, with a made-up household’s net worth, income and spending"
+            />
+          </div>
           <PhonePreview />
         </div>
         <div className="landing-benefits">
@@ -99,28 +107,25 @@ function Intro() {
   const isSignedIn = useIsSignedIn();
   return (
     <div className="site-width landing-intro">
-      <div>
-        <h1>Your household’s money, kept at home.</h1>
-        <p>
-          MoneyMap keeps your accounts, spending and net worth on a computer in your home. Everyone
-          you share it with can open them from anywhere.
-        </p>
-        <div className="landing-actions">
-          <a className="btn btn-gold btn-big" href={APP_ROOT}>
-            {isSignedIn ? (
-              <>
-                Open your dashboard <Icon name="arrowRight" />
-              </>
-            ) : (
-              "Start free"
-            )}
-          </a>
-          <a className="btn btn-clear btn-big" href={DOWNLOADS}>
-            <Icon name="download" /> Downloads
-          </a>
-        </div>
+      <h1>Your household’s money, kept at home.</h1>
+      <p>
+        MoneyMap keeps your accounts, spending and net worth on a computer in your home. Everyone
+        you share it with can open them from anywhere.
+      </p>
+      <div className="landing-actions">
+        <a className="btn btn-gold btn-big" href={APP_ROOT}>
+          {isSignedIn ? (
+            <>
+              Open your dashboard <Icon name="arrowRight" />
+            </>
+          ) : (
+            "Start free"
+          )}
+        </a>
+        <a className="btn btn-clear btn-big" href={DOWNLOADS}>
+          <Icon name="download" /> Downloads
+        </a>
       </div>
-      <HomeTrails />
     </div>
   );
 }
