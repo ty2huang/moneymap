@@ -27,10 +27,10 @@ export function CategoryPicker(props: Props) {
   const category = book.categoryOf(categoryId);
   const shown = category && !suggested.includes(category) ? [category, ...suggested] : suggested;
   // One picked from all of them could be past the edge of the screen. One that's tapped stays where it is.
-  const [frontId, setFrontId] = useState(categoryId);
+  const [front, setFront] = useState({ id: categoryId, picks: 0 });
   const orderedSubs = [
-    ...subs.filter(({ id }) => id === frontId),
-    ...subs.filter(({ id }) => id !== frontId),
+    ...subs.filter(({ id }) => id === front.id),
+    ...subs.filter(({ id }) => id !== front.id),
   ];
   // Someone else can delete the category meanwhile.
   if (choosing === "subcategory" && !category) setChoosing(null);
@@ -76,8 +76,8 @@ export function CategoryPicker(props: Props) {
             all="See all subcategories"
             onSeeAll={() => setChoosing("subcategory")}
           />
-          {/* Scrolls back to the first one. */}
-          <Chips key={`${category.id} ${frontId}`}>
+          {/* Another key scrolls back to the first one. */}
+          <Chips key={`${category.id} ${front.picks}`}>
             {orderedSubs.map(({ id, name }) => (
               <Suggestion
                 key={id}
@@ -95,7 +95,7 @@ export function CategoryPicker(props: Props) {
         <SubcategoryChooser
           {...chooser}
           onChange={(id) => {
-            setFrontId(id);
+            setFront({ id, picks: front.picks + 1 });
             onChange(id);
           }}
         />
