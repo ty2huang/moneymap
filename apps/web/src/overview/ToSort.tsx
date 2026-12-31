@@ -1,5 +1,5 @@
 import { fetchHoldings, fetchRooms } from "@moneymap/client/data/reports";
-import { BLANK, type Filters } from "@moneymap/client/lib/filters";
+import type { Filters } from "@moneymap/client/lib/filters";
 import type { IconName } from "@moneymap/client/look/icons";
 import { type ToSort as Item, owedBack, toSort } from "@moneymap/client/overview/toSort";
 import { makeRowBuilder } from "@moneymap/client/transactions/rows";
@@ -10,7 +10,7 @@ import { useReport } from "../app/useReport";
 import { Icon } from "../ui/Icon";
 import { PATHS } from "./OverviewCard";
 
-const NO_CATEGORY: Filters = { category: { keys: [BLANK] } };
+const UNSORTED: Filters = { unsorted: { keys: ["yes"] } };
 const OWED_BACK: Filters = { reimbursable: { keys: ["owed"] } };
 
 // Nothing shows if there isn't anything.
@@ -20,10 +20,11 @@ export function ToSort() {
   const transaction = useHouseholdState((s) => s.records.transaction);
   const reimbursement = useHouseholdState((s) => s.records.reimbursement);
   const account = useHouseholdState((s) => s.records.account);
+  const category = useHouseholdState((s) => s.records.category);
   const holdings = useReport(["holdings"], fetchHoldings);
   const rooms = useReport(["rooms"], fetchRooms);
   const [rowsOf] = useState(makeRowBuilder);
-  const items = toSort({ transaction, account }, people, holdings, rooms);
+  const items = toSort({ transaction, account, category }, people, holdings, rooms);
   const owed = owedBack(rowsOf(transaction, reimbursement, account), home);
   if (!items.length && !owed) return null;
   return (
@@ -34,7 +35,7 @@ export function ToSort() {
           page={page}
           text={text}
           icon="alert"
-          {...(page === "transactions" && { filters: NO_CATEGORY })}
+          {...(page === "transactions" && { filters: UNSORTED })}
         />
       ))}
       {owed && <Line page="transactions" text={owed.text} icon="rotate" filters={OWED_BACK} />}

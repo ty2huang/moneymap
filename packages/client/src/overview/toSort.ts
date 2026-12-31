@@ -1,3 +1,4 @@
+import { isUnsorted, makeBook } from "../categories/book";
 import { roomKey } from "../contributions/rooms";
 import type { Member, Page, Records } from "../data/model";
 import { PLANS, planOf } from "../data/plans";
@@ -15,7 +16,7 @@ export interface ToSort {
 
 // What someone should look at.
 export function toSort(
-  { transaction, account }: Pick<Records, "transaction" | "account">,
+  { transaction, account, category }: Pick<Records, "transaction" | "account" | "category">,
   people: readonly Member[],
   // Undefined until the server has worked them out.
   allHoldings: readonly Holding[] | undefined,
@@ -26,7 +27,8 @@ export function toSort(
     const plan = planOf({ type });
     return plan && !ownerId && !disabledOn ? [{ id, name, plan }] : [];
   });
-  const uncategorized = [...transaction.values()].filter((t) => !t.categoryId).length;
+  const book = makeBook(category, "default");
+  const unsorted = [...transaction.values()].filter((t) => isUnsorted(book, t.categoryId)).length;
   const missing = new Set(holdings?.filter((h) => h.isMissingTrades).map((h) => h.symbol));
   const unpriced = new Set(holdings?.filter((h) => h.price === null).map((h) => h.symbol));
   const over = (rooms?.people ?? []).filter((r) => r.now && r.now.left < 0);
@@ -54,10 +56,10 @@ export function toSort(
       page: "holdings",
       text: `No price yet for ${[...unpriced].join(", ")}`,
     },
-    uncategorized > 0 && {
-      key: "uncategorized",
+    unsorted > 0 && {
+      key: "unsorted",
       page: "transactions",
-      text: `${uncategorized} transaction${uncategorized === 1 ? "" : "s"} without a category`,
+      text: `${unsorted} transaction${unsorted === 1 ? "" : "s"} without a category or subcategory`,
     },
   ];
   return items.filter((item) => item !== false);

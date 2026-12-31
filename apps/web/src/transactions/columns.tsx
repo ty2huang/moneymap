@@ -1,4 +1,9 @@
-import { type CategoryBook, listedCategories, listedSubs } from "@moneymap/client/categories/book";
+import {
+  type CategoryBook,
+  isUnsorted,
+  listedCategories,
+  listedSubs,
+} from "@moneymap/client/categories/book";
 import type { Account, Flow } from "@moneymap/client/data/model";
 import type { FilterItem } from "@moneymap/client/lib/filters";
 import { centsText, money, parseMoney } from "@moneymap/client/lib/money";
@@ -335,3 +340,14 @@ export function categoryIdFilter(book: CategoryBook): NamedFilter<TransactionRow
     },
   };
 }
+
+// For opening this page from Overview. The subcategory's own filter also finds what's in a category that has no
+// subcategories to choose.
+export const unsortedFilter = (book: CategoryBook): NamedFilter<TransactionRow> => ({
+  key: "unsorted",
+  label: "Category or subcategory",
+  filter: {
+    keysOf: ({ categoryId }) => (isUnsorted(book, categoryId) ? ["yes"] : []),
+    nameOf: () => "Missing",
+  },
+});
