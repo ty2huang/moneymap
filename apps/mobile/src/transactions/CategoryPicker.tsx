@@ -26,11 +26,23 @@ export function CategoryPicker(props: Props) {
   const [choosing, setChoosing] = useState<"category" | "subcategory" | null>(null);
   const category = book.categoryOf(categoryId);
   const shown = category && !suggested.includes(category) ? [category, ...suggested] : suggested;
+  // One picked from all of them could be past the edge of the screen. One that's tapped stays where it is.
+  const [frontId, setFrontId] = useState(categoryId);
+  const orderedSubs = [
+    ...subs.filter(({ id }) => id === frontId),
+    ...subs.filter(({ id }) => id !== frontId),
+  ];
+  // Someone else can delete the category meanwhile.
+  if (choosing === "subcategory" && !category) setChoosing(null);
   const chooser = { book, categoryId, onChange, onClose: () => setChoosing(null) };
   return (
     <View style={styles.parts}>
       <View>
-        <Header label="Category" onSeeAll={() => setChoosing("category")} />
+        <Header
+          label="Category"
+          all="See all categories"
+          onSeeAll={() => setChoosing("category")}
+        />
         {shown.length ? (
           <Chips>
             {shown.map((x) => (
@@ -59,13 +71,18 @@ export function CategoryPicker(props: Props) {
       </View>
       {category && subs.length > 0 && (
         <View>
-          <Header label="Subcategory" onSeeAll={() => setChoosing("subcategory")} />
-          {/* Another category's start at the first one again. */}
-          <Chips key={category.id}>
-            {subs.map(({ id, name }) => (
+          <Header
+            label="Subcategory"
+            all="See all subcategories"
+            onSeeAll={() => setChoosing("subcategory")}
+          />
+          {/* Scrolls back to the first one. */}
+          <Chips key={`${category.id} ${frontId}`}>
+            {orderedSubs.map(({ id, name }) => (
               <Suggestion
                 key={id}
                 name={name}
+                spoken={book.pathOf(id)}
                 isOn={id === categoryId}
                 onPress={() => onChange(id === categoryId ? category.id : id)}
               />
@@ -74,32 +91,47 @@ export function CategoryPicker(props: Props) {
         </View>
       )}
       {choosing === "category" && <CategoryChooser type={type} {...chooser} />}
-      {choosing === "subcategory" && <SubcategoryChooser {...chooser} />}
+      {choosing === "subcategory" && (
+        <SubcategoryChooser
+          {...chooser}
+          onChange={(id) => {
+            setFrontId(id);
+            onChange(id);
+          }}
+        />
+      )}
     </View>
   );
 }
 
-const Header = ({ label, onSeeAll }: { label: string; onSeeAll: () => void }) => (
+interface HeaderProps {
+  label: string;
+  all: string;
+  onSeeAll: () => void;
+}
+
+const Header = ({ label, all, onSeeAll }: HeaderProps) => (
   <View style={styles.header}>
     <Txt look="strong" style={styles.label}>
       {label}
     </Txt>
-    <TextLink label="See all" onPress={onSeeAll} />
+    <TextLink label="See all" spoken={all} onPress={onSeeAll} />
   </View>
 );
 
 interface SuggestionProps {
   name: string;
+  spoken?: string;
   image?: ReactNode;
   isOn: boolean;
   onPress: () => void;
 }
 
-const Suggestion = ({ name, image, isOn, onPress }: SuggestionProps) => (
+const Suggestion = ({ name, spoken = name, image, isOn, onPress }: SuggestionProps) => (
   <Pressable
     accessibilityRole="checkbox"
     accessibilityState={{ checked: isOn }}
-    accessibilityLabel={name}
+    accessibilityLabel={spoken}
     style={({ pressed }) => [
       styles.suggestion,
       !image && styles.plain,

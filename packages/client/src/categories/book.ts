@@ -60,7 +60,7 @@ export const listedSubs = (book: CategoryBook, category: Category, currentId: st
 // Whether something is in a category, but in none of the subcategories that it could be in.
 export function lacksSub(book: CategoryBook, id: string | null): boolean {
   const found = book.get(id);
-  return found !== undefined && listedSubs(book, found, id).length > 0;
+  return found !== undefined && book.subsOf(found).some((sub) => !sub.hidden);
 }
 
 export const hasCustomOrder = (records: Records["category"]) =>

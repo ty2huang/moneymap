@@ -15,16 +15,16 @@ function byUse(
   // What to count a transaction for.
   of: (row: TransactionRow) => Category | undefined,
 ): Category[] {
-  const used = rows.flatMap((row) => {
-    const category = of(row);
-    return category ? [{ row, category }] : [];
-  });
   const counts = new Map<Category, number>();
-  const count = (category: Category, by: number) =>
-    counts.set(category, (counts.get(category) ?? 0) + by);
-  for (const { category } of used.slice(0, RECENT)) count(category, 1);
-  if (payee.trim()) {
-    for (const { row, category } of used) if (same(row.payee, payee)) count(category, RECENT);
+  const hasPayee = payee.trim() !== "";
+  let seen = 0;
+  for (const row of rows) {
+    if (seen >= RECENT && !hasPayee) break;
+    const category = of(row);
+    if (!category) continue;
+    seen += 1;
+    const by = (seen <= RECENT ? 1 : 0) + (hasPayee && same(row.payee, payee) ? RECENT : 0);
+    if (by) counts.set(category, (counts.get(category) ?? 0) + by);
   }
   return [...counts].sort(([, a], [, b]) => b - a).map(([category]) => category);
 }

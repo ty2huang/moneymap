@@ -18,7 +18,7 @@ import {
 } from "@moneymap/client/transactions/rows";
 import { planFormEdit } from "@moneymap/client/transactions/rules";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { accountOptions } from "../accounts/options";
 import { saveEdits, useHasEditAccess, useHousehold, useTransactions } from "../household/household";
@@ -106,6 +106,16 @@ function Form({ row, data, isTypeGiven }: FormProps) {
   const isExpense = fields.type === "expense";
   const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
   const payee = isTypingPayee ? "" : fields.payee;
+  const { type, categoryId } = fields;
+  // These look through all transactions, which is too slow for each key that's typed.
+  const suggested = useMemo(
+    () => suggestedCategories(rows, categories, type, payee),
+    [rows, categories, type, payee],
+  );
+  const subs = useMemo(
+    () => subsByUse(rows, categories, categoryId, payee),
+    [rows, categories, categoryId, payee],
+  );
   const errorOf = (field: TransactionProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
@@ -192,8 +202,8 @@ function Form({ row, data, isTypeGiven }: FormProps) {
       <CategoryPicker
         book={categories}
         type={fields.type}
-        suggested={suggestedCategories(rows, categories, fields.type, payee)}
-        subs={subsByUse(rows, categories, fields.categoryId, payee)}
+        suggested={suggested}
+        subs={subs}
         categoryId={fields.categoryId}
         onChange={(categoryId) => change({ categoryId })}
       />

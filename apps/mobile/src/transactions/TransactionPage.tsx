@@ -34,6 +34,8 @@ export function TransactionPage() {
   const category = categories.categoryOf(row.categoryId);
   const sub = categories.subOf(row.categoryId);
   const isSubMissing = lacksSub(categories, row.categoryId);
+  // Someone else can delete the category meanwhile.
+  if (choosing === "subcategory" && !category) setChoosing(null);
   const chooser = {
     book: categories,
     categoryId: row.categoryId,
