@@ -81,22 +81,32 @@ interface TypedCode {
   code: string;
 }
 
+interface NotApproved {
+  text: string;
+  isWrongCode: boolean;
+}
+
 // Lets the records go to the computer that shows this code. Gives what to tell the person if that didn't work, or null.
 export async function approve(
   options: AccessOptions,
   { move, oldComputer, code }: TypedCode,
-): Promise<string | null> {
+): Promise<NotApproved | null> {
+  const failed = (text: string) => ({ text, isWrongCode: false });
   try {
     const access = await new HouseholdAccess(options).get({ isRefused: false });
     const outcome = await approveMove(access, { moveId: move.id, code });
-    return outcome === "approved" ? null : whyNotApproved(outcome, move, oldComputer);
+    if (outcome === "approved") return null;
+    const text = whyNotApproved(outcome, move, oldComputer);
+    return { text, isWrongCode: outcome === "wrong-code" };
   } catch (error) {
     if (!(error instanceof AccessRefused)) {
-      return `Couldn’t reach ${oldComputer}. Check that it’s on, and that you’re online.`;
+      return failed(`Couldn’t reach ${oldComputer}. Check that it’s on, and that you’re online.`);
     }
-    return error.refusal === "server-changed"
-      ? `This device hasn’t opened the household on ${oldComputer} yet. Use one that has, or cancel the move and open it here first.`
-      : whyNotApproved("refused", move, oldComputer);
+    return failed(
+      error.refusal === "server-changed"
+        ? `This device hasn’t opened the household on ${oldComputer} yet. Use one that has, or cancel the move and open it here first.`
+        : whyNotApproved("refused", move, oldComputer),
+    );
   }
 }
 

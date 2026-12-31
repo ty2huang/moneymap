@@ -45,7 +45,8 @@ export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Pr
     async onSuccess(whyNot, _, isSignedIn) {
       if (!isSignedIn()) return;
       if (whyNot) {
-        setProblem(whyNot);
+        setProblem(whyNot.text);
+        if (whyNot.isWrongCode) setCode("");
         void queries.invalidateQueries({ queryKey });
         return;
       }

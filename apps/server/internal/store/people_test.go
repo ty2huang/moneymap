@@ -388,6 +388,10 @@ func TestMovesKeepNeedingApproval(t *testing.T) {
 	if err := s.Snapshot(t.Context(), backup); err != nil {
 		t.Fatal(err)
 	}
+	before, err := s.Describe(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
 	run := func(query string) {
 		t.Helper()
 		if _, err := s.sql.ExecContext(t.Context(), query); err != nil {
@@ -399,6 +403,9 @@ func TestMovesKeepNeedingApproval(t *testing.T) {
 		t.Errorf("got %v, or it doesn't hold until the restart", err)
 	}
 	run("DROP TRIGGER full")
+	if after, err := s.Describe(t.Context()); err != nil || after.Version == before.Version {
+		t.Errorf("the next backup would be skipped (%v)", err)
+	}
 	if err := errors.Join(s.HaveMovesApproved(t.Context()), s.Close()); err != nil {
 		t.Fatal(err)
 	}

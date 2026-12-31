@@ -59,8 +59,10 @@ test.each<[MoveApproval, RegExp | null]>([
 ])("tells an owner that the code was %s", async (outcome, text) => {
   vi.mocked(approveMove).mockResolvedValue(outcome);
   const said = await type("ABC234");
-  if (text) expect(said).toMatch(text);
-  else expect(said).toBeNull();
+  if (text) {
+    expect(said?.text).toMatch(text);
+    expect(said?.isWrongCode).toBe(outcome === "wrong-code");
+  } else expect(said).toBeNull();
   const request = { moveId: "m_1", code: "ABC234" };
   expect(approveMove).toHaveBeenLastCalledWith(
     expect.objectContaining({ serverKey: channelKey }),
@@ -70,13 +72,18 @@ test.each<[MoveApproval, RegExp | null]>([
 
 test("only gives the code to the computer that this device knows", async () => {
   vi.mocked(approveMove).mockClear();
-  expect(await type("ABC234", new Uint8Array(32).fill(2))).toMatch(/^This device hasn’t opened/);
+  const said = await type("ABC234", new Uint8Array(32).fill(2));
+  expect(said?.text).toMatch(/^This device hasn’t opened/);
   expect(approveMove).not.toHaveBeenCalled();
 });
 
 test("says that the old computer can’t be reached", async () => {
   vi.mocked(approveMove).mockRejectedValue(new Error("The connection was lost"));
-  expect(await type("ABC234")).toMatch(/^Couldn’t reach Office PC/);
+  const said = await type("ABC234");
+  expect(said).toEqual({
+    text: expect.stringMatching(/^Couldn’t reach Office PC/),
+    isWrongCode: false,
+  });
 });
 
 test("shows that an approved move goes on, unless it already got further", () => {

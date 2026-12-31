@@ -33,7 +33,7 @@ export function ApproveMove({ householdId, move, oldComputer }: Props) {
       ),
     async onSuccess(whyNot) {
       if (whyNot) {
-        setProblem(whyNot);
+        setProblem(whyNot.text);
         void queries.invalidateQueries({ queryKey });
         return;
       }

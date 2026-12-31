@@ -373,7 +373,7 @@ func (p *person) dropIfRemoved() {
 	}
 }
 
-// peopleVersion is "" while ChecksDevices is false.
+// peopleVersion is "" while ChecksDevices and MovesNeedApproval are false.
 func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	invites, err := db.New(s.sql).ListInvites(ctx)
 	if err != nil {
@@ -381,7 +381,7 @@ func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	}
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	if !s.people.areChecked() {
+	if !s.people.areChecked() && !s.people.approveMoves {
 		return "", nil
 	}
 	sum := sha256.New()
