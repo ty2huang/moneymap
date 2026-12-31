@@ -1,3 +1,4 @@
+import { lacksSub } from "@moneymap/client/categories/book";
 import { TYPES } from "@moneymap/client/transactions/payees";
 import type { TransactionRow } from "@moneymap/client/transactions/rows";
 import { planFormEdit } from "@moneymap/client/transactions/rules";
@@ -9,10 +10,9 @@ import { RecordPage } from "../records/RecordPage";
 import { useRecord } from "../records/useRecord";
 import { Tile } from "../ui/Card";
 import { lookOf } from "../ui/hues";
-import { Chooser } from "../ui/Sheet";
 import { colors } from "../ui/theme";
 import { toast } from "../ui/toast";
-import { categoryOptions } from "./options";
+import { CategoryChooser, SubcategoryChooser } from "./choosers";
 import { Reimbursement } from "./Reimbursement";
 import { amountColor, amountText } from "./TransactionLine";
 
@@ -22,7 +22,7 @@ export function TransactionPage() {
   const { rows, categories, accountName } = useTransactions();
   const { row, back, remove } = useRecord("transaction", rows);
   const canEdit = useCanEdit();
-  const [isChoosing, setIsChoosing] = useState(false);
+  const [choosing, setChoosing] = useState<"category" | "subcategory" | null>(null);
   if (!row) return <MissingPage what="transaction" onBack={back} />;
 
   function changeCategory(row: TransactionRow, categoryId: string | null) {
@@ -31,12 +31,20 @@ export function TransactionPage() {
     else if (planned.edit) void saveEdits(client, [planned.edit]);
   }
 
-  const category = categories.pathOf(row.categoryId);
+  const category = categories.categoryOf(row.categoryId);
+  const sub = categories.subOf(row.categoryId);
+  const isSubMissing = lacksSub(categories, row.categoryId);
+  const chooser = {
+    book: categories,
+    categoryId: row.categoryId,
+    onChange: (categoryId: string | null) => changeCategory(row, categoryId),
+    onClose: () => setChoosing(null),
+  };
   return (
     <RecordPage
       title="Transaction"
       id={row.id}
-      image={<Tile {...lookOf(categories.categoryOf(row.categoryId))} size={60} />}
+      image={<Tile {...lookOf(category)} size={60} />}
       name={row.payee || "No name"}
       amount={amountText(row)}
       amountColor={amountColor(row)}
@@ -44,9 +52,16 @@ export function TransactionPage() {
       facts={[
         {
           label: "Category",
-          text: category || (canEdit ? "Add a category" : "No category"),
+          text: category?.name ?? (canEdit ? "Add a category" : "No category"),
           ...(!category && { color: colors.warning }),
-          ...(canEdit && { onPress: () => setIsChoosing(true) }),
+          ...(canEdit && { onPress: () => setChoosing("category") }),
+        },
+        {
+          label: "Subcategory",
+          text:
+            sub?.name ?? (isSubMissing ? (canEdit ? "Add a subcategory" : "No subcategory") : ""),
+          ...(isSubMissing && { color: colors.warning }),
+          ...(canEdit && { onPress: () => setChoosing("subcategory") }),
         },
         { label: "Account", text: accountName(row.accountId) },
         { label: "Type", text: TYPES[row.type] },
@@ -58,18 +73,8 @@ export function TransactionPage() {
       onBack={back}
     >
       <Reimbursement row={row} />
-      {isChoosing && (
-        <Chooser<string | null>
-          title="Category"
-          options={[
-            { key: null, label: "No category" },
-            ...categoryOptions(categories, row.type, row.categoryId),
-          ]}
-          chosen={row.categoryId}
-          onChoose={(categoryId) => changeCategory(row, categoryId)}
-          onClose={() => setIsChoosing(false)}
-        />
-      )}
+      {choosing === "category" && <CategoryChooser type={row.type} {...chooser} />}
+      {choosing === "subcategory" && <SubcategoryChooser {...chooser} />}
     </RecordPage>
   );
 }

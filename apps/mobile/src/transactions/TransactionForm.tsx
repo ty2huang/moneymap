@@ -35,7 +35,7 @@ import { colors } from "../ui/theme";
 import { toast } from "../ui/toast";
 import type { TransactionData } from "./book";
 import { CategoryPicker } from "./CategoryPicker";
-import { suggestedCategories } from "./suggestions";
+import { subsByUse, suggestedCategories } from "./suggestions";
 
 const FLOWS = (["expense", "income"] satisfies Flow[]).map((key) => ({ key, label: TYPES[key] }));
 const MOST_SUGGESTIONS = 4;
@@ -105,6 +105,7 @@ function Form({ row, data, isTypeGiven }: FormProps) {
 
   const isExpense = fields.type === "expense";
   const currency = accounts.find((a) => a.id === fields.accountId)?.currency ?? row.currency;
+  const payee = isTypingPayee ? "" : fields.payee;
   const errorOf = (field: TransactionProblem["field"]) =>
     problem?.field === field ? problem.message : undefined;
 
@@ -191,12 +192,8 @@ function Form({ row, data, isTypeGiven }: FormProps) {
       <CategoryPicker
         book={categories}
         type={fields.type}
-        suggested={suggestedCategories(
-          rows,
-          categories,
-          fields.type,
-          isTypingPayee ? "" : fields.payee,
-        )}
+        suggested={suggestedCategories(rows, categories, fields.type, payee)}
+        subs={subsByUse(rows, categories, fields.categoryId, payee)}
         categoryId={fields.categoryId}
         onChange={(categoryId) => change({ categoryId })}
       />

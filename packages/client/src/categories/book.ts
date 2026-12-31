@@ -57,6 +57,12 @@ export const listedCategories = (book: CategoryBook, type: Flow, currentId: stri
 export const listedSubs = (book: CategoryBook, category: Category, currentId: string | null) =>
   book.subsOf(category).filter((x) => !x.hidden || x.id === currentId);
 
+// Whether something is in a category, but in none of the subcategories that it could be in.
+export function lacksSub(book: CategoryBook, id: string | null): boolean {
+  const found = book.get(id);
+  return found !== undefined && listedSubs(book, found, id).length > 0;
+}
+
 export const hasCustomOrder = (records: Records["category"]) =>
   [...records.values()].some((x) => x.customPosition !== null);
 

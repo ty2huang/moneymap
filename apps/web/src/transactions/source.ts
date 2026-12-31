@@ -16,7 +16,7 @@ import type { Household } from "../app/household";
 import { recordSheet, sheetSettings } from "../sheet/recordSheet";
 import type { SheetData, SheetSource } from "../sheet/types";
 import { toast } from "../ui/toast";
-import { categoryIdFilter, type SheetContext, transactionColumns } from "./columns";
+import { categoryIdFilter, lacksSubFilter, type SheetContext, transactionColumns } from "./columns";
 
 export interface TransactionData extends SheetData<TransactionRow, TransactionPatch> {
   rows: TransactionRow[];
@@ -62,7 +62,7 @@ export function transactionSource(
       return {
         context,
         columns: transactionColumns(context),
-        hiddenFilters: [categoryIdFilter(book)],
+        hiddenFilters: [categoryIdFilter(book), lacksSubFilter(book)],
       };
     },
   );
