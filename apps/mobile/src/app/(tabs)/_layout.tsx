@@ -30,6 +30,7 @@ export default function TabsLayout() {
   const backupsFail = useBackupsFail();
   return (
     <Tabs
+      backBehavior="history"
       screenOptions={{
         headerShown: false,
         tabBarActiveTintColor: colors.deep,

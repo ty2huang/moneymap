@@ -7,7 +7,15 @@ import {
 import { expect, test } from "vitest";
 import { ALL, START } from "../lists/period";
 import { transactionBook } from "./book";
-import { isWhole, NO_CATEGORY, shownIn, stillThere, type TransactionView, wholeView } from "./view";
+import {
+  isWhole,
+  NO_CATEGORY,
+  shownIn,
+  stillThere,
+  type TransactionView,
+  UNSORTED,
+  wholeView,
+} from "./view";
 
 const account = { id: "chequing", name: "Everyday Chequing", currency: "CAD" } as Account;
 const category = (id: string, name: string, parentId: string | null = null) => ({
@@ -60,6 +68,7 @@ test("a category includes its subcategories", () => {
   expect(shown({ categoryId: "food" })).toEqual(["2", "1"]);
   expect(shown({ categoryId: "food.out" })).toEqual(["2"]);
   expect(shown({ categoryId: NO_CATEGORY })).toEqual(["4", "3"]);
+  expect(shown({ categoryId: UNSORTED })).toEqual(["4", "3", "1"]);
 });
 
 test("filters add up", () => {
@@ -79,10 +88,10 @@ test("the household's start date holds until someone chooses other dates", () =>
 test("lets go of filters by something that was deleted", () => {
   const there = { ...wholeView, categoryId: "food", accountId: "chequing", period: START };
   expect(stillThere(there, data, "2026")).toBe(there);
-  expect(stillThere({ ...there, categoryId: NO_CATEGORY }, data, "2026")).toHaveProperty(
-    "categoryId",
-    NO_CATEGORY,
-  );
+  for (const categoryId of [NO_CATEGORY, UNSORTED]) {
+    const view = { ...there, categoryId };
+    expect(stillThere(view, data, "2026")).toBe(view);
+  }
   const gone = { ...wholeView, q: "bus", categoryId: "x", accountId: "x", period: START };
   expect(stillThere(gone, data, null)).toEqual({ ...wholeView, q: "bus" });
 });
