@@ -1,16 +1,17 @@
 @import "./site.css";
 
-/* The hills behind .landing-intro end below it, where .landing-previews covers them. */
+/* The bottom padding leaves room for the hills, which .landing-previews partly covers. The house and its trees take
+   the right 430px, also when the text is enlarged. */
 .landing-intro {
   padding-top: 48px;
   padding-bottom: 404px;
 }
 .site .landing-intro h1 {
-  max-width: 9em;
+  max-width: min(9em, 100% - 430px);
   font-size: clamp(42px, 5.9vw, 78px);
 }
 .landing-intro p {
-  max-width: 27em;
+  max-width: min(27em, 100% - 430px);
   margin-top: 22px;
   font-size: clamp(17px, 1.6vw, 20px);
   line-height: 1.5;
@@ -33,7 +34,6 @@
 .landscape {
   position: absolute;
   bottom: -1px;
-  max-width: none;
   overflow: visible;
 }
 /* Its x of 1280 is where the page's content ends, so that its lines lead to .landing-previews. */
@@ -202,6 +202,12 @@
   .landing-intro {
     padding-top: 26px;
     padding-bottom: 490px;
+  }
+  .site .landing-intro h1 {
+    max-width: 9em;
+  }
+  .landing-intro p {
+    max-width: 27em;
   }
   .landscape-wide,
   .browser {
