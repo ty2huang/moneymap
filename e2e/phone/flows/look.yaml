@@ -41,6 +41,9 @@ appId: io.github.ty2huang.moneymap.staging
 - assertNotVisible: ".*Corner Coffee.*"
 - tapOn:
     id: Reports tab
+# Activity has the same dates, so wait until it's gone.
+- assertVisible:
+    id: Net worth page
 - tapOn: "Dates: All dates"
 # This month, which is the first one.
 - tapOn: ".*[a-z] 20[0-9][0-9].*"
