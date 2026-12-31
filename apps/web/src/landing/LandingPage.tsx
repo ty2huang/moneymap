@@ -76,7 +76,7 @@ export const LandingPage = () => (
         Backups are encrypted, and only your household’s recovery key opens them.
       </p>
     </section>
-    <section className="site-pale">
+    <section id="downloads" className="site-pale">
       <div className="site-width landing-start">
         <div>
           <h2>Start with a computer at home.</h2>
