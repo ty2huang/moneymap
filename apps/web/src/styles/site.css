@@ -16,6 +16,7 @@
   color: var(--text);
   background: #fff;
   text-wrap: pretty;
+  overflow: hidden;
 }
 .site :is(h1, h2, h3, h4, p, ul) {
   margin: 0;
@@ -81,7 +82,7 @@
 
 .site-hero {
   position: relative;
-  clip-path: inset(-12rem 0 0);
+  clip-path: inset(-192px 0 0);
   color: #fff;
 }
 .site-hero > :not(.site-hero-back) {
@@ -90,7 +91,7 @@
 /* Also behind the header, which is above it. What's more than that is above the page, where nobody can scroll to. */
 .site-hero-back {
   position: absolute;
-  inset: -12rem 0 0;
+  inset: -192px 0 0;
   overflow: hidden;
   background: var(--deep);
 }
