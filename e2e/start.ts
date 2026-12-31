@@ -13,7 +13,7 @@ import { startFrontDoor } from "./frontDoor.ts";
 export const ORIGIN = "http://localhost:5175";
 const CLOUD_PORT = 5176;
 export const SETUP = "http://127.0.0.1:47823";
-const NEW_SETUP = "http://127.0.0.1:47824";
+const NEW_SETUP = "http://127.0.0.1:47825";
 const AUTH_SECRET = randomBytes(32).toString("base64url");
 export const STARTS_WITHIN_MS = 60_000;
 const STOPS_WITHIN_MS = 10_000;
