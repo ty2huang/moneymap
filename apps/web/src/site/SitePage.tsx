@@ -26,7 +26,6 @@ export const SitePage = ({ isDownloads, intro, children }: Props) => (
       <header className="site-width site-top">
         <Brand isLight href="/" />
         <nav aria-label="MoneyMap">
-          <a href="/#records">What stays home</a>
           <a href={DOWNLOADS} aria-current={isDownloads && "page"}>
             Downloads
           </a>
