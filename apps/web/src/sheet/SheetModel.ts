@@ -226,12 +226,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     const shownView = isPhone ? { ...view, sort: NEWEST_FIRST } : view;
     const { sort } = shownView;
     const sortColumn = data.columns.find((col) => col.key === sort.key);
-    const isArranged =
-      isSameView &&
-      was.data.rows === data.rows &&
-      // Which rows these find can depend on other records, such as categories.
-      was.data.hiddenFilters === data.hiddenFilters &&
-      was.added === added;
+    const isArranged = isSameView && was.data.rows === data.rows && was.added === added;
     const arrangement = isArranged
       ? was.arrangement
       : arrange(isSameView ? was.arrangement : null, data.rows, {
