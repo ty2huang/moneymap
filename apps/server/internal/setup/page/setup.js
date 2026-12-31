@@ -19,11 +19,14 @@ async function update() {
   byId("computer").textContent = ` on ${status.computerName}`;
   for (const link of document.querySelectorAll(".web-app, .web-app-button"))
     link.href = status.webOrigin;
-  document.querySelector(".web-app").textContent = new URL(status.webOrigin).host;
+  for (const link of document.querySelectorAll(".web-app"))
+    link.textContent = new URL(status.webOrigin).host;
   byId("offline").hidden = status.connected;
   byId("code").textContent = status.code ?? "";
+  byId("move-code").textContent = status.moveCode ?? "";
   byId("security-code").textContent = status.securityCode;
   if (status.paired) show("paired");
+  else if (status.moveCode) show("approve-move");
   else if (status.movingIn) show("moving-in");
   else show(status.code ? "unpaired" : "connecting");
 }

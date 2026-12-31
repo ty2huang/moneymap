@@ -177,7 +177,7 @@ function Running({
     if (status.update && isUpdating(status.update)) return <Updating status={status} />;
     return (
       <>
-        {status.movingIn ? <MovingIn /> : <Unpaired status={status} />}
+        {status.movingIn ? <MovingIn code={status.moveCode} /> : <Unpaired status={status} />}
         {needsUpdate(status) && (
           <div className="rows">
             <UpdateRow status={status} isFocused={lastOpen === "update"} onOpen={show} />
@@ -258,11 +258,25 @@ function Down() {
   );
 }
 
-const MovingIn = () => (
-  <Hero mood="busy" title="Your household is moving here">
-    Leave both computers on until it’s done. Usually that takes a few minutes.
-  </Hero>
-);
+function MovingIn({ code }: { code: string }) {
+  if (!code) {
+    return (
+      <Hero mood="busy" title="Your household is moving here">
+        Leave both computers on until it’s done. Usually that takes a few minutes.
+      </Hero>
+    );
+  }
+  return (
+    <>
+      <Hero title="Move your household here">
+        Type this code on the Household page in MoneyMap. Leave both computers on.
+      </Hero>
+      <output className="pairing-code" aria-label="Code">
+        {code}
+      </output>
+    </>
+  );
+}
 
 function Unpaired({ status: { pairingCode, webOrigin } }: { status: GetStatusResponse }) {
   if (!pairingCode) {

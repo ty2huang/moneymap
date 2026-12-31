@@ -56,7 +56,7 @@ go run ./cmd/moneymap-server run -cloud https://example.com
 
 The data folder then has `server-key.pem`, which is how the cloud recognises this server, `channel-key.pem`, which apps encrypt to, and `assignment.json`, the household it was given. All are secret. The records are in `household-<id>.db`.
 
-To move a household to another computer, an owner chooses "Move to another computer" on the Household page of the web or phone app and types the new computer's pairing code. The new computer copies the records straight from the old one, encrypted like everything else, and the old one keeps its copy. If the new computer already had records of that household, they stay beside the copied ones, in a file whose name ends in `.before-move`. If the old computer is lost, the owner can move without its records, and restore a backup on the new computer afterwards.
+To move a household to another computer, an owner chooses "Move to another computer" on the Household page of the web or phone app and types the new computer's pairing code. The new computer then shows [another code](../../docs/encryption.md#move-to-another-computer), which an owner types on the same page to let the old one send its records. The new computer copies the records straight from the old one, encrypted like everything else, and the old one keeps its copy. If the new computer already had records of that household, they stay beside the copied ones, in a file whose name ends in `.before-move`. If the old computer is lost, the owner can move without its records, and restore a backup on the new computer afterwards.
 
 ## Who can connect
 

@@ -200,7 +200,7 @@ func (h *Household) letAppsIn() {
 	prices := market.NewKeeper(h.yahoo, h.records)
 	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, prices, h.options.Recovery, h.options.Version, h.options.Origins...)
 	if h.movingOut != "" {
-		h.hub.MoveOut(h.options.Path + ".leaving")
+		h.hub.MoveOut(h.movingOut, h.options.Path+".leaving")
 		h.stopDownloads = func() {}
 		return
 	}

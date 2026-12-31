@@ -1,6 +1,10 @@
 import { Code } from "@connectrpc/connect";
 import { MoveState, type ServerMove } from "@moneymap/contract/cloud";
+import { AccessRefused } from "../data/client";
+import { approveMove, type MoveApproval } from "../data/oneOff";
+import { type AccessOptions, HouseholdAccess } from "./access";
 import { codeOf } from "./calls";
+import type { HouseholdDetails } from "./members";
 
 // Of the code that MoneyMap Server shows on the computer that a household is being paired with.
 export const PAIRING_CODE_LENGTH = 6;
@@ -39,9 +43,63 @@ export function moveText({ serverLabel, state }: ServerMove, oldComputer: string
       return `${serverLabel} can’t reach ${oldComputer}. Check that both are on and online.`;
     case MoveState.NEW_SERVER_TOO_OLD:
       return `Install the newest MoneyMap Server on ${serverLabel} to continue.`;
+    case MoveState.NOT_APPROVED:
+      return `Waiting for an owner to enter the code that ${serverLabel} shows.`;
     case MoveState.FAILED:
       return `${serverLabel} couldn’t save the records. Check that its disk has room. It keeps trying.`;
     default:
       return "Copying the records. Nobody can use them until it’s done.";
+  }
+}
+
+export const MOVE_CODE_LENGTH = 6;
+
+interface TypedCode {
+  move: ServerMove;
+  oldComputer: string;
+  code: string;
+}
+
+// Lets the records go to the computer that shows this code. Gives what to tell the person if that didn't work, or null.
+export async function approve(
+  options: AccessOptions,
+  { move, oldComputer, code }: TypedCode,
+): Promise<string | null> {
+  try {
+    const access = await new HouseholdAccess(options).get({ isRefused: false });
+    const outcome = await approveMove(access, { moveId: move.id, code });
+    return outcome === "approved" ? null : whyNotApproved(outcome, move, oldComputer);
+  } catch (error) {
+    if (!(error instanceof AccessRefused)) {
+      return `Couldn’t reach ${oldComputer}. Check that it’s on, and that you’re online.`;
+    }
+    return error.refusal === "server-changed"
+      ? `This device hasn’t opened the household on ${oldComputer} yet. Use one that has, or cancel the move and open it here first.`
+      : whyNotApproved("refused", move, oldComputer);
+  }
+}
+
+// What the cloud says once it hears that this move was approved.
+export function startCopying(now: HouseholdDetails, moveId: string): HouseholdDetails {
+  const { household } = now;
+  if (household?.move?.id !== moveId || household.move.state !== MoveState.NOT_APPROVED) return now;
+  const move = { ...household.move, state: MoveState.COPYING };
+  return { ...now, household: { ...household, move } };
+}
+
+function whyNotApproved(
+  outcome: Exclude<MoveApproval, "approved">,
+  { serverLabel }: ServerMove,
+  oldComputer: string,
+): string {
+  switch (outcome) {
+    case "wrong-code":
+      return "That’s not the code it shows. Check it and try again.";
+    case "no-computer":
+      return `${serverLabel} didn’t answer. Check that it’s on and shows a code, then try again.`;
+    case "no-move":
+      return "This move was cancelled or is already done.";
+    case "refused":
+      return `${oldComputer} didn’t accept this device. Use one that you’ve opened the household on.`;
   }
 }

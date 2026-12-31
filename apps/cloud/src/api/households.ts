@@ -64,12 +64,15 @@ export async function householdMessage(
     },
     ...(movingOut && {
       move: {
+        id: movingOut.id,
         serverLabel: movingOut.label,
         state: movingOut.isHandedOver ? MoveState.FINISHING : await moveState(movingOut.to),
       },
     }),
     // The database names the new server just before it takes over.
-    ...(movingIn && { move: { serverLabel: movingIn.label, state: MoveState.FINISHING } }),
+    ...(movingIn && {
+      move: { id: movingIn.id, serverLabel: movingIn.label, state: MoveState.FINISHING },
+    }),
     ...(needsInvite(server.people, caller.id, caller.device?.identityId) && {
       needsInvite: true,
       lostDevices: lostDevices(server, caller.id),
@@ -94,6 +97,7 @@ const MOVE_STATES: Partial<Record<MoveProgress, MoveState>> = {
   [MoveProgress.SOURCE_UNREACHABLE]: MoveState.OLD_SERVER_UNREACHABLE,
   [MoveProgress.RECORDS_TOO_NEW]: MoveState.NEW_SERVER_TOO_OLD,
   [MoveProgress.FAILED]: MoveState.FAILED,
+  [MoveProgress.NOT_APPROVED]: MoveState.NOT_APPROVED,
 };
 async function moveState(newServerId: string): Promise<MoveState> {
   const { isOnline, movingIn } = await exports.HomeServer.getByName(newServerId).info();
@@ -112,6 +116,11 @@ async function stopMove(serverId: string): Promise<boolean> {
 }
 
 const tooLate = () => new ConnectError("the new server is taking over", Code.FailedPrecondition);
+// Home servers that know this protocol only send records to a computer that shows a code for them, which older ones don't.
+const APPROVED_MOVES_PROTOCOL = 5;
+const canCopyFrom = (next: ServerInfo, old: ServerInfo) =>
+  next.canMove &&
+  (old.protocol < APPROVED_MOVES_PROTOCOL || next.protocol >= APPROVED_MOVES_PROTOCOL);
 const wrongCode = () => new ConnectError("no computer shows this pairing code", Code.NotFound);
 
 // Until tx ends, no other household can be created on this server or move to it. The database allows one per server, so
@@ -279,7 +288,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       }
       // What it can do isn't kept while it's offline.
       if (!next.isOnline) throw wrongCode();
-      if (!withoutRecords && !next.canMove) {
+      if (!withoutRecords && !canCopyFrom(next, old)) {
         throw new ConnectError("the new server is too old to copy records", Code.Unimplemented);
       }
       await claimServer(tx, newServerId);

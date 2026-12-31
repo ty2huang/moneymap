@@ -119,6 +119,20 @@ test("says when a household is moving to this computer", async () => {
   expect(await screen.findByText("Your household is moving here")).toBeDefined();
 });
 
+test("shows the code that an owner approves a move with", async () => {
+  stub.getStatus?.mockResolvedValue(
+    create(GetStatusResponseSchema, {
+      connected: true,
+      movingIn: true,
+      moveCode: "ABC234",
+      webOrigin: "https://a.example",
+    }),
+  );
+  renderApp();
+  expect(await screen.findByText("ABC234")).toBeDefined();
+  expect(screen.queryByText("Your household is moving here")).toBeNull();
+});
+
 test("shows the pairing code until the computer is paired", async () => {
   stub.getStatus?.mockResolvedValue(
     create(GetStatusResponseSchema, {

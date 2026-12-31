@@ -46,6 +46,8 @@ type Hub struct {
 	version  string
 	origins  []string
 	move     moveOut
+	// How long an app waits for the new computer to use the code.
+	approvalTimeout time.Duration
 
 	maxPage int // bytes
 	// An app with more bytes than this waiting is disconnected. It catches up when it reconnects.
@@ -78,7 +80,7 @@ func NewHub(s *store.Store, signIn SignIn, open channel.Opener, backups *backup.
 	return &Hub{
 		store: s, signIn: signIn, open: open, backups: backups, market: market, recovery: recovery, version: version, origins: origins,
 		maxPage: defaultMaxPage, maxQueued: defaultMaxQueued,
-		live: map[*session]*liveApp{}, reportsEvery: defaultReportsEvery, closing: closing, close: cancel,
+		live: map[*session]*liveApp{}, reportsEvery: defaultReportsEvery, approvalTimeout: defaultApprovalTimeout, closing: closing, close: cancel,
 	}
 }
 

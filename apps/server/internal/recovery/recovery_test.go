@@ -2,7 +2,9 @@ package recovery
 
 import (
 	"bytes"
+	"crypto/hmac"
 	"crypto/rand"
+	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -12,9 +14,20 @@ import (
 	"time"
 
 	"filippo.io/cpace"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/typedcode"
 )
 
+const purpose = "moneymap-recover\n"
+
 var binding = []byte("this connection")
+
+// The app's side is written out here, so that these also test what typedcode does.
+func confirmation(key []byte, side string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(side))
+	return mac.Sum(nil)
+}
 
 func start(t *testing.T, code string) ([]byte, *cpace.State) {
 	t.Helper()
@@ -87,7 +100,7 @@ func TestWrongCodesRunOut(t *testing.T) {
 			t.Error("the code is gone before the last attempt is over")
 		}
 		err = attempt.Finish(confirmation(key, "app"), "Thief", func() error { t.Error("let in with a wrong code"); return nil })
-		if !errors.Is(err, ErrWrongCode) {
+		if !errors.Is(err, typedcode.ErrWrong) {
 			t.Errorf("got %v", err)
 		}
 		attempt.Close()

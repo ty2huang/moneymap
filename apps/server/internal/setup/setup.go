@@ -22,6 +22,8 @@ type Options struct {
 	SecurityCode string
 	IsPaired     func() bool
 	IsMovingIn   func() bool
+	// MoveCode is empty unless an owner has to type it before the household can move here.
+	MoveCode     func() string
 	WatchPairing func() cloud.Status
 }
 
@@ -34,6 +36,7 @@ type status struct {
 	MovingIn     bool   `json:"movingIn"`
 	// The end-to-end tests of web apps that were already released read this from newer servers.
 	Code         string `json:"code,omitempty"`
+	MoveCode     string `json:"moveCode,omitempty"`
 	SecurityCode string `json:"securityCode"`
 }
 
@@ -46,7 +49,7 @@ func New(o Options) http.Handler {
 	mux := http.NewServeMux()
 	mux.Handle("GET /", http.FileServerFS(page))
 	mux.HandleFunc("GET /api/setup", func(w http.ResponseWriter, _ *http.Request) {
-		s := status{ServerName: o.ServerName, WebOrigin: o.WebOrigin(), ComputerName: o.ComputerName, Paired: o.IsPaired(), MovingIn: o.IsMovingIn(), SecurityCode: o.SecurityCode}
+		s := status{ServerName: o.ServerName, WebOrigin: o.WebOrigin(), ComputerName: o.ComputerName, Paired: o.IsPaired(), MovingIn: o.IsMovingIn(), MoveCode: o.MoveCode(), SecurityCode: o.SecurityCode}
 		link := o.WatchPairing()
 		s.Connected = link.Connected
 		if !s.Paired {

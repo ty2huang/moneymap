@@ -96,15 +96,16 @@ type FxRate struct {
 }
 
 type Household struct {
-	OnlyRow     int64   `json:"only_row"`
-	HouseholdID string  `json:"household_id"`
-	Currency    string  `json:"currency"`
-	TimeZone    string  `json:"time_zone"`
-	Epoch       string  `json:"epoch"`
-	LastSeq     int64   `json:"last_seq"`
-	StartFrom   *string `json:"start_from"`
-	StartSkips  string  `json:"start_skips"`
-	Version     int64   `json:"version"`
+	OnlyRow           int64   `json:"only_row"`
+	HouseholdID       string  `json:"household_id"`
+	Currency          string  `json:"currency"`
+	TimeZone          string  `json:"time_zone"`
+	Epoch             string  `json:"epoch"`
+	LastSeq           int64   `json:"last_seq"`
+	StartFrom         *string `json:"start_from"`
+	StartSkips        string  `json:"start_skips"`
+	Version           int64   `json:"version"`
+	MovesNeedApproval int64   `json:"moves_need_approval"`
 }
 
 type Invite struct {

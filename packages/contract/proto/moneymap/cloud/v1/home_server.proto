@@ -163,6 +163,8 @@ enum MoveProgress {
   // The records are from a newer version of MoneyMap Server than this one.
   MOVE_PROGRESS_RECORDS_TOO_NEW = 4;
   MOVE_PROGRESS_FAILED = 5;
+  // It shows a code, which an owner has to type in an app. See ApproveMoveRequest in the home contract.
+  MOVE_PROGRESS_NOT_APPROVED = 6;
 }
 
 // Sent when the server connects, if Proof.can_update, whenever it changes, and in answer to UpdateRequest.

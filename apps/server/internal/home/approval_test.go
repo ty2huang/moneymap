@@ -1,0 +1,223 @@
+package home
+
+import (
+	"context"
+	"net/http/httptest"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/ty2huang/moneymap/apps/server/internal/channel"
+	"github.com/ty2huang/moneymap/apps/server/internal/identity/identitytest"
+	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
+	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
+)
+
+const notApproved = cloudv1.MoveProgress_MOVE_PROGRESS_NOT_APPROVED
+
+// approvedMove is of a household whose owner has an app that can approve moves.
+type approvedMove struct {
+	*move
+	phone identitytest.Device
+}
+
+func startApprovedMove(t *testing.T) approvedMove {
+	t.Helper()
+	m := approvedMove{prepareMove(t, t.TempDir()), identitytest.NewDevice(t)}
+	conn, answer := greet(t, m.from, m.fromURL, func(conn channel.Conn) *homev1.Hello {
+		return &homev1.Hello{
+			Protocol: live.Protocol, AccessToken: issue(t, m.key, oneHousehold, time.Now()),
+			Device: m.phone.Prove(m.phone.Start(), conn.Binding()),
+		}
+	})
+	if answer.GetWelcome() == nil {
+		t.Fatalf("got %v", answer)
+	}
+	m.conn = conn
+	m.start(t)
+	return m
+}
+
+func (m approvedMove) approve(t *testing.T, code string, change ...func(*homev1.ApproveMoveRequest)) *homev1.ServerMessage {
+	t.Helper()
+	conn := dialHome(t, m.from, m.fromURL)
+	request := &homev1.ApproveMoveRequest{
+		AccessToken: issue(t, m.key, oneHousehold, time.Now()), Device: m.phone.Prove(m.phone.Start(), conn.Binding()),
+		MoveId: oneMove, Code: code,
+	}
+	for _, change := range change {
+		change(request)
+	}
+	return ask(t, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_ApproveMove{ApproveMove: request}})
+}
+
+// keepMoving has a computer try for as long as the test runs, and gives what it reports.
+func keepMoving(t *testing.T, to *Home, cloud moveCloud) (next func() cloudv1.MoveProgress) {
+	t.Helper()
+	cloud.reports = make(chan cloudv1.MoveProgress, 100)
+	ctx, stop := context.WithCancel(t.Context())
+	stopped := make(chan error, 1)
+	go func() { stopped <- to.RunMoves(ctx, cloud) }()
+	t.Cleanup(func() {
+		stop()
+		if err := <-stopped; err != nil {
+			t.Error(err)
+		}
+	})
+	return func() cloudv1.MoveProgress {
+		t.Helper()
+		select {
+		case progress := <-cloud.reports:
+			return progress
+		case <-time.After(20 * time.Second):
+			t.Fatal("nothing reported")
+			return 0
+		}
+	}
+}
+
+func TestAnOwnerApprovesAMoveWithTheNewComputersCode(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	if code := m.to.MoveCode(); code != "" {
+		t.Errorf("shows %q before the old computer wants it", code)
+	}
+	next := keepMoving(t, m.to, m.cloud)
+	if progress := next(); progress != notApproved {
+		t.Fatalf("got %v without an approval", progress)
+	}
+	code := m.to.MoveCode()
+	if code == "" {
+		t.Fatal("shows no code")
+	}
+	wrong := "22222" + map[bool]string{true: "3", false: "2"}[code == "222222"]
+	if answer := m.approve(t, wrong); answer.GetError().GetCode() != homev1.Error_CODE_INVALID {
+		t.Fatalf("got %v for a wrong code", answer)
+	}
+	if progress := next(); progress != notApproved || m.to.MoveCode() != code || len(arrivals(t, m.to)) > 0 {
+		t.Errorf("got %v after a wrong code, and the code %q instead of %q", progress, m.to.MoveCode(), code)
+	}
+	if answer := m.approve(t, code); answer.GetDone() == nil {
+		t.Fatalf("got %v", answer)
+	}
+	progress := next()
+	for progress == notApproved {
+		progress = next()
+	}
+	if last := next(); progress != cloudv1.MoveProgress_MOVE_PROGRESS_COPYING || last != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Errorf("got %v, then %v", progress, last)
+	}
+	if code := m.to.MoveCode(); code != "" {
+		t.Errorf("still shows %q", code)
+	}
+	assign(t, m.to, m.movedIn(oneMove))
+	conn, _ := greet(t, m.to, m.toURL, func(conn channel.Conn) *homev1.Hello {
+		return &homev1.Hello{
+			Protocol: live.Protocol - 1, AccessToken: issue(t, m.key, oneHousehold, time.Now()),
+			Device: m.phone.Prove(m.phone.Start(), conn.Binding()),
+		}
+	})
+	if names := accountNames(t, conn); !slices.Equal(names, []string{"Moved"}) {
+		t.Errorf("got accounts %v", names)
+	}
+	if !m.to.current().records.MovesNeedApproval() {
+		t.Error("the next move wouldn't need an approval")
+	}
+}
+
+func TestOnlyAnOwnersDeviceApprovesThisMove(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	next := keepMoving(t, m.to, m.cloud)
+	next()
+	stranger := identitytest.NewDevice(t)
+	refused := func(reason homev1.Refused_Reason) func(*homev1.ServerMessage) bool {
+		return func(answer *homev1.ServerMessage) bool { return answer.GetRefused().GetReason() == reason }
+	}
+	failed := func(code homev1.Error_Code) func(*homev1.ServerMessage) bool {
+		return func(answer *homev1.ServerMessage) bool { return answer.GetError().GetCode() == code }
+	}
+	for name, test := range map[string]struct {
+		change func(*homev1.ApproveMoveRequest)
+		isIt   func(*homev1.ServerMessage) bool
+	}{
+		"another move": {
+			func(r *homev1.ApproveMoveRequest) { r.MoveId = anotherMove }, failed(homev1.Error_CODE_NOT_FOUND),
+		},
+		"a token that the cloud didn't sign": {
+			func(r *homev1.ApproveMoveRequest) { r.AccessToken = "made up" }, refused(homev1.Refused_REASON_BAD_TOKEN),
+		},
+		"an editor": {
+			func(r *homev1.ApproveMoveRequest) {
+				r.AccessToken = issueTo(t, m.key, "jordan", "editor", oneHousehold, time.Now())
+			},
+			refused(homev1.Refused_REASON_NO_ACCESS),
+		},
+		"someone the household doesn't know": {
+			func(r *homev1.ApproveMoveRequest) {
+				r.AccessToken = issueTo(t, m.key, "made up", "owner", oneHousehold, time.Now())
+			},
+			refused(homev1.Refused_REASON_UNKNOWN_DEVICE),
+		},
+		"no device": {
+			func(r *homev1.ApproveMoveRequest) { r.Device = nil }, refused(homev1.Refused_REASON_UNKNOWN_DEVICE),
+		},
+		"a device on another connection": {
+			func(r *homev1.ApproveMoveRequest) { r.Device = m.phone.Prove(m.phone.Start(), []byte("another")) },
+			refused(homev1.Refused_REASON_UNKNOWN_DEVICE),
+		},
+		"another identity": {
+			func(r *homev1.ApproveMoveRequest) { r.Device.DeviceKey = stranger.Public() },
+			refused(homev1.Refused_REASON_UNKNOWN_DEVICE),
+		},
+		"no code": {
+			func(r *homev1.ApproveMoveRequest) { r.Code = "" }, failed(homev1.Error_CODE_INVALID),
+		},
+	} {
+		if answer := m.approve(t, m.to.MoveCode(), test.change); !test.isIt(answer) {
+			t.Errorf("%s: got %v", name, answer)
+		}
+	}
+	// One that began before the last of them, and one after.
+	for range 2 {
+		if progress := next(); progress != notApproved {
+			t.Errorf("got %v", progress)
+		}
+	}
+}
+
+// A changed cloud can start a move to a computer of its own, while the owner looks at another one's code.
+func TestAnotherComputerCantUseTheApproval(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	nextOfOwners := keepMoving(t, m.to, m.cloud)
+	nextOfOwners()
+	code := m.to.MoveCode()
+	assign(t, m.to, &cloudv1.Assignment{TokenKeys: [][]byte{m.public}})
+
+	thief := open(t, t.TempDir())
+	server := httptest.NewServer(thief)
+	defer server.Close()
+	cloud := m.cloud
+	cloud.Identity = newIdentity(t)
+	source := &cloudv1.MoveSource{
+		Url: m.fromURL, ChannelKey: m.cloud.source.GetChannelKey(), Token: moveToken(t, m.key, cloud.ID(), oneMove, "move"),
+	}
+	cloud.source = source
+	assign(t, thief, m.movingIn(oneMove))
+	next := keepMoving(t, thief, cloud)
+	next()
+	if answer := m.approve(t, code); answer.GetError().GetCode() != homev1.Error_CODE_INVALID {
+		t.Errorf("got %v", answer)
+	}
+	// Its one guess is used up.
+	for range 2 {
+		if progress := next(); progress != notApproved {
+			t.Errorf("got %v", progress)
+		}
+	}
+	if left := arrivals(t, thief); len(left) > 0 {
+		t.Errorf("got %v", left)
+	}
+}

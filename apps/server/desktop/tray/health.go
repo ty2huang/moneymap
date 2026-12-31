@@ -76,6 +76,8 @@ func withServer(status *controlv1.GetStatusResponse) Health {
 	switch {
 	case isUpdating(status):
 		health.Text = "Updating…"
+	case status.GetMoveCode() != "":
+		health.Mark, health.Text = NeedsAttention, "Waiting for you to type its code"
 	case status.GetMovingIn():
 		health.Text = "Your household is moving here"
 	case !status.GetPaired():

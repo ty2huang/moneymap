@@ -1,0 +1,84 @@
+import { householdKey } from "@moneymap/client/cloud/household";
+import type { HouseholdDetails } from "@moneymap/client/cloud/members";
+import { approve, MOVE_CODE_LENGTH, startCopying } from "@moneymap/client/cloud/moving";
+import type { ServerMove } from "@moneymap/contract/cloud";
+import { useMutation } from "@tanstack/react-query";
+import { useState } from "react";
+import { queries } from "../device/queries";
+import { Button, ButtonRow } from "../ui/Button";
+import { CodeField } from "../ui/CodeField";
+import { Sheet, SheetBody } from "../ui/Sheet";
+import { Txt } from "../ui/Txt";
+import { colors } from "../ui/theme";
+import { accessTokens } from "./api";
+import { knownServers } from "./knownServers";
+import { untilSignedOut } from "./session";
+import { useLinked } from "./useDevices";
+
+interface Props {
+  householdId: string;
+  move: ServerMove;
+  oldComputer: string;
+  onClose: () => void;
+}
+
+// For an owner, who shows the old computer with this which one the household moves to.
+export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Props) {
+  const { linked } = useLinked();
+  const queryKey = householdKey(householdId);
+  const [code, setCode] = useState("");
+  const [problem, setProblem] = useState<string>();
+  const send = useMutation({
+    mutationFn: () =>
+      approve(
+        { householdId, device: linked, accessTokens, servers: knownServers },
+        { move, oldComputer, code },
+      ),
+    onMutate: untilSignedOut,
+    async onSuccess(whyNot, _, isSignedIn) {
+      if (!isSignedIn()) return;
+      if (whyNot) {
+        setProblem(whyNot);
+        void queries.invalidateQueries({ queryKey });
+        return;
+      }
+      // An answer from before it was approved would undo this.
+      await queries.cancelQueries({ queryKey });
+      queries.setQueryData<HouseholdDetails>(queryKey, (now) => now && startCopying(now, move.id));
+    },
+  });
+  const submit = () => {
+    if (send.isPending) return;
+    if (code.length === MOVE_CODE_LENGTH) send.mutate(undefined, { onSuccess: close });
+    else setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
+  };
+  const close = (whyNot: string | null) => {
+    if (!whyNot) onClose();
+  };
+  return (
+    <Sheet title={`Move to ${move.serverLabel}`} isBusy={send.isPending} onClose={onClose}>
+      <SheetBody>
+        <Txt color={colors.text2}>Open MoneyMap Server on {move.serverLabel} to see its code.</Txt>
+        <CodeField
+          label="Enter the code it shows"
+          length={MOVE_CODE_LENGTH}
+          value={code}
+          error={problem}
+          isReadOnly={send.isPending}
+          onChange={(typed) => {
+            setCode(typed);
+            setProblem(undefined);
+          }}
+          onSubmit={submit}
+        />
+        <ButtonRow>
+          <Button
+            label={send.isPending ? "Checking…" : "Copy the records"}
+            isDisabled={send.isPending}
+            onPress={submit}
+          />
+        </ButtonRow>
+      </SheetBody>
+    </Sheet>
+  );
+}

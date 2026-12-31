@@ -1,4 +1,5 @@
-import type { Household } from "@moneymap/contract/cloud";
+import { moveText } from "@moneymap/client/cloud/moving";
+import { type Household, MoveState } from "@moneymap/contract/cloud";
 import { useState } from "react";
 import { useHousehold } from "../app/household";
 import { Dialog } from "../ui/Dialog";
@@ -21,7 +22,7 @@ export function OutsideActions(props: Props) {
   const { client } = useHousehold();
   // Another owner may start a move, which is why the household can't be shown then.
   const { data: details } = useHouseholdDetails(householdId, { isWatched: true });
-  const movingTo = details?.household?.move?.serverLabel;
+  const { move, server } = details?.household ?? {};
   const [losing, setLosing] = useState<{ edits: number; action: () => void } | null>(null);
   // It may never connect again, so waiting until they're saved isn't an option here.
   const askFirst = (action: () => void) => () => {
@@ -31,9 +32,11 @@ export function OutsideActions(props: Props) {
   };
   return (
     <div className="outside-actions">
-      {movingTo && (
+      {move && (
         <p className="outside-note">
-          Its records are moving to {movingTo}. This page opens once that’s done.
+          {move.state === MoveState.NOT_APPROVED
+            ? moveText(move, server?.label ?? "")
+            : `Its records are moving to ${move.serverLabel}. This page opens once that’s done.`}
         </p>
       )}
       {others.map(({ id, name }) => (

@@ -1,0 +1,92 @@
+import { create } from "@bufbuild/protobuf";
+import type { Client } from "@connectrpc/connect";
+import {
+  type AccessTokenService,
+  CreateAccessTokenResponseSchema,
+  GetHouseholdResponseSchema,
+  MoveState,
+  ServerMoveSchema,
+} from "@moneymap/contract/cloud";
+import { IdentitySchema } from "@moneymap/contract/identity";
+import { bytesToHex } from "@noble/hashes/utils.js";
+import { expect, test, vi } from "vitest";
+import { approveMove, type MoveApproval } from "../data/oneOff";
+import { CheckedIdentity, startIdentity } from "../identity/identity";
+import { testKey } from "../identity/testKeys";
+import { withPeople } from "./members";
+import { approve, moveText, startCopying } from "./moving";
+
+vi.mock(import("../data/oneOff"), async (original) => ({
+  ...(await original()),
+  approveMove: vi.fn(),
+}));
+
+const move = create(ServerMoveSchema, {
+  id: "m_1",
+  serverLabel: "New PC",
+  state: MoveState.NOT_APPROVED,
+});
+const key = testKey(1);
+const identity = new CheckedIdentity(
+  create(IdentitySchema, { statements: [await startIdentity(key)] }),
+);
+const channelKey = new Uint8Array(32).fill(1);
+
+function type(code: string, known: Uint8Array | null = channelKey) {
+  const createAccessToken = async () =>
+    create(CreateAccessTokenResponseSchema, {
+      url: "wss://home.example/ws",
+      accessToken: "t",
+      channelKey,
+      identity: identity.message,
+    });
+  const options = {
+    householdId: "h_1",
+    device: { key, identity },
+    accessTokens: { createAccessToken } as unknown as Client<typeof AccessTokenService>,
+    servers: { get: () => known && bytesToHex(known), set() {} },
+  };
+  return approve(options, { move, oldComputer: "Office PC", code });
+}
+
+test.each<[MoveApproval, RegExp | null]>([
+  ["approved", null],
+  ["wrong-code", /not the code/],
+  ["no-computer", /^New PC didn’t answer/],
+  ["no-move", /cancelled or is already done/],
+  ["refused", /^Office PC didn’t accept this device/],
+])("tells an owner that the code was %s", async (outcome, text) => {
+  vi.mocked(approveMove).mockResolvedValue(outcome);
+  const said = await type("ABC234");
+  if (text) expect(said).toMatch(text);
+  else expect(said).toBeNull();
+  const request = { moveId: "m_1", code: "ABC234" };
+  expect(approveMove).toHaveBeenLastCalledWith(
+    expect.objectContaining({ serverKey: channelKey }),
+    request,
+  );
+});
+
+test("only gives the code to the computer that this device knows", async () => {
+  vi.mocked(approveMove).mockClear();
+  expect(await type("ABC234", new Uint8Array(32).fill(2))).toMatch(/^This device hasn’t opened/);
+  expect(approveMove).not.toHaveBeenCalled();
+});
+
+test("says that the old computer can’t be reached", async () => {
+  vi.mocked(approveMove).mockRejectedValue(new Error("The connection was lost"));
+  expect(await type("ABC234")).toMatch(/^Couldn’t reach Office PC/);
+});
+
+test("shows that an approved move goes on, unless it already got further", () => {
+  const details = (state: MoveState) =>
+    withPeople(create(GetHouseholdResponseSchema, { household: { move: { ...move, state } } }));
+  const stateAfter = (state: MoveState, moveId = "m_1") =>
+    startCopying(details(state), moveId).household?.move?.state;
+  expect(stateAfter(MoveState.NOT_APPROVED)).toBe(MoveState.COPYING);
+  expect(stateAfter(MoveState.NOT_APPROVED, "m_2")).toBe(MoveState.NOT_APPROVED);
+  expect(stateAfter(MoveState.FINISHING)).toBe(MoveState.FINISHING);
+  expect(moveText(move, "Office PC")).toBe(
+    "Waiting for an owner to enter the code that New PC shows.",
+  );
+});

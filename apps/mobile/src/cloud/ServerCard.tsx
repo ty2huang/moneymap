@@ -29,6 +29,7 @@ import { type Fact, FactRow } from "../ui/Fact";
 import { RenameSheet } from "../ui/RenameSheet";
 import { Txt } from "../ui/Txt";
 import { colors } from "../ui/theme";
+import { ApproveMoveSheet } from "./ApproveMoveSheet";
 import { households } from "./api";
 import { useHouseholdChange, useServerUpdate } from "./householdDetails";
 
@@ -61,12 +62,14 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
   const { change } = useHouseholdChange(householdId);
   const update = useServerUpdate(householdId);
   const [isRenaming, setIsRenaming] = useState(false);
+  const [isApproving, setIsApproving] = useState(false);
   // Only the server knows about its backups, and it can't be asked while the household isn't open.
   const canAsk = use(HouseholdContext) !== null;
   const { household } = details;
   if (!household?.server) return null;
   const { server, move } = household;
   const { label, version, state } = server;
+  const asksForCode = isOwner && move?.state === MoveState.NOT_APPROVED;
   const note = versionNote(server);
   const facts: Fact[] = [
     statusFact(server),
@@ -87,6 +90,7 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
           </Txt>
           {isOwner && move.state !== MoveState.FINISHING && (
             <ButtonRow>
+              {asksForCode && <Button label="Enter code" onPress={() => setIsApproving(true)} />}
               <Button
                 label="Cancel move"
                 look="secondary"
@@ -131,6 +135,14 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
           <FactRow label="Backups" text="Shown once the household is open" />
         )}
       </Card>
+      {isApproving && asksForCode && (
+        <ApproveMoveSheet
+          householdId={householdId}
+          move={move}
+          oldComputer={label}
+          onClose={() => setIsApproving(false)}
+        />
+      )}
       {isRenaming && (
         <RenameSheet
           title="Rename computer"

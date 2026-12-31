@@ -98,6 +98,9 @@ const (
 	MoveState_MOVE_STATE_NEW_SERVER_TOO_OLD MoveState = 5
 	// Something else went wrong on the new computer, such as a full disk. Its log says what.
 	MoveState_MOVE_STATE_FAILED MoveState = 6
+	// The old computer only sends the records once an owner types the code that the new one shows. Send it to the old computer
+	// with ApproveMoveRequest of the home contract, and never to the cloud.
+	MoveState_MOVE_STATE_NOT_APPROVED MoveState = 7
 )
 
 // Enum value maps for MoveState.
@@ -110,6 +113,7 @@ var (
 		4: "MOVE_STATE_OLD_SERVER_UNREACHABLE",
 		5: "MOVE_STATE_NEW_SERVER_TOO_OLD",
 		6: "MOVE_STATE_FAILED",
+		7: "MOVE_STATE_NOT_APPROVED",
 	}
 	MoveState_value = map[string]int32{
 		"MOVE_STATE_UNSPECIFIED":            0,
@@ -119,6 +123,7 @@ var (
 		"MOVE_STATE_OLD_SERVER_UNREACHABLE": 4,
 		"MOVE_STATE_NEW_SERVER_TOO_OLD":     5,
 		"MOVE_STATE_FAILED":                 6,
+		"MOVE_STATE_NOT_APPROVED":           7,
 	}
 )
 
@@ -448,8 +453,10 @@ func (x *Household) GetCanDelete() bool {
 type ServerMove struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// The name for the new computer.
-	ServerLabel   string    `protobuf:"bytes,1,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
-	State         MoveState `protobuf:"varint,2,opt,name=state,proto3,enum=moneymap.cloud.v1.MoveState" json:"state,omitempty"`
+	ServerLabel string    `protobuf:"bytes,1,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
+	State       MoveState `protobuf:"varint,2,opt,name=state,proto3,enum=moneymap.cloud.v1.MoveState" json:"state,omitempty"`
+	// For ApproveMoveRequest of the home contract.
+	Id            string `protobuf:"bytes,3,opt,name=id,proto3" json:"id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -496,6 +503,13 @@ func (x *ServerMove) GetState() MoveState {
 		return x.State
 	}
 	return MoveState_MOVE_STATE_UNSPECIFIED
+}
+
+func (x *ServerMove) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
 }
 
 type Member struct {
@@ -4718,11 +4732,12 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\flost_devices\x18\t \x01(\bR\vlostDevices\x12\x1d\n" +
 	"\n" +
 	"can_delete\x18\n" +
-	" \x01(\bR\tcanDelete\"c\n" +
+	" \x01(\bR\tcanDelete\"s\n" +
 	"\n" +
 	"ServerMove\x12!\n" +
 	"\fserver_label\x18\x01 \x01(\tR\vserverLabel\x122\n" +
-	"\x05state\x18\x02 \x01(\x0e2\x1c.moneymap.cloud.v1.MoveStateR\x05state\"\x96\x02\n" +
+	"\x05state\x18\x02 \x01(\x0e2\x1c.moneymap.cloud.v1.MoveStateR\x05state\x12\x0e\n" +
+	"\x02id\x18\x03 \x01(\tR\x02id\"\x96\x02\n" +
 	"\x06Member\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.moneymap.cloud.v1.UserR\x04user\x12+\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\x04role\x127\n" +
@@ -5016,7 +5031,7 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\vROLE_VIEWER\x10\x01\x12\x0f\n" +
 	"\vROLE_EDITOR\x10\x02\x12\x0e\n" +
 	"\n" +
-	"ROLE_OWNER\x10\x03*\xdd\x01\n" +
+	"ROLE_OWNER\x10\x03*\xfa\x01\n" +
 	"\tMoveState\x12\x1a\n" +
 	"\x16MOVE_STATE_UNSPECIFIED\x10\x00\x12\x16\n" +
 	"\x12MOVE_STATE_COPYING\x10\x01\x12\x18\n" +
@@ -5024,7 +5039,8 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x1dMOVE_STATE_NEW_SERVER_OFFLINE\x10\x03\x12%\n" +
 	"!MOVE_STATE_OLD_SERVER_UNREACHABLE\x10\x04\x12!\n" +
 	"\x1dMOVE_STATE_NEW_SERVER_TOO_OLD\x10\x05\x12\x15\n" +
-	"\x11MOVE_STATE_FAILED\x10\x06*\xb3\x01\n" +
+	"\x11MOVE_STATE_FAILED\x10\x06\x12\x1b\n" +
+	"\x17MOVE_STATE_NOT_APPROVED\x10\a*\xb3\x01\n" +
 	"\vServerState\x12\x1c\n" +
 	"\x18SERVER_STATE_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13SERVER_STATE_ONLINE\x10\x01\x12\x18\n" +

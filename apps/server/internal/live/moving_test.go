@@ -28,3 +28,36 @@ func TestAMoveThatDoesntEndLetsAnOwnerBackIn(t *testing.T) {
 		}
 	})
 }
+
+func TestAnApprovalEndsOnceItsAppHeardThatItFailed(t *testing.T) {
+	given := func() *approval { return &approval{outcome: make(chan error, 1)} }
+	var move moveOut
+	late := given()
+	move.put(late)
+	if move.take() != late || move.take() != nil {
+		t.Fatal("two computers could try it")
+	}
+	if err := move.giveUp(late); !errors.Is(err, errNoComputer) {
+		t.Errorf("got %v", err)
+	}
+	if move.giveBack(late) || move.take() != nil {
+		t.Error("a computer could still use it")
+	}
+
+	used := given()
+	move.put(used)
+	if !move.giveBack(move.take()) {
+		t.Error("it didn't count")
+	}
+	// The time ran out just as a computer used it.
+	if err := move.giveUp(used); err != nil || move.take() != used {
+		t.Errorf("got %v, or it can't be used again after a lost connection", err)
+	}
+
+	first, second := given(), given()
+	move.put(first)
+	move.put(second)
+	if err := <-first.outcome; !errors.Is(err, errNoComputer) || move.take() != second {
+		t.Errorf("got %v, or the first one stays", err)
+	}
+}

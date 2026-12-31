@@ -362,6 +362,39 @@ func TestPeopleSurviveReopeningAndRestoring(t *testing.T) {
 	}
 }
 
+func TestMovesKeepNeedingApproval(t *testing.T) {
+	dir := t.TempDir()
+	open := func(name string) *Store {
+		t.Helper()
+		s, err := Open(t.Context(), filepath.Join(dir, name), home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = s.Close() })
+		return s
+	}
+	s, backup := open("household.db"), filepath.Join(dir, "backup.db")
+	if s.MovesNeedApproval() {
+		t.Error("nobody has an app that can approve one")
+	}
+	if err := errors.Join(s.Snapshot(t.Context(), backup), s.HaveMovesApproved(t.Context()), s.Close()); err != nil {
+		t.Fatal(err)
+	}
+	s = open("household.db")
+	if !s.MovesNeedApproval() {
+		t.Error("forgot it after a restart")
+	}
+	if _, err := PrepareRestored(t.Context(), backup, home, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.KeepPeople(t.Context(), backup); err != nil {
+		t.Fatal(err)
+	}
+	if !open("backup.db").MovesNeedApproval() {
+		t.Error("restoring an older backup undid it")
+	}
+}
+
 func TestRemovalsAndRequestsCanArriveLate(t *testing.T) {
 	f := setUp(t)
 	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)

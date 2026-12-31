@@ -48,6 +48,8 @@ func (p *person) letIn(shown *identity.Identity, at time.Time) {
 type people struct {
 	mu   sync.RWMutex
 	byID map[string]person
+	// Whether the records only go to another computer if an owner approves it.
+	approveMoves bool
 }
 
 // areChecked needs mu. It stays true once the household has known anyone. Otherwise the cloud could have it start over, by
@@ -86,7 +88,11 @@ func (s *Store) loadPeople(ctx context.Context) error {
 		}
 		byID[row.UserID] = one
 	}
-	s.people.byID = byID
+	household, err := db.New(s.sql).GetHousehold(ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) { // a new database has none yet
+		return err
+	}
+	s.people.byID, s.people.approveMoves = byID, household.MovesNeedApproval != 0
 	return nil
 }
 
@@ -118,6 +124,27 @@ func (s *Store) ChecksDevices() bool {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
 	return s.people.areChecked()
+}
+
+// MovesNeedApproval is whether the records may only go to another computer if an owner approves it on a device.
+func (s *Store) MovesNeedApproval() bool {
+	s.people.mu.RLock()
+	defer s.people.mu.RUnlock()
+	return s.people.approveMoves
+}
+
+// HaveMovesApproved is for once the household uses an app that can approve them. It can't be undone.
+func (s *Store) HaveMovesApproved(ctx context.Context) error {
+	if s.MovesNeedApproval() {
+		return nil
+	}
+	s.people.mu.Lock()
+	defer s.people.mu.Unlock()
+	if err := db.New(s.sql).HaveMovesApproved(context.WithoutCancel(ctx)); err != nil {
+		return err
+	}
+	s.people.approveMoves = true
+	return nil
 }
 
 type KnownPerson struct {
@@ -388,6 +415,9 @@ func (s *Store) KeepPeople(ctx context.Context, path string) (err error) {
 			if err := q.MergeInvite(ctx, db.MergeInviteParams(invite)); err != nil {
 				return err
 			}
+		}
+		if s.people.approveMoves {
+			return q.HaveMovesApproved(ctx)
 		}
 		return nil
 	}); err != nil {

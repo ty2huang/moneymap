@@ -19,7 +19,8 @@ Paired servers require this encryption. [Local development mode](../apps/server/
 - **Initial setup and upgrades.** Until the first owner connects with an identity, the server trusts cloud tokens for access, including for other members. It accepts that first owner's identity without independent confirmation. This also applies when upgrading a household that predates device checks.
 - **The first connection on each device.** The app learns the server key from the cloud and remembers it for that household. Once the household is open, choose **Check your connection** under your name on the web or in **Setup** on the phone. Compare the code with the one shown by MoneyMap Server on the home computer.
 - **A change of computer.** After a move or reinstall, the app may ask you to trust a new key before it opens the household. Compare the code **in that prompt** with the one on the new installation before accepting. If the codes differ or you didn't expect the change, stop and check with the owner.
-- **Control of the cloud or web app.** The cloud supplies names, email addresses and roles. It could mislabel a request or give an existing member owner privileges. It also coordinates moves and could direct the server to copy the household to another computer. Whoever serves the web app could change its code to send records elsewhere. The phone app is installed separately.
+- **Control of the cloud or web app.** The cloud supplies names, email addresses and roles. It could mislabel a request or give an existing member owner privileges. Whoever serves the web app could change its code to send records elsewhere. The phone app is installed separately.
+- **Moves with older apps or servers.** A server sends its records to another computer [only with a code](#move-to-another-computer) once an app that can enter one has connected to the household. Before that, the cloud alone decides where they go. The new computer also accepts records from a server that doesn't ask for the code, because older ones can't. A changed cloud could use that to give it made-up records, but not to read yours.
 - **Access to either end.** Someone who can use an approved device may be able to read records or approve another device. The live database on the home computer is unencrypted. Use disk encryption and keep the [backup recovery key](install.md#connect-it-to-your-household) safe.
 - **Metadata.** The cloud knows household names and currencies, the time zone that each household was created in, memberships and device lists. It also knows each server's name and version, and when it's online. The tunnel can reveal network addresses, timing and message sizes.
 
@@ -57,6 +58,16 @@ Starting again creates a new identity. Each household still recognizes the old o
 - **If the computer is lost too**, deletion is a last resort. The cloud requires the computer to have been offline and the owner's newest identity to have been current for at least three days. No owner can still have access through their current identity, and no remaining device on a recognized owner's list can have been used in the past three days.
 
 Restoring a backup keeps newer identity and invitation information already on the computer. On a replacement computer an old backup may still list removed devices. Until the server learns of later changes, it relies on the cloud to withhold access tokens from removed devices and replaced identities.
+
+## Move to another computer
+
+The cloud tells the two computers about each other, but it can't have the records sent anywhere by itself. Once an owner starts a move, the new computer shows a six-character code. The owner enters it on an approved device, which sends it to the old computer over the encrypted connection. The cloud never sees it.
+
+The two computers then use CPace to show each other that they know the same code, tied to the connection between them. The old computer sends the records only if that works, so a computer that the cloud put in place of the new one gets nothing. The new computer checks the old one the same way. An approval is for one move and one guess. After a wrong code, the owner has to enter it again.
+
+The old computer takes the owner's role from the cloud. An existing member who was wrongly made an owner could approve a move, but could already read the records.
+
+A move without the old computer's records needs no code, because nothing is copied.
 
 ## The keys
 

@@ -2,31 +2,21 @@
 package recovery
 
 import (
-	"crypto/hmac"
-	"crypto/rand"
-	"crypto/sha256"
 	"errors"
 	"sync"
 	"time"
 
-	"filippo.io/cpace"
+	"github.com/ty2huang/moneymap/apps/server/internal/typedcode"
 )
 
 const (
 	Lasts = 10 * time.Minute
 	tries = 5
-
-	// Without letters and digits that look alike. 32 of them divide 256 evenly, so each is as likely as the others.
-	alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ"
-	length   = 6
-
-	purpose = "moneymap-recover\n"
 )
 
-var (
-	ErrNoCode    = errors.New("there's no code now")
-	ErrWrongCode = errors.New("they typed another code")
-)
+var ErrNoCode = errors.New("there's no code now")
+
+var exchange = typedcode.Exchange{Starter: "app", Answerer: "server", Purpose: "moneymap-recover\n"}
 
 // Recovery has the last code that was made. The zero value has none.
 type Recovery struct {
@@ -40,11 +30,7 @@ type Recovery struct {
 
 // Start makes a new code, in place of the last one.
 func (r *Recovery) Start() (code string) {
-	random := make([]byte, length)
-	_, _ = rand.Read(random) // it never fails
-	for _, b := range random {
-		code += string(alphabet[int(b)%len(alphabet)])
-	}
+	code = typedcode.New()
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	r.code, r.triesLeft, r.ends, r.recovered = code, tries, time.Now().Add(Lasts), ""
@@ -75,16 +61,15 @@ func (r *Recovery) current() string {
 
 // Attempt is one person's try, once the server has answered it. Close it afterwards.
 type Attempt struct {
-	recovery  *Recovery
-	code      string
-	confirmed []byte
+	recovery *Recovery
+	code     string
 
-	// For RecoverResponse.
-	CPace, Confirmation []byte
+	// Answered is for RecoverResponse.
+	*typedcode.Answered
 }
 
 // Try answers what an app sent to start with. Each one uses up a try, because the app can tell from the answer whether
-// it had the right code. binding is the connection's channel.Conn.Binding.
+// it had the right code. It fails with typedcode.ErrWrong for a message that isn't one. binding is the connection's channel.Conn.Binding.
 func (r *Recovery) Try(message, binding []byte) (*Attempt, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -93,14 +78,11 @@ func (r *Recovery) Try(message, binding []byte) (*Attempt, error) {
 		return nil, ErrNoCode
 	}
 	r.triesLeft--
-	answer, key, err := cpace.Exchange(code, cpace.NewContextInfo("app", "server", append([]byte(purpose), binding...)), message)
+	answered, err := exchange.Answer(code, binding, message)
 	if err != nil {
-		return nil, errors.Join(ErrWrongCode, err)
+		return nil, err
 	}
-	attempt := &Attempt{
-		recovery: r, code: code, confirmed: confirmation(key, "app"),
-		CPace: answer, Confirmation: confirmation(key, "server"),
-	}
+	attempt := &Attempt{recovery: r, code: code, Answered: answered}
 	r.attempts[attempt] = struct{}{}
 	return attempt, nil
 }
@@ -111,16 +93,11 @@ func (a *Attempt) Close() {
 	delete(a.recovery.attempts, a)
 }
 
-func confirmation(key []byte, side string) []byte {
-	mac := hmac.New(sha256.New, key)
-	mac.Write([]byte(side))
-	return mac.Sum(nil)
-}
-
-// Finish runs letIn if the app had the right code, which nobody can use again if that works.
+// Finish runs letIn if the app had the right code, which nobody can use again if that works. It fails with
+// typedcode.ErrWrong if it had another one.
 func (a *Attempt) Finish(confirmation []byte, person string, letIn func() error) error {
-	if !hmac.Equal(confirmation, a.confirmed) {
-		return ErrWrongCode
+	if err := a.Check(confirmation); err != nil {
+		return err
 	}
 	r := a.recovery
 	r.mu.Lock()

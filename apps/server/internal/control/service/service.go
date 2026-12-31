@@ -27,6 +27,8 @@ type Options struct {
 	SecurityCode string // empty in local mode
 	IsPaired     func() bool
 	IsMovingIn   func() bool
+	// MoveCode is empty unless an owner has to type it before the household can move here.
+	MoveCode func() string
 	// These are nil in local mode, which has no cloud.
 	WebOrigin    func() string
 	WatchPairing func() cloud.Status
@@ -87,7 +89,7 @@ func (s service) GetStatus(ctx context.Context, request *controlv1.GetStatusRequ
 	}
 	status := &controlv1.GetStatusResponse{
 		Version: s.options.Version, ComputerName: s.options.ComputerName,
-		SecurityCode: s.options.SecurityCode, Paired: s.options.IsPaired(), MovingIn: s.options.IsMovingIn(),
+		SecurityCode: s.options.SecurityCode, Paired: s.options.IsPaired(), MovingIn: s.options.IsMovingIn(), MoveCode: s.options.MoveCode(),
 		Backup: backups, Update: s.updateStatus(), ChecksDevices: s.checksDevices(),
 	}
 	if s.options.WatchPairing != nil {

@@ -369,7 +369,7 @@ func (q *Queries) GetCommit(ctx context.Context, commitID string) (Commit, error
 }
 
 const getHousehold = `-- name: GetHousehold :one
-SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, version FROM household WHERE only_row = 1
+SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, version, moves_need_approval FROM household WHERE only_row = 1
 `
 
 func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
@@ -385,6 +385,7 @@ func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 		&i.StartFrom,
 		&i.StartSkips,
 		&i.Version,
+		&i.MovesNeedApproval,
 	)
 	return i, err
 }
@@ -652,6 +653,15 @@ func (q *Queries) GetTransfer(ctx context.Context, id string) (Transfer, error) 
 		&i.Version,
 	)
 	return i, err
+}
+
+const haveMovesApproved = `-- name: HaveMovesApproved :exec
+UPDATE household SET moves_need_approval = 1 WHERE only_row = 1
+`
+
+func (q *Queries) HaveMovesApproved(ctx context.Context) error {
+	_, err := q.db.ExecContext(ctx, haveMovesApproved)
+	return err
 }
 
 const insertAccount = `-- name: InsertAccount :exec
