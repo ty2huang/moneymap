@@ -6,20 +6,28 @@ import { SitePage } from "../site/SitePage";
 import { useIsSignedIn } from "../site/useIsSignedIn";
 import { Icon } from "../ui/Icon";
 import { PlainList } from "../ui/PlainList";
-import { HomeTrails } from "./HomeTrails";
+import { Landscape } from "./Landscape";
 import overview from "./overview.webp";
 
 export const LandingPage = () => (
-  <SitePage intro={<Intro />}>
+  <SitePage backdrop={<Landscape />} intro={<Intro />}>
     <section className="site-pale">
       <div className="site-width">
         <div className="landing-previews">
-          <img
-            src={overview}
-            width={2560}
-            height={1592}
-            alt="The overview in a browser, with a made-up household’s net worth, income and spending"
-          />
+          <div className="browser">
+            <div className="browser-bar" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+              <span>usemoneymap.ca</span>
+            </div>
+            <img
+              src={overview}
+              width={2054}
+              height={1392}
+              alt="The overview in a browser, with a made-up household’s net worth, income and spending"
+            />
+          </div>
           <PhonePreview />
         </div>
         <div className="landing-benefits">
@@ -38,8 +46,8 @@ export const LandingPage = () => (
             </p>
           </div>
           <div>
-            <h2>Typing that feels like a spreadsheet</h2>
-            <p>Add transactions in rows, and paste them from Excel or Google Sheets.</p>
+            <h2>Entries added in a spreadsheet</h2>
+            <p>Add transactions in rows, and paste them to Excel or Google Sheets.</p>
           </div>
         </div>
       </div>
@@ -47,8 +55,9 @@ export const LandingPage = () => (
     <section id="records" className="site-width landing-records">
       <h2>Your records stay on your own computer.</h2>
       <p>
-        MoneyMap online signs you in and connects you to your home computer. Records are encrypted
-        between your device and that computer, so it can’t read them on the way.
+        The MoneyMap cloud servers sign you in and connect you to your home computer. Records are
+        encrypted between your device and that computer, so our cloud servers can’t read them on the
+        way.
       </p>
       <div className="landing-split">
         <Side
@@ -62,12 +71,12 @@ export const LandingPage = () => (
         />
         <Side
           icon="globe"
-          title="What MoneyMap online knows"
+          title="What the MoneyMap cloud servers know"
           items={[
             "Your household’s name and currency",
-            "Its members’ names, emails, Google pictures and roles, and the devices they’ve approved",
+            "Its members’ names, emails, household roles, and approved devices",
             "Your home computer’s name, its version of MoneyMap Server, and when it’s online",
-            "Internet addresses and browser versions, and when and how much is sent, but not what",
+            "Internet addresses, browser versions, and when your financial data is sent and its size, but never what data is sent",
           ]}
         />
       </div>
@@ -98,28 +107,25 @@ function Intro() {
   const isSignedIn = useIsSignedIn();
   return (
     <div className="site-width landing-intro">
-      <div>
-        <h1>Your household’s money, kept at home.</h1>
-        <p>
-          MoneyMap keeps your accounts, spending and net worth on a computer in your home. Everyone
-          you share it with can open them from anywhere.
-        </p>
-        <div className="landing-actions">
-          <a className="btn btn-gold btn-big" href={APP_ROOT}>
-            {isSignedIn ? (
-              <>
-                Open your dashboard <Icon name="arrowRight" />
-              </>
-            ) : (
-              "Start free"
-            )}
-          </a>
-          <a className="btn btn-clear btn-big" href={DOWNLOADS}>
-            <Icon name="download" /> Downloads
-          </a>
-        </div>
+      <h1>Your household’s money, kept at home.</h1>
+      <p>
+        MoneyMap keeps your accounts, spending and net worth on a computer in your home. Everyone
+        you share it with can open them from anywhere.
+      </p>
+      <div className="landing-actions">
+        <a className="btn btn-gold btn-big" href={APP_ROOT}>
+          {isSignedIn ? (
+            <>
+              Open your dashboard <Icon name="arrowRight" />
+            </>
+          ) : (
+            "Start free"
+          )}
+        </a>
+        <a className="btn btn-clear btn-big" href={DOWNLOADS}>
+          <Icon name="download" /> Downloads
+        </a>
       </div>
-      <HomeTrails />
     </div>
   );
 }
