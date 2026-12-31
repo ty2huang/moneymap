@@ -809,8 +809,8 @@ type AssignedHousehold struct {
 	Id    string                 `protobuf:"bytes,1,opt,name=id,proto3" json:"id,omitempty"`
 	// "CAD" or "USD".
 	Currency string `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	// Always "UTC", because servers up to 0.4.2 refuse to start new records without a time zone. It says nothing about the
-	// household: servers go by their own computer's.
+	// Always "UTC", which says nothing about the household: servers go by their own computer's. Those up to 0.4.2 refuse to
+	// start new records without one.
 	TimeZone      string `protobuf:"bytes,3,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

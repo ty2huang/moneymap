@@ -166,7 +166,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       await claimServer(tx, serverId);
       await checkStillSignedIn(tx, caller);
       if ((await code.take()) !== serverId) throw wrongCode();
-      if (!(await server.reserve({ id, currency }))) throw wrongCode();
+      if (!(await server.reserve({ id, currency, timeZone: "UTC" }))) throw wrongCode();
       const [row] = await tx
         .insert(households)
         .values({ id, name, currency, serverId, serverLabel })

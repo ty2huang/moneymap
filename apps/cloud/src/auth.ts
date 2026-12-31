@@ -15,6 +15,9 @@ function signInByToken() {
   return { id, hooks: { before: hooks.before } };
 }
 
+// Better Auth would keep the address of people's Google pictures, which the apps don't show.
+const withoutPicture = async () => ({ data: { image: null } });
+
 export function createAuth(env: Env, db: Database) {
   return betterAuth({
     baseURL: env.APP_ORIGIN,
@@ -33,10 +36,8 @@ export function createAuth(env: Env, db: Database) {
     account: { updateAccountOnSignIn: false },
     databaseHooks: {
       user: {
-        create: {
-          // Better Auth would keep the address of their Google picture, which the apps don't show.
-          before: async (user) => ({ data: { ...user, image: null } }),
-        },
+        create: { before: withoutPicture },
+        update: { before: withoutPicture },
       },
       account: {
         create: {

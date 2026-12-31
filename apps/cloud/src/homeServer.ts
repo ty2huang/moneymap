@@ -43,13 +43,14 @@ const MAX_TEXT = 200;
 export interface PairedHousehold {
   id: string;
   currency: string;
+  // As in AssignedHousehold. Kept with the rest, because the Worker's previous version sends what's kept.
+  timeZone: "UTC";
 }
 
-// Servers up to 0.4.2 refuse to start new records without a time zone, and replace this one with their computer's.
-const assigned = (household: PairedHousehold) => ({ ...household, timeZone: "UTC" });
-
-// Objects that were saved by older versions of this Worker also have the household's time zone.
-const withoutTimeZone = ({ id, currency }: PairedHousehold): PairedHousehold => ({ id, currency });
+const withoutTimeZone = (household: PairedHousehold): PairedHousehold => ({
+  ...household,
+  timeZone: "UTC",
+});
 
 interface MemberChange {
   userId: string;
@@ -183,15 +184,17 @@ export class HomeServer extends DurableObject<Env> {
     this.ctx.storage.kv.put(key, value);
   }
 
+  // Older versions of this Worker kept the households' own.
   #forgetTimeZones() {
+    const isKept = ({ timeZone }: PairedHousehold) => timeZone !== "UTC";
     const household = this.#get("household");
-    if (household && "timeZone" in household) this.#put("household", withoutTimeZone(household));
+    if (household && isKept(household)) this.#put("household", withoutTimeZone(household));
     const movingIn = this.#get("movingIn");
-    if (movingIn && "timeZone" in movingIn.household) {
+    if (movingIn && isKept(movingIn.household)) {
       this.#put("movingIn", { ...movingIn, household: withoutTimeZone(movingIn.household) });
     }
     const reservations = this.#get("reservations");
-    if (reservations?.some((reserved) => "timeZone" in reserved)) {
+    if (reservations?.some(isKept)) {
       this.#put("reservations", reservations.map(withoutTimeZone));
     }
   }
@@ -319,14 +322,14 @@ export class HomeServer extends DurableObject<Env> {
       case: "assignment",
       value: {
         tokenKeys: publicKeys(this.env),
-        ...(household && { household: assigned(household) }),
+        ...(household && { household }),
         memberChanges: this.#memberChanges().map(({ userId, changedAt, removed = false }) => ({
           userId,
           changedAt: timestampFromMs(changedAt),
           removed,
         })),
         ...(movingOut && { movingOut: { moveId: movingOut.id } }),
-        ...(movingIn && { movingIn: assigned(movingIn.household) }),
+        ...(movingIn && { movingIn: movingIn.household }),
         moveId: movingIn?.id ?? this.#get("moveId") ?? "",
         ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
       },

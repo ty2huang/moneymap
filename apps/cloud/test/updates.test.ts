@@ -163,6 +163,6 @@ test("time zones that an older cloud kept are erased", async () => {
     new HomeServer(state, env);
     return [kv.get("household"), kv.get("movingIn"), kv.get("reservations")];
   });
-  const erased = { id: householdId, currency: "CAD" };
+  const erased = { ...kept, timeZone: "UTC" };
   expect(saved).toEqual([erased, { id: "move", household: erased }, [erased]]);
 });

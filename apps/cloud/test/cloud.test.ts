@@ -29,6 +29,11 @@ test("signs people in with Google, and keeps none of Google's tokens", async () 
   expect(user).toMatchObject({ name: "Jordan Lee", email });
   expect(households).toEqual([]);
 
+  const headers = { Cookie: cookie, Origin: env.APP_ORIGIN, "Content-Type": "application/json" };
+  const body = JSON.stringify({ image: "https://example.com/me.png" });
+  const updated = await callWorker("/api/auth/update-user", { method: "POST", headers, body });
+  expect(updated.status).toBe(200);
+
   const [account] = await query(
     "SELECT a.*, u.image FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1",
     [email],
@@ -168,7 +173,7 @@ test("finishes a pairing that stopped once the database had the household", asyn
   const { user } = await jordan.users.getMe({});
   const computer = await connectedComputer();
   const id = crypto.randomUUID();
-  await exports.HomeServer.getByName(computer.id).reserve({ id, currency: "CAD" });
+  await exports.HomeServer.getByName(computer.id).reserve({ id, currency: "CAD", timeZone: "UTC" });
   await query(
     "INSERT INTO households (id, name, currency, server_id, server_label) VALUES ($1, 'H', 'CAD', $2, 'PC')",
     [id, computer.id],
@@ -303,7 +308,7 @@ test("a computer can disconnect while its household is being created", async () 
   const computer = await connectedComputer();
   const server = exports.HomeServer.getByName(computer.id);
   const id = crypto.randomUUID();
-  await server.reserve({ id, currency: "CAD" });
+  await server.reserve({ id, currency: "CAD", timeZone: "UTC" });
   computer.disconnect();
   await expect.poll(async () => (await server.info()).isOnline).toBe(false);
   expect((await savedAbout(computer)).keys).toContain("reservations");

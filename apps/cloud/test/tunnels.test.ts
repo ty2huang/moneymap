@@ -119,7 +119,7 @@ async function pairedWithTunnels() {
   const { computer, server } = await withTunnels();
   const pair = async () => {
     const id = crypto.randomUUID();
-    await server.reserve({ id, currency: "CAD" });
+    await server.reserve({ id, currency: "CAD", timeZone: "UTC" });
     await server.confirm(id);
     return id;
   };
@@ -279,7 +279,7 @@ test("a household that was deleted before it was confirmed can’t be confirmed 
   const computer = await connectedComputer();
   const server = exports.HomeServer.getByName(computer.id);
   const id = crypto.randomUUID();
-  await server.reserve({ id, currency: "CAD" });
+  await server.reserve({ id, currency: "CAD", timeZone: "UTC" });
   await server.release(id);
   expect(await server.confirm(id)).toBe(false);
 });
