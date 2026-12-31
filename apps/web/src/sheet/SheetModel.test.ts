@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, test, vi } from "vitest";
 import { SheetModel, type SheetScreen } from "./SheetModel";
-import { rangeOf, spotAt } from "./selection";
+import { rangeOf, rowsIn, spotAt } from "./selection";
 import type { SheetRow, SheetSource } from "./types";
 
 interface Row extends SheetRow {
@@ -102,6 +102,16 @@ function openSheet(first: Row[]) {
 
 const idsIn = <P extends object>(model: SheetModel<Row, P>) => model.state.rows.map((x) => x.id);
 const ROWS = [row("b", "2026-01-02"), row("a", "2026-01-01"), row("c", "2026-01-03")];
+const DRAFT = {
+  text: "",
+  isTypedOver: false,
+  isDirty: false,
+  options: [],
+  found: [],
+  picked: null,
+  error: null,
+  calendar: null,
+};
 
 beforeEach(() => {
   vi.stubGlobal("matchMedia", () => ({
@@ -139,27 +149,73 @@ describe("a sheet", () => {
     expect(model.state.selected.cur).toEqual({ r: 2, c: 1, id: "b" });
   });
 
-  test("finds more rows once other records change what a filter finds, and leaves the rest in place", () => {
-    const made = makeSource(ROWS);
-    const read = made.source.read;
-    let found = ["c"];
-    const filtersNow = () => [
-      {
-        key: "lacking",
-        label: "Lacking",
-        filter: { keysOf: ({ id }: Row) => (found.includes(id) ? ["yes"] : []) },
-      },
-    ];
-    let data = { ...read(), hiddenFilters: filtersNow() };
-    made.source.read = () => data;
-    const model = new SheetModel(made.source, { lacking: { keys: ["yes"] } });
-    model.store.subscribe(() => {});
-    expect(idsIn(model)).toEqual(["c", "new"]);
+  test.each([
+    ["b", "e", "e", ["b"]],
+    ["e", "b", "e", ["b"]],
+    ["b", "e", "c", ["b", "d", "e"]],
+  ])(
+    "a selection from %s to %s never grows to other rows when %s is gone",
+    (from, to, gone, left) => {
+      const rows = ["a", "b", "c", "d", "e", "f", "g"].map((id, i) => row(id, `2026-01-0${i + 1}`));
+      const { model, change } = openSheet(rows);
+      const spotOf = (id: string) => spotAt(model.state.rows, idsIn(model).indexOf(id), 1);
+      model.set({ selected: { cur: spotOf(from), end: spotOf(to), isWhole: true } });
+      change(rows.filter((x) => x.id !== gone));
+      expect(rowsIn(model.state.selected, model.state.rows).map((x) => x.id)).toEqual(left);
+    },
+  );
 
-    found = ["a"];
-    data = { ...data, hiddenFilters: filtersNow() };
-    made.change(ROWS);
-    expect(idsIn(model)).toEqual(["a", "c", "new"]);
+  describe("when other records change what a filter finds", () => {
+    function openLacking(first: string[]) {
+      const made = makeSource(ROWS);
+      const read = made.source.read;
+      const lacking = (found: string[]) => [
+        {
+          key: "lacking",
+          label: "Lacking",
+          filter: {
+            keysOf: ({ id, name }: Row) => (found.includes(id) && name !== "done" ? ["yes"] : []),
+          },
+        },
+      ];
+      let hiddenFilters = lacking(first);
+      let data = { ...read(), hiddenFilters };
+      made.source.read = () => data;
+      const model = new SheetModel(made.source, { lacking: { keys: ["yes"] } });
+      model.store.subscribe(() => {});
+      const change = (rows: Row[], found?: string[]) => {
+        if (found) hiddenFilters = lacking(found);
+        data = { ...data, rows, hiddenFilters };
+        made.change(rows);
+      };
+      return { model, change };
+    }
+    const doneB = ROWS.map((x) => (x.id === "b" ? { ...x, name: "done" } : x));
+
+    test("shows the rows that it finds now, and not those it only found before", () => {
+      const { model, change } = openLacking(["b", "c"]);
+      expect(idsIn(model)).toEqual(["b", "c", "new"]);
+      change(ROWS, ["a", "c"]);
+      expect(idsIn(model)).toEqual(["a", "c", "new"]);
+      change(ROWS, ["b", "c"]);
+      expect(idsIn(model)).toEqual(["b", "c", "new"]);
+    });
+
+    test("keeps a row that an edit made it lose", () => {
+      const { model, change } = openLacking(["b", "c"]);
+      change(doneB);
+      expect(idsIn(model)).toEqual(["b", "c", "new"]);
+      change(doneB, ["a", "b"]);
+      expect(idsIn(model)).toEqual(["a", "b", "new"]);
+    });
+
+    test("keeps the row that someone is typing in", () => {
+      const { model, change } = openLacking(["b", "c"]);
+      model.set({ editing: { id: "b", c: 1, draft: DRAFT } });
+      change(ROWS, ["a"]);
+      expect(idsIn(model)).toEqual(["a", "b", "new"]);
+      expect(model.state.editing?.id).toBe("b");
+    });
   });
 
   test("tells the others what’s selected", () => {
@@ -186,17 +242,7 @@ describe("a sheet", () => {
     "closes the editor and focuses the grid after a %s",
     (cause) => {
       const { model, screen, change } = openSheet(ROWS);
-      const draft = {
-        text: "",
-        isTypedOver: false,
-        isDirty: false,
-        options: [],
-        found: [],
-        picked: null,
-        error: null,
-        calendar: null,
-      };
-      model.set({ editing: { id: "b", c: 1, draft } });
+      model.set({ editing: { id: "b", c: 1, draft: DRAFT } });
       change([...ROWS]);
       expect(model.state.editing?.id).toBe("b");
       vi.mocked(screen.focus).mockClear();
