@@ -68,7 +68,7 @@ export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Pr
   return (
     <Sheet title={`Move to ${move.serverLabel}`} isBusy={send.isPending} onClose={onClose}>
       <SheetBody>
-        <Txt color={colors.text2}>
+        <Txt color={colors.text2} accessibilityLiveRegion="polite">
           {isWaiting ? seeCodeText(move) : moveText(move, oldComputer)}
         </Txt>
         <CodeField

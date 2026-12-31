@@ -21,7 +21,10 @@ import (
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
 
-const notApproved = cloudv1.MoveProgress_MOVE_PROGRESS_NOT_APPROVED
+const (
+	notApproved = cloudv1.MoveProgress_MOVE_PROGRESS_NOT_APPROVED
+	copyingNow  = cloudv1.MoveProgress_MOVE_PROGRESS_COPYING
+)
 
 // approvedMove is of a household whose owner has an app that can approve moves.
 type approvedMove struct {
@@ -119,8 +122,14 @@ func TestAnOwnerApprovesAMoveWithTheNewComputersCode(t *testing.T) {
 	for progress == notApproved {
 		progress = next()
 	}
-	if last := next(); progress != cloudv1.MoveProgress_MOVE_PROGRESS_COPYING || last != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
-		t.Errorf("got %v, then %v", progress, last)
+	if progress != copyingNow {
+		t.Errorf("got %v once it was approved", progress)
+	}
+	for progress == copyingNow {
+		progress = next()
+	}
+	if progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Errorf("got %v", progress)
 	}
 	if code := m.to.MoveCode(); code != "" {
 		t.Errorf("still shows %q", code)
@@ -380,9 +389,9 @@ func TestTheCloudHearsOfAnApprovalDuringTheCopy(t *testing.T) {
 			return reports, reportCopying(t.Context(), cloud, oneMove)
 		}
 		reports, stop := start(2)
-		time.Sleep(time.Minute)
+		time.Sleep(4*reportAgainAfter - time.Second)
 		stop()
-		if len(reports) != 1 || <-reports != cloudv1.MoveProgress_MOVE_PROGRESS_COPYING {
+		if len(reports) != 2 || <-reports != copyingNow {
 			t.Errorf("got %d reports, or another one", len(reports))
 		}
 		// It mustn't come after what's reported once the copy is done.
@@ -394,6 +403,36 @@ func TestTheCloudHearsOfAnApprovalDuringTheCopy(t *testing.T) {
 			t.Error("reported it after the copy")
 		}
 	})
+}
+
+// Otherwise it would switch between that and "copying" for as long as nobody updates the new computer.
+func TestAnApprovedMoveKeepsSayingWhatsWrong(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	path, err := m.from.recordsPath(oneHousehold)
+	if err != nil {
+		t.Fatal(err)
+	}
+	conn, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = conn.Close() }()
+	if _, err := conn.ExecContext(t.Context(), "INSERT INTO goose_db_version (version_id, is_applied) VALUES (99999, 1)"); err != nil {
+		t.Fatal(err)
+	}
+	next := keepMoving(t, m.to, m.cloud)
+	next()
+	if answer := m.approve(t, m.to.MoveCode()); answer.GetDone() == nil {
+		t.Fatalf("got %v", answer)
+	}
+	progress := next()
+	for progress == notApproved || progress == copyingNow {
+		progress = next()
+	}
+	if again := next(); progress != cloudv1.MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW || again != progress {
+		t.Errorf("got %v, then %v", progress, again)
+	}
 }
 
 func TestAFullDiskDoesntLoseThatMovesNeedApproval(t *testing.T) {

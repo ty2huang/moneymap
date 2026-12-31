@@ -45,7 +45,7 @@ const (
 	// It answers right away while it waits for the code.
 	codeTimeout      = 15 * time.Second
 	reportTimeout    = 5 * time.Second
-	reportAgainAfter = 2 * time.Second
+	reportAgainAfter = 5 * time.Second
 	pieceTimeout     = time.Minute
 	dialTimeout      = 30 * time.Second
 )
@@ -226,6 +226,10 @@ func (h *Home) fetchRecords(
 	defer func() { stopReporting() }()
 	from.onApproved = func() {
 		h.noteCode(assignment.GetMoveId(), false)
+		// A code also counts for the tries after it. What went wrong with the last one says more then.
+		if !from.isAsking {
+			return
+		}
 		stopReporting = reportCopying(ctx, cloud, assignment.GetMoveId())
 	}
 	if err := from.download(ctx, arrival+partial); err != nil {
@@ -252,17 +256,19 @@ func (h *Home) fetchRecords(
 }
 
 // reportCopying tells the cloud while the records are on their way, so that owners aren't asked for a code that no longer
-// shows. A later report can only follow once stop has returned.
+// shows. A later report can only follow once stop has returned. It repeats itself, because one can get lost without an error,
+// and the cloud ignores those that say nothing new.
 func reportCopying(ctx context.Context, cloud MoveCloud, moveID string) (stop func()) {
 	stopping, stopped := make(chan struct{}), make(chan struct{})
-	report := func() error {
+	report := func() {
 		ctx, cancel := context.WithTimeout(ctx, reportTimeout)
 		defer cancel()
-		return cloud.ReportMove(ctx, moveID, cloudv1.MoveProgress_MOVE_PROGRESS_COPYING)
+		_ = cloud.ReportMove(ctx, moveID, cloudv1.MoveProgress_MOVE_PROGRESS_COPYING)
 	}
 	go func() {
 		defer close(stopped)
-		for report() != nil {
+		for {
+			report()
 			select {
 			case <-ctx.Done():
 				return
