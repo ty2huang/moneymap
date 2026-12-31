@@ -146,16 +146,6 @@ function readCurrency(currency: string) {
   throw new ConnectError("the currency has to be CAD or USD", Code.InvalidArgument);
 }
 
-function readTimeZone(timeZone: string): string {
-  // It would also accept offsets such as "+05:00", which older home servers can't use.
-  const isName = /^[A-Za-z]/.test(timeZone);
-  try {
-    // Its answer has the usual capitals, which the home server needs.
-    if (isName) return new Intl.DateTimeFormat("en", { timeZone }).resolvedOptions().timeZone;
-  } catch {}
-  throw new ConnectError("unknown time zone", Code.InvalidArgument);
-}
-
 export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
   ...memberService,
 
@@ -172,7 +162,6 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
     const name = readText(request.name, "the name");
     const serverLabel = readText(request.serverLabel, "the computer's name");
     const currency = readCurrency(request.currency);
-    const timeZone = readTimeZone(request.timeZone);
 
     const code = await pairingCode(context, request.pairingCode);
     const serverId = await code.serverId();
@@ -186,7 +175,7 @@ export const householdService: Partial<ServiceImpl<typeof HouseholdService>> = {
       await claimServer(tx, serverId);
       await checkStillSignedIn(tx, caller);
       if ((await code.take()) !== serverId) throw wrongCode();
-      if (!(await server.reserve({ id, currency, timeZone }))) throw wrongCode();
+      if (!(await server.reserve({ id, currency, timeZone: "UTC" }))) throw wrongCode();
       const [row] = await tx
         .insert(households)
         .values({ id, name, currency, serverId, serverLabel })

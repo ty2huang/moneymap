@@ -43,8 +43,14 @@ const MAX_TEXT = 200;
 export interface PairedHousehold {
   id: string;
   currency: string;
-  timeZone: string;
+  // As in AssignedHousehold. Kept with the rest, because older versions of this Worker send what's kept.
+  timeZone: "UTC";
 }
+
+const inUTC = (household: PairedHousehold): PairedHousehold => ({
+  ...household,
+  timeZone: "UTC",
+});
 
 interface MemberChange {
   userId: string;
@@ -164,6 +170,7 @@ export class HomeServer extends DurableObject<Env> {
     super(ctx, env);
     // Answers without loading the object, which keeps servers that stay connected free.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.#forgetTimeZones();
     // A server that has stayed connected since before the cloud kept these has to say them again.
     if (this.#get("protocol") === undefined) {
       for (const socket of this.#provedSockets()) socket.close(1012, "prove who you are again");
@@ -175,6 +182,21 @@ export class HomeServer extends DurableObject<Env> {
   }
   #put<K extends keyof Saved>(key: K, value: Saved[K]) {
     this.ctx.storage.kv.put(key, value);
+  }
+
+  // Older versions of this Worker kept the households' own.
+  #forgetTimeZones() {
+    const hasOwnTimeZone = ({ timeZone }: PairedHousehold) => timeZone !== "UTC";
+    const household = this.#get("household");
+    if (household && hasOwnTimeZone(household)) this.#put("household", inUTC(household));
+    const movingIn = this.#get("movingIn");
+    if (movingIn && hasOwnTimeZone(movingIn.household)) {
+      this.#put("movingIn", { ...movingIn, household: inUTC(movingIn.household) });
+    }
+    const reservations = this.#get("reservations");
+    if (reservations?.some(hasOwnTimeZone)) {
+      this.#put("reservations", reservations.map(inUTC));
+    }
   }
 
   // Only for WebSockets, which can't be passed back from the other methods.

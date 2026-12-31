@@ -109,7 +109,10 @@ export async function comeBackFromGoogle(
   cookie: string,
   { id, email } = newGoogleAccount(name),
 ) {
-  const idToken = new UnsecuredJWT({ name, email, email_verified: true }).setSubject(id).encode();
+  const picture = `https://lh3.googleusercontent.com/a/${id}`;
+  const idToken = new UnsecuredJWT({ name, email, email_verified: true, picture })
+    .setSubject(id)
+    .encode();
   const token = vi.spyOn(globalThis, "fetch").mockImplementation(async (input) => {
     const { url } = new Request(input);
     if (url !== "https://oauth2.googleapis.com/token") throw new Error(`unexpected call: ${url}`);
@@ -274,7 +277,6 @@ export async function connectedComputer(computerName = "Den PC") {
 export const newHousehold = (pairingCode: string) => ({
   name: "The Lee Household",
   currency: "CAD",
-  timeZone: "America/Toronto",
   serverLabel: "Den PC",
   pairingCode,
 });
