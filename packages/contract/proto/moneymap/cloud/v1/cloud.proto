@@ -112,7 +112,8 @@ message HomeServer {
   uint32 backup_weekday = 9;
   uint32 backup_hour = 10;
   google.protobuf.Timestamp last_backup_at = 11;
-  string time_zone = 12;
+  reserved 12;
+  reserved "time_zone";
   // Apps encrypt to this X25519 key. Empty if the server is too old to have one.
   bytes channel_key = 13;
   bool backup_failing = 14;
@@ -212,7 +213,7 @@ message CheckPairingCodeResponse {
 message CreateHouseholdRequest {
   string name = 1;
   string currency = 2;
-  // From the app. The household uses it only if the server can't tell its own computer's.
+  // Always "UTC", and ignored. The cloud up to 0.4.2 refuses requests without it, and could be put back online.
   string time_zone = 3;
   string pairing_code = 4;
   string server_label = 5;

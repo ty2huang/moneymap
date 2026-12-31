@@ -35,6 +35,7 @@ export const users = pgTable("users", {
   name: text("name").notNull(),
   email: text("email").notNull().unique(),
   emailVerified: boolean("email_verified").notNull(),
+  // Better Auth needs the column, but a trigger keeps it empty: migrations/0003_erase_pictures.sql
   image: text("image"),
   createdAt,
   updatedAt,

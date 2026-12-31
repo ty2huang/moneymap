@@ -22,6 +22,7 @@ import (
 
 	"github.com/ty2huang/moneymap/apps/server/internal/backup"
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
+	"github.com/ty2huang/moneymap/apps/server/internal/member"
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/tunnel"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
@@ -51,7 +52,7 @@ func openWithBackups(t *testing.T, dir string) (*Home, *backup.Backups) {
 	}
 	h, err := Open(t.Context(), Options{
 		Dir: dir, ServerID: "server", ChannelKey: key, Version: "test", WebOrigins: []string{"https://app.example"}, Backups: backups,
-		Recovery: &recovery.Recovery{},
+		Recovery: &recovery.Recovery{}, TimeZone: func(string) string { return "America/Toronto" },
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -64,7 +65,7 @@ func openWithBackups(t *testing.T, dir string) (*Home, *backup.Backups) {
 func assignment(key ed25519.PublicKey, household string) *cloudv1.Assignment {
 	return &cloudv1.Assignment{
 		TokenKeys: [][]byte{key},
-		Household: &cloudv1.AssignedHousehold{Id: household, Currency: "CAD", TimeZone: "America/Toronto"},
+		Household: &cloudv1.AssignedHousehold{Id: household, Currency: "CAD", TimeZone: "UTC"},
 	}
 }
 
@@ -176,6 +177,28 @@ func TestAHouseholdIsServedOnceItsAssigned(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(h.options.Dir, "household-"+oneHousehold+".db")); err != nil {
 		t.Errorf("the records are gone: %v", err)
+	}
+}
+
+func TestNewRecordsStartInTheComputersTimeZone(t *testing.T) {
+	public, _, _ := ed25519.GenerateKey(nil)
+	owner := member.Member{HouseholdID: oneHousehold, UserID: "jordan", Role: homev1.Role_ROLE_OWNER}
+	for _, test := range []struct{ zone, want string }{{"Asia/Tokyo", "Asia/Tokyo"}, {"", "UTC"}} {
+		h := open(t, t.TempDir())
+		h.options.TimeZone = func(string) string { return test.zone }
+		assign(t, h, assignment(public, oneHousehold))
+		records := h.current().records
+		zone, err := records.TimeZone(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
+		loaded, err := records.Load(t.Context(), owner, "", 0)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if zone != test.want || len(loaded.ChangeSets) != 0 {
+			t.Errorf("on a computer in %q, they're in %s after %d changes", test.zone, zone, len(loaded.ChangeSets))
+		}
 	}
 }
 

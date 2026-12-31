@@ -64,7 +64,7 @@ export const LandingPage = () => (
           icon="globe"
           title="What MoneyMap online knows"
           items={[
-            "Your household’s name and currency, and the time zone you set it up in",
+            "Your household’s name and currency",
             "Its members’ names, emails, Google pictures and roles, and the devices they’ve approved",
             "Your home computer’s name, its version of MoneyMap Server, and when it’s online",
             "Internet addresses and browser versions, and when and how much is sent, but not what",

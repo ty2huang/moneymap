@@ -689,7 +689,6 @@ type HomeServer struct {
 	BackupWeekday uint32                 `protobuf:"varint,9,opt,name=backup_weekday,json=backupWeekday,proto3" json:"backup_weekday,omitempty"`
 	BackupHour    uint32                 `protobuf:"varint,10,opt,name=backup_hour,json=backupHour,proto3" json:"backup_hour,omitempty"`
 	LastBackupAt  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=last_backup_at,json=lastBackupAt,proto3" json:"last_backup_at,omitempty"`
-	TimeZone      string                 `protobuf:"bytes,12,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	// Apps encrypt to this X25519 key. Empty if the server is too old to have one.
 	ChannelKey    []byte `protobuf:"bytes,13,opt,name=channel_key,json=channelKey,proto3" json:"channel_key,omitempty"`
 	BackupFailing bool   `protobuf:"varint,14,opt,name=backup_failing,json=backupFailing,proto3" json:"backup_failing,omitempty"`
@@ -806,13 +805,6 @@ func (x *HomeServer) GetLastBackupAt() *timestamppb.Timestamp {
 		return x.LastBackupAt
 	}
 	return nil
-}
-
-func (x *HomeServer) GetTimeZone() string {
-	if x != nil {
-		return x.TimeZone
-	}
-	return ""
 }
 
 func (x *HomeServer) GetChannelKey() []byte {
@@ -1131,7 +1123,7 @@ type CreateHouseholdRequest struct {
 	state    protoimpl.MessageState `protogen:"open.v1"`
 	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Currency string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	// From the app. The household uses it only if the server can't tell its own computer's.
+	// Always "UTC", and ignored. The cloud up to 0.4.2 refuses requests without it, and could be put back online.
 	TimeZone      string `protobuf:"bytes,3,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
 	PairingCode   string `protobuf:"bytes,4,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
 	ServerLabel   string `protobuf:"bytes,5,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
@@ -4737,7 +4729,7 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"invite_key\x18\x03 \x01(\fR\tinviteKey\x12\x1c\n" +
 	"\tsignature\x18\x04 \x01(\fR\tsignature\x12:\n" +
 	"\bidentity\x18\x05 \x01(\v2\x1e.moneymap.identity.v1.IdentityR\bidentity\x12:\n" +
-	"\fcurrent_role\x18\x06 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\vcurrentRole\"\xd7\x04\n" +
+	"\fcurrent_role\x18\x06 \x01(\x0e2\x17.moneymap.cloud.v1.RoleR\vcurrentRole\"\xcb\x04\n" +
 	"\n" +
 	"HomeServer\x12\x0e\n" +
 	"\x02id\x18\x01 \x01(\tR\x02id\x12\x14\n" +
@@ -4754,14 +4746,13 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\vbackup_hour\x18\n" +
 	" \x01(\rR\n" +
 	"backupHour\x12@\n" +
-	"\x0elast_backup_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\flastBackupAt\x12\x1b\n" +
-	"\ttime_zone\x18\f \x01(\tR\btimeZone\x12\x1f\n" +
+	"\x0elast_backup_at\x18\v \x01(\v2\x1a.google.protobuf.TimestampR\flastBackupAt\x12\x1f\n" +
 	"\vchannel_key\x18\r \x01(\fR\n" +
 	"channelKey\x12%\n" +
 	"\x0ebackup_failing\x18\x0e \x01(\bR\rbackupFailing\x12\x1d\n" +
 	"\n" +
 	"can_update\x18\x0f \x01(\bR\tcanUpdate\x12\x1a\n" +
-	"\bprotocol\x18\x10 \x01(\rR\bprotocol\"\x0e\n" +
+	"\bprotocol\x18\x10 \x01(\rR\bprotocolJ\x04\b\f\x10\rR\ttime_zone\"\x0e\n" +
 	"\fGetMeRequest\"\xda\x01\n" +
 	"\rGetMeResponse\x12+\n" +
 	"\x04user\x18\x01 \x01(\v2\x17.moneymap.cloud.v1.UserR\x04user\x12<\n" +

@@ -16,7 +16,7 @@ import {
   signIn,
 } from "./helpers";
 
-test("signs people in with Google, and keeps none of Google's tokens", async () => {
+test("signs people in with Google, and keeps no pictures or tokens of theirs", async () => {
   const { email, cookie, google, landedOn } = await signIn("Jordan Lee");
   expect(google.origin).toBe("https://accounts.google.com");
   expect(google.searchParams.get("redirect_uri")).toBe(
@@ -28,6 +28,14 @@ test("signs people in with Google, and keeps none of Google's tokens", async () 
   const { user, households } = await apiFor(cookie).users.getMe({});
   expect(user).toMatchObject({ name: "Jordan Lee", email });
   expect(households).toEqual([]);
+
+  const picture = () => query("SELECT image FROM users WHERE email = $1", [email]);
+  expect(await picture()).toEqual([{ image: null }]);
+  const headers = { Cookie: cookie, Origin: env.APP_ORIGIN, "Content-Type": "application/json" };
+  const body = JSON.stringify({ image: "https://example.com/me.png" });
+  const updated = await callWorker("/api/auth/update-user", { method: "POST", headers, body });
+  expect(updated.status).toBe(200);
+  expect(await picture()).toEqual([{ image: null }]);
 
   const [account] = await query(
     "SELECT a.* FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1",
@@ -59,10 +67,7 @@ test("pairs a home server with a new household, and lets its owner in", async ()
   expect(await jordan.households.checkPairingCode({ code: typed })).toMatchObject({
     computerName: "DEN-PC",
   });
-  const { household } = await jordan.households.createHousehold({
-    ...newHousehold(typed),
-    timeZone: "america/toronto",
-  });
+  const { household } = await jordan.households.createHousehold(newHousehold(typed));
   expect(household).toMatchObject({
     name: "The Lee Household",
     myRole: Role.OWNER,
@@ -73,7 +78,7 @@ test("pairs a home server with a new household, and lets its owner in", async ()
   expect(assigned).toMatchObject({
     id: householdId,
     currency: "CAD",
-    timeZone: "America/Toronto",
+    timeZone: "UTC",
   });
 
   expect(await jordan.accessTokens.createAccessToken({ householdId })).toMatchObject({ url: "" });
@@ -166,11 +171,7 @@ test("finishes a pairing that stopped once the database had the household", asyn
   const { user } = await jordan.users.getMe({});
   const computer = await connectedComputer();
   const id = crypto.randomUUID();
-  await exports.HomeServer.getByName(computer.id).reserve({
-    id,
-    currency: "CAD",
-    timeZone: "America/Toronto",
-  });
+  await exports.HomeServer.getByName(computer.id).reserve({ id, currency: "CAD", timeZone: "UTC" });
   await query(
     "INSERT INTO households (id, name, currency, server_id, server_label) VALUES ($1, 'H', 'CAD', $2, 'PC')",
     [id, computer.id],
@@ -182,7 +183,6 @@ test("finishes a pairing that stopped once the database had the household", asyn
   const retry = jordan.households.createHousehold({
     name: "Another",
     currency: "CAD",
-    timeZone: "America/Toronto",
     serverLabel: "PC",
     pairingCode: await computer.pairingCode(),
   });
@@ -213,13 +213,7 @@ test("refuses a household it can't use, and leaves the code for another try", as
   const jordan = apiFor((await signIn("Jordan Lee")).cookie);
   const computer = await connectedComputer();
   const good = newHousehold(await computer.pairingCode());
-  for (const bad of [
-    { name: "  " },
-    { name: "x".repeat(81) },
-    { currency: "EUR" },
-    { timeZone: "Mars/Olympus" },
-    { timeZone: "+05:00" },
-  ]) {
+  for (const bad of [{ name: "  " }, { name: "x".repeat(81) }, { currency: "EUR" }]) {
     expect(await codeOf(jordan.households.createHousehold({ ...good, ...bad }))).toBe(
       "InvalidArgument",
     );
@@ -312,7 +306,7 @@ test("a computer can disconnect while its household is being created", async () 
   const computer = await connectedComputer();
   const server = exports.HomeServer.getByName(computer.id);
   const id = crypto.randomUUID();
-  await server.reserve({ id, currency: "CAD", timeZone: "America/Toronto" });
+  await server.reserve({ id, currency: "CAD", timeZone: "UTC" });
   computer.disconnect();
   await expect.poll(async () => (await server.info()).isOnline).toBe(false);
   expect((await savedAbout(computer)).keys).toContain("reservations");
