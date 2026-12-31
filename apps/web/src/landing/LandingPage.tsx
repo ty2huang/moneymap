@@ -38,8 +38,8 @@ export const LandingPage = () => (
             </p>
           </div>
           <div>
-            <h2>Typing that feels like a spreadsheet</h2>
-            <p>Add transactions in rows, and paste them from Excel or Google Sheets.</p>
+            <h2>Entries added in a spreadsheet</h2>
+            <p>Add transactions in rows, and paste them to Excel or Google Sheets.</p>
           </div>
         </div>
       </div>
@@ -47,8 +47,9 @@ export const LandingPage = () => (
     <section id="records" className="site-width landing-records">
       <h2>Your records stay on your own computer.</h2>
       <p>
-        MoneyMap online signs you in and connects you to your home computer. Records are encrypted
-        between your device and that computer, so it can’t read them on the way.
+        The MoneyMap cloud servers sign you in and connect you to your home computer. Records are
+        encrypted between your device and that computer, so our cloud servers can’t read them on the
+        way.
       </p>
       <div className="landing-split">
         <Side
@@ -62,10 +63,10 @@ export const LandingPage = () => (
         />
         <Side
           icon="globe"
-          title="What MoneyMap online knows"
+          title="What the MoneyMap cloud servers know"
           items={[
             "Your household’s name and currency, and the time zone you set it up in",
-            "Its members’ names, emails, Google pictures and roles, and the devices they’ve approved",
+            "Its members’ names, emails, and approved devices",
             "Your home computer’s name, its version of MoneyMap Server, and when it’s online",
             "Internet addresses and browser versions, and when and how much is sent, but not what",
           ]}
