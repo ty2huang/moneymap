@@ -16,7 +16,6 @@
   color: var(--text);
   background: #fff;
   text-wrap: pretty;
-  overflow: hidden;
 }
 .site :is(h1, h2, h3, h4, p, ul) {
   margin: 0;
@@ -24,6 +23,7 @@
 .site :is(h1, h2) {
   font-weight: 700;
   text-wrap: balance;
+  overflow-wrap: anywhere;
 }
 .site h2 {
   font-size: clamp(30px, 3.6vw, 46px);
@@ -82,6 +82,7 @@
 
 .site-hero {
   position: relative;
+  overflow-x: clip;
   clip-path: inset(-192px 0 0);
   color: #fff;
 }
@@ -108,8 +109,9 @@
   position: relative;
   z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 28px;
+  gap: 8px 28px;
   color: #fff;
   padding-block: 16px;
 }
@@ -298,8 +300,7 @@
 }
 @media (max-width: 480px) {
   .site-top {
-    flex-wrap: wrap;
-    gap: 8px 12px;
+    column-gap: 12px;
   }
   .site-account .btn {
     padding: 0 12px;

@@ -262,6 +262,7 @@
 }
 .download-get {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
   min-width: 0;
 }
