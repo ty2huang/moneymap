@@ -341,8 +341,8 @@ export function categoryIdFilter(book: CategoryBook): NamedFilter<TransactionRow
   };
 }
 
-// For opening this page from Overview. The columns' own filters only narrow each other down, so they can't find what
-// lacks either one.
+// For opening this page from Overview. The subcategory's own filter also finds what's in a category that has no
+// subcategories to choose.
 export const unsortedFilter = (book: CategoryBook): NamedFilter<TransactionRow> => ({
   key: "unsorted",
   label: "Category or subcategory",
