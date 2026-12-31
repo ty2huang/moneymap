@@ -12,7 +12,7 @@ import { Fields, InputField, SelectField } from "../ui/Field";
 import { Chooser, type Option, Sheet, SheetBody } from "../ui/Sheet";
 import type { TransactionData } from "./book";
 import { categoryOptions } from "./options";
-import { isWhole, NO_CATEGORY, type TransactionView, wholeView } from "./view";
+import { isWhole, NO_CATEGORY, type TransactionView, UNSORTED, wholeView } from "./view";
 
 interface Props {
   data: TransactionData;
@@ -41,6 +41,7 @@ export const categoryFilterOptions = (
 ): Option<string | null>[] => [
   { key: null, label: "All categories" },
   { key: NO_CATEGORY, label: "No category" },
+  { key: UNSORTED, label: "No category or subcategory" },
   ...categoryOptions(categories, "expense", chosen, "Expenses"),
   ...categoryOptions(categories, "income", chosen, "Income"),
 ];

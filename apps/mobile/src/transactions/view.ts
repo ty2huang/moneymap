@@ -1,3 +1,4 @@
+import { isUnsorted } from "@moneymap/client/categories/book";
 import type { Flow } from "@moneymap/client/data/model";
 import { todayISO } from "@moneymap/client/lib/dates";
 import { containsAll } from "@moneymap/client/lib/words";
@@ -10,7 +11,8 @@ export interface TransactionView {
   q: string;
   period: Period;
   accountId: string | null;
-  // A category includes its subcategories. NO_CATEGORY is transactions without one.
+  // A category includes its subcategories. NO_CATEGORY is transactions without one, and UNSORTED also those that
+  // still need a subcategory.
   categoryId: string | null;
   type: Flow | null;
   reimbursed: "owed" | "paidBack" | null;
@@ -20,6 +22,7 @@ export interface TransactionView {
 }
 
 export const NO_CATEGORY = "none";
+export const UNSORTED = "unsorted";
 export const wholeView: TransactionView = {
   q: "",
   period: null,
@@ -43,7 +46,8 @@ export function stillThere(
   startFrom: string | null,
 ): TransactionView {
   const { accountId, categoryId } = view;
-  const isCategory = categoryId === NO_CATEGORY || categories.get(categoryId);
+  const isCategory =
+    categoryId === NO_CATEGORY || categoryId === UNSORTED || categories.get(categoryId);
   const now = {
     ...view,
     period: periodStill(view.period, startFrom),
@@ -69,6 +73,7 @@ export function shownIn(
   const isInCategory = (row: TransactionRow) => {
     if (!categoryId) return true;
     if (categoryId === NO_CATEGORY) return !row.categoryId;
+    if (categoryId === UNSORTED) return isUnsorted(categories, row.categoryId);
     return (
       row.categoryId === categoryId || categories.categoryOf(row.categoryId)?.id === categoryId
     );

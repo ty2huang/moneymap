@@ -11,7 +11,7 @@ import { filledBlock, pastedBlock, readBlock } from "../sheet/blocks";
 import { listedOptions, moveOption, openDraft, readDraft } from "../sheet/draft";
 import { skippedText } from "../sheet/messages";
 import type { Column, Option } from "../sheet/types";
-import { categoryIdFilter, transactionColumns } from "./columns";
+import { categoryIdFilter, transactionColumns, unsortedFilter } from "./columns";
 
 describe("columns", () => {
   const columnsFor = (accounts = [...records.account.values()]) =>
@@ -171,4 +171,11 @@ test("tells a category from its subcategories, and from what has neither", () =>
   expect(itemOf("gifts")).toEqual({ key: "gifts", label: "Gifts" });
   expect(itemOf(null)).toBeNull();
   expect(itemOf("gone")).toBeNull();
+});
+
+test("finds what still needs a category or subcategory", () => {
+  const { filter } = unsortedFilter(makeBook(records.category, "default"));
+  const keysOf = (categoryId: string | null) => filter?.keysOf?.({ ...row("lunch"), categoryId });
+  for (const id of ["food", null]) expect(keysOf(id)).toEqual(["yes"]);
+  for (const id of ["food.out", "gifts"]) expect(keysOf(id)).toEqual([]);
 });
