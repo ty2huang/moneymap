@@ -3,6 +3,7 @@ package home
 import (
 	"context"
 	"net/http/httptest"
+	"os"
 	"slices"
 	"sync/atomic"
 	"testing"
@@ -292,6 +293,12 @@ func TestAComputerWithApprovedMovesOnlyTakesRecordsForItsCode(t *testing.T) {
 	t.Parallel()
 	real := startApprovedMove(t)
 	fake := startMove(t, t.TempDir())
+	both := assignment(real.public, oneHousehold)
+	both.MovingIn, both.MoveId = both.GetHousehold(), anotherMove
+	assign(t, real.from, both)
+	if _, moving, _ := real.from.startCopying(t.Context()); moving != nil {
+		t.Error("would replace the records that it has open")
+	}
 	assign(t, real.from, real.movingIn(anotherMove))
 	cloud := fake.cloud
 	cloud.source = &cloudv1.MoveSource{
@@ -304,6 +311,17 @@ func TestAComputerWithApprovedMovesOnlyTakesRecordsForItsCode(t *testing.T) {
 	}
 	if left := arrivals(t, real.from); len(left) > 0 {
 		t.Errorf("got %v", left)
+	}
+
+	path, err := real.from.recordsPath(oneHousehold)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(path, path+beforeMove); err != nil {
+		t.Fatal(err)
+	}
+	if hadIt, err := real.from.hadMovesApproved(t.Context(), oneHousehold); err != nil || !hadIt {
+		t.Errorf("got %v and %v after a move that was cut off", hadIt, err)
 	}
 }
 

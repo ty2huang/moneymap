@@ -138,7 +138,7 @@ func (s *Store) MovesNeedApproval() bool {
 }
 
 // HaveMovesApproved is for once the household uses an app that can approve them. It can't be undone. If it fails, it still
-// holds until this server restarts, so call it again.
+// holds until the records are closed, so call it again.
 func (s *Store) HaveMovesApproved(ctx context.Context) error {
 	s.people.mu.Lock()
 	defer s.people.mu.Unlock()

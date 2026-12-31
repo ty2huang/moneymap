@@ -154,7 +154,9 @@ func (h *Home) startCopying(ctx context.Context) (copyCtx context.Context, assig
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	assignment = h.assignment.Load()
-	if assignment.GetMovingIn() == nil {
+	// The records that this server has open can't also come from elsewhere. A copy that's here from before the household had
+	// moves approved could otherwise take their place afterwards.
+	if assignment.GetMovingIn() == nil || h.household != nil {
 		return nil, nil, nil
 	}
 	ctx, cancel := context.WithCancel(ctx)
@@ -210,11 +212,7 @@ func (h *Home) fetchRecords(
 			err = errors.Join(err, removeDatabase(context.WithoutCancel(ctx), arrival+partial))
 		}
 	}()
-	path, err := h.recordsPath(assignment.GetMovingIn().GetId())
-	if err != nil {
-		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
-	}
-	mustAsk, err := store.NeedsMoveApproval(ctx, path)
+	mustAsk, err := h.hadMovesApproved(ctx, assignment.GetMovingIn().GetId())
 	if err != nil {
 		slog.Warn("reading the records from before the move", "error", err)
 		mustAsk = true
@@ -254,6 +252,21 @@ func (h *Home) fetchRecords(
 	}
 	slog.Info("copied the records from the old computer", "accounts", contents.Accounts, "transactions", contents.Transactions)
 	return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
+}
+
+// hadMovesApproved is about the records that this server already has of the household. If useArrival was cut off, only those
+// under the other name are left.
+func (h *Home) hadMovesApproved(ctx context.Context, householdID string) (bool, error) {
+	path, err := h.recordsPath(householdID)
+	if err != nil {
+		return false, err
+	}
+	for _, records := range []string{path, path + beforeMove} {
+		if needsIt, err := store.NeedsMoveApproval(ctx, records); err != nil || needsIt {
+			return needsIt, err
+		}
+	}
+	return false, nil
 }
 
 type oldComputer struct {

@@ -38,6 +38,8 @@ MoneyMap copies your current records and tries to make a verified backup in the 
 
 Your backup history stays behind. Save the new computer's recovery key and choose where to keep scheduled backups. To restore an older backup later, keep its file and original key.
 
+If the new computer had this household before and says that it can't reach the old one although both are online, install the newest MoneyMap Server on the old one. Then cancel the move, open the household once with the web app, and start again.
+
 If the old computer is lost, move without its records, then restore a backup on the new computer.
 
 ## Restore a backup
