@@ -139,6 +139,29 @@ describe("a sheet", () => {
     expect(model.state.selected.cur).toEqual({ r: 2, c: 1, id: "b" });
   });
 
+  test("finds more rows once other records change what a filter finds, and leaves the rest in place", () => {
+    const made = makeSource(ROWS);
+    const read = made.source.read;
+    let found = ["c"];
+    const filtersNow = () => [
+      {
+        key: "lacking",
+        label: "Lacking",
+        filter: { keysOf: ({ id }: Row) => (found.includes(id) ? ["yes"] : []) },
+      },
+    ];
+    let data = { ...read(), hiddenFilters: filtersNow() };
+    made.source.read = () => data;
+    const model = new SheetModel(made.source, { lacking: { keys: ["yes"] } });
+    model.store.subscribe(() => {});
+    expect(idsIn(model)).toEqual(["c", "new"]);
+
+    found = ["a"];
+    data = { ...data, hiddenFilters: filtersNow() };
+    made.change(ROWS);
+    expect(idsIn(model)).toEqual(["a", "c", "new"]);
+  });
+
   test("tells the others what’s selected", () => {
     const { model, look } = openSheet(ROWS);
     expect(look).toHaveBeenLastCalledWith({ recordId: "a", column: "date" });

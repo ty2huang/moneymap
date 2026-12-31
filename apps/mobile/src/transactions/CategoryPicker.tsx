@@ -48,10 +48,14 @@ export function CategoryPicker(props: Props) {
             {shown.map((x) => (
               <Suggestion
                 key={x.id}
+                role="radio"
                 name={x.name}
                 image={<Tile {...lookOf(x)} size={28} />}
                 isOn={x === category}
-                onPress={() => onChange(x === category ? null : x.id)}
+                onPress={() => {
+                  // That would lose the subcategory too.
+                  if (x !== category) onChange(x.id);
+                }}
               />
             ))}
           </Chips>
@@ -81,6 +85,7 @@ export function CategoryPicker(props: Props) {
             {orderedSubs.map(({ id, name }) => (
               <Suggestion
                 key={id}
+                role="checkbox"
                 name={name}
                 spoken={book.pathOf(id)}
                 isOn={id === categoryId}
@@ -120,6 +125,8 @@ const Header = ({ label, all, onSeeAll }: HeaderProps) => (
 );
 
 interface SuggestionProps {
+  // A checkbox can be tapped again to choose nothing.
+  role: "radio" | "checkbox";
   name: string;
   spoken?: string;
   image?: ReactNode;
@@ -127,9 +134,9 @@ interface SuggestionProps {
   onPress: () => void;
 }
 
-const Suggestion = ({ name, spoken = name, image, isOn, onPress }: SuggestionProps) => (
+const Suggestion = ({ role, name, spoken = name, image, isOn, onPress }: SuggestionProps) => (
   <Pressable
-    accessibilityRole="checkbox"
+    accessibilityRole={role}
     accessibilityState={{ checked: isOn }}
     accessibilityLabel={spoken}
     style={({ pressed }) => [
