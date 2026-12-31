@@ -1,4 +1,4 @@
-import type { CategoryBook } from "@moneymap/client/categories/book";
+import { type CategoryBook, isUnsorted } from "@moneymap/client/categories/book";
 import { money } from "@moneymap/client/lib/money";
 import { signedCents, type TransactionRow } from "@moneymap/client/transactions/rows";
 import { useRouter } from "expo-router";
@@ -29,6 +29,7 @@ export const amountColor = ({ amount, type }: TransactionRow) => {
 export function TransactionLine({ row, categories, account, canEdit }: Props) {
   const router = useRouter();
   const category = categories.get(row.categoryId);
+  const missing = category ? "subcategory" : "category";
   return (
     <Row
       image={<Tile {...lookOf(categories.categoryOf(row.categoryId))} />}
@@ -39,7 +40,9 @@ export function TransactionLine({ row, categories, account, canEdit }: Props) {
       onPress={() => router.navigate({ pathname: "/transaction/[id]", params: { id: row.id } })}
     >
       <View style={styles.pills}>
-        {!category && <Pill parts={[canEdit ? "Add a category" : "No category"]} tone="warning" />}
+        {isUnsorted(categories, row.categoryId) && (
+          <Pill parts={[canEdit ? `Add a ${missing}` : `No ${missing}`]} tone="warning" />
+        )}
         <LinkPill row={row} />
       </View>
     </Row>
