@@ -68,7 +68,7 @@ export const LandingPage = () => (
             "Your household’s name and currency, and the time zone you set it up in",
             "Its members’ names, emails, and approved devices",
             "Your home computer’s name, its version of MoneyMap Server, and when it’s online",
-            "Internet addresses and browser versions, and when and how much is sent, but not what",
+            "Internet addresses, browser versions, and when data is sent and its size, but never what data is sent",
           ]}
         />
       </div>
