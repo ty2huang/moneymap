@@ -1,7 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CANCEL_MOVE_PROBLEMS } from "@moneymap/client/cloud/household";
 import type { HouseholdDetails } from "@moneymap/client/cloud/members";
-import { moveText, seeCodeText } from "@moneymap/client/cloud/moving";
+import { moveText, moveToApprove, seeCodeText } from "@moneymap/client/cloud/moving";
 import {
   canUpdateNow,
   isServerOnline,
@@ -62,7 +62,8 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
   const { change } = useHouseholdChange(householdId);
   const update = useServerUpdate(householdId);
   const [isRenaming, setIsRenaming] = useState(false);
-  const [isApproving, setIsApproving] = useState(false);
+  // The id of the move whose sheet is open.
+  const [approving, setApproving] = useState<string>();
   // Only the server knows about its backups, and it can't be asked while the household isn't open.
   const canAsk = use(HouseholdContext) !== null;
   const { household } = details;
@@ -70,8 +71,9 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
   const { server, move } = household;
   const { label, version, state } = server;
   const asksForCode = isOwner && move?.state === MoveState.NOT_APPROVED;
+  const canStayOpen = isOwner && moveToApprove(move, approving) === approving;
   // So that the sheet doesn't come back by itself if an owner has to approve again.
-  if (isApproving && !asksForCode) setIsApproving(false);
+  if (approving && !canStayOpen) setApproving(undefined);
   const note = versionNote(server);
   const facts: Fact[] = [
     statusFact(server),
@@ -92,7 +94,7 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
           </Txt>
           {isOwner && move.state !== MoveState.FINISHING && (
             <ButtonRow>
-              {asksForCode && <Button label="Enter code" onPress={() => setIsApproving(true)} />}
+              {asksForCode && <Button label="Enter code" onPress={() => setApproving(move.id)} />}
               <Button
                 label="Cancel move"
                 look="secondary"
@@ -137,13 +139,13 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
           <FactRow label="Backups" text="Shown once the household is open" />
         )}
       </Card>
-      {isApproving && asksForCode && (
+      {move && approving && canStayOpen && (
         <ApproveMoveSheet
-          key={move.id}
+          key={approving}
           householdId={householdId}
           move={move}
           oldComputer={label}
-          onClose={() => setIsApproving(false)}
+          onClose={() => setApproving(undefined)}
         />
       )}
       {isRenaming && (

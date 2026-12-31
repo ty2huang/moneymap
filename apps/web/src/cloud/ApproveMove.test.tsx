@@ -18,13 +18,16 @@ vi.mock(import("@moneymap/client/data/oneOff"), async (original) => ({
 const jordan = { id: "u_1", name: "Jordan Lee", email: "jordan@example.com" };
 const sam = { id: "u_2", name: "Sam Park", email: "sam@example.com" };
 
+let state: string;
+
 beforeEach(() => {
+  state = "MOVE_STATE_NOT_APPROVED";
   stubCloud({
     GetHousehold: () => ({
       household: {
         id: "h_1",
         server: { label: "Office PC", state: "SERVER_STATE_ONLINE" },
-        move: { id: "m_1", serverLabel: "New PC", state: "MOVE_STATE_NOT_APPROVED" },
+        move: { id: "m_1", serverLabel: "New PC", state },
       },
       members: [
         { user: jordan, role: "ROLE_OWNER" },
@@ -41,6 +44,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.unstubAllGlobals();
   localStorage.clear();
 });
@@ -48,6 +52,7 @@ afterEach(() => {
 const renderFor = (user: typeof jordan, page: ReactNode) =>
   renderWithQueries(<OnLinkedDevice user={user}>{page}</OnLinkedDevice>);
 
+const LOOKS_AGAIN_WITHIN = 5000;
 const LABEL = "Enter the code it shows";
 const WAITING = /Waiting for an owner to enter the code that New PC shows\.$/;
 
@@ -74,6 +79,24 @@ test("an owner lets the records go to the computer that shows the code", async (
     { moveId: "m_1", code: "ABC235" },
     { moveId: "m_1", code: "ABC234" },
   ]);
+});
+
+test("what an owner typed stays while a computer can’t be reached for a moment", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  renderFor(jordan, <HouseholdPage householdId="h_1" userId={jordan.id} />);
+  const field = await screen.findByLabelText<HTMLInputElement>(LABEL);
+  const copy = screen.getByRole<HTMLButtonElement>("button", { name: "Copy the records" });
+  fireEvent.change(field, { target: { value: "ABC" } });
+
+  state = "MOVE_STATE_OLD_SERVER_UNREACHABLE";
+  await vi.advanceTimersByTimeAsync(LOOKS_AGAIN_WITHIN);
+  expect(await screen.findByText(/^New PC can’t reach Office PC/)).toBeDefined();
+  expect(copy.disabled).toBe(true);
+  state = "MOVE_STATE_NOT_APPROVED";
+  await vi.advanceTimersByTimeAsync(LOOKS_AGAIN_WITHIN);
+  await vi.waitFor(() => expect(copy.disabled).toBe(false));
+  expect(screen.getByLabelText(LABEL)).toBe(field);
+  expect(field.value).toBe("ABC");
 });
 
 test("others see that it waits for an owner", async () => {

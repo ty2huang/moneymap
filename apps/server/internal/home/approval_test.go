@@ -2,16 +2,21 @@ package home
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"slices"
 	"sync/atomic"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/ty2huang/moneymap/apps/server/internal/channel"
 	"github.com/ty2huang/moneymap/apps/server/internal/identity/identitytest"
 	"github.com/ty2huang/moneymap/apps/server/internal/live"
+	"github.com/ty2huang/moneymap/apps/server/internal/store"
 	cloudv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/cloud/v1"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 )
@@ -350,5 +355,83 @@ func TestTheCloudCantHurryTheTriesOfACode(t *testing.T) {
 	}
 	if tries := asked.Load(); tries != 1 {
 		t.Errorf("tried %d times", tries)
+	}
+}
+
+// unreliableCloud doesn't take the first reports.
+type unreliableCloud struct {
+	moveCloud
+	failures int
+}
+
+func (c *unreliableCloud) ReportMove(ctx context.Context, id string, progress cloudv1.MoveProgress) error {
+	if c.failures > 0 {
+		c.failures--
+		return errors.New("offline")
+	}
+	return c.moveCloud.ReportMove(ctx, id, progress)
+}
+
+func TestTheCloudHearsOfAnApprovalDuringTheCopy(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		start := func(failures int) (reports chan cloudv1.MoveProgress, stop func()) {
+			reports = make(chan cloudv1.MoveProgress, 10)
+			cloud := &unreliableCloud{moveCloud{reports: reports}, failures}
+			return reports, reportCopying(t.Context(), cloud, oneMove)
+		}
+		reports, stop := start(2)
+		time.Sleep(time.Minute)
+		stop()
+		if len(reports) != 1 || <-reports != cloudv1.MoveProgress_MOVE_PROGRESS_COPYING {
+			t.Errorf("got %d reports, or another one", len(reports))
+		}
+		// It mustn't come after what's reported once the copy is done.
+		reports, stop = start(1)
+		synctest.Wait()
+		stop()
+		time.Sleep(time.Minute)
+		if len(reports) != 0 {
+			t.Error("reported it after the copy")
+		}
+	})
+}
+
+func TestAFullDiskDoesntLoseThatMovesNeedApproval(t *testing.T) {
+	t.Parallel()
+	for name, retry := range map[string]func(*Household) error{
+		"while it's open":  func(h *Household) error { h.saveMovesApproved(t.Context()); return nil },
+		"before a restart": func(h *Household) error { return h.Close() },
+	} {
+		path := filepath.Join(t.TempDir(), "household.db")
+		h, err := OpenHousehold(t.Context(), HouseholdOptions{
+			Path: path, Household: store.Household{ID: "h", Currency: "CAD", TimeZone: "America/Toronto"},
+			SignIn: live.LocalSignIn{HouseholdID: "h"}, Channel: channel.Unencrypted, Version: "test",
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = h.Close() }()
+		conn, err := sql.Open("sqlite", path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = conn.Close() }()
+		run := func(query string) {
+			t.Helper()
+			if _, err := conn.ExecContext(t.Context(), query); err != nil {
+				t.Fatal(err)
+			}
+		}
+		run("CREATE TRIGGER full BEFORE UPDATE ON household BEGIN SELECT RAISE(ABORT, 'the disk is full'); END")
+		if h.records.HaveMovesApproved(t.Context()) == nil {
+			t.Fatal("saved it on a full disk")
+		}
+		run("DROP TRIGGER full")
+		if err := retry(h); err != nil {
+			t.Fatal(err)
+		}
+		if needsIt, err := store.NeedsMoveApproval(t.Context(), path); err != nil || !needsIt {
+			t.Errorf("%s: got %v and %v", name, needsIt, err)
+		}
 	}
 }

@@ -3,10 +3,11 @@ import type { HouseholdDetails } from "@moneymap/client/cloud/members";
 import {
   approve,
   MOVE_CODE_LENGTH,
+  moveText,
   seeCodeText,
   startCopying,
 } from "@moneymap/client/cloud/moving";
-import type { ServerMove } from "@moneymap/contract/cloud";
+import { MoveState, type ServerMove } from "@moneymap/contract/cloud";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
 import { queries } from "../device/queries";
@@ -27,8 +28,8 @@ interface Props {
   onClose: () => void;
 }
 
-// For an owner, who shows the old computer with this which one the household moves to. Only show it while the move isn't
-// approved, which is also how it closes once it is.
+// For an owner, who shows the old computer with this which one the household moves to. Only show it for the move that
+// moveToApprove gives, which is also how it closes once that's approved. Nothing can be sent while the move is interrupted.
 export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Props) {
   const { linked } = useLinked();
   const queryKey = householdKey(householdId);
@@ -53,8 +54,10 @@ export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Pr
       queries.setQueryData<HouseholdDetails>(queryKey, (now) => now && startCopying(now, move.id));
     },
   });
+  const isWaiting = move.state === MoveState.NOT_APPROVED;
+  const canSend = isWaiting && !send.isPending;
   const submit = () => {
-    if (send.isPending) return;
+    if (!canSend) return;
     if (code.length !== MOVE_CODE_LENGTH) {
       setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
       return;
@@ -65,7 +68,9 @@ export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Pr
   return (
     <Sheet title={`Move to ${move.serverLabel}`} isBusy={send.isPending} onClose={onClose}>
       <SheetBody>
-        <Txt color={colors.text2}>{seeCodeText(move)}</Txt>
+        <Txt color={colors.text2}>
+          {isWaiting ? seeCodeText(move) : moveText(move, oldComputer)}
+        </Txt>
         <CodeField
           label="Enter the code it shows"
           length={MOVE_CODE_LENGTH}
@@ -81,7 +86,7 @@ export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Pr
         <ButtonRow>
           <Button
             label={send.isPending ? "Checking…" : "Copy the records"}
-            isDisabled={send.isPending}
+            isDisabled={!canSend}
             onPress={submit}
           />
         </ButtonRow>

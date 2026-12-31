@@ -1,7 +1,7 @@
 import { householdKey } from "@moneymap/client/cloud/household";
 import type { HouseholdDetails } from "@moneymap/client/cloud/members";
 import { approve, MOVE_CODE_LENGTH, startCopying } from "@moneymap/client/cloud/moving";
-import type { ServerMove } from "@moneymap/contract/cloud";
+import { MoveState, type ServerMove } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
 import { Field } from "../ui/Dialog";
@@ -17,7 +17,8 @@ interface Props {
   oldComputer: string;
 }
 
-// For an owner, who shows the old computer with this which one the household moves to.
+// For an owner, who shows the old computer with this which one the household moves to. Nothing can be sent while the move is
+// interrupted.
 export function ApproveMove({ householdId, move, oldComputer }: Props) {
   const { linked } = useLinked();
   const queries = useQueryClient();
@@ -41,9 +42,10 @@ export function ApproveMove({ householdId, move, oldComputer }: Props) {
       queries.setQueryData<HouseholdDetails>(queryKey, (now) => now && startCopying(now, move.id));
     },
   });
+  const canSend = move.state === MoveState.NOT_APPROVED && !send.isPending;
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
-    if (send.isPending) return;
+    if (!canSend) return;
     if (code.length !== MOVE_CODE_LENGTH) {
       setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
       return;
@@ -70,7 +72,7 @@ export function ApproveMove({ householdId, move, oldComputer }: Props) {
           />
         )}
       </Field>
-      <button type="submit" className="btn btn-primary" disabled={send.isPending}>
+      <button type="submit" className="btn btn-primary" disabled={!canSend}>
         {send.isPending ? "Checking…" : "Copy the records"}
       </button>
     </form>

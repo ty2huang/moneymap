@@ -43,10 +43,11 @@ const (
 	// The old server copies its whole database before it sends the first piece.
 	firstPieceTimeout = 5 * time.Minute
 	// It answers right away while it waits for the code.
-	codeTimeout   = 15 * time.Second
-	reportTimeout = 5 * time.Second
-	pieceTimeout  = time.Minute
-	dialTimeout   = 30 * time.Second
+	codeTimeout      = 15 * time.Second
+	reportTimeout    = 5 * time.Second
+	reportAgainAfter = 2 * time.Second
+	pieceTimeout     = time.Minute
+	dialTimeout      = 30 * time.Second
 )
 
 // MoveCloud is the part of cloud.Link that moving needs.
@@ -221,15 +222,11 @@ func (h *Home) fetchRecords(
 		cloud: cloud, source: source, code: h.codeFor(assignment.GetMoveId()).code, mustAsk: mustAsk,
 		isAsking: h.MoveCode() != "",
 	}
+	stopReporting := func() {}
+	defer func() { stopReporting() }()
 	from.onApproved = func() {
 		h.noteCode(assignment.GetMoveId(), false)
-		if !from.isAsking {
-			return
-		}
-		// The cloud otherwise only hears of it once the copy is done. Without a connection, it does then.
-		ctx, cancel := context.WithTimeout(ctx, reportTimeout)
-		defer cancel()
-		_ = cloud.ReportMove(ctx, assignment.GetMoveId(), cloudv1.MoveProgress_MOVE_PROGRESS_COPYING)
+		stopReporting = reportCopying(ctx, cloud, assignment.GetMoveId())
 	}
 	if err := from.download(ctx, arrival+partial); err != nil {
 		if errors.Is(err, errNotApproved) {
@@ -252,6 +249,34 @@ func (h *Home) fetchRecords(
 	}
 	slog.Info("copied the records from the old computer", "accounts", contents.Accounts, "transactions", contents.Transactions)
 	return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
+}
+
+// reportCopying tells the cloud while the records are on their way, so that owners aren't asked for a code that no longer
+// shows. A later report can only follow once stop has returned.
+func reportCopying(ctx context.Context, cloud MoveCloud, moveID string) (stop func()) {
+	stopping, stopped := make(chan struct{}), make(chan struct{})
+	report := func() error {
+		ctx, cancel := context.WithTimeout(ctx, reportTimeout)
+		defer cancel()
+		return cloud.ReportMove(ctx, moveID, cloudv1.MoveProgress_MOVE_PROGRESS_COPYING)
+	}
+	go func() {
+		defer close(stopped)
+		for report() != nil {
+			select {
+			case <-ctx.Done():
+				return
+			case <-stopping:
+				return
+			case <-time.After(reportAgainAfter):
+			}
+		}
+	}()
+	return func() {
+		// Doesn't cancel a report, because that would close the connection to the cloud.
+		close(stopping)
+		<-stopped
+	}
 }
 
 // hadMovesApproved is about the records that this server already has of the household. If useArrival was cut off, only those

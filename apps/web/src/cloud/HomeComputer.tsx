@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CANCEL_MOVE_PROBLEMS } from "@moneymap/client/cloud/household";
-import { moveText, seeCodeText } from "@moneymap/client/cloud/moving";
+import { moveText, moveToApprove, seeCodeText } from "@moneymap/client/cloud/moving";
 import {
   canUpdateNow,
   isServerOnline,
@@ -159,6 +159,9 @@ interface MovingProps {
 }
 
 function Moving({ householdId, isOwner, move, oldComputer, onCancel }: MovingProps) {
+  const [before, setBefore] = useState<string>();
+  const toApprove = isOwner ? moveToApprove(move, before) : undefined;
+  if (toApprove !== before) setBefore(toApprove);
   const asksForCode = isOwner && move.state === MoveState.NOT_APPROVED;
   return (
     <div className="moving">
@@ -172,9 +175,9 @@ function Moving({ householdId, isOwner, move, oldComputer, onCancel }: MovingPro
           Cancel move
         </button>
       )}
-      {asksForCode && (
+      {toApprove && (
         <ApproveMove
-          key={move.id}
+          key={toApprove}
           householdId={householdId}
           move={move}
           oldComputer={oldComputer}

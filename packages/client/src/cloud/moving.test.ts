@@ -14,7 +14,7 @@ import { approveMove, type MoveApproval } from "../data/oneOff";
 import { CheckedIdentity, startIdentity } from "../identity/identity";
 import { testKey } from "../identity/testKeys";
 import { withPeople } from "./members";
-import { approve, moveText, startCopying } from "./moving";
+import { approve, moveText, moveToApprove, startCopying } from "./moving";
 
 vi.mock(import("../data/oneOff"), async (original) => ({
   ...(await original()),
@@ -86,8 +86,22 @@ test("shows that an approved move goes on, unless it already got further", () =>
     startCopying(details(state), moveId).household?.move?.state;
   expect(stateAfter(MoveState.NOT_APPROVED)).toBe(MoveState.COPYING);
   expect(stateAfter(MoveState.NOT_APPROVED, "m_2")).toBe(MoveState.NOT_APPROVED);
+  expect(stateAfter(MoveState.OLD_SERVER_UNREACHABLE)).toBe(MoveState.COPYING);
   expect(stateAfter(MoveState.FINISHING)).toBe(MoveState.FINISHING);
   expect(moveText(move, "Office PC")).toBe(
     "Waiting for an owner to enter the code that New PC shows.",
   );
+});
+
+test("a move that’s interrupted while it waits for the code still waits for it", () => {
+  const idFor = (state: MoveState, before?: string) => moveToApprove({ ...move, state }, before);
+  expect(idFor(MoveState.NOT_APPROVED)).toBe("m_1");
+  expect(idFor(MoveState.NOT_APPROVED, "m_0")).toBe("m_1");
+  for (const state of [MoveState.OLD_SERVER_UNREACHABLE, MoveState.NEW_SERVER_OFFLINE]) {
+    expect(idFor(state, "m_1")).toBe("m_1");
+    expect(idFor(state, "m_0")).toBeUndefined();
+    expect(idFor(state)).toBeUndefined();
+  }
+  expect(idFor(MoveState.COPYING, "m_1")).toBeUndefined();
+  expect(moveToApprove(undefined, "m_1")).toBeUndefined();
 });

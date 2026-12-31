@@ -210,7 +210,7 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 }
 
 // haveMovesApproved lets the app in even if that can't be saved, so that people can still see their records when the disk is
-// full. The next app tries again.
+// full. home.Household tries again.
 func (s *session) haveMovesApproved(ctx context.Context) {
 	if err := s.hub.store.HaveMovesApproved(ctx); err != nil {
 		slog.Error("remembering that moves need approval", "error", err)

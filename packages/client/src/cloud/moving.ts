@@ -54,6 +54,20 @@ export function moveText({ serverLabel, state }: ServerMove, oldComputer: string
 
 export const MOVE_CODE_LENGTH = 6;
 
+// One of the computers can't be reached, maybe only for a moment. A code that the new one shows stays the same.
+const isInterrupted = ({ state }: ServerMove) =>
+  state === MoveState.NEW_SERVER_OFFLINE || state === MoveState.OLD_SERVER_UNREACHABLE;
+
+// The id of the move that an owner enters a code for, if any. before is what this gave the last time, so that what they
+// typed can stay while the move is interrupted.
+export function moveToApprove(
+  move: ServerMove | undefined,
+  before: string | undefined,
+): string | undefined {
+  if (move?.state === MoveState.NOT_APPROVED) return move.id;
+  return move && isInterrupted(move) && move.id === before ? before : undefined;
+}
+
 // These are for owners while the state is NOT_APPROVED. The first is beside where they enter the code, and the second where
 // the household can't be opened.
 export const seeCodeText = ({ serverLabel }: ServerMove) =>
@@ -89,7 +103,7 @@ export async function approve(
 // What the cloud says once it hears that this move was approved.
 export function startCopying(now: HouseholdDetails, moveId: string): HouseholdDetails {
   const { household } = now;
-  if (household?.move?.id !== moveId || household.move.state !== MoveState.NOT_APPROVED) return now;
+  if (household?.move?.id !== moveId || !moveToApprove(household.move, moveId)) return now;
   const move = { ...household.move, state: MoveState.COPYING };
   return { ...now, household: { ...household, move } };
 }
