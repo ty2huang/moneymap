@@ -213,8 +213,8 @@ message CheckPairingCodeResponse {
 message CreateHouseholdRequest {
   string name = 1;
   string currency = 2;
-  reserved 3;
-  reserved "time_zone";
+  // Always "UTC", and ignored. The cloud up to 0.4.2 refuses requests without it, and could be put back online.
+  string time_zone = 3;
   string pairing_code = 4;
   string server_label = 5;
 }

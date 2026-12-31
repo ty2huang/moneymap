@@ -15,9 +15,6 @@ function signInByToken() {
   return { id, hooks: { before: hooks.before } };
 }
 
-// Better Auth would keep the address of people's Google pictures, which the apps don't show.
-const withoutPicture = async () => ({ data: { image: null } });
-
 export function createAuth(env: Env, db: Database) {
   return betterAuth({
     baseURL: env.APP_ORIGIN,
@@ -35,10 +32,6 @@ export function createAuth(env: Env, db: Database) {
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     account: { updateAccountOnSignIn: false },
     databaseHooks: {
-      user: {
-        create: { before: withoutPicture },
-        update: { before: withoutPicture },
-      },
       account: {
         create: {
           // Google's tokens are only needed while signing in, so they aren't kept for someone to steal.

@@ -1120,11 +1120,13 @@ func (x *CheckPairingCodeResponse) GetComputerName() string {
 }
 
 type CreateHouseholdRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Currency      string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
-	PairingCode   string                 `protobuf:"bytes,4,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
-	ServerLabel   string                 `protobuf:"bytes,5,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
+	state    protoimpl.MessageState `protogen:"open.v1"`
+	Name     string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Currency string                 `protobuf:"bytes,2,opt,name=currency,proto3" json:"currency,omitempty"`
+	// Always "UTC", and ignored. The cloud up to 0.4.2 refuses requests without it, and could be put back online.
+	TimeZone      string `protobuf:"bytes,3,opt,name=time_zone,json=timeZone,proto3" json:"time_zone,omitempty"`
+	PairingCode   string `protobuf:"bytes,4,opt,name=pairing_code,json=pairingCode,proto3" json:"pairing_code,omitempty"`
+	ServerLabel   string `protobuf:"bytes,5,opt,name=server_label,json=serverLabel,proto3" json:"server_label,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1169,6 +1171,13 @@ func (x *CreateHouseholdRequest) GetName() string {
 func (x *CreateHouseholdRequest) GetCurrency() string {
 	if x != nil {
 		return x.Currency
+	}
+	return ""
+}
+
+func (x *CreateHouseholdRequest) GetTimeZone() string {
+	if x != nil {
+		return x.TimeZone
 	}
 	return ""
 }
@@ -4761,12 +4770,13 @@ const file_moneymap_cloud_v1_cloud_proto_rawDesc = "" +
 	"\x17CheckPairingCodeRequest\x12\x12\n" +
 	"\x04code\x18\x01 \x01(\tR\x04code\"?\n" +
 	"\x18CheckPairingCodeResponse\x12#\n" +
-	"\rcomputer_name\x18\x01 \x01(\tR\fcomputerName\"\x9f\x01\n" +
+	"\rcomputer_name\x18\x01 \x01(\tR\fcomputerName\"\xab\x01\n" +
 	"\x16CreateHouseholdRequest\x12\x12\n" +
 	"\x04name\x18\x01 \x01(\tR\x04name\x12\x1a\n" +
-	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12!\n" +
+	"\bcurrency\x18\x02 \x01(\tR\bcurrency\x12\x1b\n" +
+	"\ttime_zone\x18\x03 \x01(\tR\btimeZone\x12!\n" +
 	"\fpairing_code\x18\x04 \x01(\tR\vpairingCode\x12!\n" +
-	"\fserver_label\x18\x05 \x01(\tR\vserverLabelJ\x04\b\x03\x10\x04R\ttime_zone\"U\n" +
+	"\fserver_label\x18\x05 \x01(\tR\vserverLabel\"U\n" +
 	"\x17CreateHouseholdResponse\x12:\n" +
 	"\thousehold\x18\x01 \x01(\v2\x1c.moneymap.cloud.v1.HouseholdR\thousehold\"8\n" +
 	"\x13GetHouseholdRequest\x12!\n" +
