@@ -81,14 +81,20 @@
 
 .site-hero {
   position: relative;
-  overflow: hidden;
-  background: var(--deep);
+  clip-path: inset(-12rem 0 0);
   color: #fff;
 }
-.site-hero > :not(.contours) {
+.site-hero > :not(.site-hero-back) {
   position: relative;
 }
-.site :is(.site-hero, .command) :focus-visible {
+/* Also behind the header, which is above it. What's more than that is above the page, where nobody can scroll to. */
+.site-hero-back {
+  position: absolute;
+  inset: -12rem 0 0;
+  overflow: hidden;
+  background: var(--deep);
+}
+.site :is(.site-top, .site-hero, .command) :focus-visible {
   outline-color: var(--gold);
 }
 .site-hero p {
@@ -98,9 +104,12 @@
   color: inherit;
 }
 .site-top {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   gap: 28px;
+  color: #fff;
   padding-block: 16px;
 }
 .site-top .brand {

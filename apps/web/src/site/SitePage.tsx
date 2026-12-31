@@ -21,20 +21,24 @@ interface Props {
 /** A page for people who may not have MoneyMap yet, which isn't part of the app. */
 export const SitePage = ({ isDownloads, intro, children }: Props) => (
   <div className="site" ref={showLinkedPart}>
-    <div className="site-hero">
-      <Contours width={1280} height={760} hills={HILLS} />
-      <header className="site-width site-top">
-        <Brand isLight href="/" />
-        <nav aria-label="MoneyMap">
-          <a href={DOWNLOADS} aria-current={isDownloads && "page"}>
-            Downloads
-          </a>
-        </nav>
-        <AccountLinks />
-      </header>
-      {intro}
-    </div>
-    <main>{children}</main>
+    <header className="site-width site-top">
+      <Brand isLight href="/" />
+      <nav aria-label="MoneyMap">
+        <a href={DOWNLOADS} aria-current={isDownloads && "page"}>
+          Downloads
+        </a>
+      </nav>
+      <AccountLinks />
+    </header>
+    <main>
+      <div className="site-hero">
+        <div className="site-hero-back">
+          <Contours width={1280} height={760} hills={HILLS} />
+        </div>
+        {intro}
+      </div>
+      {children}
+    </main>
     <footer className="site-pale">
       <div className="site-width site-footer">
         <span>MoneyMap</span>

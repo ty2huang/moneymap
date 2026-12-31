@@ -44,7 +44,7 @@ export const LandingPage = () => (
         </div>
       </div>
     </section>
-    <section className="site-width landing-records">
+    <section id="records" className="site-width landing-records">
       <h2>Your records stay on your own computer.</h2>
       <p>
         MoneyMap online signs you in and connects you to your home computer. Records are encrypted
@@ -76,7 +76,7 @@ export const LandingPage = () => (
         Backups are encrypted, and only your household’s recovery key opens them.
       </p>
     </section>
-    <section id="downloads" className="site-pale">
+    <section className="site-pale">
       <div className="site-width landing-start">
         <div>
           <h2>Start with a computer at home.</h2>

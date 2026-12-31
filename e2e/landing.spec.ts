@@ -28,6 +28,10 @@ test("the landing and download pages lead into the app, and older addresses stil
   await top.getByRole("link", { name: "MoneyMap" }).click();
   await expect(page).toHaveURL(/:\d+\/$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await page.goto("/#records");
+  await expect(page.getByRole("heading", { name: /^Your records stay/ })).toBeInViewport();
+  await page.goto("/#downloads");
+  await expect(page).toHaveURL(/\/download\/$/);
 
   await signIn(stack, context, "Robin Shah");
   await page.goto("/app");

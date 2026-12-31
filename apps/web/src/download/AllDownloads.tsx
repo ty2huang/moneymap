@@ -128,8 +128,8 @@ export const AllDownloads = ({ system }: { system: System | undefined }) => (
           {id === MOBILE.id && system !== "android" && system !== "iphone" && <PhoneCode />}
         </div>
         <div className="download-rows">
-          {offers
-            .toSorted((a, b) => Number(b.system === system) - Number(a.system === system))
+          {[...offers]
+            .sort((a, b) => Number(b.system === system) - Number(a.system === system))
             .map((offer) => (
               <Row key={offer.system} {...offer} isOwn={offer.system === system} />
             ))}

@@ -51,9 +51,12 @@ export const Terminal = ({ system, text }: Props) => (
 
 /** Lets a long address go on in the next line after a slash, instead of in the middle of a word. */
 const breakable = (command: string) =>
-  command.split(/(?<=[^/:]\/)/).map((part, index) => (
-    <Fragment key={part}>
-      {index > 0 && <wbr />}
-      {part}
-    </Fragment>
-  ));
+  command
+    .replace(/([^/:]\/)/g, "$1\n")
+    .split("\n")
+    .map((part, index) => (
+      <Fragment key={part}>
+        {index > 0 && <wbr />}
+        {part}
+      </Fragment>
+    ));

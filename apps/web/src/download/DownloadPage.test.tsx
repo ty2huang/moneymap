@@ -26,13 +26,14 @@ const LATEST = "https://github.com/ty2huang/moneymap/releases/latest/download";
 const STAGING = "https://github.com/ty2huang/moneymap/releases/download/staging";
 const ANDROID = "https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk";
 
-// The page's top, above the list of everything.
-const focus = () => {
-  const top = screen.getByRole("heading", { level: 1 }).parentElement?.parentElement;
-  if (!top) throw new Error("the page has no top");
-  return within(top);
-};
-const all = () => within(screen.getByRole("main"));
+// The top, and the list of everything below it.
+function part(index: 0 | 1) {
+  const { children } = screen.getByRole("main");
+  expect(children).toHaveLength(2);
+  return within(children[index] as HTMLElement);
+}
+const focus = () => part(0);
+const all = () => part(1);
 const files = () =>
   all()
     .getAllByRole("link", { name: /^Download for/ })
