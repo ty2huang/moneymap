@@ -16,7 +16,7 @@ import {
   signIn,
 } from "./helpers";
 
-test("signs people in with Google, and keeps none of Google's tokens", async () => {
+test("signs people in with Google, and keeps no pictures or tokens of theirs", async () => {
   const { email, cookie, google, landedOn } = await signIn("Jordan Lee");
   expect(google.origin).toBe("https://accounts.google.com");
   expect(google.searchParams.get("redirect_uri")).toBe(
@@ -29,21 +29,19 @@ test("signs people in with Google, and keeps none of Google's tokens", async () 
   expect(user).toMatchObject({ name: "Jordan Lee", email });
   expect(households).toEqual([]);
 
+  const picture = () => query("SELECT image FROM users WHERE email = $1", [email]);
+  expect(await picture()).toEqual([{ image: null }]);
   const headers = { Cookie: cookie, Origin: env.APP_ORIGIN, "Content-Type": "application/json" };
   const body = JSON.stringify({ image: "https://example.com/me.png" });
   const updated = await callWorker("/api/auth/update-user", { method: "POST", headers, body });
   expect(updated.status).toBe(200);
+  expect(await picture()).toEqual([{ image: null }]);
 
   const [account] = await query(
-    "SELECT a.*, u.image FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1",
+    "SELECT a.* FROM accounts a JOIN users u ON u.id = a.user_id WHERE u.email = $1",
     [email],
   );
-  expect(account).toMatchObject({
-    access_token: null,
-    refresh_token: null,
-    id_token: null,
-    image: null,
-  });
+  expect(account).toMatchObject({ access_token: null, refresh_token: null, id_token: null });
 });
 
 test("answers nobody who isn't signed in", async () => {

@@ -42,7 +42,7 @@ type Options struct {
 	Rates string
 	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
 	Prices string
-	// TimeZone is HouseholdOptions.TimeZone. New records are in UTC if it gives "".
+	// TimeZone is HouseholdOptions.TimeZone, but can't be nil. New records are in UTC if it gives "".
 	TimeZone func(last string) string
 	Backups  *backup.Backups
 	Recovery *recovery.Recovery
