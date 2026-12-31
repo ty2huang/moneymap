@@ -1,0 +1,328 @@
+@import "./site.css";
+
+.download-intro {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  align-items: center;
+  gap: 40px 64px;
+  padding-block: clamp(24px, 4vw, 52px) clamp(44px, 6vw, 80px);
+}
+.download-focus {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 20px;
+}
+.download-focus h1 {
+  max-width: none;
+  font-size: clamp(38px, 5vw, 60px);
+  line-height: 1.05;
+}
+.download-focus p {
+  max-width: 32em;
+  font-size: 16px;
+  line-height: 1.5;
+}
+.download-focus .download-lead {
+  max-width: 28em;
+  font-size: 19px;
+}
+.download-focus ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  padding: 0;
+  list-style: none;
+  font-size: 16px;
+  font-weight: 500;
+}
+.download-focus li {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.download-focus li .icon {
+  color: var(--gold);
+}
+.download-focus .btn {
+  margin-top: 8px;
+}
+.download-picture {
+  min-width: 0;
+}
+.download-house {
+  display: block;
+  width: min(100%, 300px);
+  margin: 0 auto;
+}
+.download-picture .phone {
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.25),
+    0 30px 60px -20px rgba(0, 0, 0, 0.6);
+}
+
+.terminal {
+  border-radius: 14px;
+  overflow: hidden;
+  background: #062b27;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.14),
+    0 30px 60px -24px rgba(0, 0, 0, 0.6);
+}
+.terminal-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 8px 8px 20px;
+  font-size: 15px;
+  font-weight: 500;
+  color: #d5e8e3;
+  background: rgba(255, 255, 255, 0.07);
+}
+.site .terminal-top .btn {
+  height: 44px;
+  padding: 0 18px;
+}
+.terminal code {
+  display: block;
+  padding: 22px 20px 26px;
+  font-size: clamp(15px, 1.4vw, 17px);
+  line-height: 1.75;
+  background: none;
+  overflow-wrap: anywhere;
+}
+.terminal code::before {
+  content: "$ " / "";
+  color: var(--gold);
+}
+
+.server-window {
+  max-width: 380px;
+  margin: 0 auto;
+  border-radius: 14px;
+  overflow: hidden;
+  font-size: 14px;
+  color: var(--text);
+  background: #fff;
+  box-shadow: 0 30px 60px -24px rgba(0, 0, 0, 0.6);
+}
+.server-window-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 14px;
+  font-size: 13px;
+  font-weight: 500;
+  background: #eef2f0;
+}
+.server-window-main {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 30px 26px 26px;
+}
+.server-window-main > strong {
+  margin-top: 14px;
+  font-size: 23px;
+  letter-spacing: -0.02em;
+}
+.server-window-status {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 84px;
+  height: 84px;
+  border-radius: 50%;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.server-window-status span {
+  position: absolute;
+  right: -2px;
+  bottom: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 3px solid #fff;
+  border-radius: 50%;
+  color: #fff;
+  background: var(--success);
+}
+.server-window-open {
+  align-self: stretch;
+  margin: 18px 0 16px;
+  padding: 10px;
+  border-radius: 9px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: center;
+  color: #fff;
+  background: var(--accent);
+}
+.server-window-rows {
+  align-self: stretch;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.server-window-rows > div {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding: 10px 14px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-2);
+}
+.server-window-rows > div + div {
+  border-top: 1px solid var(--line);
+}
+.server-window-rows b {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.downloads {
+  padding-block: clamp(20px, 3vw, 36px) clamp(24px, 4vw, 48px);
+}
+.downloads section {
+  display: grid;
+  grid-template-columns: 1fr 1.8fr;
+  gap: 14px 64px;
+  padding: 34px 0;
+}
+.downloads section + section {
+  border-top: 1px solid var(--line);
+}
+.downloads h2 {
+  font-size: 24px;
+  line-height: 1.2;
+  letter-spacing: -0.02em;
+}
+.downloads h2 + p {
+  margin-top: 6px;
+}
+.download-code {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 20px;
+}
+.download-code svg {
+  flex: none;
+  width: 120px;
+  height: 120px;
+  color: var(--text);
+}
+.download-code p {
+  max-width: 12em;
+  font-size: 16px;
+  line-height: 1.45;
+}
+
+.download-rows {
+  container-type: inline-size;
+  min-width: 0;
+}
+.download-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 14px;
+  padding: 18px 0;
+}
+.download-row + .download-row {
+  border-top: 1px solid var(--line);
+}
+.download-logo {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #dcefe9;
+  color: var(--accent-ink);
+}
+.download-system {
+  flex: 1;
+}
+.download-system h3 {
+  font-size: 18px;
+  line-height: 1.35;
+}
+.download-system p {
+  font-size: 15px;
+  line-height: 1.4;
+}
+.download-get {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.download-get:has(.command) {
+  flex-basis: 100%;
+}
+.download-soon {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 34px;
+  padding: 0 13px;
+  border-radius: 17px;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-2);
+  background: #e3eae7;
+}
+.command {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 5px 5px 5px 16px;
+  border-radius: 10px;
+  color: #fff;
+  background: var(--deep);
+}
+.command code {
+  flex: 1;
+  padding: 0;
+  font-size: 14px;
+  background: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.command .icon-btn {
+  width: 44px;
+  height: 44px;
+  color: inherit;
+  background: rgba(255, 255, 255, 0.12);
+}
+.command .icon-btn:hover {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+/* The buttons of all systems move under the names together, also where only Linux's two wouldn't fit beside them. */
+@container (max-width: 520px) {
+  .download-get {
+    flex-basis: 100%;
+  }
+  .download-get .btn {
+    flex: 1;
+  }
+}
+@media (max-width: 760px) {
+  .download-intro,
+  .downloads section {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 480px) {
+  .download-focus .btn {
+    align-self: stretch;
+  }
+}

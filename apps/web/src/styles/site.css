@@ -1,0 +1,297 @@
+@import "@fontsource-variable/figtree";
+@import "./base.css";
+@import "./overlays.css";
+
+.site {
+  --font: "Figtree Variable", system-ui, sans-serif;
+  --deep: #0a4a43;
+  --gold: #ffc24b;
+  --pale: #f1f5f3;
+  --line: #d6e0dc;
+  --text: #12201d;
+  --text-2: #42524e;
+  font-family: var(--font);
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--text);
+  background: #fff;
+  text-wrap: pretty;
+}
+.site :is(h1, h2, h3, h4, p, ul) {
+  margin: 0;
+}
+.site :is(h1, h2) {
+  font-weight: 700;
+  text-wrap: balance;
+}
+.site h2 {
+  font-size: clamp(30px, 3.6vw, 46px);
+  line-height: 1.1;
+  letter-spacing: -0.03em;
+}
+.site p {
+  color: var(--text-2);
+}
+.site p a {
+  font-weight: 600;
+  color: var(--accent-ink);
+}
+.site-width {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding-inline: clamp(16px, 3.2vw, 40px);
+}
+.site-pale {
+  background: var(--pale);
+}
+
+.site .btn {
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 10px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.site .btn-big {
+  height: 54px;
+  padding: 0 26px;
+  font-size: 17px;
+}
+.site .btn-light {
+  background: #fff;
+  color: var(--deep);
+}
+.site .btn-light:hover {
+  background: var(--accent-soft);
+}
+.site .btn-clear {
+  color: #fff;
+}
+.site .btn-clear:hover {
+  background: rgba(255, 255, 255, 0.12);
+}
+.site .btn-gold {
+  background: var(--gold);
+  color: #2b2103;
+}
+.site .btn-gold:hover {
+  background: #ffcf70;
+}
+
+.site-hero {
+  position: relative;
+  overflow: hidden;
+  background: var(--deep);
+  color: #fff;
+}
+.site-hero > :not(.contours) {
+  position: relative;
+}
+.site :is(.site-hero, .command) :focus-visible {
+  outline-color: var(--gold);
+}
+.site-hero p {
+  color: #d5e8e3;
+}
+.site-hero p a {
+  color: inherit;
+}
+.site-top {
+  display: flex;
+  align-items: center;
+  gap: 28px;
+  padding-block: 16px;
+}
+.site-top .brand {
+  font-size: 18px;
+}
+.site-top .brand-mark {
+  width: 32px;
+  height: 32px;
+}
+.site-top nav {
+  display: flex;
+  gap: 26px;
+  margin-left: 16px;
+}
+.site-top nav a {
+  padding: 10px 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #d5e8e3;
+  text-decoration: none;
+}
+.site-top nav a[aria-current] {
+  color: #fff;
+  text-decoration: underline 2px var(--gold);
+  text-underline-offset: 7px;
+}
+.site-top nav a:not([aria-current]):hover {
+  color: #fff;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.site-account {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+.site-account .btn {
+  height: 44px;
+  padding: 0 16px;
+}
+.site h1 {
+  max-width: 10.5em;
+  font-size: clamp(42px, 5.7vw, 72px);
+  line-height: 1.03;
+  letter-spacing: -0.035em;
+}
+
+.phone {
+  width: 244px;
+  margin: 0 auto;
+  border: 7px solid #08211e;
+  border-radius: 34px;
+  overflow: hidden;
+  font-size: 11.5px;
+  line-height: 1.25;
+  color: var(--text);
+  background: var(--pale);
+  box-shadow: 0 24px 50px -18px rgba(8, 33, 30, 0.55);
+}
+.phone strong {
+  font-weight: 700;
+}
+.phone-top {
+  position: relative;
+  overflow: hidden;
+  padding: 22px 15px 0;
+  background: var(--deep);
+  color: #fff;
+}
+.phone-top > :not(.contours) {
+  position: relative;
+}
+.phone-top > svg:not(.contours) {
+  display: block;
+  margin-top: 8px;
+  overflow: visible;
+}
+.phone-household {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+  font-size: 12px;
+  font-weight: 600;
+}
+.phone-person {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  font-size: 9.5px;
+  background: #d5e8f6;
+  color: #1c4f7c;
+}
+.phone-label {
+  font-size: 10px;
+}
+.phone-worth {
+  font-size: 29px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+}
+.phone-change {
+  margin-top: 3px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.phone-main {
+  padding: 13px 11px 18px;
+}
+.phone-main > strong {
+  padding: 0 3px;
+  font-size: 12.5px;
+}
+.phone-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 7px;
+  padding: 11px;
+  border-radius: 13px;
+  background: #fff;
+}
+.phone-month {
+  flex-direction: row;
+  justify-content: space-between;
+  gap: 4px;
+  margin-bottom: 13px;
+}
+.phone-month .phone-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--text-2);
+}
+.phone-row {
+  display: flex;
+  justify-content: space-between;
+}
+.phone-shares {
+  display: flex;
+  gap: 2px;
+  height: 7px;
+  border-radius: 4px;
+  overflow: hidden;
+}
+.phone-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  margin-right: 5px;
+  border-radius: 50%;
+}
+
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  padding-block: 26px 34px;
+  font-size: 15px;
+  color: var(--text-2);
+}
+.site-footer span {
+  margin-right: auto;
+}
+.site-footer a {
+  padding: 10px 0;
+  color: inherit;
+  text-underline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html {
+    scroll-behavior: smooth;
+  }
+}
+@media (max-width: 760px) {
+  .site-top nav {
+    display: none;
+  }
+  .phone {
+    width: 272px;
+  }
+}
+@media (max-width: 480px) {
+  .site-top {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+  }
+  .site-account .btn {
+    padding: 0 12px;
+  }
+}

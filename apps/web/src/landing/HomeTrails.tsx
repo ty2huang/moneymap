@@ -1,3 +1,5 @@
+import { House } from "../site/House";
+
 export const HomeTrails = () => (
   <div className="trails">
     <svg viewBox="0 0 600 500" fill="none" aria-hidden="true">
@@ -5,29 +7,7 @@ export const HomeTrails = () => (
         <path d="M112 372C130 300 180 318 216 282S258 246 300 236" />
         <path d="M500 396C520 330 452 330 428 296S392 246 350 238" />
       </g>
-      <circle cx="325" cy="150" r="122" fill="#0f6b62" stroke="#fff" strokeOpacity=".16" />
-      <path
-        d="M325 62 236 134h20v88h138v-88h20z"
-        fill="#fff"
-        stroke="#fff"
-        strokeWidth="10"
-        strokeLinejoin="round"
-      />
-      <g fill="var(--deep)">
-        <rect x="282" y="138" width="86" height="30" rx="7" />
-        <rect x="282" y="175" width="86" height="30" rx="7" />
-      </g>
-      <g fill="var(--gold)">
-        <circle cx="298" cy="153" r="5" />
-        <circle cx="298" cy="190" r="5" />
-      </g>
-      <path
-        d="M314 153h40M314 190h40"
-        stroke="#fff"
-        strokeOpacity=".4"
-        strokeWidth="4"
-        strokeLinecap="round"
-      />
+      <House />
       <rect x="46" y="378" width="132" height="84" rx="9" fill="#fff" />
       <rect x="54" y="386" width="116" height="68" rx="4" fill="#dcefe9" />
       <path

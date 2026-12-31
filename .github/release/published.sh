@@ -8,7 +8,7 @@
 # version. The web app is the first line of online.sh. The job needs the permission "deployments".
 set -euo pipefail
 
-# GitHub's latest release always has a server, because servers and the landing page look for it there.
+# GitHub's latest release always has a server, because servers and the download page look for it there.
 tag=$(gh release view --json tagName --jq .tagName)
 server=$(gh api "repos/$GH_REPO/commits/tags/$tag" --jq .sha)
 web=$("$(dirname "$0")/online.sh" | sed -n 1p)

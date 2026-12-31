@@ -46,7 +46,10 @@ const followRedirects: Plugin = {
 export default defineConfig(({ mode }) => ({
   plugins: [react(), mode === "home" ? appAtRoot : followRedirects],
   build: {
-    rolldownOptions: { input: mode === "home" ? ["index.html"] : ["index.html", "app/index.html"] },
+    rolldownOptions: {
+      input:
+        mode === "home" ? ["index.html"] : ["index.html", "app/index.html", "download/index.html"],
+    },
   },
   server: {
     // Google only sends people back to the exact address it was given.

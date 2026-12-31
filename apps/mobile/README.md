@@ -43,7 +43,7 @@ On GitHub, every pull request that changes the app [tests it in apksim](../../.g
 
 ## Try it on staging
 
-Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for phones with Android 7 or later. Opening it on the phone installs or updates the app. It only connects to staging. The Downloads on staging's landing page link to it.
+Every merge into `main` that changes the app puts a new [`MoneyMap-Staging.apk`](https://github.com/ty2huang/moneymap/releases/download/staging/MoneyMap-Staging.apk) online, for phones with Android 7 or later. Opening it on the phone installs or updates the app. It only connects to staging. Staging's download page links to it.
 
 **It's signed with Android's debug key**, which everyone has, so anyone could make an "update" to it. That's fine for made-up records, but the real app has [a key of its own](#the-signing-key).
 
@@ -53,7 +53,7 @@ The app is released [together with everything else](../../README.md#release), if
 
 The release tests the app in an Android emulator, like the label `phones` does, but with the newest released server. It also checks there that the real app starts, signed with a key that's only for the test. Then it signs the app with the real one before it publishes anything, so that a wrong key stops the whole release.
 
-Phones get it from the Downloads on the landing page, which link to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open Downloads on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
+Phones get it from the download page, which links to [`MoneyMap.apk`](https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk) in the release `android`. It doesn't update itself: people open that page on the phone and install the new one over it. Phones refuse an older one, so undo a problem with a newer version.
 
 ### The signing key
 
