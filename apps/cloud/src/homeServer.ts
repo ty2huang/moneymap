@@ -43,8 +43,13 @@ const MAX_TEXT = 200;
 export interface PairedHousehold {
   id: string;
   currency: string;
-  timeZone: string;
 }
+
+// Servers up to 0.4.2 refuse to start new records without a time zone, and replace this one with their computer's.
+const assigned = (household: PairedHousehold) => ({ ...household, timeZone: "UTC" });
+
+// Objects that were saved by older versions of this Worker also have the household's time zone.
+const withoutTimeZone = ({ id, currency }: PairedHousehold): PairedHousehold => ({ id, currency });
 
 interface MemberChange {
   userId: string;
@@ -164,6 +169,7 @@ export class HomeServer extends DurableObject<Env> {
     super(ctx, env);
     // Answers without loading the object, which keeps servers that stay connected free.
     ctx.setWebSocketAutoResponse(new WebSocketRequestResponsePair("ping", "pong"));
+    this.#forgetTimeZones();
     // A server that has stayed connected since before the cloud kept these has to say them again.
     if (this.#get("protocol") === undefined) {
       for (const socket of this.#provedSockets()) socket.close(1012, "prove who you are again");
@@ -175,6 +181,19 @@ export class HomeServer extends DurableObject<Env> {
   }
   #put<K extends keyof Saved>(key: K, value: Saved[K]) {
     this.ctx.storage.kv.put(key, value);
+  }
+
+  #forgetTimeZones() {
+    const household = this.#get("household");
+    if (household && "timeZone" in household) this.#put("household", withoutTimeZone(household));
+    const movingIn = this.#get("movingIn");
+    if (movingIn && "timeZone" in movingIn.household) {
+      this.#put("movingIn", { ...movingIn, household: withoutTimeZone(movingIn.household) });
+    }
+    const reservations = this.#get("reservations");
+    if (reservations?.some((reserved) => "timeZone" in reserved)) {
+      this.#put("reservations", reservations.map(withoutTimeZone));
+    }
   }
 
   // Only for WebSockets, which can't be passed back from the other methods.
@@ -300,14 +319,14 @@ export class HomeServer extends DurableObject<Env> {
       case: "assignment",
       value: {
         tokenKeys: publicKeys(this.env),
-        ...(household && { household }),
+        ...(household && { household: assigned(household) }),
         memberChanges: this.#memberChanges().map(({ userId, changedAt, removed = false }) => ({
           userId,
           changedAt: timestampFromMs(changedAt),
           removed,
         })),
         ...(movingOut && { movingOut: { moveId: movingOut.id } }),
-        ...(movingIn && { movingIn: movingIn.household }),
+        ...(movingIn && { movingIn: assigned(movingIn.household) }),
         moveId: movingIn?.id ?? this.#get("moveId") ?? "",
         ...(household && tunnel && settings && isUnder(tunnel.hostname, settings) && { tunnel }),
       },

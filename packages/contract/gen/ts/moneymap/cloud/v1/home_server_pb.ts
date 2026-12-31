@@ -348,7 +348,8 @@ export type AssignedHousehold = Message<"moneymap.cloud.v1.AssignedHousehold"> &
   currency: string;
 
   /**
-   * For new records, if the server can't tell its own computer's. Records that exist keep theirs then.
+   * Always "UTC", because servers up to 0.4.2 refuse to start new records without a time zone. It says nothing about the
+   * household: servers go by their own computer's.
    *
    * @generated from field: string time_zone = 3;
    */

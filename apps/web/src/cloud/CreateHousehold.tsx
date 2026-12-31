@@ -29,7 +29,6 @@ export function useNewHousehold(onCreated: OnCreated) {
       households.createHousehold({
         name: name.trim(),
         currency,
-        timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
         ...pairing.request,
       }),
     onSuccess({ household }) {

@@ -32,6 +32,12 @@ export function createAuth(env: Env, db: Database) {
     session: { expiresIn: 30 * DAY, updateAge: DAY },
     account: { updateAccountOnSignIn: false },
     databaseHooks: {
+      user: {
+        create: {
+          // Better Auth would keep the address of their Google picture, which the apps don't show.
+          before: async (user) => ({ data: { ...user, image: null } }),
+        },
+      },
       account: {
         create: {
           // Google's tokens are only needed while signing in, so they aren't kept for someone to steal.

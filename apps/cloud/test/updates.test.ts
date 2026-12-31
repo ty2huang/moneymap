@@ -151,3 +151,18 @@ test("a server that connected to an older cloud connects again to say what it ca
   await reconnect(computer, { protocol: 2 });
   expect(await server()).toMatchObject({ state: ServerState.ONLINE, protocol: 2 });
 });
+
+test("time zones that an older cloud kept are erased", async () => {
+  const { computer, householdId } = await household();
+  const kept = { id: householdId, currency: "CAD", timeZone: "America/Toronto" };
+  const saved = await runInDurableObject(exports.HomeServer.getByName(computer.id), (_, state) => {
+    const { kv } = state.storage;
+    kv.put("household", kept);
+    kv.put("movingIn", { id: "move", household: kept });
+    kv.put("reservations", [kept]);
+    new HomeServer(state, env);
+    return [kv.get("household"), kv.get("movingIn"), kv.get("reservations")];
+  });
+  const erased = { id: householdId, currency: "CAD" };
+  expect(saved).toEqual([erased, { id: "move", household: erased }, [erased]]);
+});
