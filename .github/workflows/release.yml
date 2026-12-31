@@ -375,12 +375,12 @@ jobs:
           merge-multiple: true
       - run: rm SHA256SUMS && sha256sum -- * >/tmp/SHA256SUMS && mv /tmp/SHA256SUMS . && cat SHA256SUMS
         working-directory: release
-      - name: Check that the landing page's files exist
+      - name: Check that the download page's files exist
         run: |
           grep -o 'fileUrl("[^"]*")' apps/web/src/download/server.ts | cut -d'"' -f2 >linked
           [[ -s linked ]]
           while read -r file; do
-            [[ -f release/$file ]] || { echo "::error::The landing page links to $file, which isn't in the release"; exit 1; }
+            [[ -f release/$file ]] || { echo "::error::The download page links to $file, which isn't in the release"; exit 1; }
           done <linked
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -570,7 +570,7 @@ jobs:
         working-directory: apps/server
         env:
           UPDATE_SIGNING_KEY: ${{ secrets.UPDATE_SIGNING_KEY }}
-      # Servers and the landing page look for the version's tag and for GitHub's latest release, so this can't wait for the
+      # Servers and the download page look for the version's tag and for GitHub's latest release, so this can't wait for the
       # other parts.
       - run: |
           if [[ $(gh release view --json tagName --jq .tagName) == "v$VERSION" ]]; then

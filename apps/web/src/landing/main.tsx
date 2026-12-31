@@ -1,22 +1,16 @@
-import { QueryClientProvider } from "@tanstack/react-query";
-import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
-import { newQueryClient } from "../app/queries";
-import { goToOwnAddress } from "../cloud/address";
-import { Toasts } from "../ui/toast";
+import { DOWNLOADS } from "../download/server";
+import { showSite } from "../site/showSite";
 import { LandingPage } from "./LandingPage";
 import "../styles/landing.css";
 
-const root = document.getElementById("root");
-if (!root) throw new Error("index.html has no #root");
+// The downloads used to be a part of this page, and bookmarks and open tabs of the app still lead there.
+const leadsToDownloads = () => window.location.hash === "#downloads";
 
-if (!goToOwnAddress()) {
-  createRoot(root).render(
-    <StrictMode>
-      <QueryClientProvider client={newQueryClient()}>
-        <LandingPage />
-      </QueryClientProvider>
-      <Toasts />
-    </StrictMode>,
-  );
+if (leadsToDownloads()) window.location.replace(DOWNLOADS);
+else {
+  // Where this page is already open, such a bookmark only changes the hash.
+  window.addEventListener("hashchange", () => {
+    if (leadsToDownloads()) window.location.replace(DOWNLOADS);
+  });
+  showSite(<LandingPage />);
 }

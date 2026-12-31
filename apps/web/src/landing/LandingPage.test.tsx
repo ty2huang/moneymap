@@ -1,8 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, expect, test, vi } from "vitest";
 import { users } from "../cloud/api";
-import { Toasts } from "../ui/toast";
 import { LandingPage } from "./LandingPage";
 
 vi.mock("../cloud/api", () => ({ users: { getMe: vi.fn() } }));
@@ -12,23 +11,15 @@ afterEach(() => {
   localStorage.clear();
   vi.mocked(users.getMe).mockReset();
   vi.unstubAllGlobals();
-  vi.unstubAllEnvs();
 });
 
-function renderPage(Page = LandingPage) {
+function renderPage() {
   render(
     <QueryClientProvider client={new QueryClient()}>
-      <Page />
-      <Toasts />
+      <LandingPage />
     </QueryClientProvider>,
   );
 }
-
-const LATEST = "https://github.com/ty2huang/moneymap/releases/latest/download";
-const STAGING = "https://github.com/ty2huang/moneymap/releases/download/staging";
-
-const downloads = () =>
-  screen.getAllByRole("link", { name: /^Download for/ }).map((link) => link.getAttribute("href"));
 
 const accountLinks = () =>
   within(screen.getByRole("banner"))
@@ -69,56 +60,8 @@ test("works when the browser allows no storage", async () => {
   await screen.findByRole("link", { name: "Dashboard" });
 });
 
-// Only a release with a new server checks that these files exist.
-test("links to the newest release for each computer, and to the phone app", () => {
+test("leads to the downloads", () => {
   renderPage();
-  expect(downloads()).toEqual([
-    `${LATEST}/MoneyMap-Server-Setup.exe`,
-    `${LATEST}/moneymap-server-linux-amd64.deb`,
-    `${LATEST}/moneymap-server-linux-arm64.deb`,
-    "https://github.com/ty2huang/moneymap/releases/download/android/MoneyMap.apk",
-  ]);
-});
-
-test("only offers the staging server and app on staging", async () => {
-  vi.resetModules();
-  vi.stubEnv("VITE_STAGING", "true");
-  const { LandingPage: StagingPage } = await import("./LandingPage");
-  renderPage(StagingPage);
-  screen.getByRole("heading", { name: "MoneyMap Server (Staging), for the computer at home" });
-  screen.getByRole("heading", { name: "MoneyMap Staging, for your phone" });
-  expect(downloads()).toEqual([
-    `${STAGING}/MoneyMap-Server-Staging-Setup.exe`,
-    `${STAGING}/moneymap-server-staging-linux-amd64.deb`,
-    `${STAGING}/moneymap-server-staging-linux-arm64.deb`,
-    `${STAGING}/MoneyMap-Staging.apk`,
-  ]);
-  screen.getByText(`irm ${STAGING}/install.ps1 | iex`);
-  screen.getByText(`curl -fsSL ${STAGING}/install.sh | sh`);
-  expect(screen.getByRole("link", { name: "Setup guide" }).getAttribute("href")).toMatch(
-    /#the-staging-server$/,
-  );
-});
-
-function copyCommand(label: string, writeText: (text: string) => Promise<void>) {
-  vi.stubGlobal("navigator", { clipboard: { writeText } });
-  renderPage();
-  fireEvent.click(
-    screen.getByRole("button", { name: `Copy the command for ${label}`, hidden: true }),
-  );
-}
-
-test.each([
-  ["Windows PowerShell, as administrator", `irm ${LATEST}/install.ps1 | iex`],
-  ["Linux", `curl -fsSL ${LATEST}/install.sh | sh`],
-])("copies the whole command for %s", async (label, command) => {
-  const writeText = vi.fn(async () => {});
-  copyCommand(label, writeText);
-  await screen.findByText("Copied");
-  expect(writeText).toHaveBeenCalledWith(command);
-});
-
-test("says so when the browser refuses to copy", async () => {
-  copyCommand("Linux", () => Promise.reject(new Error("refused")));
-  await screen.findByText(/couldn’t be copied/);
+  const links = screen.getAllByRole("link", { name: "Downloads" });
+  expect(links.map((link) => link.getAttribute("href"))).toEqual(Array(3).fill("/download/"));
 });

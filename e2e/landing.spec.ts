@@ -1,7 +1,7 @@
 import { expect } from "@playwright/test";
 import { signIn, test } from "./stack.ts";
 
-test("the landing page leads into the app, and older addresses still work", async ({
+test("the landing and download pages lead into the app, and older addresses still work", async ({
   context,
   page,
   stack,
@@ -19,10 +19,19 @@ test("the landing page leads into the app, and older addresses still work", asyn
   await top.getByRole("link", { name: "Start free" }).click();
   await expect(page.getByRole("button", { name: "Continue with Google" })).toBeVisible();
 
-  for (const address of ["/download", "/download/"]) {
+  // "/#downloads" is where they were for a while.
+  for (const address of ["/download", "/download/", "/#downloads"]) {
     await page.goto(address);
-    await expect(page.getByRole("link", { name: "Download for Windows" })).toBeInViewport();
+    await expect(page).toHaveURL(/\/download\/$/);
+    await expect(page.getByRole("heading", { name: "MoneyMap Server Desktop" })).toBeVisible();
   }
+  await top.getByRole("link", { name: "MoneyMap" }).click();
+  await expect(page).toHaveURL(/:\d+\/$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
+  await page.goto("/#records");
+  await expect(page.getByRole("heading", { name: /^Your records stay/ })).toBeInViewport();
+  await page.goto("/#downloads");
+  await expect(page).toHaveURL(/\/download\/$/);
 
   await signIn(stack, context, "Robin Shah");
   await page.goto("/app");

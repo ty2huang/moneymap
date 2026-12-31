@@ -40,22 +40,21 @@ async function servesPage(folder: string) {
 
 const servesTheLandingPage = () => servesPage("/");
 const servesTheApp = () => servesPage("/app/");
+const servesTheDownloadPage = () => servesPage("/download/");
 
 async function followsRedirects() {
-  const [app, inside, ...old] = await Promise.all([
+  const [app, inside, download] = await Promise.all([
     request("/app/").then((page) => page.text()),
     request("/app/transactions").then((page) => page.text()),
     request("/download", { redirect: "manual" }),
-    request("/download/", { redirect: "manual" }),
   ]);
   expect(inside === app, "a page inside the app isn't the app");
-  for (const { status, headers } of old) {
-    const leadsTo = headers.get("Location");
-    expect(
-      status === 302 && leadsTo === "/#downloads",
-      `/download leads to ${leadsTo} (${status})`,
-    );
-  }
+  // The Android app tells people to open it.
+  const leadsTo = download.headers.get("Location");
+  expect(
+    download.status === 302 && leadsTo === "/download/",
+    `/download leads to ${leadsTo} (${download.status})`,
+  );
 }
 
 async function keepsStrangersOut() {
@@ -80,6 +79,7 @@ async function startsSignIn() {
 const checks = [
   servesTheLandingPage,
   servesTheApp,
+  servesTheDownloadPage,
   followsRedirects,
   keepsStrangersOut,
   startsSignIn,

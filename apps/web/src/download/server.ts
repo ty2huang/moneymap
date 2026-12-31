@@ -57,4 +57,5 @@ export const ANDROID_APP = isStaging
   ? { name: "MoneyMap Staging", file: stagingUrl("MoneyMap-Staging.apk") }
   : { name: "MoneyMap", file: `${REPOSITORY}/releases/download/android/MoneyMap.apk` };
 
-export const DOWNLOADS = "/#downloads";
+// The page with all of these.
+export const DOWNLOADS = "/download/";
