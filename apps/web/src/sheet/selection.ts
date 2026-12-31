@@ -36,15 +36,7 @@ export function followRows(selected: Selected, rows: readonly SheetRow[]): Selec
   };
   const cur = find(selected.cur);
   const end = find(selected.end);
-  if (cur === selected.cur && end === selected.end) return selected;
-  const isCurGone = cur.id !== selected.cur.id;
-  const isEndGone = end.id !== selected.end.id;
-  // Between a row that's left and the one now in its place could be rows that nobody selected.
-  if (selected.cur.id !== selected.end.id && (isCurGone || isEndGone)) {
-    const left = isCurGone && !isEndGone ? end : cur;
-    return { ...selected, cur: left, end: left };
-  }
-  return { ...selected, cur, end };
+  return cur === selected.cur && end === selected.end ? selected : { ...selected, cur, end };
 }
 
 export function rowsIn<R extends SheetRow>(selected: Selected, rows: readonly R[]): R[] {

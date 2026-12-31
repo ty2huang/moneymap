@@ -6,8 +6,9 @@ interface Rules<R> {
   added: readonly string[];
 }
 
-// Given an earlier arrangement, rows keep their places even if an edit means they'd now sort or
-// filter differently, so they don't move while being edited.
+// Given an earlier arrangement, rows keep their places even if an edit, or a change to another record
+// such as their category, means they'd now sort or filter differently. So they don't move while being
+// edited, and Delete or paste doesn't reach another row than the one that was selected.
 export function arrange<R extends { id: string }>(
   before: Arrangement | null,
   rows: readonly R[],

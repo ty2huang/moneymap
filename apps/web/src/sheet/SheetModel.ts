@@ -192,7 +192,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
   ): SheetState<R, P> {
     const isSame =
       was?.data === data && was.isPhone === isPhone && was.view === view && was.added === added;
-    const listed = isSame ? was : this.#list(was, { data, isPhone, view, added }, editing);
+    const listed = isSame ? was : this.#list(was, { data, isPhone, view, added });
     // Following just the endpoints of a fill could include a row another device inserted between them.
     if (
       fillStart &&
@@ -221,11 +221,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
     };
   }
 
-  #list(
-    was: SheetState<R, P> | null,
-    { data, isPhone, view, added }: Inputs<R, P>,
-    editing: Editing<P> | null,
-  ) {
+  #list(was: SheetState<R, P> | null, { data, isPhone, view, added }: Inputs<R, P>) {
     const isSameView = was?.view === view && was.isPhone === isPhone;
     const shownView = isPhone ? { ...view, sort: NEWEST_FIRST } : view;
     const { sort } = shownView;
@@ -238,7 +234,7 @@ export class SheetModel<R extends SheetRow, P extends object> {
       was.added === added;
     const arrangement = isArranged
       ? was.arrangement
-      : arrange(isSameView ? this.#stillFound(was, data, editing) : null, data.rows, {
+      : arrange(isSameView ? was.arrangement : null, data.rows, {
           fits: (row) => this.fits(row, view, { data }),
           compare: comparerOf<R>(
             (row) => sortColumn?.sortBy(row) ?? null,
@@ -256,27 +252,6 @@ export class SheetModel<R extends SheetRow, P extends object> {
       blank,
       rows: data.canEdit && !isPhone ? [...shown, blank] : shown,
     };
-  }
-
-  // Rows that stopped fitting because they were edited keep their places. Rows that the filters
-  // themselves no longer find don't, unless someone is typing in them.
-  #stillFound(
-    { data: before, view, shown, arrangement }: SheetState<R, P>,
-    data: SheetData<R, P>,
-    editing: Editing<P> | null,
-  ): Arrangement {
-    if (before.hiddenFilters === data.hiddenFilters) return arrangement;
-    const lost = new Set(
-      shown
-        .filter(
-          (row) =>
-            row.id !== editing?.id &&
-            this.fits(row, view, { data: before }) &&
-            !this.fits(row, view, { data }),
-        )
-        .map((row) => row.id),
-    );
-    return arrangement.filter((id) => !lost.has(id));
   }
 
   fits(
