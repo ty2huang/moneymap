@@ -1,10 +1,11 @@
 import type { IconName } from "@moneymap/client/look/icons";
 import { Icon } from "../ui/Icon";
+import { SERVER } from "./server";
 
 export const ServerWindow = () => (
   <div className="server-window" role="img" aria-label="The server’s app, with your records online">
     <div className="server-window-bar">
-      MoneyMap Server
+      {SERVER.name}
       <svg width="58" height="12" viewBox="0 0 58 12" fill="none" stroke="currentColor" aria-hidden>
         <path d="M1 6h10M24.500 1.500h9v9h-9zM47 1l10 10M57 1 47 11" strokeWidth="1.3" />
       </svg>

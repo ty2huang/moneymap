@@ -210,11 +210,15 @@
   gap: 18px;
   margin-top: 20px;
 }
-.download-code svg {
+/* Cameras need a dark code with a light edge of four squares, also in a dark high-contrast theme. */
+.qr-code {
   flex: none;
   width: 120px;
   height: 120px;
   color: var(--text);
+  background: #fff;
+  outline: 17px solid #fff;
+  forced-color-adjust: none;
 }
 .download-code p {
   max-width: 12em;
@@ -289,12 +293,14 @@
 }
 .command code {
   flex: 1;
-  padding: 0;
+  min-width: 0;
+  padding: 6px 0;
   font-size: 14px;
   background: none;
   white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.4) transparent;
 }
 .command .icon-btn {
   width: 44px;

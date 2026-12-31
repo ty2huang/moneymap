@@ -17,7 +17,7 @@ interface Props {
   text: string;
 }
 
-/** On one line, cut off if it doesn't fit. */
+/** On one line, which scrolls if it doesn't fit. */
 export const Command = ({ system, text }: Props) => (
   <div className="command">
     <code>{text}</code>

@@ -42,7 +42,7 @@ test.each([
   ["windows", "MoneyMap Server for Windows", "Download for Windows"],
   ["mac", "MoneyMap Server is coming soon to Mac", "Open MoneyMap"],
   ["android", "MoneyMap for Android", "Download for Android"],
-  ["iphone", "MoneyMap is coming soon to iPhone", "Open MoneyMap"],
+  ["iphone", "MoneyMap is coming soon to iPhone and iPad", "Open MoneyMap"],
 ] as const)("puts what's for %s on top", (system, title, button) => {
   renderFor(system);
   focus().getByRole("heading", { name: title });
@@ -68,7 +68,7 @@ test.each([
   ["linux", [CLI, DESKTOP, MOBILE], "Linux"],
   ["mac", [DESKTOP, CLI, MOBILE], "Mac"],
   ["android", [MOBILE, DESKTOP, CLI], "Android"],
-  ["iphone", [MOBILE, DESKTOP, CLI], "iPhone"],
+  ["iphone", [MOBILE, DESKTOP, CLI], "iPhone and iPad"],
   [undefined, [DESKTOP, CLI, MOBILE], "Windows"],
 ] as const)("lists everything on %s, with its own first", (system, products, first) => {
   renderFor(system);
@@ -79,7 +79,7 @@ test.each([
   expect(names(2)).toEqual(products);
   expect(names(3)[0]).toBe(first);
   expect(names(3).toSorted()).toEqual(
-    ["Windows", "Linux", "Mac", "Windows", "Linux", "Mac", "Android", "iPhone"].toSorted(),
+    ["Windows", "Linux", "Mac", "Windows", "Linux", "Mac", "Android", "iPhone and iPad"].toSorted(),
   );
   expect(all().getAllByText("Coming soon")).toHaveLength(3);
   expect(files().toSorted()).toEqual(
@@ -145,3 +145,11 @@ test("says so when the browser refuses to copy", async () => {
   copyCommands("Windows", () => Promise.reject(new Error("refused")));
   await screen.findByText(/couldn’t be copied/);
 });
+
+test.each(["windows", "mac", "android", undefined] as const)(
+  "explains Windows's warning once on %s",
+  (system) => {
+    renderFor(system);
+    expect(screen.getAllByText(/If Windows warns you/)).toHaveLength(1);
+  },
+);

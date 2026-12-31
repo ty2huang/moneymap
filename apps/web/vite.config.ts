@@ -11,7 +11,7 @@ const proxies: Record<string, Record<string, string | ProxyOptions>> = {
   cloud: { "/api": { target: cloud, ws: true } },
 };
 
-// A home computer only serves the app, without the landing page.
+// A home computer only serves the app, without the landing and download pages.
 const appAtRoot: Plugin = {
   name: "app-at-root",
   transformIndexHtml: { order: "pre", handler: () => readFile("app/index.html", "utf8") },

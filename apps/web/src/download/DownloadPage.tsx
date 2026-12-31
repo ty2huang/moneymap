@@ -9,7 +9,8 @@ import { AllDownloads } from "./AllDownloads";
 import { Terminal } from "./Command";
 import { ServerWindow } from "./ServerWindow";
 import type { System } from "./SystemLogo";
-import { ANDROID_APP, INSTALL_GUIDE, SERVER } from "./server";
+import { ANDROID_APP, SERVER } from "./server";
+import { WindowsWarning } from "./WindowsWarning";
 
 /** `system` is what the visitor has, and undefined if it isn't one of these. */
 export const DownloadPage = ({ system }: { system: System | undefined }) => (
@@ -73,8 +74,7 @@ const INTROS: Record<System, ReactNode> = {
         <Icon name="download" /> Download for Windows
       </a>
       <p>
-        Windows 10 or 11. If Windows warns you, choose More info, then Run anyway.{" "}
-        <a href={`${INSTALL_GUIDE}#why-windows-warns-you`}>Why?</a>
+        Windows 10 or 11. <WindowsWarning />
       </p>
     </Intro>
   ),
@@ -113,7 +113,7 @@ const INTROS: Record<System, ReactNode> = {
   ),
   iphone: (
     <Intro picture={<PhonePreview />}>
-      <h1>{ANDROID_APP.name} is coming soon to iPhone</h1>
+      <h1>{ANDROID_APP.name} is coming soon to iPhone and iPad</h1>
       <p className="download-lead">Until then, use it in your browser.</p>
       <OpenMoneyMap />
     </Intro>

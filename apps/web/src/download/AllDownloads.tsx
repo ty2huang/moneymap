@@ -4,6 +4,7 @@ import { Command } from "./Command";
 import { QrCode } from "./QrCode";
 import { type System, SystemLogo } from "./SystemLogo";
 import { ANDROID_APP, DOWNLOADS, SERVER } from "./server";
+import { WindowsWarning } from "./WindowsWarning";
 
 const { windowsApp, linuxApps, commands } = SERVER;
 
@@ -16,7 +17,12 @@ const FileLink = ({ href, label, children }: { href: string; label: string; chil
 interface Offer {
   system: System;
   /** Undefined for what's coming soon. */
-  available?: { needs: string; get: ReactNode };
+  available?: {
+    needs: string;
+    get: ReactNode;
+    /** For visitors on another system: on this one, the top of the page says it. */
+    note?: ReactNode;
+  };
 }
 
 interface Product {
@@ -40,6 +46,7 @@ const DESKTOP: Product = {
             Download
           </FileLink>
         ),
+        note: <WindowsWarning />,
       },
     },
     {
@@ -124,7 +131,7 @@ export const AllDownloads = ({ system }: { system: System | undefined }) => (
           {offers
             .toSorted((a, b) => Number(b.system === system) - Number(a.system === system))
             .map((offer) => (
-              <Row key={offer.system} {...offer} />
+              <Row key={offer.system} {...offer} isOwn={offer.system === system} />
             ))}
         </div>
       </section>
@@ -145,10 +152,10 @@ const NAMES: Record<System, string> = {
   linux: "Linux",
   mac: "Mac",
   android: "Android",
-  iphone: "iPhone",
+  iphone: "iPhone and iPad",
 };
 
-const Row = ({ system, available }: Offer) => (
+const Row = ({ system, available, isOwn }: Offer & { isOwn: boolean }) => (
   <div className="download-row">
     <span className="download-logo">
       <SystemLogo system={system} size={22} />
@@ -156,6 +163,7 @@ const Row = ({ system, available }: Offer) => (
     <div className="download-system">
       <h3>{NAMES[system]}</h3>
       {available && <p>{available.needs}</p>}
+      {available?.note && !isOwn && <p>{available.note}</p>}
     </div>
     {available ? (
       <div className="download-get">{available.get}</div>
