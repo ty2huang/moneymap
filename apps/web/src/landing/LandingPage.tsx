@@ -66,7 +66,7 @@ export const LandingPage = () => (
           title="What the MoneyMap cloud servers know"
           items={[
             "Your household’s name and currency, and the time zone you set it up in",
-            "Its members’ names, emails, and approved devices",
+            "Its members’ names, emails, household roles, and approved devices",
             "Your home computer’s name, its version of MoneyMap Server, and when it’s online",
             "Internet addresses, browser versions, and when data is sent and its size, but never what data is sent",
           ]}
