@@ -36,12 +36,17 @@ const (
 
 	tryAgainAfter = 10 * time.Second
 	// While an owner is probably about to type the code. The old computer has them wait until this one has tried it.
+	//
+	// Tries are never closer together than this. Each lets whoever the cloud says is the old computer guess the code once.
 	tryCodeAfter = 3 * time.Second
 	tryCodeFor   = 15 * time.Minute
 	// The old server copies its whole database before it sends the first piece.
 	firstPieceTimeout = 5 * time.Minute
-	pieceTimeout      = time.Minute
-	dialTimeout       = 30 * time.Second
+	// It answers right away while it waits for the code.
+	codeTimeout   = 15 * time.Second
+	reportTimeout = 5 * time.Second
+	pieceTimeout  = time.Minute
+	dialTimeout   = 30 * time.Second
 )
 
 // MoveCloud is the part of cloud.Link that moving needs.
@@ -107,13 +112,20 @@ func (c copying) stop() {
 
 // RunMoves copies the records of a household that is moving to this server, until ctx ends.
 func (h *Home) RunMoves(ctx context.Context, cloud MoveCloud) error {
+	var lastTry time.Time
 	for {
+		select {
+		case <-ctx.Done():
+			return nil
+		case <-time.After(time.Until(lastTry.Add(tryCodeAfter))):
+		}
 		var tryAgain <-chan time.Time
 		if err := h.retryAssignmentSync(ctx); err != nil {
 			slog.Warn("syncing the confirmed move", "error", err)
 			tryAgain = time.After(tryAgainAfter)
 		}
 		if copyCtx, assignment, done := h.startCopying(ctx); assignment != nil {
+			lastTry = time.Now()
 			progress, err := h.copyRecords(copyCtx, cloud, assignment)
 			done()
 			wait := tryAgainAfter
@@ -180,6 +192,10 @@ func (h *Home) fetchRecords(
 ) (progress cloudv1.MoveProgress, err error) {
 	source, err := cloud.MoveSource(ctx, assignment.GetMoveId())
 	if err != nil {
+		if h.MoveCode() != "" {
+			slog.Warn("asking the cloud where the old computer is", "error", err)
+			return cloudv1.MoveProgress_MOVE_PROGRESS_NOT_APPROVED, errNotApproved
+		}
 		return cloudv1.MoveProgress_MOVE_PROGRESS_COPYING, err
 	}
 	if source.GetUrl() == "" {
@@ -194,13 +210,30 @@ func (h *Home) fetchRecords(
 			err = errors.Join(err, removeDatabase(context.WithoutCancel(ctx), arrival+partial))
 		}
 	}()
-	code := h.codeFor(assignment.GetMoveId()).code
-	onApproved := func() {
+	path, err := h.recordsPath(assignment.GetMovingIn().GetId())
+	if err != nil {
+		return cloudv1.MoveProgress_MOVE_PROGRESS_FAILED, err
+	}
+	mustAsk, err := store.NeedsMoveApproval(ctx, path)
+	if err != nil {
+		slog.Warn("reading the records from before the move", "error", err)
+		mustAsk = true
+	}
+	from := oldComputer{
+		cloud: cloud, source: source, code: h.codeFor(assignment.GetMoveId()).code, mustAsk: mustAsk,
+		isAsking: h.MoveCode() != "",
+	}
+	from.onApproved = func() {
 		h.noteCode(assignment.GetMoveId(), false)
+		if !from.isAsking {
+			return
+		}
 		// The cloud otherwise only hears of it once the copy is done. Without a connection, it does then.
+		ctx, cancel := context.WithTimeout(ctx, reportTimeout)
+		defer cancel()
 		_ = cloud.ReportMove(ctx, assignment.GetMoveId(), cloudv1.MoveProgress_MOVE_PROGRESS_COPYING)
 	}
-	if err := download(ctx, cloud, source, arrival+partial, code, onApproved); err != nil {
+	if err := from.download(ctx, arrival+partial); err != nil {
 		if errors.Is(err, errNotApproved) {
 			return cloudv1.MoveProgress_MOVE_PROGRESS_NOT_APPROVED, err
 		}
@@ -223,35 +256,54 @@ func (h *Home) fetchRecords(
 	return cloudv1.MoveProgress_MOVE_PROGRESS_READY, nil
 }
 
-func download(ctx context.Context, cloud MoveCloud, source *cloudv1.MoveSource, path, code string, onApproved func()) (err error) {
-	conn, socket, err := dial(ctx, source)
+type oldComputer struct {
+	cloud  MoveCloud
+	source *cloudv1.MoveSource
+	code   string
+	// isAsking is whether it waited for the code the last time, as far as this server knows.
+	isAsking bool
+	// mustAsk refuses records that come without it asking for the code.
+	mustAsk    bool
+	onApproved func()
+}
+
+func (o oldComputer) download(ctx context.Context, path string) (err error) {
+	conn, socket, err := dial(ctx, o.source)
 	if err != nil {
 		return err
 	}
 	defer func() { _ = socket.CloseNow() }()
-	started, err := live.MoveCode.Start(code, conn.Binding())
+	started, err := live.MoveCode.Start(o.code, conn.Binding())
 	if err != nil {
 		return err
 	}
 	if err := say(ctx, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_DownloadDatabase{
 		DownloadDatabase: &homev1.DownloadDatabaseRequest{
-			Token: source.GetToken(), Signature: cloud.SignMove(conn.Binding()), Cpace: started.CPace,
+			Token: o.source.GetToken(), Signature: o.cloud.SignMove(conn.Binding()), Cpace: started.CPace,
 		},
 	}}); err != nil {
 		return err
 	}
-	first, err := readAnswer(ctx, conn, firstPieceTimeout)
+	timeout := firstPieceTimeout
+	if o.isAsking {
+		timeout = codeTimeout
+	}
+	first, err := readAnswer(ctx, conn, timeout)
 	if err != nil {
 		return err
 	}
-	// Otherwise the old computer doesn't ask for approval, because it's an older version or the household only uses apps that
-	// can't approve moves. A changed cloud could pretend that too, but refusing it would keep those from moving at all. See
-	// "What it doesn't protect against" in docs/encryption.md.
-	if check := first.GetDownloadDatabase(); check != nil {
+	check := first.GetDownloadDatabase()
+	// The old computer doesn't ask if it's an older version or the household only uses apps that can't approve moves. A
+	// changed cloud could pretend that too, but always refusing it would keep those from moving at all. See "What it doesn't
+	// protect against" in docs/encryption.md.
+	//
+	// Records that are here already say if the household has moves approved. Without this, made-up ones could take their
+	// place, let in a stranger, and have this server restore a backup of the real ones for them.
+	if check == nil && o.mustAsk {
+		return errors.New("the old computer didn't ask for the code, although this household has moves approved")
+	}
+	if check != nil {
 		confirmation, wrong := started.Finish(check.GetCpace(), check.GetConfirmation())
-		if wrong == nil {
-			onApproved()
-		}
 		// Without one, this tells the old computer that the owner typed another code.
 		if err := say(ctx, conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_FinishDownload{
 			FinishDownload: &homev1.FinishDownloadRequest{Confirmation: confirmation},
@@ -261,6 +313,7 @@ func download(ctx context.Context, cloud MoveCloud, source *cloudv1.MoveSource, 
 		if wrong != nil {
 			return errors.Join(errNotApproved, wrong)
 		}
+		o.onApproved()
 		if first, err = readAnswer(ctx, conn, firstPieceTimeout); err != nil {
 			return err
 		}

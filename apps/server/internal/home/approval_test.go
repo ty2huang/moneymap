@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http/httptest"
 	"slices"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -55,10 +56,17 @@ func (m approvedMove) approve(t *testing.T, code string, change ...func(*homev1.
 // keepMoving has a computer try for as long as the test runs, and gives what it reports.
 func keepMoving(t *testing.T, to *Home, cloud moveCloud) (next func() cloudv1.MoveProgress) {
 	t.Helper()
+	return keepMovingWith(t, to, func(cloud moveCloud) MoveCloud { return cloud }, cloud)
+}
+
+func keepMovingWith(
+	t *testing.T, to *Home, change func(moveCloud) MoveCloud, cloud moveCloud,
+) (next func() cloudv1.MoveProgress) {
+	t.Helper()
 	cloud.reports = make(chan cloudv1.MoveProgress, 100)
 	ctx, stop := context.WithCancel(t.Context())
 	stopped := make(chan error, 1)
-	go func() { stopped <- to.RunMoves(ctx, cloud) }()
+	go func() { stopped <- to.RunMoves(ctx, change(cloud)) }()
 	t.Cleanup(func() {
 		stop()
 		if err := <-stopped; err != nil {
@@ -219,5 +227,110 @@ func TestAnotherComputerCantUseTheApproval(t *testing.T) {
 	}
 	if left := arrivals(t, thief); len(left) > 0 {
 		t.Errorf("got %v", left)
+	}
+}
+
+// Its owner would hear that it failed, so it mustn't go on.
+func TestAnApprovalEndsWithItsConnection(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	next := keepMoving(t, m.to, m.cloud)
+	next()
+	code := m.to.MoveCode()
+	next() // so that there are seconds until the next try
+	conn := dialHome(t, m.from, m.fromURL)
+	if err := say(t.Context(), conn, &homev1.ClientMessage{Message: &homev1.ClientMessage_ApproveMove{
+		ApproveMove: &homev1.ApproveMoveRequest{
+			AccessToken: issue(t, m.key, oneHousehold, time.Now()), Device: m.phone.Prove(m.phone.Start(), conn.Binding()),
+			MoveId: oneMove, Code: code,
+		},
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	// Giving up on an answer closes the connection.
+	ctx, cancel := context.WithTimeout(t.Context(), 200*time.Millisecond)
+	defer cancel()
+	if _, err := conn.Read(ctx); err == nil {
+		t.Error("got an answer before the new computer used the code")
+	}
+	if progress := next(); progress != notApproved {
+		t.Errorf("got %v", progress)
+	}
+}
+
+// slowCloud doesn't take the report that a move was approved.
+type slowCloud struct{ moveCloud }
+
+func (c slowCloud) ReportMove(ctx context.Context, id string, progress cloudv1.MoveProgress) error {
+	if progress == cloudv1.MoveProgress_MOVE_PROGRESS_COPYING {
+		<-ctx.Done()
+		return ctx.Err()
+	}
+	return c.moveCloud.ReportMove(ctx, id, progress)
+}
+
+func TestASlowCloudDoesntWasteTheCode(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	next := keepMovingWith(t, m.to, func(cloud moveCloud) MoveCloud { return slowCloud{cloud} }, m.cloud)
+	next()
+	if answer := m.approve(t, m.to.MoveCode()); answer.GetDone() == nil {
+		t.Errorf("got %v", answer)
+	}
+	progress := next()
+	for progress == notApproved {
+		progress = next()
+	}
+	if progress != cloudv1.MoveProgress_MOVE_PROGRESS_READY {
+		t.Errorf("got %v", progress)
+	}
+}
+
+// A changed cloud could otherwise have the household's own computer replace its records with some that let a stranger in, who
+// then restores a backup of the real ones there.
+func TestAComputerWithApprovedMovesOnlyTakesRecordsForItsCode(t *testing.T) {
+	t.Parallel()
+	real := startApprovedMove(t)
+	fake := startMove(t, t.TempDir())
+	assign(t, real.from, real.movingIn(anotherMove))
+	cloud := fake.cloud
+	cloud.source = &cloudv1.MoveSource{
+		Url: fake.fromURL, ChannelKey: fake.from.options.ChannelKey.Public(),
+		Token: moveToken(t, fake.key, cloud.ID(), oneMove, "move"),
+	}
+	next := keepMoving(t, real.from, cloud)
+	if progress := next(); progress != cloudv1.MoveProgress_MOVE_PROGRESS_SOURCE_UNREACHABLE {
+		t.Errorf("got %v", progress)
+	}
+	if left := arrivals(t, real.from); len(left) > 0 {
+		t.Errorf("got %v", left)
+	}
+}
+
+type countingCloud struct {
+	moveCloud
+	asked *atomic.Int32
+}
+
+func (c countingCloud) MoveSource(ctx context.Context, id string) (*cloudv1.MoveSource, error) {
+	c.asked.Add(1)
+	return c.moveCloud.MoveSource(ctx, id)
+}
+
+func TestTheCloudCantHurryTheTriesOfACode(t *testing.T) {
+	t.Parallel()
+	m := startApprovedMove(t)
+	var asked atomic.Int32
+	next := keepMovingWith(t, m.to, func(cloud moveCloud) MoveCloud { return countingCloud{cloud, &asked} }, m.cloud)
+	next()
+	started := time.Now()
+	for i := 0; time.Since(started) < tryCodeAfter/2; i++ {
+		changed := m.movingIn(oneMove)
+		changed.Tunnel = &cloudv1.Tunnel{Hostname: string(rune('a' + i%2))}
+		assign(t, m.to, changed)
+		time.Sleep(20 * time.Millisecond)
+	}
+	if tries := asked.Load(); tries != 1 {
+		t.Errorf("tried %d times", tries)
 	}
 }

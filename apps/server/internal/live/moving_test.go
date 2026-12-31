@@ -54,6 +54,19 @@ func TestAnApprovalEndsOnceItsAppHeardThatItFailed(t *testing.T) {
 		t.Errorf("got %v, or it can't be used again after a lost connection", err)
 	}
 
+	same, other := given(), given()
+	move.giveBack(used)
+	move.put(same)
+	if err := <-same.outcome; err != nil || move.take() != used {
+		t.Errorf("got %v for the code that a computer has used, or it doesn't count any more", err)
+	}
+	// While that computer copies them again.
+	other.code = "222222"
+	move.put(other)
+	if !move.giveBack(used) || move.take() != other {
+		t.Error("the newest code doesn't count")
+	}
+
 	first, second := given(), given()
 	move.put(first)
 	move.put(second)

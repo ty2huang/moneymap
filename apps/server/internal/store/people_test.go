@@ -374,11 +374,36 @@ func TestMovesKeepNeedingApproval(t *testing.T) {
 		return s
 	}
 	s, backup := open("household.db"), filepath.Join(dir, "backup.db")
-	if s.MovesNeedApproval() {
+	needsIt := func(name string) bool {
+		t.Helper()
+		needsIt, err := NeedsMoveApproval(t.Context(), filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return needsIt
+	}
+	if s.MovesNeedApproval() || needsIt("household.db") || needsIt("missing.db") {
 		t.Error("nobody has an app that can approve one")
 	}
-	if err := errors.Join(s.Snapshot(t.Context(), backup), s.HaveMovesApproved(t.Context()), s.Close()); err != nil {
+	if err := s.Snapshot(t.Context(), backup); err != nil {
 		t.Fatal(err)
+	}
+	run := func(query string) {
+		t.Helper()
+		if _, err := s.sql.ExecContext(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("CREATE TRIGGER full BEFORE UPDATE ON household BEGIN SELECT RAISE(ABORT, 'the disk is full'); END")
+	if err := s.HaveMovesApproved(t.Context()); err == nil || !s.MovesNeedApproval() {
+		t.Errorf("got %v, or it doesn't hold until the restart", err)
+	}
+	run("DROP TRIGGER full")
+	if err := errors.Join(s.HaveMovesApproved(t.Context()), s.Close()); err != nil {
+		t.Fatal(err)
+	}
+	if !needsIt("household.db") || needsIt("backup.db") {
+		t.Error("read it wrongly from records that aren't open")
 	}
 	s = open("household.db")
 	if !s.MovesNeedApproval() {

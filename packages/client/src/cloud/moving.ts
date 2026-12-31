@@ -54,6 +54,13 @@ export function moveText({ serverLabel, state }: ServerMove, oldComputer: string
 
 export const MOVE_CODE_LENGTH = 6;
 
+// These are for owners while the state is NOT_APPROVED. The first is beside where they enter the code, and the second where
+// the household can't be opened.
+export const seeCodeText = ({ serverLabel }: ServerMove) =>
+  `Open MoneyMap Server on ${serverLabel} to see its code.`;
+export const howToApprove = ({ serverLabel }: ServerMove) =>
+  `To go on, choose “Manage household” and enter the code that ${serverLabel} shows.`;
+
 interface TypedCode {
   move: ServerMove;
   oldComputer: string;
@@ -99,6 +106,8 @@ function whyNotApproved(
       return `${serverLabel} didn’t answer. Check that it’s on and shows a code, then try again.`;
     case "no-move":
       return "This move was cancelled or is already done.";
+    case "failed":
+      return `${oldComputer} had a problem. Check that its disk has room, then try again.`;
     case "refused":
       return `${oldComputer} didn’t accept this device. Use one that you’ve opened the household on.`;
   }

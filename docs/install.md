@@ -32,7 +32,7 @@ curl -fsSL https://github.com/ty2huang/moneymap/releases/latest/download/install
 
 ## Move to another computer
 
-Install MoneyMap Server on the new computer. On the Household page, choose **Move to another computer** and enter the new computer's pairing code. The new computer then shows another code. Enter it on the same page to let the old computer send its records. Leave both computers on until the move finishes.
+Install MoneyMap Server on the new computer. On the Household page, choose **Move to another computer** and enter the new computer's pairing code. The new computer then shows another code. Enter it on the same page to let the old computer send its records. If a phone doesn't ask for it, update the app or use the web app. Leave both computers on until the move finishes.
 
 MoneyMap copies your current records and tries to make a verified backup in the new computer's local `backups` folder. The move can finish while that backup is still pending. If the server is busy or the backup fails, it reports the problem and tries again. Run `moneymap-server status` to check for problems and `moneymap-server backup list` to confirm the new backup is there.
 

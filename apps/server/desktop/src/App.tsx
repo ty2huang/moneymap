@@ -177,7 +177,7 @@ function Running({
     if (status.update && isUpdating(status.update)) return <Updating status={status} />;
     return (
       <>
-        {status.movingIn ? <MovingIn code={status.moveCode} /> : <Unpaired status={status} />}
+        {status.movingIn ? <MovingIn status={status} /> : <Unpaired status={status} />}
         {needsUpdate(status) && (
           <div className="rows">
             <UpdateRow status={status} isFocused={lastOpen === "update"} onOpen={show} />
@@ -258,8 +258,14 @@ function Down() {
   );
 }
 
-function MovingIn({ code }: { code: string }) {
-  if (!code) {
+const WebApp = ({ origin }: { origin: string }) => (
+  <button type="button" className="link" onClick={() => openInBrowser(origin)}>
+    {new URL(origin).host}
+  </button>
+);
+
+function MovingIn({ status: { moveCode, webOrigin } }: { status: GetStatusResponse }) {
+  if (!moveCode) {
     return (
       <Hero mood="busy" title="Your household is moving here">
         Leave both computers on until it’s done. Usually that takes a few minutes.
@@ -269,10 +275,11 @@ function MovingIn({ code }: { code: string }) {
   return (
     <>
       <Hero title="Move your household here">
-        Type this code on the Household page in MoneyMap. Leave both computers on.
+        Type this code on the Household page at <WebApp origin={webOrigin} />. Leave both computers
+        on.
       </Hero>
       <output className="pairing-code" aria-label="Code">
-        {code}
+        {moveCode}
       </output>
     </>
   );
@@ -289,11 +296,7 @@ function Unpaired({ status: { pairingCode, webOrigin } }: { status: GetStatusRes
   return (
     <>
       <Hero title="Pair this computer">
-        Sign in at{" "}
-        <button type="button" className="link" onClick={() => openInBrowser(webOrigin)}>
-          {new URL(webOrigin).host}
-        </button>
-        , create a household and type this code
+        Sign in at <WebApp origin={webOrigin} />, create a household and type this code
       </Hero>
       <output className="pairing-code" aria-label="Pairing code">
         {pairingCode}

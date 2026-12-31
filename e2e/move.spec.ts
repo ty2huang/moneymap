@@ -20,8 +20,9 @@ test("a household moves to the computer whose code an owner types", async ({ con
   await move.getByRole("button", { name: "Rename" }).click();
   await move.getByLabel("Computer name").fill("Attic PC");
   await move.getByRole("button", { name: "Move", exact: true }).click();
+  await expect(move).toBeHidden();
 
-  const code = page.getByLabel("Enter the code that MoneyMap Server shows on Attic PC");
+  const code = page.getByLabel("Enter the code it shows");
   const isRight = page.getByRole("button", { name: "It’s the right computer" });
   // Older servers don't ask for a code.
   if (process.env.MONEYMAP_SERVER) await expect(code.or(isRight)).toBeVisible({ timeout: 60_000 });

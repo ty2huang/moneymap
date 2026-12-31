@@ -2,7 +2,6 @@ import { securityCode } from "@moneymap/client/channel/securityCode";
 import { HouseholdAccess } from "@moneymap/client/cloud/access";
 import { fetchMe } from "@moneymap/client/cloud/calls";
 import { HouseholdClient } from "@moneymap/client/data/client";
-import { approveMove } from "@moneymap/client/data/oneOff";
 import { inviteKeyOf } from "@moneymap/client/identity/invite";
 import type { GetMeResponse, Household } from "@moneymap/contract/cloud";
 import { onlineManager, QueryClientProvider } from "@tanstack/react-query";
@@ -21,23 +20,11 @@ import { HouseholdPage } from "./HouseholdPage";
 import { knownServers } from "./knownServers";
 import { OutsideActions } from "./OutsideActions";
 import { RequestDialog } from "./RequestDialog";
-import {
-  base64,
-  identity,
-  OnLinkedDevice,
-  refusal,
-  renderWithQueries,
-  stubCloud,
-  thisDevice,
-} from "./testCloud";
+import { base64, identity, refusal, renderWithQueries, stubCloud, thisDevice } from "./testCloud";
 import { useMe } from "./useMe";
 import { rememberSignedIn, wasSignedIn } from "./wasSignedIn";
 
 vi.mock("./deviceStore");
-vi.mock(import("@moneymap/client/data/oneOff"), async (original) => ({
-  ...(await original()),
-  approveMove: vi.fn(),
-}));
 
 const keyOf = (n: number) => new Uint8Array(32).fill(n);
 const channelKey = base64(keyOf(1));
@@ -815,52 +802,6 @@ test.each([
   fireEvent.click(screen.getByRole("button", { name: "Cancel move" }));
   await waitFor(() => expect(screen.queryByText("Moving to New PC")).toBeNull());
   expect(cancelled).toHaveBeenCalledWith({ householdId: "h_1" });
-});
-
-test("an owner lets the records go to the computer that shows the code, and others wait", async () => {
-  const move = { id: "m_1", serverLabel: "New PC", state: "MOVE_STATE_NOT_APPROVED" };
-  stubCloud({
-    GetHousehold: () => ({
-      household: { id: "h_1", server: { label: "Office PC", state: "SERVER_STATE_ONLINE" }, move },
-      members: [
-        { user, role: "ROLE_OWNER" },
-        { user: { id: "u_2", name: "Sam Park" }, role: "ROLE_EDITOR" },
-      ],
-    }),
-    CreateAccessToken: () => ({ accessToken: "t", url: "wss://home.example/ws", channelKey }),
-  });
-  const renderFor = (userId: string) =>
-    renderApp(
-      <OnLinkedDevice user={{ ...user, id: userId }}>
-        <HouseholdPage householdId="h_1" userId={userId} />
-      </OnLinkedDevice>,
-    );
-  const label = "Enter the code that MoneyMap Server shows on New PC";
-  const waiting = "Waiting for an owner to enter the code that New PC shows.";
-  renderFor("u_2");
-  expect(await screen.findByText(waiting)).toBeDefined();
-  expect(screen.queryByLabelText(label)).toBeNull();
-  cleanup();
-
-  renderFor("u_1");
-  const copy = async () =>
-    fireEvent.click(await screen.findByRole("button", { name: "Copy the records" }));
-  await copy();
-  expect(screen.getByRole("alert").textContent).toContain("Enter the 6 characters");
-  expect(approveMove).not.toHaveBeenCalled();
-
-  vi.mocked(approveMove).mockResolvedValueOnce("wrong-code").mockResolvedValueOnce("approved");
-  type(label, "abc235");
-  await copy();
-  expect(await screen.findByText(/^That’s not the code it shows/)).toBeDefined();
-  type(label, "ABC234");
-  await copy();
-  expect(await screen.findByText(/^Copying the records/)).toBeDefined();
-  expect(screen.queryByLabelText(label)).toBeNull();
-  expect(vi.mocked(approveMove).mock.calls.map(([, typed]) => typed)).toEqual([
-    { moveId: "m_1", code: "ABC235" },
-    { moveId: "m_1", code: "ABC234" },
-  ]);
 });
 
 test("says that another owner started a move, and what to do with an old new computer", async () => {

@@ -1,5 +1,6 @@
 // Package typedcode is for codes that one screen shows and a person types somewhere else. The two sides then show each
-// other that they have the same one, without giving anyone in between more than one guess. That's CPace.
+// other that they have the same one. That's CPace. Someone in between, or in place of one side, can make one guess in each
+// exchange and learns if it was right, so limit how many there can be.
 package typedcode
 
 import (

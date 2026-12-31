@@ -19,8 +19,8 @@ interface Conversation {
 
 type OpenSocket = (url: string) => WebSocket;
 
-// The server ends connections like these sooner, so an answer after this isn't coming.
-const LASTS_MS = 30_000;
+// The server ends connections like these within 30 seconds, and starting one can take 15. An answer after this isn't coming.
+const LASTS_MS = 45_000;
 
 function converse<T>(
   access: Access,
@@ -133,6 +133,7 @@ export type MoveApproval =
   // The new computer didn't try the code.
   | "no-computer"
   | "no-move"
+  | "failed"
   | "refused";
 
 // Has the household's computer send its records to the one that shows this code. It answers once that one has tried the code.
@@ -163,6 +164,7 @@ const APPROVAL_ERRORS: Partial<Record<pb.Error_Code, MoveApproval>> = {
   [pb.Error_Code.INVALID]: "wrong-code",
   [pb.Error_Code.UNAVAILABLE]: "no-computer",
   [pb.Error_Code.NOT_FOUND]: "no-move",
+  [pb.Error_Code.INTERNAL]: "failed",
 };
 
 const MAX_NAME_BYTES = 200;

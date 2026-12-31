@@ -1,7 +1,6 @@
-import { moveText } from "@moneymap/client/cloud/moving";
 import { updateSteps } from "@moneymap/client/cloud/serverStates";
 import type { Member } from "@moneymap/client/data/model";
-import { type HomeServer, MoveState, type ServerMove, ServerState } from "@moneymap/contract/cloud";
+import { type HomeServer, type ServerMove, ServerState } from "@moneymap/contract/cloud";
 import { Link } from "@tanstack/react-router";
 import type { ReactNode } from "react";
 import { DOWNLOADS, SERVER } from "../download/server";
@@ -24,24 +23,11 @@ export function ServerUpdate({ householdId, name, server, move, owners }: Props)
   const computer = <strong>{server.label}</strong>;
   if (server.state === ServerState.UPDATING) return <Updating name={name} server={server} />;
   if (move) {
-    const isWaiting = move.state === MoveState.NOT_APPROVED;
     return (
       <Notice title={`${name} is moving to ${move.serverLabel}`}>
-        {isWaiting ? (
-          <p>{moveText(move, server.label)}</p>
-        ) : (
-          <p>The records open again once they’re copied from {computer}.</p>
-        )}
+        <p>The records open again once they’re copied from {computer}.</p>
         <p className="unreach-foot">
-          {isWaiting && !owners ? (
-            <>
-              Enter it on the <Link to="/household">Household</Link> page.
-            </>
-          ) : (
-            <>
-              The <Link to="/household">Household</Link> page shows how it goes.
-            </>
-          )}
+          The <Link to="/household">Household</Link> page shows how it goes.
         </p>
       </Notice>
     );

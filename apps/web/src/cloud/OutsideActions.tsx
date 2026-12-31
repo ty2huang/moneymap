@@ -1,4 +1,4 @@
-import { moveText } from "@moneymap/client/cloud/moving";
+import { howToApprove, moveText } from "@moneymap/client/cloud/moving";
 import { type Household, MoveState } from "@moneymap/contract/cloud";
 import { useState } from "react";
 import { useHousehold } from "../app/household";
@@ -19,10 +19,11 @@ interface Props {
 // What the person can do while the household can't be shown.
 export function OutsideActions(props: Props) {
   const { householdId, others, onOpen, onManage, onDevices } = props;
-  const { client } = useHousehold();
+  const { client, me } = useHousehold();
   // Another owner may start a move, which is why the household can't be shown then.
   const { data: details } = useHouseholdDetails(householdId, { isWatched: true });
   const { move, server } = details?.household ?? {};
+  const isApprover = me?.role === "owner" && move?.state === MoveState.NOT_APPROVED;
   const [losing, setLosing] = useState<{ edits: number; action: () => void } | null>(null);
   // It may never connect again, so waiting until they're saved isn't an option here.
   const askFirst = (action: () => void) => () => {
@@ -34,9 +35,12 @@ export function OutsideActions(props: Props) {
     <div className="outside-actions">
       {move && (
         <p className="outside-note">
-          {move.state === MoveState.NOT_APPROVED
-            ? moveText(move, server?.label ?? "")
-            : `Its records are moving to ${move.serverLabel}. This page opens once that’s done.`}
+          Its records are moving to {move.serverLabel}.{" "}
+          {isApprover
+            ? howToApprove(move)
+            : move.state === MoveState.NOT_APPROVED
+              ? moveText(move, server?.label ?? "")
+              : "This page opens once that’s done."}
         </p>
       )}
       {others.map(({ id, name }) => (

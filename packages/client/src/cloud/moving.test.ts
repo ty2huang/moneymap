@@ -54,6 +54,7 @@ test.each<[MoveApproval, RegExp | null]>([
   ["wrong-code", /not the code/],
   ["no-computer", /^New PC didn’t answer/],
   ["no-move", /cancelled or is already done/],
+  ["failed", /^Office PC had a problem/],
   ["refused", /^Office PC didn’t accept this device/],
 ])("tells an owner that the code was %s", async (outcome, text) => {
   vi.mocked(approveMove).mockResolvedValue(outcome);

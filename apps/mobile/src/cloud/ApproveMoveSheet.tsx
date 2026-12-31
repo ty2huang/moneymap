@@ -1,6 +1,11 @@
 import { householdKey } from "@moneymap/client/cloud/household";
 import type { HouseholdDetails } from "@moneymap/client/cloud/members";
-import { approve, MOVE_CODE_LENGTH, startCopying } from "@moneymap/client/cloud/moving";
+import {
+  approve,
+  MOVE_CODE_LENGTH,
+  seeCodeText,
+  startCopying,
+} from "@moneymap/client/cloud/moving";
 import type { ServerMove } from "@moneymap/contract/cloud";
 import { useMutation } from "@tanstack/react-query";
 import { useState } from "react";
@@ -22,7 +27,8 @@ interface Props {
   onClose: () => void;
 }
 
-// For an owner, who shows the old computer with this which one the household moves to.
+// For an owner, who shows the old computer with this which one the household moves to. Only show it while the move isn't
+// approved, which is also how it closes once it is.
 export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Props) {
   const { linked } = useLinked();
   const queryKey = householdKey(householdId);
@@ -49,16 +55,17 @@ export function ApproveMoveSheet({ householdId, move, oldComputer, onClose }: Pr
   });
   const submit = () => {
     if (send.isPending) return;
-    if (code.length === MOVE_CODE_LENGTH) send.mutate(undefined, { onSuccess: close });
-    else setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
-  };
-  const close = (whyNot: string | null) => {
-    if (!whyNot) onClose();
+    if (code.length !== MOVE_CODE_LENGTH) {
+      setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
+      return;
+    }
+    setProblem(undefined);
+    send.mutate();
   };
   return (
     <Sheet title={`Move to ${move.serverLabel}`} isBusy={send.isPending} onClose={onClose}>
       <SheetBody>
-        <Txt color={colors.text2}>Open MoneyMap Server on {move.serverLabel} to see its code.</Txt>
+        <Txt color={colors.text2}>{seeCodeText(move)}</Txt>
         <CodeField
           label="Enter the code it shows"
           length={MOVE_CODE_LENGTH}

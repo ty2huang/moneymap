@@ -1,7 +1,7 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CANCEL_MOVE_PROBLEMS } from "@moneymap/client/cloud/household";
 import type { HouseholdDetails } from "@moneymap/client/cloud/members";
-import { moveText } from "@moneymap/client/cloud/moving";
+import { moveText, seeCodeText } from "@moneymap/client/cloud/moving";
 import {
   canUpdateNow,
   isServerOnline,
@@ -70,6 +70,8 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
   const { server, move } = household;
   const { label, version, state } = server;
   const asksForCode = isOwner && move?.state === MoveState.NOT_APPROVED;
+  // So that the sheet doesn't come back by itself if an owner has to approve again.
+  if (isApproving && !asksForCode) setIsApproving(false);
   const note = versionNote(server);
   const facts: Fact[] = [
     statusFact(server),
@@ -86,7 +88,7 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
         <Card isPadded style={styles.moving}>
           <Txt look="strong">Moving to {move.serverLabel}</Txt>
           <Txt look="label" accessibilityLiveRegion="polite">
-            {moveText(move, label)}
+            {asksForCode ? seeCodeText(move) : moveText(move, label)}
           </Txt>
           {isOwner && move.state !== MoveState.FINISHING && (
             <ButtonRow>
@@ -137,6 +139,7 @@ export function ServerCard({ householdId, details, isOwner }: Props) {
       </Card>
       {isApproving && asksForCode && (
         <ApproveMoveSheet
+          key={move.id}
           householdId={householdId}
           move={move}
           oldComputer={label}

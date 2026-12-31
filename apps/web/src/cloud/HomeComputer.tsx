@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CANCEL_MOVE_PROBLEMS } from "@moneymap/client/cloud/household";
-import { moveText } from "@moneymap/client/cloud/moving";
+import { moveText, seeCodeText } from "@moneymap/client/cloud/moving";
 import {
   canUpdateNow,
   isServerOnline,
@@ -165,7 +165,7 @@ function Moving({ householdId, isOwner, move, oldComputer, onCancel }: MovingPro
       <Icon name="transfer" size={18} />
       <div role="status">
         <strong>Moving to {move.serverLabel}</strong>
-        {!asksForCode && <p>{moveText(move, oldComputer)}</p>}
+        <p>{asksForCode ? seeCodeText(move) : moveText(move, oldComputer)}</p>
       </div>
       {isOwner && move.state !== MoveState.FINISHING && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel}>

@@ -4,7 +4,6 @@ import { approve, MOVE_CODE_LENGTH, startCopying } from "@moneymap/client/cloud/
 import type { ServerMove } from "@moneymap/contract/cloud";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type SubmitEvent, useState } from "react";
-import { SERVER } from "../download/server";
 import { Field } from "../ui/Dialog";
 import { focusIfLost } from "../ui/focus";
 import { accessTokens } from "./api";
@@ -45,16 +44,16 @@ export function ApproveMove({ householdId, move, oldComputer }: Props) {
   const submit = (e: SubmitEvent) => {
     e.preventDefault();
     if (send.isPending) return;
-    if (code.length === MOVE_CODE_LENGTH) send.mutate();
-    else setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
+    if (code.length !== MOVE_CODE_LENGTH) {
+      setProblem(`Enter the ${MOVE_CODE_LENGTH} characters that it shows.`);
+      return;
+    }
+    setProblem(undefined);
+    send.mutate();
   };
   return (
     <form className="approve-move" noValidate onSubmit={submit}>
-      <Field
-        label={`Enter the code that ${SERVER.name} shows on ${move.serverLabel}`}
-        error={problem}
-        isAnnounced
-      >
+      <Field label="Enter the code it shows" error={problem} isAnnounced>
         {(field) => (
           <CodeInput
             {...field}

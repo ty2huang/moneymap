@@ -49,8 +49,8 @@ type approval struct {
 	code string
 	// Gets how the first try went.
 	outcome chan error
-	// No computer tried it in time, and the app has heard so. Needs moveOut.approving.
-	isOver bool
+	// These need moveOut.approving. A computer has shown that it has the code, or none did in time and the app has heard so.
+	isUsed, isOver bool
 }
 
 func (a *approval) tell(outcome error) {
@@ -95,12 +95,17 @@ func (m *moveOut) beforeSending(change func() error) error {
 	return change()
 }
 
-// put replaces the last approval, whose app then hears that no computer used it.
+// put replaces the last approval, whose app then hears that no computer used it. If one did, and this has the same code, it
+// already does what this one is for.
 func (m *moveOut) put(next *approval) {
 	m.approving.Lock()
 	defer m.approving.Unlock()
-	if m.approved != nil {
-		m.approved.tell(errNoComputer)
+	if last := m.approved; last != nil {
+		if last.isUsed && last.code == next.code {
+			next.tell(nil)
+			return
+		}
+		last.tell(errNoComputer)
 	}
 	m.approved = next
 }
@@ -121,10 +126,15 @@ func (m *moveOut) giveBack(taken *approval) bool {
 	if taken.isOver {
 		return false
 	}
-	if m.approved == nil {
+	taken.isUsed = true
+	taken.tell(nil)
+	switch waiting := m.approved; {
+	case waiting == nil:
+		m.approved = taken
+	case waiting.code == taken.code:
+		waiting.tell(nil)
 		m.approved = taken
 	}
-	taken.tell(nil)
 	return true
 }
 
@@ -192,11 +202,14 @@ func (s *session) waitForMove(ctx context.Context, request *homev1.ApproveMoveRe
 	if _, err := s.meet(ctx, access, request.GetDevice()); err != nil {
 		return err
 	}
+	s.haveMovesApproved(ctx)
 	if !typedcode.IsCode(request.GetCode()) {
 		return errBadCode
 	}
 	given := &approval{code: request.GetCode(), outcome: make(chan error, 1)}
 	move.put(given)
+	// Nothing else comes from the app, so this only ends early once the connection is lost.
+	ctx = s.socket.CloseRead(ctx)
 	select {
 	case outcome := <-given.outcome:
 		return outcome

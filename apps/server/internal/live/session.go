@@ -195,10 +195,7 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	}
 	s.protocol = hello.GetProtocol()
 	if s.protocol >= approvalProtocol && access.Device != nil {
-		if err := s.hub.store.HaveMovesApproved(ctx); err != nil {
-			slog.Error("remembering that moves need approval", "error", err)
-			return refuse(homev1.Refused_REASON_BUSY)
-		}
+		s.haveMovesApproved(ctx)
 	}
 	welcome, err := s.welcome(ctx, access.Member, min(hello.GetProtocol(), Protocol))
 	if errors.Is(err, store.ErrWrongHousehold) {
@@ -210,6 +207,14 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	}
 	s.send(msg.GetRequestId(), welcome)
 	return access, true
+}
+
+// haveMovesApproved lets the app in even if that can't be saved, so that people can still see their records when the disk is
+// full. The next app tries again.
+func (s *session) haveMovesApproved(ctx context.Context) {
+	if err := s.hub.store.HaveMovesApproved(ctx); err != nil {
+		slog.Error("remembering that moves need approval", "error", err)
+	}
 }
 
 func (s *session) refuse(ctx context.Context, requestID uint32, reason homev1.Refused_Reason) {
