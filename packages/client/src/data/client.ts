@@ -32,7 +32,7 @@ import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
 import { recordsForReview, reviewDetails } from "./review";
 
-export const PROTOCOL = 4;
+export const PROTOCOL = 5;
 // The oldest one this app can use. People with an older server can't do anything until it's updated, so only raise this to
 // one that a released server knows, and that people had a few days to get.
 const OLDEST_SERVER_PROTOCOL = 4;

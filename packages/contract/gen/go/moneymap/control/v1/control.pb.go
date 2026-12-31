@@ -298,6 +298,9 @@ type GetStatusResponse struct {
 	Update   *UpdateStatus `protobuf:"bytes,10,opt,name=update,proto3" json:"update,omitempty"`
 	// Whether the household only lets in devices that it knows. Until then, StartOwnerRecovery isn't needed and fails.
 	ChecksDevices bool `protobuf:"varint,11,opt,name=checks_devices,json=checksDevices,proto3" json:"checks_devices,omitempty"`
+	// Six letters and numbers, which an owner has to type in MoneyMap before the household can move here. Empty unless the old
+	// computer waits for that.
+	MoveCode      string `protobuf:"bytes,12,opt,name=move_code,json=moveCode,proto3" json:"move_code,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -407,6 +410,13 @@ func (x *GetStatusResponse) GetChecksDevices() bool {
 		return x.ChecksDevices
 	}
 	return false
+}
+
+func (x *GetStatusResponse) GetMoveCode() string {
+	if x != nil {
+		return x.MoveCode
+	}
+	return ""
 }
 
 type UpdateStatus struct {
@@ -1938,7 +1948,7 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\x14KIND_OTHER_HOUSEHOLD\x10\x19\x12\x16\n" +
 	"\x12KIND_NEWER_VERSION\x10\x1a\"D\n" +
 	"\x10GetStatusRequest\x120\n" +
-	"\x14without_pairing_code\x18\x01 \x01(\bR\x12withoutPairingCode\"\xa9\x03\n" +
+	"\x14without_pairing_code\x18\x01 \x01(\bR\x12withoutPairingCode\"\xc6\x03\n" +
 	"\x11GetStatusResponse\x12\x18\n" +
 	"\aversion\x18\x01 \x01(\tR\aversion\x12#\n" +
 	"\rcomputer_name\x18\x02 \x01(\tR\fcomputerName\x12\x1d\n" +
@@ -1952,7 +1962,8 @@ const file_moneymap_control_v1_control_proto_rawDesc = "" +
 	"\tmoving_in\x18\t \x01(\bR\bmovingIn\x129\n" +
 	"\x06update\x18\n" +
 	" \x01(\v2!.moneymap.control.v1.UpdateStatusR\x06update\x12%\n" +
-	"\x0echecks_devices\x18\v \x01(\bR\rchecksDevices\"\xa6\x01\n" +
+	"\x0echecks_devices\x18\v \x01(\bR\rchecksDevices\x12\x1b\n" +
+	"\tmove_code\x18\f \x01(\tR\bmoveCode\"\xa6\x01\n" +
 	"\fUpdateStatus\x12\x1d\n" +
 	"\n" +
 	"can_update\x18\x01 \x01(\bR\tcanUpdate\x12%\n" +

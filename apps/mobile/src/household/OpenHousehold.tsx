@@ -1,16 +1,17 @@
 import { HouseholdAccess, RENEW_EVERY_MS } from "@moneymap/client/cloud/access";
 import type { LinkedDevice } from "@moneymap/client/cloud/devices";
 import type { HouseholdDetails } from "@moneymap/client/cloud/members";
-import { moveText } from "@moneymap/client/cloud/moving";
+import { howToApprove, moveText } from "@moneymap/client/cloud/moving";
 import { blocksRecords, isServerOnline } from "@moneymap/client/cloud/serverStates";
 import { HouseholdClient, type Refusal, type UnsavedCommit } from "@moneymap/client/data/client";
 import type { Member } from "@moneymap/client/data/model";
 import { lookupsOf } from "@moneymap/client/investments/lookups";
-import type {
-  HomeServer,
-  Household as HouseholdMessage,
-  ServerMove,
-  User,
+import {
+  type HomeServer,
+  type Household as HouseholdMessage,
+  MoveState,
+  type ServerMove,
+  type User,
 } from "@moneymap/contract/cloud";
 import { type ReactNode, useState } from "react";
 import { useStore } from "zustand";
@@ -336,11 +337,15 @@ function Finding(props: FindingProps) {
   const changes = unsaved === 1 ? "change is" : `${unsaved} changes are`;
   const kept = unsaved ? ` Your last ${changes} safe on this phone.` : "";
   if (move) {
+    const isApprover = owners === null && move.state === MoveState.NOT_APPROVED;
+    const text = isApprover
+      ? howToApprove(move)
+      : moveText(move, server?.label ?? "the old computer");
     return (
       <Outside
         icon="transfer"
         title={`${name} is moving to ${move.serverLabel}`}
-        text={`${moveText(move, server?.label ?? "the old computer")}${kept}`}
+        text={`${text}${kept}`}
         footer={footer}
       />
     );

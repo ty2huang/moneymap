@@ -1,6 +1,6 @@
 import { timestampDate } from "@bufbuild/protobuf/wkt";
 import { CANCEL_MOVE_PROBLEMS } from "@moneymap/client/cloud/household";
-import { moveText } from "@moneymap/client/cloud/moving";
+import { moveText, moveToApprove, seeCodeText } from "@moneymap/client/cloud/moving";
 import {
   canUpdateNow,
   isServerOnline,
@@ -12,6 +12,7 @@ import { useState } from "react";
 import { OnlineState } from "../backups/OnlineState";
 import { ServerCard, ServerRow } from "../backups/ServerCard";
 import { Icon } from "../ui/Icon";
+import { ApproveMove } from "./ApproveMove";
 import { households } from "./api";
 import type { CardProps } from "./Card";
 import { useHouseholdChange } from "./householdDetails";
@@ -99,17 +100,16 @@ export function HomeComputer({ householdId, details, isOwner }: CardProps) {
     >
       {move && (
         <Moving
+          householdId={householdId}
+          isOwner={isOwner}
           move={move}
           oldComputer={label}
-          onCancel={
-            isOwner
-              ? () =>
-                  change({
-                    save: () => households.cancelServerMove({ householdId }),
-                    done: "The move was cancelled",
-                    problems: CANCEL_MOVE_PROBLEMS,
-                  })
-              : undefined
+          onCancel={() =>
+            change({
+              save: () => households.cancelServerMove({ householdId }),
+              done: "The move was cancelled",
+              problems: CANCEL_MOVE_PROBLEMS,
+            })
           }
         />
       )}
@@ -151,23 +151,37 @@ function Version({ server }: { server: HomeServer }) {
 }
 
 interface MovingProps {
+  householdId: string;
+  isOwner: boolean;
   move: ServerMove;
   oldComputer: string;
-  onCancel: (() => void) | undefined;
+  onCancel: () => void;
 }
 
-function Moving({ move, oldComputer, onCancel }: MovingProps) {
+function Moving({ householdId, isOwner, move, oldComputer, onCancel }: MovingProps) {
+  const [before, setBefore] = useState<string>();
+  const toApprove = isOwner ? moveToApprove(move, before) : undefined;
+  if (toApprove !== before) setBefore(toApprove);
+  const asksForCode = isOwner && move.state === MoveState.NOT_APPROVED;
   return (
-    <div className="moving" role="status">
+    <div className="moving">
       <Icon name="transfer" size={18} />
-      <div>
+      <div role="status">
         <strong>Moving to {move.serverLabel}</strong>
-        <p>{moveText(move, oldComputer)}</p>
+        <p>{asksForCode ? seeCodeText(move) : moveText(move, oldComputer)}</p>
       </div>
-      {onCancel && move.state !== MoveState.FINISHING && (
+      {isOwner && move.state !== MoveState.FINISHING && (
         <button type="button" className="btn btn-secondary btn-sm" onClick={onCancel}>
           Cancel move
         </button>
+      )}
+      {toApprove && (
+        <ApproveMove
+          key={toApprove}
+          householdId={householdId}
+          move={move}
+          oldComputer={oldComputer}
+        />
       )}
     </div>
   );

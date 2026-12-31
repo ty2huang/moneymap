@@ -15,6 +15,7 @@ import (
 	"github.com/ty2huang/moneymap/apps/server/internal/identity"
 	"github.com/ty2huang/moneymap/apps/server/internal/recovery"
 	"github.com/ty2huang/moneymap/apps/server/internal/store"
+	"github.com/ty2huang/moneymap/apps/server/internal/typedcode"
 	homev1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/home/v1"
 	identityv1 "github.com/ty2huang/moneymap/packages/contract/gen/go/moneymap/identity/v1"
 )
@@ -153,20 +154,9 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		s.refuse(ctx, requestID, homev1.Refused_REASON_UNKNOWN_DEVICE)
 		return
 	}
-	answer := func(message *homev1.ServerMessage) error {
-		data, err := encode(requestID, message)
-		if err != nil {
-			return err
-		}
-		return s.writeSoon(ctx, data)
-	}
-	fail := func(problem *homev1.Error) {
-		_ = answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Error{Error: problem}})
-		_ = s.socket.Close(websocket.StatusPolicyViolation, "can't let them back in")
-	}
-	noCode := func() { fail(&homev1.Error{Code: homev1.Error_CODE_NOT_FOUND}) }
+	noCode := func() { s.failNow(ctx, requestID, &homev1.Error{Code: homev1.Error_CODE_NOT_FOUND}) }
 	if name := request.GetPersonName(); name == "" || len(name) > maxPersonName || strings.ContainsFunc(name, unicode.IsControl) {
-		fail(&homev1.Error{Code: homev1.Error_CODE_INVALID, Field: "person_name"})
+		s.failNow(ctx, requestID, &homev1.Error{Code: homev1.Error_CODE_INVALID, Field: "person_name"})
 		return
 	}
 	if s.hub.move.isTakingOver() {
@@ -183,7 +173,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		return
 	}
 	defer attempt.Close()
-	if err := answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Recover{Recover: &homev1.RecoverResponse{
+	if err := s.answerNow(ctx, requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Recover{Recover: &homev1.RecoverResponse{
 		Cpace: attempt.CPace, Confirmation: attempt.Confirmation,
 	}}}); err != nil {
 		return
@@ -205,7 +195,7 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 		s.refuse(ctx, requestID, homev1.Refused_REASON_BUSY)
 		return
 	}
-	if errors.Is(err, recovery.ErrNoCode) || errors.Is(err, recovery.ErrWrongCode) {
+	if errors.Is(err, recovery.ErrNoCode) || errors.Is(err, typedcode.ErrWrong) {
 		noCode()
 		return
 	}
@@ -220,6 +210,6 @@ func (s *session) recover(ctx context.Context, requestID uint32, request *homev1
 	}
 	s.hub.DropOutdated()
 	slog.Info("let an owner back in with the code on this computer")
-	_ = answer(&homev1.ServerMessage{Message: &homev1.ServerMessage_Done{Done: &homev1.Done{}}})
+	_ = s.answerNow(ctx, requestID, &homev1.ServerMessage{Message: &homev1.ServerMessage_Done{Done: &homev1.Done{}}})
 	_ = s.socket.Close(websocket.StatusNormalClosure, "")
 }

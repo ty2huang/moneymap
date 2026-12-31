@@ -54,7 +54,8 @@ a {
   font-weight: 400;
   color: var(--text-2);
 }
-#code {
+#code,
+#move-code {
   display: block;
   margin: 0 0 16px;
   padding: 16px;

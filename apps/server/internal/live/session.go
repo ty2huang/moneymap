@@ -22,13 +22,15 @@ import (
 
 const (
 	// Protocol is the newest version of the contract that this server knows. session.proto lists them.
-	Protocol = 4
+	Protocol = 5
 	// Every server works with the apps of all earlier versions, because people get new servers first.
 	oldestProtocol = 1
 	// The first one whose apps show which device they're on.
 	deviceProtocol = 3
 	// Older apps don't ask who owns a registered account.
 	ownerProtocol = 4
+	// The first one whose apps can approve a move.
+	approvalProtocol = 5
 
 	helloTimeout = 10 * time.Second
 	writeTimeout = 30 * time.Second
@@ -134,7 +136,7 @@ func (s *session) endAt(ends time.Time) {
 }
 
 func (s *session) hello(ctx context.Context) (Access, bool) {
-	downloadCtx := ctx
+	oneOffCtx := ctx
 	ctx, cancel := context.WithTimeout(ctx, helloTimeout)
 	defer cancel()
 	s.socket.SetReadLimit(maxHello)
@@ -149,11 +151,15 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 		return Access{}, false
 	}
 	if request := msg.GetDownloadDatabase(); request != nil {
-		s.download(downloadCtx, msg.GetRequestId(), request)
+		s.download(oneOffCtx, msg.GetRequestId(), request)
 		return Access{}, false
 	}
 	if request := msg.GetRecover(); request != nil {
 		s.recover(ctx, msg.GetRequestId(), request)
+		return Access{}, false
+	}
+	if request := msg.GetApproveMove(); request != nil {
+		s.approveMove(oneOffCtx, msg.GetRequestId(), request)
 		return Access{}, false
 	}
 	refuse := func(reason homev1.Refused_Reason) (Access, bool) {
@@ -188,6 +194,9 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 		return refuse(homev1.Refused_REASON_BUSY)
 	}
 	s.protocol = hello.GetProtocol()
+	if s.protocol >= approvalProtocol && access.Device != nil {
+		s.haveMovesApproved(ctx)
+	}
 	welcome, err := s.welcome(ctx, access.Member, min(hello.GetProtocol(), Protocol))
 	if errors.Is(err, store.ErrWrongHousehold) {
 		return refuse(homev1.Refused_REASON_NO_ACCESS)
@@ -198,6 +207,14 @@ func (s *session) hello(ctx context.Context) (Access, bool) {
 	}
 	s.send(msg.GetRequestId(), welcome)
 	return access, true
+}
+
+// haveMovesApproved lets the app in even if that can't be saved, so that people can still see their records when the disk is
+// full. home.Household tries again.
+func (s *session) haveMovesApproved(ctx context.Context) {
+	if err := s.hub.store.HaveMovesApproved(ctx); err != nil {
+		slog.Error("remembering that moves need approval", "error", err)
+	}
 }
 
 func (s *session) refuse(ctx context.Context, requestID uint32, reason homev1.Refused_Reason) {

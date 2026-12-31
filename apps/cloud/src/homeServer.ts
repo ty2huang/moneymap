@@ -679,7 +679,8 @@ export class HomeServer extends DurableObject<Env> {
 
   async #moveReported({ moveId, progress }: MoveReport) {
     const move = this.#get("movingIn");
-    if (move?.id !== moveId || move.isReady) return;
+    // While nobody approves the move, the server says so every few seconds.
+    if (move?.id !== moveId || move.isReady || move.progress === progress) return;
     const isReady = progress === MoveProgress.READY;
     this.#put("movingIn", { ...move, progress, isReady });
     if (isReady) await this.ctx.storage.setAlarm(Date.now());

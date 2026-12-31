@@ -19,8 +19,8 @@ interface Conversation {
 
 type OpenSocket = (url: string) => WebSocket;
 
-// The server ends connections like these sooner, so an answer after this isn't coming.
-const LASTS_MS = 30_000;
+// The server ends connections like these within 30 seconds, and starting one can take 15. An answer after this isn't coming.
+const LASTS_MS = 45_000;
 
 function converse<T>(
   access: Access,
@@ -126,6 +126,46 @@ function problemOf(answer: Received): Recovered {
   if (answer.case === "error" && answer.value.code === pb.Error_Code.NOT_FOUND) return "no-code";
   throw new Error(`The server answered with ${answer.case}`);
 }
+
+export type MoveApproval =
+  | "approved"
+  | "wrong-code"
+  // The new computer didn't try the code.
+  | "no-computer"
+  | "no-move"
+  | "failed"
+  | "refused";
+
+// Has the household's computer send its records to the one that shows this code. It answers once that one has tried the code.
+export const approveMove = (
+  access: Access,
+  { moveId, code }: { moveId: string; code: string },
+  openSocket?: OpenSocket,
+) =>
+  converse(
+    access,
+    async ({ say, binding }): Promise<MoveApproval> => {
+      const device = await proofFor(access, binding);
+      const request = { accessToken: access.token, device, moveId, code };
+      const answer = await say({
+        case: "approveMove",
+        value: create(pb.ApproveMoveRequestSchema, request),
+      });
+      if (answer.case === "done") return "approved";
+      if (answer.case === "refused") return "refused";
+      const outcome = answer.case === "error" && APPROVAL_ERRORS[answer.value.code];
+      if (!outcome) throw new Error(`The server answered with ${answer.case}`);
+      return outcome;
+    },
+    openSocket,
+  );
+
+const APPROVAL_ERRORS: Partial<Record<pb.Error_Code, MoveApproval>> = {
+  [pb.Error_Code.INVALID]: "wrong-code",
+  [pb.Error_Code.UNAVAILABLE]: "no-computer",
+  [pb.Error_Code.NOT_FOUND]: "no-move",
+  [pb.Error_Code.INTERNAL]: "failed",
+};
 
 const MAX_NAME_BYTES = 200;
 

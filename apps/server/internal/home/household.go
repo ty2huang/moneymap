@@ -60,12 +60,14 @@ type Household struct {
 	clock   []timezone.Span
 	clockAt time.Time
 
-	// stopFollowing ends the checks of the time zone.
-	stopFollowing context.CancelFunc
+	// stopChecks ends keepUp.
+	stopChecks context.CancelFunc
 
 	// stopDownloads waits for the downloads of exchange rates and share prices to end. It's set whenever hub is.
 	stopDownloads func()
 }
+
+const checkEvery = time.Minute
 
 var (
 	errClosed    = errors.New("the household's records aren't open")
@@ -73,30 +75,51 @@ var (
 )
 
 func OpenHousehold(ctx context.Context, options HouseholdOptions) (*Household, error) {
-	following, stop := context.WithCancel(context.Background())
-	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices), stopFollowing: stop}
+	checking, stop := context.WithCancel(context.Background())
+	h := &Household{options: options, yahoo: market.NewYahoo(options.Prices), stopChecks: stop}
 	if err := h.open(ctx, ""); err != nil {
 		stop()
 		return h, err
 	}
-	if options.TimeZone != nil {
-		go h.keepInTimeZone(following)
-	}
+	go h.keepUp(checking, options.TimeZone != nil)
 	return h, nil
 }
 
-func (h *Household) keepInTimeZone(ctx context.Context) {
-	every := time.NewTicker(time.Minute)
+func (h *Household) keepUp(ctx context.Context, hasTimeZone bool) {
+	every := time.NewTicker(checkEvery)
 	defer every.Stop()
 	for {
 		select {
 		case <-ctx.Done():
 			return
 		case <-every.C:
+			h.saveMovesApproved(ctx)
+			if !hasTimeZone {
+				continue
+			}
 			if err := h.followTimeZone(ctx); err != nil && ctx.Err() == nil {
 				slog.Warn("changing the household's time zone", "error", err)
 			}
 		}
+	}
+}
+
+// saveMovesApproved is for when the disk was full as an app connected. After a restart, moves would otherwise need no
+// approval until the next app connects.
+func (h *Household) saveMovesApproved(ctx context.Context) {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	if h.records != nil {
+		saveMovesApproved(ctx, h.records)
+	}
+}
+
+func saveMovesApproved(ctx context.Context, records *store.Store) {
+	if !records.MovesNeedApproval() {
+		return
+	}
+	if err := records.HaveMovesApproved(ctx); err != nil {
+		slog.Error("remembering that moves need approval", "error", err)
 	}
 }
 
@@ -200,7 +223,7 @@ func (h *Household) letAppsIn() {
 	prices := market.NewKeeper(h.yahoo, h.records)
 	h.hub = live.NewHub(h.records, h.options.SignIn, h.options.Channel, h.options.Backups, prices, h.options.Recovery, h.options.Version, h.options.Origins...)
 	if h.movingOut != "" {
-		h.hub.MoveOut(h.options.Path + ".leaving")
+		h.hub.MoveOut(h.movingOut, h.options.Path+".leaving")
 		h.stopDownloads = func() {}
 		return
 	}
@@ -251,13 +274,14 @@ func (h *Household) close() error {
 	if h.records == nil {
 		return nil
 	}
+	saveMovesApproved(context.Background(), h.records)
 	err := h.records.Close()
 	h.records = nil
 	return err
 }
 
 func (h *Household) Close() error {
-	h.stopFollowing()
+	h.stopChecks()
 	h.mu.Lock()
 	defer h.mu.Unlock()
 	return h.close()

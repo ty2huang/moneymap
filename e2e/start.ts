@@ -13,11 +13,18 @@ import { startFrontDoor } from "./frontDoor.ts";
 export const ORIGIN = "http://localhost:5175";
 const CLOUD_PORT = 5176;
 export const SETUP = "http://127.0.0.1:47823";
+const NEW_SETUP = "http://127.0.0.1:47825";
 const AUTH_SECRET = randomBytes(32).toString("base64url");
 export const STARTS_WITHIN_MS = 60_000;
 const STOPS_WITHIN_MS = 10_000;
 
 const inRepository = (path: string) => fileURLToPath(new URL(`../${path}`, import.meta.url));
+
+interface NewComputer {
+  pairingCode: () => Promise<string>;
+  // Shown once a household moves to it, for an owner to approve that.
+  moveCode: () => Promise<string>;
+}
 
 export interface Stack {
   // Goes on from after Google's part of signing in, each time as if on another device. Gives back the value of the session's
@@ -29,6 +36,8 @@ export interface Stack {
   // Cuts off the home server, as if its computer lost power. It listens on another port once it's back.
   stopServer: () => Promise<void>;
   startServer: () => void;
+  // Another home server, for a household to move to.
+  startNewComputer: () => Promise<NewComputer>;
 }
 
 async function eventually<T>(what: string, attempt: () => Promise<T | undefined>): Promise<T> {
@@ -55,6 +64,15 @@ async function readLine(child: ChildProcess, label: string): Promise<string> {
   }
   throw new Error(`The program ended without saying its ${label}`);
 }
+
+// What the server's own page shows.
+const codeAt = (setup: string, field: "code" | "moveCode") => () =>
+  eventually(`The ${field}`, async () => {
+    const shown: { code?: string; moveCode?: string } = await (
+      await fetch(`${setup}/api/setup`)
+    ).json();
+    return shown[field];
+  });
 
 async function stop(child: ChildProcess, signal?: NodeJS.Signals) {
   if (child.exitCode !== null || child.signalCode !== null) return;
@@ -139,10 +157,12 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
     });
     cleanUps.unshift(frontDoor.stop);
     await eventually("The web app", async () => (await fetch(ORIGIN)).ok);
-    const address = new URL(SETUP).host;
     // Without "run", which servers up to 0.3.0 don't know.
-    const options = ["-cloud", ORIGIN, "-no-tunnel", "-addr", address, "-data", data];
-    const startServer = () => start(program, options, data);
+    const startAt = (setup: string, folder: string) => {
+      const options = ["-cloud", ORIGIN, "-no-tunnel", "-addr", new URL(setup).host];
+      return start(program, [...options, "-data", folder], folder);
+    };
+    const startServer = () => startAt(SETUP, data);
     let homeServer = startServer();
     cleanUps.unshift(() => stop(homeServer));
 
@@ -156,11 +176,14 @@ export async function startStack(): Promise<Stack & { stop: () => Promise<void> 
         const token = await addSession(sql, await userNamed(sql, name));
         return encodeURIComponent(`${token}.${await makeSignature(token, AUTH_SECRET)}`);
       },
-      pairingCode: () =>
-        eventually("The pairing code", async () => {
-          const setup = (await (await fetch(`${SETUP}/api/setup`)).json()) as { code?: string };
-          return setup.code;
-        }),
+      async startNewComputer() {
+        const folder = await mkdtemp(join(tmpdir(), "moneymap-e2e-new-"));
+        cleanUps.unshift(() => rm(folder, { recursive: true }));
+        const newServer = startAt(NEW_SETUP, folder);
+        cleanUps.unshift(() => stop(newServer));
+        return { pairingCode: codeAt(NEW_SETUP, "code"), moveCode: codeAt(NEW_SETUP, "moveCode") };
+      },
+      pairingCode: codeAt(SETUP, "code"),
       async recoveryCode() {
         const recovering = spawn(program, ["recover", "-data", data], {
           stdio: ["ignore", "pipe", "inherit"],

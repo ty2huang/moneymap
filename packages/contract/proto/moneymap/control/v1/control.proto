@@ -115,6 +115,9 @@ message GetStatusResponse {
   UpdateStatus update = 10;
   // Whether the household only lets in devices that it knows. Until then, StartOwnerRecovery isn't needed and fails.
   bool checks_devices = 11;
+  // Six letters and numbers, which an owner has to type in MoneyMap before the household can move here. Empty unless the old
+  // computer waits for that.
+  string move_code = 12;
 }
 
 message UpdateStatus {

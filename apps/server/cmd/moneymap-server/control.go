@@ -179,6 +179,10 @@ func (t terminal) status(ctx context.Context) error {
 		fmt.Println(edition.Current.Title, "is running and paired.")
 	case status.GetPaired():
 		fmt.Println(edition.Current.Title, "is paired, but can't reach MoneyMap's cloud right now, so people may not be able to connect.")
+	case status.GetMoveCode() != "":
+		fmt.Printf("Code: %s\n\nTo move your household to this computer, type this code on the Household page at %s.\n"+
+			"Leave this computer and the old one on until that's done.\n", status.GetMoveCode(), status.GetWebOrigin())
+		return nil
 	case status.GetMovingIn():
 		fmt.Println("A household is moving to this computer. Leave this one and the old one on until that's done.")
 		return nil

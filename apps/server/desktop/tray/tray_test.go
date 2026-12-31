@@ -52,6 +52,12 @@ func TestOneLookSaysHowTheServerIsDoing(t *testing.T) {
 			status: online(func(s *controlv1.GetStatusResponse) { s.Paired = false }),
 			want:   Health{Mark: NeedsAttention, Text: "Not paired yet", CanStop: true},
 		},
+		"waiting for an owner to approve a move": {
+			status: online(func(s *controlv1.GetStatusResponse) {
+				s.Paired, s.MovingIn, s.MoveCode = false, true, "ABC234"
+			}),
+			want: Health{Mark: NeedsAttention, Text: "Waiting for you to type its code", CanStop: true},
+		},
 		"stopped": {
 			err: control.ErrNotRunning, installed: background.Stopped,
 			want: Health{Mark: IsStopped, Text: "Stopped", CanStart: true},

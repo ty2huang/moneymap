@@ -13,6 +13,9 @@ UPDATE household SET epoch = ? WHERE only_row = 1;
 -- name: SetTimeZone :exec
 UPDATE household SET time_zone = ?, version = ? WHERE only_row = 1;
 
+-- name: HaveMovesApproved :exec
+UPDATE household SET moves_need_approval = 1 WHERE only_row = 1;
+
 -- name: UpdateHouseholdSettings :exec
 UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1;
 

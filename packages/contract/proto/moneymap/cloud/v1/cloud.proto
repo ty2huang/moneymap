@@ -56,6 +56,8 @@ message ServerMove {
   // The name for the new computer.
   string server_label = 1;
   MoveState state = 2;
+  // For ApproveMoveRequest of the home contract.
+  string id = 3;
 }
 
 enum MoveState {
@@ -70,6 +72,9 @@ enum MoveState {
   MOVE_STATE_NEW_SERVER_TOO_OLD = 5;
   // Something else went wrong on the new computer, such as a full disk. Its log says what.
   MOVE_STATE_FAILED = 6;
+  // The old computer only sends the records once an owner types the code that the new one shows. Send it to the old computer
+  // with ApproveMoveRequest of the home contract, and never to the cloud.
+  MOVE_STATE_NOT_APPROVED = 7;
 }
 
 message Member {
@@ -194,7 +199,7 @@ service HouseholdService {
   // Moves the household to another computer, which copies the records from the old one first. The old one keeps its
   // copy. Nobody can use the records meanwhile, and Household.move says how it goes. Fails like CheckPairingCode does, and
   // with FAILED_PRECONDITION if the household is moving already, or if the old computer is offline or too old to copy
-  // from, with UNIMPLEMENTED if the new one is too old, and with UNAVAILABLE while either is updating. The
+  // from, with UNIMPLEMENTED if the new one is too old for the old one, and with UNAVAILABLE while either is updating. The
   // old one doesn't matter with without_records, because it may have broken down during an update.
   rpc MoveServer(MoveServerRequest) returns (MoveServerResponse);
   // Does nothing if the household isn't moving. FAILED_PRECONDITION if it's too late.

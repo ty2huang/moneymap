@@ -362,6 +362,78 @@ func TestPeopleSurviveReopeningAndRestoring(t *testing.T) {
 	}
 }
 
+func TestMovesKeepNeedingApproval(t *testing.T) {
+	dir := t.TempDir()
+	open := func(name string) *Store {
+		t.Helper()
+		s, err := Open(t.Context(), filepath.Join(dir, name), home)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = s.Close() })
+		return s
+	}
+	s, backup := open("household.db"), filepath.Join(dir, "backup.db")
+	needsIt := func(name string) bool {
+		t.Helper()
+		needsIt, err := NeedsMoveApproval(t.Context(), filepath.Join(dir, name))
+		if err != nil {
+			t.Fatal(err)
+		}
+		return needsIt
+	}
+	if s.MovesNeedApproval() || needsIt("household.db") || needsIt("missing.db") {
+		t.Error("nobody has an app that can approve one")
+	}
+	if err := s.Snapshot(t.Context(), backup); err != nil {
+		t.Fatal(err)
+	}
+	before, err := s.Describe(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := func(query string) {
+		t.Helper()
+		if _, err := s.sql.ExecContext(t.Context(), query); err != nil {
+			t.Fatal(err)
+		}
+	}
+	run("CREATE TRIGGER full BEFORE UPDATE ON household BEGIN SELECT RAISE(ABORT, 'the disk is full'); END")
+	if err := s.HaveMovesApproved(t.Context()); err == nil || !s.MovesNeedApproval() {
+		t.Errorf("got %v, or it doesn't hold until the restart", err)
+	}
+	// A backup made now doesn't have it.
+	if after, err := s.Describe(t.Context()); err != nil || after.Version != before.Version {
+		t.Errorf("the next backup would be skipped (%v)", err)
+	}
+	run("DROP TRIGGER full")
+	if err := s.HaveMovesApproved(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if after, err := s.Describe(t.Context()); err != nil || after.Version == before.Version {
+		t.Errorf("the next backup would be skipped (%v)", err)
+	}
+	if err := s.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if !needsIt("household.db") || needsIt("backup.db") {
+		t.Error("read it wrongly from records that aren't open")
+	}
+	s = open("household.db")
+	if !s.MovesNeedApproval() {
+		t.Error("forgot it after a restart")
+	}
+	if _, err := PrepareRestored(t.Context(), backup, home, false); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.KeepPeople(t.Context(), backup); err != nil {
+		t.Fatal(err)
+	}
+	if !open("backup.db").MovesNeedApproval() {
+		t.Error("restoring an older backup undid it")
+	}
+}
+
 func TestRemovalsAndRequestsCanArriveLate(t *testing.T) {
 	f := setUp(t)
 	phone, laptop := identitytest.NewDevice(t), identitytest.NewDevice(t)

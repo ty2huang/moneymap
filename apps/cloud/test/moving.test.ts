@@ -66,6 +66,12 @@ test("a household moves once the new computer has its records", async () => {
   await expect
     .poll(async () => (await household())?.move?.state)
     .toBe(MoveState.NEW_SERVER_TOO_OLD);
+  report(MoveProgress.NOT_APPROVED);
+  await expect
+    .poll(async () => (await household())?.move)
+    .toMatchObject({ id: moveId, state: MoveState.NOT_APPROVED });
+  report(MoveProgress.COPYING);
+  await expect.poll(async () => (await household())?.move?.state).toBe(MoveState.COPYING);
   report(MoveProgress.READY);
   report(MoveProgress.READY);
   const finished = await newPc.next("assignment");
@@ -276,8 +282,8 @@ test("a new computer that went offline isn't mistaken for one that's too old", a
 
 test("computers that are too old to copy records are refused, and keep their code", async () => {
   const { jordan, householdId, oldPc, newPc, household } = await moving();
-  const reconnect = async (computer: HomeComputer, canMove: boolean) => {
-    await computer.connect({ canMove });
+  const reconnect = async (computer: HomeComputer, canMove: boolean, protocol = 4) => {
+    await computer.connect({ canMove, protocol });
     await computer.next("assignment");
   };
   await reconnect(newPc, false);
@@ -287,8 +293,11 @@ test("computers that are too old to copy records are refused, and keep their cod
   await reconnect(newPc, true);
   await reconnect(oldPc, false);
   expect(await codeOf(jordan.households.moveServer(request))).toBe("FailedPrecondition");
+  // It would wait for a code that the new one doesn't show.
+  await reconnect(oldPc, true, 5);
+  expect(await codeOf(jordan.households.moveServer(request))).toBe("Unimplemented");
   expect((await household())?.move).toBeUndefined();
-  await reconnect(oldPc, true);
+  await reconnect(newPc, true, 5);
   await jordan.households.moveServer(request);
 });
 

@@ -63,6 +63,8 @@ type Home struct {
 	household *Household // nil while the server isn't paired
 	copying   copying
 
+	moveCode atomic.Pointer[moveCode]
+
 	// The path of the database that an update of this server changed. Until Settle, no app can connect, because a crash before then
 	// takes back what they would save. Nil otherwise.
 	unsettled atomic.Pointer[string]

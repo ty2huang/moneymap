@@ -77,6 +77,9 @@ message ClientMessage {
     AdmitPersonRequest admit_person = 51;
     RecoverRequest recover = 52;
     FinishRecoveryRequest finish_recovery = 53;
+
+    ApproveMoveRequest approve_move = 54;
+    FinishDownloadRequest finish_download = 55;
   }
 }
 
@@ -107,6 +110,7 @@ message ServerMessage {
     ServerStatus server_status = 40;
     DatabaseChunk database_chunk = 42;
     ListBackupsResponse backups = 43;
+    DownloadDatabaseResponse download_database = 44;
 
     // The answer to requests that have nothing else to say.
     Done done = 50;
@@ -125,6 +129,8 @@ message Hello {
   //   2  Saves every kind of record, and answers every report
   //   3  Checks devices, and answers CreateInvite, AdmitPerson and Recover
   //   4  Saves MemberSettings.setup_steps_done, and sends Welcome.clock and time_zone
+  //   5  Answers ApproveMove. Once a device that knows this has connected, the server never again sends its records to
+  //      another computer without that.
   uint32 protocol = 3;
   // Without it, the server only lets apps in while it doesn't know anyone's identity yet.
   DeviceProof device = 4;
@@ -187,6 +193,9 @@ message Refused {
     // The token is fine, but the server doesn't know the device: the person has a new identity, or removed the device. An
     // owner can let a new identity in with AdmitPerson, or it can use Recover.
     REASON_UNKNOWN_DEVICE = 6;
+    // Only for DownloadDatabaseRequest. The household checks who moves it, and no owner has approved this move yet, or the
+    // code that they typed was another one.
+    REASON_NOT_APPROVED = 7;
   }
 }
 
@@ -460,14 +469,55 @@ message SetBackupScheduleRequest {
   BackupSchedule schedule = 1;
 }
 
-// For the new computer when a household moves. It takes the place of Hello, and is answered with DatabaseChunks. Refused
-// with REASON_BUSY unless the household is moving.
+// For the new computer when a household moves. It takes the place of Hello. Refused with REASON_BUSY unless the household is
+// moving.
+//
+// The cloud says which computer the household moves to, and where that one gets the records. So that neither has to take its
+// word for it, an owner types a code on one of their devices that only the new computer shows, and the two computers show
+// each other that they know it. That's CPace, the way filippo.io/cpace does it. The new computer starts. The context is
+// "new", "old", and "moneymap-approve-move\n" followed by this connection's Noise handshake hash, and the password is the
+// code, like the one in RecoverRequest. Each approval is good for one guess:
+//
+//   new -> DownloadDatabaseRequest
+//   old -> DownloadDatabaseResponse, or Refused with REASON_NOT_APPROVED. Then show the code and try again soon.
+//   new -> FinishDownloadRequest
+//   old -> DatabaseChunk, DatabaseChunk, ... (done)
+//
+// Servers that know an older protocol than 5 send the DatabaseChunks right away, and so do newer ones whose household
+// still only uses older apps, because those can't approve a move.
 message DownloadDatabaseRequest {
   // The cloud's MoveSource.token, not a member's.
   string token = 1;
   // Made with the Ed25519 key whose public half is the new server's id, so that a stolen token isn't enough. It signs
   // "moneymap-move\n" followed by this connection's Noise handshake hash.
   bytes signature = 2;
+  bytes cpace = 3;
+}
+message DownloadDatabaseResponse {
+  bytes cpace = 1;
+  // HMAC-SHA256 of "old" with the key from CPace. If it's wrong, the owner typed another code, or this isn't the computer
+  // that they typed it for.
+  bytes confirmation = 2;
+}
+message FinishDownloadRequest {
+  // HMAC-SHA256 of "new" with the key from CPace. Empty if the other computer's was wrong, which tells the owner so.
+  bytes confirmation = 1;
+}
+
+// Has the server send its records to the computer that shows this code, once the household is moving. It takes the place of
+// Hello, because the server lets no app in then. Only for owners, and only for devices that the household knows.
+//
+// Answered with Done once the new computer has shown that it has the code, which takes a few seconds. Until then the
+// connection has to stay open: an approval counts for nothing after an error. CODE_INVALID if the new computer shows
+// another code, CODE_UNAVAILABLE if it didn't connect within 20 seconds, and CODE_NOT_FOUND if this move isn't on. Otherwise
+// it's Refused like Hello, with REASON_NO_ACCESS if they aren't an owner.
+message ApproveMoveRequest {
+  string access_token = 1;
+  DeviceProof device = 2;
+  // ServerMove.id of the cloud contract.
+  string move_id = 3;
+  // As the new computer shows it. Never send it to the cloud.
+  string code = 4;
 }
 
 message DatabaseChunk {

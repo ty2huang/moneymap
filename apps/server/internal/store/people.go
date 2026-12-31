@@ -8,7 +8,9 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
+	"os"
 	"slices"
 	"sync"
 	"time"
@@ -48,6 +50,8 @@ func (p *person) letIn(shown *identity.Identity, at time.Time) {
 type people struct {
 	mu   sync.RWMutex
 	byID map[string]person
+	// Whether the records only go to another computer if an owner approves it.
+	approveMoves, isApprovalSaved bool
 }
 
 // areChecked needs mu. It stays true once the household has known anyone. Otherwise the cloud could have it start over, by
@@ -86,7 +90,13 @@ func (s *Store) loadPeople(ctx context.Context) error {
 		}
 		byID[row.UserID] = one
 	}
+	household, err := db.New(s.sql).GetHousehold(ctx)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) { // a new database has none yet
+		return err
+	}
 	s.people.byID = byID
+	s.people.isApprovalSaved = household.MovesNeedApproval != 0
+	s.people.approveMoves = s.people.isApprovalSaved
 	return nil
 }
 
@@ -118,6 +128,54 @@ func (s *Store) ChecksDevices() bool {
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
 	return s.people.areChecked()
+}
+
+// MovesNeedApproval is whether the records may only go to another computer if an owner approves it on a device.
+func (s *Store) MovesNeedApproval() bool {
+	s.people.mu.RLock()
+	defer s.people.mu.RUnlock()
+	return s.people.approveMoves
+}
+
+// HaveMovesApproved is for once the household uses an app that can approve them. It can't be undone. If it fails, it still
+// holds until the records are closed, so call it again.
+func (s *Store) HaveMovesApproved(ctx context.Context) error {
+	s.people.mu.Lock()
+	defer s.people.mu.Unlock()
+	if s.people.isApprovalSaved {
+		return nil
+	}
+	s.people.approveMoves = true
+	if err := db.New(s.sql).HaveMovesApproved(context.WithoutCancel(ctx)); err != nil {
+		return err
+	}
+	s.people.isApprovalSaved = true
+	return nil
+}
+
+// NeedsMoveApproval is MovesNeedApproval for records that aren't open. It's false if there are none.
+func NeedsMoveApproval(ctx context.Context, path string) (needsIt bool, err error) {
+	if _, err := os.Stat(path); errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	} else if err != nil {
+		return false, err
+	}
+	conn, err := connect(path)
+	if err != nil {
+		return false, err
+	}
+	defer func() { err = errors.Join(err, conn.Close()) }()
+	// A version from before this was kept can have written them.
+	var isKept bool
+	const column = "SELECT count(*) FROM pragma_table_info('household') WHERE name = 'moves_need_approval'"
+	if err := conn.QueryRowContext(ctx, column).Scan(&isKept); err != nil || !isKept {
+		return false, err
+	}
+	err = conn.QueryRowContext(ctx, "SELECT moves_need_approval FROM household").Scan(&needsIt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return false, nil
+	}
+	return needsIt, err
 }
 
 type KnownPerson struct {
@@ -315,7 +373,7 @@ func (p *person) dropIfRemoved() {
 	}
 }
 
-// peopleVersion is "" while ChecksDevices is false.
+// peopleVersion is "" while there's nothing of it to keep. It goes by what's saved, because that's what a snapshot has.
 func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	invites, err := db.New(s.sql).ListInvites(ctx)
 	if err != nil {
@@ -323,7 +381,7 @@ func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	}
 	s.people.mu.RLock()
 	defer s.people.mu.RUnlock()
-	if !s.people.areChecked() {
+	if !s.people.areChecked() && !s.people.isApprovalSaved {
 		return "", nil
 	}
 	sum := sha256.New()
@@ -336,6 +394,9 @@ func (s *Store) peopleVersion(ctx context.Context) (string, error) {
 	}
 	for _, invite := range invites {
 		_, _ = fmt.Fprintf(sum, "%x %t ", invite.Key, invite.UsedBy != nil)
+	}
+	if s.people.isApprovalSaved {
+		_, _ = fmt.Fprint(sum, "moves need approval")
 	}
 	return hex.EncodeToString(sum.Sum(nil)[:8]), nil
 }
@@ -388,6 +449,9 @@ func (s *Store) KeepPeople(ctx context.Context, path string) (err error) {
 			if err := q.MergeInvite(ctx, db.MergeInviteParams(invite)); err != nil {
 				return err
 			}
+		}
+		if s.people.approveMoves {
+			return q.HaveMovesApproved(ctx)
 		}
 		return nil
 	}); err != nil {

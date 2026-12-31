@@ -52,6 +52,7 @@ func start(t *testing.T, isPaired, checksDevices bool, stop func() error) (dataD
 		Backups: backups, Recovery: &recovery.Recovery{}, ChecksDevices: func() bool { return checksDevices }, Version: "test", ComputerName: "PC",
 		IsPaired:     func() bool { return isPaired },
 		IsMovingIn:   func() bool { return false },
+		MoveCode:     func() string { return "" },
 		WebOrigin:    func() string { return "https://app.example" },
 		WatchPairing: func() cloud.Status { return cloud.Status{Connected: true, PairingCode: "ABC234"} },
 		IsConnected:  func() bool { return true },

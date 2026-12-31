@@ -53,6 +53,8 @@ const (
 	// The records are from a newer version of MoneyMap Server than this one.
 	MoveProgress_MOVE_PROGRESS_RECORDS_TOO_NEW MoveProgress = 4
 	MoveProgress_MOVE_PROGRESS_FAILED          MoveProgress = 5
+	// It shows a code, which an owner has to type in an app. See ApproveMoveRequest in the home contract.
+	MoveProgress_MOVE_PROGRESS_NOT_APPROVED MoveProgress = 6
 )
 
 // Enum value maps for MoveProgress.
@@ -64,6 +66,7 @@ var (
 		3: "MOVE_PROGRESS_SOURCE_UNREACHABLE",
 		4: "MOVE_PROGRESS_RECORDS_TOO_NEW",
 		5: "MOVE_PROGRESS_FAILED",
+		6: "MOVE_PROGRESS_NOT_APPROVED",
 	}
 	MoveProgress_value = map[string]int32{
 		"MOVE_PROGRESS_UNSPECIFIED":        0,
@@ -72,6 +75,7 @@ var (
 		"MOVE_PROGRESS_SOURCE_UNREACHABLE": 3,
 		"MOVE_PROGRESS_RECORDS_TOO_NEW":    4,
 		"MOVE_PROGRESS_FAILED":             5,
+		"MOVE_PROGRESS_NOT_APPROVED":       6,
 	}
 )
 
@@ -1529,14 +1533,15 @@ const file_moneymap_cloud_v1_home_server_proto_rawDesc = "" +
 	"identityId\x12;\n" +
 	"\vknown_since\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
 	"knownSince\"\x0f\n" +
-	"\rUpdateRequest*\xc4\x01\n" +
+	"\rUpdateRequest*\xe4\x01\n" +
 	"\fMoveProgress\x12\x1d\n" +
 	"\x19MOVE_PROGRESS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15MOVE_PROGRESS_COPYING\x10\x01\x12\x17\n" +
 	"\x13MOVE_PROGRESS_READY\x10\x02\x12$\n" +
 	" MOVE_PROGRESS_SOURCE_UNREACHABLE\x10\x03\x12!\n" +
 	"\x1dMOVE_PROGRESS_RECORDS_TOO_NEW\x10\x04\x12\x18\n" +
-	"\x14MOVE_PROGRESS_FAILED\x10\x05*\x9b\x01\n" +
+	"\x14MOVE_PROGRESS_FAILED\x10\x05\x12\x1e\n" +
+	"\x1aMOVE_PROGRESS_NOT_APPROVED\x10\x06*\x9b\x01\n" +
 	"\vUpdateState\x12\x1c\n" +
 	"\x18UPDATE_STATE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17UPDATE_STATE_BACKING_UP\x10\x01\x12\x1b\n" +
