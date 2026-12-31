@@ -48,7 +48,7 @@ test("asks for the owner of a registered account that has none", () => {
   ]);
 });
 
-test("asks for a missing category, and for a subcategory where there are any to choose", () => {
+test("asks for a category, and for a subcategory where there are any to choose", () => {
   const category = byId(
     [
       { id: "food", parentId: null },
@@ -65,8 +65,8 @@ test("asks for a missing category, and for a subcategory where there are any to 
     );
   };
   expect(textsFor("food.out", "gifts", "travel", "travel.old")).toEqual([]);
+  expect(textsFor("food")).toEqual(["1 transaction without a category or subcategory"]);
   expect(textsFor(null, "food", "food.out", "food")).toEqual([
-    "1 transaction without a category",
-    "2 transactions without a subcategory",
+    "3 transactions without a category or subcategory",
   ]);
 });

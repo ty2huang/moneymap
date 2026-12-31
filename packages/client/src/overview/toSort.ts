@@ -1,22 +1,18 @@
-import { lacksSub, makeBook } from "../categories/book";
+import { isUnsorted, makeBook } from "../categories/book";
 import { roomKey } from "../contributions/rooms";
-import type { Member, Records } from "../data/model";
+import type { Member, Page, Records } from "../data/model";
 import { PLANS, planOf } from "../data/plans";
 import type { Holding, Rooms } from "../data/reports";
 import { type Currency, sumText } from "../lib/money";
 import type { TransactionRow } from "../transactions/rows";
 
-export type ToSort = {
+export interface ToSort {
   // Texts can be the same, because names can.
   key: string;
+  // Where to do it.
+  page: Extract<Page, "accounts" | "contributionLimits" | "holdings" | "transactions">;
   text: string;
-} & Place;
-
-// Where to do it.
-type Place =
-  | { page: "accounts" | "contributionLimits" | "holdings" }
-  | { page: "transactions"; lacks: Lacking };
-export type Lacking = "category" | "subcategory";
+}
 
 // What someone should look at.
 export function toSort(
@@ -32,17 +28,7 @@ export function toSort(
     return plan && !ownerId && !disabledOn ? [{ id, name, plan }] : [];
   });
   const book = makeBook(category, "default");
-  const lacking = (lacks: Lacking, isLacking: (categoryId: string | null) => boolean) => {
-    const count = [...transaction.values()].filter((t) => isLacking(t.categoryId)).length;
-    return (
-      count > 0 && {
-        key: `lacks-${lacks}`,
-        page: "transactions" as const,
-        lacks,
-        text: `${count} transaction${count === 1 ? "" : "s"} without a ${lacks}`,
-      }
-    );
-  };
+  const unsorted = [...transaction.values()].filter((t) => isUnsorted(book, t.categoryId)).length;
   const missing = new Set(holdings?.filter((h) => h.isMissingTrades).map((h) => h.symbol));
   const unpriced = new Set(holdings?.filter((h) => h.price === null).map((h) => h.symbol));
   const over = (rooms?.people ?? []).filter((r) => r.now && r.now.left < 0);
@@ -70,8 +56,11 @@ export function toSort(
       page: "holdings",
       text: `No price yet for ${[...unpriced].join(", ")}`,
     },
-    lacking("category", (id) => !id),
-    lacking("subcategory", (id) => lacksSub(book, id)),
+    unsorted > 0 && {
+      key: "unsorted",
+      page: "transactions",
+      text: `${unsorted} transaction${unsorted === 1 ? "" : "s"} without a category or subcategory`,
+    },
   ];
   return items.filter((item) => item !== false);
 }

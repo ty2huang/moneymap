@@ -1,12 +1,7 @@
 import { fetchHoldings, fetchRooms } from "@moneymap/client/data/reports";
-import { BLANK, type Filters } from "@moneymap/client/lib/filters";
+import type { Filters } from "@moneymap/client/lib/filters";
 import type { IconName } from "@moneymap/client/look/icons";
-import {
-  type ToSort as Item,
-  type Lacking,
-  owedBack,
-  toSort,
-} from "@moneymap/client/overview/toSort";
+import { type ToSort as Item, owedBack, toSort } from "@moneymap/client/overview/toSort";
 import { makeRowBuilder } from "@moneymap/client/transactions/rows";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -15,10 +10,7 @@ import { useReport } from "../app/useReport";
 import { Icon } from "../ui/Icon";
 import { PATHS } from "./OverviewCard";
 
-const LACKING: Record<Lacking, Filters> = {
-  category: { category: { keys: [BLANK] } },
-  subcategory: { lacksSubcategory: { keys: ["yes"] } },
-};
+const UNSORTED: Filters = { unsorted: { keys: ["yes"] } };
 const OWED_BACK: Filters = { reimbursable: { keys: ["owed"] } };
 
 // Nothing shows if there isn't anything.
@@ -37,13 +29,13 @@ export function ToSort() {
   if (!items.length && !owed) return null;
   return (
     <ul className="card to-sort" aria-label="To sort out">
-      {items.map((item) => (
+      {items.map(({ key, page, text }) => (
         <Line
-          key={item.key}
-          page={item.page}
-          text={item.text}
+          key={key}
+          page={page}
+          text={text}
           icon="alert"
-          {...(item.page === "transactions" && { filters: LACKING[item.lacks] })}
+          {...(page === "transactions" && { filters: UNSORTED })}
         />
       ))}
       {owed && <Line page="transactions" text={owed.text} icon="rotate" filters={OWED_BACK} />}

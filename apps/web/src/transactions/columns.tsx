@@ -1,6 +1,6 @@
 import {
   type CategoryBook,
-  lacksSub,
+  isUnsorted,
   listedCategories,
   listedSubs,
 } from "@moneymap/client/categories/book";
@@ -341,13 +341,13 @@ export function categoryIdFilter(book: CategoryBook): NamedFilter<TransactionRow
   };
 }
 
-// For opening this page from Overview. The subcategory's own filter also finds what has no category, or one without
-// subcategories.
-export const lacksSubFilter = (book: CategoryBook): NamedFilter<TransactionRow> => ({
-  key: "lacksSubcategory",
-  label: "Subcategory",
+// For opening this page from Overview. The columns' own filters only narrow each other down, so they can't find what
+// lacks either one.
+export const unsortedFilter = (book: CategoryBook): NamedFilter<TransactionRow> => ({
+  key: "unsorted",
+  label: "Category or subcategory",
   filter: {
-    keysOf: ({ categoryId }) => (lacksSub(book, categoryId) ? ["yes"] : []),
+    keysOf: ({ categoryId }) => (isUnsorted(book, categoryId) ? ["yes"] : []),
     nameOf: () => "Missing",
   },
 });

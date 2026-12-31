@@ -10,10 +10,10 @@ import { transactionBook } from "./book";
 import {
   isWhole,
   NO_CATEGORY,
-  NO_SUBCATEGORY,
   shownIn,
   stillThere,
   type TransactionView,
+  UNSORTED,
   wholeView,
 } from "./view";
 
@@ -68,7 +68,7 @@ test("a category includes its subcategories", () => {
   expect(shown({ categoryId: "food" })).toEqual(["2", "1"]);
   expect(shown({ categoryId: "food.out" })).toEqual(["2"]);
   expect(shown({ categoryId: NO_CATEGORY })).toEqual(["4", "3"]);
-  expect(shown({ categoryId: NO_SUBCATEGORY })).toEqual(["1"]);
+  expect(shown({ categoryId: UNSORTED })).toEqual(["4", "3", "1"]);
 });
 
 test("filters add up", () => {
@@ -88,7 +88,7 @@ test("the household's start date holds until someone chooses other dates", () =>
 test("lets go of filters by something that was deleted", () => {
   const there = { ...wholeView, categoryId: "food", accountId: "chequing", period: START };
   expect(stillThere(there, data, "2026")).toBe(there);
-  for (const categoryId of [NO_CATEGORY, NO_SUBCATEGORY]) {
+  for (const categoryId of [NO_CATEGORY, UNSORTED]) {
     const view = { ...there, categoryId };
     expect(stillThere(view, data, "2026")).toBe(view);
   }

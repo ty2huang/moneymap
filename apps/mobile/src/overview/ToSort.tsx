@@ -1,11 +1,6 @@
 import { fetchHoldings, fetchRooms } from "@moneymap/client/data/reports";
 import type { IconName } from "@moneymap/client/look/icons";
-import {
-  type ToSort as Item,
-  type Lacking,
-  owedBack,
-  toSort,
-} from "@moneymap/client/overview/toSort";
+import { type ToSort as Item, owedBack, toSort } from "@moneymap/client/overview/toSort";
 import { useRouter } from "expo-router";
 import {
   useHomeCurrency,
@@ -15,7 +10,7 @@ import {
   useTransactions,
 } from "../household/household";
 import { ALL } from "../lists/period";
-import { NO_CATEGORY, NO_SUBCATEGORY, wholeView } from "../transactions/view";
+import { UNSORTED, wholeView } from "../transactions/view";
 import { Rows, Tile } from "../ui/Card";
 import { AMBER, GREEN } from "../ui/hues";
 import { Chevron, Row } from "../ui/Row";
@@ -26,7 +21,6 @@ const ICONS: Record<Item["page"], IconName> = {
   contributionLimits: "gauge",
   accounts: "wallet",
 };
-const LACKING: Record<Lacking, string> = { category: NO_CATEGORY, subcategory: NO_SUBCATEGORY };
 
 // What someone should look at. Nothing shows if there isn't anything.
 export function ToSort() {
@@ -52,17 +46,17 @@ export function ToSort() {
   };
   return (
     <Rows>
-      {items.map((item) => (
+      {items.map(({ key, page, text }) => (
         <Row
-          key={item.key}
-          image={<Tile icon={ICONS[item.page]} hue={AMBER} />}
-          title={item.text}
+          key={key}
+          image={<Tile icon={ICONS[page]} hue={AMBER} />}
+          title={text}
           isLong
           after={<Chevron />}
           onPress={() =>
-            item.page === "transactions"
-              ? open({ categoryId: LACKING[item.lacks] })
-              : router.navigate({ pathname: "/balances", params: { page: item.page } })
+            page === "transactions"
+              ? open({ categoryId: UNSORTED })
+              : router.navigate({ pathname: "/balances", params: { page } })
           }
         />
       ))}

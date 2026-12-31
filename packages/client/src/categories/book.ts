@@ -63,6 +63,10 @@ export function lacksSub(book: CategoryBook, id: string | null): boolean {
   return found !== undefined && book.subsOf(found).some((sub) => !sub.hidden);
 }
 
+// Whether something still needs a category, or a subcategory of the one it has.
+export const isUnsorted = (book: CategoryBook, id: string | null) =>
+  !book.get(id) || lacksSub(book, id);
+
 export const hasCustomOrder = (records: Records["category"]) =>
   [...records.values()].some((x) => x.customPosition !== null);
 
