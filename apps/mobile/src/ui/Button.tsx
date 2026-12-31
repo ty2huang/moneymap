@@ -94,13 +94,16 @@ export const IconButton = (props: IconButtonProps) => {
 
 interface LinkProps {
   label: string;
+  // For a screen reader, if the label isn't clear without what's around it.
+  spoken?: string;
   isDisabled?: boolean;
   onPress: () => void;
 }
 
-export const TextLink = ({ label, isDisabled, onPress }: LinkProps) => (
+export const TextLink = ({ label, spoken, isDisabled, onPress }: LinkProps) => (
   <Pressable
     accessibilityRole="button"
+    accessibilityLabel={spoken ?? label}
     hitSlop={12}
     disabled={isDisabled}
     onPress={onPress}

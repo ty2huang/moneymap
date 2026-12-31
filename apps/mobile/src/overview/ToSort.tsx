@@ -10,7 +10,7 @@ import {
   useTransactions,
 } from "../household/household";
 import { ALL } from "../lists/period";
-import { NO_CATEGORY, wholeView } from "../transactions/view";
+import { UNSORTED, wholeView } from "../transactions/view";
 import { Rows, Tile } from "../ui/Card";
 import { AMBER, GREEN } from "../ui/hues";
 import { Chevron, Row } from "../ui/Row";
@@ -28,10 +28,11 @@ export function ToSort() {
   const { people, views } = useHousehold();
   const transaction = useHouseholdState((s) => s.records.transaction);
   const account = useHouseholdState((s) => s.records.account);
+  const category = useHouseholdState((s) => s.records.category);
   const home = useHomeCurrency();
   const { rows } = useTransactions();
   const items = toSort(
-    { transaction, account },
+    { transaction, account, category },
     people,
     useReport(["holdings"], fetchHoldings),
     useReport(["rooms"], fetchRooms),
@@ -54,7 +55,7 @@ export function ToSort() {
           after={<Chevron />}
           onPress={() =>
             page === "transactions"
-              ? open({ categoryId: NO_CATEGORY })
+              ? open({ categoryId: UNSORTED })
               : router.navigate({ pathname: "/balances", params: { page } })
           }
         />

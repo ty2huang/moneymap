@@ -2,6 +2,7 @@
 package home
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -41,7 +42,7 @@ type Options struct {
 	Rates string
 	// Prices is where to download share prices and search for shares, such as market.YahooFinance. Empty is nowhere.
 	Prices string
-	// TimeZone is HouseholdOptions.TimeZone.
+	// TimeZone is HouseholdOptions.TimeZone, but can't be nil. New records are in UTC if it gives "".
 	TimeZone func(last string) string
 	Backups  *backup.Backups
 	Recovery *recovery.Recovery
@@ -233,8 +234,10 @@ func (h *Home) open(ctx context.Context, assigned *cloudv1.AssignedHousehold) (*
 	if err != nil {
 		return nil, err
 	}
+	household := describe(assigned)
+	household.TimeZone = cmp.Or(h.options.TimeZone(""), "UTC")
 	return OpenHousehold(ctx, HouseholdOptions{
-		Path: path, Household: describe(assigned),
+		Path: path, Household: household,
 		SignIn: signIn{h, assigned.GetId()}, Channel: channel.Encrypted(h.options.ChannelKey), Backups: h.options.Backups, Recovery: h.options.Recovery, OnPeople: h.notePeople,
 		TimeZone: h.options.TimeZone,
 		Rates:    h.options.Rates, Prices: h.options.Prices, Version: h.options.Version, Origins: h.options.WebOrigins,
@@ -255,7 +258,7 @@ func isUUID(id string) bool {
 }
 
 func describe(assigned *cloudv1.AssignedHousehold) store.Household {
-	return store.Household{ID: assigned.GetId(), Currency: assigned.GetCurrency(), TimeZone: assigned.GetTimeZone()}
+	return store.Household{ID: assigned.GetId(), Currency: assigned.GetCurrency()}
 }
 
 type signIn struct {

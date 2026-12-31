@@ -106,7 +106,8 @@ message AssignedHousehold {
   string id = 1;
   // "CAD" or "USD".
   string currency = 2;
-  // For new records, if the server can't tell its own computer's. Records that exist keep theirs then.
+  // Always "UTC", which says nothing about the household: servers go by their own computer's. Those up to 0.4.2 refuse to
+  // start new records without one.
   string time_zone = 3;
 }
 
