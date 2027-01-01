@@ -3,12 +3,15 @@
 /* The bottom padding leaves room for the hills, which .landing-previews partly covers. The house and its trees take
    the right 430px, also when the text is enlarged. */
 .landing-intro {
-  padding-top: 48px;
-  padding-bottom: 404px;
+  display: grid;
+  align-content: center;
+  min-height: 820px;
+  padding-block: 48px 404px;
 }
 .site .landing-intro h1 {
-  max-width: min(9em, 100% - 430px);
-  font-size: clamp(42px, 5.9vw, 78px);
+  max-width: min(12em, 100% - 430px);
+  font-size: clamp(36px, 4.4vw, 56px);
+  line-height: 1.07;
 }
 .landing-intro p {
   max-width: min(27em, 100% - 430px);
@@ -200,11 +203,11 @@
 
 @media (max-width: 960px) {
   .landing-intro {
-    padding-top: 26px;
-    padding-bottom: 490px;
+    min-height: 0;
+    padding-block: 32px 490px;
   }
   .site .landing-intro h1 {
-    max-width: 9em;
+    max-width: 12em;
   }
   .landing-intro p {
     max-width: 27em;

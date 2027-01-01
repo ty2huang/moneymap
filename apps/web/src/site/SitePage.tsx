@@ -14,7 +14,7 @@ const HILLS: Hill[] = [
 
 interface Props {
   isDownloads?: boolean;
-  /** Fills the back of the intro and of the header. Contour lines if it's left out. */
+  /** Fills the back of the intro. Contour lines if it's left out. */
   backdrop?: ReactNode;
   intro: ReactNode;
   children: ReactNode;
@@ -23,14 +23,16 @@ interface Props {
 /** A page for people who may not have MoneyMap yet, which isn't part of the app. */
 export const SitePage = ({ isDownloads, backdrop, intro, children }: Props) => (
   <div className="site" ref={showLinkedPart}>
-    <header className="site-width site-top">
-      <Brand isLight href="/" />
-      <nav aria-label="MoneyMap">
-        <a href={DOWNLOADS} aria-current={isDownloads && "page"}>
-          Downloads
-        </a>
-      </nav>
-      <AccountLinks />
+    <header className="site-top">
+      <div className="site-width">
+        <Brand href="/" />
+        <nav aria-label="MoneyMap">
+          <a href={DOWNLOADS} aria-current={isDownloads && "page"}>
+            Downloads
+          </a>
+        </nav>
+        <AccountLinks />
+      </div>
     </header>
     <main>
       <div className="site-hero">
@@ -61,15 +63,15 @@ const showLinkedPart = (page: HTMLElement | null) => {
 const AccountLinks = () => (
   <div className="site-account">
     {useIsSignedIn() ? (
-      <a className="btn btn-light" href={APP_ROOT}>
+      <a className="btn btn-primary" href={APP_ROOT}>
         Dashboard <Icon name="arrowRight" />
       </a>
     ) : (
       <>
-        <a className="btn btn-clear" href={APP_ROOT}>
+        <a className="btn btn-plain" href={APP_ROOT}>
           Log in
         </a>
-        <a className="btn btn-light" href={APP_ROOT}>
+        <a className="btn btn-primary" href={APP_ROOT}>
           Start free
         </a>
       </>
