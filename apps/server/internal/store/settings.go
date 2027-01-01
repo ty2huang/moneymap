@@ -57,16 +57,24 @@ func (e *edit) applyHouseholdSettings(ctx context.Context, change *homev1.Change
 	if next.StartSkips = nameList(pages, merged.GetStartSkips()); next.StartSkips == "" {
 		return problem(homev1.Error_CODE_INVALID, "start_skips"), nil
 	}
+	if next.CategorySuggestion = nameIn(categorySuggestions, merged.GetCategorySuggestion()); next.CategorySuggestion == "" {
+		return problem(homev1.Error_CODE_INVALID, "category_suggestion"), nil
+	}
 	if reflect.DeepEqual(before, next) {
 		return nil, nil
 	}
 	next.Version = e.seq
 	if err := e.q.UpdateHouseholdSettings(ctx, db.UpdateHouseholdSettingsParams{
-		StartFrom: next.StartFrom, StartSkips: next.StartSkips, Version: next.Version,
+		StartFrom: next.StartFrom, StartSkips: next.StartSkips, CategorySuggestion: next.CategorySuggestion, Version: next.Version,
 	}); err != nil {
 		return nil, err
 	}
-	e.log("start_date_set", typeHouseholdSettings, "", merged.GetStartFrom())
+	if !reflect.DeepEqual(before.StartFrom, next.StartFrom) || before.StartSkips != next.StartSkips {
+		e.log("start_date_set", typeHouseholdSettings, "", merged.GetStartFrom())
+	}
+	if before.CategorySuggestion != next.CategorySuggestion {
+		e.log("category_suggestion_set", typeHouseholdSettings, "", next.CategorySuggestion)
+	}
 	if record, err = householdRecord(next); err != nil {
 		return nil, err
 	}

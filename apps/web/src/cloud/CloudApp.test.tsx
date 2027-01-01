@@ -881,6 +881,7 @@ test("shows the main currency of the records, not the cloud’s", async () => {
     id: "s_1",
     currency: "USD",
     startFrom: null,
+    categorySuggestion: "most-recent",
   } as const;
   client.store.setState({
     records: { ...records, householdSettings: new Map([["s_1", { ...settings, startSkips: [] }]]) },

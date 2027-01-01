@@ -1,5 +1,6 @@
 import { makeBook } from "@moneymap/client/categories/book";
 import { account } from "@moneymap/client/data/testRecords";
+import { categorySuggester } from "@moneymap/client/transactions/payees";
 import {
   blankTransaction,
   type TransactionPatch,
@@ -14,12 +15,14 @@ import type { Column, Option } from "../sheet/types";
 import { categoryIdFilter, transactionColumns, unsortedFilter } from "./columns";
 
 describe("columns", () => {
-  const columnsFor = (accounts = [...records.account.values()]) =>
+  const book = makeBook(records.category, "default");
+  const columnsFor = (accounts = [...records.account.values()], shownBook = book) =>
     transactionColumns({
-      book: makeBook(records.category, "default"),
+      book: shownBook,
       accounts,
       accountName: (id) => id,
       getRows: () => rows,
+      suggestCategory: categorySuggester(rows, shownBook, "most-recent"),
       canEdit: true,
       openLinks: () => {},
     });
@@ -155,7 +158,23 @@ describe("columns", () => {
   test("a payee brings their usual category", () => {
     expect(read("payee", "diner")).toMatchObject({ patch: { categoryId: "food.out" } });
     const options: Option<TransactionPatch>[] = column("payee").options?.(row("taxi")) ?? [];
-    expect(options.map((x) => x.label)).toEqual(["Diner"]);
+    expect(options).toEqual([{ label: "Diner", meta: "Food › Restaurants" }]);
+    // Nothing would be filled in here.
+    expect(column("payee").options?.(row("lunch"))).toEqual([{ label: "Diner", meta: "" }]);
+  });
+  test("a category that’s hidden while the list of payees is open isn’t filled in", () => {
+    const payee = column("payee");
+    const draft = openDraft(payee, blank, undefined);
+    const [diner] = listedOptions(payee, draft);
+    expect(readDraft(payee, blank, draft, diner)).toEqual({
+      patch: { payee: "Diner", categoryId: "food.out" },
+    });
+    const hidden = new Map([...records.category].map(([id, x]) => [id, { ...x, hidden: true }]));
+    const now = columnsFor(undefined, makeBook(hidden, "default")).find((x) => x.key === "payee");
+    if (!now) throw new Error("No payee");
+    expect(readDraft(now, blank, draft, diner)).toEqual({ patch: { payee: "Diner" } });
+    const picked = moveOption(payee, draft, 1);
+    expect(readDraft(now, blank, picked)).toEqual({ patch: { payee: "Diner" } });
   });
   test("reimbursable can be a share of the amount", () => {
     expect(read("reimbursable", "50%")).toEqual({ patch: { reimbursable: 1500 } });

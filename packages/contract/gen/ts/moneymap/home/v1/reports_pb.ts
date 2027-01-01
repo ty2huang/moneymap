@@ -834,7 +834,7 @@ export type ActivityItem = Message<"moneymap.home.v1.ActivityItem"> & {
 
   /**
    * "added", "deleted", "edited", "disabled", "enabled", "renamed", "hidden", "unhidden", "time_zone_set",
-   * "start_date_set", ... Apps show ones they don't know as "changed".
+   * "start_date_set", "category_suggestion_set", ... Apps show ones they don't know as "changed".
    *
    * @generated from field: string action = 3;
    */

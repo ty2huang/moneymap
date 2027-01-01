@@ -857,6 +857,22 @@ func TestActivityHasNewestFirst(t *testing.T) {
 	}
 }
 
+func TestActivityTellsSettingsApart(t *testing.T) {
+	f := setUpOn(t, "2026-12-22")
+	common := homev1.CategorySuggestion_CATEGORY_SUGGESTION_MOST_COMMON
+	f.save(householdChange(&homev1.HouseholdSettings{StartFrom: proto.String("2026")}, "start_from"))
+	f.save(householdChange(&homev1.HouseholdSettings{CategorySuggestion: common}, "category_suggestion"))
+	answer, err := f.Activity(t.Context(), viewer, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	items := answer.GetItems()
+	if len(items) != 2 || items[0].GetAction() != "category_suggestion_set" || items[0].GetDetail() != "most_common" ||
+		items[1].GetAction() != "start_date_set" || items[1].GetDetail() != "2026" {
+		t.Errorf("got %v", items)
+	}
+}
+
 func TestActivityLeavesOutWhatFollowsFromADelete(t *testing.T) {
 	f := setUpOn(t, "2026-12-22")
 	account := f.open(taxable, cadCurrency, "2026-01-01", 0, "")

@@ -420,6 +420,7 @@ export type Hello = Message<"moneymap.home.v1.Hello"> & {
    *   4  Saves MemberSettings.setup_steps_done, and sends Welcome.clock and time_zone
    *   5  Answers ApproveMove. Once a device that knows this has connected, the server never again sends its records to
    *      another computer without that.
+   *   6  Saves HouseholdSettings.category_suggestion
    *
    * @generated from field: uint32 protocol = 3;
    */

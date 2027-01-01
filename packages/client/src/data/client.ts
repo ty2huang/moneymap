@@ -8,11 +8,12 @@ import { whileUsed } from "../lib/whileUsed";
 import { readChangeSet, readRecord, writeEdit } from "./codec";
 import { consequencesOf } from "./consequences";
 import {
+  isOn,
   joinStep,
   type Left,
   type SheetName,
   type Step,
-  sheetOf,
+  sheetsOf,
   stepOf,
   Touched,
   takeBack,
@@ -32,7 +33,7 @@ import { Whereabouts } from "./presence";
 import { refusalText } from "./refusals";
 import { recordsForReview, reviewDetails } from "./review";
 
-export const PROTOCOL = 5;
+export const PROTOCOL = 6;
 // The oldest one this app can use. People with an older server can't do anything until it's updated, so only raise this to
 // one that a released server knows, and that people had a few days to get.
 const OLDEST_SERVER_PROTOCOL = 4;
@@ -84,6 +85,8 @@ export interface HouseholdState {
   loaded: boolean;
   // The database the displayed records came from. A draft is valid only in that database.
   epoch: string;
+  // The version of the contract that the server last said it knows. 0 until it first connects.
+  protocol: number;
   role: Role;
   records: Records;
   // Includes changes held for review, so closing a tab still warns about them.
@@ -201,6 +204,7 @@ export class HouseholdClient {
     outage: "none",
     loaded: false,
     epoch: "",
+    protocol: 0,
     syncing: false,
     role: "viewer",
     records: noRecords(),
@@ -538,7 +542,7 @@ export class HouseholdClient {
     }
   }
 
-  #welcome({ role, epoch, clock, timeZone }: pb.Welcome) {
+  #welcome({ role, epoch, clock, timeZone, protocol }: pb.Welcome) {
     if (epoch !== this.#epoch) {
       // A restore can rewind the server's list of commit IDs. Even a retry could then change the restored records.
       this.#epoch = epoch;
@@ -557,6 +561,7 @@ export class HouseholdClient {
     this.#isTokenNew = false;
     setHouseholdClock(clock, timeZone);
     this.#store.setState({
+      protocol,
       role: role === pb.Role.OWNER ? "owner" : role === pb.Role.EDITOR ? "editor" : "viewer",
     });
   }
@@ -986,11 +991,6 @@ const refuse = (edits: Edit[], reason: "offline" | "review"): Outcome => ({
 });
 
 const undoableLater = ({ origin, edits }: Pending) => (origin === "edit" ? edits : []);
-const sheetsOf = (changes: readonly { kind: Kind }[]) => [
-  ...new Set(changes.flatMap(({ kind }) => sheetOf(kind) ?? [])),
-];
-const isOn = (step: Step, sheets: readonly SheetName[]) =>
-  sheetsOf(step).some((sheet) => sheets.includes(sheet));
 
 // Changes a map in place, so it is only safe for maps that nothing else has seen yet.
 const writable = (records: Records, kind: Kind) =>

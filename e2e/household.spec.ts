@@ -117,8 +117,20 @@ test("a household pairs its home server and keeps its records there", async ({
 
   await computer.getByRole("button", { name: "Restore a backup" }).click();
   await computer.getByRole("button", { name: "Replace and restore" }).click();
-  await expect(computer.getByRole("dialog", { name: "Backup restored" })).toBeVisible();
+  const restored = computer.getByRole("dialog", { name: "Backup restored" });
+  await expect(restored).toBeVisible();
   await expect(draft).toBeHidden();
   await expect(phone.getByText("Added by mistake")).toBeHidden();
   await expect(phone.getByText("Maple Grocer")).toBeVisible();
+
+  await restored.getByRole("button", { name: "OK" }).click();
+  await openPage(computer, "Preferences");
+  const suggested = computer.getByRole("combobox", { name: "Suggested category" });
+  // Servers up to 0.4.2 can't save this.
+  if (process.env.MONEYMAP_SERVER && !(await suggested.isVisible())) return;
+  await suggested.selectOption("Most common");
+  await expect(computer.getByText("Suggested category saved")).toBeVisible();
+  // The home server keeps this.
+  await computer.reload();
+  await expect(suggested.locator("option:checked")).toHaveText("Most common");
 });

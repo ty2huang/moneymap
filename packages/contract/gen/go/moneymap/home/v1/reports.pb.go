@@ -1617,7 +1617,7 @@ type ActivityItem struct {
 	UserId string                 `protobuf:"bytes,1,opt,name=user_id,json=userId,proto3" json:"user_id,omitempty"`
 	At     *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=at,proto3" json:"at,omitempty"`
 	// "added", "deleted", "edited", "disabled", "enabled", "renamed", "hidden", "unhidden", "time_zone_set",
-	// "start_date_set", ... Apps show ones they don't know as "changed".
+	// "start_date_set", "category_suggestion_set", ... Apps show ones they don't know as "changed".
 	Action string `protobuf:"bytes,3,opt,name=action,proto3" json:"action,omitempty"`
 	// "transaction", "account", "category", "household_settings", ...
 	RecordType string `protobuf:"bytes,4,opt,name=record_type,json=recordType,proto3" json:"record_type,omitempty"`

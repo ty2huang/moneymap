@@ -109,14 +109,16 @@ export function readDraft<R extends SheetRow, P>(
   draft: Draft<P>,
   chosen?: Option<P>,
 ): { patch: P | null } | { error: string } {
-  if (chosen) return { patch: chosen.patch };
+  const alone = { signed: false, given: [] };
+  const choose = ({ label, patch }: Option<P>) =>
+    patch ? { patch } : column.parse(label, row, alone);
+  if (chosen) return choose(chosen);
   const text = draft.text.trim();
   const listed = listedOptions(column, draft);
   const active = listed[activeOption(column, draft, listed)];
   const isMatch = Boolean(text) && draft.isDirty && !column.isFree;
-  if (active && (draft.picked !== null || isMatch)) return { patch: active.patch };
+  if (active && (draft.picked !== null || isMatch)) return choose(active);
   if (!draft.isDirty) return { patch: null };
-  const alone = { signed: false, given: [] };
   if (text) return column.parse(text, row, alone);
   if (row.isNew) return { patch: null };
   const patch = column.clear(row, alone);

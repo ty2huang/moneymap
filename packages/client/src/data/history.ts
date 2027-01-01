@@ -36,6 +36,11 @@ const withPair = (kind: Kind, field: string): readonly string[] =>
 
 // The sheet that edits these records and can undo it.
 export const sheetOf = (kind: Kind): SheetName | null => (isUndoable(kind) ? SHEETS[kind] : null);
+export const sheetsOf = (changes: readonly { kind: Kind }[]) => [
+  ...new Set(changes.flatMap(({ kind }) => sheetOf(kind) ?? [])),
+];
+export const isOn = (step: Step, sheets: readonly SheetName[]) =>
+  sheetsOf(step).some((sheet) => sheets.includes(sheet));
 
 export const sameFields = (a: object, b: object) =>
   Object.entries(a).every(([field, value]) => (b as Fields)[field] === value);

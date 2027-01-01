@@ -9,7 +9,7 @@ import {
   type TransactionFields,
   type TransactionProblem,
 } from "@moneymap/client/transactions/form";
-import { payeesOf, TYPES, usualCategory } from "@moneymap/client/transactions/payees";
+import { payeesOf, TYPES } from "@moneymap/client/transactions/payees";
 import type { TransactionPatch, TransactionRow } from "@moneymap/client/transactions/rows";
 import { useId, useState } from "react";
 import { ChangeHistory, HistoryButton } from "../history/ChangeHistory";
@@ -29,7 +29,7 @@ interface Props {
 }
 
 export function TransactionForm({ row, context, onSave, onRemove, onClose }: Props) {
-  const { book, accounts, getRows, canEdit } = context;
+  const { book, accounts, getRows, suggestCategory, canEdit } = context;
   const isNew = Boolean(row.isNew);
   const [fields, setFields] = useState(() => fieldsOf(row));
   const [problem, setProblem] = useState<TransactionProblem | null>(null);
@@ -129,7 +129,7 @@ export function TransactionForm({ row, context, onSave, onRemove, onClose }: Pro
                   onBlur={() => {
                     if (!fields.payee.trim() || fields.payee === row.payee) return;
                     const now = { ...fields, amount: isNew ? null : row.amount };
-                    change(usualCategory(getRows(), fields.payee, now));
+                    change(suggestCategory(fields.payee, now));
                   }}
                 />
                 <datalist id={payeeList}>

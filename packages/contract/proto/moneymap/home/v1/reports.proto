@@ -224,7 +224,7 @@ message ActivityItem {
   string user_id = 1;
   google.protobuf.Timestamp at = 2;
   // "added", "deleted", "edited", "disabled", "enabled", "renamed", "hidden", "unhidden", "time_zone_set",
-  // "start_date_set", ... Apps show ones they don't know as "changed".
+  // "start_date_set", "category_suggestion_set", ... Apps show ones they don't know as "changed".
   string action = 3;
   // "transaction", "account", "category", "household_settings", ...
   string record_type = 4;

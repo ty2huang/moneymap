@@ -17,7 +17,7 @@ UPDATE household SET time_zone = ?, version = ? WHERE only_row = 1;
 UPDATE household SET moves_need_approval = 1 WHERE only_row = 1;
 
 -- name: UpdateHouseholdSettings :exec
-UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1;
+UPDATE household SET start_from = ?, start_skips = ?, category_suggestion = ?, version = ? WHERE only_row = 1;
 
 -- name: GetMemberSettings :one
 SELECT * FROM member_settings WHERE user_id = ?;

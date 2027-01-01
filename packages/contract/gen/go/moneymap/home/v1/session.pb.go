@@ -1373,6 +1373,7 @@ type Hello struct {
 	//   4  Saves MemberSettings.setup_steps_done, and sends Welcome.clock and time_zone
 	//   5  Answers ApproveMove. Once a device that knows this has connected, the server never again sends its records to
 	//      another computer without that.
+	//   6  Saves HouseholdSettings.category_suggestion
 	Protocol uint32 `protobuf:"varint,3,opt,name=protocol,proto3" json:"protocol,omitempty"`
 	// Without it, the server only lets apps in while it doesn't know anyone's identity yet.
 	Device        *DeviceProof `protobuf:"bytes,4,opt,name=device,proto3" json:"device,omitempty"`

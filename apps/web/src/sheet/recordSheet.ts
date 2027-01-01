@@ -10,6 +10,7 @@ export function sheetSettings({ householdSettings }: Records, sheet: SheetName) 
   return {
     home: own?.currency ?? "CAD",
     startFrom: startFor(own, sheet),
+    suggestBy: own?.categorySuggestion ?? "most-recent",
   };
 }
 

@@ -1,6 +1,7 @@
 import { canEditRecords } from "@moneymap/client/data/client";
-import type { HouseholdSettings } from "@moneymap/client/data/model";
+import type { CategorySuggestion, HouseholdSettings } from "@moneymap/client/data/model";
 import { startText } from "@moneymap/client/data/startDate";
+import { canChooseSuggestion, SUGGESTIONS } from "@moneymap/client/preferences/categorySuggestion";
 import {
   DATED_PAGES,
   kindOf,
@@ -21,6 +22,7 @@ export function PreferencesPage() {
   const { client } = useHousehold();
   const settings = useSettings();
   const canEdit = useHouseholdState(canEditRecords);
+  const canSuggest = useHouseholdState(canChooseSuggestion);
   if (!settings) return null;
 
   const save = (patch: Partial<HouseholdSettings>) =>
@@ -34,6 +36,7 @@ export function PreferencesPage() {
       />
       <div className="stack">
         <StartDate settings={settings} canEdit={canEdit} onSave={save} />
+        {canSuggest && <SuggestedCategory settings={settings} canEdit={canEdit} onSave={save} />}
       </div>
     </div>
   );
@@ -79,7 +82,7 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
           <p>The dates pages open with. Earlier ones are still there to look at.</p>
         </div>
       </header>
-      <div className="card-body start-from">
+      <div className="card-body pref-choice">
         <select
           className="select"
           aria-labelledby="start-title"
@@ -130,6 +133,37 @@ function StartDate({ settings, canEdit, onSave }: CardProps) {
           </label>
         ))}
       </fieldset>
+    </section>
+  );
+}
+
+function SuggestedCategory({ settings, canEdit, onSave }: CardProps) {
+  async function choose(categorySuggestion: CategorySuggestion) {
+    if (await onSave({ categorySuggestion })) toast("Suggested category saved");
+  }
+  return (
+    <section className="card" aria-labelledby="suggestion-title">
+      <header className="card-header">
+        <div>
+          <h2 id="suggestion-title">Suggested category</h2>
+          <p>Filled in from your earlier transactions with the same name.</p>
+        </div>
+      </header>
+      <div className="card-body pref-choice">
+        <select
+          className="select"
+          aria-labelledby="suggestion-title"
+          disabled={!canEdit}
+          value={settings.categorySuggestion}
+          onChange={(e) => void choose(e.target.value as CategorySuggestion)}
+        >
+          {Object.entries(SUGGESTIONS).map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
     </section>
   );
 }

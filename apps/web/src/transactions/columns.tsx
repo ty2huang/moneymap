@@ -16,7 +16,7 @@ import {
   setCategory,
   setType,
 } from "@moneymap/client/transactions/categories";
-import { payeesOf, TYPES, usualCategory } from "@moneymap/client/transactions/payees";
+import { payeesOf, type SuggestCategory, TYPES } from "@moneymap/client/transactions/payees";
 import {
   signedCents,
   type TransactionPatch,
@@ -35,6 +35,7 @@ export interface SheetContext {
   accounts: Account[];
   accountName: (id: string) => string;
   getRows: () => readonly TransactionRow[];
+  suggestCategory: SuggestCategory;
   canEdit: boolean;
   openLinks: (id: string) => void;
 }
@@ -58,7 +59,7 @@ function linkState(row: TransactionRow): FilterItem | null {
 type TransactionColumn = Column<TransactionRow, TransactionPatch>;
 
 export function transactionColumns(context: SheetContext): TransactionColumn[] {
-  const { book, accounts, accountName, getRows, canEdit, openLinks } = context;
+  const { book, accounts, accountName, getRows, suggestCategory, canEdit, openLinks } = context;
   const inListOrder = (a: FilterItem, b: FilterItem) => book.placeOf(a.key) - book.placeOf(b.key);
   const categoryName = (row: TransactionRow) => book.categoryOf(row.categoryId)?.name ?? "";
   const subName = (row: TransactionRow) => book.subOf(row.categoryId)?.name ?? "";
@@ -96,13 +97,12 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
         row.isNew ? <Ghost text="New transaction" /> : <Clipped text={row.payee} />,
       text: (row) => row.payee,
       options: (row) =>
-        payeesOf(getRows()).map(({ payee, categoryId }) => ({
+        payeesOf(getRows()).map(({ payee }) => ({
           label: payee,
-          meta: book.pathOf(categoryId),
-          patch: { payee, ...usualCategory(getRows(), payee, row) },
+          meta: book.pathOf(suggestCategory(payee, row).categoryId ?? null),
         })),
       parse: (text, row, { given }) => ({
-        patch: { payee: text, ...usualCategory(getRows(), text, row, given.includes("type")) },
+        patch: { payee: text, ...suggestCategory(text, row, given.includes("type")) },
       }),
       clear: () => ({ payee: "" }),
       filter: { text: (row) => row.payee },
