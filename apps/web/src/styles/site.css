@@ -131,7 +131,7 @@
 }
 .site-top nav a[aria-current] {
   color: var(--text);
-  text-decoration: underline 2px var(--gold);
+  text-decoration: underline 2px var(--accent);
   text-underline-offset: 7px;
 }
 .site-top nav a:not([aria-current]):hover {
@@ -313,15 +313,16 @@
     padding: 0 12px;
   }
 }
-@media (max-width: 350px) {
+/* Keeps .site-top on one row wherever it's sticky, also beside a scrollbar. */
+@media (max-width: 380px) {
   .site-top > div {
-    column-gap: 6px;
+    column-gap: 4px;
   }
   .site-account {
     gap: 2px;
   }
   .site-account .btn {
-    padding: 0 9px;
+    padding: 0 8px;
     font-size: 15px;
   }
   .site-top .brand {

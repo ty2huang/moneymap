@@ -14,6 +14,8 @@ test("the landing and download pages lead into the app, and older addresses stil
   for (const width of [320, 360]) {
     await page.setViewportSize({ width, height: 640 });
     await expect(top.getByRole("link", { name: "Start free" })).toBeInViewport({ ratio: 1 });
+    // It stays above the page, which leaves 84 pixels for it where a link leads to.
+    expect(await top.evaluate((bar) => bar.clientHeight)).toBeLessThan(84);
   }
   await page.setViewportSize(wide);
   await top.getByRole("link", { name: "Start free" }).click();
