@@ -59,12 +59,8 @@
   padding: 0 26px;
   font-size: 17px;
 }
-.site .btn-light {
-  background: #fff;
-  color: var(--deep);
-}
-.site .btn-light:hover {
-  background: var(--accent-soft);
+.site .btn-plain:hover {
+  background: var(--pale);
 }
 .site .btn-clear {
   color: #fff;
@@ -83,20 +79,18 @@
 .site-hero {
   position: relative;
   overflow-x: clip;
-  clip-path: inset(-192px 0 0);
   color: #fff;
 }
 .site-hero > :not(.site-hero-back) {
   position: relative;
 }
-/* Also behind the header, which is above it. What's more than that is above the page, where nobody can scroll to. */
 .site-hero-back {
   position: absolute;
-  inset: -192px 0 0;
+  inset: 0;
   overflow: hidden;
   background: var(--deep);
 }
-.site :is(.site-top, .site-hero, .command) :focus-visible {
+.site :is(.site-hero, .command) :focus-visible {
   outline-color: var(--gold);
 }
 .site-hero p {
@@ -106,14 +100,15 @@
   color: inherit;
 }
 .site-top {
-  position: relative;
-  z-index: 1;
+  border-bottom: 1px solid var(--line);
+  background: #fff;
+}
+.site-top > div {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 8px 28px;
-  color: #fff;
-  padding-block: 16px;
+  padding-block: 12px;
 }
 .site-top .brand {
   font-size: 18px;
@@ -131,16 +126,16 @@
   padding: 10px 0;
   font-size: 16px;
   font-weight: 500;
-  color: #d5e8e3;
+  color: var(--text-2);
   text-decoration: none;
 }
 .site-top nav a[aria-current] {
-  color: #fff;
-  text-decoration: underline 2px var(--gold);
+  color: var(--text);
+  text-decoration: underline 2px var(--accent);
   text-underline-offset: 7px;
 }
 .site-top nav a:not([aria-current]):hover {
-  color: #fff;
+  color: var(--text);
   text-decoration: underline;
   text-underline-offset: 4px;
 }
@@ -285,6 +280,22 @@
   text-underline-offset: 3px;
 }
 
+/* On smaller screens, which is also what a zoomed in page gets, it would take too much of the page. */
+@media (min-width: 320px) and (min-height: 320px) {
+  .site-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  /* Keeps what a link leads to, such as /#records, below .site-top. */
+  html {
+    scroll-padding-top: 84px;
+  }
+  /* Without this, the page would scroll up when one of them gets the focus. */
+  .site-top a {
+    scroll-margin-top: -84px;
+  }
+}
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
@@ -299,10 +310,27 @@
   }
 }
 @media (max-width: 480px) {
-  .site-top {
+  .site-top > div {
     column-gap: 12px;
   }
   .site-account .btn {
     padding: 0 12px;
+  }
+}
+/* Keeps .site-top on one row wherever it's sticky, also beside a scrollbar. */
+@media (max-width: 380px) {
+  .site-top > div {
+    column-gap: 4px;
+  }
+  .site-account {
+    gap: 2px;
+  }
+  .site-account .btn {
+    padding: 0 8px;
+    font-size: 15px;
+  }
+  .site-top .brand {
+    gap: 7px;
+    font-size: 16px;
   }
 }
