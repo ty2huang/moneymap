@@ -291,6 +291,10 @@
   html {
     scroll-padding-top: 84px;
   }
+  /* Without this, the page would scroll up when one of them gets the focus. */
+  .site-top a {
+    scroll-margin-top: -84px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   html {
