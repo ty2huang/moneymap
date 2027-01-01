@@ -100,11 +100,8 @@
   color: inherit;
 }
 .site-top {
-  position: sticky;
-  top: 0;
-  z-index: 1;
+  border-bottom: 1px solid var(--line);
   background: #fff;
-  box-shadow: 0 1px 0 var(--line);
 }
 .site-top > div {
   display: flex;
@@ -283,9 +280,17 @@
   text-underline-offset: 3px;
 }
 
-/* Keeps what a link leads to, such as /#records, below .site-top. */
-html {
-  scroll-padding-top: 84px;
+/* On smaller screens, which is also what a zoomed in page gets, it would take too much of the page. */
+@media (min-width: 320px) and (min-height: 320px) {
+  .site-top {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  /* Keeps what a link leads to, such as /#records, below .site-top. */
+  html {
+    scroll-padding-top: 84px;
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   html {

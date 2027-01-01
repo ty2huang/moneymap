@@ -30,6 +30,7 @@ test("the landing and download pages lead into the app, and older addresses stil
   await expect(page.getByRole("heading", { level: 1 })).toBeInViewport();
   await page.goto("/#records");
   await expect(page.getByRole("heading", { name: /^Your records stay/ })).toBeInViewport();
+  await expect(top).toBeInViewport({ ratio: 1 });
   await page.goto("/#downloads");
   await expect(page).toHaveURL(/\/download\/$/);
 

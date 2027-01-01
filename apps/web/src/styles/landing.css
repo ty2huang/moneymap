@@ -4,6 +4,7 @@
    the right 430px, also when the text is enlarged. */
 .landing-intro {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-height: 820px;
   padding-block: 48px 404px;
