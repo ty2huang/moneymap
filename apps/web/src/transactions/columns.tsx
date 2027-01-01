@@ -97,14 +97,10 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
         row.isNew ? <Ghost text="New transaction" /> : <Clipped text={row.payee} />,
       text: (row) => row.payee,
       options: (row) =>
-        payeesOf(getRows()).map(({ payee }) => {
-          const suggested = suggestCategory(payee, { ...row, categoryId: null });
-          return {
-            label: payee,
-            meta: book.pathOf(suggested.categoryId ?? null),
-            patch: { payee, ...(!row.categoryId && suggested) },
-          };
-        }),
+        payeesOf(getRows()).map(({ payee }) => ({
+          label: payee,
+          meta: book.pathOf(suggestCategory(payee, row).categoryId ?? null),
+        })),
       parse: (text, row, { given }) => ({
         patch: { payee: text, ...suggestCategory(text, row, given.includes("type")) },
       }),

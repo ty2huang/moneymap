@@ -15,7 +15,9 @@ export type Parsed<P> = { patch: P } | { error: string };
 
 export interface Option<P> {
   label: string;
-  patch: P;
+  // Missing if choosing it is the same as typing its label. That's worked out when it's chosen, and not when the editor
+  // opens, so it's for a patch that depends on other records.
+  patch?: P;
   group?: string | undefined;
   meta?: string | undefined;
   // Typing any of this finds it too.
