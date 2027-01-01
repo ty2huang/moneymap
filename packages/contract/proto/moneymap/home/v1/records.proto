@@ -48,6 +48,17 @@ message HouseholdSettings {
   optional string start_from = 3;
   // Pages that open with all dates anyway. Only the first five in Page can be here.
   repeated Page start_skips = 4;
+  // Which category apps suggest for a transaction, out of those that the same payee had before. From protocol 6, where
+  // it's never missing.
+  CategorySuggestion category_suggestion = 5;
+}
+
+enum CategorySuggestion {
+  CATEGORY_SUGGESTION_UNSPECIFIED = 0;
+  // The one of the latest transaction.
+  CATEGORY_SUGGESTION_MOST_RECENT = 1;
+  // The one of the most transactions. Out of those with equally many, the most recent.
+  CATEGORY_SUGGESTION_MOST_COMMON = 2;
 }
 
 enum Page {

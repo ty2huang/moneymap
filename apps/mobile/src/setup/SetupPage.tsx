@@ -1,4 +1,5 @@
 import { ROLES } from "@moneymap/client/cloud/roles";
+import { canChooseSuggestion } from "@moneymap/client/preferences/categorySuggestion";
 import { useRouter } from "expo-router";
 import { useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
@@ -8,7 +9,7 @@ import { useHouseholdDetails } from "../cloud/householdDetails";
 import { useLinked } from "../cloud/useDevices";
 import { APP_VERSION } from "../device/build";
 import { Households, useHouseholdChoices } from "../household/Households";
-import { useHousehold } from "../household/household";
+import { useHousehold, useHouseholdState } from "../household/household";
 import { useShownAs } from "../household/page";
 import { SecurityCode } from "../household/SecurityCode";
 import { Avatar } from "../ui/Avatar";
@@ -30,6 +31,7 @@ export function SetupPage() {
   const { id, client, signOut, user, me } = useHousehold();
   const joining = useHouseholdDetails(id).data?.joinRequests.length ?? 0;
   const waiting = useLinked().linked.approvals.length;
+  const canSuggest = useHouseholdState(canChooseSuggestion);
   const backupsFail = useBackupsFail();
   const [isChecking, setIsChecking] = useState(false);
   const { serverKey } = client;
@@ -69,7 +71,7 @@ export function SetupPage() {
         <Row
           image={<Tile icon="calendar" />}
           title="Preferences"
-          text="Start date"
+          text={canSuggest ? "Start date and suggested category" : "Start date"}
           after={<Chevron />}
           onPress={() => router.navigate("/preferences")}
         />

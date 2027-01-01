@@ -6,6 +6,7 @@ import type {
   AccountType,
   AssetType,
   CategorySort,
+  CategorySuggestion,
   ChangeSet,
   DatedPage,
   Edit,
@@ -46,6 +47,11 @@ const SORTS: Record<CategorySort, pb.CategorySort> = {
   default: pb.CategorySort.DEFAULT,
   name: pb.CategorySort.NAME,
   custom: pb.CategorySort.CUSTOM,
+};
+
+const SUGGESTIONS: Record<CategorySuggestion, pb.CategorySuggestion> = {
+  "most-recent": pb.CategorySuggestion.MOST_RECENT,
+  "most-common": pb.CategorySuggestion.MOST_COMMON,
 };
 
 const SETUP_STEPS: Record<SetupStep, pb.SetupStep> = {
@@ -286,6 +292,8 @@ export function readRecord(message: pb.Record): SavedRecord | null {
           currency: readCurrency(h.currency),
           startFrom: h.startFrom ?? null,
           startSkips: h.startSkips.flatMap((page) => keyOf(DATED_PAGES, page) ?? []),
+          // Servers before protocol 6 don't say.
+          categorySuggestion: keyOf(SUGGESTIONS, h.categorySuggestion) ?? "most-recent",
         },
       };
     }
@@ -413,6 +421,7 @@ const FIELDS: { [K in Kind]: Record<keyof Patch<K>, string> } = {
     currency: "currency",
     startFrom: "start_from",
     startSkips: "start_skips",
+    categorySuggestion: "category_suggestion",
   },
   memberSettings: {
     categorySort: "category_sort",
@@ -552,6 +561,7 @@ const WRITERS: { [K in Kind]: (fields: Patch<K>) => pb.Record["kind"] } = {
       currency: writeCurrency(h.currency),
       startFrom: h.startFrom ?? undefined,
       startSkips: h.startSkips?.map((page) => PAGES[page]),
+      categorySuggestion: h.categorySuggestion && SUGGESTIONS[h.categorySuggestion],
     }),
   }),
   memberSettings: (m) => ({

@@ -1,9 +1,10 @@
 import { makeBook, sortInUse } from "@moneymap/client/categories/book";
 import { sortedAccounts } from "@moneymap/client/data/accounts";
 import { canEditRecords } from "@moneymap/client/data/client";
-import type { Records, Transaction } from "@moneymap/client/data/model";
+import type { CategorySuggestion, Records, Transaction } from "@moneymap/client/data/model";
 import type { Currency } from "@moneymap/client/lib/money";
 import { remember } from "@moneymap/client/lib/remember";
+import { categorySuggester, type SuggestCategory } from "@moneymap/client/transactions/payees";
 import {
   blankTransaction,
   makeRowBuilder,
@@ -51,14 +52,26 @@ export function transactionSource(
         blankTransaction(date, accountId, account.get(accountId)?.currency ?? "CAD"),
     };
   });
+  const suggesterOf = remember(categorySuggester);
   const sheetOf = remember(
     (
       book: ReturnType<typeof makeBook>,
       { accounts, accountName }: ReturnType<typeof accountsOf>,
+      suggestBy: CategorySuggestion,
       canEdit: boolean,
     ) => {
       const getRows = () => read().rows;
-      const context: SheetContext = { book, accounts, accountName, getRows, canEdit, openLinks };
+      const suggestCategory: SuggestCategory = (...about) =>
+        suggesterOf(getRows(), book, suggestBy)(...about);
+      const context: SheetContext = {
+        book,
+        accounts,
+        accountName,
+        getRows,
+        suggestCategory,
+        canEdit,
+        openLinks,
+      };
       return {
         context,
         columns: transactionColumns(context),
@@ -95,13 +108,13 @@ export function transactionSource(
     const state = client.store.getState();
     const { records } = state;
     const { transaction, reimbursement, account, category } = records;
-    const { home, startFrom } = sheetSettings(records, "transactions");
+    const { home, startFrom, suggestBy } = sheetSettings(records, "transactions");
     const canEdit = canEditRecords(state);
     const accounts = accountsOf(account);
     return dataOf(
       rowsOf(transaction, reimbursement, account),
       accounts,
-      sheetOf(bookOf(category, sortInUse(records, me.userId)), accounts, canEdit),
+      sheetOf(bookOf(category, sortInUse(records, me.userId)), accounts, suggestBy, canEdit),
       home,
       startFrom,
       reimbursement,

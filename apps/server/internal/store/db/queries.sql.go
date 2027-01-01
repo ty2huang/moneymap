@@ -369,7 +369,7 @@ func (q *Queries) GetCommit(ctx context.Context, commitID string) (Commit, error
 }
 
 const getHousehold = `-- name: GetHousehold :one
-SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, version, moves_need_approval FROM household WHERE only_row = 1
+SELECT only_row, household_id, currency, time_zone, epoch, last_seq, start_from, start_skips, version, moves_need_approval, category_suggestion FROM household WHERE only_row = 1
 `
 
 func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
@@ -386,6 +386,7 @@ func (q *Queries) GetHousehold(ctx context.Context) (Household, error) {
 		&i.StartSkips,
 		&i.Version,
 		&i.MovesNeedApproval,
+		&i.CategorySuggestion,
 	)
 	return i, err
 }
@@ -2557,17 +2558,23 @@ func (q *Queries) UpdateCategory(ctx context.Context, arg UpdateCategoryParams) 
 }
 
 const updateHouseholdSettings = `-- name: UpdateHouseholdSettings :exec
-UPDATE household SET start_from = ?, start_skips = ?, version = ? WHERE only_row = 1
+UPDATE household SET start_from = ?, start_skips = ?, category_suggestion = ?, version = ? WHERE only_row = 1
 `
 
 type UpdateHouseholdSettingsParams struct {
-	StartFrom  *string `json:"start_from"`
-	StartSkips string  `json:"start_skips"`
-	Version    int64   `json:"version"`
+	StartFrom          *string `json:"start_from"`
+	StartSkips         string  `json:"start_skips"`
+	CategorySuggestion string  `json:"category_suggestion"`
+	Version            int64   `json:"version"`
 }
 
 func (q *Queries) UpdateHouseholdSettings(ctx context.Context, arg UpdateHouseholdSettingsParams) error {
-	_, err := q.db.ExecContext(ctx, updateHouseholdSettings, arg.StartFrom, arg.StartSkips, arg.Version)
+	_, err := q.db.ExecContext(ctx, updateHouseholdSettings,
+		arg.StartFrom,
+		arg.StartSkips,
+		arg.CategorySuggestion,
+		arg.Version,
+	)
 	return err
 }
 

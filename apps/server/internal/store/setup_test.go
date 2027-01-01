@@ -403,6 +403,8 @@ func TestRulesForSettings(t *testing.T) {
 	f.refuse(householdChange(&homev1.HouseholdSettings{TimeZone: "Europe/London"}, "time_zone"), homev1.Error_CODE_READ_ONLY, "time_zone")
 	f.refuse(householdChange(&homev1.HouseholdSettings{StartFrom: proto.String("2026-13")}, "start_from"), invalid, "start_from")
 	f.refuse(householdChange(&homev1.HouseholdSettings{StartSkips: []homev1.Page{99}}, "start_skips"), invalid, "start_skips")
+	f.refuse(householdChange(&homev1.HouseholdSettings{}, "category_suggestion"), invalid, "category_suggestion")
+	f.refuse(householdChange(&homev1.HouseholdSettings{CategorySuggestion: 99}, "category_suggestion"), invalid, "category_suggestion")
 	f.refuse(memberChange(editor.UserID, &homev1.MemberSettings{}, "category_sort"), homev1.Error_CODE_NOT_ALLOWED, "id")
 	f.save(householdChange(&homev1.HouseholdSettings{TimeZone: home.TimeZone, StartFrom: proto.String("this-year")}, "time_zone", "start_from"))
 }
@@ -459,6 +461,7 @@ func TestCatchingUpRepeatsSetupChanges(t *testing.T) {
 		f.save(memberChange(owner.UserID, &homev1.MemberSettings{SetupStepsDone: []homev1.SetupStep{homev1.SetupStep_SETUP_STEP_TRANSFERS}}, "setup_steps_done")),
 		f.save(householdChange(&homev1.HouseholdSettings{StartFrom: proto.String("2026"), StartSkips: []homev1.Page{homev1.Page_PAGE_NET_WORTH}}, "start_from", "start_skips")),
 		f.save(householdChange(&homev1.HouseholdSettings{}, "start_from")),
+		f.save(householdChange(&homev1.HouseholdSettings{CategorySuggestion: homev1.CategorySuggestion_CATEGORY_SUGGESTION_MOST_COMMON}, "category_suggestion")),
 		f.save(change(create, newID(), &homev1.Transaction{HappenedOn: "2026-12-05", Type: expense, AccountId: account, CategoryId: &food})),
 		f.save(categoryChange(remove, pets, &homev1.Category{})),
 		f.save(accountChange(update, account, &homev1.Account{DisabledOn: proto.String("2026-12-22")}, "disabled_on")),

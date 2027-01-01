@@ -1,13 +1,13 @@
-.start-from {
+.pref-choice {
   display: flex;
   align-items: center;
   gap: 10px;
 }
-.start-from .select {
+.pref-choice .select {
   flex: 0 1 220px;
   min-width: 0;
 }
-.start-from .select + .select {
+.pref-choice .select + .select {
   flex-basis: 150px;
 }
 .pref-pages {

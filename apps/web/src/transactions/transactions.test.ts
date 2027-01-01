@@ -1,5 +1,6 @@
 import { makeBook } from "@moneymap/client/categories/book";
 import { account } from "@moneymap/client/data/testRecords";
+import { categorySuggester } from "@moneymap/client/transactions/payees";
 import {
   blankTransaction,
   type TransactionPatch,
@@ -14,12 +15,14 @@ import type { Column, Option } from "../sheet/types";
 import { categoryIdFilter, transactionColumns, unsortedFilter } from "./columns";
 
 describe("columns", () => {
+  const book = makeBook(records.category, "default");
   const columnsFor = (accounts = [...records.account.values()]) =>
     transactionColumns({
-      book: makeBook(records.category, "default"),
+      book,
       accounts,
       accountName: (id) => id,
       getRows: () => rows,
+      suggestCategory: categorySuggester(rows, book, "most-recent"),
       canEdit: true,
       openLinks: () => {},
     });
@@ -155,7 +158,13 @@ describe("columns", () => {
   test("a payee brings their usual category", () => {
     expect(read("payee", "diner")).toMatchObject({ patch: { categoryId: "food.out" } });
     const options: Option<TransactionPatch>[] = column("payee").options?.(row("taxi")) ?? [];
-    expect(options.map((x) => x.label)).toEqual(["Diner"]);
+    expect(options).toEqual([
+      {
+        label: "Diner",
+        meta: "Food › Restaurants",
+        patch: { payee: "Diner", categoryId: "food.out" },
+      },
+    ]);
   });
   test("reimbursable can be a share of the amount", () => {
     expect(read("reimbursable", "50%")).toEqual({ patch: { reimbursable: 1500 } });

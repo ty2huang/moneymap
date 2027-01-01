@@ -44,6 +44,10 @@ var (
 		"name":    homev1.CategorySort_CATEGORY_SORT_NAME,
 		"custom":  homev1.CategorySort_CATEGORY_SORT_CUSTOM,
 	}
+	categorySuggestions = map[string]homev1.CategorySuggestion{
+		"most_recent": homev1.CategorySuggestion_CATEGORY_SUGGESTION_MOST_RECENT,
+		"most_common": homev1.CategorySuggestion_CATEGORY_SUGGESTION_MOST_COMMON,
+	}
 	setupSteps = map[string]homev1.SetupStep{
 		"categories":   homev1.SetupStep_SETUP_STEP_CATEGORIES,
 		"accounts":     homev1.SetupStep_SETUP_STEP_ACCOUNTS,
@@ -131,6 +135,7 @@ func householdRecord(h db.Household) (*homev1.Record, error) {
 	}
 	settings := &homev1.HouseholdSettings{
 		Currency: currencies[h.Currency], TimeZone: h.TimeZone, StartFrom: h.StartFrom, StartSkips: skips,
+		CategorySuggestion: categorySuggestions[h.CategorySuggestion],
 	}
 	return &homev1.Record{
 		Id: householdID, Version: uint64(h.Version), Kind: &homev1.Record_HouseholdSettings{HouseholdSettings: settings},

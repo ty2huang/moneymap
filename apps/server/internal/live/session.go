@@ -22,7 +22,7 @@ import (
 
 const (
 	// Protocol is the newest version of the contract that this server knows. session.proto lists them.
-	Protocol = 5
+	Protocol = 6
 	// Every server works with the apps of all earlier versions, because people get new servers first.
 	oldestProtocol = 1
 	// The first one whose apps show which device they're on.

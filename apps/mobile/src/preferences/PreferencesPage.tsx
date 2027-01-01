@@ -1,5 +1,6 @@
-import type { HouseholdSettings } from "@moneymap/client/data/model";
+import type { CategorySuggestion, HouseholdSettings } from "@moneymap/client/data/model";
 import { startText } from "@moneymap/client/data/startDate";
+import { canChooseSuggestion, SUGGESTIONS } from "@moneymap/client/preferences/categorySuggestion";
 import {
   DATED_PAGES,
   kindOf,
@@ -35,6 +36,7 @@ export function PreferencesPage() {
   const { client } = useHousehold();
   const settings = useSettings();
   const canEdit = useCanEdit();
+  const canSuggest = useHouseholdState(canChooseSuggestion);
   if (!settings) return null;
 
   const save = (patch: Partial<HouseholdSettings>) =>
@@ -45,6 +47,7 @@ export function PreferencesPage() {
         Shared by everyone in the household.
       </Txt>
       <StartDate settings={settings} canEdit={canEdit} onSave={save} />
+      {canSuggest && <SuggestedCategory settings={settings} canEdit={canEdit} onSave={save} />}
     </Page>
   );
 }
@@ -121,6 +124,34 @@ function StartDate({ settings, canEdit, onSave }: PartProps) {
           />
         ))}
       </Rows>
+    </Part>
+  );
+}
+
+const SUGGESTION_OPTIONS = Object.entries(SUGGESTIONS).map(([key, label]) => ({
+  key: key as CategorySuggestion,
+  label,
+}));
+
+function SuggestedCategory({ settings, canEdit, onSave }: PartProps) {
+  async function choose(categorySuggestion: CategorySuggestion) {
+    if (categorySuggestion === settings.categorySuggestion) return;
+    if (await onSave({ categorySuggestion })) toast("Suggested category saved");
+  }
+  return (
+    <Part title="Suggested category">
+      <Fields>
+        <SelectField
+          label="Which category"
+          options={SUGGESTION_OPTIONS}
+          value={settings.categorySuggestion}
+          isDisabled={!canEdit}
+          onChange={(key) => void choose(key)}
+        />
+      </Fields>
+      <Txt look="small" style={styles.hint}>
+        From your earlier transactions with the same name.
+      </Txt>
     </Part>
   );
 }

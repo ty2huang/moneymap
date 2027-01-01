@@ -9,7 +9,7 @@ import {
   type TransactionFields,
   type TransactionProblem,
 } from "@moneymap/client/transactions/form";
-import { payeesOf, TYPES, usualCategory } from "@moneymap/client/transactions/payees";
+import { categorySuggester, payeesOf, TYPES } from "@moneymap/client/transactions/payees";
 import {
   blankTransaction,
   NEW_ROW,
@@ -21,7 +21,13 @@ import { useLocalSearchParams, useRouter } from "expo-router";
 import { useMemo, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 import { accountOptions } from "../accounts/options";
-import { saveEdits, useHasEditAccess, useHousehold, useTransactions } from "../household/household";
+import {
+  saveEdits,
+  useHasEditAccess,
+  useHousehold,
+  useSettings,
+  useTransactions,
+} from "../household/household";
 import { CantEdit } from "../records/CantEdit";
 import { DescriptionField } from "../records/DescriptionField";
 import { BigAmount } from "../ui/BigAmount";
@@ -91,6 +97,7 @@ function Form({ row, data, isTypeGiven }: FormProps) {
   const router = useRouter();
   const { client } = useHousehold();
   const { rows, categories, accounts } = data;
+  const suggestBy = useSettings()?.categorySuggestion ?? "most-recent";
   const isNew = Boolean(row.isNew);
   const [fields, setFields] = useState(() => fieldsOf(row));
   const [isTypeChosen, setIsTypeChosen] = useState(isTypeGiven);
@@ -126,7 +133,8 @@ function Form({ row, data, isTypeGiven }: FormProps) {
   const withPayee = (payee: string, isTypeKept: boolean): Partial<TransactionFields> => {
     if (!payee.trim() || payee === row.payee) return { payee };
     const now = { ...fields, amount: row.amount };
-    return { payee, ...usualCategory(rows, payee, now, isTypeKept) };
+    const suggest = categorySuggester(rows, categories, suggestBy);
+    return { payee, ...suggest(payee, now, isTypeKept) };
   };
   const changeAmount = (amount: string) =>
     change({

@@ -179,7 +179,11 @@ export interface HouseholdSettings {
   startFrom: string | null;
   // Pages that ignore startFrom and open with all dates.
   startSkips: DatedPage[];
+  categorySuggestion: CategorySuggestion;
 }
+
+// Which category a transaction gets, out of those that the same payee had before.
+export type CategorySuggestion = "most-recent" | "most-common";
 
 export type CategorySort = "default" | "name" | "custom";
 
