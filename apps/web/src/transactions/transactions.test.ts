@@ -32,12 +32,13 @@ describe("columns", () => {
     if (!found) throw new Error(`No ${key}`);
     return found;
   };
+  const alone = { signed: false, covered: [], given: [] };
   const read = (key: string, text: string, from = "taxi", context = {}) =>
-    column(key).parse(text, row(from), { signed: false, given: [], ...context });
+    column(key).parse(text, row(from), { ...alone, ...context });
 
   const blank = blankTransaction("2026-12-01", "chequing", "CAD");
-  const paste = (text: string, target = blank, into = columns) => {
-    const cell = { r: 0, id: target.id, c: into.findIndex((x) => x.key === "amount") };
+  const paste = (text: string, target = blank, into = columns, from = "amount") => {
+    const cell = { r: 0, id: target.id, c: into.findIndex((x) => x.key === from) };
     const block = pastedBlock(text, { cur: cell, end: cell, isWhole: false }, [target]);
     return readBlock(block, into, blank);
   };
@@ -151,9 +152,7 @@ describe("columns", () => {
 
   test("choosing the category it’s in keeps the subcategory", () => {
     expect(read("category", "Food", "lunch")).toEqual({ patch: {} });
-    expect(column("subcategory").clear(row("lunch"), { signed: false, given: [] })).toEqual({
-      categoryId: "food",
-    });
+    expect(column("subcategory").clear(row("lunch"), alone)).toEqual({ categoryId: "food" });
   });
   test("a payee brings their usual category", () => {
     expect(read("payee", "diner")).toMatchObject({ patch: { categoryId: "food.out" } });
@@ -161,6 +160,22 @@ describe("columns", () => {
     expect(options).toEqual([{ label: "Diner", meta: "Food › Restaurants" }]);
     // Nothing would be filled in here.
     expect(column("payee").options?.(row("lunch"))).toEqual([{ label: "Diner", meta: "" }]);
+  });
+  test("a paste with a category column isn’t filled in, also where that’s blank or wrong", () => {
+    const pasted = (text: string, target = blank) =>
+      paste(text, target, columns, "payee").changes.map((x) => x.patch);
+    expect(pasted("Diner")).toEqual([{ payee: "Diner", categoryId: "food.out" }]);
+    for (const line of ["Diner\t", "Diner\t\t", "Diner\tTypo\t"]) {
+      expect(pasted(line)).toEqual([{ payee: "Diner" }]);
+    }
+    expect(pasted("Diner\t\t\t85", row("taxi"))).toMatchObject([{ categoryId: null }]);
+    expect(pasted("Diner\tFood\t\t85")).toMatchObject([{ categoryId: "food" }]);
+    expect(pasted("Diner\tFood › Restaurants\t")).toMatchObject([{ categoryId: "food.out" }]);
+    expect(pasted("Diner\t\tRestaurants")).toMatchObject([{ categoryId: "food.out" }]);
+    expect(pasted("Diner\nDiner\tGifts")).toEqual([
+      { payee: "Diner" },
+      { payee: "Diner", type: "expense", categoryId: "gifts" },
+    ]);
   });
   test("a category that’s hidden while the list of payees is open isn’t filled in", () => {
     const payee = column("payee");

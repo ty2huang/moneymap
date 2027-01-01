@@ -101,9 +101,11 @@ export function transactionColumns(context: SheetContext): TransactionColumn[] {
           label: payee,
           meta: book.pathOf(suggestCategory(payee, row).categoryId ?? null),
         })),
-      parse: (text, row, { given }) => ({
-        patch: { payee: text, ...suggestCategory(text, row, given.includes("type")) },
-      }),
+      parse(text, row, { covered, given }) {
+        const { categoryId, ...type } = suggestCategory(text, row, given.includes("type"));
+        const isSuggested = categoryId && !covered.includes("category");
+        return { patch: { payee: text, ...type, ...(isSuggested && { categoryId }) } };
+      },
       clear: () => ({ payee: "" }),
       filter: { text: (row) => row.payee },
       sortBy: (row) => row.payee,
