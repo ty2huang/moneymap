@@ -862,7 +862,7 @@ func TestActivityTellsSettingsApart(t *testing.T) {
 	common := homev1.CategorySuggestion_CATEGORY_SUGGESTION_MOST_COMMON
 	f.save(householdChange(&homev1.HouseholdSettings{StartFrom: proto.String("2026")}, "start_from"))
 	f.save(householdChange(&homev1.HouseholdSettings{CategorySuggestion: common}, "category_suggestion"))
-	answer, err := f.Activity(t.Context(), viewer, 2)
+	answer, err := f.Activity(t.Context(), viewer, 10)
 	if err != nil {
 		t.Fatal(err)
 	}

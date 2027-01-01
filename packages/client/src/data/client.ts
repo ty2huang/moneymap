@@ -85,7 +85,7 @@ export interface HouseholdState {
   loaded: boolean;
   // The database the displayed records came from. A draft is valid only in that database.
   epoch: string;
-  // The newest version of the contract that both the server and this app know. 0 until it first connects.
+  // The version of the contract that the server last said it knows. 0 until it first connects.
   protocol: number;
   role: Role;
   records: Records;
