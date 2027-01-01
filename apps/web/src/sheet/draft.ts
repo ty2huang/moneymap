@@ -109,7 +109,7 @@ export function readDraft<R extends SheetRow, P>(
   draft: Draft<P>,
   chosen?: Option<P>,
 ): { patch: P | null } | { error: string } {
-  const alone = { signed: false, given: [] };
+  const alone = { signed: false, covered: [], given: [] };
   const choose = ({ label, patch }: Option<P>) =>
     patch ? { patch } : column.parse(label, row, alone);
   if (chosen) return choose(chosen);

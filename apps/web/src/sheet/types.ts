@@ -49,7 +49,9 @@ export interface NamedFilter<R> {
 export interface ParseContext {
   // Whether any value pasted into this column has a sign.
   signed: boolean;
-  // The columns this row got a value for in the same paste.
+  // The columns of the same paste, also where it has nothing for this row.
+  covered: readonly string[];
+  // The ones it has a value for in this row.
   given: readonly string[];
 }
 

@@ -85,6 +85,7 @@ export function readBlock<R extends SheetRow, P extends object>(
     texts.some((line) => /^\s*[-+−(]/.test(line[j] ?? "")),
   );
   const covered = columns.slice(c1, c1 + width);
+  const coveredKeys = covered.map((col) => col.key);
   const problems: string[] = [];
   const skippedRows: SkippedRow[] = [];
   const changes: Change<R, P>[] = [];
@@ -104,7 +105,7 @@ export function readBlock<R extends SheetRow, P extends object>(
       // one where an account is required.
       const isGiven = column.isAccount && (column.required || !isMissing);
       if (!text && !target && !isGiven) continue;
-      const context = { signed: signed[j] ?? false, given };
+      const context = { signed: signed[j] ?? false, covered: coveredKeys, given };
       let change: P | null = null;
       let problem: string | undefined;
       if (text) {
