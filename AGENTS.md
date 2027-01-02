@@ -3,6 +3,20 @@
 - Avoid shortcuts and tech debt. Build things optimally the first time, unless an external dependency prevents it.
 - Before you ask Greptile to review a pull request, have a subagent review it and fix what holds up. Each Greptile review costs credits, so ask only once checks pass and you have high confidence of no more anticipated file changes. Monitor the PR for feedback, and continue asking Greptile for review until it gives no more feedback and a confidence score of 5/5. If there’s nothing actionable to change, report what’s blocking that goal to the maintainer and wait for guidance before spending credits on the same commit again.
 
+## Set up
+
+Install [Node.js](https://nodejs.org) 22 (22.22.2 or later), 24 (24.15 or later) or 26 and later, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later. Then run this in every new clone or worktree, on Windows or Linux:
+
+```
+node scripts/setup.ts
+```
+
+It installs the packages and downloads the Go modules. Running it again is safe.
+
+- `pnpm dev`, `pnpm check` and `pnpm e2e` need no environment variables or keys. `pnpm e2e` needs Chrome.
+- Only `pnpm dev:cloud`, for trying Google sign-in and pairing, needs `apps/cloud/.env`. [apps/cloud](apps/cloud/README.md#run-it) says how to make one. Git ignores it, so copy it into a new worktree yourself. Never commit it.
+- Building the server's desktop app on Linux [needs system packages](apps/server/desktop/README.md#build-it) too.
+
 ## Compatibility
 
 Merging only puts a change on staging. The maintainer [releases](README.md#release) all parts together, with one version: first the server, then the web app and the cloud, then the Android app. The web app and the cloud are new for everyone at once, but home servers take a day or longer to update, and people update the Android app themselves. So every part meets older versions of the others.

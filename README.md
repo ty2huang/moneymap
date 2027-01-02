@@ -22,14 +22,13 @@ To install MoneyMap Server, see [docs/install.md](docs/install.md). How the reco
 
 ## Run it
 
-You need [Node.js](https://nodejs.org) 22 (22.22.2 or later), 24 (24.15 or later) or 26 and later, [pnpm](https://pnpm.io/installation) and [Go](https://go.dev/dl/) 1.27 or later.
+[Set up](AGENTS.md#set-up) the repository first. Then run this:
 
 ```
-pnpm install
 pnpm dev
 ```
 
-Then open http://localhost:5173. The server listens on port 47822, on this computer only. An installed MoneyMap Server uses 47821, so both can run at once.
+Open http://localhost:5173. The server listens on port 47822, on this computer only. An installed MoneyMap Server uses 47821, so both can run at once.
 
 This picks who you are from a list instead of signing in. To try signing in and pairing, see [apps/cloud](apps/cloud/README.md).
 

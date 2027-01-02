@@ -84,7 +84,7 @@ jobs:
         with:
           go-version-file: apps/server/go.mod
           cache-dependency-path: "**/go.sum"
-      - run: pnpm install --frozen-lockfile
+      - run: node scripts/setup.ts
       # What `pnpm check` runs, except for Biome, which is part of `pnpm format` above.
       - run: pnpm exec turbo run lint typecheck test build ${{ needs.tidy.outputs.only }}
         env:
